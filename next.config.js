@@ -323,6 +323,11 @@ const nextConfig = {
         destination: '/contact-us/',
         permanent: true,
       },
+      {
+        source: '/appconsult/',
+        destination: '/app/',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {
