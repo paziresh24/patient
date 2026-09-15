@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import Avatar from './avatar';
 
 describe('Avatar', () => {
@@ -18,5 +18,12 @@ describe('Avatar', () => {
     expect(image.width).toBe(100);
     expect(image.height).toBe(100);
     expect(image.src).toContain('https://i.pravatar.cc/150?img=50');
+  });
+
+  it('calls onError when the image fails to load', () => {
+    const onError = jest.fn();
+    const { getByAltText } = render(<Avatar src="https://i.pravatar.cc/150?img=50" onError={onError} />);
+    fireEvent.error(getByAltText('avatar'));
+    expect(onError).toHaveBeenCalledTimes(1);
   });
 });

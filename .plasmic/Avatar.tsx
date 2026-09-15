@@ -18,13 +18,25 @@ import { HTMLElementRefOf } from '@plasmicapp/react-web';
 //
 // You can also stop extending from DefaultAvatarProps altogether and have
 // total control over the props for your component.
-export interface AvatarProps extends DefaultAvatarProps {}
+export interface AvatarProps extends DefaultAvatarProps {
+  onImageError?: () => void;
+}
 
 function Avatar_(props: AvatarProps, ref: HTMLElementRefOf<'div'>) {
+  const { onImageError, ...rest } = props;
   const router = useRouter();
   const isDoctorPage = router.pathname === '/dr/[slug]' || router.asPath.startsWith('/dr/');
-  const isDoctorAvatar = isDoctorPage && typeof props.alt === 'string' && props.alt.startsWith('دکتر ');
-  return <PlasmicAvatar root={{ ref }} img={isDoctorAvatar ? { loading: 'eager', fetchPriority: 'high' } : undefined} {...props} />;
+  const isDoctorAvatar = isDoctorPage && typeof rest.alt === 'string' && rest.alt.startsWith('دکتر ');
+  return (
+    <PlasmicAvatar
+      root={{ ref }}
+      {...rest}
+      img={{
+        ...(isDoctorAvatar ? { loading: 'eager' as const, fetchPriority: 'high' as const } : {}),
+        onError: onImageError,
+      }}
+    />
+  );
 }
 
 const Avatar = React.forwardRef(Avatar_);
