@@ -1,6 +1,10 @@
 import {
   canPreviewDoctorProfileImage,
+  defaultDoctorProfileImageUrl,
+  displayedDoctorProfileImageUrl,
   NO_DOCTOR_PROFILE_IMAGE,
+  NO_DOCTOR_PROFILE_IMAGE_MEN,
+  NO_DOCTOR_PROFILE_IMAGE_WOMEN,
   resolveDoctorProfileImageUrl,
   resolveDoctorProfileLcpImageUrl,
   toDoctorProfileLightboxSrc,
@@ -25,6 +29,35 @@ describe('doctorProfileImageUrl', () => {
     );
   });
 
+  it('uses men noimage when user id and image are missing', () => {
+    expect(resolveDoctorProfileImageUrl({}, null)).toBe(NO_DOCTOR_PROFILE_IMAGE_MEN);
+    expect(resolveDoctorProfileLcpImageUrl({ image: '' }, null)).toBe(NO_DOCTOR_PROFILE_IMAGE_MEN);
+  });
+
+  it('uses women noimage when gender is female and photo is missing', () => {
+    expect(resolveDoctorProfileImageUrl({ gender: 2 }, null)).toBe(NO_DOCTOR_PROFILE_IMAGE_WOMEN);
+    expect(defaultDoctorProfileImageUrl(2)).toBe(NO_DOCTOR_PROFILE_IMAGE_WOMEN);
+  });
+
+  it('replaces placeholder image fields with the gender default', () => {
+    expect(resolveDoctorProfileImageUrl({ image: '/api/getImage/p24/search-men/noimage.png' }, null)).toBe(
+      NO_DOCTOR_PROFILE_IMAGE_MEN,
+    );
+    expect(
+      resolveDoctorProfileImageUrl(
+        { image: 'https://cdn.paziresh24.com/getImage/p24/search-women/noimage.png', gender: 2 },
+        null,
+      ),
+    ).toBe(NO_DOCTOR_PROFILE_IMAGE_WOMEN);
+  });
+
+  it('swaps to the default after a load failure', () => {
+    expect(displayedDoctorProfileImageUrl('https://pic.paziresh24.com/api/image/9', 1, true)).toBe(
+      NO_DOCTOR_PROFILE_IMAGE_MEN,
+    );
+    expect(displayedDoctorProfileImageUrl('', 2)).toBe(NO_DOCTOR_PROFILE_IMAGE_WOMEN);
+  });
+
   it('strips thumb query for lightbox', () => {
     expect(toDoctorProfileLightboxSrc('https://pic.paziresh24.com/api/image/12345?p=thumb')).toBe(
       'https://pic.paziresh24.com/api/image/12345',
@@ -38,6 +71,7 @@ describe('doctorProfileImageUrl', () => {
   it('blocks empty and placeholder images from preview', () => {
     expect(canPreviewDoctorProfileImage('')).toBe(false);
     expect(canPreviewDoctorProfileImage(NO_DOCTOR_PROFILE_IMAGE)).toBe(false);
+    expect(canPreviewDoctorProfileImage(NO_DOCTOR_PROFILE_IMAGE_WOMEN)).toBe(false);
     expect(canPreviewDoctorProfileImage('https://pic.paziresh24.com/api/image/1')).toBe(true);
   });
 });

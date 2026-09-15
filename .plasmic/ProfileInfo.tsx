@@ -7,8 +7,10 @@ import {
 } from './plasmic/paziresh_24_profile/PlasmicProfileInfo';
 import { HTMLElementRefOf } from '@plasmicapp/react-web';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
+import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import {
   canPreviewDoctorProfileImage,
+  displayedDoctorProfileImageUrl,
   toDoctorProfileLightboxSrc,
 } from '@/modules/profile/utils/doctorProfileImageUrl';
 
@@ -17,8 +19,15 @@ export interface ProfileInfoProps extends DefaultProfileInfoProps {}
 function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
   const { imageUrl, displayName } = props;
   const [lightboxOpen, setLightboxOpen] = React.useState(false);
+  const [imageFailed, setImageFailed] = React.useState(false);
+  const gender = useProfileDataStore(state => (state.data as { gender?: unknown } | undefined)?.gender);
 
-  const lightboxSrc = imageUrl ? toDoctorProfileLightboxSrc(imageUrl) : '';
+  React.useEffect(() => {
+    setImageFailed(false);
+  }, [imageUrl]);
+
+  const displayImageUrl = displayedDoctorProfileImageUrl(imageUrl, gender, imageFailed);
+  const lightboxSrc = displayImageUrl ? toDoctorProfileLightboxSrc(displayImageUrl) : '';
   const canPreview = canPreviewDoctorProfileImage(lightboxSrc);
 
   const openLightbox = React.useCallback(() => {
@@ -39,6 +48,7 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
       <PlasmicProfileInfo
         root={{ ref }}
         {...props}
+        imageUrl={displayImageUrl}
         avatar={{
           wrap: node =>
             canPreview ? (
@@ -53,6 +63,9 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
             ) : (
               node
             ),
+          props: {
+            onImageError: () => setImageFailed(true),
+          },
         }}
       />
       {canPreview && (
