@@ -29,6 +29,9 @@ import { RowChevron } from './feedWidgets/widgetListRow';
 
 type ActionId = 'workhours' | 'vacation' | 'tariff' | 'bookingSettings' | 'notifications';
 
+/** Temporarily hide appointment-SMS shortcut from doctor-home action sheets. */
+const SHOW_NOTIFICATIONS_SHORTCUT = false;
+
 const SUB_ACTIONS: {
   id: ActionId;
   label: string;
@@ -88,7 +91,7 @@ const SUB_ACTIONS: {
     analyticsFeature: 'shortcut_notifications',
     icon: BellIcon,
   },
-];
+].filter(action => SHOW_NOTIFICATIONS_SHORTCUT || action.id !== 'notifications');
 
 const ActionIcon = ({
   children,
