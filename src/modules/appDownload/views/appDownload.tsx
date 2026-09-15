@@ -91,8 +91,8 @@ const AppDownload = () => (
 
     <Text as="p" fontSize="sm" className="text-center leading-6 text-slate-600">
       دنبال ویزیت آنلاین هستید؟{' '}
-      <a href="/appconsult" className="font-semibold text-primary">
-        اپلیکیشن ویزیت آنلاین پذیرش۲۴
+      <a href="/s/?turn_type=consult" className="font-semibold text-primary">
+        پزشکانِ ویزیت آنلاین را ببینید
       </a>
     </Text>
   </div>
