@@ -31,6 +31,12 @@ import { buildDoctorProfileDocumentTitle } from '@/modules/profile/utils/buildDo
 import { buildRismanDoctorId } from '@/modules/profile/utils/buildRismanDoctorId';
 import { isDoctorProfileSelfRedirect } from '@/modules/profile/utils/isDoctorProfileSelfRedirect';
 import { resolveProfileDisplayName } from '@/modules/profile/utils/resolveProfileDisplayName';
+import { getProfile } from './getProfileData';
+import {
+  resolveDoctorProfileSlugNavigation,
+  shouldLookupFullProfileForSlug,
+  type FullProfileLookup,
+} from '@/modules/profile/utils/resolveDoctorProfileSlugNavigation';
 
 // ================= Constants =================
 const API_ENDPOINTS = {
@@ -234,6 +240,7 @@ export async function getAggregatedProfileData(
   let slugInfo = null;
   let validatedSlug = slug;
   let skipFullProfile = false;
+  let fullProfileData: Record<string, any> | null = null;
 
   // Validate slug first — self-redirect slugs must not wait on full-profile (slow + bad merge).
   const slugValidationResult = await Promise.resolve(validateDoctorSlug(slug)).then(
@@ -241,19 +248,68 @@ export async function getAggregatedProfileData(
     reason => ({ status: 'rejected' as const, reason }),
   );
 
+  const applySlugRedirect = (destination: string, statusCode: number) => {
+    if (isServer) {
+      return {
+        redirect: {
+          statusCode,
+          destination: encodeURI(destination),
+        },
+        props: {},
+      };
+    }
+    return location.replace(encodeURI(destination));
+  };
+
+  const lookupFullProfile = async (): Promise<FullProfileLookup> => {
+    try {
+      const result = await getProfile({ slug, university, isServer });
+      return {
+        data: result.fullProfileData ?? null,
+        redirect: result.redirect,
+      };
+    } catch {
+      return null;
+    }
+  };
+
   // Handle slug validation result first (this handles redirects and errors)
   if (slugValidationResult.status === 'fulfilled') {
     const result = slugValidationResult.value;
+    let fullProfile: FullProfileLookup = null;
+    if (shouldLookupFullProfileForSlug(slug, result)) {
+      fullProfile = await lookupFullProfile();
+    }
 
-    // Handle error responses (like "Slug not found")
-    if ('error' in result) {
-      // Send 404 event to Splunk
+    const navigation = resolveDoctorProfileSlugNavigation({
+      slug,
+      slugValidation: result,
+      fullProfile,
+    });
+
+    if (navigation.type === 'redirect') {
+      splunkInstance('doctor-profile').sendEvent({
+        group: 'doctor_slug_redirect',
+        type: navigation.reason === 'full_profile' ? 'full_profile_alias' : 'slug_validation_alias',
+        event: {
+          original_slug: slug,
+          redirect_route: navigation.destination,
+          redirect_status_code: navigation.statusCode,
+          reason: navigation.reason,
+          isServer: isServer,
+          timestamp: new Date().toISOString(),
+        },
+      });
+      return applySlugRedirect(navigation.destination, navigation.statusCode);
+    }
+
+    if (navigation.type === 'notFound') {
       splunkInstance('doctor-profile').sendEvent({
         group: 'doctor_profile_404',
         type: 'page_not_found',
         event: {
           original_slug: slug,
-          error_message: result.error,
+          error_message: 'error' in result ? result.error : 'Slug not found',
           isServer: isServer,
           timestamp: new Date().toISOString(),
         },
@@ -263,55 +319,34 @@ export async function getAggregatedProfileData(
         return {
           notFound: true,
         };
-      } else {
-        // For client-side, we'll let the error propagate
-        throw new Error(result.error);
       }
+      throw new Error('error' in result ? result.error : 'Slug not found');
     }
 
-    // Handle redirects from slug validation service
-    if ('redirect' in result) {
-      // Backend sometimes returns 301 to the same /dr/{slug}/ path (encoding-only
-      // "canonicalization"). Following that loops forever — skip and render.
-      if (isDoctorProfileSelfRedirect(slug, result.redirect.route)) {
-        splunkInstance('doctor-profile').sendEvent({
-          group: 'doctor_slug_self_redirect_ignored',
-          type: 'self_redirect_ignored',
-          event: {
-            original_slug: slug,
-            redirect_route: result.redirect.route,
-            isServer: isServer,
-            timestamp: new Date().toISOString(),
-          },
-        });
-        slugInfo = null;
-        validatedSlug = slug;
-        skipFullProfile = true;
-      } else if (isServer) {
-        return {
-          redirect: {
-            statusCode: result.redirect.statusCode,
-            destination: encodeURI(result.redirect.route),
-          },
-          props: {},
-        };
-      } else {
-        return location.replace(encodeURI(result.redirect.route));
-      }
-    } else {
-      // Valid slug response - use the validated slug
-      slugInfo = result;
-      validatedSlug = result.slug;
-
-      // Log successful slug validation
+    slugInfo = navigation.slugInfo;
+    validatedSlug = navigation.validatedSlug;
+    fullProfileData = navigation.fullProfileData;
+    if ('redirect' in result && isDoctorProfileSelfRedirect(slug, result.redirect.route)) {
+      skipFullProfile = true;
+      splunkInstance('doctor-profile').sendEvent({
+        group: 'doctor_slug_self_redirect_ignored',
+        type: 'self_redirect_ignored',
+        event: {
+          original_slug: slug,
+          redirect_route: result.redirect.route,
+          isServer: isServer,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } else if (navigation.slugInfo) {
       splunkInstance('doctor-profile').sendEvent({
         group: 'profile_slug_validation_primary',
         type: 'slug_validation_primary_success',
         event: {
           original_slug: slug,
           validated_slug: validatedSlug,
-          doctor_id: result.id,
-          user_id: result.user_id,
+          doctor_id: navigation.slugInfo.id,
+          user_id: navigation.slugInfo.user_id,
           isServer: isServer,
           timestamp: new Date().toISOString(),
         },
@@ -470,6 +505,12 @@ export async function getAggregatedProfileData(
   // محاسبه سال تجربه از تاریخ فارغ‌التحصیلی (اولین تخصص) — جلالی/میلادی
   const firstGraduationDate = doctorExpertise?.[0]?.graduation_date;
   const experienceYears = computeExperienceYearsFromGraduationDate(firstGraduationDate);
+  const centersForOverwrite =
+    (doctorCenters?.length ?? 0) > 0
+      ? doctorCenters
+      : Array.isArray(fullProfileData?.centers) && fullProfileData.centers.length > 0
+        ? fullProfileData.centers
+        : null;
 
   // Step 3: Overwrite and assemble data
   const overwriteData: OverwriteProfileData = {
@@ -502,11 +543,7 @@ export async function getAggregatedProfileData(
         biography: doctorBiography.biography,
       }),
     ...(doctorMedicalCode && { councilMedicalCode: doctorMedicalCode }),
-    // Add centers to overwriteData if new API is used and successful
-    ...(options?.useNewDoctorCentersAPI &&
-      (doctorCenters?.length ?? 0) > 0 && {
-        centers: doctorCenters,
-      }),
+    ...(centersForOverwrite && { centers: centersForOverwrite }),
     // Add gallery to overwriteData if new API is used and successful
     ...(options?.useNewDoctorGalleryAPI &&
       doctorGallery &&
@@ -568,7 +605,7 @@ export async function getAggregatedProfileData(
     });
   }
 
-  const profileSource = {};
+  const profileSource = fullProfileData && typeof fullProfileData === 'object' ? fullProfileData : {};
 
   const resolvedName = finalName?.trim() ? finalName : undefined;
   const resolvedFamily = finalFamily?.trim() ? finalFamily : undefined;
@@ -586,10 +623,10 @@ export async function getAggregatedProfileData(
     waitingTimeInfo,
   } = overwriteProfileData(overwriteData, {
     ...profileSource,
-    id: slugInfo?.owner_id,
-    server_id: slugInfo?.server_id,
-    name: resolvedName,
-    family: resolvedFamily,
+    ...(slugInfo?.owner_id != null && { id: slugInfo.owner_id }),
+    ...(slugInfo?.server_id != null && { server_id: slugInfo.server_id }),
+    ...(resolvedName && { name: resolvedName }),
+    ...(resolvedFamily && { family: resolvedFamily }),
   });
 
   const centerFallbackName = initialCenters?.[0]?.name;
