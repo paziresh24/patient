@@ -5,7 +5,7 @@ import { DoctorHomeDesktopWorkstation } from './doctorHomeDesktopWorkstation';
 import { FeedTodaySection } from './feedTodaySection';
 import { FeedAlertsSection } from './feedAlertsSection';
 import { FeedGreeting } from './feedGreeting';
-import { FeedGrowthPathSection } from './feedGrowthPathSection';
+import { FeedGrowthPathSection, FeedGrowthPathSheets } from './feedGrowthPathSection';
 import { FeedMotion } from './feedMotion';
 import { FeedReviewsSection } from './feedReviewsSection';
 import { FeedWidgetsSection } from './feedWidgetsSection';
@@ -45,6 +45,8 @@ export const DoctorHomeFeed = ({ className }: DoctorHomeFeedProps) => {
       <DoctorHomeSheetLayoutProvider layout="desktop">
         <DoctorHomeDesktopWorkstation />
       </DoctorHomeSheetLayoutProvider>
+
+      <FeedGrowthPathSheets />
     </main>
   );
 };

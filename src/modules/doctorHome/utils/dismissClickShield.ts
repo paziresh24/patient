@@ -2,7 +2,7 @@
 let shieldEl: HTMLDivElement | null = null;
 let shieldTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function armDismissClickShield(ms = 500) {
+export function armDismissClickShield(ms = 900) {
   if (typeof document === 'undefined') return;
 
   if (!shieldEl) {

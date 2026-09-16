@@ -6,6 +6,8 @@ type DoctorHomeFeature =
   | 'stat_page_view'
   | 'stat_wallet'
   | 'stat_performance'
+  | 'growth_path_step'
+  | 'growth_path_action'
   | 'online_visit_toggle'
   | 'online_visit_actions_open'
   | 'clinic_actions_open'

@@ -3,12 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { doctorHomeListQueryDefaults } from '../utils/doctorHomeQuery';
 import { normalizeGrowthPath, type GrowthPath } from './growthPath';
 
-export type { GrowthPath, GrowthPathStep, GrowthPathStepState } from './growthPath';
-export { getGrowthPathTeaser, normalizeGrowthPath } from './growthPath';
+export type {
+  GrowthPath,
+  GrowthPathIndicator,
+  GrowthPathIndicatorStatus,
+  GrowthPathStep,
+  GrowthPathStepState,
+} from './growthPath';
+export { formatGrowthIndicatorValue, getGrowthPathTeaser, growthIndicatorStatusLabel, normalizeGrowthPath } from './growthPath';
 
 /** DR-33 v2 payload — only the fields doctor-home needs. */
 export type GrowthOpportunitiesV2Response = {
   path?: GrowthPath | null;
+  indicators?: unknown;
   final_score?: number;
 };
 
@@ -24,10 +31,10 @@ export const getGrowthOpportunitiesV2 = async (): Promise<GrowthOpportunitiesV2R
 };
 
 export const useGrowthPath = (enabled = true) =>
-  useQuery(['doctorHome', 'growthPath', 'v2'], getGrowthOpportunitiesV2, {
+  useQuery(['doctorHome', 'growthPath', 'v3'], getGrowthOpportunitiesV2, {
     enabled,
     ...doctorHomeListQueryDefaults,
     staleTime: 5 * 60 * 1000,
     retry: 1,
-    select: data => normalizeGrowthPath(data?.path),
+    select: data => normalizeGrowthPath(data?.path, data),
   });
