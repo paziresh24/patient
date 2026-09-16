@@ -17,7 +17,7 @@ Other scripts: `build` (runs `scripts/remove-google-fonts.js` first, then `next 
 
 ## Stack
 
-Zustand (per-module stores) + React Query + SWR (both present, react-query for most new code) + Axios. UI: Ant Design, Radix, Tailwind (+`tailwindcss-rtl`). Plasmic is deeply integrated (29 projects wired in `plasmic.json`). Also: Sentry, Firebase (FCM), GrowthBook, `next-translate` (i18n, `locales/`), Matomo + GTM analytics.
+Zustand (per-module stores) + React Query + SWR (both present, react-query for most new code) + Axios. UI: Ant Design, Radix, Tailwind (+`tailwindcss-rtl`). Plasmic is deeply integrated (29 projects wired in `plasmic.json`). Also: Firebase (FCM), GrowthBook, `next-translate` (i18n, `locales/`), Matomo + GTM analytics.
 
 ## Where code goes
 
@@ -34,7 +34,7 @@ Zustand (per-module stores) + React Query + SWR (both present, react-query for m
 
 ## Config
 
-Env vars are surfaced via `next.config.js`'s `publicRuntimeConfig`/`serverRuntimeConfig`, not just `NEXT_PUBLIC_` prefixing — much of the code reads config via Next's `getConfig()`, not `process.env` directly. `.env.example` lists required vars (backend base URLs, Sentry, GrowthBook, Firebase, Plasmic token). CONTRIBUTING.md references a `.env.development.example` that doesn't currently exist in the repo — don't rely on it.
+Env vars are surfaced via `next.config.js`'s `publicRuntimeConfig`/`serverRuntimeConfig`, not just `NEXT_PUBLIC_` prefixing — much of the code reads config via Next's `getConfig()`, not `process.env` directly. `.env.example` lists required vars (backend base URLs, GrowthBook, Firebase, Plasmic token). CONTRIBUTING.md references a `.env.development.example` that doesn't currently exist in the repo — don't rely on it.
 
 ## CI / remotes
 
@@ -75,7 +75,7 @@ Jest + React Testing Library, `.spec.tsx` naming, colocated with source. Coverag
 - **Husky hooks are not actually installed** — `.husky/` has no `pre-commit`/`commit-msg` file despite `package.json` defining `lint-staged` + `commitlint.config.js`. Don't assume commits get auto-linted locally.
 - `middleware.ts` is currently a no-op stub — no request-level logic runs there.
 - `legacy-peer-deps=true` in `.npmrc` — dependency tree may have version mismatches that npm won't flag.
-- `README.md`'s "Technologies Used" list is stale (omits Plasmic, Sentry, Firebase, GrowthBook, Storybook). Don't treat it as authoritative.
+- `README.md`'s "Technologies Used" list is stale (omits Plasmic, Firebase, GrowthBook, Storybook). Don't treat it as authoritative.
 - CONTRIBUTING.md has two small inaccuracies: says PRs merge into "master" (actual default branch is `main`), and cites `https://localhost:8766` (actual `server.js` default is port 443/`$PORT`).
 
 ## Persian/RTL responses (from `.cursor/rules/rtl-persian.mdc`)

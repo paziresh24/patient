@@ -106,7 +106,7 @@ auto-merge-safe:
 # HONEST SCOPE (working-agreements §۱۲, not overclaiming): this job hits LIVE PRODUCTION URLs, not
 # a build of this MR's own code — there is no per-MR review-app for `patient` today, and building +
 # serving the full SSR app inside a throwaway CI job would require a working Plasmic project token,
-# Sentry/GrowthBook/Firebase secrets, and reachable internal APIs (not safe/cheap to fake here, see
+# GrowthBook/Firebase secrets, and reachable internal APIs (not safe/cheap to fake here, see
 # docs/working-agreements.md §۱۳ ladder-of-least-code). So this is a **regression MONITOR** — did
 # prod get worse after the last deploy / on today's schedule — not a pre-merge blocking gate. It
 # still runs on MRs so a reviewer sees the current prod budget status inline; it does NOT feed
