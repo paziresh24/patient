@@ -15,7 +15,7 @@
  * `collect.url` points at the LIVE, already-deployed production site, not a build of the current
  * MR's code. There is no per-MR preview/review-app environment for `patient` today, and building +
  * serving the full SSR app inside a throwaway CI job would need a working Plasmic project token,
- * Sentry/GrowthBook/Firebase config, and reachable internal APIs — none of which are safe or cheap
+ * GrowthBook/Firebase config, and reachable internal APIs — none of which are safe or cheap
  * to fake in a lightweight budget-check job (see §۱۳ ladder-of-least-code: this is the "good enough"
  * rung, not the ideal one). So today this is a REGRESSION MONITOR (did prod get worse after a
  * deploy / on a schedule), not a pre-merge blocking gate. The real pre-merge gate needs a per-MR

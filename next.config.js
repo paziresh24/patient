@@ -1,7 +1,6 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
-const { withSentryConfig } = require('@sentry/nextjs');
 
 const isProduction = process.env.NODE_ENV === 'production';
 // Public profiles-api host (health: https://profile.p24cloud.ir/api/health).
@@ -230,12 +229,6 @@ const nextConfig = {
     DOCTOR_APP_BASE_URL: process.env.DOCTOR_APP_BASE_URL,
     IS_FIREBASE_ENABLE: process.env.IS_FIREBASE_ENABLE,
     WORKFLOW_BASE_URL: process.env.WORKFLOW_BASE_URL,
-    SENTRY_DSN: process.env.SENTRY_DSN,
-    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
-    SENTRY_URL: process.env.SENTRY_URL,
-    SENTRY_ORG: process.env.SENTRY_ORG,
-    SENTRY_PROJECT: process.env.SENTRY_PROJECT,
-    SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
     // سرویسِ «حضورِ پزشک» روی کارتِ نتیجه. اگر آدرسِ وب‌سرویس عوض شد همین متغیر را بده؛
     // publicRuntimeConfig از envِ پروسه در زمانِ استارت خوانده می‌شود ⇒ ری‌استارت، نه rebuild.
     DOCTOR_PRESENCE_API_URL: process.env.DOCTOR_PRESENCE_API_URL,
@@ -410,14 +403,4 @@ const nextConfig = {
 
 const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig);
 
-const sentryWebpackPluginOptions = {
-  org: process.env.SENTRY_ORG,
-  project: process.env.SENTRY_PROJECT,
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-  silent: !process.env.CI,
-};
-
-// Sentry webpack plugin فقط در production — در dev کامپایل را کند می‌کند
-module.exports = isProduction
-  ? withSentryConfig(moduleExports, sentryWebpackPluginOptions)
-  : moduleExports();
+module.exports = moduleExports();

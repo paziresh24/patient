@@ -305,7 +305,6 @@ process.once('SIGINT', function () {
 
 writeLine('success', 'Boot', 'Patient server logging ready', {
   nodeEnv: process.env.NODE_ENV,
-  sentryEnv: process.env.SENTRY_ENVIRONMENT,
   pod: process.env.HOSTNAME,
   via: 'log-bootstrap.cjs',
 });
