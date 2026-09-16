@@ -4,6 +4,9 @@ import TextField from '@/common/components/atom/textField';
 import { FormEvent, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useSendDownloadLink } from '../apis/sendDownloadLink';
+import { APP_ARTICLE_BODY, APP_ARTICLE_TITLE, APP_FEATURES } from '../constants/content';
+import { TOP_CENTERS, TOP_SPECIALTIES } from '../constants/links';
+import { AppPageLink } from '../constants/links';
 import { APP_STORES, CELL_PATTERN } from '../constants/stores';
 
 const toLatinDigits = (value: string) =>
@@ -71,8 +74,57 @@ const SmsLinkForm = () => {
   );
 };
 
+const FeatureList = () => (
+  <section className="flex flex-col gap-4">
+    <Text as="h2" fontSize="lg" fontWeight="bold" className="leading-7 text-slate-900">
+      نزدیک‌ترین پزشک، گوشی شماست
+    </Text>
+    {APP_FEATURES.map(feature => (
+      <div key={feature.title} className="rounded-xl border border-slate-200 bg-white p-4">
+        <Text as="h3" fontSize="sm" fontWeight="semiBold" className="leading-6 text-slate-900">
+          {feature.title}
+        </Text>
+        <Text as="p" fontSize="sm" className="mt-1 leading-6 text-slate-600">
+          {feature.description}
+        </Text>
+      </div>
+    ))}
+  </section>
+);
+
+const LinkList = ({ title, links }: { title: string; links: AppPageLink[] }) => (
+  <section className="flex flex-col gap-3">
+    <Text as="h2" fontSize="lg" fontWeight="bold" className="leading-7 text-slate-900">
+      {title}
+    </Text>
+    <ul className="flex flex-wrap gap-2">
+      {links.map(link => (
+        <li key={link.href}>
+          <a
+            href={link.href}
+            className="inline-block rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-700 transition hover:border-primary hover:text-primary"
+          >
+            {link.title}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+);
+
+const Article = () => (
+  <section className="flex flex-col gap-2">
+    <Text as="h2" fontSize="lg" fontWeight="bold" className="leading-7 text-slate-900">
+      {APP_ARTICLE_TITLE}
+    </Text>
+    <Text as="p" fontSize="sm" className="leading-7 text-slate-600">
+      {APP_ARTICLE_BODY}
+    </Text>
+  </section>
+);
+
 const AppDownload = () => (
-  <div className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-6" dir="rtl">
+  <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 px-4 py-6" dir="rtl">
     <div className="flex flex-col items-center gap-3 text-center">
       <img src="/img/app-download/logopzdl.png" alt="پذیرش۲۴" width={72} height={72} className="h-[72px] w-[72px]" />
       <Text as="h1" fontSize="xl" fontWeight="bold" className="leading-8 text-slate-900">
@@ -88,6 +140,14 @@ const AppDownload = () => (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <SmsLinkForm />
     </div>
+
+    <FeatureList />
+
+    <LinkList title="مراکز درمانی برتر پذیرش۲۴" links={TOP_CENTERS} />
+
+    <LinkList title="دریافت نوبت حضوری از بهترین پزشکان ایران" links={TOP_SPECIALTIES} />
+
+    <Article />
 
     <Text as="p" fontSize="sm" className="text-center leading-6 text-slate-600">
       دنبال ویزیت آنلاین هستید؟{' '}
