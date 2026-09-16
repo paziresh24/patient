@@ -17,7 +17,7 @@ import { armDismissClickShield } from '../utils/dismissClickShield';
  */
 const DRAWER_BASE_Z = 900;
 const DESKTOP_EXIT_MS = 200;
-const MOBILE_CLICK_SHIELD_MS = 500;
+const MOBILE_CLICK_SHIELD_MS = 900;
 
 interface DsDrawerProps {
   trigger?: ReactNode;

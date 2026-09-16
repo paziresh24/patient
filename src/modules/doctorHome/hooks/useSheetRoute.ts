@@ -2,8 +2,8 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 const STACK_KEY = 'sheets';
-/** جلوگیری از باز شدن مجدد بعد از ghost-click یا URL قدیمی */
-const OPEN_SUPPRESS_AFTER_CLOSE_MS = 600;
+/** جلوگیری از باز شدن مجدد بعد از ghost-click، popstate تکراری، یا URL قدیمی */
+const OPEN_SUPPRESS_AFTER_CLOSE_MS = 1000;
 
 const normalizePath = (pathname: string) => (pathname === '/_' ? '/_/' : pathname);
 
@@ -119,6 +119,25 @@ function commitStackToUrl(
   writeBrowserHistory(buildLocationQuery(queryFromLocation(), stack, extraParams), method);
 }
 
+function stripKeyFromLocation(key: string, extraParamsToRemove: Record<string, string> = {}) {
+  if (typeof window === 'undefined') return;
+  const currentStack = readStack();
+  if (!currentStack.includes(key)) return;
+
+  const baseQuery = queryFromLocation();
+  Object.keys(extraParamsToRemove).forEach(param => {
+    delete baseQuery[param];
+  });
+  writeBrowserHistory(
+    buildLocationQuery(
+      baseQuery,
+      currentStack.filter(sheetKey => sheetKey !== key),
+      {},
+    ),
+    'replace',
+  );
+}
+
 function isOpenSuppressed(key: string) {
   return Date.now() - getEntry(key).lastClosedAt < OPEN_SUPPRESS_AFTER_CLOSE_MS;
 }
@@ -128,7 +147,10 @@ function syncSheetFromBrowserNavigation(key: string) {
   const isOpenInUrl = readStack().includes(key);
   const entry = getEntry(key);
 
-  if (isOpenInUrl && !entry.open && isOpenSuppressed(key)) return;
+  if (isOpenInUrl && !entry.open && isOpenSuppressed(key)) {
+    stripKeyFromLocation(key, entry.lastExtraParams);
+    return;
+  }
 
   if (entry.open !== isOpenInUrl) {
     patchSheet(key, { open: isOpenInUrl });
@@ -176,14 +198,23 @@ export function useSheetRoute(key: string) {
     (extraParams?: Record<string, string>) => {
       if (isOpenSuppressed(key)) return;
 
+      const entry = getEntry(key);
+      const currentStack = readStack();
+      const extras = extraParams ?? {};
+      const alreadyOpenOnTop = entry.open && currentStack[currentStack.length - 1] === key;
+
       patchSheet(key, {
-        lastExtraParams: extraParams ?? {},
+        lastExtraParams: extras,
         open: true,
       });
 
-      const currentStack = readStack();
+      if (alreadyOpenOnTop) {
+        commitStackToUrl(currentStack, extras, 'replace');
+        return;
+      }
+
       const newStack = [...currentStack.filter(sheetKey => sheetKey !== key), key];
-      commitStackToUrl(newStack, extraParams ?? {}, 'push');
+      commitStackToUrl(newStack, extras, 'push');
     },
     [key],
   );
@@ -245,15 +276,14 @@ export function useSheetRoute(key: string) {
 
       if (useBack) {
         window.history.back();
+        window.setTimeout(() => {
+          if (getEntry(key).open) return;
+          stripKeyFromLocation(key, extraParamsToRemove);
+        }, 0);
         return;
       }
 
-      const newStack = currentStack.filter(sheetKey => sheetKey !== key);
-      const baseQuery = queryFromLocation();
-      Object.keys(extraParamsToRemove).forEach(param => {
-        delete baseQuery[param];
-      });
-      writeBrowserHistory(buildLocationQuery(baseQuery, newStack, {}), 'replace');
+      stripKeyFromLocation(key, extraParamsToRemove);
     },
     [key],
   );
