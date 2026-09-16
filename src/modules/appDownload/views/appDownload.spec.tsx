@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AppDownload from './appDownload';
 import { APP_STORES } from '../constants/stores';
+import { TOP_CENTERS, TOP_SPECIALTIES } from '../constants/links';
+import { APP_ARTICLE_TITLE, APP_FEATURES } from '../constants/content';
 
 const mutate = jest.fn();
 jest.mock('../apis/sendDownloadLink', () => ({
@@ -33,5 +35,16 @@ describe('AppDownload', () => {
     fireEvent.change(screen.getByPlaceholderText(/۰۹۱۲/), { target: { value: '۰۹۱۲۳۴۵۶۷۸۹' } });
     fireEvent.click(screen.getByText('ارسال لینک'));
     expect(mutate).toHaveBeenCalledWith('09123456789', expect.any(Object));
+  });
+
+  // The PHP page this replaced earns ~12.6k Google visits a month on this text
+  // and these internal links; a redesign that drops them costs that traffic.
+  it('keeps the search-visible content: features, centre and specialty links, article', () => {
+    render(<AppDownload />);
+    expect(screen.getByRole('heading', { name: APP_ARTICLE_TITLE })).toBeInTheDocument();
+    APP_FEATURES.forEach(feature => expect(screen.getByText(feature.title)).toBeInTheDocument());
+    [...TOP_CENTERS, ...TOP_SPECIALTIES].forEach(link => {
+      expect(screen.getByText(link.title).closest('a')).toHaveAttribute('href', link.href);
+    });
   });
 });
