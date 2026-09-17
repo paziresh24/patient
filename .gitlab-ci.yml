@@ -78,6 +78,18 @@ ai-review:
         exit 1
       fi
 
+# Direct-download APK guard (2026-09-17). The file used to be copied onto the server by hand, a
+# deploy wiped it, and the /app button pointed at a 404 for weeks. It now ships in public/apps;
+# this blocks any merge that removes it, swaps in another flavour, or signs it with another key.
+direct-apk-guard:
+  stage: review
+  image: python:3.12-alpine
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - python3 scripts/ci-check-direct-apk.py
+
 # Auto-merge only when: pipeline jobs succeed, ai-review READY, low-risk diff.
 # Enable with CI variable AUTO_MERGE_SAFE_MRS=true. Token must be @harun Maintainer.
 auto-merge-safe:
@@ -85,6 +97,7 @@ auto-merge-safe:
   image: python:3.12-alpine
   needs:
     - job: ai-review
+    - job: direct-apk-guard
     # DR-08 §۲۷.۴.۱ — گیتِ scoped: اگر `search-e2e` در این pipeline اجرا شده باشد باید سبز باشد،
     # وگرنه merge نمی‌شود. `optional: true` یعنی MRهایی که مسیرهای search/e2e را دست نزده‌اند
     # (یعنی کارِ بقیه‌ی تیم‌ها روی این کدبیسِ مشترک) اصلاً تحتِ تأثیر قرار نمی‌گیرند.
