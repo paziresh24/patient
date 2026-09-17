@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import AppDownload from './appDownload';
-import { APP_STORES } from '../constants/stores';
+import { APP_STORES, DIRECT_APK_PATH } from '../constants/stores';
 import { TOP_CENTERS, TOP_SPECIALTIES } from '../constants/links';
 import { APP_ARTICLE_TITLE, APP_FEATURES } from '../constants/content';
 
@@ -19,7 +19,11 @@ describe('AppDownload', () => {
       const link = screen.getByText(store.label).closest('a');
       expect(link).toHaveAttribute('href', store.href);
     });
-    expect(screen.queryByText(/دانلود مستقیم/)).not.toBeInTheDocument();
+  });
+
+  it('offers the direct download on the page', () => {
+    render(<AppDownload />);
+    expect(screen.getByText(/دانلود مستقیم/).closest('a')).toHaveAttribute('href', DIRECT_APK_PATH);
   });
 
   it('rejects an invalid mobile number without calling the API', () => {
