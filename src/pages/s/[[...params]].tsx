@@ -25,6 +25,7 @@ import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import Suggestion from '@/modules/search/view/suggestion';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
+import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -69,6 +70,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
   const shouldUseSearchViewEventRoutesList = useFeatureValue<{ routes: Array<string | null> }>('search:use-front-end-search-view-event', {
     routes: [],
   });
+  // City × specialty SEO experiment: only routes listed in this flag are treated (empty = off everywhere).
+  const listingSeoExperiment = useFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] });
 
   const {
     asPath,
@@ -251,6 +254,18 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
     [handleChange],
   );
 
+  const experimentSeo = useMemo(
+    () =>
+      buildListingSeoExperiment({
+        asPath,
+        routes: listingSeoExperiment?.routes ?? [],
+        crumbs: (seoInfo as any)?.jsonld,
+        total,
+        result: result as any,
+      }),
+    [asPath, listingSeoExperiment, seoInfo, total, result],
+  );
+
   if (error) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[60vh] space-y-4 p-5">
@@ -265,7 +280,18 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
   return (
     <>
       <Fragment name="LocationSelectionScript" />
-      <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
+      {experimentSeo ? (
+        <Seo
+          {...seoInfo}
+          title={experimentSeo.title}
+          description={experimentSeo.description}
+          canonicalUrl={seoInfo?.canonical_link}
+          jsonlds={experimentSeo.jsonlds}
+          host={host}
+        />
+      ) : (
+        <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
+      )}
       <div className={`flex flex-col items-center justify-center bg-white ${isMobile ? 'sticky top-0 z-20' : ''}`}>
         <Suggestion showPlasmicSuggestion={showPlasmicSuggestion} key={asPath.toString()} overlay />
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
