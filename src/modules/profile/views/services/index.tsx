@@ -6,6 +6,7 @@ import useResponsive from '@/common/hooks/useResponsive';
 import useWebView from '@/common/hooks/useWebView';
 import useModal from '@/common/hooks/useModal';
 import { CENTERS } from '@/common/types/centers';
+import { substituteCity } from '@/common/utils/substituteInPersonLine';
 import classNames from '@/common/utils/classNames';
 import { isNativeWebView } from '@/common/utils/isNativeWebView';
 import scrollIntoViewWithOffset from '@/common/utils/scrollIntoViewWithOffset';
@@ -378,7 +379,7 @@ export const Services = ({
           displayName={doctor.display_name}
           expertises={expertises}
           availableTime={sortedAvalaibleTime()}
-          dcotorCity={doctor?.city_en_slug}
+          dcotorCity={substituteCity(doctor?.city_en_slug, centers)}
         />
         {renderServicesPlacementWidgets()}
       </div>
@@ -446,7 +447,7 @@ export const Services = ({
               displayName={doctor.display_name}
               expertises={expertises}
               availableTime={formatSamanAvailabilityTime(scopedInPerson.nearestAvailableTime) || undefined}
-              dcotorCity={doctor?.city_en_slug}
+              dcotorCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
             />
           ) : (

@@ -5,7 +5,9 @@ import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
-import buildSubstituteDoctorSearch from '@/common/utils/buildSubstituteDoctorSearch';
+import buildSubstituteDoctorSearch, { SUBSTITUTE_DOCTOR_SEARCH_REF, buildSubstituteDoctorSearchText } from '@/common/utils/buildSubstituteDoctorSearch';
+import { buildInPersonLine } from '@/common/utils/substituteInPersonLine';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import SearchCard from '@/modules/search/components/card/card';
@@ -35,6 +37,19 @@ const SubstituteDoctorButton = ({
   const searchData = useSearch(buildSubstituteDoctorSearch(expertises?.expertises, doctorCity), {
     enabled: !customize.partnerKey,
   });
+  // Online visit stays the main action; in-person is offered as one quieter line (owner 2026-09-18,
+  // ghane WA §16.9.1). Off by default: GrowthBook `profile:substitute-online-first`.
+  const onlineFirst = useFeatureIsOn('profile:substitute-online-first');
+  const inPersonText = buildSubstituteDoctorSearchText(expertises?.expertises);
+  const inPersonSearch = useSearch(
+    { route: decodeURIComponent(doctorCity || ''), query: { ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: inPersonText } },
+    { enabled: onlineFirst && !customize.partnerKey && !!doctorCity && !!inPersonText },
+  );
+  const inPersonLine = useMemo(
+    () => (onlineFirst ? buildInPersonLine(inPersonSearch.data?.search?.result, displayName) : null),
+    [onlineFirst, inPersonSearch.data, displayName],
+  );
+  const groupName = expertises?.group_expertises?.[0]?.name;
   const { changeRoute } = useSearchRouting();
 
   const handleOpenSubstituteDoctorModal = () => {
@@ -60,6 +75,19 @@ const SubstituteDoctorButton = ({
       return location.assign(url.replace('/dr/', '/booking/') + '?centerId=5532&skipTimeSelectStep=true');
     }
     return location.assign(url + '?centerTarget=5532');
+  };
+
+  const handleClickInPersonLine = () => {
+    splunkInstance('search').sendEvent({
+      group: 'profile_visit_online_doctor_recommendation',
+      type: 'profile_visit_online_doctor_recommendation-click-inperson-line',
+      event: {
+        slug: substituteDoctor?.url?.replace('/dr/', ''),
+        city: doctorCity,
+        count: inPersonLine?.count,
+      },
+    });
+    location.assign(`/s/${doctorCity}/?text=${encodeURIComponent(inPersonText)}`);
   };
 
   const handleClickMoreDoctors = () => {
@@ -113,11 +141,18 @@ const SubstituteDoctorButton = ({
         {searchData.isSuccess && substituteDoctor?.url && (
           <div className="flex flex-col mb-2 space-y-2">
             <div className="flex bg-slate-50 border-slate-200 text-slate-900 items-center p-3 space-s-2 rounded-md border">
-              <Text className="text-sm font-medium">{displayName} نوبت ندارد.</Text>
+              <Text className="text-sm font-medium">{displayName} نوبت {onlineFirst ? 'اینترنتی ' : ''}ندارد.</Text>
             </div>
-            <div className="p-3 bg-green-600 border-green-700 text-sm font-medium text-white rounded-md border">
-              طبق نظر بیماران، مشابه ترین پزشک آنلاین به {displayName}:
-            </div>
+            {onlineFirst ? (
+              <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
+                <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
+                <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
+              </div>
+            ) : (
+              <div className="p-3 bg-green-600 border-green-700 text-sm font-medium text-white rounded-md border">
+                طبق نظر بیماران، مشابه ترین پزشک آنلاین به {displayName}:
+              </div>
+            )}
             <div onClick={() => handleClickDoctorCard({ url: substituteDoctor.url, element: 'card' })}>
               <SearchCard
                 avatarSize="lg"
@@ -144,6 +179,12 @@ const SubstituteDoctorButton = ({
               />
             </div>
           </div>
+        )}
+        {onlineFirst && inPersonLine && (
+          <Button block size="sm" className="text-xs" variant="text" onClick={handleClickInPersonLine}>
+            ترجیح می‌دهید حضوری بروید؟ {inPersonLine.count} پزشک {groupName ?? ''}
+            {inPersonLine.cityName ? ` در ${inPersonLine.cityName}` : ''}، اولین نوبت {inPersonLine.earliest}
+          </Button>
         )}
         <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
           مشاهده سایر پزشکان آنلاین {expertises.group_expertises[0]?.name} مشابه
