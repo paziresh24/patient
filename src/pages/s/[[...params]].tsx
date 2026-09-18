@@ -63,7 +63,7 @@ import useLockScroll from '@/common/hooks/useLockScroll';
 import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
 
-const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
+const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes }: any) => {
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
@@ -258,12 +258,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
     () =>
       buildListingSeoExperiment({
         asPath,
-        routes: listingSeoExperiment?.routes ?? [],
+        // SSR reads the list from getServerSideProps: the client GrowthBook singleton is not loaded
+        // on the server, so the hook alone only changed the head after hydration (invisible to crawlers).
+        routes: listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
         crumbs: (seoInfo as any)?.jsonld,
         total,
         result: result as any,
       }),
-    [asPath, listingSeoExperiment, seoInfo, total, result],
+    [asPath, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
   );
 
   if (error) {
@@ -432,6 +434,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let showPlasmicResult: boolean = false;
     let showPlasmicSort: boolean = false;
     let showPlasmicConsultBanner: boolean = false;
+    let listingSeoRoutes: Array<string | null> = [];
 
     const host = getHost(context.req.headers as unknown as HeaderBag);
     const path = context.resolvedUrl;
@@ -447,6 +450,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicResult = growthbook.isOn('search_plasmic_result');
       showPlasmicSort = growthbook.isOn('search_plasmic_sort');
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
+      listingSeoRoutes = growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
     } catch (error) {
       console.error(error);
     }
@@ -493,6 +497,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             url,
           },
           isMainSite,
+          listingSeoRoutes,
         },
       };
     } catch (error) {
