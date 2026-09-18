@@ -40,6 +40,7 @@ import dynamic from 'next/dynamic';
 import { useProfileClientFetch } from '@/modules/profile/hooks/useProfileClientFetch';
 import { useProfileHamdastWidgets } from '@/modules/profile/hooks/useProfileHamdastWidgets';
 import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
+import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShowProfileHeadRateBox';
 import { recordMicroserviceProfilePageView } from '@/modules/profile/utils/recordMicroserviceProfilePageView';
 import {
   isPicUserImageUrl,
@@ -702,35 +703,37 @@ const DoctorProfile = (props: any) => {
                               }}
                             />
                           ))}
-                        <RaviGlobalContextsProvider>
-                          <div
-                            className="self-center cursor-pointer"
-                            role="button"
-                            tabIndex={0}
-                            aria-label="مشاهده نظرات و امتیاز پزشک"
-                            onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                scrollIntoViewWithOffset('#reviews', 90);
-                              }
-                            }}
-                          >
-                            <Fragment2
-                              name="RateAndCommentCount2"
-                              Component={PlasmicRateAndCommentCount}
-                              args={{
-                                ...profileData,
-                                rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
-                                rate:
-                                  customize.showRateAndReviews &&
-                                  !dontShowRateAndReviewMessage &&
-                                  formatAverageRate(profileData.feedbacks?.details?.average_rates),
-                                hideRates: profileData.feedbacks?.details?.hide_rates,
+                        {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
+                          <RaviGlobalContextsProvider>
+                            <div
+                              className="self-center cursor-pointer"
+                              role="button"
+                              tabIndex={0}
+                              aria-label="مشاهده نظرات و امتیاز پزشک"
+                              onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  scrollIntoViewWithOffset('#reviews', 90);
+                                }
                               }}
-                            />
-                          </div>
-                        </RaviGlobalContextsProvider>
+                            >
+                              <Fragment2
+                                name="RateAndCommentCount2"
+                                Component={PlasmicRateAndCommentCount}
+                                args={{
+                                  ...profileData,
+                                  rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
+                                  rate:
+                                    customize.showRateAndReviews &&
+                                    !dontShowRateAndReviewMessage &&
+                                    formatAverageRate(profileData.feedbacks?.details?.average_rates),
+                                  hideRates: profileData.feedbacks?.details?.hide_rates,
+                                }}
+                              />
+                            </div>
+                          </RaviGlobalContextsProvider>
+                        ) : null}
                       </div>
                     ),
                   }}
