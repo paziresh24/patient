@@ -35,10 +35,16 @@ export function unwrapDiscountInquiryPayload(data: unknown): DiscountInquiryPayl
   return body;
 }
 
+function vatOnRemainingService(originalVat: number | undefined, servicePrice: number, remainingService: number) {
+  if (remainingService <= 0) return 0;
+  if (originalVat == null || servicePrice <= 0) return originalVat ?? 0;
+  return Math.round((originalVat * remainingService) / servicePrice);
+}
+
 export function mapDiscountInquirySuccess(result: DiscountInquiryResult | undefined | null, code: string) {
   const servicePrice = parseDiscountMoney(result?.service_price);
   const grossPrice = parseDiscountMoney(result?.price);
-  const vat = parseDiscountMoney(result?.vat);
+  let vat = parseDiscountMoney(result?.vat);
   const percent = parseDiscountMoney(result?.percent);
   const maxPrice = parseDiscountMoney(result?.max_price);
   let discount = parseDiscountMoney(result?.discount_price);
@@ -52,12 +58,17 @@ export function mapDiscountInquirySuccess(result: DiscountInquiryResult | undefi
     }
   }
 
+  const remainingService = servicePrice != null && discount != null ? Math.max(0, servicePrice - discount) : undefined;
   const basePayable = grossPrice ?? (servicePrice != null ? servicePrice + (vat ?? 0) : undefined);
   const discountLooksUnapplied =
-    discount != null && discount > 0 && (payable == null || (basePayable != null && payable === basePayable));
+    discount != null &&
+    discount > 0 &&
+    (payable == null || (basePayable != null && payable === basePayable) || remainingService === 0);
 
-  if (discountLooksUnapplied && basePayable != null) {
-    payable = Math.max(0, basePayable - discount);
+  // Clinic historically returned payable_cost=0 for 100% (tax not charged). Recalculate VAT on remaining service.
+  if (discountLooksUnapplied && remainingService != null && servicePrice != null) {
+    vat = vatOnRemainingService(vat, servicePrice, remainingService);
+    payable = remainingService + vat;
   }
 
   return {
