@@ -2,6 +2,22 @@ const { createServer } = require('https');
 const https = require('https');
 const fs = require('fs');
 const { parse } = require('url');
+
+// Before Next loads axios clients: keepAlive https.Agent ignores HTTPS_PROXY.
+// SSR behind V2BOX needs an explicit tunnel agent (Node-only — never from client.ts).
+(() => {
+  const proxyUrl =
+    process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy || '';
+  if (!proxyUrl) return;
+  try {
+    const { HttpsProxyAgent } = require('https-proxy-agent');
+    global.__P24_PROXY_HTTPS_AGENT = new HttpsProxyAgent(proxyUrl);
+    console.log(`> SSR outbound HTTPS via proxy ${proxyUrl}`);
+  } catch (err) {
+    console.warn('> Could not init HTTPS proxy agent:', err && err.message ? err.message : err);
+  }
+})();
+
 const next = require('next');
 
 const dev = process.env.NODE_ENV !== 'production';

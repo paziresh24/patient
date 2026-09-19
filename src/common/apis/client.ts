@@ -12,10 +12,27 @@ const isServer = typeof window === 'undefined';
 export const httpAgent = new http.Agent({ keepAlive: true, timeout: 15_000 });
 export const httpsAgent = new https.Agent({ keepAlive: true, timeout: 15_000 });
 
+/** Set by `server.js` when HTTPS_PROXY is present — never require proxy agents here (client bundle). */
+function resolveOutboundAgents(keepAlive: boolean) {
+  const fallback = {
+    httpAgent: new http.Agent({ keepAlive, timeout: 15_000 }),
+    httpsAgent: new https.Agent({ keepAlive, timeout: 15_000 }),
+  };
+  if (!isServer) return fallback;
+  const proxyHttps = (globalThis as any).__P24_PROXY_HTTPS_AGENT;
+  if (!proxyHttps) return keepAlive ? { httpAgent, httpsAgent } : fallback;
+  return {
+    httpAgent: keepAlive ? httpAgent : fallback.httpAgent,
+    httpsAgent: proxyHttps,
+    proxy: false as const,
+  };
+}
+
+const outboundAgents = resolveOutboundAgents(true);
+
 const baseConfig = {
   maxRedirects: 5,
-  httpAgent,
-  httpsAgent,
+  ...outboundAgents,
   transitional: { clarifyTimeoutError: true },
   ...(isServer && {
     headers: {
@@ -154,11 +171,16 @@ export const hamdastClient = axios.create({
   ...baseConfig,
 });
 
+/** Steve Biko — public doctor insurance (bimehnama successor). No credentials on public GET. */
+export const bikoClient = axios.create({
+  baseURL: publicRuntimeConfig.BIKO_API_BASE_URL || 'https://biko.paziresh24.com',
+  ...baseConfig,
+});
+
 export const drProfileClient = axios.create({
   baseURL: `https://drprofile.paziresh24.com`,
   ...baseConfig,
-  httpAgent: new http.Agent({ keepAlive: false }),
-  httpsAgent: new https.Agent({ keepAlive: false }),
+  ...resolveOutboundAgents(false),
 });
 
 export const samanClient = axios.create({
@@ -178,6 +200,7 @@ attachServerErrorLogger(clinicClient, 'ClinicAPI');
 attachServerErrorLogger(contentClient, 'ContentAPI');
 attachServerErrorLogger(workflowClient, 'WorkflowAPI');
 attachServerErrorLogger(hamdastClient, 'HamdastAPI');
+attachServerErrorLogger(bikoClient, 'BikoAPI');
 attachServerErrorLogger(drProfileClient, 'DrProfileAPI');
 attachServerErrorLogger(samanClient, 'SamanAPI');
 
