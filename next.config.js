@@ -33,10 +33,7 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  // Standalone → slim runtime image (CI keeps full tree via Docker `builder` target).
-  output: 'standalone',
-  // Source maps bloated image/build; enable locally with PRODUCE_SOURCE_MAPS=true if needed.
-  productionBrowserSourceMaps: process.env.PRODUCE_SOURCE_MAPS === 'true',
+  productionBrowserSourceMaps: true,
   experimental: {
     instrumentationHook: true,
     // INP was missing here, so `reportWebVitals` delivered INP with no attribution at all and the RUM
