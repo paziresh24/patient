@@ -18,7 +18,11 @@ const MAX_PAGES = 6; // ≤300 doctors
 export type CenterDoctorLink = { name: string; url: string; expertise?: string };
 type Fetcher = (params: { route: string; query?: any; timeout?: number }) => Promise<any>;
 
-const cache = createBoundedCache<CenterDoctorLink[]>({ ttlMs: 30 * 60 * 1000, failTtlMs: 2 * 60 * 1000 });
+const cache = createBoundedCache<CenterDoctorLink[]>({
+  ttlMs: 30 * 60 * 1000,
+  failTtlMs: 2 * 60 * 1000,
+  staleMs: 24 * 60 * 60 * 1000, // keep serving the last good list while refreshing
+});
 export const __clearCenterDoctorLinksCache = () => cache.clear();
 
 const safeDecode = (value: string) => {
@@ -46,10 +50,23 @@ export const isServiceListing = (title: string): boolean => {
   return !name || SERVICE_TITLE_PATTERN.test(name);
 };
 
-// «فاطمه صابری(اتاق عمل)» → «فاطمه صابری»: the bracket names the service booked, not the person.
+// «دکتر فاطمه صابری(اتاق عمل)» → «فاطمه صابری»: no «دکتر» (not every row is a physician, and the
+// wall of repeated prefixes read as spam); the bracket names the service booked, not the person.
 const cleanDisplayName = (title: string) =>
   title
     .replace(/\([^)]*\)?/g, ' ')
+    .replace(/^\s*دکتر\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Key for "same person": Arabic/Persian letter variants, آ/ا, ZWNJ and spaces unified. */
+export const normalizePersonName = (title: string) =>
+  cleanDisplayName(title)
+    .replace(/ي/g, 'ی')
+    .replace(/ى/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[آأإ]/g, 'ا')
+    .replace(/[\u200c\u200e\u200f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
@@ -68,9 +85,10 @@ export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
       const displayName = String(item.title || item.display_name || '').trim();
       if (!displayName || isServiceListing(displayName)) continue;
       seen.add(url);
-      const name = [item.prefix, cleanDisplayName(displayName)].filter(Boolean).join(' ');
-      if (seenNames.has(name)) continue;
-      seenNames.add(name);
+      const name = cleanDisplayName(displayName);
+      const key = normalizePersonName(displayName);
+      if (!name || seenNames.has(key)) continue;
+      seenNames.add(key);
       const expertise = String(item.display_expertise ?? '').split(',')[0].trim();
       out.push({ name, url, ...(expertise && { expertise }) });
     }

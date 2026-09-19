@@ -8,8 +8,10 @@ import { createBoundedCache } from './boundedCache';
  * - Named doctors only when the profile allows recommending other doctors — the exact gate of the
  *   existing Recommend widget (aside.tsx). Otherwise no search call is made and only the listing link
  *   (/s/{city}/{specialty}/) is shown.
- * - City/specialty slugs come from the profile's own similarLinks (/s/ir/{group}/, /s/{city}/doctor/),
- *   which are the URLs search already serves; group_expertises / centers are the fallback.
+ * - Specialty = the doctor's MAIN expertise (first non-GP entry of expertises.expertises), listed at the
+ *   expertise-level route /s/{city}/exp-{slug}/ (group_expertises order is not the main specialty:
+ *   a neurosurgeon's first group is neurology, a dermatology resident's is GP). GPs go to
+ *   /s/{city}/general-practitioner/. City = the doctor's first physical centre (not another office).
  * - Cost: per-pod cache per (city, specialty) — 10 min for results, 2 min for failures/empty —
  *   hard 400 ms wait, silent skip on failure; a timed-out call still fills the cache in the background.
  */
@@ -21,14 +23,19 @@ export const SIMILAR_DOCTORS_TIMEOUT_MS = 400;
 export type SimilarDoctor = { name: string; url: string; expertise?: string };
 export type SimilarDoctorsData = {
   cityName: string;
-  groupName: string;
+  /** Persian label of the listing, e.g. «متخصصان جراحی مغز و اعصاب در تهران» / «پزشکان عمومی تهران». */
+  label: string;
   listUrl: string;
   doctors: SimilarDoctor[];
 };
-type Target = { citySlug: string; cityName: string; groupSlug: string; groupName: string; selfSlug: string };
+type Target = { route: string; cityName: string; label: string; selfSlug: string };
 type Fetcher = (params: { route: string; query?: any; timeout?: number }) => Promise<any>;
 
-const cache = createBoundedCache<SimilarDoctor[]>({ ttlMs: 10 * 60 * 1000, failTtlMs: 2 * 60 * 1000 });
+const cache = createBoundedCache<SimilarDoctor[]>({
+  ttlMs: 10 * 60 * 1000,
+  failTtlMs: 2 * 60 * 1000,
+  staleMs: 24 * 60 * 60 * 1000,
+});
 
 export const __clearSimilarDoctorsCache = () => cache.clear();
 
@@ -51,36 +58,54 @@ export const canRecommendOtherDoctors = (props: any): boolean =>
     props?.information?.should_recommend_other_doctors && props?.centers?.[0] && props?.expertises?.expertises?.[0],
   );
 
-const linkPaths = (similarLinks: any): string[] =>
-  (Array.isArray(similarLinks) ? similarLinks : [])
-    .map((item: any) => (typeof item?.link === 'string' ? item.link : ''))
-    .map((link: string) => link.replace(/^https?:\/\/[^/]+/, ''))
-    .filter(Boolean);
+const GP_SLUGS = new Set(['medical', 'general-practitioner', 'general', 'gp']);
+
+const expertiseSlug = (e: any): string => e?.slug ?? e?.expertise?.en_slug ?? e?.expertise_slug ?? e?.en_slug ?? '';
+const expertiseName = (e: any): string =>
+  String(e?.expertise_name ?? e?.expertise?.name ?? e?.name ?? '').trim();
 
 export const pickSimilarDoctorsTarget = (props: any): Target | null => {
-  const paths = linkPaths(props?.similarLinks);
-  const groups: any[] = props?.expertises?.group_expertises ?? [];
-  const centers: any[] = (props?.centers ?? []).filter(
+  const center = (props?.centers ?? []).find(
     (c: any) => c?.city_en_slug && c.city_en_slug !== 'ir' && String(c?.id) !== IGNORED_CENTER_ID,
   );
+  if (!center) return null;
+  const citySlug: string = center.city_en_slug;
+  const cityName: string = center.city ?? '';
+  const inCity = cityName ? ` در ${cityName}` : '';
+  const selfSlug = props?.information?.slug ?? props?.slug ?? '';
 
-  const groupFromLinks = paths.map(p => p.match(/^\/s\/ir\/([^/]+)\/?$/)?.[1]).find(Boolean);
-  const cityFromLinks = paths
-    .map(p => p.match(/^\/s\/([^/]+)\/doctor\/?$/)?.[1])
-    .find(slug => slug && slug !== 'ir');
+  const expertises: any[] = props?.expertises?.expertises ?? [];
+  const groups: any[] = props?.expertises?.group_expertises ?? [];
 
-  const groupSlug = groupFromLinks ?? groups.map(g => g?.en_slug || g?.slug).find(Boolean);
-  const citySlug = cityFromLinks ?? centers[0]?.city_en_slug;
-  if (!groupSlug || !citySlug) return null;
+  const main = expertises.find(e => expertiseSlug(e) && !GP_SLUGS.has(expertiseSlug(e)) && expertiseName(e));
+  if (main) {
+    return {
+      route: `${citySlug}/exp-${expertiseSlug(main)}`,
+      cityName,
+      label: `متخصصان ${expertiseName(main)}${inCity}`,
+      selfSlug,
+    };
+  }
 
-  const group = groups.find(g => (g?.en_slug || g?.slug) === groupSlug) ?? groups[0];
-  const center = centers.find(c => c.city_en_slug === citySlug);
+  const isGp =
+    expertises.some(e => GP_SLUGS.has(expertiseSlug(e))) ||
+    (!expertises.length && groups.some(g => GP_SLUGS.has(g?.en_slug || g?.slug)));
+  if (isGp) {
+    return {
+      route: `${citySlug}/general-practitioner`,
+      cityName,
+      label: `پزشکان عمومی${cityName ? ` ${cityName}` : ''}`,
+      selfSlug,
+    };
+  }
+
+  const group = groups.find(g => (g?.en_slug || g?.slug) && g?.name);
+  if (!group) return null;
   return {
-    citySlug,
-    cityName: center?.city ?? '',
-    groupSlug,
-    groupName: group?.name ?? '',
-    selfSlug: props?.information?.slug ?? props?.slug ?? '',
+    route: `${citySlug}/${group.en_slug || group.slug}`,
+    cityName,
+    label: `متخصصان ${group.name}${inCity}`,
+    selfSlug,
   };
 };
 
@@ -116,8 +141,8 @@ export const getSimilarDoctorsInCity = async (
   try {
     const target = pickSimilarDoctorsTarget(props);
     if (!target) return null;
-    const route = `${target.citySlug}/${target.groupSlug}`;
-    const base = { cityName: target.cityName, groupName: target.groupName, listUrl: `/s/${route}/` };
+    const { route } = target;
+    const base = { cityName: target.cityName, label: target.label, listUrl: `/s/${route}/` };
 
     if (!canRecommendOtherDoctors(props)) return { ...base, doctors: [] };
 

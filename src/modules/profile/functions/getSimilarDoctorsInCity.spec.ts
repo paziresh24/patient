@@ -16,8 +16,14 @@ const props = {
     { id: '5532', city: 'ویزیت آنلاین', city_en_slug: 'ir' },
   ],
   expertises: {
-    expertises: [{ alias_title: 'متخصص مغز و اعصاب' }],
-    group_expertises: [{ en_slug: 'neurology', name: 'مغز و اعصاب' }],
+    expertises: [
+      { alias_title: 'متخصص جراحی مغز و اعصاب', expertise_name: 'جراحی مغز و اعصاب', slug: 'neurosurgery' },
+      { alias_title: 'دکترای حرفه‌ای پزشکی', expertise_name: 'پزشکی', slug: 'medical' },
+    ],
+    group_expertises: [
+      { en_slug: 'neurology', name: 'مغز و اعصاب' },
+      { en_slug: 'general-practitioner', name: 'پزشک عمومی' },
+    ],
   },
   similarLinks: [],
 };
@@ -43,31 +49,48 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 beforeEach(() => __clearSimilarDoctorsCache());
 
 describe('pickSimilarDoctorsTarget', () => {
-  it('uses the first physical-centre city and the first specialty group', () => {
+  it("uses the doctor's MAIN specialty (first expertise), not the first group", () => {
     expect(pickSimilarDoctorsTarget(props)).toEqual({
-      citySlug: 'tehran',
+      route: 'tehran/exp-neurosurgery',
       cityName: 'تهران',
-      groupSlug: 'neurology',
-      groupName: 'مغز و اعصاب',
+      label: 'متخصصان جراحی مغز و اعصاب در تهران',
       selfSlug: 'دکتر-خود',
     });
   });
 
-  it('prefers the slugs of the profile similarLinks (the URLs search already serves)', () => {
+  it('a dermatology resident goes to skin diseases, not GP', () => {
     const target = pickSimilarDoctorsTarget({
       ...props,
-      centers: [{ id: '1', city: 'شیراز', city_en_slug: 'shiraz' }],
-      expertises: { ...props.expertises, group_expertises: [{ en_slug: 'cardiology', name: 'قلب' }] },
-      similarLinks: [
-        { caption: 'متخصص قلب و عروق', link: '/s/ir/cardiovascular/' },
-        { caption: 'پزشکان شیراز', link: '/s/shiraz/doctor/' },
-        { caption: 'بیمارستان های شیراز', link: '/s/shiraz/center/' },
-      ],
+      expertises: {
+        expertises: [
+          { alias_title: 'دانشجوی تخصص بیماریهای پوست', expertise: { name: 'بیماریهای پوست', en_slug: 'skin-diseases' } },
+        ],
+        group_expertises: [{ en_slug: 'general-practitioner', name: 'پزشک عمومی' }, { en_slug: 'dermatology', name: 'پوست و مو' }],
+      },
     });
-    expect(target).toMatchObject({ citySlug: 'shiraz', cityName: 'شیراز', groupSlug: 'cardiovascular' });
+    expect(target).toMatchObject({ route: 'tehran/exp-skin-diseases', label: 'متخصصان بیماریهای پوست در تهران' });
   });
 
-  it('returns null without city or group', () => {
+  it('a GP gets a proper Persian label and the GP listing', () => {
+    const target = pickSimilarDoctorsTarget({
+      ...props,
+      expertises: {
+        expertises: [{ alias_title: 'دکترای حرفه‌ای پزشکی', expertise_name: 'پزشکی', slug: 'medical' }],
+        group_expertises: [{ en_slug: 'general-practitioner', name: 'پزشک عمومی' }],
+      },
+    });
+    expect(target).toMatchObject({ route: 'tehran/general-practitioner', label: 'پزشکان عمومی تهران' });
+  });
+
+  it("uses the doctor's first physical centre city, not another office from similarLinks", () => {
+    const target = pickSimilarDoctorsTarget({
+      ...props,
+      similarLinks: [{ caption: 'پزشکان اسلامشهر', link: '/s/eslamshahr/doctor/' }],
+    });
+    expect(target?.route).toBe('tehran/exp-neurosurgery');
+  });
+
+  it('returns null without city or specialty', () => {
     expect(pickSimilarDoctorsTarget({ ...props, centers: [{ id: '5532', city_en_slug: 'ir' }] })).toBeNull();
     expect(pickSimilarDoctorsTarget({ ...props, expertises: {} })).toBeNull();
   });
@@ -94,8 +117,8 @@ describe('getSimilarDoctorsInCity', () => {
   it('fetches /tehran/neurology and returns links', async () => {
     const fetcher = jest.fn().mockResolvedValue(result(3));
     const data = await getSimilarDoctorsInCity(props, { fetcher });
-    expect(fetcher).toHaveBeenCalledWith(expect.objectContaining({ route: 'tehran/neurology' }));
-    expect(data?.listUrl).toBe('/s/tehran/neurology/');
+    expect(fetcher).toHaveBeenCalledWith(expect.objectContaining({ route: 'tehran/exp-neurosurgery' }));
+    expect(data?.listUrl).toBe('/s/tehran/exp-neurosurgery/');
     expect(data?.doctors).toHaveLength(3);
   });
 
@@ -106,7 +129,12 @@ describe('getSimilarDoctorsInCity', () => {
       { fetcher },
     );
     expect(fetcher).not.toHaveBeenCalled();
-    expect(data).toEqual({ cityName: 'تهران', groupName: 'مغز و اعصاب', listUrl: '/s/tehran/neurology/', doctors: [] });
+    expect(data).toEqual({
+      cityName: 'تهران',
+      label: 'متخصصان جراحی مغز و اعصاب در تهران',
+      listUrl: '/s/tehran/exp-neurosurgery/',
+      doctors: [],
+    });
   });
 
   it('waits at most 400 ms by default', () => {

@@ -56,7 +56,7 @@ describe('getCenterDoctorLinks', () => {
       }),
     );
     expect(links).toHaveLength(120);
-    expect(links[0]).toEqual({ name: 'دکتر پزشک 0', url: '/dr/d-0/', expertise: 'متخصص پوست' });
+    expect(links[0]).toEqual({ name: 'پزشک 0', url: '/dr/d-0/', expertise: 'متخصص پوست' });
   });
 
   it('waits at most 400 ms by default and never throws', async () => {
@@ -137,7 +137,58 @@ describe('mapCenterDoctorLinks display cleanup', () => {
         },
       },
     ]);
-    expect(links.map(l => l.name)).toEqual(['دکتر فاطمه صابری', 'فاطمه نصیری']);
+    expect(links.map(l => l.name)).toEqual(['فاطمه صابری', 'فاطمه نصیری']);
     expect(links[0].url).toBe('/dr/saberi-1/');
+  });
+});
+
+describe('mapCenterDoctorLinks: no «دکتر», one entry per normalised name', () => {
+  it('drops the prefix and a leading «دکتر» in the title', () => {
+    const links = mapCenterDoctorLinks([
+      {
+        search: {
+          result: [
+            { type: 'doctor', url: '/dr/a/', title: 'سمانه مغانلو', prefix: 'دکتر' },
+            { type: 'doctor', url: '/dr/b/', title: 'دکتر خراسانی زاده' },
+          ],
+        },
+      },
+    ]);
+    expect(links.map(l => l.name)).toEqual(['سمانه مغانلو', 'خراسانی زاده']);
+  });
+
+  it('dedupes آ/ا, ي/ی, ك/ک, ZWNJ and space runs; keeps the first URL', () => {
+    const links = mapCenterDoctorLinks([
+      {
+        search: {
+          result: [
+            { type: 'doctor', url: '/dr/z1/', title: 'زینب اریانیان', prefix: '' },
+            { type: 'doctor', url: '/dr/z2/', title: 'زینب آریانیان', prefix: 'دکتر' },
+            { type: 'doctor', url: '/dr/n1/', title: 'نسیم مظلومی توتونچی' },
+            { type: 'doctor', url: '/dr/n2/', title: 'نسيم  مظلومي‌توتونچی (لیزر پوست)' },
+            { type: 'doctor', url: '/dr/r1/', title: 'رضا آزادی(اتاق عمل)' },
+            { type: 'doctor', url: '/dr/r2/', title: 'رضا آزادی' },
+            { type: 'doctor', url: '/dr/k1/', title: 'كامران بليغي' },
+            { type: 'doctor', url: '/dr/k2/', title: 'کامران بلیغی' },
+          ],
+        },
+      },
+    ]);
+    expect(links.map(l => l.url)).toEqual(['/dr/z1/', '/dr/n1/', '/dr/r1/', '/dr/k1/']);
+  });
+});
+
+describe('getCenterDoctorLinks: stale results while refreshing', () => {
+  afterEach(() => jest.useRealTimers());
+  it('after the fresh window, serves the old list at once and refreshes in the background', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'clearTimeout', 'setImmediate', 'nextTick'] });
+    jest.setSystemTime(new Date('2026-09-19T10:00:00Z'));
+    const fetcher = jest.fn().mockResolvedValueOnce(page(0, 3, 3)).mockImplementation(() => new Promise(() => {}));
+    expect(await getCenterDoctorLinks('544', { fetcher })).toHaveLength(3);
+    jest.setSystemTime(new Date('2026-09-19T20:00:00Z')); // 10 h later: expired, still within 24 h
+    const started = Date.now();
+    expect(await getCenterDoctorLinks('544', { fetcher, timeoutMs: 50 })).toHaveLength(3);
+    expect(Date.now() - started).toBeLessThan(40);
+    expect(fetcher).toHaveBeenCalledTimes(2); // background refresh started
   });
 });

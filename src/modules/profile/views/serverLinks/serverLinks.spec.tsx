@@ -29,6 +29,14 @@ describe('CenterDoctorLinks (server HTML)', () => {
     expect(html).toContain('دکتر پزشک 149');
   });
 
+  it('is collapsed behind one <details> row with the count in Persian digits; links stay in the HTML', () => {
+    const html = decode(renderToString(<CenterDoctorLinks centerName="بیمارستان رازی" doctors={doctors} />));
+    expect(html).toMatch(/^<details/);
+    expect(html).not.toMatch(/<details[^>]* open/);
+    expect(html).toMatch(/<summary[^>]*>.*همه پزشکان این مرکز \(۱۵۰\).*<\/summary>/s);
+    expect(html.match(/href="\/dr\//g) ?? []).toHaveLength(150);
+  });
+
   it('ignores items that are not /dr/ links', () => {
     const html = decode(
       renderToString(
@@ -57,7 +65,7 @@ describe('SimilarDoctorsLinks (server HTML)', () => {
         <SimilarDoctorsLinks
           data={{
             cityName: 'تهران',
-            groupName: 'مغز و اعصاب',
+            label: 'متخصصان مغز و اعصاب در تهران',
             listUrl: '/s/tehran/neurology/',
             doctors: [
               { name: 'دکتر الف', url: '/dr/دکتر-الف/', expertise: 'متخصص مغز' },
@@ -77,11 +85,13 @@ describe('SimilarDoctorsLinks (server HTML)', () => {
     const html = decode(
       renderToString(
         <SimilarDoctorsLinks
-          data={{ cityName: 'تهران', groupName: 'مغز و اعصاب', listUrl: '/s/tehran/neurology/', doctors: [] }}
+          data={{ cityName: 'تهران', label: 'پزشکان عمومی تهران', listUrl: '/s/tehran/general-practitioner/', doctors: [] }}
         />,
       ),
     );
-    expect(html).toContain('href="/s/tehran/neurology/"');
+    expect(html).toContain('href="/s/tehran/general-practitioner/"');
+    expect(html).toMatch(/>پزشکان عمومی تهران</);
+    expect(html).not.toContain('پزشکان پزشک');
     expect(html).not.toContain('href="/dr/');
     expect(html).not.toContain('پزشکان مشابه');
   });
