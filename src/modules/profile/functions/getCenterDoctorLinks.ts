@@ -29,6 +29,23 @@ const safeDecode = (value: string) => {
   }
 };
 
+/**
+ * Hospitals book services and clinics as "doctor" records: SEAPI marks them type=doctor /
+ * record_type=doctor with a /dr/ URL (Razi 544, 2026-09-19: «لیزر موهای زائد…», «درمانگاه پوست…»,
+ * «نوبت دهی اتاق عمل…»), so no field separates them. The title is the only signal: a service word in the
+ * name itself (parenthetical notes such as «فاطمه نصیری(اتاق عمل)» are ignored — those are doctors).
+ */
+// Whole words only (Persian has no \b): «واحد» must not match the surname «واحدی».
+const SERVICE_TITLE_PATTERN =
+  /(?:^|[\s،,.\-])(?:درمانگاه|کلینیک|لیزر|موهای\s*زائد|نوبت|اتاق\s*عمل|واحد|تزریق|ویزیت|کرایو|الکترولیز|جوانسازی|بوتاکس|واریس|تومور|کارآموزی|کارورزی)(?![\u0600-\u06FF])/;
+
+export const isServiceListing = (title: string): boolean => {
+  const name = String(title ?? '')
+    .replace(/\([^)]*\)?/g, ' ')
+    .trim();
+  return !name || SERVICE_TITLE_PATTERN.test(name);
+};
+
 export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
   const seen = new Set<string>();
   const out: CenterDoctorLink[] = [];
@@ -40,7 +57,7 @@ export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
       if (!url.endsWith('/')) url = `${url}/`;
       if (url === '/dr//' || seen.has(url)) continue;
       const displayName = String(item.title || item.display_name || '').trim();
-      if (!displayName) continue;
+      if (!displayName || isServiceListing(displayName)) continue;
       seen.add(url);
       const expertise = String(item.display_expertise ?? '').split(',')[0].trim();
       out.push({ name: [item.prefix, displayName].filter(Boolean).join(' '), url, ...(expertise && { expertise }) });

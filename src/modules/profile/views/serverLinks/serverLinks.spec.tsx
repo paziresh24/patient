@@ -46,8 +46,7 @@ describe('CenterDoctorLinks (server HTML)', () => {
 describe('ProfileSeoSimilarLinks (Plasmic wrapper)', () => {
   it('renders the related-specialty item as a real anchor with href', () => {
     const html = decode(renderToString(<ProfileSeoSimilarLinks title="مغز و اعصاب" url="/s/ir/neurology/" />));
-    expect(html).toMatch(/<a [^>]*href="\/s\/ir\/neurology\/"/);
-    expect(html).toContain('مغز و اعصاب');
+    expect(html).toMatch(/<a [^>]*href="\/s\/ir\/neurology\/"[^>]*>(?:(?!<\/a>).)*مغز و اعصاب(?:(?!<\/a>).)*<\/a>/s);
   });
 });
 

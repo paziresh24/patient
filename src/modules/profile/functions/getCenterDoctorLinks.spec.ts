@@ -3,6 +3,7 @@ jest.mock('@/common/apis/services/search/search', () => ({ search: jest.fn() }))
 import {
   getCenterDoctorLinks,
   mapCenterDoctorLinks,
+  isServiceListing,
   CENTER_DOCTOR_LINKS_TIMEOUT_MS,
   __clearCenterDoctorLinksCache,
 } from './getCenterDoctorLinks';
@@ -83,5 +84,42 @@ describe('getCenterDoctorLinks', () => {
     const fetcher = jest.fn();
     await expect(getCenterDoctorLinks(undefined, { fetcher })).resolves.toEqual([]);
     expect(fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('isServiceListing (services/clinics booked as "doctor" records)', () => {
+  it.each([
+    'لیزر موهای زائد صورت یا قسمتی از بدن(فقط مختص خانم ها)',
+    'درمانگاه پوست، مو هیئت علمی عصر',
+    'نوبت دهی اتاق عمل پوست صبح(1)',
+    'نوبت دهی دکتر یاوری',
+    'اتاق عمل پوست',
+    'واحد کرایو',
+    'کلینیک زیبائی ژل وبوتاکس',
+    'تزریق چربی',
+    'ویزیت درمانگاه  پیگیری',
+    'پزشک اتاق عمل پوست عصر',
+    'نوبت های حضوری و تلفنی (موهای زائد کل بدن)',
+    'موهای زائد صورت قسمتی از بدن (کنسلی)',
+  ])('service: %s', title => expect(isServiceListing(title)).toBe(true));
+
+  it.each(['فاطمه نصیری(اتاق عمل)', 'دکتر راضیه واحدی(اتاق عمل)', 'علی نوبتی', 'پری رحیمی(لیزر)', 'ایفا اعتصامی(لیزر پوست)', 'دکتر خراسانی زاده', 'سمانه مغانلو'])(
+    'doctor: %s',
+    title => expect(isServiceListing(title)).toBe(false),
+  );
+
+  it('mapCenterDoctorLinks drops service rows', () => {
+    const links = mapCenterDoctorLinks([
+      {
+        search: {
+          result: [
+            { type: 'doctor', url: '/dr/a/', title: 'سمانه مغانلو', prefix: 'دکتر' },
+            { type: 'doctor', url: '/dr/b/', title: 'درمانگاه پوست اطفال' },
+            { type: 'doctor', url: '/dr/c/', title: 'لیزر عروقی (واریس پا)' },
+          ],
+        },
+      },
+    ]);
+    expect(links.map(l => l.url)).toEqual(['/dr/a/']);
   });
 });
