@@ -41,9 +41,17 @@ const SubstituteDoctorButton = ({
   // ghane WA §16.9.1). Off by default: GrowthBook `profile:substitute-online-first`.
   const onlineFirst = useFeatureIsOn('profile:substitute-online-first');
   const inPersonText = buildSubstituteDoctorSearchText(expertises?.expertises);
+  // The specialty's city page (/s/<city>/<group>/) pins the city in the path. A free-text search on
+  // /s/<city>/?text= lets the visitor's saved city override it (seen 2026-09-19: Isfahan link showed
+  // Tehran with "no results"). Text search stays only as the fallback when the group has no slug.
+  const groupSlug: string | undefined = expertises?.group_expertises?.[0]?.en_slug;
+  const inPersonRoute = decodeURIComponent(doctorCity || '') + (groupSlug ? `/${groupSlug}` : '');
   const inPersonSearch = useSearch(
-    { route: decodeURIComponent(doctorCity || ''), query: { ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: inPersonText } },
-    { enabled: onlineFirst && !customize.partnerKey && !!doctorCity && !!inPersonText },
+    {
+      route: inPersonRoute,
+      query: groupSlug ? { ref: SUBSTITUTE_DOCTOR_SEARCH_REF } : { ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: inPersonText },
+    },
+    { enabled: onlineFirst && !customize.partnerKey && !!doctorCity && (!!groupSlug || !!inPersonText) },
   );
   const inPersonLine = useMemo(
     () => (onlineFirst ? buildInPersonLine(inPersonSearch.data?.search?.result, displayName) : null),
@@ -87,7 +95,7 @@ const SubstituteDoctorButton = ({
         count: inPersonLine?.count,
       },
     });
-    location.assign(`/s/${doctorCity}/?text=${encodeURIComponent(inPersonText)}`);
+    location.assign(groupSlug ? `/s/${doctorCity}/${groupSlug}/` : `/s/${doctorCity}/?text=${encodeURIComponent(inPersonText)}`);
   };
 
   const handleClickMoreDoctors = () => {
