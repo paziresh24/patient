@@ -22,6 +22,8 @@ import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
 import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
+import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
+import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
 import { Fragment } from '@/common/fragment';
 import { splunkInstance } from '@/common/services/splunk';
 import { CENTERS } from '@/common/types/centers';
@@ -92,6 +94,14 @@ const Receipt = () => {
     onClose: () => setReasonDeleteTurn(null),
   });
   const { handleOpen: handleOpenRateAppModal, handleClose: handleCloseRateAppModal, modalProps: rateAppModal } = useModal();
+  const {
+    isSupported: notifSupported,
+    hasPermission: notifHasPermission,
+    showModal: notifShowModal,
+    openModal: openNotifModal,
+    closeModal: closeNotifModal,
+  } = useNotificationPermission();
+  const notifPrepromptShownRef = useRef(false);
   const { handleOpen: handleOpenWrongDoctorSuccess, modalProps: wrongDoctorSuccessModalProps } = useModal();
   const deleteTurnQuestionAffterVisit = useMemo(() => shuffle(deleteTurnQuestion.affter_visit), [deleteTurnQuestion]);
   const {
@@ -451,6 +461,16 @@ const Receipt = () => {
     user?.id,
     queryClient,
   ]);
+
+
+  useEffect(() => {
+    if (notifPrepromptShownRef.current) return;
+    if (!getReceiptDetails.isSuccess || !bookDetailsData) return;
+    if (hasDoctorIdentity(user)) return;
+    if (!notifSupported || notifHasPermission) return;
+    notifPrepromptShownRef.current = true;
+    openNotifModal();
+  }, [getReceiptDetails.isSuccess, bookDetailsData, user, notifSupported, notifHasPermission, openNotifModal]);
 
   useEffect(() => {
     if (getReceiptDetails.isSuccess) {
@@ -1488,6 +1508,7 @@ const Receipt = () => {
             </Button>
           </div>
         </Modal>
+      <NotificationPermissionModal isOpen={notifShowModal} onClose={closeNotifModal} />
         {widgetApp && (
           <>
             <HamdastAppModal
