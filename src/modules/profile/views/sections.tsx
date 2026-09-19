@@ -311,9 +311,10 @@ export const sections = (data: any) => {
         />
       ),
     },
-    // Same specialty, same city — server-rendered doctor links (SEO internal linking)
+    // Same specialty, same city — server-rendered links (SEO internal linking).
+    // Named doctors only when should_recommend_other_doctors allows it (decided in getSimilarDoctorsInCity).
     {
-      isShow: customize.showSeoBoxs && !!similarDoctors?.doctors?.length,
+      isShow: customize.showSeoBoxs && !!similarDoctors?.listUrl,
       children: () => <SimilarDoctorsLinks data={similarDoctors} />,
     },
   ] as const;

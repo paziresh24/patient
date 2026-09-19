@@ -202,7 +202,8 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
 
       const props = (finalProps as any)?.props ?? {};
       // SEO internal links: same specialty + same city doctors, in the server HTML.
-      // Bounded: per-pod cache per (city, specialty), hard 800 ms timeout, null on any failure.
+      // Named doctors only when should_recommend_other_doctors allows (no search call otherwise).
+      // Bounded: per-pod cache per (city, specialty), hard 400 ms wait, null on any failure.
       const similarDoctors = university || !props.information ? null : await getSimilarDoctorsInCity(props);
 
       const durationMs = Date.now() - ssrStartedAt;

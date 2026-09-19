@@ -16,26 +16,23 @@ const decode = (html: string) => decodeURI(html.replace(/&amp;/g, '&'));
 
 describe('CenterDoctorLinks (server HTML)', () => {
   const doctors = Array.from({ length: 150 }, (_, i) => ({
-    display_name: `پزشک ${i}`,
-    slug: `دکتر-${i}`,
-    expertises: [{ alias_title: 'متخصص پوست' }],
+    name: `دکتر پزشک ${i}`,
+    url: `/dr/دکتر-${i}/`,
+    expertise: 'متخصص پوست',
   }));
 
-  it('renders a real <a href="/dr/<slug>/"> for every doctor with a slug', () => {
+  it('renders a real <a href="/dr/<slug>/"> for every doctor given (search-filtered list)', () => {
     const html = decode(renderToString(<CenterDoctorLinks centerName="بیمارستان رازی" doctors={doctors} />));
     const hrefs = html.match(/<a [^>]*href="\/dr\/[^"]+\/"/g) ?? [];
     expect(hrefs).toHaveLength(150);
     expect(html).toContain('href="/dr/دکتر-0/"');
-    expect(html).toContain('پزشک 149');
+    expect(html).toContain('دکتر پزشک 149');
   });
 
-  it('skips doctors without slug and de-duplicates', () => {
+  it('ignores items that are not /dr/ links', () => {
     const html = decode(
       renderToString(
-        <CenterDoctorLinks
-          centerName="x"
-          doctors={[{ display_name: 'a', slug: 's1' }, { display_name: 'a', slug: 's1' }, { display_name: 'b' }]}
-        />,
+        <CenterDoctorLinks centerName="x" doctors={[{ name: 'a', url: '/dr/s1/' }, { name: 'b', url: '' }] as any} />,
       ),
     );
     expect(html.match(/href="\/dr\//g) ?? []).toHaveLength(1);
@@ -77,7 +74,20 @@ describe('SimilarDoctorsLinks (server HTML)', () => {
     expect(html).toContain('تهران');
   });
 
-  it('renders nothing without doctors', () => {
+  it('without named doctors (recommend flag off) still renders the listing link, and no /dr/ link', () => {
+    const html = decode(
+      renderToString(
+        <SimilarDoctorsLinks
+          data={{ cityName: 'تهران', groupName: 'مغز و اعصاب', listUrl: '/s/tehran/neurology/', doctors: [] }}
+        />,
+      ),
+    );
+    expect(html).toContain('href="/s/tehran/neurology/"');
+    expect(html).not.toContain('href="/dr/');
+    expect(html).not.toContain('پزشکان مشابه');
+  });
+
+  it('renders nothing without data', () => {
     expect(renderToString(<SimilarDoctorsLinks data={null} />)).toBe('');
   });
 });

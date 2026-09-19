@@ -1,0 +1,88 @@
+import { search as searchApi } from '@/common/apis/services/search/search';
+import { createBoundedCache } from './boundedCache';
+
+/**
+ * All doctors of a centre as crawlable links, taken from the SAME search query the visible doctor list
+ * uses (center + result_type, partner university) — so hidden, inactive and test accounts are filtered
+ * exactly as in that list, and URLs are the canonical /dr/ URLs (slugProfile's `doctors` includes
+ * old slugs that 301 and doctors the list hides).
+ *
+ * Cost: per-pod cache per centre — 30 min for results, 2 min for failures/empty — hard 400 ms wait,
+ * silent skip; a timed-out load keeps running and fills the cache for the next request.
+ */
+
+export const CENTER_DOCTOR_LINKS_TIMEOUT_MS = 400;
+const PAGE_LIMIT = 50; // seapi caps limit at 50
+const MAX_PAGES = 6; // ≤300 doctors
+
+export type CenterDoctorLink = { name: string; url: string; expertise?: string };
+type Fetcher = (params: { route: string; query?: any; timeout?: number }) => Promise<any>;
+
+const cache = createBoundedCache<CenterDoctorLink[]>({ ttlMs: 30 * 60 * 1000, failTtlMs: 2 * 60 * 1000 });
+export const __clearCenterDoctorLinksCache = () => cache.clear();
+
+const safeDecode = (value: string) => {
+  try {
+    return decodeURI(value);
+  } catch {
+    return value;
+  }
+};
+
+export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
+  const seen = new Set<string>();
+  const out: CenterDoctorLink[] = [];
+  for (const page of pages) {
+    for (const item of page?.search?.result ?? []) {
+      if (item?.type && item.type !== 'doctor') continue;
+      if (typeof item?.url !== 'string' || !item.url.startsWith('/dr/')) continue;
+      let url = safeDecode(item.url.split(/[?#]/)[0]);
+      if (!url.endsWith('/')) url = `${url}/`;
+      if (url === '/dr//' || seen.has(url)) continue;
+      const displayName = String(item.title || item.display_name || '').trim();
+      if (!displayName) continue;
+      seen.add(url);
+      const expertise = String(item.display_expertise ?? '').split(',')[0].trim();
+      out.push({ name: [item.prefix, displayName].filter(Boolean).join(' '), url, ...(expertise && { expertise }) });
+    }
+  }
+  return out;
+};
+
+export const getCenterDoctorLinks = async (
+  centerId: string | number | undefined | null,
+  {
+    university,
+    fetcher = searchApi as Fetcher,
+    timeoutMs = CENTER_DOCTOR_LINKS_TIMEOUT_MS,
+  }: { university?: string; fetcher?: Fetcher; timeoutMs?: number } = {},
+): Promise<CenterDoctorLink[]> => {
+  if (!centerId) return [];
+  try {
+    const query = {
+      center: centerId,
+      result_type: 'پزشکان+بیمارستانی', // same value as the client list in pages/center/[slug].tsx
+      ...(university && { university }),
+      limit: PAGE_LIMIT,
+    };
+    const links = await cache.get(
+      `${centerId}:${university ?? ''}`,
+      async () => {
+        const first = await fetcher({ route: '', query: { ...query, page: 1 }, timeout: 3000 });
+        const total = Number(first?.search?.total ?? 0);
+        const limit = Number(first?.search?.pagination?.limit) || PAGE_LIMIT;
+        const pages = Math.min(Math.ceil(total / limit), MAX_PAGES);
+        const rest = await Promise.all(
+          Array.from({ length: Math.max(pages - 1, 0) }, (_, i) =>
+            fetcher({ route: '', query: { ...query, page: i + 2 }, timeout: 3000 }).catch(() => null),
+          ),
+        );
+        return mapCenterDoctorLinks([first, ...rest]);
+      },
+      timeoutMs,
+    );
+    return links ?? [];
+  } catch {
+    return [];
+  }
+};
