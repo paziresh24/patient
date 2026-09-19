@@ -2,6 +2,7 @@ import { apiGatewayClient } from '@/common/apis/client';
 import { useDiscountInquiry } from '@/common/apis/services/factor/discountInquiry';
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { useState } from 'react';
+import { mapDiscountInquirySuccess, unwrapDiscountInquiryPayload } from './mapDiscountInquiry';
 
 export const useDiscount = ({
   bookId,
@@ -24,63 +25,71 @@ export const useDiscount = ({
     discountErrorMessage?: string;
     code?: string;
   }>({});
+  const [gatewayInquiryLoading, setGatewayInquiryLoading] = useState(false);
 
-  const handleDiscountSubmit = async (code: string) => {
-    if (!bookId && serviceId && centerId && userCenterId) {
-      const { data } = await apiGatewayClient.get('https://apigw.paziresh24.com/v1/discount/inquiry', {
-        params: {
-          user_center_id: userCenterId,
-          center_id: centerId,
-          code: code,
-          service_id: serviceId,
-        },
-      });
-
-      if (data?.status == 1) {
-        setInvoiceDetails(prev => ({
-          ...prev,
-          totalPrice: data.result?.payable_cost,
-          discount: data.result?.discount_price,
-          tax: data.result?.vat,
-          isValidDiscount: true,
-          code: code,
-        }));
-        return;
-      }
-      setInvoiceDetails(prev => ({
-        ...prev,
-        isValidDiscount: false,
-        discountErrorMessage: data.message,
-      }));
-
-      return;
-    }
-    const { data } = await discountInquiry.mutateAsync({
-      book_id: bookId,
-      centerId,
-      serviceId,
-      userCenterId,
-      code,
-    });
-    if (data?.status === ClinicStatus.SUCCESS) {
-      setInvoiceDetails(prev => ({
-        ...prev,
-        totalPrice: data.result?.payable_cost,
-        discount: data.result?.discount_price,
-        tax: data.result?.vat,
-        discountToken: data.result?.token,
-        isValidDiscount: true,
-      }));
-      return;
-    }
+  const applyFailedDiscount = (message?: string) => {
     setInvoiceDetails(prev => ({
       ...prev,
       isValidDiscount: false,
-      discountErrorMessage: data.message,
+      discountErrorMessage: message || 'کد تخفیف معتبر نیست.',
     }));
   };
 
-  return { ...invoiceDetails, handleDiscountSubmit, discountLoading: discountInquiry.isLoading };
+  const applySuccessfulDiscount = (payload: unknown, code: string) => {
+    const unwrapped = unwrapDiscountInquiryPayload(payload);
+    setInvoiceDetails(prev => ({
+      ...prev,
+      ...mapDiscountInquirySuccess(unwrapped.result, code),
+      discountErrorMessage: undefined,
+    }));
+  };
+
+  const handleDiscountSubmit = async (code: string) => {
+    try {
+      if (!bookId && serviceId && centerId && userCenterId) {
+        setGatewayInquiryLoading(true);
+        const { data } = await apiGatewayClient.get('https://apigw.paziresh24.com/v1/discount/inquiry', {
+          params: {
+            user_center_id: userCenterId,
+            center_id: centerId,
+            code: code,
+            service_id: serviceId,
+          },
+        });
+
+        const payload = unwrapDiscountInquiryPayload(data);
+        if (payload?.status === ClinicStatus.SUCCESS) {
+          applySuccessfulDiscount(payload, code);
+          return;
+        }
+        applyFailedDiscount(payload?.message);
+        return;
+      }
+      const { data } = await discountInquiry.mutateAsync({
+        book_id: bookId,
+        centerId,
+        serviceId,
+        userCenterId,
+        code,
+      });
+      const payload = unwrapDiscountInquiryPayload(data);
+      if (payload?.status === ClinicStatus.SUCCESS) {
+        applySuccessfulDiscount(payload, code);
+        return;
+      }
+      applyFailedDiscount(payload?.message);
+    } catch (error: unknown) {
+      const axiosMessage =
+        error && typeof error === 'object' && 'response' in error
+          ? (error as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined;
+      applyFailedDiscount(axiosMessage || 'خطا در بررسی کد تخفیف.');
+    } finally {
+      setGatewayInquiryLoading(false);
+    }
+  };
+
+  return { ...invoiceDetails, handleDiscountSubmit, discountLoading: gatewayInquiryLoading || discountInquiry.isLoading };
 };
 
 export default useDiscount;

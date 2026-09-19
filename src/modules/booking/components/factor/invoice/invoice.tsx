@@ -42,13 +42,20 @@ export const Invoice = (props: InvoiceProps) => {
     loading = false,
     payment_description_html,
   } = props;
-  const formattedPrice = price ? addCommas(Math.round(+price / 10)) : null;
-  const formattedTax = tax ? addCommas(Math.round(+tax / 10)) : null;
+  const rialFromField = (value?: string) => {
+    if (value == null || value === '') return NaN;
+    const trimmed = String(value).trim().toLowerCase();
+    if (trimmed === 'null' || trimmed === 'undefined' || trimmed === 'nan') return NaN;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const formattedPrice = Number.isFinite(rialFromField(price)) ? addCommas(Math.round(rialFromField(price) / 10)) : null;
+  const formattedTax = Number.isFinite(rialFromField(tax)) ? addCommas(Math.round(rialFromField(tax) / 10)) : null;
   // مبلغ قابل پرداخت:
   // - شارژ اضافه: کل فاکتور + extra (مسیر _topups؛ کیف کسر نمی‌شود)
   // - موجودی جزئی (۰ < کیف < مبلغ): ماندهٔ درگاه = فاکتور − کیف (مورد ۲ هنوز انتخاب جایگزین ندارد)
   // - کیف کافی یا صفر: همان مبلغ فاکتور (بعد از تخفیف) — وقتی کافی است صفر نشان نده
-  const totalPriceRial = totalPrice != null && totalPrice !== '' ? Number(totalPrice) : NaN;
+  const totalPriceRial = rialFromField(totalPrice);
   const walletRial = typeof walletAmount === 'number' && !Number.isNaN(walletAmount) ? walletAmount : 0;
   const extraRial = Math.max(0, Math.floor(Number(extraWalletTopupRial) || 0));
   // While extra box is open, payable = invoice + extra (live); don't fall back to partial-wallet subtract
@@ -62,13 +69,15 @@ export const Invoice = (props: InvoiceProps) => {
   const formattedTotalPrice = Number.isFinite(payableRial) ? addCommas(Math.round(payableRial / 10)) : null;
   const formattedWalletAmount =
     (walletAmount == 0 || walletAmount) && typeof walletAmount === 'number' ? addCommas(Math.round(+walletAmount / 10)) : null;
-  const formattedDiscount = discount ? addCommas(Math.round(+discount / 10)) : null;
+  const discountRial = rialFromField(discount);
+  const formattedDiscount = Number.isFinite(discountRial) && discountRial > 0 ? addCommas(Math.round(discountRial / 10)) : null;
   const showWalletRow = !!formattedWalletAmount || showExtraWalletTopup;
   const visitTotalToman = Number.isFinite(totalPriceRial) ? Math.round(totalPriceRial / 10) : 0;
+  const shouldOpenPaymentDetails = !!(walletAmount && walletAmount > 0) || !!formattedDiscount;
 
   return (
     <div className="border border-solid rounded-lg border-slate-200">
-      <Accordion title="اطلاعات پرداخت" className="bg-white p-0" isOpen={!!(walletAmount && walletAmount > 0)}>
+      <Accordion title="اطلاعات پرداخت" className="bg-white p-0" isOpen={shouldOpenPaymentDetails}>
         <div className="flex flex-col space-y-3">
           {loading && (
             <div className="flex justify-between">
@@ -105,7 +114,7 @@ export const Invoice = (props: InvoiceProps) => {
             </div>
           )}
 
-          {!loading && !!formattedTax && (
+          {!loading && !!formattedTax && Number.isFinite(rialFromField(tax)) && rialFromField(tax) > 0 && (
             <div className="flex justify-between">
               <Text fontWeight="medium" fontSize="sm">
                 مالیات:
@@ -177,6 +186,16 @@ export const Invoice = (props: InvoiceProps) => {
         {!loading && (
           <>
             <div className="flex flex-col items-center justify-center gap-2">
+              {!!formattedDiscount && (
+                <div className="flex items-center gap-2 text-red-500">
+                  <Text fontWeight="medium" fontSize="sm">
+                    تخفیف:
+                  </Text>
+                  <Text fontWeight="medium" fontSize="sm">
+                    {formattedDiscount} تومان
+                  </Text>
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <Text fontWeight="bold">مبلغ قابل پرداخت:</Text>
                 <Text fontWeight="bold" className="text-green-600">
