@@ -34,9 +34,9 @@ export const NotificationPermissionModal = ({ isOpen, onClose, onSuccess }: Noti
               </svg>
             </div>
             <div className="flex flex-col gap-1 items-start">
-              <h3 className="font-bold text-slate-800">اعلان‌ها را فعال کنید</h3>
+              <h3 className="font-bold text-slate-800">یادآور نوبت را فعال کنید</h3>
               <p className="text-slate-600 text-sm">
-                برای اطلاع فوری از نوبت‌ها، پیام‌ها و تسویه‌حساب‌ها، اعلان‌ها را روشن کنید.              </p>
+                یادآور شب قبل، تغییر یا لغو، و تأخیر پزشک — بدون تبلیغ              </p>
             </div>
           </div>
 
