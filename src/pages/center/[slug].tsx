@@ -24,6 +24,7 @@ import CentersInfo from '@/modules/profile/views/centersInfo';
 import Head from '@/modules/profile/views/head';
 import ListOfDoctors from '@/modules/profile/views/listOfDoctors';
 import ProfileSeoBox from '@/modules/profile/views/seoBox';
+import CenterDoctorLinks from '@/modules/profile/views/serverLinks/centerDoctorLinks';
 import { useSearchStore } from '@/modules/search/store/search';
 import { QueryClient, dehydrate, useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
@@ -634,6 +635,10 @@ const CenterProfile = ({
                 </ErrorBoundary>
               )}
             </div>
+            {/* SEO: every doctor of the centre as a real link in the server HTML (list above is JS-only, 20 per page). */}
+            <ErrorBoundary>
+              <CenterDoctorLinks centerName={profileData.name} doctors={profileData.doctors} />
+            </ErrorBoundary>
           </section>
           <ErrorBoundary>
             <section id="phone-and-address" className="flex flex-col w-full space-y-3 md:hidden">
