@@ -12,7 +12,6 @@ import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import RismanAsideSection from './rismanAside';
 import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
 import {
-  CHERAGH_WIDGET_ID,
   hasCheraghFacilitiesDisplayData,
   withoutHamdastCheraghWidgets,
   type CenterFacilitiesMap,
@@ -34,6 +33,17 @@ const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ de
     return <Skeleton w="100%" h="4rem" rounded="lg" />;
   },
 });
+const OfficeFacilitiesWidget = dynamic(
+  () =>
+    import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget').then(m => ({
+      default: m.OfficeFacilitiesWidget,
+    })),
+  {
+    loading() {
+      return <Skeleton w="100%" h="4rem" rounded="lg" />;
+    },
+  },
+);
 
 export const Aside = (data: any) => {
   const {
@@ -326,17 +336,13 @@ export const Aside = (data: any) => {
                         if (!showBikoCheragh && centerWidgets.length === 0) return null;
                         return (
                           <div className="flex flex-col w-full gap-2">
-                            {showBikoCheragh && (
-                              <Hamdast
+                            {showBikoCheragh && centerFacilityData && (
+                              <OfficeFacilitiesWidget
                                 key={`biko-cheragh-${center.id}`}
-                                id={CHERAGH_WIDGET_ID}
-                                app="cheragh"
-                                backendData={centerFacilityData}
-                                profileData={profileData}
-                                widgetData={{
-                                  placement: ['center_info'],
-                                  center_id: center.id,
-                                }}
+                                data={centerFacilityData}
+                                centerId={center.id}
+                                doctorName={`${information?.name ?? ''} ${information?.family ?? ''}`.trim()}
+                                profileSlug={seo?.slug}
                               />
                             )}
                             {centerWidgets.map((widget: any) => (
