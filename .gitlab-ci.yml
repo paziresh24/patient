@@ -461,18 +461,17 @@ build-docker-image:
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
       BASE_IMAGE=$(cat /tmp/base_image)
-      echo "Building builder+runner FROM $BASE_IMAGE"
-      # builder: node_modules + full .next for the next CI FROM (no npm egress)
-      docker build --provenance=false \
-        --target builder \
-        --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
-        -t "${PUSH_IMAGE}:builder" \
-        .
-      # runner: standalone slim (deploy). BuildKit reuses builder layers.
+      echo "Building runner(+builder dep) FROM $BASE_IMAGE"
+      # One next build: runner depends on builder stage. Then tag builder from cache.
       docker build --provenance=false \
         --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
         -t "${PUSH_IMAGE}:latest" \
         -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
+        .
+      docker build --provenance=false \
+        --target builder \
+        --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+        -t "${PUSH_IMAGE}:builder" \
         .
     - |
       push_with_retry() {
