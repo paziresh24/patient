@@ -301,7 +301,17 @@ initial-chunks:
       - job_execution_timeout
       - unknown_failure
   script:
-    - node scripts/check-initial-chunks.js
+    # Job image = ci-$SHA builder (has .next under /app). GitLab still checks out
+    # sources into $CI_PROJECT_DIR, so a bare `node scripts/check-initial-chunks.js`
+    # looks at an empty tree and fails with «build-manifest پیدا نشد» (pipeline 22844).
+    - |
+      if [ ! -f /app/.next/build-manifest.json ]; then
+        echo "ERROR: /app/.next/build-manifest.json missing in CI image (expected builder target)."
+        ls -la /app 2>/dev/null | head -40 || true
+        ls -la /app/.next 2>/dev/null | head -40 || true
+        exit 1
+      fi
+      node /app/scripts/check-initial-chunks.js --dir /app/.next
   rules:
     - if: $CI_MERGE_REQUEST_IID
       changes:
