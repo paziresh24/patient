@@ -123,3 +123,21 @@ describe('isServiceListing (services/clinics booked as "doctor" records)', () =>
     expect(links.map(l => l.url)).toEqual(['/dr/a/']);
   });
 });
+
+describe('mapCenterDoctorLinks display cleanup', () => {
+  it('drops the service suffix from the shown name and lists each person once', () => {
+    const links = mapCenterDoctorLinks([
+      {
+        search: {
+          result: [
+            { type: 'doctor', url: '/dr/saberi-1/', title: 'فاطمه صابری(اتاق عمل)', prefix: 'دکتر' },
+            { type: 'doctor', url: '/dr/saberi-2/', title: 'فاطمه صابری (لیزر پوست)', prefix: 'دکتر' },
+            { type: 'doctor', url: '/dr/nasiri/', title: 'فاطمه نصیری(اتاق عمل)' },
+          ],
+        },
+      },
+    ]);
+    expect(links.map(l => l.name)).toEqual(['دکتر فاطمه صابری', 'فاطمه نصیری']);
+    expect(links[0].url).toBe('/dr/saberi-1/');
+  });
+});

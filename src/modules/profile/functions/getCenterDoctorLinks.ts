@@ -46,8 +46,17 @@ export const isServiceListing = (title: string): boolean => {
   return !name || SERVICE_TITLE_PATTERN.test(name);
 };
 
+// «فاطمه صابری(اتاق عمل)» → «فاطمه صابری»: the bracket names the service booked, not the person.
+const cleanDisplayName = (title: string) =>
+  title
+    .replace(/\([^)]*\)?/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
   const seen = new Set<string>();
+  // One entry per person: a doctor booked for two services has two /dr/ records; keep the first.
+  const seenNames = new Set<string>();
   const out: CenterDoctorLink[] = [];
   for (const page of pages) {
     for (const item of page?.search?.result ?? []) {
@@ -59,8 +68,11 @@ export const mapCenterDoctorLinks = (pages: any[]): CenterDoctorLink[] => {
       const displayName = String(item.title || item.display_name || '').trim();
       if (!displayName || isServiceListing(displayName)) continue;
       seen.add(url);
+      const name = [item.prefix, cleanDisplayName(displayName)].filter(Boolean).join(' ');
+      if (seenNames.has(name)) continue;
+      seenNames.add(name);
       const expertise = String(item.display_expertise ?? '').split(',')[0].trim();
-      out.push({ name: [item.prefix, displayName].filter(Boolean).join(' '), url, ...(expertise && { expertise }) });
+      out.push({ name, url, ...(expertise && { expertise }) });
     }
   }
   return out;
