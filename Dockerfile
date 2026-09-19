@@ -37,15 +37,14 @@ ENV PORT=3000
 ENV NODE_OPTIONS=--max-old-space-size=2048
 
 # next-translate locales + log bootstrap are outside the standalone trace.
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/locales ./locales
-COPY --from=builder /app/i18n.json ./i18n.json
-COPY --from=builder /app/log-bootstrap.cjs ./log-bootstrap.cjs
+COPY --chown=node:node --from=builder /app/.next/standalone ./
+COPY --chown=node:node --from=builder /app/.next/static ./.next/static
+COPY --chown=node:node --from=builder /app/public ./public
+COPY --chown=node:node --from=builder /app/locales ./locales
+COPY --chown=node:node --from=builder /app/i18n.json ./i18n.json
+COPY --chown=node:node --from=builder /app/log-bootstrap.cjs ./log-bootstrap.cjs
 
-RUN mkdir -p /app/.next/cache \
-  && chown -R node:node /app
+RUN mkdir -p /app/.next/cache && chown node:node /app/.next/cache
 
 USER node
 EXPOSE 3000
