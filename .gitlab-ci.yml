@@ -380,10 +380,13 @@ initial-chunks:
     KUBERNETES_MEMORY_LIMIT: "4Gi"
     KUBERNETES_SERVICE_MEMORY_REQUEST: "4Gi"
     KUBERNETES_SERVICE_MEMORY_LIMIT: "24Gi"
-    # Ephemeral cap must stay ≤ runner overwrite max (20Gi) — see platform-gitops
-    # gitlab-runner values-mobin + postmortem 2026-09-18 DiskPressure.
+    # Ephemeral/dind graph must stay ≤ runner overwrite max (35Gi) — emptyDir
+    # sizeLimit on /var/lib/docker. patient:latest is ~7.7Gi compressed; unpack
+    # exceeded the prior 20Gi cap (job 52888). See platform-gitops gitlab-runner.
     KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "15Gi"
-    KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "20Gi"
+    KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "35Gi"
+    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "15Gi"
+    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_LIMIT: "35Gi"
     KUBERNETES_CPU_REQUEST: "1"
     KUBERNETES_CPU_LIMIT: "6"
   # 2026-08-10: retrying script_failure (max 2) multiplied wall-clock on real build failures
