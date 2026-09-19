@@ -57,6 +57,7 @@ const ConsultBanner = dynamic(() => import('@/modules/search/components/consultB
 });
 const { publicRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
+import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
 import useLockScroll from '@/common/hooks/useLockScroll';
@@ -481,6 +482,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           }),
       );
 
+      // No search backend answered: still render for people, but answer crawlers/CDN with 503.
+      if (isSearchDegraded(searchData)) {
+        applySearchUnavailableStatus(context.res);
+      }
+
       // DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13 condition 1):
       // the "should we suggest an online-visit doctor" decision + the second consult search that used
       // to live here are now made entirely server-side (search-service) and arrive as the
@@ -508,6 +514,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             notFound: true,
           };
         if (error.response?.status === 429) {
+          // The page shows a "too many requests" message; without this it went out as a 200 page.
+          applySearchUnavailableStatus(context.res);
           return {
             props: {
               error: {
