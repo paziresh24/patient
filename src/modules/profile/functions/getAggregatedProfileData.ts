@@ -36,6 +36,7 @@ import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsu
 import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import type { CenterFacilitiesMap } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import { fetchDoctorCenterFacilitiesMap } from '@/modules/profile/functions/fetchDoctorCenterFacilities';
+import { dropStaleRismanSlotTime } from '@/modules/profile/utils/dropStaleRismanSlotTime';
 import { getProfile } from './getProfileData';
 import {
   resolveDoctorProfileSlugNavigation,
@@ -846,7 +847,7 @@ export async function getAggregatedProfileData(
       fragmentComponents: {
         // Note: Flags would need to be handled differently on the client
         raviComponentTopOrderProfile: false, // Default value for client
-        risman: rismanResult.status === 'fulfilled' ? rismanResult.value?.data : null,
+        risman: rismanResult.status === 'fulfilled' ? dropStaleRismanSlotTime(rismanResult.value?.data) : null,
       },
       hamdastWidgets: widgets,
       hamdastWidgetsData: widgetsData,

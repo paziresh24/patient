@@ -20,6 +20,7 @@ import { getRateDetailsData } from './getRateDetailsData';
 import { overwriteProfileData } from './overwriteProfileData';
 import { mergeMsLocationsWithLegacyBooking } from './mergeMsLocationsWithLegacyBooking';
 import { buildDoctorProfileDocumentTitle } from '@/modules/profile/utils/buildDoctorProfileDocumentTitle';
+import { dropStaleRismanSlotTime } from '@/modules/profile/utils/dropStaleRismanSlotTime';
 import { buildRismanDoctorId } from '@/modules/profile/utils/buildRismanDoctorId';
 import { fetchDoctorGalleryFromDrprofile } from '@/modules/profile/utils/fetchDoctorGalleryFromDrprofile';
 import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
@@ -155,7 +156,7 @@ export async function getAggregatedProfileDataFromMicroservice(
       rismanDoctorId
         ? axios
             .get(RISMAN_DOCTORS, { params: { doctor_id: rismanDoctorId }, timeout: 1500 })
-            .then(response => response.data)
+            .then(response => dropStaleRismanSlotTime(response.data))
             .catch(() => null)
         : Promise.resolve(null),
       getAverageWaitingTime({ slug: validatedSlug }).catch(() => null),
