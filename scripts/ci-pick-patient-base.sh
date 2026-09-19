@@ -12,7 +12,10 @@ PUSH_HOST=${1:?push host required}
 BEFORE_SHA=${2:-}
 REPO=paziresh24/patient
 
-tags="latest"
+# Prefer last known non-standalone fat tag first: :latest was overwritten by
+# slim standalone (no usable node_modules for FROM rebuilds). After the next
+# successful main build, :latest is fat again and stays first-class.
+tags="0d7c0657 latest"
 if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
   short=$(printf '%s' "$BEFORE_SHA" | cut -c1-8)
   tags="$tags $short"
