@@ -221,12 +221,13 @@ ci-app-image:
       PUSH_HOST=$(cat /tmp/push_host)
       BASE_IMAGE=$(cat /tmp/base_image)
       CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      echo "Building CI gate image FROM $BASE_IMAGE -> $CI_IMAGE"
+      echo "Building CI gate image (target=builder) FROM $BASE_IMAGE -> $CI_IMAGE"
       docker build --provenance=false \
+        --target builder \
         --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
         -t "$CI_IMAGE" \
         .
-      echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
+      echo "Pushing $CI_IMAGE (builder tree for gates — not slim :latest)"
       docker push "$CI_IMAGE"
   # Infra-only retry: a real Next/build failure must not burn 2–3× wall-clock.
   retry:
@@ -338,7 +339,7 @@ initial-chunks:
     REGISTRY_PUSH_HOST_TLS: registry-gitlab.mobin.p24cloud.ir
     # Must use the same registry host we docker-login to (private image JWT).
     # Default is :latest; jobs overwrite /tmp/base_image after docker login.
-    PATIENT_BASE_IMAGE: gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:latest
+    PATIENT_BASE_IMAGE: gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:builder
     # Default runner job limit is 2Gi — dind extract of patient image OOMs/kills the pod.
     # Request is for scheduling (10Gi made the job Unschedulable on all 3 nodes);
     # limit is the OOM ceiling. Runner must allow request overwrite (platform-gitops).
@@ -460,7 +461,14 @@ build-docker-image:
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
       BASE_IMAGE=$(cat /tmp/base_image)
-      echo "Building FROM $BASE_IMAGE"
+      echo "Building builder+runner FROM $BASE_IMAGE"
+      # builder: node_modules + full .next for the next CI FROM (no npm egress)
+      docker build --provenance=false \
+        --target builder \
+        --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
+        -t "${PUSH_IMAGE}:builder" \
+        .
+      # runner: standalone slim (deploy). BuildKit reuses builder layers.
       docker build --provenance=false \
         --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
         -t "${PUSH_IMAGE}:latest" \
@@ -480,6 +488,7 @@ build-docker-image:
       }
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
+      push_with_retry "${PUSH_IMAGE}:builder"
       push_with_retry "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       push_with_retry "${PUSH_IMAGE}:latest"
     - |
