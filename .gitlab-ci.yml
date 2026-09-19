@@ -280,8 +280,12 @@ initial-chunks:
   needs:
     - job: ci-app-image
   # Prefer in-cluster registry; CI_REGISTRY is the public name and may be slower.
+  variables:
+    # Same host ci-app-image pushes to (ClusterIP may not resolve as job image pull
+    # from all nodes; mobin TLS registry is the stable pull name from build logs).
+    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
   image:
-    name: "$CI_REGISTRY_IMAGE:ci-$CI_COMMIT_SHORT_SHA"
+    name: "$PATIENT_CI_IMAGE"
     pull_policy: if-not-present
   timeout: 10m
   retry:
@@ -304,13 +308,6 @@ initial-chunks:
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
     - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - next.config.js
-        - package.json
-        - src/pages/_app.tsx
-        - src/firebase/**/*
-        - src/common/components/layouts/**/*
-        - scripts/check-initial-chunks.js
 .build-docker-common:
   image: docker:cli
   services:
