@@ -500,8 +500,10 @@ build-docker-image:
       https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
       || echo "webhook notify failed (non-fatal)"
   rules:
+    # ⛔ عمداً بدونِ `when: always` (همان فیکسِ khesht 58c97a34).
+    # `when: always` یعنی image حتی با stageهای قبلیِ قرمز هم push می‌شود.
+    # پیش‌فرضِ rules = on_success → تست/گیت‌های قبل از build واقعاً جلوی deploy را می‌گیرند.
     - if: $CI_COMMIT_BRANCH == "main"
-      when: always
 
 build-docker-image-next:
   extends: .build-docker-common
@@ -563,8 +565,8 @@ build-docker-image-next:
       https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
       || echo "webhook notify failed (non-fatal)"
   rules:
+    # بدون when:always — مثل build-docker-image روی main (khesht 58c97a34).
     - if: $CI_COMMIT_BRANCH == "next"
-      when: always
 
 # DR-08 §۲۷.۴ — گیتِ e2eِ **scoped** روی buildِ همان MR.
 #
@@ -597,9 +599,10 @@ search-e2e:
   timeout: 25m
   needs:
     - job: ci-app-image
-  # Infra flakes (dind OOM, registry 403, npm 429, MCR pull) must not block CI-only MRs.
-  # App-path MRs still run this job; post-merge main build-docker-image is the deploy gate.
-  allow_failure: true
+  # 2026-09-20: allow_failure removed. When this job runs (path filter), it MUST
+  # block auto-merge — optional:true on auto-merge-safe already skips MRs that
+  # never schedule E2E. Infra flakes still get retry:exit_codes 75 below.
+  allow_failure: false
   variables:
     E2E_IMAGE: mcr.microsoft.com/playwright:v1.49.1-jammy
   before_script:
