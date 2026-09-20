@@ -1,5 +1,13 @@
 stages:
   - review
+
+# Newest commit wins: cancel older pending/waiting pipelines on the same
+# ref, and interrupt running interruptible jobs (otherwise owners watch
+# stale builds while the head pipeline sits behind them).
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
   # Shared Next docker build for MR/main gates (ci-app-image) — measured 2026-08-10
   # (MR !199 / pipelines 6095–6097): search-e2e + initial-chunks each did a full ~6–8m
   # Next build; sharing one :ci-$SHA image cuts wall-clock roughly in half when both run.
@@ -14,6 +22,7 @@ stages:
 # Comments/merges must appear as https://gitlab.paziresh24.com/harun
 ai-review:
   stage: review
+  interruptible: true
   # این جاب دروازه‌ی ادغام است و تا امروز هیچ retryای نداشت: یک runner_system_failure
   # (پایپ‌لاین ۱۵۰۵۷) کلِ MR را زمین زد در حالی که هیچ ربطی به کدِ MR نداشت.
   retry:
@@ -322,6 +331,7 @@ initial-chunks:
 # people wait on each other. Fat :latest pull is gone; EmptyDir 35Gi +
 # ci-jobs-low already contain runaway dind. Parallel MR builds are OK.
 .build-docker-common:
+  interruptible: true
   image: docker:cli
   services:
     - name: docker:dind
