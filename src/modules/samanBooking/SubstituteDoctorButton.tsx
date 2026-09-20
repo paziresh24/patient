@@ -66,6 +66,8 @@ const SubstituteDoctorButton = ({
       type: 'profile_visit_online_doctor_recommendation-open-modal',
       event: {
         slug: substituteDoctor?.url?.replace('/dr/', ''),
+        // Which popup the visitor saw, so the 20% test can be measured per group (DR-41).
+        variant: onlineFirst ? 'online-first' : 'legacy',
       },
     });
     handleOpen();
@@ -77,6 +79,7 @@ const SubstituteDoctorButton = ({
       type: 'profile_visit_online_doctor_recommendation-click-doctor-card',
       event: {
         slug: url.replace('/dr/', ''),
+        variant: onlineFirst ? 'online-first' : 'legacy',
       },
     });
     if (element == 'button') {
@@ -104,6 +107,8 @@ const SubstituteDoctorButton = ({
       type: 'profile_visit_online_doctor_recommendation-click-more-doctors',
       event: {
         slug: substituteDoctor?.url?.replace('/dr/', ''),
+        // Which popup the visitor saw, so the 20% test can be measured per group (DR-41).
+        variant: onlineFirst ? 'online-first' : 'legacy',
       },
     });
     changeRoute({
