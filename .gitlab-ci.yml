@@ -1,13 +1,5 @@
 stages:
   - review
-
-# Newest commit wins: cancel older pending/waiting pipelines on the same
-# ref, and interrupt running interruptible jobs (otherwise owners watch
-# stale builds while the head pipeline sits behind them).
-workflow:
-  auto_cancel:
-    on_new_commit: interruptible
-
   # Shared Next docker build for MR/main gates (ci-app-image) — measured 2026-08-10
   # (MR !199 / pipelines 6095–6097): search-e2e + initial-chunks each did a full ~6–8m
   # Next build; sharing one :ci-$SHA image cuts wall-clock roughly in half when both run.
@@ -15,6 +7,13 @@ workflow:
   - perf
   - merge
   - build
+
+# Newest commit wins: cancel older pending/waiting pipelines on the same
+# ref, and interrupt running interruptible jobs (otherwise owners watch
+# stale builds while the head pipeline sits behind them).
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
 
 # AI summary review on Merge Requests (Nikita-Filonov/ai-review).
 # Required CI/CD variables: OPENAI_API_KEY, GITLAB_API_TOKEN (PAT of @harun, api scope).
