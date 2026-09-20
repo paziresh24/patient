@@ -11,6 +11,7 @@ interface BulkServiceProps {
   expertises: any;
   availableTime?: string;
   dcotorCity: string;
+  inPersonCity?: string;
   /** Only show substitute when doctor has no bookable channel at all (online or in-person). Hidden when availableTime is set. */
   showSubstituteDoctor?: boolean;
 }
@@ -20,6 +21,7 @@ export const BulkService = ({
   expertises,
   availableTime,
   dcotorCity,
+  inPersonCity,
   showSubstituteDoctor = true,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
@@ -49,6 +51,7 @@ export const BulkService = ({
           displayName={displayName}
           expertises={expertises}
           doctorCity={dcotorCity}
+          inPersonCity={inPersonCity}
           buttonId="bulk-profile-button"
           autoOpenDelay={6000}
         />

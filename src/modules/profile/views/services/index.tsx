@@ -379,7 +379,8 @@ export const Services = ({
           displayName={doctor.display_name}
           expertises={expertises}
           availableTime={sortedAvalaibleTime()}
-          dcotorCity={substituteCity(doctor?.city_en_slug, centers)}
+          dcotorCity={doctor?.city_en_slug ?? ''}
+          inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
         />
         {renderServicesPlacementWidgets()}
       </div>
@@ -447,7 +448,8 @@ export const Services = ({
               displayName={doctor.display_name}
               expertises={expertises}
               availableTime={formatSamanAvailabilityTime(scopedInPerson.nearestAvailableTime) || undefined}
-              dcotorCity={substituteCity(doctor?.city_en_slug, centers)}
+              dcotorCity={doctor?.city_en_slug ?? ''}
+              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
             />
           ) : (

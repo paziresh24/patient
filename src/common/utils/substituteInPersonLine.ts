@@ -48,8 +48,15 @@ export const buildInPersonLine = (hits: Hit[] | undefined, currentDisplayName?: 
   return { count: withSlot.length, earliest, cityName };
 };
 
-/** City to search in: the doctor's own city if set, else the first in-person clinic's city. */
+/** City for the IN-PERSON line only: the doctor's own city if set, else the first clinic's city.
+ *  Never feed this to the legacy online-visit substitute search — that one must keep its
+ *  nationwide ('ir') fallback for a doctor with no city (regression found 2026-09-20). */
 export const substituteCity = (doctorCity?: string | null, centers?: Center[] | null): string =>
   doctorCity ||
   (centers ?? []).find(center => String(center.id) !== CONSULT_CENTER_ID && center.city_en_slug)?.city_en_slug ||
   '';
+
+/** The in-person line's city, with the profile's own city as the fallback. Kept pure so the
+ *  wiring invariant ("only the in-person line narrows to a clinic city") is testable. */
+export const resolveInPersonCity = (inPersonCity?: string | null, doctorCity?: string | null): string =>
+  inPersonCity || doctorCity || '';
