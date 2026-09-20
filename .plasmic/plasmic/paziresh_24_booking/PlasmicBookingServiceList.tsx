@@ -294,7 +294,7 @@ function PlasmicBookingServiceList__RenderFunc(props: {
         }}
         url={(() => {
           try {
-            return `https://api.paziresh24.com/doctor/v1/full-profile/${$props.slug}`;
+            return `https://drprofile.paziresh24.com/api/full-profile/${$props.slug}/`;
           } catch (e) {
             if (
               e instanceof TypeError ||
