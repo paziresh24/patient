@@ -13,7 +13,7 @@ import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hook
 import SearchCard from '@/modules/search/components/card/card';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import random from 'lodash/random';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 interface SubstituteDoctorButtonProps {
   displayName: string;
@@ -138,12 +138,22 @@ const SubstituteDoctorButton = ({
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
 
+  // The auto-open fires ~6s after the substitute arrives, and it reports which popup the visitor
+  // saw. Two things it must not do (both seen 2026-09-20):
+  //   * capture `onlineFirst` in the closure — GrowthBook resolves asynchronously, so a timer armed
+  //     before the payload lands would report `legacy` while the modal renders the online-first
+  //     copy, and the A/B read is then comparing mislabelled arms;
+  //   * survive the visitor leaving — an uncleared timer counts a modal view nobody ever saw and
+  //     inflates the denominator of whichever arm they were in.
+  // A ref keeps the handler current, so the event is written with the variant at FIRE time — the
+  // same value the modal renders with — and the cleanup drops the timer on unmount.
+  const openModalRef = useRef(handleOpenSubstituteDoctorModal);
+  openModalRef.current = handleOpenSubstituteDoctorModal;
+
   useEffect(() => {
-    if (substituteDoctor?.url && autoOpenDelay > 0) {
-      setTimeout(() => {
-        handleOpenSubstituteDoctorModal();
-      }, autoOpenDelay);
-    }
+    if (!substituteDoctor?.url || autoOpenDelay <= 0) return;
+    const timer = setTimeout(() => openModalRef.current(), autoOpenDelay);
+    return () => clearTimeout(timer);
   }, [substituteDoctor?.url, autoOpenDelay]);
 
   // Don't render if partner key is present or no substitute doctor found
@@ -212,7 +222,7 @@ const SubstituteDoctorButton = ({
           </Button>
         )}
         <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
-          مشاهده سایر پزشکان آنلاین {expertises.group_expertises[0]?.name} مشابه
+          مشاهده سایر پزشکان آنلاین {expertises?.group_expertises?.[0]?.name} مشابه
         </Button>
       </Modal>
     </>
