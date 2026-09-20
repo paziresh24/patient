@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import buildSubstituteDoctorSearch from './buildSubstituteDoctorSearch';
 import { buildInPersonLine, inPersonSlot, resolveInPersonCity, substituteCity } from './substituteInPersonLine';
 
 const hit = (title: string, topTitle?: string, city = 'اصفهان') => ({
@@ -49,11 +52,31 @@ describe('resolveInPersonCity', () => {
   it('falls back to the doctor city', () => {
     expect(resolveInPersonCity(undefined, 'shiraz')).toBe('shiraz');
   });
-  // The regression this file exists for: a doctor with no city must leave the LEGACY online-visit
-  // search city empty, so buildSubstituteDoctorSearch keeps its nationwide 'ir' fallback. The
-  // clinic-derived city belongs to the in-person line alone.
+  // NB: these three only pin the helper's own contract. The regression of 2026-09-20 was in the
+  // PROP WIRING, which no helper test can see — that is guarded separately below.
   it('returns empty when neither is set, so the legacy search stays nationwide', () => {
     expect(resolveInPersonCity(undefined, undefined)).toBe('');
     expect(resolveInPersonCity(null, null)).toBe('');
+  });
+});
+
+describe('the legacy substitute search stays nationwide (regression guard, 2026-09-20)', () => {
+  it('falls back to ir when the doctor has no city', () => {
+    // buildSubstituteDoctorSearch is what the UNGATED online-visit popup calls. If a clinic-derived
+    // city ever reaches it again, a doctor with no city gets a one-city consult search instead of a
+    // nationwide one, and the popup can render nothing at all — for 100% of patients (MR !311).
+    expect(buildSubstituteDoctorSearch(undefined, undefined).route).toBe('ir');
+    expect(buildSubstituteDoctorSearch(undefined, '').route).toBe('ir');
+  });
+
+  it('the profile passes the doctor own city to the legacy prop, never a clinic-derived one', () => {
+    // A source guard on purpose: the defect was one JSX prop, invisible to every unit test in the
+    // repo. Delete this only together with a render test that asserts the same wiring.
+    const profile = readFileSync(
+      join(__dirname, '../../modules/profile/views/services/index.tsx'),
+      'utf8',
+    );
+    expect(profile).toContain("dcotorCity={doctor?.city_en_slug ?? ''}");
+    expect(profile).not.toContain('dcotorCity={substituteCity(');
   });
 });

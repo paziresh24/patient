@@ -449,7 +449,7 @@ export const Services = ({
               expertises={expertises}
               availableTime={formatSamanAvailabilityTime(scopedInPerson.nearestAvailableTime) || undefined}
               dcotorCity={doctor?.city_en_slug ?? ''}
-          inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
             />
           ) : (
