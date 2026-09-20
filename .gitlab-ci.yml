@@ -339,19 +339,22 @@ initial-chunks:
     # Must use the same registry host we docker-login to (private image JWT).
     # Default is :latest; jobs overwrite /tmp/base_image after docker login.
     PATIENT_BASE_IMAGE: gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:latest
-    # Default runner job limit is 2Gi — dind extract of patient image OOMs/kills the pod.
-    # Request is for scheduling (10Gi made the job Unschedulable on all 3 nodes);
-    # limit is the OOM ceiling. Runner must allow request overwrite (platform-gitops).
-    KUBERNETES_MEMORY_REQUEST: "1Gi"
+    # Scheduling tax must fit packed mobin nodes. 2026-09-20 job 54231:
+    # 1Gi+4Gi (=5Gi) sat Pending (Insufficient memory / taint) then was
+    # Preempted mid base-pull → runner_system_failure, main stuck without
+    # image for MR !323. Request low; limit stays high for extract burst.
+    # Runner default service request is 2Gi (platform-gitops values-mobin).
+    KUBERNETES_MEMORY_REQUEST: "512Mi"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
-    KUBERNETES_SERVICE_MEMORY_REQUEST: "4Gi"
+    KUBERNETES_SERVICE_MEMORY_REQUEST: "2Gi"
     KUBERNETES_SERVICE_MEMORY_LIMIT: "24Gi"
     # Ephemeral/dind graph must stay ≤ runner overwrite max (35Gi) — emptyDir
     # sizeLimit on /var/lib/docker. patient:latest is ~7.7Gi compressed; unpack
     # exceeded the prior 20Gi cap (job 52888). See platform-gitops gitlab-runner.
-    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "15Gi"
+    # Request kept mild so scheduler can place the pod; limit is the real cap.
+    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "8Gi"
     KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "35Gi"
-    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "15Gi"
+    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "8Gi"
     KUBERNETES_SERVICE_EPHEMERAL_STORAGE_LIMIT: "35Gi"
     KUBERNETES_CPU_REQUEST: "1"
     KUBERNETES_CPU_LIMIT: "6"
