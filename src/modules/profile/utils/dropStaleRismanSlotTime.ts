@@ -14,7 +14,14 @@ export function dropStaleRismanSlotTime<T>(payload: T, nowMs: number = Date.now(
     ...(payload as any),
     data: {
       ...(payload as any).data,
-      destination: { ...destination, 'first-appointment': null, 'first-appointment-ts': null },
+      destination: {
+        ...destination,
+        'first-appointment': null,
+        'first-appointment-ts': null,
+        // lets pageViewEvent report how often the guard fires, so the next crawler
+        // stall shows up in our own dashboards instead of in user complaints
+        'stale-dropped': true,
+      },
     },
   };
 }
