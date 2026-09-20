@@ -62,7 +62,7 @@ import { convertNumberToStringGender } from '@/common/utils/convertNumberToStrin
 import SearchCard from '@/modules/search/components/card/card';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
-import axios from 'axios';
+import { getErrorMessage } from '@/common/utils/errorHandler';
 import moment from 'jalali-moment';
 import random from 'lodash/random';
 import { defaultMessengers } from '../constants/defaultMessengers';
@@ -1142,7 +1142,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               handleCloseBirthDateModal();
               handleBookAction(userInformation);
             } catch (error) {
-              if (axios.isAxiosError(error)) toast.error(error.response?.data?.message);
+              toast.error(getErrorMessage(error));
             }
           }}
           loading={inquiryIdentityInformation.isLoading}

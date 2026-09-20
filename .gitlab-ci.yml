@@ -167,6 +167,9 @@ lighthouse-budget:
 ci-app-image:
   extends: .build-docker-common
   stage: ci-image
+  # One patient dind unpack at a time — concurrent ci-app+build-docker blows
+  # emptyDir 35Gi and triggers PreemptionByScheduler under memory pressure.
+  resource_group: patient-dind
   timeout: 25m
   before_script:
     # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
@@ -272,71 +275,32 @@ ci-app-image:
 # (بدونِ buildِ تکراری). blocking (بدونِ allow_failure). برای کنترلِ هزینه فقط وقتی اجرا می‌شود
 # که فایلی از مسیرهای پرخطر عوض شده باشد.
 initial-chunks:
-  extends: .build-docker-common
+  # Do NOT use docker:dind here. Pulling the ~7–8Gi ci-$SHA image into a fresh
+  # dind graph blew past the runner emptyDir cap (20Gi then 35Gi — jobs 52888 /
+  # 52944) and was the DiskPressure pattern in postmortem 2026-09-18. Run the
+  # gate *as* the CI image via Kubernetes (node containerd cache) instead.
   stage: perf
   needs:
     - job: ci-app-image
-  before_script:
-    # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
-    # never came up, this step printed "waiting for dockerd" for 60 minutes and the job
-    # died on the pipeline timeout - so the retry above never got a fresh pod in time and
-    # main stayed unbuilt. Failing after 3 minutes turns an hour of nothing into a fast
-    # retry, which is the only thing that helps when the daemon is simply not there.
-    - |
-      dockerd_ready=0
-      for i in $(seq 1 180); do
-        if docker info > /dev/null 2>&1; then dockerd_ready=1; break; fi
-        echo "waiting for dockerd... ($i/180)"
-        sleep 1
-      done
-      if [ "$dockerd_ready" -ne 1 ]; then
-        echo "ERROR: dockerd did not start within 180s (dind service failure, not a code failure)."
-        # 75, not 1 — see the note on the first dockerd guard in this file: exit 1 is a
-        # script_failure, which is deliberately never retried, so pure infra got the
-        # treatment reserved for code bugs. retry:exit_codes re-runs only this case.
-        exit 75
-      fi
-    - |
-      registry_reachable() {
-        local url="$1"
-        local out
-        out=$(wget -S -O /dev/null -T 5 "$url" 2>&1) || true
-        echo "$out" | grep -qE 'HTTP/[0-9.]+ (200|401|403)'
-      }
-      PUSH_HOST="$REGISTRY_PUSH_HOST"
-      if registry_reachable "http://${REGISTRY_PUSH_HOST}/v2/"; then
-        echo "Using internal HTTP registry: $PUSH_HOST"
-      elif registry_reachable "https://${REGISTRY_PUSH_HOST_TLS}/v2/"; then
-        PUSH_HOST="$REGISTRY_PUSH_HOST_TLS"
-        echo "Using TLS registry: $PUSH_HOST"
-      else
-        echo "Primary registries unreachable; trying CI_REGISTRY=$CI_REGISTRY"
-        PUSH_HOST="$CI_REGISTRY"
-      fi
-      echo "$PUSH_HOST" > /tmp/push_host
-    - |
-      PUSH_HOST=$(cat /tmp/push_host)
-      echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$PUSH_HOST"
-  script:
-    - |
-      PUSH_HOST=$(cat /tmp/push_host)
-      CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      echo "Pulling shared CI image $CI_IMAGE"
-      docker pull "$CI_IMAGE"
-      docker run --rm "$CI_IMAGE" node scripts/check-initial-chunks.js
-  # فقط خطای زیرساخت retry — نقض واقعی گارد نباید دوباره چند دقیقه بسوزاند.
+  # Prefer in-cluster registry; CI_REGISTRY is the public name and may be slower.
+  variables:
+    # Same host ci-app-image pushes to (ClusterIP may not resolve as job image pull
+    # from all nodes; mobin TLS registry is the stable pull name from build logs).
+    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
+  image:
+    name: "$PATIENT_CI_IMAGE"
+    pull_policy: if-not-present
+  timeout: 10m
   retry:
     max: 1
     when:
       - runner_system_failure
       - stuck_or_timeout_failure
+      - api_failure
       - job_execution_timeout
-    # فقط همان خروجیِ ۷۵ (dindِ بالا-نیامده) دوباره اجرا می‌شود، نه شکستِ واقعیِ build.
-      # exit_codes زیر تنها وقتی دیده می‌شود که نوعِ شکست هم در when باشد؛
-      # dindِ بالا-نیامده script_failure است، پس بدونِ این خط قاعده‌ی ۷۵ هرگز اجرا نمی‌شد.
-      - script_failure
-    exit_codes:
-      - 75
+      - unknown_failure
+  script:
+    - node scripts/check-initial-chunks.js
   rules:
     - if: $CI_MERGE_REQUEST_IID
       changes:
@@ -346,6 +310,9 @@ initial-chunks:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
+    # Keep changes: on main — "always on main" (4d992b66) forced initial-chunks
+    # while ci-app-image stayed changes-gated → unmet needs / parallel dind fights
+    # with build-docker (emptyDir 35Gi + preemption). Same path filter as MR.
     - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - next.config.js
@@ -354,7 +321,6 @@ initial-chunks:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
-
 .build-docker-common:
   image: docker:cli
   services:
@@ -373,19 +339,22 @@ initial-chunks:
     # Must use the same registry host we docker-login to (private image JWT).
     # Default is :latest; jobs overwrite /tmp/base_image after docker login.
     PATIENT_BASE_IMAGE: gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:latest
-    # Default runner job limit is 2Gi — dind extract of patient image OOMs/kills the pod.
-    # Request is for scheduling (10Gi made the job Unschedulable on all 3 nodes);
-    # limit is the OOM ceiling. Runner must allow request overwrite (platform-gitops).
-    KUBERNETES_MEMORY_REQUEST: "1Gi"
+    # Scheduling tax must fit packed mobin nodes. 2026-09-20 job 54231:
+    # 1Gi+4Gi (=5Gi) sat Pending (Insufficient memory / taint) then was
+    # Preempted mid base-pull → runner_system_failure, main stuck without
+    # image for MR !323. Request low; limit stays high for extract burst.
+    # Runner default service request is 2Gi (platform-gitops values-mobin).
+    KUBERNETES_MEMORY_REQUEST: "512Mi"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
-    KUBERNETES_SERVICE_MEMORY_REQUEST: "4Gi"
+    KUBERNETES_SERVICE_MEMORY_REQUEST: "2Gi"
     KUBERNETES_SERVICE_MEMORY_LIMIT: "24Gi"
     # Ephemeral/dind graph must stay ≤ runner overwrite max (35Gi) — emptyDir
     # sizeLimit on /var/lib/docker. patient:latest is ~7.7Gi compressed; unpack
     # exceeded the prior 20Gi cap (job 52888). See platform-gitops gitlab-runner.
-    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "15Gi"
+    # Request kept mild so scheduler can place the pod; limit is the real cap.
+    KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "8Gi"
     KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "35Gi"
-    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "15Gi"
+    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "8Gi"
     KUBERNETES_SERVICE_EPHEMERAL_STORAGE_LIMIT: "35Gi"
     KUBERNETES_CPU_REQUEST: "1"
     KUBERNETES_CPU_LIMIT: "6"
@@ -412,6 +381,7 @@ initial-chunks:
 build-docker-image:
   extends: .build-docker-common
   stage: build
+  resource_group: patient-dind
   # Override parent retry: on 2026-09-01 job #34128 dind exit 75 was script_failure and
   # retry:exit_codes alone did not re-run (GitLab API showed exit_code null). Include
   # script_failure here so main deploy recovers from dind flakes without a manual Retry.

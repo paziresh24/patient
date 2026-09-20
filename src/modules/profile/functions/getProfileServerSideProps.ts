@@ -113,6 +113,8 @@ const clientFetchFallbackProps = (slug: string, extras?: Record<string, unknown>
     fragmentComponents: {},
     hamdastWidgets: [],
     hamdastWidgetsData: {},
+    bikoInsurance: null,
+    centerFacilities: {},
     user_id: null,
     profile_backend: 'legacy',
     profile_fallback_reason: 'client_soft_shell',

@@ -13,6 +13,12 @@ import ProfileSeoSection from './profileSeoSection';
 import SimilarDoctorsLinks from './serverLinks/similarDoctorsLinks';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { ensureIframeTitle } from '@/modules/profile/utils/ensureIframeTitle';
+import {
+  BIMEHNAMA_WIDGET_ID,
+  hasBikoInsuranceDisplayData,
+  withoutHamdastBimehnamaWidgets,
+} from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import { ProfileAboutSection } from '@/modules/profile/views/profileAboutSection';
 import {
   resolveCouncilMedicalCode,
@@ -34,12 +40,6 @@ const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ de
     return <Skeleton w="100%" h="4rem" rounded="lg" />;
   },
 });
-const ProfileFallback = dynamic(() => import('@/modules/hamdast/profileFallback'), {
-  loading() {
-    return <Skeleton w="100%" h="4rem" rounded="lg" />;
-  },
-});
-
 const EditButton = dynamic(() => import('../components/viewAs/editButton'));
 const Credentials = dynamic(() => import('./credentials'), {
   loading() {
@@ -82,6 +82,7 @@ export const sections = (data: any) => {
     fragmentComponents,
     hamdastWidgetsData,
     hamdastWidgets,
+    bikoInsurance,
     user_id,
     profile_backend,
     slug,
@@ -90,6 +91,8 @@ export const sections = (data: any) => {
   const credentials = information?.credentials;
   // MS path is allowlist-driven (GrowthBook / PROFILE_API_SOURCE_SLUGS) — not a Sajedi hardcode.
   const showMsCredentials = profile_backend === 'microservice' && hasBioCredentials(credentials);
+  const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
+  const showBikoBimehnama = hasBikoInsuranceDisplayData(bikoInsurance);
 
   const profileData = pick(data, [
     'information',
@@ -146,7 +149,7 @@ export const sections = (data: any) => {
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_one'))
           ?.map((widget: any) => (
             <Hamdast
@@ -241,7 +244,19 @@ export const sections = (data: any) => {
       noWrapper: true,
       children: () =>
       (<>
-        {hamdastWidgets
+        {showBikoBimehnama && (
+          <Hamdast
+            id={BIMEHNAMA_WIDGET_ID}
+            app=""
+            backendData={bikoInsurance}
+            profileData={profileData}
+            widgetData={{
+              placement: ['section_two'],
+              placement_metadata: {},
+            }}
+          />
+        )}
+        {profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_two'))
           ?.map((widget: any) => (
             <Hamdast
@@ -256,9 +271,6 @@ export const sections = (data: any) => {
               }}
             />
           ))}
-
-
-        <ProfileFallback isInstall={hamdastWidgets?.some((widget: any) => widget.app == 'bimehnama')} app='bimehnama' title='بیمه‌های طرف قرارداد' editLabel="ویرایش بیمه‌های طرف قرارداد" addLabel='افزودن بیمه‌های طرف قرارداد' profileData={profileData} />
       </>)
     },
     // Reviews
@@ -279,7 +291,7 @@ export const sections = (data: any) => {
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_three'))
           ?.map((widget: any) => (
             <Hamdast

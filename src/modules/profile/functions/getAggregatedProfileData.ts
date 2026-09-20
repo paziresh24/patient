@@ -10,6 +10,7 @@ import { fetchDoctorGalleryFromDrprofile } from '@/modules/profile/utils/fetchDo
 import { getDoctorImage } from '@/common/apis/services/doctor/getDoctorImage';
 import { getDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import { getDoctorKeywordTags } from '@/common/apis/services/doctor/getDoctorKeywordTags';
+import { getDoctorInsuranceFromBiko } from '@/common/apis/services/biko/getDoctorInsurance';
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
 import { samanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { CENTERS } from '@/common/types/centers';
@@ -31,6 +32,10 @@ import { buildDoctorProfileDocumentTitle } from '@/modules/profile/utils/buildDo
 import { buildRismanDoctorId } from '@/modules/profile/utils/buildRismanDoctorId';
 import { isDoctorProfileSelfRedirect } from '@/modules/profile/utils/isDoctorProfileSelfRedirect';
 import { resolveProfileDisplayName } from '@/modules/profile/utils/resolveProfileDisplayName';
+import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { CenterFacilitiesMap } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import { fetchDoctorCenterFacilitiesMap } from '@/modules/profile/functions/fetchDoctorCenterFacilities';
 import { getProfile } from './getProfileData';
 import {
   resolveDoctorProfileSlugNavigation,
@@ -127,11 +132,12 @@ const fetchWidgetsData = async (information: any, userData: any): Promise<{ widg
   try {
     if (!userData?.user_id) return { widgets: [], widgetsData: {} };
 
-    const { data: widgets } = await hamdastClient.get(API_ENDPOINTS.HAMDAST_WIDGETS, {
+    const { data: widgetsRaw } = await hamdastClient.get(API_ENDPOINTS.HAMDAST_WIDGETS, {
       params: { user_id: userData.user_id },
       timeout: 3000,
     });
 
+    const widgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(widgetsRaw));
     if (!widgets || widgets.length === 0) return { widgets: [], widgetsData: {} };
 
     const dataEndpoints = widgets.filter((item: any) => item.data_endpoint);
@@ -748,21 +754,56 @@ export async function getAggregatedProfileData(
   let userData = overwriteData?.provider ?? null;
   let widgets: any[] = [];
   let widgetsData = {};
+  let bikoInsurance: Awaited<ReturnType<typeof getDoctorInsuranceFromBiko>> = null;
+  let centerFacilities: CenterFacilitiesMap = {};
+
+  /** Soft-cap below-the-fold Biko waits — same budgets as microservice path (avoid legacy TTFB blow-up). */
+  const withBudget = async <T,>(promise: Promise<T>, budgetMs: number, fallback: T): Promise<T> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<T>(resolve => {
+          timer = setTimeout(() => resolve(fallback), budgetMs);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
 
   if (!university) {
-    try {
-      if (!slugInfo?.user_id) {
+    if (!slugInfo?.user_id && !userData?.user_id) {
+      try {
         const { data } = await drProfileClient.get(`/api/doctors/${encodeURIComponent(validatedSlug)}`, {
           timeout: 3000,
         });
-
         userData = data;
+      } catch (error) {
+        console.error('Could not resolve doctor user_id from DrProfile. Continuing without it.', error);
       }
-      const widgetResults = await fetchWidgetsData(information, userData);
-      widgets = widgetResults.widgets;
-      widgetsData = widgetResults.widgetsData;
-    } catch (error) {
-      console.error('Could not fetch server-only Gozargah/Hamdast data. Continuing without it.', error);
+    }
+    const resolvedUserId = userData?.user_id ?? slugInfo?.user_id ?? information?.user_id;
+    const [widgetSettled, bikoSettled, facilitiesSettled] = await Promise.allSettled([
+      fetchWidgetsData(information, userData ?? { user_id: resolvedUserId }),
+      withBudget(getDoctorInsuranceFromBiko(resolvedUserId, { timeoutMs: 1500 }), 900, null),
+      withBudget(fetchDoctorCenterFacilitiesMap(resolvedUserId, centers, { timeoutMs: 1200 }), 1200, {}),
+    ]);
+    if (widgetSettled.status === 'fulfilled') {
+      widgets = widgetSettled.value.widgets;
+      widgetsData = widgetSettled.value.widgetsData;
+    } else {
+      console.error('Could not fetch Hamdast widgets. Continuing without them.', widgetSettled.reason);
+    }
+    if (bikoSettled.status === 'fulfilled') {
+      bikoInsurance = bikoSettled.value;
+    } else {
+      console.error('Could not fetch Biko insurance. Continuing without it.', bikoSettled.reason);
+    }
+    if (facilitiesSettled.status === 'fulfilled') {
+      centerFacilities = facilitiesSettled.value;
+    } else {
+      console.error('Could not fetch center facilities. Continuing without them.', facilitiesSettled.reason);
     }
   }
 
@@ -809,6 +850,8 @@ export async function getAggregatedProfileData(
       },
       hamdastWidgets: widgets,
       hamdastWidgetsData: widgetsData,
+      bikoInsurance,
+      centerFacilities,
       keywordTags: Array.isArray(keywordTags) ? keywordTags : [],
       expertiseChipsLikeSearchEnabled: !!options?.fetchExpertiseKeywordTags,
       user_id: userData?.user_id ?? information?.user_id ?? slugInfo?.user_id ?? null,

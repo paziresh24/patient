@@ -163,9 +163,9 @@ export const useNotificationPermission = (
   }, [hasPermissionState, autoSubscribe, autoSubscribeIfGranted]);
 
   const openModal = useCallback(() => {
-    // if (shouldShowModal()) {
-    //   setShowModal(true);
-    // }
+    if (shouldShowModal()) {
+      setShowModal(true);
+    }
   }, []);
 
   const closeModal = useCallback(() => {

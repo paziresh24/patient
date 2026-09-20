@@ -1,5 +1,7 @@
 import { apiGatewayClient, hamdastClient } from '@/common/apis/client';
 import isEmpty from 'lodash/isEmpty';
+import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 
 const HAMDAST_WIDGETS = '/api/v1/widgets/';
 
@@ -11,11 +13,12 @@ export async function fetchProfileHamdastWidgets(
 ): Promise<{ widgets: any[]; widgetsData: Record<string, any> }> {
   try {
     const cacheBust = `_=${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const { data: widgets } = await hamdastClient.get(HAMDAST_WIDGETS, {
+    const { data: widgetsRaw } = await hamdastClient.get(HAMDAST_WIDGETS, {
       params: { user_id: userId, _: cacheBust },
       timeout: 3000,
     });
 
+    const widgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(widgetsRaw));
     if (!widgets || widgets.length === 0) return { widgets: [], widgetsData: {} };
 
     const dataEndpoints = widgets.filter((item: any) => item.data_endpoint);
