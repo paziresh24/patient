@@ -547,9 +547,10 @@ build-docker-image-next:
       }
       EOF
     - >
-      curl -X POST https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
-      -H "Content-Type: application/json"
-      -d @webhook_payload.json
+      wget -q -O /dev/null --header="Content-Type: application/json"
+      --post-file=webhook_payload.json
+      https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
+      || echo "webhook notify failed (non-fatal)"
   rules:
     - if: $CI_COMMIT_BRANCH == "next"
       when: always
