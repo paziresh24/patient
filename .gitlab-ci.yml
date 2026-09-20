@@ -215,15 +215,12 @@ ci-app-image:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
       echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$PUSH_HOST"
-      sh scripts/ci-pick-patient-base.sh "$PUSH_HOST" "${CI_COMMIT_BEFORE_SHA:-}" > /tmp/base_image
   script:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
-      BASE_IMAGE=$(cat /tmp/base_image)
       CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      echo "Building CI gate image FROM $BASE_IMAGE -> $CI_IMAGE"
+      echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE"
       docker build --provenance=false \
-        --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
         -t "$CI_IMAGE" \
         .
       echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
@@ -336,27 +333,21 @@ initial-chunks:
     REGISTRY_PUSH_HOST: gitlab-app-registry.gitlab.svc:5000
     REGISTRY_PUSH_HOST_INTERNAL: gitlab-app-registry.gitlab.svc:5000
     REGISTRY_PUSH_HOST_TLS: registry-gitlab.mobin.p24cloud.ir
-    # Must use the same registry host we docker-login to (private image JWT).
-    # Default is :latest; jobs overwrite /tmp/base_image after docker login.
-    PATIENT_BASE_IMAGE: gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:latest
     # Scheduling tax must fit packed mobin nodes. 2026-09-20 job 54231:
     # 1Gi+4Gi (=5Gi) sat Pending (Insufficient memory / taint) then was
-    # Preempted mid base-pull → runner_system_failure, main stuck without
-    # image for MR !323. Request low; limit stays high for extract burst.
-    # Runner default service request is 2Gi (platform-gitops values-mobin).
+    # Preempted mid base-pull → runner_system_failure. Request low; limit
+    # stays high for extract burst. Runner default service request is 2Gi.
     KUBERNETES_MEMORY_REQUEST: "512Mi"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
     KUBERNETES_SERVICE_MEMORY_REQUEST: "2Gi"
     KUBERNETES_SERVICE_MEMORY_LIMIT: "24Gi"
-    # Ephemeral/dind graph must stay ≤ runner overwrite max (50Gi) — emptyDir
-    # sizeLimit on /var/lib/docker. 2026-09-20: MR jobs 54280/54333/54403
-    # hit EmptyDir eviction at 35Gi mid `:latest` pull (live graph 33→36Gi
-    # before extract finished). See platform-gitops gitlab-runner.
-    # Request kept mild so scheduler can place the pod; limit is the real cap.
+    # EmptyDir sizeLimit must stay low enough that a runaway dind cannot
+    # DiskPressure GitLab/Gitaly (2026-09-18). Fat patient:latest pull is
+    # gone (Dockerfile uses node+npm ci); 35Gi is again the hard job cap.
     KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "8Gi"
-    KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "50Gi"
+    KUBERNETES_EPHEMERAL_STORAGE_LIMIT: "35Gi"
     KUBERNETES_SERVICE_EPHEMERAL_STORAGE_REQUEST: "8Gi"
-    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_LIMIT: "50Gi"
+    KUBERNETES_SERVICE_EPHEMERAL_STORAGE_LIMIT: "35Gi"
     KUBERNETES_CPU_REQUEST: "1"
     KUBERNETES_CPU_LIMIT: "6"
   # 2026-08-10: retrying script_failure (max 2) multiplied wall-clock on real build failures
@@ -457,16 +448,12 @@ build-docker-image:
         echo "FATAL: docker login failed for $PUSH_HOST after retries"
         exit 1
       fi
-      # Pick :latest (or previous main SHA) that still exists — do not pin a GC'd tag.
-      sh scripts/ci-pick-patient-base.sh "$PUSH_HOST" "${CI_COMMIT_BEFORE_SHA:-}" > /tmp/base_image
   script:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      BASE_IMAGE=$(cat /tmp/base_image)
-      echo "Building FROM $BASE_IMAGE"
+      echo "Building (node+npm ci, no fat patient:latest pull)"
       docker build --provenance=false \
-        --build-arg "BASE_IMAGE=${BASE_IMAGE}" \
         -t "${PUSH_IMAGE}:latest" \
         -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
         .

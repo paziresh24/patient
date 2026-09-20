@@ -1,3 +1,5 @@
+# DEPRECATED 2026-09-20: Dockerfile no longer FROMs patient:latest.
+# Kept only as a historical reference; CI does not call this.
 #!/bin/sh
 # Resolve a patient FROM image that actually exists on PUSH_HOST.
 # Historical SHA pins get deleted by registry GC and then every main/MR
