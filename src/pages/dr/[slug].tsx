@@ -345,6 +345,7 @@ const DoctorProfile = (props: any) => {
           features: {
             ravi_show_external_rate: dontShowRateDetails,
             risman: fragmentComponents?.risman && isBulk,
+            risman_stale_dropped: !!fragmentComponents?.risman?.data?.destination?.['stale-dropped'],
           },
           viewer_user_id: userInfo?.id,
           enabledWidgets: hamdastWidgets?.map((item: any) => item?.id) ?? [],
