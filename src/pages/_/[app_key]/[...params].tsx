@@ -6,7 +6,6 @@ import Seo from '@/common/components/layouts/seo';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { ThemeConfig } from '@/common/hooks/useCustomize';
 import classNames from '@/common/utils/classNames';
-import { oneApp } from '@/modules/dashboard/apis/one-app';
 import { HamdastAuth } from '@/modules/hamdast/components/auth';
 import { HamdastDoctorServicePayment } from '@/modules/hamdast/components/doctorServicePayment';
 import { HamdastFlow } from '@/modules/hamdast/components/flow';
@@ -33,7 +32,7 @@ import { HamdastRasanActivate } from '@/modules/hamdast/components/smsActivate';
 import { HamdastRasanCharge } from '@/modules/hamdast/components/smsCharge';
 import Button from '@/common/components/atom/button';
 import Link from 'next/link';
-import { getPageFromOneAppData } from '@/modules/hamdast/utils/getPageFromOneAppData';
+import { loadHamdastAppPageProps } from '@/modules/hamdast/utils/loadHamdastAppPageProps';
 
 export function replaceKeysInString(template: string, keys: string[], values: string[]) {
   const regex = /{{(.*?)}}/g;
@@ -356,23 +355,8 @@ const Page = ({ page, app }: any) => {
 
 export const getServerSideProps: GetServerSideProps = withServerUtils(
   async (context: GetServerSidePropsContext, themeConfing: ThemeConfig) => {
-    const { app_key, params, ...query } = context.query;
-
-    const getOneApp = await oneApp({ appKey: app_key as string, pageKey: params?.[0] as string });
-
-    const app = getOneApp?.data;
-    const page = getPageFromOneAppData(
-      app,
-      params?.[0] as string,
-      ((Array.isArray(params) ? params : []).slice(1) as string[]) ?? [],
-    );
-
-    return {
-      props: {
-        app,
-        page,
-      },
-    };
+    const { app_key, params } = context.query;
+    return loadHamdastAppPageProps(app_key, params);
   },
 );
 

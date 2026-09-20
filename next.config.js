@@ -217,7 +217,7 @@ const nextConfig = {
   },
   publicRuntimeConfig: {
     IS_PRODUCTION: isProduction,
-    API_GATEWAY_BASE_URL: process.env.API_GATEWAY_BASE_URL,
+    API_GATEWAY_BASE_URL: process.env.API_GATEWAY_BASE_URL || 'https://apigw.paziresh24.com',
     CLINIC_BASE_URL: process.env.CLINIC_BASE_URL,
     CONTENT_BASE_URL: process.env.CONTENT_BASE_URL,
     DOCTORS_BASE_URL: process.env.NEXT_PUBLIC_DOCTORS_BASE_URL,

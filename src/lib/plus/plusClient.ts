@@ -1,4 +1,5 @@
 import getConfig from "next/config";
+import { resolveApiGatewayPath } from "@/common/utils/apiGatewayBaseUrl";
 
 type PlusSdk = {
   init: (config: {
@@ -17,8 +18,6 @@ declare global {
   }
 }
 
-const { publicRuntimeConfig } = getConfig();
-
 const PLUS_BASE_URL =
   process.env.NEXT_PUBLIC_PLUS_API_BASE?.trim() || "https://plus.paziresh24.com";
 
@@ -26,7 +25,10 @@ const PLUS_SDK_URL =
   process.env.NEXT_PUBLIC_PLUS_SDK_URL?.trim() ||
   `${PLUS_BASE_URL.replace(/\/$/, "")}/sdk/plus.js?v=sheet-54-iframe-host`;
 
-const AUTH_ME_URL = `${publicRuntimeConfig.API_GATEWAY_BASE_URL}/v1/auth/me`;
+function resolveAuthMeUrl(): string {
+  const { publicRuntimeConfig } = getConfig() ?? {};
+  return resolveApiGatewayPath("/v1/auth/me", publicRuntimeConfig?.API_GATEWAY_BASE_URL);
+}
 
 let sdkLoadPromise: Promise<PlusSdk> | null = null;
 let initPromise: Promise<PlusSdk> | null = null;
@@ -73,7 +75,7 @@ async function loadPlusSdk(): Promise<PlusSdk> {
 
 async function resolveUserId(): Promise<string | null> {
   try {
-    const response = await fetch(AUTH_ME_URL, {
+    const response = await fetch(resolveAuthMeUrl(), {
       credentials: "include",
       headers: { Accept: "application/json" }
     });

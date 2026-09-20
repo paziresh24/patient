@@ -1,8 +1,5 @@
 import getConfig from 'next/config';
-
-const { publicRuntimeConfig } = getConfig();
-
-const UPGRADE_URL = `${publicRuntimeConfig.API_GATEWAY_BASE_URL}/gozargah/v1/token/upgrade`;
+import { resolveApiGatewayPath } from '@/common/utils/apiGatewayBaseUrl';
 
 let inflight: Promise<boolean> | null = null;
 let lastAttemptAt = 0;
@@ -12,6 +9,11 @@ const MIN_RETRY_MS = 60_000;
 export function resetGozargahTokenUpgradeStateForTests(): void {
   inflight = null;
   lastAttemptAt = 0;
+}
+
+export function resolveGozargahUpgradeUrl(): string {
+  const { publicRuntimeConfig } = getConfig() ?? {};
+  return resolveApiGatewayPath('/gozargah/v1/token/upgrade', publicRuntimeConfig?.API_GATEWAY_BASE_URL);
 }
 
 /**
@@ -27,7 +29,7 @@ export async function upgradeGozargahTokenSilent(): Promise<boolean> {
   lastAttemptAt = now;
   inflight = (async () => {
     try {
-      const response = await fetch(UPGRADE_URL, {
+      const response = await fetch(resolveGozargahUpgradeUrl(), {
         method: 'POST',
         credentials: 'include',
         headers: { accept: 'application/json' },
