@@ -4,6 +4,7 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import config from 'next/config';
 import { useRouter } from 'next/router';
+import { sendDoctorProfileShareEvent } from '../events/shareEvents';
 import { useBookmarkController } from './useBookmarkController';
 const { publicRuntimeConfig } = config();
 
@@ -39,13 +40,15 @@ export const useToolBarController = ({ slug, displayName, documentTitle, editabl
     },
     {
       type: 'share',
-      action: () => {
+      action: async () => {
         const url = `${window.location.origin}/dr/${slug}?utm_source=doctorprofile-share-button&utm_medium=doctorprofile&utm_campaign=doctorprofile`;
-        share({
+        const result = await share({
           title: documentTitle,
           text: `${displayName} در پذیرش۲۴`,
           url,
         });
+        // Only a share that happened is reported; a dismissed sheet is not a share.
+        if (result === 'native' || result === 'clipboard') sendDoctorProfileShareEvent({ slug, method: result });
       },
     },
     customize.showContribute &&
