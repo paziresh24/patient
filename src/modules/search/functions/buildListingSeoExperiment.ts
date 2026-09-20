@@ -17,6 +17,10 @@ type SearchCard = {
   prefix?: string;
   url?: string;
   rates_count?: number;
+  /** Average rating out of 5, the same number the card renders next to «نظر». */
+  star?: number;
+  display_expertise?: string;
+  image?: string;
   actions?: SearchAction[];
 };
 
@@ -27,8 +31,34 @@ export type ListingSeoExperiment = {
 };
 
 const ORIGIN = 'https://www.paziresh24.com';
+
+/**
+ * The card's own rating, as an AggregateRating — or undefined when nobody has rated the doctor.
+ * `star` is rounded to one decimal so the listing says what the profile page's own JSON-LD says
+ * (4.75 renders as 4.8 in both places); a doctor with no reviews gets no rating rather than a zero.
+ */
+const cardRating = (card: SearchCard) => {
+  const count = card.rates_count ?? 0;
+  const value = card.star ?? 0;
+  if (count <= 0 || value <= 0) return undefined;
+  return {
+    '@type': 'AggregateRating',
+    'ratingValue': Math.round(value * 10) / 10,
+    'reviewCount': count,
+    'bestRating': 5,
+    'worstRating': 0,
+  };
+};
+
+/** Drop keys the API did not send, so the JSON-LD never carries empty or invented values. */
+const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as T;
+
 const faNumber = (n: number) => n.toLocaleString('fa-IR');
-const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const stripHtml = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 /** Path of a listing URL without query/hash, always with a trailing slash. */
 export const listingPath = (asPath: string) => {
@@ -86,27 +116,41 @@ export const buildListingSeoExperiment = ({
   const breadcrumbList = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
-    itemListElement: crumbs.map((crumb, index) => ({
+    'itemListElement': crumbs.map((crumb, index) => ({
       '@type': 'ListItem',
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.href,
+      'position': index + 1,
+      'name': crumb.name,
+      'item': crumb.href,
     })),
   };
   const itemList = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: `بهترین دکتر ${group} ${city}`,
-    numberOfItems: total,
-    itemListElement: cards
+    'name': `بهترین دکتر ${group} ${city}`,
+    'numberOfItems': total,
+    'itemListElement': cards
       .filter(card => card.type === 'doctor' && card.url)
       .slice(0, 10)
-      .map((card, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`,
-        name: [card.prefix, card.title].filter(Boolean).join(' '),
-      })),
+      .map((card, index) => {
+        const url = `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`;
+        const name = [card.prefix, card.title].filter(Boolean).join(' ');
+        return {
+          '@type': 'ListItem',
+          'position': index + 1,
+          url,
+          name,
+          // The entity itself, not just a link: this is what lets an engine answer
+          // «بهترین دکتر …» with our doctors and their ratings instead of a competitor's.
+          'item': compact({
+            '@type': 'Physician',
+            name,
+            url,
+            'medicalSpecialty': card.display_expertise ? { '@type': 'MedicalSpecialty', 'name': card.display_expertise } : undefined,
+            'image': card.image,
+            'aggregateRating': cardRating(card),
+          }),
+        };
+      }),
   };
 
   return { title, description, jsonlds: [breadcrumbList, itemList] };
