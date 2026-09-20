@@ -68,7 +68,10 @@ const SubstituteDoctorButton = ({
   const groupName = expertises?.group_expertises?.[0]?.name;
   const { changeRoute } = useSearchRouting();
 
-  const handleOpenSubstituteDoctorModal = () => {
+  // `trigger` separates the popup appearing by itself from the visitor pressing the button. Both
+  // used to emit the same event, so the A/B's modal-view denominator mixed two different
+  // behaviours and no analyst could tell them apart (review 2026-09-20).
+  const handleOpenSubstituteDoctorModal = (trigger: 'auto' | 'click' = 'click') => {
     splunkInstance('search').sendEvent({
       group: 'profile_visit_online_doctor_recommendation',
       type: 'profile_visit_online_doctor_recommendation-open-modal',
@@ -76,6 +79,7 @@ const SubstituteDoctorButton = ({
         slug: substituteDoctor?.url?.replace('/dr/', ''),
         // Which popup the visitor saw, so the 20% test can be measured per group (DR-41).
         variant: onlineFirst ? 'online-first' : 'legacy',
+        trigger,
       },
     });
     handleOpen();
@@ -148,11 +152,13 @@ const SubstituteDoctorButton = ({
   // A ref keeps the handler current, so the event is written with the variant at FIRE time — the
   // same value the modal renders with — and the cleanup drops the timer on unmount.
   const openModalRef = useRef(handleOpenSubstituteDoctorModal);
-  openModalRef.current = handleOpenSubstituteDoctorModal;
+  useEffect(() => {
+    openModalRef.current = handleOpenSubstituteDoctorModal;
+  });
 
   useEffect(() => {
     if (!substituteDoctor?.url || autoOpenDelay <= 0) return;
-    const timer = setTimeout(() => openModalRef.current(), autoOpenDelay);
+    const timer = setTimeout(() => openModalRef.current('auto'), autoOpenDelay);
     return () => clearTimeout(timer);
   }, [substituteDoctor?.url, autoOpenDelay]);
 
@@ -163,7 +169,7 @@ const SubstituteDoctorButton = ({
 
   return (
     <>
-      <Button id={buttonId} block onClick={handleOpenSubstituteDoctorModal}>
+      <Button id={buttonId} block onClick={() => handleOpenSubstituteDoctorModal('click')}>
         <Text>{buttonText}</Text>
       </Button>
 

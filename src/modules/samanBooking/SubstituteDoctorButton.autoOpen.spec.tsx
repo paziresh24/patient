@@ -37,8 +37,9 @@ jest.mock('@/common/components/atom/modal', () => ({ __esModule: true, default: 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const SubstituteDoctorButton = require('./SubstituteDoctorButton').default;
 
-// A profile whose expertises carry no `group_expertises` renders the modal fine now; before this
-// branch it threw at the "other online doctors" button and took the whole popup down.
+// Hardening, not a fixed incident: every builder of `expertises` emits `group_expertises` today
+// (getAggregatedProfileData, overwriteProfileData), so no production path is known to hit this.
+// The guard stays because the read was unguarded; this test just pins it.
 const expertisesProp: any = {};
 
 const openModalEvents = () =>
@@ -72,10 +73,18 @@ describe('substitute popup auto-open telemetry', () => {
     });
     expect(openModalEvents()).toHaveLength(0);
   });
-});
 
-it('renders even when the profile has no group_expertises', () => {
-  expect(() =>
-    render(<SubstituteDoctorButton displayName="د" expertises={{}} autoOpenDelay={0} />),
-  ).not.toThrow();
+  it('renders even when the profile has no group_expertises', () => {
+    expect(() =>
+      render(<SubstituteDoctorButton displayName="د" expertises={{}} autoOpenDelay={0} />),
+    ).not.toThrow();
+  });
+
+  it('separates an auto-open from a button press', () => {
+    render(<SubstituteDoctorButton displayName="د" expertises={expertisesProp} autoOpenDelay={6000} />);
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(openModalEvents()[0][0].event.trigger).toBe('auto');
+  });
 });
