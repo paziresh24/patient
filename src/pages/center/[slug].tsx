@@ -24,6 +24,8 @@ import CentersInfo from '@/modules/profile/views/centersInfo';
 import Head from '@/modules/profile/views/head';
 import ListOfDoctors from '@/modules/profile/views/listOfDoctors';
 import ProfileSeoBox from '@/modules/profile/views/seoBox';
+import CenterDoctorLinks from '@/modules/profile/views/serverLinks/centerDoctorLinks';
+import { getCenterDoctorLinks } from '@/modules/profile/functions/getCenterDoctorLinks';
 import { useSearchStore } from '@/modules/search/store/search';
 import { QueryClient, dehydrate, useInfiniteQuery } from '@tanstack/react-query';
 import axios from 'axios';
@@ -136,6 +138,7 @@ const CenterProfile = ({
   isMainSite,
   slug: initialSlug,
   ssrErrorStatus,
+  centerDoctorLinks,
 }: any) => {
   const { query, ...router } = useRouter();
   const share = useShare();
@@ -634,6 +637,10 @@ const CenterProfile = ({
                 </ErrorBoundary>
               )}
             </div>
+            {/* SEO: the centre's doctors as real links in the server HTML (list above is JS-only, 20 per page). */}
+            <ErrorBoundary>
+              <CenterDoctorLinks centerName={profileData.name} doctors={centerDoctorLinks} />
+            </ErrorBoundary>
           </section>
           <ErrorBoundary>
             <section id="phone-and-address" className="flex flex-col w-full space-y-3 md:hidden">
@@ -690,7 +697,7 @@ CenterProfile.getLayout = function getLayout(page: ReactElement) {
   );
 };
 
-export const getServerSideProps = withServerUtils(async (context: GetServerSidePropsContext) => {
+export const getServerSideProps = withServerUtils(async (context: GetServerSidePropsContext, themeConfig?: any) => {
   const { slug } = context.query;
   const host = context.req.headers?.host;
   const isMainSite = host === 'www.paziresh24.com' || host === 'p24-patient.darkube.app';
@@ -773,11 +780,18 @@ export const getServerSideProps = withServerUtils(async (context: GetServerSideP
       userAgent,
     );
 
+    // SEO: crawlable links to the centre's doctors, from the same search query the visible list uses.
+    // Bounded: per-pod cache per centre, hard 400 ms wait, [] on any failure.
+    const centerDoctorLinks = await getCenterDoctorLinks(result?.data?.id, {
+      university: themeConfig?.partnerKey || undefined,
+    });
+
     return {
       props: {
         dehydratedState: sanitizeDehydratedState(dehydrate(queryClient)),
         slug: slugFormatted,
         isMainSite,
+        centerDoctorLinks,
       },
     };
   } catch (error) {

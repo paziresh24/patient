@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic';
 import classNames from '@/common/utils/classNames';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import ProfileSeoSection from './profileSeoSection';
+import SimilarDoctorsLinks from './serverLinks/similarDoctorsLinks';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { ensureIframeTitle } from '@/modules/profile/utils/ensureIframeTitle';
 import {
@@ -72,6 +73,7 @@ export const sections = (data: any) => {
     history,
     symptomes,
     similarLinks,
+    similarDoctors,
     customize,
     editable,
     handleViewAs,
@@ -320,6 +322,12 @@ export const sections = (data: any) => {
           seo={seo}
         />
       ),
+    },
+    // Same specialty, same city — server-rendered links (SEO internal linking).
+    // Named doctors only when should_recommend_other_doctors allows it (decided in getSimilarDoctorsInCity).
+    {
+      isShow: customize.showSeoBoxs && !!similarDoctors?.listUrl,
+      children: () => <SimilarDoctorsLinks data={similarDoctors} />,
     },
   ] as const;
 };

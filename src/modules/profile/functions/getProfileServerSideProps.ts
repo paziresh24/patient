@@ -2,6 +2,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { ThemeConfig } from '@/common/hooks/useCustomize';
 import { getAggregatedProfileData } from './getAggregatedProfileData'; // ۱. وارد کردن تابع مشترک
+import { getSimilarDoctorsInCity } from './getSimilarDoctorsInCity';
 import axios from 'axios';
 import { sanitizeObject } from '@/common/utils/sanitizeObject';
 import { handleSsrError } from '@/common/utils/handleSsrError';
@@ -201,9 +202,14 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         fetchExpertiseKeywordTags,
       });
 
+      const props = (finalProps as any)?.props ?? {};
+      // SEO internal links: same specialty + same city doctors, in the server HTML.
+      // Named doctors only when should_recommend_other_doctors allows (no search call otherwise).
+      // Bounded: per-pod cache per (city, specialty), hard 400 ms wait, null on any failure.
+      const similarDoctors = university || !props.information ? null : await getSimilarDoctorsInCity(props);
+
       const durationMs = Date.now() - ssrStartedAt;
       const httpStatus = context.res.statusCode || 200;
-      const props = (finalProps as any)?.props ?? {};
       const lcpImageUrl = resolveDoctorProfileLcpImageUrl(props.information, props.user_id);
       if (isPicUserImageUrl(lcpImageUrl)) {
         // HTTP Link preload reaches the browser before HTML parse finishes (helps LCP).
@@ -228,6 +234,7 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         ...finalProps,
         props: sanitizeObject({
           ...finalProps?.props,
+          similarDoctors,
           expertiseChipsLikeSearchEnabled: fetchExpertiseKeywordTags,
           status: context.res.statusCode,
         }),
