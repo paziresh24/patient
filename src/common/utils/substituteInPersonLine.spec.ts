@@ -1,4 +1,4 @@
-import { buildInPersonLine, inPersonSlot, substituteCity } from './substituteInPersonLine';
+import { buildInPersonLine, inPersonSlot, resolveInPersonCity, substituteCity } from './substituteInPersonLine';
 
 const hit = (title: string, topTitle?: string, city = 'اصفهان') => ({
   title,
@@ -39,5 +39,21 @@ describe('substituteCity', () => {
     expect(substituteCity('shiraz', [{ id: '12', city_en_slug: 'isfahan' }])).toBe('shiraz');
     expect(substituteCity(null, [{ id: '5532', city_en_slug: 'tehran' }, { id: '12', city_en_slug: 'isfahan' }])).toBe('isfahan');
     expect(substituteCity(undefined, [])).toBe('');
+  });
+});
+
+describe('resolveInPersonCity', () => {
+  it('uses the in-person city when the profile has one', () => {
+    expect(resolveInPersonCity('isfahan', 'shiraz')).toBe('isfahan');
+  });
+  it('falls back to the doctor city', () => {
+    expect(resolveInPersonCity(undefined, 'shiraz')).toBe('shiraz');
+  });
+  // The regression this file exists for: a doctor with no city must leave the LEGACY online-visit
+  // search city empty, so buildSubstituteDoctorSearch keeps its nationwide 'ir' fallback. The
+  // clinic-derived city belongs to the in-person line alone.
+  it('returns empty when neither is set, so the legacy search stays nationwide', () => {
+    expect(resolveInPersonCity(undefined, undefined)).toBe('');
+    expect(resolveInPersonCity(null, null)).toBe('');
   });
 });

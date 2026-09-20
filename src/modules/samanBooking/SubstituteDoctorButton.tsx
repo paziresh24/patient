@@ -6,7 +6,7 @@ import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import buildSubstituteDoctorSearch, { SUBSTITUTE_DOCTOR_SEARCH_REF, buildSubstituteDoctorSearchText } from '@/common/utils/buildSubstituteDoctorSearch';
-import { buildInPersonLine } from '@/common/utils/substituteInPersonLine';
+import { buildInPersonLine, resolveInPersonCity } from '@/common/utils/substituteInPersonLine';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
@@ -19,6 +19,10 @@ interface SubstituteDoctorButtonProps {
   displayName: string;
   expertises: any;
   doctorCity?: string;
+  /** City for the flag-gated in-person line only: the doctor's own city, else their first clinic's.
+   *  Kept separate from `doctorCity` so the legacy online-visit search keeps its nationwide
+   *  fallback when a doctor has no city (review 2026-09-20). */
+  inPersonCity?: string;
   buttonId?: string;
   buttonText?: string;
   autoOpenDelay?: number;
@@ -28,6 +32,7 @@ const SubstituteDoctorButton = ({
   displayName,
   expertises,
   doctorCity,
+  inPersonCity,
   buttonId = 'substitute-doctor-button',
   buttonText = 'دریافت نوبت از پزشک جایگزین',
   autoOpenDelay = 6000,
@@ -45,13 +50,16 @@ const SubstituteDoctorButton = ({
   // /s/<city>/?text= lets the visitor's saved city override it (seen 2026-09-19: Isfahan link showed
   // Tehran with "no results"). Text search stays only as the fallback when the group has no slug.
   const groupSlug: string | undefined = expertises?.group_expertises?.[0]?.en_slug;
-  const inPersonRoute = decodeURIComponent(doctorCity || '') + (groupSlug ? `/${groupSlug}` : '');
+  // Only the in-person line narrows to a clinic city; `doctorCity` stays as the profile sent it so
+  // `buildSubstituteDoctorSearch` keeps falling back to 'ir' (nationwide) for a doctor with no city.
+  const inPersonCityResolved = resolveInPersonCity(inPersonCity, doctorCity);
+  const inPersonRoute = decodeURIComponent(inPersonCityResolved || '') + (groupSlug ? `/${groupSlug}` : '');
   const inPersonSearch = useSearch(
     {
       route: inPersonRoute,
       query: groupSlug ? { ref: SUBSTITUTE_DOCTOR_SEARCH_REF } : { ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: inPersonText },
     },
-    { enabled: onlineFirst && !customize.partnerKey && !!doctorCity && (!!groupSlug || !!inPersonText) },
+    { enabled: onlineFirst && !customize.partnerKey && !!inPersonCityResolved && (!!groupSlug || !!inPersonText) },
   );
   const inPersonLine = useMemo(
     () => (onlineFirst ? buildInPersonLine(inPersonSearch.data?.search?.result, displayName) : null),
@@ -94,11 +102,15 @@ const SubstituteDoctorButton = ({
       type: 'profile_visit_online_doctor_recommendation-click-inperson-line',
       event: {
         slug: substituteDoctor?.url?.replace('/dr/', ''),
-        city: doctorCity,
+        city: inPersonCityResolved,
         count: inPersonLine?.count,
       },
     });
-    location.assign(groupSlug ? `/s/${doctorCity}/${groupSlug}/` : `/s/${doctorCity}/?text=${encodeURIComponent(inPersonText)}`);
+    location.assign(
+      groupSlug
+        ? `/s/${inPersonCityResolved}/${groupSlug}/`
+        : `/s/${inPersonCityResolved}/?text=${encodeURIComponent(inPersonText)}`,
+    );
   };
 
   const handleClickMoreDoctors = () => {
