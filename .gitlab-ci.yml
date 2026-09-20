@@ -169,7 +169,6 @@ ci-app-image:
   stage: ci-image
   # One patient dind unpack at a time — concurrent ci-app+build-docker blows
   # emptyDir 35Gi and triggers PreemptionByScheduler under memory pressure.
-  resource_group: patient-dind
   timeout: 25m
   before_script:
     # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
@@ -318,6 +317,10 @@ initial-chunks:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
+# NOTE: do NOT add resource_group: patient-dind here.
+# 2026-09-20: that serialized every owner MR behind main/next and made
+# people wait on each other. Fat :latest pull is gone; EmptyDir 35Gi +
+# ci-jobs-low already contain runaway dind. Parallel MR builds are OK.
 .build-docker-common:
   image: docker:cli
   services:
@@ -373,7 +376,6 @@ initial-chunks:
 build-docker-image:
   extends: .build-docker-common
   stage: build
-  resource_group: patient-dind
   # Override parent retry: on 2026-09-01 job #34128 dind exit 75 was script_failure and
   # retry:exit_codes alone did not re-run (GitLab API showed exit_code null). Include
   # script_failure here so main deploy recovers from dind flakes without a manual Retry.
