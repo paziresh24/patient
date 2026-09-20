@@ -39,6 +39,14 @@ import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents'
 import dynamic from 'next/dynamic';
 import { useProfileClientFetch } from '@/modules/profile/hooks/useProfileClientFetch';
 import { useProfileHamdastWidgets } from '@/modules/profile/hooks/useProfileHamdastWidgets';
+import { useDoctorBikoInsurance } from '@/modules/profile/hooks/useDoctorBikoInsurance';
+import { useDoctorCenterFacilities } from '@/modules/profile/hooks/useDoctorCenterFacilities';
+import {
+  hasBikoInsuranceDisplayData,
+  withoutHamdastBimehnamaWidgets,
+} from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { CenterFacilitiesMap } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
 import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShowProfileHeadRateBox';
 import { recordMicroserviceProfilePageView } from '@/modules/profile/utils/recordMicroserviceProfilePageView';
@@ -168,6 +176,8 @@ const DoctorProfile = (props: any) => {
     fragmentComponents,
     hamdastWidgets: hamdastWidgetsFromProps,
     hamdastWidgetsData: hamdastWidgetsDataFromProps,
+    bikoInsurance: bikoInsuranceFromProps,
+    centerFacilities: centerFacilitiesFromProps,
     keywordTags,
     expertiseChipsLikeSearchEnabled: ssrExpertiseChipsLikeSearchEnabled,
     user_id,
@@ -260,8 +270,30 @@ const DoctorProfile = (props: any) => {
 
   const isOwnProfile = !!user_id && !!userInfo?.id && String(user_id) === String(userInfo?.id);
   const hamdastWidgetsQuery = useProfileHamdastWidgets(user_id, information?.id, isOwnProfile);
-  const hamdastWidgets = (isOwnProfile && hamdastWidgetsQuery.data) ? hamdastWidgetsQuery.data.widgets : hamdastWidgetsFromProps;
-  const hamdastWidgetsData = (isOwnProfile && hamdastWidgetsQuery.data) ? hamdastWidgetsQuery.data.widgetsData : hamdastWidgetsDataFromProps;
+  const hamdastWidgetsRaw =
+    isOwnProfile && hamdastWidgetsQuery.data ? hamdastWidgetsQuery.data.widgets : hamdastWidgetsFromProps;
+  const hamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgetsRaw));
+  const hamdastWidgetsData =
+    isOwnProfile && hamdastWidgetsQuery.data ? hamdastWidgetsQuery.data.widgetsData : hamdastWidgetsDataFromProps;
+  const bikoInsuranceQuery = useDoctorBikoInsurance(user_id, {
+    enabled: !!user_id,
+    initialData: hasBikoInsuranceDisplayData(bikoInsuranceFromProps) ? bikoInsuranceFromProps : null,
+  });
+  const bikoInsurance = hasBikoInsuranceDisplayData(bikoInsuranceQuery.data)
+    ? bikoInsuranceQuery.data
+    : hasBikoInsuranceDisplayData(bikoInsuranceFromProps)
+      ? bikoInsuranceFromProps
+      : null;
+  const centerFacilitiesQuery = useDoctorCenterFacilities(user_id, centers, {
+    enabled: !!user_id && Array.isArray(centers) && centers.length > 0,
+    initialData: (centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? null,
+  });
+  const centerFacilities: CenterFacilitiesMap =
+    (centerFacilitiesQuery.data && Object.keys(centerFacilitiesQuery.data).length > 0
+      ? centerFacilitiesQuery.data
+      : null) ??
+    (centerFacilitiesFromProps as CenterFacilitiesMap | null) ??
+    {};
 
   useEffect(() => {
     useFeedbackDataStore.setState({ data: feedbacks?.feedbacks ?? [] });
@@ -523,6 +555,8 @@ const DoctorProfile = (props: any) => {
     seo: { breadcrumbs, slug },
     hamdastWidgetsData,
     hamdastWidgets,
+    bikoInsurance,
+    centerFacilities,
     keywordTags: resolvedKeywordTags,
     user_id,
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,

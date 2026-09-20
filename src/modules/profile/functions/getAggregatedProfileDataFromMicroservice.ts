@@ -5,6 +5,8 @@ import { getDoctorCenterServices } from '@/common/apis/services/doctor/getDoctor
 import { getDoctorCenters } from '@/common/apis/services/doctor/getDoctorCenters';
 import { getDoctorMedicalCode } from '@/common/apis/services/doctor/getDoctorMedicalCode';
 import { getDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
+import { getDoctorInsuranceFromBiko } from '@/common/apis/services/biko/getDoctorInsurance';
+import { fetchDoctorCenterFacilitiesMap } from '@/modules/profile/functions/fetchDoctorCenterFacilities';
 import { getProfileMicroserviceBundle } from '@/common/apis/services/profile-microservice/getProfileMicroserviceBundle';
 import { mapMicroserviceToLegacy } from '@/common/apis/services/profile-microservice/mapMicroserviceToLegacy';
 import { getReviews } from '@/common/apis/services/reviews/getReviews';
@@ -20,11 +22,17 @@ import { mergeMsLocationsWithLegacyBooking } from './mergeMsLocationsWithLegacyB
 import { buildDoctorProfileDocumentTitle } from '@/modules/profile/utils/buildDoctorProfileDocumentTitle';
 import { buildRismanDoctorId } from '@/modules/profile/utils/buildRismanDoctorId';
 import { fetchDoctorGalleryFromDrprofile } from '@/modules/profile/utils/fetchDoctorGalleryFromDrprofile';
+import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { CenterFacilitiesMap } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 
 const HAMDAST_WIDGETS = '/api/v1/widgets/';
 const RISMAN_DOCTORS = 'https://apigw.paziresh24.com/v1/risman/doctors/';
 /** Hamdast is below-the-fold for CWV — soft-cap SSR wait. */
 const HAMDAST_SSR_BUDGET_MS = 900;
+/** Biko insurance is below-the-fold — soft-cap SSR wait. */
+const BIKO_INSURANCE_SSR_BUDGET_MS = 900;
+const BIKO_FACILITIES_SSR_BUDGET_MS = 1200;
 
 export type ProfileMsPerfTimings = {
   total_ms: number;
@@ -66,11 +74,12 @@ const fetchWidgetsData = async (information: any, userData: any): Promise<{ widg
   try {
     if (!userData?.user_id) return { widgets: [], widgetsData: {} };
 
-    const { data: widgets } = await hamdastClient.get(HAMDAST_WIDGETS, {
+    const { data: widgetsRaw } = await hamdastClient.get(HAMDAST_WIDGETS, {
       params: { user_id: userData.user_id },
       timeout: 3000,
     });
 
+    const widgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(widgetsRaw));
     if (!widgets || widgets.length === 0) return { widgets: [], widgetsData: {} };
 
     const dataEndpoints = widgets.filter((item: any) => item.data_endpoint);
@@ -266,15 +275,31 @@ export async function getAggregatedProfileDataFromMicroservice(
 
   let hamdastWidgets: any[] = [];
   let hamdastWidgetsData: any = {};
+  let bikoInsurance: Awaited<ReturnType<typeof getDoctorInsuranceFromBiko>> = null;
+  let centerFacilities: CenterFacilitiesMap = {};
   const widgetsStartedAt = Date.now();
   if (!university) {
-    const widgetsResult = await withBudget(
-      fetchWidgetsData(information, { user_id: slugInfo.user_id }),
-      HAMDAST_SSR_BUDGET_MS,
-      { widgets: [], widgetsData: {} },
-    );
+    const [widgetsResult, bikoResult, facilitiesResult] = await Promise.all([
+      withBudget(
+        fetchWidgetsData(information, { user_id: slugInfo.user_id }),
+        HAMDAST_SSR_BUDGET_MS,
+        { widgets: [], widgetsData: {} },
+      ),
+      withBudget(
+        getDoctorInsuranceFromBiko(slugInfo.user_id, { timeoutMs: 1500 }),
+        BIKO_INSURANCE_SSR_BUDGET_MS,
+        null,
+      ),
+      withBudget(
+        fetchDoctorCenterFacilitiesMap(slugInfo.user_id, centers, { timeoutMs: 1200 }),
+        BIKO_FACILITIES_SSR_BUDGET_MS,
+        {},
+      ),
+    ]);
     hamdastWidgets = widgetsResult.widgets;
     hamdastWidgetsData = widgetsResult.widgetsData;
+    bikoInsurance = bikoResult;
+    centerFacilities = facilitiesResult;
   }
   const widgets_ms = Date.now() - widgetsStartedAt;
 
@@ -343,6 +368,8 @@ export async function getAggregatedProfileDataFromMicroservice(
       },
       hamdastWidgets,
       hamdastWidgetsData,
+      bikoInsurance,
+      centerFacilities,
       user_id: information?.user_id ?? slugInfo.user_id ?? null,
       shouldFetchOnClient: false,
       useSamanAvailabilityStatus: true,

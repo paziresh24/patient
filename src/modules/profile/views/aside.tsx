@@ -10,6 +10,13 @@ import { SamanBooking } from '@/modules/samanBooking';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import RismanAsideSection from './rismanAside';
+import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
+import {
+  CHERAGH_WIDGET_ID,
+  hasCheraghFacilitiesDisplayData,
+  withoutHamdastCheraghWidgets,
+  type CenterFacilitiesMap,
+} from '@/modules/profile/utils/cheraghFacilitiesProfile';
 
 const RecommendWrapper = dynamic(() => import('./recommend'));
 const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
@@ -50,6 +57,7 @@ export const Aside = (data: any) => {
     hamdastWidgetsData,
     hamdastWidgets,
     user_id,
+    centerFacilities,
     // Passed from the page so Aside stays a plain function (no hooks after early returns).
     isSamanBookingEnabled = false,
     // Set only for allowlist slugs (GrowthBook profile.api-source-by-slug).
@@ -57,6 +65,9 @@ export const Aside = (data: any) => {
   } = data;
 
   const isMicroserviceProfile = profile_backend === 'microservice';
+  const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
+  const facilitiesByCenter: CenterFacilitiesMap =
+    centerFacilities && typeof centerFacilities === 'object' ? centerFacilities : {};
 
   const profileData = pick(data, [
     'information',
@@ -109,7 +120,7 @@ export const Aside = (data: any) => {
       children: (props: any) => (
         <Services
           {...props}
-          enabledWidgets={hamdastWidgets}
+          enabledWidgets={profileHamdastWidgets}
           hamdastWidgetsData={hamdastWidgetsData}
           dontShowDeactiveBox={!!fragmentComponents?.risman}
         />
@@ -135,7 +146,7 @@ export const Aside = (data: any) => {
         const servicesOwnsWidgets = centers?.length > 0 && (isMicroserviceProfile || !isSamanBookingEnabled);
         if (servicesOwnsWidgets) return null;
 
-        return hamdastWidgets
+        return profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('services'))
           ?.map((widget: any) => (
             <Hamdast
@@ -304,19 +315,31 @@ export const Aside = (data: any) => {
                       description: removeHtmlTagInString(center.description ?? '').trim(),
                       userCenterId: center.user_center_id,
                       centerName: center.name,
-                      children: hamdastWidgets.some(
-                        (widget: any) =>
-                          widget?.placement?.includes?.('center_info') &&
-                          widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
-                      ) ? (
-                        <div className="flex flex-col w-full gap-2">
-                          {hamdastWidgets
-                            ?.filter(
-                              (widget: any) =>
-                                widget?.placement?.includes?.('center_info') &&
-                                widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
-                            )
-                            ?.map((widget: any) => (
+                      children: (() => {
+                        const centerFacilityData = facilitiesByCenter[String(center.id)];
+                        const showBikoCheragh = hasCheraghFacilitiesDisplayData(centerFacilityData);
+                        const centerWidgets = profileHamdastWidgets.filter(
+                          (widget: any) =>
+                            widget?.placement?.includes?.('center_info') &&
+                            widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
+                        );
+                        if (!showBikoCheragh && centerWidgets.length === 0) return null;
+                        return (
+                          <div className="flex flex-col w-full gap-2">
+                            {showBikoCheragh && (
+                              <Hamdast
+                                key={`biko-cheragh-${center.id}`}
+                                id={CHERAGH_WIDGET_ID}
+                                app="cheragh"
+                                backendData={centerFacilityData}
+                                profileData={profileData}
+                                widgetData={{
+                                  placement: ['center_info'],
+                                  center_id: center.id,
+                                }}
+                              />
+                            )}
+                            {centerWidgets.map((widget: any) => (
                               <Hamdast
                                 key={widget.id}
                                 id={widget.id}
@@ -330,8 +353,9 @@ export const Aside = (data: any) => {
                                 }}
                               />
                             ))}
-                        </div>
-                      ) : null,
+                          </div>
+                        );
+                      })(),
                     }}
                   />
                 )),
@@ -344,7 +368,7 @@ export const Aside = (data: any) => {
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('sidebar'))
           ?.map((widget: any) => (
             <Hamdast

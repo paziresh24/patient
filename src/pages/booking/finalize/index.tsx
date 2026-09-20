@@ -11,6 +11,7 @@ import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWit
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
+import { getErrorMessage } from '@/common/utils/errorHandler';
 import { CENTERS } from '@/common/types/centers';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
@@ -23,7 +24,6 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { useFeatureValue } from '@growthbook/growthbook-react';
-import axios from 'axios';
 import moment from 'jalali-moment';
 import getConfig from 'next/config';
 import { useRouter } from 'next/router';
@@ -104,9 +104,7 @@ const Booking = () => {
 
       location.replace(callback_url as string);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        toast.error(error.response?.data?.message);
-      }
+      toast.error(getErrorMessage(error));
       setUpdateBookDetailsLoading(false);
     }
   };
