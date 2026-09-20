@@ -1,8 +1,9 @@
-# Rebuild without npm/apk egress: reuse node_modules from last successful main image.
-# Never pin a historical SHA here — registry GC deletes old tags and CI then 404s
-# while :latest is still present (2026-09-01, job 34340, tag 0d479232).
-ARG BASE_IMAGE=gitlab-app-registry.gitlab.svc:5000/paziresh24/patient:latest
-FROM ${BASE_IMAGE}
+# Install deps in-image — do NOT FROM patient:latest.
+# 2026-09-20: pulling the fat :latest into dind EmptyDir hit 33–50Gi+ and
+# either evicted the job or (historically, without sizeLimit) DiskPressure'd
+# GitLab/Gitaly. Force npmmirror in-image (lockfile often still points at
+# npm.devneeds.ir which 429s; sokan pre_build rewrite is not enough alone).
+FROM node:20-bookworm
 
 WORKDIR /app
 
@@ -11,15 +12,35 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEW_RELIC_NO_CONFIG_FILE=true
 ENV NEW_RELIC_DISTRIBUTED_TRACING_ENABLED=true
 ENV NEW_RELIC_LOG=stdout
-ENV NODE_ENV=production
 # Keep next build under dind service memory; default Next scales with nproc (~96) and OOMs.
 ENV NODE_OPTIONS=--max-old-space-size=6144
 ENV UV_THREADPOOL_SIZE=2
+ENV NPM_CONFIG_REGISTRY=https://registry.npmmirror.com
+ENV NPM_CONFIG_FETCH_RETRIES=5
+ENV NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000
+ENV NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
 
-# node_modules stays from BASE_IMAGE (.dockerignore excludes it from context).
+COPY package.json package-lock.json .npmrc ./
+# Full tree (typescript etc.) needed for next build. Ignore lifecycle scripts so
+# husky/prepare does not require a .git directory inside the image.
+RUN sed -i \
+      -e 's|https://npm.devneeds.ir/repository/npm|https://registry.npmmirror.com|g' \
+      -e 's|http://npm.devneeds.ir/repository/npm|https://registry.npmmirror.com|g' \
+      -e 's|https://npm.devneeds.ir|https://registry.npmmirror.com|g' \
+      -e 's|http://npm.devneeds.ir|https://registry.npmmirror.com|g' \
+      -e 's|https://mirror-npm.runflare.com|https://registry.npmmirror.com|g' \
+      -e 's|https://registry.npmjs.org|https://registry.npmmirror.com|g' \
+      -e 's|http://registry.npmjs.org|https://registry.npmmirror.com|g' \
+      package-lock.json \
+ && npm ci --ignore-scripts --registry=https://registry.npmmirror.com \
+ && npm cache clean --force
+
 COPY . .
 
-RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build
+ENV NODE_ENV=production
+RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build \
+ && npm cache clean --force \
+ && rm -rf /tmp/* /root/.npm
 
 EXPOSE 3000
 ENV PORT=3000
