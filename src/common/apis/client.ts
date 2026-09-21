@@ -115,6 +115,14 @@ export const raviApisClient = axios.create({
 
 raviApisClient.interceptors.request.use(
   config => {
+    // APISIX returns an empty `list` for GET /feedbacks/doctors without a paziresh24 Origin.
+    if (isServer && !(config as any).headers?.Origin) {
+      (config as any).headers = {
+        ...(config as any).headers,
+        Origin: 'https://www.paziresh24.com',
+        Referer: 'https://www.paziresh24.com/',
+      };
+    }
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
