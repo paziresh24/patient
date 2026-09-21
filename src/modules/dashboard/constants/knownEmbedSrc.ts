@@ -3,7 +3,7 @@ export const KNOWN_DRAPP_EMBED_SRC: Record<string, string> = {
   'drapp/appointments': 'https://providers.paziresh24.com/app/my-patients',
   'drapp/workhours': 'https://providers.paziresh24.com/app/workhour/',
   'drapp/vacation': 'https://providers.paziresh24.com/app/vacation/',
-  'drapp/service': 'https://providers.paziresh24.com/app/service/',
+  'drapp/service': 'https://providers.paziresh24.com/app/services/',
 };
 
 export function getKnownDrappEmbedSrc(appKey?: string, menuKey?: string): string | undefined {
