@@ -572,7 +572,7 @@ function PlasmicServices__RenderFunc(props: {
             hasVariant($state, 'type', 'onlineVisit')
               ? (() => {
                 try {
-                  return `https://apigw.paziresh24.com/ravi/v1/online_visit_absent_score?where=(slug,eq,${$props.seo.slug})`;
+                  return `https://ravi-apis.paziresh24.com/ravi/v1/online-visit-absent-score/doctors/${encodeURIComponent($props.seo.slug)}`;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
                     return undefined;
