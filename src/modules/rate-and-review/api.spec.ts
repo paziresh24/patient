@@ -255,13 +255,20 @@ describe('rate-and-review api', () => {
     });
 
     expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/fb-10/replies', {
-      params: { limit: 1, offset: 0 },
+      params: { limit: 50, offset: 0 },
     });
     expect(mockedGatewayGet).not.toHaveBeenCalled();
   });
 
   it('fetchFeedbackReply returns null when reply has no description', async () => {
     mockedGet.mockResolvedValueOnce({ data: { data: [{ id: 'reply-2', delete: 0 }] } });
+    await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
+
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 'reply-ws', description: '   ', delete: 0, reply_to_feedback_id: 'fb-11', doctor_slug: 'dr-test' }],
+      },
+    });
     await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
   });
 
@@ -295,6 +302,36 @@ describe('rate-and-review api', () => {
       },
     });
     await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+  });
+
+  it('fetchFeedbackReply skips empty drafts and keeps the newest own reply', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          { id: 'old-empty', delete: 0, reply_to_feedback_id: '5547595', doctor_slug: 'دکتر-بنیامین-رحیمی' },
+          {
+            id: 'old-text',
+            description: 'قدیمی',
+            delete: 0,
+            reply_to_feedback_id: '5547595',
+            doctor_slug: 'دکتر-بنیامین-رحیمی',
+          },
+          {
+            id: 'new-text',
+            description: 'جدید',
+            user_id: '9',
+            delete: 0,
+            reply_to_feedback_id: '5547595',
+            doctor_slug: 'دکتر-بنیامین-رحیمی',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('دکتر-بنیامین-رحیمی', '5547595')).resolves.toEqual({
+      id: 'new-text',
+      description: 'جدید',
+      userId: '9',
+    });
   });
 
   it('fetchFeedbackReply returns null for deleted replies', async () => {
