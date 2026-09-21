@@ -91,25 +91,28 @@ export const fetchReviewerInfo = async (
   };
 };
 
-/**
- * GET /ravi/v1/ravi_get_reply — پاسخ پزشک به یک نظر (مطابق ReviewCard2 در Plasmic / Apidog).
- * where: doctor_slug + reply_to_feedback_id + show=1 + delete=0 + description is not null
- */
+interface FeedbackRepliesResponse {
+  data?: Array<Record<string, unknown>>;
+}
+
+/** GET /ravi/v1/feedbacks/:id/replies — undeleted reply owned by this doctor+comment. */
 export const fetchFeedbackReply = async (
   doctorSlug: string,
   feedbackId: string,
 ): Promise<RaviFeedbackReply | null> => {
-  const where =
-    `(doctor_slug,eq,${doctorSlug})` +
-    `~and(reply_to_feedback_id,eq,${feedbackId})` +
-    `~and(show,eq,1)~and(delete,eq,0)~and(description,isnot,null)`;
-  const { data } = await apiGatewayClient.get('/ravi/v1/ravi_get_reply', {
-    params: { where, limit: 1, offset: 0, sort: '-created_at' },
-  });
-  const item = (data?.list as Array<Record<string, unknown>> | undefined)?.[0];
+  const { data } = await raviApisClient.get<FeedbackRepliesResponse>(
+    `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/replies`,
+    { params: { limit: 1, offset: 0 } },
+  );
+  const item = data?.data?.[0];
   if (!item?.description) return null;
+  if (Number(item.delete) === 1) return null;
+  const parentId = item.reply_to_feedback_id;
+  if (parentId != null && String(parentId) !== String(feedbackId)) return null;
+  const replySlug = item.doctor_slug;
+  if (replySlug != null && String(replySlug) !== doctorSlug) return null;
   return {
-    id: String(item.Id ?? item.id ?? ''),
+    id: String(item.id ?? item.Id ?? ''),
     description: String(item.description),
     userId: item.user_id != null ? String(item.user_id) : undefined,
   };
