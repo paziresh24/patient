@@ -6,6 +6,7 @@ import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
 import ButtonSuggestion from '@/modules/search/view/suggestion/button';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoctorMenu, withUserMenu } from '../../data/links';
@@ -26,6 +27,7 @@ const MobileNavbar = (props: MobileNavbarProps) => {
   const [open, setOpen] = useState(false);
   const [expertiseItems, setExpertiseItems] = useState([]);
   const ref = useRef(null);
+  const router = useRouter();
   const menuItemExpertise = useGetMegaMenu();
   const customize = useCustomize(state => state.customize);
 
@@ -80,6 +82,13 @@ const MobileNavbar = (props: MobileNavbarProps) => {
   useClickAway(ref, () => {
     setOpen(false);
   });
+  useEffect(() => {
+    const closeSidebar = () => setOpen(false);
+    router.events.on('routeChangeStart', closeSidebar);
+    return () => {
+      router.events.off('routeChangeStart', closeSidebar);
+    };
+  }, [router.events]);
   useEffect(() => {
     if (menuItemExpertise.isSuccess) {
       setExpertiseItems(menuItemExpertise.data.data.result);
