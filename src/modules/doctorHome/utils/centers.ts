@@ -11,12 +11,24 @@ export interface DoctorCenterOption {
 
 type ProviderCenter = {
   id?: string;
-  name?: string;
-  address?: string;
-  city?: string;
+  name?: unknown;
+  address?: unknown;
+  city?: unknown;
   center_type?: number;
   type_id?: number;
   user_center_id?: string;
+};
+
+/** Centers API sometimes nests city/name as `{ name }` instead of a string. */
+const asTrimmedText = (value: unknown): string | undefined => {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed || undefined;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const record = value as Record<string, unknown>;
+  return asTrimmedText(record.name ?? record.title ?? record.fa);
 };
 
 export const getDoctorSlug = (user?: UserInfo) => user?.provider?.slug;
@@ -42,13 +54,13 @@ export const hasOnlineVisitCenter = (user?: UserInfo) => !!getOnlineVisitCenter(
 
 export const formatDoctorCenterName = (center: ProviderCenter) => {
   if (center.id === ONLINE_VISIT_CENTER_ID) return 'ویزیت آنلاین';
-  return center.name?.trim() || 'مرکز';
+  return asTrimmedText(center.name) || 'مرکز';
 };
 
 export const formatDoctorCenterAddressHint = (center: ProviderCenter): string | undefined => {
   if (center.id === ONLINE_VISIT_CENTER_ID) return undefined;
 
-  const raw = center.address?.trim() || center.city?.trim();
+  const raw = asTrimmedText(center.address) || asTrimmedText(center.city);
   if (!raw) return undefined;
 
   const firstSegment = raw.split(/[،,|-]/)[0]?.trim() || raw;
