@@ -788,7 +788,8 @@ export async function getAggregatedProfileData(
     const [widgetSettled, bikoSettled, facilitiesSettled] = await Promise.allSettled([
       fetchWidgetsData(information, userData ?? { user_id: resolvedUserId }),
       withBudget(getDoctorInsuranceFromBiko(resolvedUserId, { timeoutMs: 1500 }), 900, null),
-      withBudget(fetchDoctorCenterFacilitiesMap(resolvedUserId, centers, { timeoutMs: 1200 }), 1200, {}),
+      // No outer withBudget: map already times out per center and returns partial successes.
+      fetchDoctorCenterFacilitiesMap(resolvedUserId, centers, { timeoutMs: 1200 }),
     ]);
     if (widgetSettled.status === 'fulfilled') {
       widgets = widgetSettled.value.widgets;

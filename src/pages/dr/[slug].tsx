@@ -289,12 +289,10 @@ const DoctorProfile = (props: any) => {
     enabled: !!user_id && Array.isArray(centers) && centers.length > 0,
     initialData: (centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? null,
   });
-  const centerFacilities: CenterFacilitiesMap =
-    (centerFacilitiesQuery.data && Object.keys(centerFacilitiesQuery.data).length > 0
-      ? centerFacilitiesQuery.data
-      : null) ??
-    (centerFacilitiesFromProps as CenterFacilitiesMap | null) ??
-    {};
+  const centerFacilities: CenterFacilitiesMap = {
+    ...((centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? {}),
+    ...(centerFacilitiesQuery.data ?? {}),
+  };
 
   useEffect(() => {
     useFeedbackDataStore.setState({ data: feedbacks?.feedbacks ?? [] });
