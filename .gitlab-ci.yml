@@ -348,10 +348,13 @@ initial-chunks:
     # Scheduling tax must fit packed mobin nodes. 2026-09-20 job 54231:
     # 1Gi+4Gi (=5Gi) sat Pending (Insufficient memory / taint) then was
     # Preempted mid base-pull → runner_system_failure. Request low; limit
-    # stays high for extract burst. Runner default service request is 2Gi.
+    # stays high for extract burst.
+    # 2026-09-21 pipeline 23645 / job 55779: runner max ServiceMemoryRequest
+    # is 1Gi — "2Gi" failed prepare_executor (system failure, never reached
+    # dockerd). Cap request at 1Gi; keep high limit for extract burst.
     KUBERNETES_MEMORY_REQUEST: "512Mi"
     KUBERNETES_MEMORY_LIMIT: "4Gi"
-    KUBERNETES_SERVICE_MEMORY_REQUEST: "2Gi"
+    KUBERNETES_SERVICE_MEMORY_REQUEST: "1Gi"
     KUBERNETES_SERVICE_MEMORY_LIMIT: "24Gi"
     # EmptyDir sizeLimit must stay low enough that a runaway dind cannot
     # DiskPressure GitLab/Gitaly (2026-09-18). Fat patient:latest pull is
