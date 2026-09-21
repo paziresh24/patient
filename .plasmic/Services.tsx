@@ -12,6 +12,7 @@ import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineV
 import { useNewOnlineVisitBoxEnabled } from '@/modules/profile/hooks/useNewOnlineVisitBoxEnabled';
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
+import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
 
 export interface ServicesProps extends DefaultServicesProps {}
 
@@ -37,12 +38,17 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
     userCenterId: props.service?.user_center_id != null ? String(props.service.user_center_id) : undefined,
   });
   const ctaButton = onlineVisitCtaButtonProps(freeturnMs);
+  const onlineAbsentFetcher =
+    props.type === 'onlineVisit' && slug
+      ? { props: { url: onlineVisitAbsentScoreUrl(slug) } }
+      : undefined;
 
   if (!showNewBox) {
     return (
       <PlasmicServices
         root={{ props: { ref, 'data-new-online-visit-box': 'off' } }}
         {...props}
+        httpRestApiFetcher={onlineAbsentFetcher}
       />
     );
   }
@@ -55,6 +61,7 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
         wrapChildren: replaceOnlineVisitHeading,
       }}
       {...props}
+      httpRestApiFetcher={onlineAbsentFetcher}
       waitingTimeInfo={hideConsultWaitingTime(props.waitingTimeInfo)}
       button={ctaButton}
     />
