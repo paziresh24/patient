@@ -95,22 +95,25 @@ interface FeedbackRepliesResponse {
   data?: Array<Record<string, unknown>>;
 }
 
-/** GET /ravi/v1/feedbacks/:id/replies — undeleted reply owned by this doctor+comment. */
+const isOwnUndeletedReply = (item: Record<string, unknown>, doctorSlug: string, feedbackId: string) => {
+  if (!item?.description || Number(item.delete) === 1) return false;
+  if (item.reply_to_feedback_id != null && String(item.reply_to_feedback_id) !== String(feedbackId)) return false;
+  if (item.doctor_slug != null && String(item.doctor_slug) !== doctorSlug) return false;
+  return true;
+};
+
+/** GET /ravi/v1/feedbacks/:id/replies — newest undeleted reply owned by this doctor+comment. */
 export const fetchFeedbackReply = async (
   doctorSlug: string,
   feedbackId: string,
 ): Promise<RaviFeedbackReply | null> => {
   const { data } = await raviApisClient.get<FeedbackRepliesResponse>(
     `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/replies`,
-    { params: { limit: 1, offset: 0 } },
+    { params: { limit: 50, offset: 0 } },
   );
-  const item = data?.data?.[0];
-  if (!item?.description) return null;
-  if (Number(item.delete) === 1) return null;
-  const parentId = item.reply_to_feedback_id;
-  if (parentId != null && String(parentId) !== String(feedbackId)) return null;
-  const replySlug = item.doctor_slug;
-  if (replySlug != null && String(replySlug) !== doctorSlug) return null;
+  const owned = (data?.data ?? []).filter(item => isOwnUndeletedReply(item, doctorSlug, feedbackId));
+  const item = owned.at(-1);
+  if (!item) return null;
   return {
     id: String(item.id ?? item.Id ?? ''),
     description: String(item.description),
