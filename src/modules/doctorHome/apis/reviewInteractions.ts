@@ -1,5 +1,6 @@
 import { apiGatewayClient, raviApisClient } from '@/common/apis/client';
 import { getReviews } from '@/common/apis/services/reviews/getReviews';
+import { fetchFeedbackReply } from '@/modules/rate-and-review/api';
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 
 /**
@@ -29,23 +30,15 @@ export const FEEDBACK_REPLY_KEY = (slug?: string, feedbackId?: string) =>
   ['doctorHome', 'feedbackReply', slug ?? '', feedbackId ?? ''] as const;
 
 /**
- * پاسخ موجودِ پزشک به نظر.
- * GET /ravi/v1/ravi_get_reply?where=(doctor_slug,eq,{slug})~and(reply_to_feedback_id,eq,{feedbackId})...
+ * پاسخ موجودِ پزشک به نظر — GET /ravi/v1/feedbacks/:id/replies
  */
 export const useFeedbackReply = (slug?: string, feedbackId?: string, enabled = true) =>
   useQuery(
     FEEDBACK_REPLY_KEY(slug, feedbackId),
     async (): Promise<FeedbackReply | null> => {
-      const where =
-        `(doctor_slug,eq,${slug})` +
-        `~and(reply_to_feedback_id,eq,${feedbackId})` +
-        `~and(show,eq,1)~and(delete,eq,0)~and(description,isnot,null)`;
-      const { data } = await apiGatewayClient.get('/ravi/v1/ravi_get_reply', {
-        params: { where, limit: 1, offset: 0, sort: '-created_at' },
-      });
-      const item = (data?.list as Array<Record<string, unknown>> | undefined)?.[0];
-      if (!item?.description) return null;
-      return { id: String(item.Id ?? item.id ?? ''), description: String(item.description) };
+      const reply = await fetchFeedbackReply(slug!, feedbackId!);
+      if (!reply) return null;
+      return { id: reply.id, description: reply.description };
     },
     { enabled: enabled && !!slug && !!feedbackId, staleTime: 60 * 1000, retry: 0 },
   );

@@ -232,10 +232,19 @@ describe('rate-and-review api', () => {
     );
   });
 
-  it('fetchFeedbackReply requests ravi_get_reply with plasmic where filters', async () => {
-    mockedGatewayGet.mockResolvedValueOnce({
+  it('fetchFeedbackReply requests ravi-apis replies for that feedback id', async () => {
+    mockedGet.mockResolvedValueOnce({
       data: {
-        list: [{ Id: 'reply-1', description: 'پاسخ پزشک', user_id: 'doc-9' }],
+        data: [
+          {
+            id: 'reply-1',
+            description: 'پاسخ پزشک',
+            user_id: 'doc-9',
+            delete: 0,
+            reply_to_feedback_id: 'fb-10',
+            doctor_slug: 'dr-test',
+          },
+        ],
       },
     });
 
@@ -245,20 +254,56 @@ describe('rate-and-review api', () => {
       userId: 'doc-9',
     });
 
-    expect(mockedGatewayGet).toHaveBeenCalledWith('/ravi/v1/ravi_get_reply', {
-      params: {
-        where:
-          '(doctor_slug,eq,dr-test)~and(reply_to_feedback_id,eq,fb-10)~and(show,eq,1)~and(delete,eq,0)~and(description,isnot,null)',
-        limit: 1,
-        offset: 0,
-        sort: '-created_at',
-      },
+    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/fb-10/replies', {
+      params: { limit: 1, offset: 0 },
     });
+    expect(mockedGatewayGet).not.toHaveBeenCalled();
   });
 
   it('fetchFeedbackReply returns null when reply has no description', async () => {
-    mockedGatewayGet.mockResolvedValueOnce({ data: { list: [{ Id: 'reply-2' }] } });
+    mockedGet.mockResolvedValueOnce({ data: { data: [{ id: 'reply-2', delete: 0 }] } });
     await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
+  });
+
+  it('fetchFeedbackReply returns null for another doctor or parent', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'reply-3',
+            description: 'متن',
+            delete: 0,
+            reply_to_feedback_id: 'fb-10',
+            doctor_slug: 'other-doc',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'reply-4',
+            description: 'متن',
+            delete: 0,
+            reply_to_feedback_id: 'other-fb',
+            doctor_slug: 'dr-test',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+  });
+
+  it('fetchFeedbackReply returns null for deleted replies', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 'reply-5', description: 'متن', delete: 1, reply_to_feedback_id: 'fb-10', doctor_slug: 'dr-test' }],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
   });
 
   it('fetchShareCommentUrl requests ravi-apis share doctors endpoint', async () => {
