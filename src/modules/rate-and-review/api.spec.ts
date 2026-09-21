@@ -263,6 +263,13 @@ describe('rate-and-review api', () => {
   it('fetchFeedbackReply returns null when reply has no description', async () => {
     mockedGet.mockResolvedValueOnce({ data: { data: [{ id: 'reply-2', delete: 0 }] } });
     await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
+
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 'reply-ws', description: '   ', delete: 0, reply_to_feedback_id: 'fb-11', doctor_slug: 'dr-test' }],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
   });
 
   it('fetchFeedbackReply returns null for another doctor or parent', async () => {

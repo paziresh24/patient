@@ -95,8 +95,11 @@ interface FeedbackRepliesResponse {
   data?: Array<Record<string, unknown>>;
 }
 
+const replyText = (item: Record<string, unknown>) =>
+  typeof item.description === 'string' ? item.description.trim() : '';
+
 const isOwnUndeletedReply = (item: Record<string, unknown>, doctorSlug: string, feedbackId: string) => {
-  if (!item?.description || Number(item.delete) === 1) return false;
+  if (!replyText(item) || Number(item.delete) === 1) return false;
   if (item.reply_to_feedback_id != null && String(item.reply_to_feedback_id) !== String(feedbackId)) return false;
   if (item.doctor_slug != null && String(item.doctor_slug) !== doctorSlug) return false;
   return true;
@@ -116,7 +119,7 @@ export const fetchFeedbackReply = async (
   if (!item) return null;
   return {
     id: String(item.id ?? item.Id ?? ''),
-    description: String(item.description),
+    description: replyText(item),
     userId: item.user_id != null ? String(item.user_id) : undefined,
   };
 };
