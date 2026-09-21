@@ -16,7 +16,14 @@ function ReviewList_(props: ReviewListProps, ref: HTMLElementRefOf<"div">) {
     [props.reviewResponse],
   );
 
-  return <PlasmicReviewList root={{ ref }} {...props} reviewResponse={reviewResponse} />;
+  return (
+    <PlasmicReviewList
+      root={{ ref }}
+      {...props}
+      reviewResponse={reviewResponse}
+      httpRestApiFetcher={{ render: () => null }}
+    />
+  );
 }
 
 const ReviewList = React.forwardRef(ReviewList_);
