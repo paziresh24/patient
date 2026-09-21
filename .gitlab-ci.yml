@@ -303,8 +303,9 @@ initial-chunks:
       - api_failure
       - job_execution_timeout
       - unknown_failure
+  # GitLab checks out into $CI_PROJECT_DIR; next build is in the image at /app/.next.
   script:
-    - node scripts/check-initial-chunks.js
+    - node scripts/check-initial-chunks.js --dir /app/.next
   rules:
     - if: $CI_MERGE_REQUEST_IID
       changes:
