@@ -21,7 +21,8 @@ export async function fetchDoctorCenterFacilitiesMap(
   );
   if (officeCenters.length === 0) return {};
 
-  const results = await Promise.all(
+  // allSettled: one slow/failing center must not drop facilities already returned for others.
+  const settled = await Promise.allSettled(
     officeCenters.map(async center => {
       const centerId = String(center!.id);
       const data = await getDoctorCenterFacilitiesFromBiko(uid, centerId, {
@@ -32,7 +33,9 @@ export async function fetchDoctorCenterFacilitiesMap(
   );
 
   const map: CenterFacilitiesMap = {};
-  for (const [centerId, data] of results) {
+  for (const result of settled) {
+    if (result.status !== 'fulfilled') continue;
+    const [centerId, data] = result.value;
     if (hasCheraghFacilitiesDisplayData(data)) {
       map[centerId] = data as CheraghFacilitiesPublicData;
     }

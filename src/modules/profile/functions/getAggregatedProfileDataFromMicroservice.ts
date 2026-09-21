@@ -33,7 +33,6 @@ const RISMAN_DOCTORS = 'https://apigw.paziresh24.com/v1/risman/doctors/';
 const HAMDAST_SSR_BUDGET_MS = 900;
 /** Biko insurance is below-the-fold — soft-cap SSR wait. */
 const BIKO_INSURANCE_SSR_BUDGET_MS = 900;
-const BIKO_FACILITIES_SSR_BUDGET_MS = 1200;
 
 export type ProfileMsPerfTimings = {
   total_ms: number;
@@ -291,11 +290,8 @@ export async function getAggregatedProfileDataFromMicroservice(
         BIKO_INSURANCE_SSR_BUDGET_MS,
         null,
       ),
-      withBudget(
-        fetchDoctorCenterFacilitiesMap(slugInfo.user_id, centers, { timeoutMs: 1200 }),
-        BIKO_FACILITIES_SSR_BUDGET_MS,
-        {},
-      ),
+      // Per-center timeout + allSettled inside the map; outer budget would drop partials.
+      fetchDoctorCenterFacilitiesMap(slugInfo.user_id, centers, { timeoutMs: 1200 }),
     ]);
     hamdastWidgets = widgetsResult.widgets;
     hamdastWidgetsData = widgetsResult.widgetsData;
