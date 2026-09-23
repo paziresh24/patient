@@ -10,6 +10,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import BookmarksIcon from '@/common/components/icons/bookmarks';
 import CalenderIcon from '@/common/components/icons/calender';
+import ChatIcon from '@/common/components/icons/chat';
 import ChevronIcon from '@/common/components/icons/chevron';
 import CommentIcon from '@/common/components/icons/comment';
 import DiamondIcon from '@/common/components/icons/diamond';
@@ -25,6 +26,8 @@ import useCustomize from '@/common/hooks/useCustomize';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useOpenDoctorPublicProfile } from '@/common/utils/doctorPublicProfile';
+import { DOCTOR_CHATS_PATH } from '../doctorChatsHeaderLink.shared';
+import { hasOnlineVisitCenter } from '@/modules/doctorHome/utils/centers';
 import CreditDuration from '@/modules/bamdad/components/creditDuration';
 import { useShowPremiumFeatures } from '@/modules/bamdad/hooks/useShowPremiumFeatures';
 import { checkPremiumUser } from '@/modules/bamdad/utils/checkPremiumUser';
@@ -106,6 +109,12 @@ export const UserProfile = () => {
       icon: <CalenderIcon width={22} height={22} />,
       link: '/dashboard/apps/drapp/appointments',
       shouldShow: isDoctor,
+    },
+    {
+      name: 'گفت‌وگوها',
+      icon: <ChatIcon width={22} height={22} />,
+      link: DOCTOR_CHATS_PATH,
+      shouldShow: isDoctor && hasOnlineVisitCenter(userInfo),
     },
     {
       name: 'مشاهده پروفایل عمومی',

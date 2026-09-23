@@ -28,6 +28,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
 import { useRouter } from 'next/router';
 import HamiBanner from './hamiBanner';
+import DoctorChatsHeaderLink from './components/doctorChatsHeaderLink';
 
 enum MegaMenuItem {
   CONSULT = 'consult',
@@ -170,6 +171,7 @@ const Header = (props: HeaderProps) => {
                 <LauncherDesktopApps />
               </GlobalContextsProvider>
             )}
+            {isLogin && isDoctor ? <DoctorChatsHeaderLink /> : null}
             {isLogin && (
               <div>
                 <GlobalContextsProvider>
