@@ -3,6 +3,7 @@ import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { sendDoctorDesktopChatsClick } from './doctorDesktopChatsAnalytics';
 import { DOCTOR_CHATS_PATH, shouldShowDoctorChatsHeaderLink } from './doctorChatsHeaderLink.shared';
 
 export { DOCTOR_CHATS_PATH, shouldShowDoctorChatsHeaderLink } from './doctorChatsHeaderLink.shared';
@@ -24,6 +25,7 @@ export const DoctorChatsHeaderLink = () => {
       prefetch={false}
       aria-label="گفت‌وگوها"
       title="گفت‌وگوها"
+      onClick={() => sendDoctorDesktopChatsClick(user?.id, 'header')}
       className={classNames(
         'inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-700 transition-colors hover:bg-slate-100',
         active && 'text-primary bg-slate-100',

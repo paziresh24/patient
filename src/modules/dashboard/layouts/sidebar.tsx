@@ -11,6 +11,7 @@ import ShopIcon from '@/common/components/icons/shop';
 import UserEditIcon from '@/common/components/icons/userEdit';
 import UsersIcon from '@/common/components/icons/users';
 import { DOCTOR_CHATS_PATH } from '@/common/components/layouts/header/components/doctorChatsHeaderLink.shared';
+import { sendDoctorDesktopChatsClick } from '@/common/components/layouts/header/components/doctorDesktopChatsAnalytics';
 import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
 import { useOpenDoctorPublicProfile } from '@/common/utils/doctorPublicProfile';
@@ -321,12 +322,15 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
                     icon={menu.icon}
                     button={menu?.button}
                     link={menu.url.startsWith('http') ? menu.url : `${menu.url}/`}
-                    onEvent={label =>
+                    onEvent={label => {
+                      if (menu.url === DOCTOR_CHATS_PATH) {
+                        sendDoctorDesktopChatsClick(user?.id, 'sidebar');
+                      }
                       appClickEvent({
                         app_key: 'default_app',
                         menu_name: label,
-                      })
-                    }
+                      });
+                    }}
                   />
                 ))}
                 {((appsData.isSuccess && apps.some((app: any) => app.pin)) || appsData.isLoading || appsData.isInitialLoading) && (

@@ -27,6 +27,7 @@ import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useOpenDoctorPublicProfile } from '@/common/utils/doctorPublicProfile';
 import { DOCTOR_CHATS_PATH } from '../doctorChatsHeaderLink.shared';
+import { sendDoctorDesktopChatsClick } from '../doctorDesktopChatsAnalytics';
 import { hasOnlineVisitCenter } from '@/modules/doctorHome/utils/centers';
 import CreditDuration from '@/modules/bamdad/components/creditDuration';
 import { useShowPremiumFeatures } from '@/modules/bamdad/hooks/useShowPremiumFeatures';
@@ -114,6 +115,7 @@ export const UserProfile = () => {
       name: 'گفت‌وگوها',
       icon: <ChatIcon width={22} height={22} />,
       link: DOCTOR_CHATS_PATH,
+      onClick: () => sendDoctorDesktopChatsClick(userInfo?.id, 'avatar_menu'),
       shouldShow: isDoctor && hasOnlineVisitCenter(userInfo),
     },
     {
