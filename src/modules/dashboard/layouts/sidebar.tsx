@@ -4,16 +4,19 @@ import Skeleton from '@/common/components/atom/skeleton';
 import Transition from '@/common/components/atom/transition';
 import BookmarksIcon from '@/common/components/icons/bookmarks';
 import CalenderIcon from '@/common/components/icons/calender';
+import ChatIcon from '@/common/components/icons/chat';
 import EyeIcon from '@/common/components/icons/eye';
 import LogoutIcon from '@/common/components/icons/logout';
 import ShopIcon from '@/common/components/icons/shop';
 import UserEditIcon from '@/common/components/icons/userEdit';
 import UsersIcon from '@/common/components/icons/users';
+import { DOCTOR_CHATS_PATH } from '@/common/components/layouts/header/components/doctorChatsHeaderLink.shared';
 import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
 import { useOpenDoctorPublicProfile } from '@/common/utils/doctorPublicProfile';
 import { useIsDoctor } from '@/common/hooks/useIsDoctor';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
+import { hasOnlineVisitCenter } from '@/modules/doctorHome/utils/centers';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -196,6 +199,13 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
       }),
       shouldShowDoctor: true,
       shouldShow: true,
+    },
+    {
+      icon: <ChatIcon width={22} height={22} />,
+      label: 'گفت‌وگوها',
+      url: DOCTOR_CHATS_PATH,
+      shouldShowDoctor: true,
+      shouldShow: isDoctor && hasOnlineVisitCenter(user),
     },
     {
       icon: <CalenderIcon />,
