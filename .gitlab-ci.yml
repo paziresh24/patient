@@ -653,10 +653,18 @@ search-e2e:
   script:
     - |
       # Fail-fast on Playwright registry before spending time on app pull / startup.
-      echo "Pulling Playwright image $E2E_IMAGE"
-      if ! docker pull "$E2E_IMAGE"; then
-        echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
-        exit 1
+      # Our registry holds a copy (skopeo from MCR): MCR pulls stall for 20+ min from
+      # the runners (jobs 61362, 61757 hit the 25m timeout). MCR is only the fallback.
+      LOCAL_E2E_IMAGE="$(cat /tmp/push_host)/paziresh24/patient/playwright:v1.49.1-jammy"
+      echo "Pulling Playwright image $LOCAL_E2E_IMAGE"
+      if docker pull "$LOCAL_E2E_IMAGE"; then
+        E2E_IMAGE="$LOCAL_E2E_IMAGE"
+      else
+        echo "Pulling Playwright image $E2E_IMAGE"
+        if ! docker pull "$E2E_IMAGE"; then
+          echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
+          exit 1
+        fi
       fi
     - |
       PUSH_HOST=$(cat /tmp/push_host)
@@ -680,7 +688,7 @@ search-e2e:
     - |
       # Playwright از داخلِ imageِ رسمی. repo با `docker cp` منتقل می‌شود چون workspaceِ jobِ
       # container روی فایل‌سیستمِ dind وجود ندارد (bind-mount این‌جا بی‌صدا خالی می‌شود).
-      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "npm i --no-save --registry=https://npm.devneeds.ir/ @playwright/test@1.49.1 && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
+      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "npm i --no-save --registry=https://registry.npmmirror.com/ @playwright/test@1.49.1 && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
     - docker cp . e2e-runner:/work
     - docker start -a e2e-runner
   after_script:

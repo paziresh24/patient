@@ -313,6 +313,11 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: '/home/about-us/',
+        destination: '/about-us/',
+        permanent: true,
+      },
+      {
         source: '/home/contact-us/',
         destination: '/contact-us/',
         permanent: true,
