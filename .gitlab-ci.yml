@@ -653,10 +653,18 @@ search-e2e:
   script:
     - |
       # Fail-fast on Playwright registry before spending time on app pull / startup.
-      echo "Pulling Playwright image $E2E_IMAGE"
-      if ! docker pull "$E2E_IMAGE"; then
-        echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
-        exit 1
+      # Our registry holds a copy (skopeo from MCR): MCR pulls stall for 20+ min from
+      # the runners (jobs 61362, 61757 hit the 25m timeout). MCR is only the fallback.
+      LOCAL_E2E_IMAGE="$(cat /tmp/push_host)/paziresh24/patient/playwright:v1.49.1-jammy"
+      echo "Pulling Playwright image $LOCAL_E2E_IMAGE"
+      if docker pull "$LOCAL_E2E_IMAGE"; then
+        E2E_IMAGE="$LOCAL_E2E_IMAGE"
+      else
+        echo "Pulling Playwright image $E2E_IMAGE"
+        if ! docker pull "$E2E_IMAGE"; then
+          echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
+          exit 1
+        fi
       fi
     - |
       PUSH_HOST=$(cat /tmp/push_host)
