@@ -3,7 +3,6 @@ import Text from '@/components/atom/text';
 import { useRouter } from 'next/router';
 import { HTMLAttributes, ReactNode } from 'react';
 import Skeleton from '../atom/skeleton';
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
 import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
@@ -55,11 +54,7 @@ export const AppBar = ({ title, backButton, notification = true, onBackClick, ti
       {actionButton && (
         <div className="cursor-pointer left-5 absolute flex gap-3 items-center">
           {isLogin && notification && (
-            <div className="[&>div>div>svg]:w-5 [&>div>div>svg]:h-5 [&>div>div>div]:top-[6px] ![&>div>div>div]:right-[7px]">
-              <GlobalContextsProvider>
-                <LauncherBlockNotifications />
-              </GlobalContextsProvider>
-            </div>
+            <LauncherBlockNotifications />
           )}
           {actionButton}
         </div>

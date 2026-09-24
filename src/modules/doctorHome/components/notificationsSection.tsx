@@ -1,8 +1,10 @@
+import { markInboxRead, inboxQueryKey, notificationsApiConfigured } from '@/common/apis/services/notifications/inbox';
 import classNames from '@/common/utils/classNames';
 
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
-import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 
 import { DsCard, DsSectionHeader, ds } from '../designSystem';
 
@@ -53,6 +55,7 @@ interface NotificationsSectionProps {
 export const NotificationsSection = ({ items, className, widgetShell = false }: NotificationsSectionProps) => {
 
   const userId = useUserInfoStore(state => state.info?.id);
+  const queryClient = useQueryClient();
 
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
 
@@ -65,19 +68,25 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
 
 
+  // Mark read when the sheet closes: marking on open drops the item from the
+  // unread-only list and would unmount this section (and its sheet) mid-read.
+  const sheetWasOpen = useRef(false);
   useEffect(() => {
-
-    if (!notificationSheet.open) {
-
-      setSelectedNotification(null);
-
+    const wasOpen = sheetWasOpen.current;
+    sheetWasOpen.current = notificationSheet.open;
+    if (notificationSheet.open || !wasOpen || !selectedNotification) return;
+    const id = selectedNotification.id;
+    setSelectedNotification(null);
+    if (notificationsApiConfigured() && id != null) {
+      void markInboxRead(String(id)).then(() => {
+        void queryClient.invalidateQueries(inboxQueryKey);
+      });
     }
-
-  }, [notificationSheet.open]);
-
+  }, [notificationSheet.open, selectedNotification, queryClient]);
 
 
-  if (!items.length) return null;
+
+  if (!items.length && !selectedNotification) return null;
 
 
 

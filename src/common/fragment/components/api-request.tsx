@@ -5,6 +5,7 @@ import { forwardRef, ReactNode, useImperativeHandle, useMemo, useState } from 'r
 import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import useCustomize from '@/common/hooks/useCustomize';
+import { getInbox, isLegacyInboxUrl, toLegacyInboxBody } from '@/common/apis/services/notifications/inbox';
 
 /**
  * روی سایت‌های اختصاصی (partner) همه‌ی درخواست‌های سرچ باید به همان دانشگاه/مرکز محدود شوند.
@@ -109,6 +110,10 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
     onLoading?.(true);
     onError?.(null);
     onSuccess?.(null);
+    if (method === 'GET' && typeof url === 'string' && isLegacyInboxUrl(url)) {
+      const inbox = await getInbox();
+      return { data: toLegacyInboxBody(inbox) };
+    }
     const isKatibeWalletBalance =
       typeof url === 'string' &&
       ((url.includes('apigw.paziresh24.com') && url.includes('/katibe/v1/transactions/balance/p24')) ||

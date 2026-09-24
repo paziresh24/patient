@@ -1,5 +1,6 @@
-import { useGetNotifications } from '@/modules/hamdast/apis/notifications';
+import { getInbox, inboxQueryKey, notificationsApiConfigured } from '@/common/apis/services/notifications/inbox';
 import { UserInfo } from '@/modules/login/store/userInfo';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { DoctorHomeFeedAlert } from '../types/feed';
 import { dedupeNotifications } from '../utils/dedupeNotifications';
@@ -14,30 +15,23 @@ import { useDoctorHomeContext } from './useDoctorHomeContext';
 export const useDoctorHomeNotifications = (user?: UserInfo) => {
   const { isDoctor } = useDoctorHomeContext(user);
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
-  const notifications = useGetNotifications(undefined, {
-    enabled: isDoctor,
+  const notifications = useQuery(inboxQueryKey, getInbox, {
+    enabled: isDoctor && notificationsApiConfigured(),
     ...doctorHomeQueryDefaults,
   });
 
   const allItems = useMemo(() => {
-    const raw = notifications.data?.data?.items ?? [];
+    // Read notifications leave the home; the header bell keeps them under «تاریخچه».
+    const raw = (notifications.data?.items ?? []).filter(item => !item.read);
     return raw.map(
-      (item: {
-        id?: string | number;
-        title?: string;
-        description?: string;
-        sender?: string;
-        created_at?: string;
-        createdAt?: string;
-      }): DoctorHomeFeedAlert => ({
+      (item): DoctorHomeFeedAlert => ({
         id: item.id,
         title: item.title,
-        description: item.description,
-        sender: item.sender,
-        created_at: item.created_at ?? item.createdAt,
+        description: item.body,
+        created_at: item.created_at,
       }),
     );
-  }, [notifications.data?.data?.items]);
+  }, [notifications.data?.items]);
 
   const notificationDateSet = useMemo(
     () => getNotificationGregorianDateSet(dedupeNotifications(allItems)),

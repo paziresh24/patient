@@ -13,7 +13,6 @@ import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoct
 import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
 import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
@@ -138,10 +137,8 @@ const MobileNavbar = (props: MobileNavbarProps) => {
           <SupportButtonBamdad />
           {showSearchSuggestionButton && <ButtonSuggestion />}
           {isLogin && (
-            <div className="[&>div>div>svg]:w-5 [&>div>div>svg]:h-5 [&>div>div>div]:top-[6px] ![&>div>div>div]:right-[7px]">
-              <GlobalContextsProvider>
-                <LauncherBlockNotifications />
-              </GlobalContextsProvider>
+            <div>
+              <LauncherBlockNotifications />
             </div>
           )}
           {customize.showUserProfile && <UserProfile />}

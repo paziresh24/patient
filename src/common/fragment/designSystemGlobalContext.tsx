@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { DataProvider, GlobalActionsProvider, GlobalContextMeta } from '@plasmicapp/host';
 import toast, { ToastPosition } from 'react-hot-toast';
 import axios from 'axios';
+import { legacyMarkReadId, markAllInboxRead, markInboxRead } from '@/common/apis/services/notifications/inbox';
 
 interface DesignSystemGlobalContextProps {
   previewApiConfig: Record<string, any>;
@@ -29,6 +30,11 @@ export const Fragment = ({ children, apiConfig, previewApiConfig }: React.PropsW
         config?: Record<string, any>,
       ) => {
         try {
+          const readId = typeof url === 'string' ? legacyMarkReadId(url) : null;
+          if (readId && method !== 'GET') {
+            await (readId === 'all' ? markAllInboxRead() : markInboxRead(readId));
+            return { data: {} };
+          }
           let result;
           if (method === 'GET') {
             result = await axios.get(url, {
