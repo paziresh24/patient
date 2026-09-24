@@ -1,5 +1,6 @@
 import axios, { AxiosInstance } from 'axios';
 import { getCookie, setCookie } from 'cookies-next';
+import { getAuthToken } from '../utils/getAuthToken';
 import getConfig from 'next/config';
 import { isPWA } from '../utils/isPwa';
 import { refresh } from './services/auth/refresh';
@@ -123,8 +124,8 @@ raviApisClient.interceptors.request.use(
         Referer: 'https://www.paziresh24.com/',
       };
     }
-    if (getCookie('token')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
+    if (getAuthToken()) {
+      (config as any).headers['Authorization'] = 'Bearer ' + getAuthToken();
     }
     if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
       (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
@@ -218,8 +219,8 @@ clinicClient.interceptors.request.use(
       if (window.user?.id) (config as any).headers['user_id'] = window.user?.id;
       (config as any).headers['terminal_id'] = getCookie('terminal_id');
     }
-    if (getCookie('token')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
+    if (getAuthToken()) {
+      (config as any).headers['Authorization'] = 'Bearer ' + getAuthToken();
     }
     if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
       (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
@@ -252,8 +253,8 @@ clinicClient.interceptors.response.use(
 
 apiGatewayClient.interceptors.request.use(
   config => {
-    if (getCookie('token')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
+    if (getAuthToken()) {
+      (config as any).headers['Authorization'] = 'Bearer ' + getAuthToken();
     }
     if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
       (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
@@ -277,8 +278,8 @@ paziresh24AppClient.interceptors.request.use(
       if (window.user?.id) (config as any).headers['user_id'] = window.user?.id;
       (config as any).headers['terminal_id'] = getCookie('terminal_id');
     }
-    if (getCookie('token')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
+    if (getAuthToken()) {
+      (config as any).headers['Authorization'] = 'Bearer ' + getAuthToken();
     }
     if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
       (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
