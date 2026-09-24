@@ -89,7 +89,7 @@ const CustomDocument: NextComponentType = (props: any) => {
                         type: tgt.tagName,
                         current_url: window.location.href,
                         referer: window.document.referrer
-                      }));referrer
+                      }));
                     }
                   }
                 }, true);
