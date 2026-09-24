@@ -38,10 +38,21 @@ const AboutUs = () => {
       ]}
     >
       <LegalSectionCard title="دنیای بهتر">
+        <img src="/img/about-us/team.jpg" alt="تیم پذیرش۲۴" width={1244} height={501} className="w-full h-auto" />
         <Paragraphs items={betterWorld} />
       </LegalSectionCard>
 
       <LegalSectionCard title="داستان ما">
+        <div className="flex justify-center pt-4">
+          <img
+            src="/img/about-us/abolfazl-sajedi.jpg"
+            alt="ابوالفضل ساجدی"
+            width={180}
+            height={180}
+            loading="lazy"
+            className="w-28 h-28 rounded-full"
+          />
+        </div>
         <Paragraphs items={ourStory} />
         <div className="px-4 pb-4 md:px-5">
           <a
@@ -53,6 +64,14 @@ const AboutUs = () => {
             ارتباط مستقیم با ابوالفضل ساجدی
           </a>
         </div>
+        <img
+          src="/img/about-us/founders.jpg"
+          alt="بنیان‌گذاران پذیرش۲۴"
+          width={1080}
+          height={720}
+          loading="lazy"
+          className="w-full h-auto"
+        />
       </LegalSectionCard>
     </LegalPageLayout>
   );
