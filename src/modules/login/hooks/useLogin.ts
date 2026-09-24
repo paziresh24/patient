@@ -31,8 +31,17 @@ export const useLogin = () => {
             path: '/',
             maxAge: dayToSecond(365),
           });
+          // New logins should also carry the gozargah token once the gateway
+          // returns it; old sessions keep working with `token` only.
+          if (data.gozargah_token) {
+            setCookie('gozargah_token', data.gozargah_token, {
+              path: '/',
+              maxAge: dayToSecond(365),
+            });
+          }
         } else {
           deleteCookie('token', { path: '/' });
+          deleteCookie('gozargah_token', { path: '/' });
         }
 
         const userData = await getMe.mutateAsync();
