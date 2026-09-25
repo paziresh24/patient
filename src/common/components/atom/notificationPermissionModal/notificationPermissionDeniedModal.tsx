@@ -30,7 +30,7 @@ export const NotificationPermissionDeniedModal = ({ isOpen, onClose }: Notificat
           </svg>
         </div>
 
-        <h3 className="text-xl font-bold text-slate-800">دسترسی نوتیفیکشن مسدود شده</h3>
+        <h3 className="text-xl font-bold text-slate-800">دسترسی اعلان مسدود شده</h3>
 
         <p className="text-slate-600 leading-7 text-sm">
           قبلاً دسترسی اعلان‌ها را رد کرده‌اید. برای فعال‌سازی، طبق مراحل زیر در تنظیمات{' '}

@@ -12,6 +12,7 @@ const defaultProfileApiBaseUrl = 'https://profile.p24cloud.ir';
 // Temporary default for static-driver testing: `test` (read-only). Override via PROFILE_API_TOKEN.
 const defaultProfileApiToken = 'test';
 const defaultProfileApiSourceSlugs = 'دکتر-ابوالفضل-ساجدی-10';
+const defaultNotificationsApiUrl = 'https://notifications.paziresh24.com';
 
 const plugins = [nextTranslate];
 
@@ -272,6 +273,7 @@ const nextConfig = {
     // فقط در NODE_ENV=development اثر دارد (chatEligibility.devFakeLogin) — برای E2E local.
     CHAT_MVP_DEV_FAKE_LOGIN: process.env.CHAT_MVP_DEV_FAKE_LOGIN,
     CHAT_API_BASE: process.env.CHAT_API_BASE,
+    NOTIFICATIONS_API_URL: process.env.NOTIFICATIONS_API_URL || defaultNotificationsApiUrl,
   },
   images: {
     formats: ['image/avif', 'image/webp'],

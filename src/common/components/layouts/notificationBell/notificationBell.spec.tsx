@@ -1,0 +1,188 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { InboxResponse } from '@/common/apis/services/notifications/inbox';
+import NotificationBell from './index';
+
+const mockGetInbox = jest.fn();
+const mockMarkInboxRead = jest.fn();
+const mockMarkAllInboxRead = jest.fn();
+let mockPartnerKey = '';
+const mockPush = jest.fn();
+let mockIsLogin = true;
+
+jest.mock('@/common/apis/services/notifications/inbox', () => ({
+  inboxQueryKey: ['inbox'],
+  getInbox: () => mockGetInbox(),
+  markInboxRead: (id: string) => mockMarkInboxRead(id),
+  markAllInboxRead: () => mockMarkAllInboxRead(),
+}));
+jest.mock('@/common/hooks/useCustomize', () => ({
+  __esModule: true,
+  default: (selector: (state: unknown) => unknown) => selector({ customize: { partnerKey: mockPartnerKey } }),
+}));
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (selector: (state: unknown) => unknown) =>
+    selector({ info: { id: 'u1', is_doctor: true }, isLogin: mockIsLogin }),
+}));
+jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: jest.fn() }) }));
+jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('@/common/components/atom/modal', () => ({
+  __esModule: true,
+  default: ({ isOpen, title, children }: { isOpen: boolean; title: string; children: React.ReactNode }) =>
+    isOpen ? (
+      <div role="dialog" aria-label={title}>
+        {children}
+      </div>
+    ) : null,
+}));
+
+const inbox: InboxResponse = {
+  items: [
+    { id: 'a', title: 'نوبت جدید ثبت شد', body: 'بیمار برای فردا نوبت گرفت', url: '/dashboard', created_at: '2026-09-24T10:00:00Z', read: false },
+    { id: 'b', title: 'پیام قدیمی', body: '', url: null, created_at: '2026-09-23T10:00:00Z', read: true },
+  ],
+  unread_count: 1,
+  next_cursor: null,
+};
+
+function renderBell() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <NotificationBell />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockIsLogin = true;
+  mockPartnerKey = '';
+  mockMarkAllInboxRead.mockResolvedValue(undefined);
+  mockGetInbox.mockResolvedValue(inbox);
+  mockMarkInboxRead.mockResolvedValue(undefined);
+});
+
+describe('NotificationBell', () => {
+  it('renders nothing for a logged-out user', () => {
+    mockIsLogin = false;
+    const { container } = renderBell();
+    expect(container).toBeEmptyDOMElement();
+    expect(mockGetInbox).not.toHaveBeenCalled();
+  });
+
+  it('is hidden on partner sites', () => {
+    mockPartnerKey = 'some-university';
+    const { container } = renderBell();
+    expect(container).toBeEmptyDOMElement();
+    expect(mockGetInbox).not.toHaveBeenCalled();
+  });
+
+  it('shows the unread badge', async () => {
+    renderBell();
+    expect(screen.getByRole('button', { name: 'اعلان‌ها' })).toBeInTheDocument();
+    expect(await screen.findByText('1')).toBeInTheDocument();
+  });
+
+  it('caps the badge at +۹۹', async () => {
+    mockGetInbox.mockResolvedValue({ ...inbox, unread_count: 150 });
+    renderBell();
+    expect(await screen.findByText('+۹۹')).toBeInTheDocument();
+  });
+
+  it('lists only unread messages by default', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+
+    expect(screen.getByRole('dialog', { name: 'اعلان‌ها' })).toBeInTheDocument();
+    expect(screen.getByText('نوبت جدید ثبت شد')).toBeInTheDocument();
+    expect(screen.getByText('بیمار برای فردا نوبت گرفت')).toBeInTheDocument();
+    expect(screen.queryByText('پیام قدیمی')).not.toBeInTheDocument();
+  });
+
+  it('reveals read messages under «قبلی» on demand', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' }));
+
+    expect(screen.getByRole('region', { name: 'اعلان‌های قبلی' })).toHaveTextContent('پیام قدیمی');
+    expect(screen.getByRole('region', { name: 'اعلان‌های جدید' })).toHaveTextContent('نوبت جدید ثبت شد');
+    expect(screen.queryByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' })).not.toBeInTheDocument();
+  });
+
+  it('hides earlier messages again when reopened', async () => {
+    renderBell();
+    await screen.findByText('1');
+    const bell = screen.getByRole('button', { name: 'اعلان‌ها' });
+    fireEvent.click(bell);
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' }));
+    fireEvent.click(bell);
+
+    expect(screen.queryByText('پیام قدیمی')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' })).toBeInTheDocument();
+  });
+
+  it('shows the empty state when everything is read', async () => {
+    mockGetInbox.mockResolvedValue({ items: [inbox.items[1]], unread_count: 0, next_cursor: null });
+    renderBell();
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    expect(await screen.findByText('اعلان جدیدی ندارید')).toBeInTheDocument();
+    expect(screen.queryByText('خواندن همه')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' }));
+    expect(screen.getByText('پیام قدیمی')).toBeInTheDocument();
+  });
+
+  it('has no «قبلی» button when there is nothing read', async () => {
+    mockGetInbox.mockResolvedValue({ items: [], unread_count: 0, next_cursor: null });
+    renderBell();
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    expect(await screen.findByText('اعلان جدیدی ندارید')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' })).not.toBeInTheDocument();
+  });
+
+  it('marks an unread item read and navigates to its url', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByText('نوبت جدید ثبت شد'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard'));
+    expect(mockMarkInboxRead).toHaveBeenCalledWith('a');
+  });
+
+  it('does not re-mark an already read item', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' }));
+    fireEvent.click(screen.getByText('پیام قدیمی'));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mockMarkInboxRead).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it('still navigates when mark-read fails', async () => {
+    mockMarkInboxRead.mockRejectedValue(new Error('offline'));
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByText('نوبت جدید ثبت شد'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard'));
+  });
+
+  it('marks everything read with «خواندن همه» and refetches', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByText('خواندن همه'));
+
+    await waitFor(() => expect(mockMarkAllInboxRead).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockGetInbox).toHaveBeenCalledTimes(2));
+    expect(mockMarkInboxRead).not.toHaveBeenCalled();
+  });
+});

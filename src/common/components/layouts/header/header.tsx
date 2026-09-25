@@ -172,9 +172,7 @@ const Header = (props: HeaderProps) => {
             )}
             {isLogin && (
               <div>
-                <GlobalContextsProvider>
-                  <LauncherBlockNotifications />
-                </GlobalContextsProvider>
+                <LauncherBlockNotifications />
               </div>
             )}
             {customize.showUserProfile && <UserProfile />}
