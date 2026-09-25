@@ -29,6 +29,7 @@ export const useDoctorHomeNotifications = (user?: UserInfo) => {
         title: item.title,
         description: item.body,
         created_at: item.created_at,
+        url: item.url,
       }),
     );
   }, [notifications.data?.items]);

@@ -16,6 +16,7 @@ import { splunkInstance } from '@/common/services/splunk';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import classNames from '@/common/utils/classNames';
+import { openNotificationUrl } from '@/common/utils/openNotificationUrl';
 import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
 import { useCallback, useState } from 'react';
@@ -146,17 +147,7 @@ export default function NotificationBell() {
         }
       }
       setOpen(false);
-      if (item.url) {
-        if (item.url.startsWith('#')) {
-          document.getElementById(item.url.slice(1))?.scrollIntoView({ behavior: 'smooth' });
-          return;
-        }
-        if (item.url.startsWith('http://') || item.url.startsWith('https://')) {
-          window.location.assign(item.url);
-          return;
-        }
-        void router.push(item.url);
-      }
+      if (item.url) openNotificationUrl(item.url, router);
     },
     [markRead, router],
   );

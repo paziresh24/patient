@@ -31,6 +31,8 @@ export interface DoctorHomeFeedAlert {
   description?: string;
   sender?: string;
   created_at?: string;
+  /** Where the notification leads; rows without one open the detail sheet. */
+  url?: string | null;
 }
 
 export interface DoctorHomeFeedReview {
