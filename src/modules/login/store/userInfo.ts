@@ -166,6 +166,5 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
     clinicClient.get('/logout').catch(console.error);
     removeCookies('certificate');
     removeCookies('token');
-    removeCookies('gozargah_token');
   },
 }));

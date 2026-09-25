@@ -12,7 +12,7 @@
  * analytics never needs it and therefore never receives it.
  */
 import getConfig from 'next/config';
-import { getAuthToken } from '@/common/utils/getAuthToken';
+import { getCookie } from 'cookies-next';
 import { splunkInstance } from '@/common/services/splunk';
 
 // publicRuntimeConfig, not NEXT_PUBLIC_*: the image is built without build args,
@@ -163,7 +163,7 @@ export interface TurnRequest {
  * never used to fetch or change the user's data — that stays in this browser.
  */
 function authHeaders(): Record<string, string> {
-  const token = getAuthToken();
+  const token = getCookie('token');
   return typeof token === 'string' && token ? { authorization: `Bearer ${token}` } : {};
 }
 
@@ -294,7 +294,7 @@ export function sendYaraInvite(action: 'view' | 'click'): void {
     action,
     entry_point: 'homepage',
     is_conversational: true,
-    has_token: Boolean(getAuthToken()),
+    has_token: Boolean(getCookie('token')),
   });
 }
 
@@ -308,7 +308,7 @@ export function sendChatView(res: TurnResponse, entryPoint: ChatEntryPoint): voi
      * lived entirely on the client — invisible from the server, which can only
      * report "nothing arrived". One field turns that into a measurable fact.
      */
-    has_token: Boolean(getAuthToken()),
+    has_token: Boolean(getCookie('token')),
     // Same field names and meaning as the classic funnel (DR-10 M-5).
     filters: { text: res.search_query ?? '' },
     result_count: res.result_count ?? 0,

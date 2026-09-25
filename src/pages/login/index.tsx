@@ -32,10 +32,6 @@ const LoginPage = () => {
           if (typeof token === 'string' && token) {
             url.searchParams.set('token', token);
           }
-          const gozargahToken = getCookie('gozargah_token');
-          if (typeof gozargahToken === 'string' && gozargahToken) {
-            url.searchParams.set('gozargah_token', gozargahToken);
-          }
         }
         window.location.assign(url.toString());
       } catch {
@@ -53,13 +49,6 @@ const LoginPage = () => {
         path: '/',
         maxAge: dayToSecond(365),
       });
-      // New logins should also carry the gozargah token when provided.
-      if (typeof router.query?.gozargah_token === 'string') {
-        setCookie('gozargah_token', decodeURIComponent(router.query?.gozargah_token as string), {
-          path: '/',
-          maxAge: dayToSecond(365),
-        });
-      }
       redirectAction();
     }
   }, [router.query]);
