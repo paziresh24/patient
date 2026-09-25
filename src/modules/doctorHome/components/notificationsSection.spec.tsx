@@ -5,8 +5,10 @@ import { NotificationsSection } from './notificationsSection';
 
 const mockMarkInboxRead = jest.fn();
 const mockOpenSheet = jest.fn();
+const mockPush = jest.fn();
 let mockSheetOpen = false;
 
+jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
 jest.mock('@/common/apis/services/notifications/inbox', () => ({
   inboxQueryKey: ['inbox'],
@@ -93,5 +95,32 @@ describe('NotificationsSection', () => {
       </QueryClientProvider>,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('opens a linked notification directly and marks it read', async () => {
+    const linked = [{ ...items[0], id: 'n2', url: '/dashboard/appointments' }];
+    render(
+      <QueryClientProvider client={client}>
+        <NotificationsSection items={linked} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /نوبت جدید ثبت شد، باز کردن/ }));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard/appointments'));
+    expect(mockMarkInboxRead).toHaveBeenCalledWith('n2');
+    expect(mockOpenSheet).not.toHaveBeenCalled();
+  });
+
+  it('still follows the link when mark-read fails', async () => {
+    mockMarkInboxRead.mockRejectedValue(new Error('offline'));
+    const linked = [{ ...items[0], id: 'n3', url: '/dashboard/appointments' }];
+    render(
+      <QueryClientProvider client={client}>
+        <NotificationsSection items={linked} />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /باز کردن/ }));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard/appointments'));
   });
 });

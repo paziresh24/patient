@@ -3,7 +3,9 @@ import classNames from '@/common/utils/classNames';
 
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
+import { openNotificationUrl } from '@/common/utils/openNotificationUrl';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
 import { DsCard, DsSectionHeader, ds } from '../designSystem';
@@ -36,7 +38,7 @@ import { DsDrawer } from './DsDrawer';
 import { dsFocusRing } from '../utils/a11y';
 
 import { FeedStaggerItem } from './feedContentSwap';
-import { BellIcon } from './icons';
+import { BellIcon, RowChevronIcon } from './icons';
 
 
 
@@ -56,6 +58,7 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
   const userId = useUserInfoStore(state => state.info?.id);
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
 
@@ -90,28 +93,33 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
 
 
-  const openNotification = (notification: DoctorHomeFeedAlert, index: number) => {
+  const openNotification = async (notification: DoctorHomeFeedAlert, index: number) => {
+    sendDoctorHomeEvent(userId, 'notification_click', {
+      title: getNotificationHeadline(notification),
+      index,
+      count: items.length,
+      selected_date: selectedDate,
+      has_url: !!notification.url,
+    });
+
+    // Linked notifications go straight to their target, like the header bell.
+    if (notification.url) {
+      if (notificationsApiConfigured() && notification.id != null) {
+        try {
+          await markInboxRead(String(notification.id));
+        } catch {
+          // Keep navigation even if mark-read fails.
+        }
+        void queryClient.invalidateQueries(inboxQueryKey);
+      }
+      openNotificationUrl(notification.url, router);
+      return;
+    }
 
     setSelectedNotification(notification);
-
     notificationSheet.openSheet({
-
       notification_id: String(notification.id ?? index),
-
     });
-
-    sendDoctorHomeEvent(userId, 'notification_click', {
-
-      title: getNotificationHeadline(notification),
-
-      index,
-
-      count: items.length,
-
-      selected_date: selectedDate,
-
-    });
-
   };
 
 
@@ -156,9 +164,11 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
                   type="button"
 
-                  onClick={() => openNotification(notification, index)}
+                  onClick={() => {
+                    void openNotification(notification, index);
+                  }}
 
-                  aria-label={`${headline}، مشاهده کامل`}
+                  aria-label={notification.url ? `${headline}، باز کردن` : `${headline}، مشاهده کامل`}
 
                   className={classNames(
 
@@ -195,6 +205,7 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
                     ) : null}
 
                   </div>
+                  {notification.url ? <RowChevronIcon size="sm" className="mt-2 shrink-0" /> : null}
 
                 </button>
                 </FeedStaggerItem>
