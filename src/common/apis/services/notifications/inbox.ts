@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { getCookie } from 'cookies-next';
 import getConfig from 'next/config';
-import { platformNotificationUrl } from './links';
 
 export type InboxItem = {
   id: string;
@@ -56,8 +55,7 @@ function sessionRequest() {
 
 export async function getInbox(): Promise<InboxResponse> {
   const { data } = await axios.get<InboxResponse>(`${notificationsApiBase()}/me/messages`, sessionRequest());
-  // Older rows (and any writer that bypassed the service) may still point off-platform.
-  return { ...data, items: data.items.map(item => ({ ...item, url: platformNotificationUrl(item.url) })) };
+  return data;
 }
 
 export async function markInboxRead(id: string): Promise<void> {
