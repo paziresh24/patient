@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { UserInfo } from '../store/userInfo';
 import { LoginModal } from '../views/loginModal';
 
@@ -38,12 +38,16 @@ const LoginModalProvider = ({ children }: any) => {
     },
   });
 
-  const handleOpenLoginModal = (state: State) => {
+  // Stable identities: this context feeds AuthGlobalContext's Plasmic actions, so a fresh
+  // function/value here used to re-render every Plasmic component on every app render
+  // (docs/performance.md §۳.۵).
+  const handleOpenLoginModal = useCallback((state: State) => {
     setLoginModalState({ ...state, closable: state.closable ?? true });
-  };
+  }, []);
+  const value = useMemo(() => ({ loginModalState, handleOpenLoginModal }), [loginModalState, handleOpenLoginModal]);
 
   return (
-    <LoginModalContext.Provider value={{ loginModalState, handleOpenLoginModal }}>
+    <LoginModalContext.Provider value={value}>
       {children}
       <LoginModal />
     </LoginModalContext.Provider>

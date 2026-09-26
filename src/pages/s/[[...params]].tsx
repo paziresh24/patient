@@ -95,34 +95,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
-  const { lockScroll, openScroll } = useLockScroll();
 
-  const router = useRouter();
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/dr') || url.startsWith('/center')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof queries?.text === 'string') setUserSearchValue(queries.text);
@@ -402,12 +375,51 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         </div>
       </div>
       <UnknownCity />
-      {isPageLoading && (
-        <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
-          <Loading width={50} />
-        </div>
-      )}
+      <ProfileNavigationOverlay />
     </>
+  );
+};
+
+/**
+ * Full-screen loader while leaving search for a doctor/center page. Owns its own state on
+ * purpose: this state used to live at the page root, so every route start/complete
+ * re-rendered the entire search tree — and with keep-alive (docs/performance.md §۳.۵) the
+ * page stays mounted, so that meant two full re-renders of a hidden page per navigation.
+ */
+const ProfileNavigationOverlay = () => {
+  const router = useRouter();
+  const { lockScroll, openScroll } = useLockScroll();
+  const [isPageLoading, setIsPageLoading] = useState(false);
+
+  useEffect(() => {
+    const handleRouteChangeStart = (url: string) => {
+      if (url.startsWith('/dr') || url.startsWith('/center')) {
+        setIsPageLoading(true);
+        lockScroll();
+      }
+    };
+
+    const handleRouteChangeComplete = () => {
+      setIsPageLoading(false);
+      openScroll();
+    };
+
+    router.events.on('routeChangeStart', handleRouteChangeStart);
+    router.events.on('routeChangeComplete', handleRouteChangeComplete);
+    router.events.on('routeChangeError', handleRouteChangeComplete);
+
+    return () => {
+      router.events.off('routeChangeStart', handleRouteChangeStart);
+      router.events.off('routeChangeComplete', handleRouteChangeComplete);
+      router.events.off('routeChangeError', handleRouteChangeComplete);
+    };
+  }, []);
+
+  if (!isPageLoading) return null;
+  return (
+    <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
+      <Loading width={50} />
+    </div>
   );
 };
 

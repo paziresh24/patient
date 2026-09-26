@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
 import { ReactElement, useEffect, useState } from 'react';
-import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, snapshotRouter } from './KeepAlivePages';
+import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, sameContent, snapshotRouter } from './KeepAlivePages';
 
 const makeRouter = (pathname: string, asPath: string, query: Record<string, string> = {}) => {
   const handlers: Record<string, Array<() => void>> = {};
@@ -101,5 +101,38 @@ describe('createKeptRouter', () => {
 
     state.visible = true;
     expect(kept.asPath).toBe('/dr/x/');
+  });
+
+  it('looks like the real router to `in` checks (next/link uses `beforePopState in router`)', () => {
+    const live = Object.assign(makeRouter('/s/[[...params]]', '/s/a/'), { beforePopState: jest.fn() });
+    const kept = createKeptRouter({ live, visible: true, snapshot: snapshotRouter(live) });
+    expect('beforePopState' in kept).toBe(true);
+    expect('push' in kept).toBe(true);
+  });
+});
+
+describe('sameContent (context stabilization)', () => {
+  const fn = () => undefined;
+
+  it('treats a re-created but identical plain object as the same', () => {
+    expect(sameContent({ auth: { isLogin: true, info: { id: 1 } }, act: fn }, { auth: { isLogin: true, info: { id: 1 } }, act: fn })).toBe(true);
+  });
+
+  it('detects real data changes', () => {
+    expect(sameContent({ auth: { isLogin: false } }, { auth: { isLogin: true } })).toBe(false);
+    expect(sameContent({ list: [1, 2] }, { list: [1, 2, 3] })).toBe(false);
+  });
+
+  it('compares functions and class instances by identity (never keeps a stale closure)', () => {
+    expect(sameContent({ act: () => 1 }, { act: () => 1 })).toBe(false);
+    class Store {}
+    expect(sameContent({ s: new Store() }, { s: new Store() })).toBe(false);
+  });
+
+  it('ignores URL-following GrowthBook attributes (the kept page has its own URL)', () => {
+    const a = { Growthbook: { attributes: { id: 't1', url: 'https://x/s/' } } };
+    const b = { Growthbook: { attributes: { id: 't1', url: 'https://x/dr/y/' } } };
+    expect(sameContent(a, b)).toBe(true);
+    expect(sameContent(a, { Growthbook: { attributes: { id: 't2', url: 'https://x/s/' } } })).toBe(false);
   });
 });

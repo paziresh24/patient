@@ -1,7 +1,9 @@
+import { GrowthBookContext } from '@growthbook/growthbook-react';
+import * as plasmicHost from '@plasmicapp/host';
 import type { NextRouter } from 'next/router';
 import { HeadManagerContext } from 'next/dist/shared/lib/head-manager-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
-import { ReactNode, useContext, useEffect, useRef } from 'react';
+import { Context, ReactNode, useContext, useEffect, useRef } from 'react';
 
 /**
  * Keep-alive for selected pages (pages router).
@@ -61,14 +63,110 @@ export type KeptRouterState = { live: NextRouter; visible: boolean; snapshot: Re
  * and the last visible snapshot while hidden. Methods/events always go to the live router.
  */
 export function createKeptRouter(state: KeptRouterState): NextRouter {
+  // Target MUST be the real router (never `{}`): `in`/`Object.keys` go to the target, and
+  // next/link picks the pages-router call signature via `'beforePopState' in router` — with
+  // an empty target it switched to the app-router signature and every card tap hard-navigated
+  // to a 404. The live router instance never changes, so pinning it as target is safe.
   // eslint-disable-next-line no-undef -- ES2015 global; this repo's eslint env predates it
-  return new Proxy({} as NextRouter, {
+  return new Proxy(state.live, {
     get(_target, prop) {
       if (!state.visible && typeof prop === 'string' && prop in state.snapshot) return state.snapshot[prop];
       const value = Reflect.get(state.live, prop);
       return typeof value === 'function' ? value.bind(state.live) : value;
     },
   });
+}
+
+
+/**
+ * Context stabilization at the kept-page boundary.
+ *
+ * Several app-level providers hand out a *new object* on every App render even when nothing
+ * changed (Plasmic's GlobalActionsProvider has no memo at all; DataProvider re-wraps on every
+ * `data` identity; GrowthBookProvider re-creates `{ growthbook }`). A kept page consumes them
+ * everywhere (every Plasmic node), so without this every navigation re-rendered the whole
+ * hidden page — measured slower than not keeping it at all.
+ *
+ * Rule: keep handing out the previous value while its *content* is unchanged. Functions and
+ * class instances compare by identity, plain objects/arrays structurally. While hidden the
+ * value is frozen outright.
+ */
+
+/** Attribute keys that follow the current URL; the kept page's own URL is what matters. */
+const URL_ATTRIBUTE_KEYS = new Set(['url', 'host']);
+
+export function sameContent(a: unknown, b: unknown, depth = 0, path = ''): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (depth > 6) return false;
+  const proto = Object.getPrototypeOf(a);
+  if (proto !== Object.getPrototypeOf(b)) return false;
+  if (Array.isArray(a)) {
+    const bArr = b as unknown[];
+    return a.length === bArr.length && a.every((v, i) => sameContent(v, bArr[i], depth + 1, path));
+  }
+  if (proto !== Object.prototype && proto !== null) return false; // class instances: identity only
+  const ao = a as Record<string, unknown>;
+  const bo = b as Record<string, unknown>;
+  const ignore = path.endsWith('attributes') ? URL_ATTRIBUTE_KEYS : null;
+  const keys = Object.keys(ao).concat(Object.keys(bo).filter(key => !(key in ao)));
+  for (const key of keys) {
+    if (ignore?.has(key)) continue;
+    if (!sameContent(ao[key], bo[key], depth + 1, key)) return false;
+  }
+  return true;
+}
+
+/** GrowthBook's context is `{ growthbook }`: equal if the same instance is in the same state. */
+function growthbookFingerprint(value: any): string {
+  const gb = value?.growthbook;
+  if (!gb) return 'none';
+  const attrs = { ...(gb.getAttributes?.() ?? {}) };
+  URL_ATTRIBUTE_KEYS.forEach(key => delete attrs[key]);
+  return `${gb.ready}|${Object.keys(gb.getFeatures?.() ?? {}).length}|${JSON.stringify(attrs)}`;
+}
+
+type Stabilized = {
+  context: Context<any>;
+  /** fingerprint of the value's observable state; default: structural comparison */
+  fingerprint?: (value: any) => string;
+};
+
+const STABILIZED_CONTEXTS: Stabilized[] = [
+  { context: (plasmicHost as any).DataContext },
+  { context: (plasmicHost as any).GlobalActionsContext },
+  // `{ growthbook }` is re-created on every render and the instance is always the same, so
+  // compare what consumers actually observe (readiness, features, non-URL attributes).
+  { context: GrowthBookContext, fingerprint: growthbookFingerprint },
+].filter(entry => !!entry.context);
+
+function StableContext({ entry, frozen, children }: { entry: Stabilized; frozen: boolean; children: ReactNode }) {
+  const live = useContext(entry.context);
+  const held = useRef(live);
+  const heldFingerprint = useRef(entry.fingerprint?.(live));
+  if (!frozen && held.current !== live) {
+    const nextFingerprint = entry.fingerprint?.(live);
+    const same = entry.fingerprint
+      ? held.current?.growthbook === live?.growthbook && heldFingerprint.current === nextFingerprint
+      : sameContent(held.current, live);
+    if (!same) {
+      held.current = live;
+      heldFingerprint.current = nextFingerprint;
+    }
+  }
+  return <entry.context.Provider value={held.current}>{children}</entry.context.Provider>;
+}
+
+function StabilizeContexts({ frozen, children }: { frozen: boolean; children: ReactNode }) {
+  const tree = STABILIZED_CONTEXTS.reduceRight<ReactNode>(
+    (inner, entry) => (
+      <StableContext entry={entry} frozen={frozen}>
+        {inner}
+      </StableContext>
+    ),
+    children,
+  );
+  return <>{tree}</>;
 }
 
 const inertHeadManager = { mountedInstances: new Set(), updateHead: () => undefined };
@@ -84,14 +182,29 @@ type KeptPage = {
   generation: number;
 };
 
-function KeepAliveSlot({ visible, keptRouter, children }: { visible: boolean; keptRouter: NextRouter; children: ReactNode }) {
+function KeepAliveSlot({
+  visible,
+  returning,
+  keptRouter,
+  children,
+}: {
+  visible: boolean;
+  /** the render that shows the page again: keep contexts frozen for this one render, so
+   * transient app state from the page being left (e.g. its GrowthBook attributes) cannot
+   * trigger a full re-render; later renders compare against the pre-hide values as usual */
+  returning: boolean;
+  keptRouter: NextRouter;
+  children: ReactNode;
+}) {
   const headManager = useContext(HeadManagerContext);
   return (
     <RouterContext.Provider value={keptRouter}>
       <HeadManagerContext.Provider value={visible ? headManager : (inertHeadManager as any)}>
-        <div data-keep-alive={visible ? 'visible' : 'hidden'} style={{ display: visible ? 'contents' : 'none' }}>
-          {children}
-        </div>
+        <StabilizeContexts frozen={!visible || returning}>
+          <div data-keep-alive={visible ? 'visible' : 'hidden'} style={{ display: visible ? 'contents' : 'none' }}>
+            {children}
+          </div>
+        </StabilizeContexts>
       </HeadManagerContext.Provider>
     </RouterContext.Provider>
   );
@@ -101,6 +214,7 @@ export default function KeepAlivePages({ router, renderPage }: { router: NextRou
   const kept = useRef<KeptPage | null>(null);
   const scroll = useRef<{ asPath: string; y: number } | null>(null);
   const keepable = KEEP_ALIVE_ROUTES.has(router.pathname);
+  let returningRender = false;
 
   if (keepable) {
     const prev = kept.current;
@@ -109,6 +223,7 @@ export default function KeepAlivePages({ router, renderPage }: { router: NextRou
     // Back to the exact URL it was hidden at: reuse the same element so React bails out and
     // nothing re-renders. Any other case renders normally with the new props/query.
     const returning = !fresh && prev.hiddenAt !== null && prev.asPath === router.asPath;
+    returningRender = returning;
     const routerState: KeptRouterState = fresh ? { live: router, visible: true, snapshot: {} } : prev.routerState;
     routerState.live = router;
     routerState.visible = true;
@@ -149,7 +264,12 @@ export default function KeepAlivePages({ router, renderPage }: { router: NextRou
   return (
     <>
       {kept.current && (
-        <KeepAliveSlot key={`${kept.current.route}#${kept.current.generation}`} visible={keepable} keptRouter={kept.current.keptRouter}>
+        <KeepAliveSlot
+          key={`${kept.current.route}#${kept.current.generation}`}
+          visible={keepable}
+          returning={returningRender}
+          keptRouter={kept.current.keptRouter}
+        >
           {kept.current.element}
         </KeepAliveSlot>
       )}
