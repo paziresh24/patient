@@ -48,6 +48,21 @@ describe('notifications inbox api', () => {
     });
   });
 
+  it('never hands out off-platform links', async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: {
+        ...inbox,
+        items: [
+          { ...inbox.items[0], id: 's', url: 'https://shiraze.app/panel' },
+          { ...inbox.items[0], id: 'x', url: 'https://example.com/' },
+        ],
+      },
+    });
+
+    const { items } = await getInbox();
+    expect(items.map(item => item.url)).toEqual(['https://www.paziresh24.com/_/shiraze/launcher/?direct=true', null]);
+  });
+
   it('prefers the Plasmic preview token when present', async () => {
     window.localStorage.setItem('fragment::previewToken', 'preview');
     mockedAxios.get.mockResolvedValue({ data: inbox });
