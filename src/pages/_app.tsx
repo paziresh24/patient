@@ -41,6 +41,7 @@ import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGl
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
 import RouteProgress from "@/common/components/layouts/RouteProgress";
+import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
@@ -216,6 +217,7 @@ function MyApp(props: AppProps) {
                 showSpinner={false}
                 minimum={0.3}
               />
+              <NavigationPerf />
               <Head>
                 <meta
                   name="viewport"
