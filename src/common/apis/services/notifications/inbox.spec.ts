@@ -5,6 +5,7 @@ import {
   legacyMarkReadId,
   markAllInboxRead,
   markInboxRead,
+  recordInboxClick,
   notificationsApiBase,
   toLegacyInboxBody,
   type InboxResponse,
@@ -61,6 +62,19 @@ describe('notifications inbox api', () => {
 
     await markInboxRead('a');
     expect(mockedAxios.post).toHaveBeenCalledWith('https://notifications.test/me/messages/a/read', undefined, expect.anything());
+  });
+
+  it('records a click on a message', async () => {
+    mockedAxios.post.mockResolvedValue({ data: {} });
+
+    await recordInboxClick('a');
+    expect(mockedAxios.post).toHaveBeenCalledWith('https://notifications.test/me/messages/a/click', undefined, expect.anything());
+  });
+
+  it('never fails the caller when a click cannot be recorded', async () => {
+    mockedAxios.post.mockRejectedValue({ response: { status: 404 } });
+
+    await expect(recordInboxClick('a')).resolves.toBeUndefined();
   });
 
   it('marks everything read with the bulk endpoint', async () => {

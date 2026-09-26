@@ -6,6 +6,7 @@ import NotificationBell from './index';
 const mockGetInbox = jest.fn();
 const mockMarkInboxRead = jest.fn();
 const mockMarkAllInboxRead = jest.fn();
+const mockRecordInboxClick = jest.fn();
 let mockPartnerKey = '';
 const mockPush = jest.fn();
 let mockIsLogin = true;
@@ -15,6 +16,7 @@ jest.mock('@/common/apis/services/notifications/inbox', () => ({
   getInbox: () => mockGetInbox(),
   markInboxRead: (id: string) => mockMarkInboxRead(id),
   markAllInboxRead: () => mockMarkAllInboxRead(),
+  recordInboxClick: (id: string) => mockRecordInboxClick(id),
 }));
 jest.mock('@/common/hooks/useCustomize', () => ({
   __esModule: true,
@@ -59,6 +61,7 @@ beforeEach(() => {
   mockIsLogin = true;
   mockPartnerKey = '';
   mockMarkAllInboxRead.mockResolvedValue(undefined);
+  mockRecordInboxClick.mockResolvedValue(undefined);
   mockGetInbox.mockResolvedValue(inbox);
   mockMarkInboxRead.mockResolvedValue(undefined);
 });
@@ -183,6 +186,28 @@ describe('NotificationBell', () => {
 
     await waitFor(() => expect(mockMarkAllInboxRead).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(mockGetInbox).toHaveBeenCalledTimes(2));
+    expect(mockMarkInboxRead).not.toHaveBeenCalled();
+  });
+
+  it('records every click, before navigating', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByText('نوبت جدید ثبت شد'));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard'));
+    expect(mockRecordInboxClick).toHaveBeenCalledWith('a');
+    expect(mockRecordInboxClick.mock.invocationCallOrder[0]).toBeLessThan(mockPush.mock.invocationCallOrder[0]);
+  });
+
+  it('records clicks on already read items too', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده‌ی اعلان‌های قبلی' }));
+    fireEvent.click(screen.getByText('پیام قدیمی'));
+
+    await waitFor(() => expect(mockRecordInboxClick).toHaveBeenCalledWith('b'));
     expect(mockMarkInboxRead).not.toHaveBeenCalled();
   });
 });

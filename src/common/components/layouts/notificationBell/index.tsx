@@ -3,6 +3,7 @@ import {
   inboxQueryKey,
   markAllInboxRead,
   markInboxRead,
+  recordInboxClick,
   type InboxItem,
 } from '@/common/apis/services/notifications/inbox';
 import Modal from '@/common/components/atom/modal';
@@ -139,13 +140,11 @@ export default function NotificationBell() {
 
   const handleItem = useCallback(
     async (item: InboxItem) => {
-      if (!item.read) {
-        try {
-          await markRead.mutateAsync(item.id);
-        } catch {
-          // Keep navigation even if mark-read fails.
-        }
-      }
+      // Wait for both before navigating so a full page load does not cancel them.
+      await Promise.allSettled([
+        recordInboxClick(item.id),
+        item.read ? Promise.resolve() : markRead.mutateAsync(item.id),
+      ]);
       setOpen(false);
       if (item.url) openNotificationUrl(item.url, router);
     },

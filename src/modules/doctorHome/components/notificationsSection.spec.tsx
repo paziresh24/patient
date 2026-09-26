@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { NotificationsSection } from './notificationsSection';
 
 const mockMarkInboxRead = jest.fn();
+const mockRecordInboxClick = jest.fn();
 const mockOpenSheet = jest.fn();
 const mockPush = jest.fn();
 let mockSheetOpen = false;
@@ -14,6 +15,7 @@ jest.mock('@/common/apis/services/notifications/inbox', () => ({
   inboxQueryKey: ['inbox'],
   notificationsApiConfigured: () => true,
   markInboxRead: (id: string) => mockMarkInboxRead(id),
+  recordInboxClick: (id: string) => mockRecordInboxClick(id),
 }));
 jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (selector: (state: unknown) => unknown) => selector({ info: { id: 'u1' } }),
@@ -50,6 +52,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockSheetOpen = false;
   mockMarkInboxRead.mockResolvedValue(undefined);
+  mockRecordInboxClick.mockResolvedValue(undefined);
 });
 
 describe('NotificationsSection', () => {
@@ -57,6 +60,8 @@ describe('NotificationsSection', () => {
     const { rerender } = render(ui());
     fireEvent.click(screen.getByRole('button', { name: /نوبت جدید ثبت شد/ }));
     expect(mockOpenSheet).toHaveBeenCalledWith({ notification_id: 'n1' });
+    // Opening the detail sheet counts as a click right away; read waits for close.
+    expect(mockRecordInboxClick).toHaveBeenCalledWith('n1');
 
     // Route-driven sheet opens on the next render; nothing is marked yet.
     mockSheetOpen = true;
@@ -108,6 +113,7 @@ describe('NotificationsSection', () => {
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/dashboard/appointments'));
     expect(mockMarkInboxRead).toHaveBeenCalledWith('n2');
+    expect(mockRecordInboxClick).toHaveBeenCalledWith('n2');
     expect(mockOpenSheet).not.toHaveBeenCalled();
   });
 

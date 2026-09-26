@@ -62,6 +62,15 @@ export async function markInboxRead(id: string): Promise<void> {
   await axios.post(`${notificationsApiBase()}/me/messages/${id}/read`, undefined, sessionRequest());
 }
 
+/** Counts a click on the notification (analytics only; never blocks the user). */
+export async function recordInboxClick(id: string): Promise<void> {
+  try {
+    await axios.post(`${notificationsApiBase()}/me/messages/${id}/click`, undefined, sessionRequest());
+  } catch {
+    // Missing on older service builds, or offline: the click just isn't counted.
+  }
+}
+
 export async function markAllInboxRead(): Promise<void> {
   try {
     await axios.post(`${notificationsApiBase()}/me/messages/read-all`, undefined, sessionRequest());
