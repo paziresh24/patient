@@ -15,6 +15,17 @@ const ourStory = [
   'ما با عشق، گوشه‌ای از دنیای زیبا و مطلوب را ساختیم و در تلاشیم که آنچه ساختیم هر روز بهتر از دیروز باشد. امیدواریم شرایط زندگی برای شما به گونه‌ای رقم نخورد که به پذیرش۲۴ نیاز پیدا کنید و همیشه در صحت و سلامت باشید اما اگر این اتفاق افتاد، امیدوارم بتوانیم تجربه درمانی شیرین و رویایی را برای شما خلق کنیم.',
 ];
 
+// Same order and links as the old page. There the Health Ministry licence link sat on a
+// duplicate Budget Organization logo; it now carries the ministry's own logo.
+const licenses = [
+  { src: 'nezam-fanni.png', alt: 'نظام فنی و اجرایی کشور', href: 'https://sama.mporg.ir/sites/Publish/SitePages/Home.aspx' },
+  { src: 'nezam-senfi.png', alt: 'سازمان نظام صنفی رایانه‌ای کشور', href: 'https://www.irannsr.org/fa/' },
+  { src: 'mporg.png', alt: 'سازمان برنامه و بودجه کشور', href: 'https://www.mporg.ir/home' },
+  { src: 'behdasht.png', alt: 'مرکز مدیریت آمار و فناوری اطلاعات وزارت بهداشت', href: 'http://pocsra.behdasht.gov.ir/PocsQuery?cid=8800108190' },
+  { src: 'ict.png', alt: 'وزارت ارتباطات و فناوری اطلاعات', href: 'https://www.ict.gov.ir/' },
+  { src: 'samandehi.png', alt: 'نشان ملی ثبت رسانه‌های دیجیتال' },
+];
+
 const Paragraphs = ({ items }: { items: string[] }) => (
   <div className={`${legalCardBodyClassName} ${legalBodyStackClassName}`}>
     {items.map(p => (
@@ -72,6 +83,31 @@ const AboutUs = () => {
           loading="lazy"
           className="w-full h-auto"
         />
+      </LegalSectionCard>
+
+      <LegalSectionCard title="حامیان، همکاران و مجوزها">
+        <div className="flex flex-wrap items-center justify-center gap-4 p-4 md:p-5">
+          {licenses.map(({ src, alt, href }) => {
+            const logo = <img src={`/img/about-us/logos/${src}`} alt={alt} title={alt} width={80} height={80} loading="lazy" />;
+            return href ? (
+              <a key={src} href={href} target="_blank" rel="noopener noreferrer">
+                {logo}
+              </a>
+            ) : (
+              <span key={src}>{logo}</span>
+            );
+          })}
+          <a referrerPolicy="origin" target="_blank" href="https://trustseal.enamad.ir/?id=6915&Code=uwXhNitKjj0WnOAOR2I8W0Hi1jCsT1zN">
+            <img
+              referrerPolicy="origin"
+              src="https://trustseal.enamad.ir/logo.aspx?id=6915&Code=uwXhNitKjj0WnOAOR2I8W0Hi1jCsT1zN"
+              alt="نماد اعتماد الکترونیکی"
+              width={80}
+              height={80}
+              loading="lazy"
+            />
+          </a>
+        </div>
       </LegalSectionCard>
     </LegalPageLayout>
   );
