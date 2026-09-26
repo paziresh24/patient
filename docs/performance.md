@@ -159,6 +159,29 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | **nprogress** (`set`/`inc`/`done`) | **حدود ۵۰۰ms** | هر قدمش reflow اجباری کل صفحه (`bar.offsetWidth`) می‌زنه، و روی DOM بزرگ گرونه |
 | runtime Plasmic (`createPlasmicElementProxy`، `mergeProps`، `useDollarState`) | حدود ۱.۵ ثانیه self | هزینه‌ی ذاتی هر نود Plasmic |
 
+## ۳.۴ اصلاح اول رندر: رندر تدریجی کارت‌ها و نوار پیشرفت بدون reflow (2026-09-26)
+
+**چی عوض شد:**
+
+- **`useProgressiveMount`** (`src/common/hooks/useProgressiveMount.ts`) توی `.plasmic/ProductCard.tsx` استفاده شده. بعد از hydration، توی هر render pass فقط ۳ کارت اول همون لحظه رندر می‌شن و بقیه یه placeholder هم‌قد (۳۲۵px) می‌گیرن. placeholderها **بعد از paint، یکی‌یکی و هر فریم یکی** به کارت واقعی تبدیل می‌شن. SSR و hydration دست نخوردن: قبل از `markHydrated()` (توی `NavigationPerf`) همه‌چیز کامل رندر می‌شه، پس SEO و hydration مشکلی ندارن.
+- **`RouteProgress`** دیگه nprogress نیست. فقط `data-state` رو عوض می‌کنه و حرکتش فقط انیمیشن CSS روی `transform`/`opacity`ه، که روی compositor اجرا می‌شه. CSSش در `src/styles/route-progress.css`ه. پکیج `nprogress` هنوز توی `package.json` مونده و بعداً باید پاکش کرد.
+
+**نتیجه** (برگشت به سرچ، CPU ×4، ۵ بار متناوب برای هر build، میانه):
+
+| متریک | قبل | بعد | تغییر |
+|---|---|---|---|
+| بلندترین قفل (maxLT) | ۳.۲ ثانیه | **۱.۰ ثانیه** | −۷۰٪ |
+| مجموع بلاک (TBT) | ۵.۷ ثانیه | **۳.۰ ثانیه** | −۴۶٪ |
+| اولین کارت دیده‌شده | ۷.۳ ثانیه | **۵.۸ ثانیه** | −۱.۵ ثانیه |
+| `routeChangeComplete` | ۶.۵ ثانیه | ۵.۴ ثانیه | −۱.۱ ثانیه |
+| همه‌ی کارت‌ها | ۷.۳ ثانیه | حدود ۹.۹ ثانیه | عمداً دیرتر، ولی زیر صفحه و بدون قفل |
+
+**هنوز باقی مونده:** حدود ۴ تا ۵ ثانیه قبل از commit، که main thread **صددرصد** مشغوله: حدود ۲.۵ ثانیه JS و حدود ۰.۵ ثانیه style، و بقیه کار فریم. این دیگه کارت‌ها نیستن، هزینه‌ی کلی رندر صفحه‌ی Plasmic و CSS سراسریه. قدم‌های 4.3 و 4.4 نقشه‌ی راه.
+
+**محدودیت شناخته‌شده:** Next توی pages router ناوبری رو داخل `startTransition` رندر می‌کنه، که interruptible و time-sliced ه. وقتی render دوباره شروع می‌شه، initializer مربوط به `useState` دوباره اجرا می‌شه و ممکنه بودجه‌ی ۳ کارت خرج بشه. اون‌وقت گاهی حتی کارت اول هم placeholder می‌شه و یه فریم بعد میاد. توی اندازه‌گیری‌ها اثرش ۱۰۰ تا ۴۰۰ms بود، و یه بار ۱.۲ ثانیه.
+
+**روش مقایسه‌ی منصفانه:** build پایه رو توی یه git worktree جدا (با junction به `node_modules`) روی پورت ۳۴۴۴ بالا آوردیم و build جدید رو روی ۳۴۴۳، و اجراها رو **یکی در میون** گرفتیم. ⚠️ اجراهای پشت سر هم با فاصله‌ی کم گمراه‌کننده‌ن. صف upgrade صفحه‌ی قبلی هنوز در حال اجراست و با ناوبری بعدی رقابت می‌کنه، و اولش شبیه regression به نظر رسید.
+
 ---
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
@@ -169,8 +192,8 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 2 | کش CSR و prefetch روی intent (۳.۲) | ✅ ساخته شد، منتظر deploy | سهم `data_source=cache` رو دنبال کن |
 | 3 | فیدبک فوری: skeleton صفحه‌ی مقصد روی `routeChangeStart` | ⏳ | الان فقط nprogress ۲ پیکسلی هست |
 | 4 | ✅ **profile رندر موبایل** | انجام شد | بخش ۳.۳. مقصرها: کارت‌های خارج از صفحه، Dialogهای بسته، nprogress، و CSS سراسری |
-| 4.1 | nprogress بدون reflow اجباری (نوار CSS خالص یا بدون trickle) | ⏳ کم‌ریسک | حدود ۵۰۰ms در ×4، و روی همه‌ی صفحه‌ها اثر داره |
-| 4.2 | رندر تدریجی کارت‌های سرچ: چندتای اول همون لحظه، بقیه بعد از paint، یا `content-visibility: auto` برای کارت‌های بیرون از صفحه | ⏳ | فقط ۲ تا از ۲۰ کارت دیده می‌شن |
+| 4.1 | nprogress بدون reflow اجباری | ✅ branch `perf/mobile-render` | بخش ۳.۴. پاک کردن پکیج `nprogress` مونده |
+| 4.2 | رندر تدریجی کارت‌های سرچ | ✅ branch `perf/mobile-render` | بخش ۳.۴. قدم بعدی احتمالی: `content-visibility: auto` برای کارت‌های بیرون از صفحه |
 | 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
 | 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
@@ -198,4 +221,5 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | تاریخ | چی | کجا |
 |---|---|---|
 | 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions`، MR !352 |
+| 2026-09-26 | profile موبایل (۳.۳)، رندر تدریجی کارت‌ها و نوار پیشرفت بدون reflow (۳.۴) | branch `perf/mobile-render` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
