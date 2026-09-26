@@ -164,6 +164,11 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
     if (isNextData) {
       const allowlisted = await allowlistPromise;
       if (!allowlisted) {
+        // Soft shell is identical for every user, so let the browser keep it briefly too:
+        // back/forward between search and profiles then skips the round trip entirely.
+        // Short TTL (not immutable like withCSR) because the allowlist and theme come from
+        // GrowthBook and can flip without a deploy. See docs/performance.md.
+        context.res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=30, stale-while-revalidate=120');
         return { props: clientFetchFallbackProps(slug) };
       }
       // Fall through to full SSR hybrid for allowlisted slugs.
