@@ -158,5 +158,5 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 | تاریخ | چی | کجا |
 |---|---|---|
-| 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions` |
+| 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions`، MR !352 |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
