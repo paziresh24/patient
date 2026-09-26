@@ -1,4 +1,9 @@
-import { markInboxRead, inboxQueryKey, notificationsApiConfigured } from '@/common/apis/services/notifications/inbox';
+import {
+  inboxQueryKey,
+  markInboxRead,
+  notificationsApiConfigured,
+  recordInboxClick,
+} from '@/common/apis/services/notifications/inbox';
 import classNames from '@/common/utils/classNames';
 
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -102,19 +107,20 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
       has_url: !!notification.url,
     });
 
+    const trackable = notificationsApiConfigured() && notification.id != null;
+
     // Linked notifications go straight to their target, like the header bell.
     if (notification.url) {
-      if (notificationsApiConfigured() && notification.id != null) {
-        try {
-          await markInboxRead(String(notification.id));
-        } catch {
-          // Keep navigation even if mark-read fails.
-        }
+      if (trackable) {
+        // Wait for both before navigating so a full page load does not cancel them.
+        await Promise.allSettled([recordInboxClick(String(notification.id)), markInboxRead(String(notification.id))]);
         void queryClient.invalidateQueries(inboxQueryKey);
       }
       openNotificationUrl(notification.url, router);
       return;
     }
+
+    if (trackable) void recordInboxClick(String(notification.id));
 
     setSelectedNotification(notification);
     notificationSheet.openSheet({
