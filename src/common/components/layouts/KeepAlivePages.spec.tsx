@@ -1,0 +1,105 @@
+import { act, render } from '@testing-library/react';
+import type { NextRouter } from 'next/router';
+import { useRouter } from 'next/router';
+import { ReactElement, useEffect, useState } from 'react';
+import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, snapshotRouter } from './KeepAlivePages';
+
+const makeRouter = (pathname: string, asPath: string, query: Record<string, string> = {}) => {
+  const handlers: Record<string, Array<() => void>> = {};
+  return {
+    pathname,
+    route: pathname,
+    asPath,
+    query,
+    isReady: true,
+    push: jest.fn(),
+    events: {
+      on: (e: string, h: () => void) => (handlers[e] = [...(handlers[e] ?? []), h]),
+      off: (e: string, h: () => void) => (handlers[e] = (handlers[e] ?? []).filter(x => x !== h)),
+      emit: (e: string) => (handlers[e] ?? []).forEach(h => h()),
+    },
+  } as unknown as NextRouter & { events: { emit: (e: string) => void } };
+};
+
+let searchMounts = 0;
+const seenAsPaths: string[] = [];
+const SearchPage = () => {
+  const router = useRouter();
+  const [mountId] = useState(() => ++searchMounts);
+  useEffect(() => {
+    seenAsPaths.push(router.asPath);
+  }, [router.asPath]);
+  return <div data-testid="search">search#{mountId}</div>;
+};
+const ProfilePage = () => <div data-testid="profile">profile</div>;
+
+const renderAt = (router: NextRouter, Page: () => ReactElement) => <KeepAlivePages router={router} renderPage={() => <Page />} />;
+
+describe('KeepAlivePages', () => {
+  beforeEach(() => {
+    searchMounts = 0;
+    seenAsPaths.length = 0;
+  });
+
+  it('keeps the search page mounted (hidden) across a visit to another page', () => {
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender, getByTestId, container } = render(renderAt(search, SearchPage));
+    expect(getByTestId('search').textContent).toBe('search#1');
+
+    const profile = makeRouter('/dr/[slug]', '/dr/x/');
+    rerender(renderAt(profile, ProfilePage));
+    expect(getByTestId('profile')).toBeTruthy();
+    expect(container.querySelector('[data-keep-alive="hidden"]')).toBeTruthy();
+
+    rerender(renderAt(search, SearchPage));
+    expect(getByTestId('search').textContent).toBe('search#1'); // same instance, not remounted
+    expect(searchMounts).toBe(1);
+    expect(container.querySelector('[data-keep-alive="visible"]')).toBeTruthy();
+  });
+
+  it('hidden page sees its own frozen URL, not the next page', () => {
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender } = render(renderAt(search, SearchPage));
+    rerender(renderAt(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    expect(seenAsPaths).toEqual(['/s/tehran/']);
+  });
+
+  it('rebuilds the page fresh when it was hidden for too long', () => {
+    jest.useFakeTimers();
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender, getByTestId } = render(renderAt(search, SearchPage));
+    rerender(renderAt(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    act(() => {
+      jest.advanceTimersByTime(KEEP_ALIVE_MAX_HIDDEN_MS + 1000);
+    });
+    rerender(renderAt(search, SearchPage));
+    expect(getByTestId('search').textContent).toBe('search#2');
+    jest.useRealTimers();
+  });
+
+  it('non-keepable pages render normally without a kept slot', () => {
+    const { container, getByTestId } = render(renderAt(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    expect(getByTestId('profile')).toBeTruthy();
+    expect(container.querySelector('[data-keep-alive]')).toBeNull();
+  });
+});
+
+describe('createKeptRouter', () => {
+  it('reads live values while visible, the snapshot while hidden; methods always live', () => {
+    const live = makeRouter('/s/[[...params]]', '/s/a/', { params: 'a' } as any);
+    const state = { live, visible: true, snapshot: snapshotRouter(live) };
+    const kept = createKeptRouter(state);
+    expect(kept.asPath).toBe('/s/a/');
+
+    state.visible = false;
+    (live as any).asPath = '/dr/x/';
+    (live as any).query = { slug: 'x' };
+    expect(kept.asPath).toBe('/s/a/');
+    expect(kept.query).toEqual({ params: 'a' });
+    kept.push('/next');
+    expect(live.push).toHaveBeenCalledWith('/next');
+
+    state.visible = true;
+    expect(kept.asPath).toBe('/dr/x/');
+  });
+});
