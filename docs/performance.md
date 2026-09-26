@@ -128,6 +128,39 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 ---
 
+## ۳.۳ پروفایل موبایل: رندر سرچ مقصر اصلیه (2026-09-26)
+
+**روش:** Playwright و Chrome با viewport ‏412×915، touch، UA اندروید، CPU throttle ×4 (میان‌رده) و ×6 (ضعیف)، روی build پروداکشن لوکال. JS profile با source map پروداکشن (`productionBrowserSourceMaps: true`) به فایل اصلی برگردونده شد و trace هم با CDP گرفته شد. اسکریپت‌ها موقتی بودن؛ روشش همینه.
+
+**زمان از لمس تا paint (میانه‌ی ۳ بار):**
+
+| جابه‌جایی | CPU ×4 | CPU ×6 | سهم شبکه |
+|---|---|---|---|
+| سرچ ← پروفایل | **حدود ۱.۵ ثانیه** | **حدود ۲.۸ ثانیه** | کم (سرور لوکال) |
+| پروفایل ← سرچ (Back) | **حدود ۵.۲ ثانیه** | **حدود ۱۰ ثانیه** | حدود ۱۳ تا ۴۰ms |
+
+بلندترین long task در برگشت به سرچ: حدود ۲.۲ ثانیه (×4) و ۴.۳ ثانیه (×6). یعنی گوشی چند ثانیه کامل قفل می‌مونه. **شبکه اینجا تقریباً هیچ سهمی نداره؛ مسئله ۱۰۰٪ رندره.**
+
+**ساختار صفحه‌ی سرچ موبایل:** ۲۰ کارت پزشک رندر می‌شه ولی **فقط ۲ تا توی صفحه‌ی گوشی جا می‌شن**. هر کارت **۴ تا Dialog** داره، که می‌شه ۸۰ Dialog که همه‌شون بسته‌ن. حدود ۲۵۰۰ نود DOM. **۱.۴MB CSS با حدود ۵۴۰۰ rule**، چون CSS هر ۱۷ پروژه‌ی Plasmic توی `_app.tsx` به‌صورت global import شده.
+
+**main thread در ۶ ثانیه‌ی بعد از Back (×4):** ۵ ثانیه مشغول بود:
+- JS حدود ۲.۴ ثانیه
+- style recalc حدود ۶۲۰ms، **۸۷۴ بار**
+- ۲۶۷ فریم layerize/commit/paint، حدود ۷۴۰ms
+
+**زمان inclusive JS به تفکیک کامپوننت (×4):**
+
+| کامپوننت | زمان | یادداشت |
+|---|---|---|
+| `PlasmicDialog` (fragment_design_system) | حدود ۷۰۰ms | ۸۰ نمونه‌ی بسته. wrapperش `.plasmic/Dialog.tsx` قابل‌ویرایشه |
+| `PlasmicTagsRow` + `TagsRowSingleTagItem` | حدود ۷۰۰ms | |
+| `PlasmicProductCard` | حدود ۴۴۰ms | |
+| `PlasmicChip` | حدود ۲۰۰ms | |
+| **nprogress** (`set`/`inc`/`done`) | **حدود ۵۰۰ms** | هر قدمش reflow اجباری کل صفحه (`bar.offsetWidth`) می‌زنه، و روی DOM بزرگ گرونه |
+| runtime Plasmic (`createPlasmicElementProxy`، `mergeProps`، `useDollarState`) | حدود ۱.۵ ثانیه self | هزینه‌ی ذاتی هر نود Plasmic |
+
+---
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
@@ -135,7 +168,12 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 1 | RUM جابه‌جایی (۳.۱) | ✅ ساخته شد، منتظر deploy | یه هفته داده جمع کن، بعد p75 موبایل رو اینجا بنویس |
 | 2 | کش CSR و prefetch روی intent (۳.۲) | ✅ ساخته شد، منتظر deploy | سهم `data_source=cache` رو دنبال کن |
 | 3 | فیدبک فوری: skeleton صفحه‌ی مقصد روی `routeChangeStart` | ⏳ | الان فقط nprogress ۲ پیکسلی هست |
-| 4 | **ریشه‌ی رندر:** long task حدود ۳۰۰ms روی `/s/` و حدود ۱۰۰ms روی پروفایل | ⏳ | احتمالاً بزرگ‌ترین برد موبایل همینه. با Performance panel و CPU throttle ×4 profile کن. مظنون اول درخت‌های Plasmic |
+| 4 | ✅ **profile رندر موبایل** | انجام شد | بخش ۳.۳. مقصرها: کارت‌های خارج از صفحه، Dialogهای بسته، nprogress، و CSS سراسری |
+| 4.1 | nprogress بدون reflow اجباری (نوار CSS خالص یا بدون trickle) | ⏳ کم‌ریسک | حدود ۵۰۰ms در ×4، و روی همه‌ی صفحه‌ها اثر داره |
+| 4.2 | رندر تدریجی کارت‌های سرچ: چندتای اول همون لحظه، بقیه بعد از paint، یا `content-visibility: auto` برای کارت‌های بیرون از صفحه | ⏳ | فقط ۲ تا از ۲۰ کارت دیده می‌شن |
+| 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
+| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
+| 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
 | 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |
 | 7 | `withServerUtils` روی ناوبری کلاینت: GrowthBook برای هر درخواست | ⏳ | برای صفحه‌های بدون `withCSR` (بخش ۲، استثناها) |
@@ -150,7 +188,8 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 - **Next اگه `Cache-Control` رو خودت توی GSSP ست کنی، بهش احترام می‌ذاره**، وگرنه `private, no-store` می‌ذاره. CDN (ArvanCloud) هم `s-maxage` رو رعایت می‌کنه (`X-Cache: HIT` دیده شده).
 - **جواب prefetchِ bail‌شده‌ی middleware `no-store`ه**، پس کش رو آلوده نمی‌کنه.
 - **`getEntriesByType('resource')` توی سشن طولانی دروغ می‌گه** (بافرش پر می‌شه). از `PerformanceObserver` استفاده کن.
-- اندازه‌گیری روی دسکتاپ فقط **نسبت** رو درست نشون می‌ده، نه عدد واقعی کاربر رو.
+- اندازه‌گیری روی دسکتاپ فقط **نسبت** رو درست نشون می‌ده، نه عدد واقعی کاربر رو. دسکتاپ «۳۰۰ms» نشون داد؛ موبایل ×4 می‌شه «۵ ثانیه».
+- **Playwright: `context.route()` کش HTTP رو خاموش می‌کنه.** اگه برای بلاک کردن Splunk از `route` استفاده کنی، همه‌ی درخواست‌ها «از شبکه» دیده می‌شن و فکر می‌کنی کش کار نمی‌کنه. به‌جاش `fetch` رو با `addInitScript` stub کن.
 
 ---
 
