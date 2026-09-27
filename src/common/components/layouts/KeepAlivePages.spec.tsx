@@ -2,6 +2,7 @@ import { act, render } from '@testing-library/react';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
 import { ReactElement, useEffect, useState } from 'react';
+import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, sameContent, snapshotRouter } from './KeepAlivePages';
 
 const makeRouter = (pathname: string, asPath: string, query: Record<string, string> = {}) => {
@@ -134,5 +135,61 @@ describe('sameContent (context stabilization)', () => {
     const b = { Growthbook: { attributes: { id: 't1', url: 'https://x/dr/y/' } } };
     expect(sameContent(a, b)).toBe(true);
     expect(sameContent(a, { Growthbook: { attributes: { id: 't2', url: 'https://x/s/' } } })).toBe(false);
+  });
+});
+
+describe('useKeepAliveShown (analytics parity on Back)', () => {
+  it('fires once per return to the kept page, never on first mount', () => {
+    const onShown = jest.fn();
+    const Page = () => {
+      useKeepAliveShown(onShown);
+      return <div data-testid="search">search</div>;
+    };
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const profile = makeRouter('/dr/[slug]', '/dr/x/');
+    const { rerender } = render(renderAt(search, Page));
+    expect(onShown).not.toHaveBeenCalled();
+
+    rerender(renderAt(profile, ProfilePage));
+    expect(onShown).not.toHaveBeenCalled();
+    rerender(renderAt(search, Page));
+    expect(onShown).toHaveBeenCalledTimes(1);
+
+    // a normal update while visible (e.g. filter) is not a "return"
+    rerender(renderAt(search, Page));
+    expect(onShown).toHaveBeenCalledTimes(1);
+
+    rerender(renderAt(profile, ProfilePage));
+    rerender(renderAt(search, Page));
+    expect(onShown).toHaveBeenCalledTimes(2);
+  });
+
+  it('is a no-op outside a kept page', () => {
+    const onShown = jest.fn();
+    const Plain = () => {
+      useKeepAliveShown(onShown);
+      return null;
+    };
+    render(<Plain />);
+    expect(onShown).not.toHaveBeenCalled();
+  });
+});
+
+describe('KeepAlivePages — no wasted page renders', () => {
+  it('reuses the page element while Component/pageProps/URL are unchanged', () => {
+    let renders = 0;
+    const Page = () => {
+      renders++;
+      return <div>search</div>;
+    };
+    const router = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const props = { a: 1 };
+    const view = (p: object) => <KeepAlivePages router={router} pageInputs={[Page, p]} renderPage={() => <Page />} />;
+    const { rerender } = render(view(props));
+    expect(renders).toBe(1);
+    rerender(view(props)); // _app re-rendered for its own reasons
+    expect(renders).toBe(1);
+    rerender(view({ a: 1 })); // new pageProps = real navigation/filter change
+    expect(renders).toBe(2);
   });
 });

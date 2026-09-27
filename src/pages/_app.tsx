@@ -228,6 +228,7 @@ function MyApp(props: AppProps) {
               <Hydrate state={pageProps.dehydratedState}>
                 <KeepAlivePages
                   router={router}
+                  pageInputs={[Component, pageProps]}
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
               </Hydrate>

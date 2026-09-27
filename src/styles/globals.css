@@ -650,3 +650,21 @@ html[data-doctor-device="1"] [data-boot-patient-nav] {
 html[data-doctor-device="1"] body {
   background-color: #F6F7F9;
 }
+
+/* Keep-alive (src/common/components/layouts/KeepAlivePages.tsx, docs/performance.md §۳.۵).
+   Hidden pages use `content-visibility: hidden`, NOT `display: none`: the browser skips
+   painting them but keeps their style/layout, so showing the page again does not re-run
+   style + layout for the whole tree (with `display: none` that forced layout cost ~3s at
+   CPU x4 inside Next's scroll restoration). Size containment makes the hidden page 0px tall. */
+[data-keep-alive] {
+  display: block;
+}
+[data-keep-alive='hidden'] {
+  display: none;
+}
+@supports (content-visibility: hidden) {
+  [data-keep-alive='hidden'] {
+    display: block;
+    content-visibility: hidden;
+  }
+}
