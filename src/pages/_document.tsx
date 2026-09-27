@@ -1,5 +1,12 @@
 import { DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT, DOCTOR_HOME_INLINE_REDIRECT_SCRIPT } from '@/common/utils/doctorDeviceCache';
 import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush';
+import {
+  APP_SPLASH_ID,
+  APP_SPLASH_INLINE_SCRIPT,
+  APP_SPLASH_STYLE,
+  shouldRenderAppSplash,
+} from '@/common/utils/appSplash';
+import { APP_SPLASH_IMAGE } from '@/common/utils/appSplashImage';
 import classNames from '@/common/utils/classNames';
 import type { NextComponentType } from 'next';
 import { Head, Html, Main, NextScript } from 'next/document';
@@ -7,7 +14,8 @@ import Script from 'next/script';
 import { plasmicRadixBaseCss } from '../styles/plasmicRadixBaseCss';
 
 const CustomDocument: NextComponentType = (props: any) => {
-  const { locale } = props.__NEXT_DATA__;
+  const { locale, page, query } = props.__NEXT_DATA__;
+  const showAppSplash = shouldRenderAppSplash(page, query);
   const dir = locale === 'fa' ? 'rtl' : 'ltr';
   ''.includes;
   return (
@@ -110,6 +118,16 @@ const CustomDocument: NextComponentType = (props: any) => {
         })}
         style={{ direction: dir }}
       >
+        {/* Before <Main/> so the app splash is part of the very first paint. */}
+        {showAppSplash && (
+          <>
+            <div id={APP_SPLASH_ID} style={APP_SPLASH_STYLE}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={APP_SPLASH_IMAGE} alt="" width={300} height={300} />
+            </div>
+            <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_INLINE_SCRIPT }} />
+          </>
+        )}
         <Main />
         {/*
           DR-08 §۲۵.۴ (re-land): بلوکِ base CSSِ Radix عمداً این‌جاست — بعدِ `<Main/>`، در انتهایِ

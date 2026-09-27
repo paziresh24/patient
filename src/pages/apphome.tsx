@@ -4,6 +4,7 @@ import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import useApplication from '@/common/hooks/useApplication';
 import { useDoctorHomeRedirectLoading } from '@/common/hooks/useDoctorHomeRedirectLoading';
+import { hideAppSplash } from '@/common/utils/appSplash';
 import { shouldRedirectCachedDoctorHome } from '@/common/utils/doctorDeviceCache';
 import { splunkInstance } from '@/common/services/splunk';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
@@ -18,12 +19,23 @@ const pageLoading = (
   </div>
 );
 
-const ApphomePatientContent = dynamic(() => import('@/modules/home/views/apphomePatientContent'), {
-  loading: () => pageLoading,
-});
-const ApphomeLegacyContent = dynamic(() => import('@/modules/home/views/apphomeLegacyContent'), {
-  loading: () => pageLoading,
-});
+// The app splash stays up until the content chunk arrives, so the spinner never shows at app launch.
+const ApphomePatientContent = dynamic(
+  () =>
+    import('@/modules/home/views/apphomePatientContent').then((mod) => {
+      hideAppSplash();
+      return mod;
+    }),
+  { loading: () => pageLoading },
+);
+const ApphomeLegacyContent = dynamic(
+  () =>
+    import('@/modules/home/views/apphomeLegacyContent').then((mod) => {
+      hideAppSplash();
+      return mod;
+    }),
+  { loading: () => pageLoading },
+);
 
 const NEW_HOME_FEATURE = 'apphome::new-home';
 

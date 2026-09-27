@@ -680,6 +680,7 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 
 | تاریخ | چی | کجا |
 |---|---|---|
+| 2026-09-27 | اسپلش وب برای باز شدن اپ اندروید: فقط روی `/apphome?application=true`، `_document` یک اسپلش با تصویر inline (~۱۶KB) رندر می‌کند تا صفحه‌ی سفید بعد از اسپلش native پر شود؛ با رسیدن chunk محتوای خانه محو می‌شود (سقف ۶ ثانیه). بقیه‌ی صفحه‌ها بایتی اضافه نمی‌گیرند. | branch `feat/app-splash`، `src/common/utils/appSplash.ts` |
 | 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions`، MR !352 |
 | 2026-09-26 | profile موبایل (۳.۳)، رندر تدریجی کارت‌ها و نوار پیشرفت بدون reflow (۳.۴) | branch `perf/mobile-render` |
 | 2026-09-27 | keep-alive با برابری کامل رویدادهای آماری، content-visibility، پایدارسازی GrowthBook، استفاده‌ی دوباره از element؛ اصلاح انتساب داده در RUM (۳.۵) | branch `perf/mobile-render` |

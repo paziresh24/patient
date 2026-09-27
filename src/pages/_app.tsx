@@ -40,6 +40,7 @@ import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
 import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
+import { hideAppSplash } from "@/common/utils/appSplash";
 
 /** Re-export leaf singleton — prefer `@/common/growthbook/client` for SSG-safe imports. */
 export { growthbook };
@@ -139,6 +140,11 @@ function MyApp(props: AppProps) {
     // user.id on RUM events (APM is behind SSO + IP allowlist); queued until the agent starts.
     setRumUser(isLogin ? user?.id : undefined);
   }, [isLogin, user?.id]);
+  useEffect(() => {
+    // /apphome hides the app splash itself once its content chunk arrives; any other page
+    // the app lands on (e.g. the doctor-home redirect) is ready as soon as it mounts.
+    if (router.pathname !== "/apphome") hideAppSplash();
+  }, [router.pathname]);
   useEffect(() => {
     if (
       isLogin &&
