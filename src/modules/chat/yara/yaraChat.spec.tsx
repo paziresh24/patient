@@ -233,6 +233,17 @@ describe('پزشکِ نام‌برده ⇒ مستقیم صفحهٔ همان پز
     expect(push.mock.calls.filter(c => c[0] === '/dr/x/')).toHaveLength(1);
   });
 
+  it('«گفت‌وگوی جدید» پیش از رفتن ⇒ ناوبری لغو می‌شود', async () => {
+    const prov = { name: 'y', url: '/dr/y/', centers: [], actions: [], insurances: [] } as unknown as TurnResponse['provider'];
+    mockPostTurn.mockResolvedValue(answer({ provider: prov }));
+    render(<YaraChat />);
+    await say('دکتر وای');
+    expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /گفت‌وگوی جدید/ }));
+    await new Promise(r => setTimeout(r, 1500));
+    expect(push).not.toHaveBeenCalledWith('/dr/y/');
+  });
+
   it.each(['https://evil.example/dr/x', '//evil.example/dr/x', '/\\evil.example', 'javascript:alert(1)'])(
     'internalPath(%s) ⇒ null',
     raw => {

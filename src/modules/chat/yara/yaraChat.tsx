@@ -273,6 +273,14 @@ export const YaraChat = () => {
   const [cancelBusy, setCancelBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [needsLogin, setNeedsLogin] = useState(false);
+  // The pending doctor-page redirect; cleared if the patient moves on first.
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    },
+    []
+  );
   const bookingsRef = useRef<BookingSummary[]>([]);
 
   const terminalId = useMemo(() => String(getCookie('terminal_id') ?? ''), []);
@@ -447,7 +455,14 @@ export const YaraChat = () => {
       if (providerPath && !redirectedProviders().has(redirectKey)) {
         rememberProviderRedirect(redirectKey);
         sendYaraEvent('provider_redirect', { conversation_id: res.conversation_id, turn_index: res.turn_index });
-        setTimeout(() => void router.push(providerPath), PROVIDER_REDIRECT_DELAY_MS);
+        if (redirectTimer.current) clearTimeout(redirectTimer.current);
+        const forConversation = res.conversation_id;
+        redirectTimer.current = setTimeout(() => {
+          redirectTimer.current = null;
+          // The patient may have started a new conversation meanwhile.
+          if (conversationId.current !== forConversation) return;
+          void router.push(providerPath);
+        }, PROVIDER_REDIRECT_DELAY_MS);
       }
     },
     [terminalId, city, runClientAction, router]
@@ -482,6 +497,9 @@ export const YaraChat = () => {
 
   /** «گفت‌وگوی جدید» — a clean thread, without reloading the page. */
   const newChat = useCallback(() => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    redirectTimer.current = null;
+    setNeedsLogin(false);
     conversationId.current = '';
     setTurns([]);
     setShowBookings(false);
