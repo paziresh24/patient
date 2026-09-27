@@ -182,32 +182,45 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 **روش مقایسه‌ی منصفانه:** build پایه رو توی یه git worktree جدا (با junction به `node_modules`) روی پورت ۳۴۴۴ بالا آوردیم و build جدید رو روی ۳۴۴۳، و اجراها رو **یکی در میون** گرفتیم. ⚠️ اجراهای پشت سر هم با فاصله‌ی کم گمراه‌کننده‌ن. صف upgrade صفحه‌ی قبلی هنوز در حال اجراست و با ناوبری بعدی رقابت می‌کنه، و اولش شبیه regression به نظر رسید.
 
-## ۳.۵ keep-alive صفحه‌ی سرچ: ساخته شد، جواب داد، و کنار گذاشته شد (2026-09-26)
+## ۳.۵ keep-alive صفحه‌ی سرچ، با آمار دست‌نخورده (2026-09-27)
 
-**ایده:** صفحه‌ی سرچ موقع رفتن به پروفایل dispose نشه، فقط مخفی بشه، و با Back دوباره نشون داده بشه.
+**ایده:** وقتی کاربر از سرچ به پروفایل می‌ره، صفحه‌ی سرچ رو dispose نمی‌کنیم؛ فقط مخفیش می‌کنیم و با Back همون صفحه، با همون نتایج و همون اسکرول، دوباره نشون داده می‌شه. کد در `src/common/components/layouts/KeepAlivePages.tsx`ه و فقط `/s/[[...params]]` رو شامل می‌شه (`KEEP_ALIVE_ROUTES`). اگه صفحه بیشتر از ۱۰ دقیقه مخفی بمونه، موقع برگشت از نو ساخته می‌شه.
 
-**نتیجه‌ی فنی:** برگشت به سرچ از حدود ۵.۴ به **حدود ۱.۶ ثانیه** رسید (CPU ×4، میانه‌ی ۴ اجرا)، با head و اسکرول درست و بدون درخواست اضافه.
+**نتیجه** (CPU ×4، موبایل، ۶ اجرای یکی در میون با build پایه، روی سیستم شلوغ):
 
-**چرا کنار گذاشته شد (تصمیم owner): رویدادهای آماری نباید عوض بشن.** keep-alive **ذاتاً** رفتار mount رو عوض می‌کنه. هر چیزی که «موقع mount» اجرا می‌شه، با Back دیگه اجرا نمی‌شه:
-- `search_view` و `search_card_view` (dedupe با ref که با remount ریست می‌شد)
-- رویداد suggestion view
-- بلوک‌های `SideEffect onMount` توی Plasmic (`PlasmicSearchResults` و …) که Splunk log می‌فرستن و attributeهای GrowthBook رو ست می‌کنن
+| برگشت به سرچ | قبل | بعد |
+|---|---|---|
+| اولین کارت روی صفحه | حدود ۸.۶ ثانیه | **حدود ۰.۳ ثانیه** |
+| `routeChangeComplete` | حدود ۶.۸ ثانیه | **حدود ۲.۲ ثانیه** |
+| بلندترین قفل | حدود ۱.۸ ثانیه | حدود ۱.۰ ثانیه |
+| TBT | حدود ۶.۹ ثانیه | حدود ۲.۵ ثانیه |
 
-این بلوک‌ها توی Plasmic Studio ویرایش می‌شن و هر لحظه ممکنه عوض بشن. پس هیچ‌وقت نمی‌شه تضمین کرد keep-alive رویدادها رو دست‌نخورده نگه داره.
+### قاعده‌ی آمار (تصمیم owner)
 
-⚠️ **قاعده برای آینده:** هر بهینه‌سازی‌ای که mount یا unmount صفحه یا کامپوننت رو عوض کنه (keep-alive، cache کردن صفحه، جلوگیری از remount) **ممنوعه**، مگه اینکه ثابت بشه هیچ رویداد آماری یا side effect موقع mount به اون وابسته نیست. کد keep-alive توی commitهای `f417d09c` و `402b4e6b` ی branch `perf/mobile-render` هست، اگه یه روز رویدادها طوری بازطراحی شدن که به mount وابسته نباشن.
+**رویدادهای آماری نباید عوض بشن.** قبلاً هر Back صفحه رو دوباره mount می‌کرد، پس `search_view`، `search_card_view` و `stat` با همون `query_id` دوباره فرستاده می‌شدن. این رفتار عیناً حفظ شده:
 
-**تله‌هایی که پیدا شد و برای هر تلاش مشابه آینده به درد می‌خورن:**
-1. `next/link` pages router رو با `'beforePopState' in router` تشخیص می‌ده. Proxy روی `{}` این تشخیص رو خراب می‌کنه (hard navigation به 404).
-2. عوض کردن value یه context یعنی رندر دوباره‌ی همه‌ی consumerهاش. Proxy با هویت ثابت لازمه.
-3. ۱۸ context بالای صفحه با هر render اپ مقدار تازه می‌سازن (`GlobalActionsProvider` خود `@plasmicapp/host` memo نداره، `data` inline توی `DataProvider`ها، `{growthbook}`). ابزار پیدا کردنش: `__REACT_DEVTOOLS_GLOBAL_HOOK__` و مقایسه‌ی `fiber.dependencies` بین commitها.
+- **`useKeepAliveShown`** (`src/common/hooks/useKeepAliveShown.ts`): سیگنال «صفحه دوباره نشون داده شد». یه subscription با هویت ثابته، نه state، تا باعث رندر نشه.
+- **صفحه‌ی سرچ:** بدنه‌ی effect رویدادها بدون تغییر شد تابع `emitSearchView`. موقع برگشت، ref مربوط به dedupe ریست می‌شه و همین تابع دوباره اجرا می‌شه، دقیقاً مثل remount.
+- **بلوک‌های `SideEffect onMount` توی Plasmic** (تگ Clarity، attributeهای GrowthBook، `top_suggested_card_view`) به تصمیم owner **دوباره اجرا نمی‌شن**.
+- **تست برابری رویدادها:** همه‌ی رویدادها موقع «سرچ ← پروفایل ← Back» دو بار، روی build قبل و بعد، ضبط و مقایسه شدن. **رویدادها واقعاً فرستاده نمی‌شن:** `fetch` به Splunk و XHR به `/seapi/stat` توی صفحه ضبط و بلاک می‌شن. نتیجه **صفر تفاوت** بود، و محتوای `search_view` فیلد به فیلد یکسان بود.
+- ⚠️ هر رویداد جدیدی که **موقع mount** صفحه‌ی سرچ فرستاده بشه، باید از `useKeepAliveShown` هم استفاده کنه.
 
-### چیزهایی که از این کار موند (رویدادها رو عوض نمی‌کنن)
+### تله‌ها (هر کدوم یه بار همه‌چیز رو خراب کرد)
 
-این‌ها render بی‌خود **کل اپ** رو کم می‌کنن و به keep-alive وابسته نیستن:
-- **`LoginModalProvider`**: تابع و value با `useCallback`/`useMemo` پایدار شدن. قبلاً با هر render اپ عوض می‌شدن و اکشن‌های Auth توی Plasmic و تمام consumerهاشون هم به تبعش عوض می‌شدن. تنها effectهای وابسته (`hamdast/support.tsx` و `authGlobalContext`) فقط listener یا memo رو تازه می‌کنن و رویدادی نمی‌فرستن.
-- **`useCustomize.setCustomize`**: اگه محتوا یکی باشه state رو دست نمی‌زنه. effectهای وابسته فقط فیلدهای primitive رو می‌خونن (`provinceId`، `partnerKey`)، پس رفتارشون عوض نمی‌شه.
-- **overlay بارگذاری سرچ** به کامپوننت کوچیک خودش (`ProfileNavigationOverlay`) منتقل شد. رفتار یکسانه، ولی شروع و پایان ناوبری دیگه کل صفحه رو رندر نمی‌کنه.
+1. **`'beforePopState' in router`:** `next/link` با همین تشخیص می‌ده pages router هست یا app router. router نگه‌داشته‌شده باید Proxy روی **خود router واقعی** باشه. Proxy روی `{}` باعث hard navigation به 404 می‌شد.
+2. **هویت context ثابت بمونه.** router نگه‌داشته‌شده یه Proxy با هویت ثابته؛ وقتی صفحه دیده می‌شه مقدار زنده و وقتی مخفیه snapshot رو برمی‌گردونه.
+3. **contextهایی که با هر render اپ مقدار تازه می‌سازن** (`DataContext` و `GlobalActionsContext` پلاسمیک، `{growthbook}`): `StabilizeContexts` مقدار قبلی رو تا وقتی **محتوا** عوض نشده نگه می‌داره. GrowthBook بر اساس **مقدار ارزیابی‌شده‌ی فلگ‌ها** مقایسه می‌شه، نه attributeها.
+4. **URL توی GrowthBook لحظه‌ای بین صفحه‌ها جابه‌جا می‌شه** (صفحه‌ی در حال ترک و `_app` هر دو ستش می‌کنن)، و فلگ‌های وابسته به URL همراهش جابه‌جا می‌شن (`new_onlinevisit_box`، `average-waiting-time-api`…). تا وقتی attribute `url` برابر `location.href` نیست، مقدار قبلی نگه داشته می‌شه (`growthbookUrlIsCurrent`). راه‌حل زمانی (پنجره‌ی ۱.۵ ثانیه‌ای) امتحان شد و روی گوشی کند جواب نداد.
+5. **`display: none` بد بود.** مرورگر style و layout کل صفحه رو دور می‌ریخت و `handleSmoothScroll` خود Next (`getClientRects`) موقع برگشت یه forced layout حدود ۳ ثانیه‌ای می‌زد. **`content-visibility: hidden`** (`globals.css`) این state رو نگه می‌داره؛ برای مرورگرهای بدون پشتیبانی، fallback همون `display: none`ه.
+6. **رندر مجدد خود `_app`** (به‌خاطر store کاربر، وضعیت شبکه و…) با `renderPage()` یه element تازه می‌ساخت و **کل صفحه** رو رندر می‌کرد. این علت قفل‌های ۶ تا ۱۴ ثانیه‌ای گاه‌به‌گاه بود. حالا تا وقتی `[Component, pageProps]` و URL عوض نشدن، همون element استفاده می‌شه (`pageInputs`).
+7. **ابزار عیب‌یابی:** `__REACT_DEVTOOLS_GLOBAL_HOOK__` با `addInitScript` و مقایسه‌ی `fiber.dependencies` بین commitها. ⚠️ نصب این hook زمان‌بندی رو عوض می‌کنه و race گاه‌به‌گاه رو پنهان می‌کنه. outlierها رو با اسکریپت بدون hook و به تعداد کافی اجرا بشمار.
+
+### render بی‌خود کل اپ که از سرچشمه درست شد
+
+این‌ها به همه‌ی صفحه‌ها سود می‌رسونن:
+- **`LoginModalProvider`:** تابع و value با `useCallback`/`useMemo` پایدار شدن.
+- **`useCustomize.setCustomize`:** اگه محتوا یکی باشه، state رو دست نمی‌زنه.
+- **overlay بارگذاری سرچ:** به کامپوننت کوچیک خودش (`ProfileNavigationOverlay`) منتقل شد.
 
 ## ۳.۶ داده‌ی واقعی RUM: بررسی ۲۴ ساعته (2026-09-27)
 
@@ -289,5 +302,5 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 |---|---|---|
 | 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions`، MR !352 |
 | 2026-09-26 | profile موبایل (۳.۳)، رندر تدریجی کارت‌ها و نوار پیشرفت بدون reflow (۳.۴) | branch `perf/mobile-render` |
-| 2026-09-26 | keep-alive ساخته و اندازه‌گیری شد (۵.۴ به ۱.۶ ثانیه) ولی به‌خاطر تغییر رویدادهای آماری کنار گذاشته شد؛ رفع render بی‌خود LoginModal، customize و overlay ماند (۳.۵) | branch `perf/mobile-render` |
+| 2026-09-27 | keep-alive با برابری کامل رویدادهای آماری، content-visibility، پایدارسازی GrowthBook، استفاده‌ی دوباره از element؛ اصلاح انتساب داده در RUM (۳.۵) | branch `perf/mobile-render` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
