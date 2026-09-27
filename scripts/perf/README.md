@@ -5,6 +5,7 @@ Measurement tools behind `docs/performance.md`. Run against a **local production
 
 | Script | What it does |
 |---|---|
+| `search-to-search-profile.js [out.cpuprofile]` | Mobile + CPU x4: non-shallow `/s/tehran/` → `/s/tehran/cardiovascular/` (FROM/TO env) with destination prefetched; prints complete, max long task, TBT; optional CPU profile for `analyze.js`. |
 | `back-to-search-timing.js` | Mobile + CPU x4: search → profile → Back; prints routeChangeComplete, first card, max long task, TBT. `BASE=https://localhost:3444` to point at a second (base) build. Run base/new **alternating**, 6+ pairs. |
 | `event-parity.js out.json` | Records every Splunk / `/seapi/stat` call during search → profile → Back (x2) **without sending them** (captured and blocked in-page). |
 | `parity-compare.js base.json new.json` | Diffs two recordings by phase and event type. Must print `0 differing rows` for any change touching navigation/mount (analytics must never change). |

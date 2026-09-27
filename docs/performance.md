@@ -256,11 +256,26 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 3. **کش MR !352 کار می‌کنه:** ۴۶.۶٪ ناوبری‌ها داده رو از کش گرفتن؛ p75 داده از کش ۱۲۴ms، در برابر ۲۸۶ms از شبکه.
 4. **گوشی‌های واقعی از CPU ×4 سریع‌ترن.** شبیه‌سازی برای مقایسه‌ی قبل و بعد خوبه، نه برای عدد مطلق.
 
-**⚠️ ایراد اندازه‌گیری (باید اصلاح بشه):** در ۱.۶٪ رویدادهای `/dr` و **۴.۲٪ رویدادهای `/booking`**، `data_ms > total_ms` ه. علتش اینه که `summarizeTransition` **آخرین** درخواست `/_next/data` داخل پنجره رو برمی‌داره، که ممکنه prefetch یه لینک دیگه (مثلاً prefetch روی intent) وسط جابه‌جایی باشه. راه‌حل: درخواستی رو بردار که مسیرش با **URL مقصد** (`url` در `routeChangeStart`) یکیه. p75ها به‌خاطر درصد کم تقریباً تحت تأثیر نیستن، ولی `data_source` و `data_ms` اون رویدادها قابل اعتماد نیست.
+**ایراد اندازه‌گیری (✅ اصلاح شد در `30368e61`؛ `summarizeTransition` حالا فقط درخواست data مقصد رو می‌شمره):** در ۱.۶٪ رویدادهای `/dr` و **۴.۲٪ رویدادهای `/booking`**، `data_ms > total_ms` ه. علتش اینه که `summarizeTransition` **آخرین** درخواست `/_next/data` داخل پنجره رو برمی‌داره، که ممکنه prefetch یه لینک دیگه (مثلاً prefetch روی intent) وسط جابه‌جایی باشه. راه‌حل: درخواستی رو بردار که مسیرش با **URL مقصد** (`url` در `routeChangeStart`) یکیه. p75ها به‌خاطر درصد کم تقریباً تحت تأثیر نیستن، ولی `data_source` و `data_ms` اون رویدادها قابل اعتماد نیست.
 
 **حجم:** حدود ۱۵۹ هزار رویداد در ۱۵ ساعت با نمونه‌برداری ۲۵٪. اگه لایسنس Splunk محدوده، `ROUTE_TRANSITION_SAMPLE_RATE` رو به ۰.۰۵ کم کن.
 
 **خوندن داده از داخل مرورگر:** بعد از login، از داخل صفحه‌ی Splunk یه `POST /en-US/splunkd/__raw/services/search/jobs/export?output_mode=json` با هدر `X-Splunk-Form-Key` (از کوکی `splunkweb_csrf_token_8000`) بزن. فقط ردیف‌های `"preview": false` رو بخون، چون export اول ردیف‌های preview رو هم می‌فرسته و خوندن هر دو باعث دوباره‌شماری می‌شه (بار اول همین اشتباه رو کردم).
+
+## ۳.۷ سرچ ← سرچ غیر shallow: پروفایل و اصلاح GrowthBook (2026-09-27)
+
+**این جابه‌جایی از کجا میاد:** `changeRoute` (فیلترها، صفحه‌بندی) همیشه `shallow: true`ه. پس اون ۷٬۶۰۰ جابه‌جایی روزانه‌ی غیر shallow از **لینک‌ها و `router.push` مستقیم** میاد: انتخاب پیشنهاد توی باکس جستجو، چیپ‌های تخصص و شهر.
+
+**پروفایل** (`scripts/perf/search-to-search-profile.js`، از `/s/tehran/` به `/s/tehran/cardiovascular/`، موبایل و CPU ×4، داده و chunk از قبل prefetch شده): `routeChangeComplete` حدود ۳.۵ تا ۷ ثانیه، TBT حدود ۷ تا ۱۰ ثانیه (خیلی نویزی).
+- **حدود نصف زمان `(program)`ه**، یعنی کار native مرورگر (style recalc و layout). با بخش ۳.۳ جور درمیاد: CSS سراسری Plasmic (کار 4.4).
+- JS: `@plasmicapp/react-web` حدود ۱۰٪، کامپوننت‌های Plasmic سرچ (`PlasmicSearchResults`، `PlasmicProductCard`) حدود ۸٪، react-dom حدود ۷٪.
+- **داغ‌ترین تابع JS:** `growthbookGlobalContext.tsx` (map فلگ‌ها برای Plasmic).
+
+**اصلاح:** این map با `reduce` و `{...previous}` ساخته می‌شد، یعنی برای هر فلگ کل object کپی می‌شد: O(n²) روی **۲۹۸ فلگ**، و توی یه جابه‌جایی چند بار از نو حساب می‌شه (هر `setAttributes` از `SideEffect`های Plasmic یه بار). حالا یه حلقه‌ی ساده‌ست.
+- با payload واقعی GrowthBook: خروجی **دقیقاً یکسان**، هزینه‌ی هر بار محاسبه **۱۴ms ← ۴ms** روی دسکتاپ (روی CPU ×4 حدود ۵۶ ← ۱۶ms). روی همه‌ی صفحه‌ها اثر داره، نه فقط سرچ.
+- **آمار:** فراخوانی‌های `isOn` و `getFeatureValue` همون تعداد و همون ترتیبن (این‌ها می‌تونن tracking آزمایش‌ها رو بفرستن). تعداد دفعات محاسبه هم عوض نشده.
+
+**قدم بعدی:** کم کردن `(program)`، یعنی کار 4.4 (CSS Plasmic فقط در صفحه‌ی خودش). بزرگ‌ترین سهم باقی‌مونده همینه.
 
 ---
 
@@ -276,6 +291,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 4.2 | رندر تدریجی کارت‌های سرچ | ✅ branch `perf/mobile-render` | بخش ۳.۴. قدم بعدی احتمالی: `content-visibility: auto` برای کارت‌های بیرون از صفحه |
 | 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
 | 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
+| 4.4.1 | map فلگ‌های GrowthBook بدون O(n²) | ✅ | بخش ۳.۷. سرچ ← سرچ غیر shallow پروفایل شد؛ نصف زمان style/layout native ه، پس 4.4 اولویت بعدیه |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
 | 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |

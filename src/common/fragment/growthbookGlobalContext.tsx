@@ -103,15 +103,16 @@ export const GrowthbookGlobalContext = ({
   const features = useMemo(() => {
     if (!growthbook.ready) return undefined;
 
-    return Object.keys(growthbook.getFeatures()).reduce((previous, name) => {
-      const feature = growthbook.getFeatures()[name];
-      const isBoolean = typeof feature?.defaultValue === 'boolean';
-
-      return {
-        ...previous,
-        [name]: isBoolean ? growthbook.isOn(name) : growthbook.getFeatureValue(name, undefined),
-      };
-    }, {});
+    // Plain loop, not reduce+spread: spreading the accumulator per feature was O(n²) and showed
+    // up as the hottest JS function of a search → search transition (docs/performance.md §۳.۷).
+    // Same isOn/getFeatureValue calls in the same order — they can fire experiment tracking.
+    const all = growthbook.getFeatures();
+    const result: Record<string, unknown> = {};
+    for (const name of Object.keys(all)) {
+      const isBoolean = typeof all[name]?.defaultValue === 'boolean';
+      result[name] = isBoolean ? growthbook.isOn(name) : growthbook.getFeatureValue(name, undefined);
+    }
+    return result;
   }, [isReady, featuresVersion, user?.id, isDoctor]);
 
   return (
