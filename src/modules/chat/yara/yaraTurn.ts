@@ -38,12 +38,6 @@ export function welcomeText(firstName?: string | null): string {
   return `سلام ${name} عزیز! من یارا هستم، همراه سلامت شما. از پیدا کردن پزشک تا نوبت‌گیری کنارتان هستم. چه کمکی از من برمی‌آید؟`;
 }
 
-export const STARTER_CHIPS = [
-  'حالم خوب نیست، کمکم کنید',
-  'از پزشک مشخصی نوبت می‌خواهم',
-  'پیگیری نوبت‌هایم',
-] as const;
-
 /**
  * The empty state opens with a **question**, not a nameplate.
  *
@@ -76,17 +70,16 @@ export function welcomeSubtitle(firstName?: string | null): string {
  * question with no examples; most people answer it with a keyword, which is
  * exactly the behaviour this page exists to change.
  *
- * Deliberately **four different kinds** of request — a symptom, a named doctor,
- * a follow-up on an existing booking, an administrative task — because the point
- * is to widen what the patient believes they may ask, not to show four symptoms.
+ * Symptoms only (owner 2026-09-27). The earlier mix — a named doctor, a booking
+ * follow-up, a cancellation — taught patients to bring Yara exactly the requests
+ * plain search and «نوبت‌های من» handle better, and September's transcripts show
+ * those conversations dead-ending.
  */
 export const ROTATING_PLACEHOLDERS = [
   'چند روزه گردنم درد می‌کند و دستم بی‌حس می‌شود…',
-  'از دکتر رضایی، متخصص پوست، نوبت می‌خواهم',
-  'نوبت‌های ثبت‌شده‌ام را نشانم بده',
   'تب کودک ۳ ساله؛ چه زمانی باید به اورژانس برویم؟',
-  'نزدیک‌ترین نوبتِ ارتوپد در شهرم کِی است؟',
-  'می‌خواهم نوبت فردا را لغو کنم',
+  'بعد از غذا معده‌ام می‌سوزد و نفخ دارم',
+  'شب‌ها خوابم نمی‌برد و مدام نگرانم',
 ] as const;
 
 /** Seconds each placeholder stays. Long enough to read a Persian sentence, once. */
@@ -113,13 +106,8 @@ export const BETA_NOTICE = 'در دورهٔ آزمایشی، استفاده از
  */
 export const COMPOSER_SUGGESTIONS = [
   'سردردم چند روز است ادامه دارد، چه کار کنم؟',
-  'نزدیک‌ترین نوبت متخصص پوست را می‌خواهم',
   'تب کودک ۳ ساله؛ چه زمانی باید به اورژانس برویم؟',
   'کمردرد بعد از ورزش — ارتوپد یا فیزیوتراپ؟',
-  // ⚠️ Deliberately worded differently from `STARTER_CHIPS`: two buttons with the
-  // same label on one screen are ambiguous to a screen reader and to a test.
-  'از دکتر مشخصی می‌خواهم نوبت بگیرم',
-  'نوبت‌های ثبت‌شده‌ام را نشانم بده',
 ] as const;
 
 /** Shown under the composer on every render — not a per-answer disclaimer. */

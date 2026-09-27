@@ -50,7 +50,8 @@ export const Filter = (props: FilterProps) => {
   };
 
   return (
-    <div className="md:w-[23rem] md:min-w-[23rem] flex flex-col space-y-3">
+    // Clicks here are filters, not results — see isResultClick (Yara symptom offer).
+    <div data-yara-ignore className="md:w-[23rem] md:min-w-[23rem] flex flex-col space-y-3">
       {(!isEmpty(selectedFilters) || isLoading) && !isMobile && showDesktopSelectedFilters ? (
         <Fragment
           name="FilterSelectedView"

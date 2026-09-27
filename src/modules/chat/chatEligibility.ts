@@ -47,51 +47,11 @@ export function isChatAllowedHost(rawHost: string | undefined | null, isProducti
   return false;
 }
 
-/**
- * bypassِ **فقط-توسعه‌ی** گیتِ لاگین برای E2Eِ localِ روی لپ‌تاپ (dr-11 §۱۳.۷ گامِ ۱):
- * روی لپ‌تاپ sessionِ واقعی نداریم و بدونِ این، مسیرِ اصلیِ گفت‌وگو در مرورگر
- * تست‌ناپذیر بود. ساختاراً در production بی‌اثر است: شرطِ `nodeEnv === 'development'`
- * در بیلدِ prod برقرار نیست و envِ اشتباه هم نمی‌تواند زنده‌اش کند (spec دارد).
- */
-export const devFakeLogin = (
-  cfg: Record<string, unknown>,
-  nodeEnv: string | undefined = process.env.NODE_ENV
-): boolean => nodeEnv === 'development' && String(cfg.CHAT_MVP_DEV_FAKE_LOGIN ?? '') === 'true';
-
-/**
- * حسابِ کاربرانی که یارا برایشان باز است، فارغ از درصدِ rollout.
- *
- * جایگزینِ `?chatPreview=<key>` برای آدمِ نام‌برده: کلیدِ query فقط تا اولین
- * ناوبری زنده می‌ماند — کاربر یک لینک باز می‌کند، به صفحه‌ی دیگری می‌رود و
- * دوباره «یارا هنوز برای حساب شما فعال نشده است» می‌بیند. یک allow-listِ
- * user-id به **حساب** بسته است، نه به URL، پس در همه‌ی صفحه‌ها و همه‌ی
- * دستگاه‌های همان حساب پایدار است.
- *
- * ⛔ فقط درصدِ rollout را دور می‌زند. host allow-list، سایتِ پارتنر و الزامِ
- * لاگین همچنان اعمال می‌شوند — آن‌ها قواعدِ ایمنی و هزینه‌اند، نه دکمه‌ی rollout.
- */
-export function isAllowedUserId(rawList: unknown, userId: unknown): boolean {
-  const id = String(userId ?? '').trim();
-  if (!id) return false;
-  return String(rawList ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .includes(id);
-}
-
 export interface ChatEligibilityInputs {
   /** `window.location.host` on the client, or the forwarded host on the server. */
   host: string | undefined | null;
   /** GrowthBook `theme-config` partner key — non-empty on every white-label site. */
   partnerKey: string | undefined | null;
-  /**
-   * Owner 2026-07-29: «برای رول‌اوت مینیمم اولیه … فقط برای گروهی که لاگین هستند».
-   * Logged-in only is also what makes the spend bounded and the funnel joinable.
-   */
-  isLogin: boolean;
-  /** The auth store starts `pending: true`; showing chat before it resolves would leak to guests. */
-  isAuthPending: boolean;
   /**
    * `publicRuntimeConfig.CHAT_MVP_ENABLED` **and** the GrowthBook rollout flag,
    * composed by `useChatGate`. Deliberately NOT a `NEXT_PUBLIC_*` value read from
@@ -102,12 +62,14 @@ export interface ChatEligibilityInputs {
   isProduction?: boolean;
 }
 
-export type ChatIneligibleReason =
-  | 'feature_off'
-  | 'host_not_allowed'
-  | 'partner_site'
-  | 'auth_pending'
-  | 'not_logged_in';
+/**
+ * No login rule, on purpose (owner 2026-09-27). The 2026-07-29 "logged-in only"
+ * rule made 253 of the 258 people who clicked the homepage invite in 30 days land
+ * on a login wall (ghane ops-log 2026-09-27). khesht answers anonymous turns fully
+ * — rate-limited, budget-capped, nothing archived — so the wall protected nothing
+ * that the server does not already protect.
+ */
+export type ChatIneligibleReason = 'feature_off' | 'host_not_allowed' | 'partner_site';
 
 /**
  * Returns null when chat may be shown, or the **first** failing gate. The reason
@@ -118,8 +80,6 @@ export function chatIneligibleReason(input: ChatEligibilityInputs): ChatIneligib
   if (!input.featureEnabled) return 'feature_off';
   if (!isChatAllowedHost(input.host, input.isProduction)) return 'host_not_allowed';
   if (String(input.partnerKey ?? '').trim()) return 'partner_site';
-  if (input.isAuthPending) return 'auth_pending';
-  if (!input.isLogin) return 'not_logged_in';
   return null;
 }
 

@@ -1,4 +1,4 @@
-import { chatIneligibleReason, chatRouteAllowed , isAllowedUserId } from './chatEligibility';
+import { chatIneligibleReason, chatRouteAllowed } from './chatEligibility';
 
 /**
  * These lock in the fix for a trap that would have shipped the feature
@@ -23,68 +23,31 @@ describe('DR-11 — کلیدِ رول‌اوت باید runtime باشد نه bu
   });
 });
 
-describe('DR-11 — preview فقط درصدِ رول‌اوت را دور می‌زند، نه گاردهای ایمنی', () => {
-  // ترکیبی که useChatGate می‌سازد: featureEnabled = master && (rollout || preview)
-  const gate = (o: { master: boolean; rollout: boolean; preview: boolean; host?: string; isLogin?: boolean }) =>
+describe('دو سطح — صفحه همیشه، دعوت فقط با کلیدِ خودش (owner 2026-09-27)', () => {
+  // ترکیبی که useChatGate می‌سازد: featureEnabled = master && (surface === 'page' || inviteFlag)
+  const gate = (o: { master: boolean; page: boolean; inviteFlag: boolean; host?: string; partnerKey?: string }) =>
     chatIneligibleReason({
       host: o.host ?? 'paziresh24.com',
-      partnerKey: '',
-      isLogin: o.isLogin ?? true,
-      isAuthPending: false,
-      featureEnabled: o.master && (o.rollout || o.preview),
+      partnerKey: o.partnerKey ?? '',
+      featureEnabled: o.master && (o.page || o.inviteFlag),
       isProduction: true,
     });
 
-  it('با preview، حتی وقتی رول‌اوت صفر است، owner می‌تواند ببیند', () => {
-    expect(gate({ master: true, rollout: false, preview: true })).toBeNull();
+  it('صفحهٔ /yara بدونِ کلیدِ دعوت باز است', () => {
+    expect(gate({ master: true, page: true, inviteFlag: false })).toBeNull();
   });
 
-  it('preview گاردِ هاست را دور نمی‌زند — روی سایتِ دانشگاه هیچ‌وقت باز نمی‌شود', () => {
-    expect(gate({ master: true, rollout: true, preview: true, host: 'nobat.tums.ac.ir' })).toBe('host_not_allowed');
+  it('دعوت بدونِ کلیدِ خودش نمایش داده نمی‌شود', () => {
+    expect(gate({ master: true, page: false, inviteFlag: false })).toBe('feature_off');
+    expect(gate({ master: true, page: false, inviteFlag: true })).toBeNull();
   });
 
-  it('preview گاردِ لاگین را دور نمی‌زند (کنترلِ هزینه)', () => {
-    expect(gate({ master: true, rollout: true, preview: true, isLogin: false })).toBe('not_logged_in');
+  it('هیچ‌کدام روی سایتِ دانشگاه یا پارتنر باز نمی‌شوند', () => {
+    expect(gate({ master: true, page: true, inviteFlag: true, host: 'nobat.tums.ac.ir' })).toBe('host_not_allowed');
+    expect(gate({ master: true, page: true, inviteFlag: true, partnerKey: 'tums' })).toBe('partner_site');
   });
 
-  it('کلیدِ masterِ خاموش بر همه‌چیز مقدم است — حتی preview', () => {
-    expect(gate({ master: false, rollout: true, preview: true })).toBe('feature_off');
-  });
-
-  it('رول‌اوتِ خاموش + بدونِ preview ⇒ چیزی نمایش داده نمی‌شود', () => {
-    expect(gate({ master: true, rollout: false, preview: false })).toBe('feature_off');
-  });
-});
-
-describe('DR-11 §۱۳.۷ — bypassِ dev-onlyِ لاگین ساختاراً در production بی‌اثر است', () => {
-  const { devFakeLogin } = require('./chatEligibility');
-
-  it('فقط در development و فقط با env صریح روشن می‌شود', () => {
-    expect(devFakeLogin({ CHAT_MVP_DEV_FAKE_LOGIN: 'true' }, 'development')).toBe(true);
-  });
-
-  it('در production/test حتی با env روشن، خاموش است', () => {
-    expect(devFakeLogin({ CHAT_MVP_DEV_FAKE_LOGIN: 'true' }, 'production')).toBe(false);
-    expect(devFakeLogin({ CHAT_MVP_DEV_FAKE_LOGIN: 'true' }, 'test')).toBe(false);
-    expect(devFakeLogin({ CHAT_MVP_DEV_FAKE_LOGIN: 'true' }, undefined)).toBe(false);
-  });
-
-  it('بدونِ env، حتی در development خاموش است', () => {
-    expect(devFakeLogin({}, 'development')).toBe(false);
-  });
-});
-
-describe('allow-listِ حساب — جایگزینِ chatPreview برای آدمِ نام‌برده', () => {
-  it('فقط idِ دقیق را می‌پذیرد، و فهرستِ خالی هیچ‌کس را باز نمی‌کند', () => {
-    expect(isAllowedUserId('5050715', '5050715')).toBe(true);
-    expect(isAllowedUserId('111, 5050715 ,222', '5050715')).toBe(true);
-    expect(isAllowedUserId('5050715', '505071')).toBe(false);
-    expect(isAllowedUserId('5050715', '50507150')).toBe(false);
-    // fail-closed: نبودِ فهرست یا نبودِ کاربر ⇒ هیچ‌کس. یک allow-listِ خالی که
-    // همه را راه بدهد، بدترین حالتِ ممکنِ یک گیتِ rollout است.
-    expect(isAllowedUserId('', '5050715')).toBe(false);
-    expect(isAllowedUserId(undefined, '5050715')).toBe(false);
-    expect(isAllowedUserId('5050715', undefined)).toBe(false);
-    expect(isAllowedUserId('5050715', '')).toBe(false);
+  it('کلیدِ masterِ خاموش بر همه‌چیز مقدم است', () => {
+    expect(gate({ master: false, page: true, inviteFlag: true })).toBe('feature_off');
   });
 });

@@ -3,8 +3,6 @@ import { chatIneligibleReason, isChatAllowedHost, looksConversational } from './
 const eligible = {
   host: 'paziresh24.com',
   partnerKey: '',
-  isLogin: true,
-  isAuthPending: false,
   featureEnabled: true,
   isProduction: true,
 };
@@ -52,14 +50,9 @@ describe('DR-11 — گیتِ دانشگاه‌ها (خواسته‌ی صریحِ
   });
 });
 
-describe('DR-11 — رول‌اوتِ اولیه فقط برای کاربرانِ لاگین', () => {
-  it('مهمان چت نمی‌بیند', () => {
-    expect(chatIneligibleReason({ ...eligible, isLogin: false })).toBe('not_logged_in');
-  });
-
-  it('تا وقتی وضعیتِ auth pending است چیزی نشان داده نمی‌شود (نشتی به مهمان)', () => {
-    // store با pending:true شروع می‌شود؛ اگر این گیت نبود، یک لحظه به همه نشان داده می‌شد.
-    expect(chatIneligibleReason({ ...eligible, isAuthPending: true, isLogin: false })).toBe('auth_pending');
+describe('بدونِ دیوارِ ورود (owner 2026-09-27)', () => {
+  it('مهمان هم مجاز است — لاگین دیگر گیت نیست', () => {
+    expect(chatIneligibleReason({ ...eligible })).toBeNull();
   });
 
   it('kill-switch مقدم بر همه‌چیز است', () => {
@@ -109,8 +102,6 @@ describe('دو سطحِ رضایت — پیشنهاد در برابرِ درِ �
   const base = {
     host: 'www.paziresh24.com',
     partnerKey: '',
-    isLogin: true,
-    isAuthPending: false,
     isProduction: true,
   };
 
@@ -125,6 +116,5 @@ describe('دو سطحِ رضایت — پیشنهاد در برابرِ درِ �
     // این‌ها برای هر دو سطح یکسان‌اند — درِ مستقیم دکمه‌ی دورزدنشان نیست.
     expect(chatIneligibleReason({ ...base, featureEnabled: true, host: 'nobat.tums.ac.ir' })).toBe('host_not_allowed');
     expect(chatIneligibleReason({ ...base, featureEnabled: true, partnerKey: 'tums' })).toBe('partner_site');
-    expect(chatIneligibleReason({ ...base, featureEnabled: true, isLogin: false })).toBe('not_logged_in');
   });
 });

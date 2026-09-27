@@ -91,7 +91,6 @@ import {
   stripTranscriptArtifacts,
   welcomeSubtitle,
   WELCOME_TITLE,
-  STARTER_CHIPS,
   YARA_ENTRY_POINT,
   fallbackSearchUrl,
   readSuggestions,
@@ -172,6 +171,49 @@ const AssistantRow = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/** Long enough to read the one-line answer, short enough to feel like a response to the question. */
+export const PROVIDER_REDIRECT_DELAY_MS = 1200;
+
+const REDIRECTS_KEY = 'yara_provider_redirects';
+/** Session-scoped so it survives the round trip to the profile and back. */
+function redirectedProviders(): Set<string> {
+  try {
+    return new Set(JSON.parse(window.sessionStorage.getItem(REDIRECTS_KEY) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function rememberProviderRedirect(key: string): void {
+  try {
+    const all = redirectedProviders();
+    all.add(key);
+    window.sessionStorage.setItem(REDIRECTS_KEY, JSON.stringify(Array.from(all).slice(-50)));
+  } catch {
+    /* blocked storage: worst case one extra redirect */
+  }
+}
+
+/** Where a visit to /yara came from — a closed list, never the raw query string. */
+const ENTRY_SOURCES = new Set(['symptom_search']);
+
+/** A search query is a sentence, not an essay; anything longer is not from our own offer. */
+const MAX_OPENER_CHARS = 300;
+
+/**
+ * Only a same-site path is ever followed. `provider.url` comes from our own search
+ * document, but a redirect is the one place where trusting it blindly would turn a
+ * data bug into sending a patient off-site.
+ */
+export function internalPath(raw: unknown): string | null {
+  const url = String(raw ?? '').trim();
+  if (!url) return null;
+  const m = /^https?:\/\/(www\.)?paziresh24\.com(\/.*)$/i.exec(url);
+  const path = m ? m[2] : url;
+  // A backslash path (`/\evil.com`) resolves to another origin in browsers, like `//evil.com`.
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
+  return path;
+}
+
 const CHIP_CLASS =
   'h-[2.125rem] rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 text-xs text-[#344054] transition-colors hover:border-primary hover:text-primary';
 
@@ -230,6 +272,15 @@ export const YaraChat = () => {
   const [pendingCancel, setPendingCancel] = useState<BookingSummary | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [needsLogin, setNeedsLogin] = useState(false);
+  // The pending doctor-page redirect; cleared if the patient moves on first.
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    },
+    []
+  );
   const bookingsRef = useRef<BookingSummary[]>([]);
 
   const terminalId = useMemo(() => String(getCookie('terminal_id') ?? ''), []);
@@ -239,6 +290,9 @@ export const YaraChat = () => {
    * تا یارا بدونِ پرسشِ بدیهی («کدام شهر؟») همان شهرِ کاربر را بگردد.
    */
   const userFirstName = useUserInfoStore(state => state.info?.name);
+  // A guest has no archive (khesht stores nothing for anonymous turns), so the
+  // «گفت‌وگوهای من» rail would only ever say "empty" — it is not shown.
+  const isLogin = useUserInfoStore(state => Boolean(state.isLogin));
   const city = useMemo(() => {
     try {
       const parsed = JSON.parse(String(getCookie('new-city') ?? '')) as { en_slug?: string };
@@ -272,13 +326,19 @@ export const YaraChat = () => {
    */
   const runClientAction = useCallback(
     async (action: NonNullable<TurnResponse['client_action']>) => {
+      // A guest has no bookings to read: without this, the empty 401 result would
+      // tell them «نوبتِ فعالی پیدا نکردم», which is false.
+      if (!isLogin) {
+        setNeedsLogin(true);
+        return;
+      }
       const rows = await loadBookings();
       const plan = planClientAction(action, rows);
       if (plan.kind === 'refuse') return;
       setShowBookings(true);
       if (plan.kind === 'confirm_cancel') setPendingCancel(plan.booking);
     },
-    [loadBookings]
+    [loadBookings, isLogin]
   );
 
   /**
@@ -383,8 +443,29 @@ export const YaraChat = () => {
         duration_ms: Date.now() - startedAt,
       });
       if (res.client_action) void runClientAction(res.client_action);
+      // A named doctor goes straight to that doctor's own page, which has the
+      // booking button this card lacks (owner 2026-09-27: 25 of 87 September
+      // conversations dead-ended on this card). The thread survives via the
+      // session snapshot, so «back» returns here.
+      // Once per doctor per conversation: a follow-up about the same doctor after
+      // «back» must be answered here, not bounce the patient off again. A short
+      // pause so the answer is on screen before the page changes.
+      const providerPath = internalPath(res.provider?.url);
+      const redirectKey = `${res.conversation_id}|${providerPath}`;
+      if (providerPath && !redirectedProviders().has(redirectKey)) {
+        rememberProviderRedirect(redirectKey);
+        sendYaraEvent('provider_redirect', { conversation_id: res.conversation_id, turn_index: res.turn_index });
+        if (redirectTimer.current) clearTimeout(redirectTimer.current);
+        const forConversation = res.conversation_id;
+        redirectTimer.current = setTimeout(() => {
+          redirectTimer.current = null;
+          // The patient may have started a new conversation meanwhile.
+          if (conversationId.current !== forConversation) return;
+          void router.push(providerPath);
+        }, PROVIDER_REDIRECT_DELAY_MS);
+      }
     },
-    [terminalId, city, runClientAction]
+    [terminalId, city, runClientAction, router]
   );
 
   /** The one way a turn starts — chips, suggestions and the composer all go here. */
@@ -416,6 +497,9 @@ export const YaraChat = () => {
 
   /** «گفت‌وگوی جدید» — a clean thread, without reloading the page. */
   const newChat = useCallback(() => {
+    if (redirectTimer.current) clearTimeout(redirectTimer.current);
+    redirectTimer.current = null;
+    setNeedsLogin(false);
     conversationId.current = '';
     setTurns([]);
     setShowBookings(false);
@@ -475,8 +559,23 @@ export const YaraChat = () => {
    * patient explicitly started a new conversation.
    */
   useEffect(() => {
-    if (restored.current) return;
+    if (restored.current || !router.isReady) return;
     restored.current = true;
+    /**
+     * Arriving from the offer under a symptom search (owner 2026-09-27): the
+     * patient already wrote their complaint once, so it is sent as their first
+     * message instead of asking them to type it again. The query string is
+     * replaced away so a refresh or «back» does not send it a second time.
+     */
+    const opener = String(router.query.q ?? '').trim().slice(0, MAX_OPENER_CHARS);
+    if (opener) {
+      clearSnapshot();
+      const from = String(router.query.from ?? '');
+      sendYaraEvent('entry', { from: ENTRY_SOURCES.has(from) ? from : 'other' });
+      void router.replace({ pathname: '/yara' }, undefined, { shallow: true });
+      send(opener);
+      return;
+    }
     const urlId = String(router.query.c ?? '');
     const snapshot = readSnapshot();
     if (snapshotMatches(snapshot, urlId) && snapshot) {
@@ -506,7 +605,7 @@ export const YaraChat = () => {
       return;
     }
     if (urlId) void openConversation(urlId);
-  }, [router.query.c, openConversation, loadBookings]);
+  }, [router.isReady, router.query.c, router.query.q, openConversation, loadBookings, send]);
 
   // One tick per second while waiting — enough for `busyLabel` to advance, and
   // it stops the moment the answer lands.
@@ -575,14 +674,14 @@ export const YaraChat = () => {
         ارتفاعِ ظرف بلندتر کند — همان‌طور که با زیادشدنِ گفت‌وگوها اتفاق افتاد.
       */}
       <div
-        className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[18rem_1fr]"
+        className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] ${isLogin ? 'lg:grid-cols-[18rem_1fr]' : ''}`}
         style={{ height: shellHeight }}
       >
-        <div className="hidden min-h-0 lg:block">{rail}</div>
+        {isLogin && <div className="hidden min-h-0 lg:block">{rail}</div>}
 
         {/* Below `lg` the same rail slides over the thread — one component, two
             placements, so history can never drift between them. */}
-        {showRail && (
+        {showRail && isLogin && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <div
               role="presentation"
@@ -599,7 +698,8 @@ export const YaraChat = () => {
               {/* Below `lg` the rail is an overlay, so it needs a way in. It is a
                   quiet pill inside the thread rather than a second header bar —
                   the site header above already owns that row. */}
-              <button
+              {isLogin && (
+                <button
                 type="button"
                 data-testid="yara-rail-toggle"
                 className="self-start rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 py-1.5 text-xs text-[#475467] lg:hidden"
@@ -607,6 +707,7 @@ export const YaraChat = () => {
               >
                 گفت‌وگوهای من
               </button>
+              )}
               {/* The welcome is static content, not a turn: a greeting must never
                   cost a round-trip, and it must be on screen before anything can
                   fail. */}
@@ -618,13 +719,6 @@ export const YaraChat = () => {
                   <div className="flex items-center gap-2 rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 py-1.5 text-[0.6875rem] text-[#475467]">
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">{BETA_BADGE}</span>
                     {BETA_NOTICE}
-                  </div>
-                  <div className="mt-2 flex flex-wrap justify-center gap-2">
-                    {STARTER_CHIPS.map(chip => (
-                      <button key={chip} type="button" className={CHIP_CLASS} onClick={() => send(chip)}>
-                        {chip}
-                      </button>
-                    ))}
                   </div>
                 </div>
               )}
@@ -871,6 +965,16 @@ export const YaraChat = () => {
                   onConfirm={confirmCancel}
                   onDismiss={() => setPendingCancel(null)}
                 />
+              )}
+
+              {needsLogin && (
+                <p data-testid="yara-login-notice" className="rounded-2xl border border-solid border-[#e6e8ec] bg-white px-4 py-3 text-sm leading-7">
+                  برای دیدن یا لغوِ نوبت‌هایتان{' '}
+                  <a href={`/login?redirect_url=${encodeURIComponent('/yara')}`} className="font-bold text-primary underline">
+                    وارد حساب‌تان شوید
+                  </a>
+                  .
+                </p>
               )}
 
               {notice && (
