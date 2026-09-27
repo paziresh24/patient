@@ -13,6 +13,9 @@ const root = path.join(__dirname, '..');
 const imageSource = fs.readFileSync(path.join(root, 'src/common/utils/appSplashImage.ts'), 'utf8');
 const image = imageSource.match(/'(data:image\/png;base64,[^']+)'/)?.[1];
 if (!image) throw new Error('APP_SPLASH_IMAGE not found in appSplashImage.ts');
+const splashSource = fs.readFileSync(path.join(root, 'src/common/utils/appSplash.ts'), 'utf8');
+const alignJs = splashSource.match(/APP_SPLASH_ALIGN_JS =\s*"([^"]+)"/)?.[1];
+if (!alignJs) throw new Error('APP_SPLASH_ALIGN_JS not found in appSplash.ts');
 
 // Must match APP_LAUNCH_REFERRER_KEY in src/common/utils/appLaunchShell.ts.
 const REFERRER_KEY = 'p24-app-launch-referrer';
@@ -29,7 +32,7 @@ const html = `<!DOCTYPE html>
 </head>
 <body>
 <div id="s"><img src="${image}" alt="" width="300" height="300"></div>
-<script>try{sessionStorage.setItem('${REFERRER_KEY}',JSON.stringify({r:document.referrer,t:Date.now()}))}catch(e){}location.replace(location.href)</script>
+<script>try{var i=document.querySelector('#s img');${alignJs}}catch(e){}try{sessionStorage.setItem('${REFERRER_KEY}',JSON.stringify({r:document.referrer,t:Date.now()}))}catch(e){}location.replace(location.href)</script>
 </body>
 </html>
 `;

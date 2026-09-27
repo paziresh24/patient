@@ -27,7 +27,17 @@ export const APP_SPLASH_STYLE = {
   transition: 'opacity .2s ease-out',
 } as const;
 
+/**
+ * The native splash is centred on the whole screen (the activity is edge-to-edge), but the page
+ * viewport starts below the status bar, so a viewport-centred logo sat ~9dp lower and jumped at
+ * the hand-off. Shift it by the difference; screen.availTop is the status bar height in CSS px.
+ * `i` is the splash <img>. Also used verbatim by scripts/gen-app-launch-shell.js.
+ */
+export const APP_SPLASH_ALIGN_JS =
+  "var d=screen.height/2-(screen.availTop||0)-innerHeight/2;if(d&&Math.abs(d)<60)i.style.transform='translateY('+d+'px)';";
+
 export const APP_SPLASH_INLINE_SCRIPT = `(function(){
+try{var i=document.querySelector('#${APP_SPLASH_ID} img');${APP_SPLASH_ALIGN_JS}}catch(e){}
 window.__hideAppSplash=function(){var e=document.getElementById('${APP_SPLASH_ID}');if(!e)return;
 window.__hideAppSplash=function(){};e.style.opacity='0';setTimeout(function(){e.remove()},250)};
 setTimeout(window.__hideAppSplash,${MAX_VISIBLE_MS});})();`;
