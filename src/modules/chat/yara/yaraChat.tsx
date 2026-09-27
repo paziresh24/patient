@@ -187,7 +187,7 @@ function rememberProviderRedirect(key: string): void {
   try {
     const all = redirectedProviders();
     all.add(key);
-    window.sessionStorage.setItem(REDIRECTS_KEY, JSON.stringify([...all].slice(-50)));
+    window.sessionStorage.setItem(REDIRECTS_KEY, JSON.stringify(Array.from(all).slice(-50)));
   } catch {
     /* blocked storage: worst case one extra redirect */
   }
