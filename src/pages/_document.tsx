@@ -2,7 +2,9 @@ import { DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT, DOCTOR_HOME_INLINE_REDIRECT_SCRI
 import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush';
 import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
 import {
+  APP_SPLASH_ALIGN_JS,
   APP_SPLASH_ID,
+  APP_SPLASH_IMG_STYLE,
   APP_SPLASH_INLINE_SCRIPT,
   APP_SPLASH_STYLE,
   shouldRenderAppSplash,
@@ -24,6 +26,7 @@ const CustomDocument: NextComponentType = (props: any) => {
       <Head>
         {/* First in <head>: restores the TWA referrer before anything reads it (appLaunchShell.ts). */}
         {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_LAUNCH_REFERRER_INLINE_SCRIPT }} />}
+        {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_ALIGN_JS }} />}
         {/*
           Clarity is loaded late by GTM (~1s after hydration), so `window.clarity?.(...)` calls made
           on mount (factor_v2_open, upgrade, …) were silently dropped on hard loads. This is Clarity's
@@ -126,7 +129,7 @@ const CustomDocument: NextComponentType = (props: any) => {
           <>
             <div id={APP_SPLASH_ID} style={APP_SPLASH_STYLE}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={APP_SPLASH_IMAGE} alt="" width={300} height={300} />
+              <img src={APP_SPLASH_IMAGE} alt="" width={300} height={300} style={APP_SPLASH_IMG_STYLE} />
             </div>
             <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_INLINE_SCRIPT }} />
           </>

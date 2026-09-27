@@ -28,11 +28,12 @@ const html = `<!DOCTYPE html>
 <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0">
 <meta name="robots" content="noindex">
 <title>پذیرش۲۴</title>
-<style>html,body{margin:0;background:#fff}#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff}</style>
+<script>${alignJs}</script>
+<style>html,body{margin:0;background:#fff}#s img{transform:translateY(var(--app-splash-dy,0px))}#s{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff}</style>
 </head>
 <body>
 <div id="s"><img src="${image}" alt="" width="300" height="300"></div>
-<script>try{var i=document.querySelector('#s img');${alignJs}}catch(e){}try{sessionStorage.setItem('${REFERRER_KEY}',JSON.stringify({r:document.referrer,t:Date.now()}))}catch(e){}location.replace(location.href)</script>
+<script>try{sessionStorage.setItem('${REFERRER_KEY}',JSON.stringify({r:document.referrer,t:Date.now()}))}catch(e){}location.replace(location.href)</script>
 </body>
 </html>
 `;
