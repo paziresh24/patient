@@ -1,3 +1,4 @@
+import { unregisterAppLaunchShell } from './appLaunchShell';
 import { isDoctorHomeRedirectPath } from './doctorHomePaths';
 import { clearDoctorShellCache, ensureDoctorShellCache, prefetchDoctorShellDocuments } from './doctorShellCache';
 import { isCentersUserNotFound } from '@/common/apis/services/doctor/centersByUserId';
@@ -27,6 +28,7 @@ export const setDoctorDeviceCache = () => {
   localStorage.setItem(DOCTOR_DEVICE_CACHE_KEY, '1');
   syncDoctorDeviceDomAttr(true);
   ensureDoctorShellCache();
+  void unregisterAppLaunchShell().catch(() => undefined);
   prefetchDoctorShellDocuments();
   notifyDoctorDeviceCache();
 };

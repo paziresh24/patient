@@ -1,5 +1,6 @@
 import { DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT, DOCTOR_HOME_INLINE_REDIRECT_SCRIPT } from '@/common/utils/doctorDeviceCache';
 import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush';
+import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
 import {
   APP_SPLASH_ID,
   APP_SPLASH_INLINE_SCRIPT,
@@ -21,6 +22,8 @@ const CustomDocument: NextComponentType = (props: any) => {
   return (
     <Html lang="fa-IR" dir={dir} className="scroll-smooth">
       <Head>
+        {/* First in <head>: restores the TWA referrer before anything reads it (appLaunchShell.ts). */}
+        {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_LAUNCH_REFERRER_INLINE_SCRIPT }} />}
         {/*
           Clarity is loaded late by GTM (~1s after hydration), so `window.clarity?.(...)` calls made
           on mount (factor_v2_open, upgrade, …) were silently dropped on hard loads. This is Clarity's
