@@ -2,12 +2,11 @@
  * The gate in front of «یارا» — everything that decides *whether* the page runs,
  * so `yaraChat.tsx` can be nothing but the conversation itself.
  *
- * ### Four states, none of them a 404 and none of them a spinner that never ends
+ * ### Three states, none of them a 404 and none of them a spinner that never ends
  *
  * | gate reason            | what the patient sees                      |
  * |------------------------|---------------------------------------------|
- * | not mounted / pending  | neutral loading — never a flash of either    |
- * | `not_logged_in`        | why, plus a login button that comes back here|
+ * | not mounted            | neutral loading — never a flash of either    |
  * | anything else          | a polite «هنوز فعال نشده» page with a way out|
  * | `null` (allowed)       | the assistant                                |
  *
@@ -29,7 +28,6 @@
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/router';
 import { useChatGate } from '../useChatGate';
 import YaraChat from './yaraChat';
 
@@ -40,44 +38,18 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const YaraPage = () => {
-  const router = useRouter();
-  // 'page' = درِ مستقیم: درصدِ rollout اعمال نمی‌شود (بالای useChatGate را ببین).
   const gate = useChatGate('page');
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  if (!mounted || gate.reason === 'auth_pending') {
+  // No login wall (owner 2026-09-27): khesht answers anonymous turns and simply
+  // archives nothing. The wall turned away 253 of 258 invite clicks in 30 days.
+  if (!mounted) {
     return (
       <Shell>
-        {/* data-reason: تشخیصِ یک‌نگاهی اینکه کدام گیت نگه داشته (debuggability). */}
-        <p data-testid="yara-loading" data-reason={gate.reason ?? 'not_mounted'} className="text-sm text-slate-400">
+        <p data-testid="yara-loading" data-reason="not_mounted" className="text-sm text-slate-400">
           در حال آماده‌سازی…
         </p>
-      </Shell>
-    );
-  }
-
-  if (gate.reason === 'not_logged_in') {
-    // The repo's standard pattern (dashboard sidebar, receipt page): a plain
-    // `redirect_url` back to where the user was, so login returns them here.
-    const back = router.asPath && router.asPath !== '/' ? router.asPath : '/yara';
-    return (
-      <Shell>
-        <h1 className="text-base font-bold text-slate-800">برای گفتگو با یارا وارد حساب‌تان شوید</h1>
-        <p className="max-w-sm text-sm leading-7 text-slate-600">
-          یارا به نوبت‌ها و اطلاعات حساب شما نیاز دارد تا بتواند کمک‌تان کند؛ به همین دلیل فقط برای کاربران واردشده در
-          دسترس است.
-        </p>
-        <a
-          data-testid="yara-login-cta"
-          href={`/login?redirect_url=${encodeURIComponent(back)}`}
-          className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white"
-        >
-          ورود به حساب کاربری
-        </a>
-        <Link href="/" prefetch={false} className="text-xs text-slate-500 underline">
-          بازگشت به صفحه‌ی اصلی
-        </Link>
       </Shell>
     );
   }

@@ -57,6 +57,9 @@ const ConsultBanner = dynamic(() => import('@/modules/search/components/consultB
 });
 const { publicRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
+import { markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
+// Yara is offered only under symptom searches (owner 2026-09-27); client-only.
+const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
@@ -78,6 +81,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     asPath,
     query: { params, lat, lon, ...queries },
   } = useRouter();
+  const yaraSearchText = typeof queries.text === 'string' ? queries.text.trim() : '';
 
   const { handleChange, filters } = useFilterChange();
   const { isLanding, isLoading, total, seoInfo, selectedFilters, result, search, orderItems, selectedCategory, isConsult, responseData } =
@@ -302,6 +306,15 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
         <div className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}>
           {!isLanding && <Filter isLoading={isLoading} />}
+          {/* Any click on a card, button or link in the results — either renderer —
+              means the patient is acting on plain search; the Yara offer must not
+              appear. `contents` keeps this wrapper out of the flex layout. */}
+          <div
+            className="contents"
+            onClickCapture={e => {
+              if ((e.target as HTMLElement)?.closest?.('a,button,[role="button"]')) markSearchResultClick(yaraSearchText);
+            }}
+          >
           {fragmentComponents?.showPlasmicResult || showPlasmicResult ? (
             <SearchGlobalContextsProvider>
               <Fragment
@@ -396,12 +409,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
               <Result />
             </div>
           )}
+          </div>
         </div>
         <div>
           <SearchSeoBox />
         </div>
       </div>
       <UnknownCity />
+      {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
       {isPageLoading && (
         <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
           <Loading width={50} />

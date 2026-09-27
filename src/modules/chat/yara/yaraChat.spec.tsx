@@ -12,8 +12,9 @@ jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeCo
 // `useRouter` is the page's history channel now (`?c=<id>` per conversation);
 // outside Next there is no router to mount, so the spec supplies a minimal one.
 const push = jest.fn();
+const replace = jest.fn();
 const routerQuery: Record<string, string> = {};
-jest.mock('next/router', () => ({ useRouter: () => ({ query: routerQuery, push, pathname: '/yara' }) }));
+jest.mock('next/router', () => ({ useRouter: () => ({ query: routerQuery, push, replace, pathname: '/yara', isReady: true }) }));
 jest.mock('cookies-next', () => ({ getCookie: jest.fn().mockReturnValue('terminal-1') }));
 // storeِ واقعی زنجیره‌اش به getConfig می‌رسد؛ mockِ selector-خور (zustand-style).
 jest.mock('@/modules/login/store/userInfo', () => ({
@@ -37,10 +38,18 @@ jest.mock('../chatApi', () => ({
 
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { postTurn, sendChatClick, sendChatView, type ChatCard, type TurnResponse } from '../chatApi';
+import { postTurn, sendChatClick, sendChatView, sendYaraEvent, type ChatCard, type TurnResponse } from '../chatApi';
 import { fetchMyBookings } from '../userDataBridge';
 import YaraChat from './yaraChat';
-import { FAILURE_CTA, STARTER_CHIPS, YARA_ENTRY_POINT } from './yaraTurn';
+import { FAILURE_CTA, WELCOME_TITLE, YARA_ENTRY_POINT } from './yaraTurn';
+
+/** A symptom sentence — the only kind of opener Yara is offered for now. */
+const OPENER = 'چند روز است سرم درد می‌کند';
+/** Types a sentence into the composer and sends it, the way a patient does. */
+const say = async (text: string) => {
+  await userEvent.type(screen.getByLabelText('پیام شما به یارا'), text);
+  await userEvent.click(screen.getByRole('button', { name: 'ارسال' }));
+};
 
 const mockPostTurn = postTurn as jest.MockedFunction<typeof postTurn>;
 
@@ -139,25 +148,87 @@ describe('مسیرِ شکست — هیچ‌وقت بن‌بست، هیچ‌وق�
     render(<YaraChat />);
     expect(screen.getByTestId('yara-status-dot')).toHaveAttribute('data-status', 'idle');
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
 
     await waitFor(() => expect(screen.getByTestId('yara-status-dot')).toHaveAttribute('data-status', 'failed'));
   });
 });
 
-describe('چیپ‌های شروع', () => {
-  it('لمسِ چیپ همان متن را به‌عنوان یک turnِ صریح می‌فرستد', async () => {
-    mockPostTurn.mockResolvedValue(answer());
+describe('شروع — بدونِ چیپِ آماده، و با متنی که بیمار در جستجو نوشته بود', () => {
+  /**
+   * owner 2026-09-27. «از پزشک مشخصی نوبت می‌خواهم» 55 of 87 September
+   * conversations; 17 ended right there and the rest mostly dead-ended on a
+   * named doctor. The three chips go; the page opens on the patient's own words.
+   */
+  it('هیچ چیپِ آماده‌ای در صفحهٔ خالی نیست', () => {
     render(<YaraChat />);
+    expect(screen.queryByRole('button', { name: 'از پزشک مشخصی نوبت می‌خواهم' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'پیگیری نوبت‌هایم' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'حالم خوب نیست، کمکم کنید' })).not.toBeInTheDocument();
+  });
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+  it('?q= همان متن را یک‌بار به‌عنوان turnِ صریح می‌فرستد و q را از آدرس برمی‌دارد', async () => {
+    mockPostTurn.mockResolvedValue(answer());
+    routerQuery.q = 'معده درد';
+    routerQuery.from = 'symptom_search';
+    try {
+      render(<YaraChat />);
+      expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
+      expect(mockPostTurn).toHaveBeenCalledTimes(1);
+      expect(mockPostTurn).toHaveBeenCalledWith(expect.objectContaining({ text: 'معده درد', explicit: true }));
+      expect(screen.getByText('معده درد')).toBeInTheDocument();
+      // refresh/back must not send it again: the query string is replaced away
+      expect(replace).toHaveBeenCalledWith({ pathname: '/yara' }, undefined, { shallow: true });
+      expect(sendYaraEvent).toHaveBeenCalledWith('entry', expect.objectContaining({ from: 'symptom_search' }));
+    } finally {
+      delete routerQuery.q;
+      delete routerQuery.from;
+    }
+  });
+});
 
-    // انتظار تا پاسخ نشسته باشد — هم assertion را قطعی می‌کند هم warningِ act را حذف
-    expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
-    expect(mockPostTurn).toHaveBeenCalledTimes(1);
-    expect(mockPostTurn).toHaveBeenCalledWith(expect.objectContaining({ text: STARTER_CHIPS[0], explicit: true }));
-    // متنِ چیپ به‌عنوان حبابِ کاربر در thread می‌ماند
-    expect(screen.getByText(STARTER_CHIPS[0])).toBeInTheDocument();
+describe('پزشکِ نام‌برده ⇒ مستقیم صفحهٔ همان پزشک', () => {
+  /**
+   * September: 25 conversations named a doctor, got an info card with no booking
+   * button, and 14 of them heard the same answer again on «نزدیک‌ترین نوبت».
+   * The doctor's own page has the booking button — go there.
+   */
+  it('پاسخِ provider ⇒ ناوبری به url پزشک', async () => {
+    mockPostTurn.mockResolvedValue(
+      answer({
+        message: '',
+        provider: {
+          matched: true,
+          name: 'دکتر سینا رحمانی',
+          expertise: 'جراحی مغز و اعصاب',
+          url: '/dr/دکتر-سینا-رحمانی/',
+          image: '',
+          satisfaction: null,
+          rates_count: null,
+          waiting_time: '',
+          insurances: [],
+          online_visit: true,
+          in_person_booking: true,
+          centers: [],
+          actions: [],
+        } as unknown as TurnResponse['provider'],
+      })
+    );
+    render(<YaraChat />);
+    await say('دکتر سینا رحمانی');
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dr/دکتر-سینا-رحمانی/'));
+    expect(sendYaraEvent).toHaveBeenCalledWith('provider_redirect', expect.anything());
+  });
+
+  it('url بیرونی هرگز دنبال نمی‌شود', async () => {
+    mockPostTurn.mockResolvedValue(
+      answer({ provider: { name: 'x', url: 'https://evil.example/dr/x', centers: [], actions: [], insurances: [] } as unknown as TurnResponse['provider'] })
+    );
+    render(<YaraChat />);
+    await say('دکتر ایکس');
+    await screen.findByTestId('yara-status-dot');
+    await waitFor(() => expect(mockPostTurn).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalledWith('https://evil.example/dr/x');
   });
 });
 
@@ -166,7 +237,7 @@ describe('کارت‌های نتیجه', () => {
     mockPostTurn.mockResolvedValue(answer({ results: cards(10), result_count: 10, search_query: 'قلب' }));
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[1] }));
+    await say('دکتر قلب می‌خواهم');
 
     await waitFor(() => expect(screen.getAllByTestId('yara-result-card')).toHaveLength(3));
   });
@@ -175,7 +246,7 @@ describe('کارت‌های نتیجه', () => {
     mockPostTurn.mockResolvedValue(answer({ results: cards(2), result_count: 2, search_query: 'قلب' }));
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[1] }));
+    await say('دکتر قلب می‌خواهم');
     const card = (await screen.findAllByTestId('yara-result-card'))[0];
     await userEvent.click(card);
 
@@ -195,7 +266,7 @@ describe('suggestions — فیلدی که بک‌اند دارد اضافه می
     );
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
     await waitFor(() => expect(screen.getAllByTestId('yara-suggestion')).toHaveLength(2));
 
     await userEvent.click(screen.getByRole('button', { name: 'ویزیت آنلاین' }));
@@ -209,7 +280,7 @@ describe('suggestions — فیلدی که بک‌اند دارد اضافه می
     mockPostTurn.mockResolvedValue({ ...answer(), suggestions: 'unexpected' } as unknown as TurnResponse);
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
 
     expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
     expect(screen.queryAllByTestId('yara-suggestion')).toHaveLength(0);
@@ -288,15 +359,15 @@ describe('ریلِ گفت‌وگوها', () => {
     mockPostTurn.mockResolvedValue(answer());
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
     expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /گفت‌وگوی جدید/ }));
 
     expect(screen.queryByText('این پزشکان را پیشنهاد می‌کنم.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: STARTER_CHIPS[0] })).toBeInTheDocument();
+    expect(screen.getByText(WELCOME_TITLE)).toBeInTheDocument();
     // و conversation_id هم رها شده: turnِ بعدی یک گفت‌وگوی تازه است
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
     await waitFor(() =>
       expect(mockPostTurn).toHaveBeenLastCalledWith(expect.not.objectContaining({ conversationId: 'c-1' }))
     );
@@ -312,7 +383,7 @@ describe('پیامِ شکست باید بگوید چه شد — نه یک جمل
     } as TurnResponse);
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
 
     const block = await screen.findByTestId('yara-failure');
     expect(block).toHaveAttribute('data-kind', 'busy');
@@ -329,7 +400,7 @@ describe('پیامِ شکست باید بگوید چه شد — نه یک جمل
     } as TurnResponse);
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
 
     const block = await screen.findByTestId('yara-failure');
     expect(block).toHaveAttribute('data-kind', 'unavailable');
@@ -364,7 +435,7 @@ describe('👍/👎 — حالا جایی برای رفتن دارند', () => {
     mockPostTurn.mockResolvedValue(answer({ result_count: 2 }));
     render(<YaraChat />);
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
     const up = await screen.findByTestId('yara-rate-up');
     await userEvent.click(up);
 
@@ -385,7 +456,7 @@ describe('placeholder — راهنما وقتی لازم است، سکوت وق�
     const box = screen.getByLabelText('پیام شما به یارا');
     expect(ROTATING_PLACEHOLDERS).toContain(box.getAttribute('placeholder'));
 
-    await userEvent.click(screen.getByRole('button', { name: STARTER_CHIPS[0] }));
+    await say(OPENER);
     expect(await screen.findByText('این پزشکان را پیشنهاد می‌کنم.')).toBeInTheDocument();
 
     expect(box.getAttribute('placeholder')).toBe(FOLLOW_UP_PLACEHOLDER);

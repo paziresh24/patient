@@ -91,7 +91,6 @@ import {
   stripTranscriptArtifacts,
   welcomeSubtitle,
   WELCOME_TITLE,
-  STARTER_CHIPS,
   YARA_ENTRY_POINT,
   fallbackSearchUrl,
   readSuggestions,
@@ -172,6 +171,22 @@ const AssistantRow = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/** A search query is a sentence, not an essay; anything longer is not from our own offer. */
+const MAX_OPENER_CHARS = 300;
+
+/**
+ * Only a same-site path is ever followed. `provider.url` comes from our own search
+ * document, but a redirect is the one place where trusting it blindly would turn a
+ * data bug into sending a patient off-site.
+ */
+export function internalPath(raw: unknown): string | null {
+  const url = String(raw ?? '').trim();
+  if (!url) return null;
+  const m = /^https?:\/\/(www\.)?paziresh24\.com(\/.*)$/i.exec(url);
+  const path = m ? m[2] : url;
+  return path.startsWith('/') && !path.startsWith('//') ? path : null;
+}
+
 const CHIP_CLASS =
   'h-[2.125rem] rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 text-xs text-[#344054] transition-colors hover:border-primary hover:text-primary';
 
@@ -239,6 +254,9 @@ export const YaraChat = () => {
    * تا یارا بدونِ پرسشِ بدیهی («کدام شهر؟») همان شهرِ کاربر را بگردد.
    */
   const userFirstName = useUserInfoStore(state => state.info?.name);
+  // A guest has no archive (khesht stores nothing for anonymous turns), so the
+  // «گفت‌وگوهای من» rail would only ever say "empty" — it is not shown.
+  const isLogin = useUserInfoStore(state => Boolean(state.isLogin));
   const city = useMemo(() => {
     try {
       const parsed = JSON.parse(String(getCookie('new-city') ?? '')) as { en_slug?: string };
@@ -383,8 +401,17 @@ export const YaraChat = () => {
         duration_ms: Date.now() - startedAt,
       });
       if (res.client_action) void runClientAction(res.client_action);
+      // A named doctor goes straight to that doctor's own page, which has the
+      // booking button this card lacks (owner 2026-09-27: 25 of 87 September
+      // conversations dead-ended on this card). The thread survives via the
+      // session snapshot, so «back» returns here.
+      const providerPath = internalPath(res.provider?.url);
+      if (providerPath) {
+        sendYaraEvent('provider_redirect', { conversation_id: res.conversation_id, turn_index: res.turn_index });
+        void router.push(providerPath);
+      }
     },
-    [terminalId, city, runClientAction]
+    [terminalId, city, runClientAction, router]
   );
 
   /** The one way a turn starts — chips, suggestions and the composer all go here. */
@@ -475,8 +502,22 @@ export const YaraChat = () => {
    * patient explicitly started a new conversation.
    */
   useEffect(() => {
-    if (restored.current) return;
+    if (restored.current || !router.isReady) return;
     restored.current = true;
+    /**
+     * Arriving from the offer under a symptom search (owner 2026-09-27): the
+     * patient already wrote their complaint once, so it is sent as their first
+     * message instead of asking them to type it again. The query string is
+     * replaced away so a refresh or «back» does not send it a second time.
+     */
+    const opener = String(router.query.q ?? '').trim().slice(0, MAX_OPENER_CHARS);
+    if (opener) {
+      clearSnapshot();
+      sendYaraEvent('entry', { from: String(router.query.from ?? '') });
+      void router.replace({ pathname: '/yara' }, undefined, { shallow: true });
+      send(opener);
+      return;
+    }
     const urlId = String(router.query.c ?? '');
     const snapshot = readSnapshot();
     if (snapshotMatches(snapshot, urlId) && snapshot) {
@@ -506,7 +547,7 @@ export const YaraChat = () => {
       return;
     }
     if (urlId) void openConversation(urlId);
-  }, [router.query.c, openConversation, loadBookings]);
+  }, [router.isReady, router.query.c, router.query.q, openConversation, loadBookings, send]);
 
   // One tick per second while waiting — enough for `busyLabel` to advance, and
   // it stops the moment the answer lands.
@@ -575,14 +616,14 @@ export const YaraChat = () => {
         ارتفاعِ ظرف بلندتر کند — همان‌طور که با زیادشدنِ گفت‌وگوها اتفاق افتاد.
       */}
       <div
-        className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] lg:grid-cols-[18rem_1fr]"
+        className={`grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] ${isLogin ? 'lg:grid-cols-[18rem_1fr]' : ''}`}
         style={{ height: shellHeight }}
       >
-        <div className="hidden min-h-0 lg:block">{rail}</div>
+        {isLogin && <div className="hidden min-h-0 lg:block">{rail}</div>}
 
         {/* Below `lg` the same rail slides over the thread — one component, two
             placements, so history can never drift between them. */}
-        {showRail && (
+        {showRail && isLogin && (
           <div className="fixed inset-0 z-40 lg:hidden">
             <div
               role="presentation"
@@ -599,7 +640,8 @@ export const YaraChat = () => {
               {/* Below `lg` the rail is an overlay, so it needs a way in. It is a
                   quiet pill inside the thread rather than a second header bar —
                   the site header above already owns that row. */}
-              <button
+              {isLogin && (
+                <button
                 type="button"
                 data-testid="yara-rail-toggle"
                 className="self-start rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 py-1.5 text-xs text-[#475467] lg:hidden"
@@ -607,6 +649,7 @@ export const YaraChat = () => {
               >
                 گفت‌وگوهای من
               </button>
+              )}
               {/* The welcome is static content, not a turn: a greeting must never
                   cost a round-trip, and it must be on screen before anything can
                   fail. */}
@@ -618,13 +661,6 @@ export const YaraChat = () => {
                   <div className="flex items-center gap-2 rounded-full border border-solid border-[#e6e8ec] bg-white px-3.5 py-1.5 text-[0.6875rem] text-[#475467]">
                     <span className="rounded-full bg-primary/10 px-2 py-0.5 font-bold text-primary">{BETA_BADGE}</span>
                     {BETA_NOTICE}
-                  </div>
-                  <div className="mt-2 flex flex-wrap justify-center gap-2">
-                    {STARTER_CHIPS.map(chip => (
-                      <button key={chip} type="button" className={CHIP_CLASS} onClick={() => send(chip)}>
-                        {chip}
-                      </button>
-                    ))}
                   </div>
                 </div>
               )}
