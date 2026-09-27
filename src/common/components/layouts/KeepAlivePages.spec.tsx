@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { ReactElement, useEffect, useState } from 'react';
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, sameContent, snapshotRouter } from './KeepAlivePages';
@@ -102,6 +103,36 @@ describe('createKeptRouter', () => {
 
     state.visible = true;
     expect(kept.asPath).toBe('/dr/x/');
+  });
+
+  it('wraps the public router, so `{ query, ...router } = useRouter()` keeps push (search filters)', () => {
+    // _app's props.router is Next's Router class instance: methods live on the prototype.
+    class ClassRouter {
+      pathname = '/s/[[...params]]';
+      asPath = '/s/tehran/';
+      route = '/s/[[...params]]';
+      query = { params: ['tehran'] };
+      events = { on: jest.fn(), off: jest.fn() };
+      push() {}
+    }
+    const classRouter = new ClassRouter() as unknown as NextRouter;
+    // useRouter() normally returns the public instance: same data, methods as own properties.
+    const publicPush = jest.fn();
+    const publicRouter = { ...new ClassRouter(), push: publicPush, replace: jest.fn() } as unknown as NextRouter;
+
+    let rest: any;
+    const Page = () => {
+      const { query, ...others } = useRouter();
+      rest = others;
+      return <div>{String(!!query)}</div>;
+    };
+    render(
+      <RouterContext.Provider value={publicRouter}>
+        <KeepAlivePages router={classRouter} renderPage={() => <Page />} />
+      </RouterContext.Provider>,
+    );
+    rest.push('/s/tehran/?good_behave_doctor=true');
+    expect(publicPush).toHaveBeenCalledWith('/s/tehran/?good_behave_doctor=true');
   });
 
   it('looks like the real router to `in` checks (next/link uses `beforePopState in router`)', () => {

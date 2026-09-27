@@ -271,6 +271,12 @@ export default function KeepAlivePages({
    */
   pageInputs?: unknown[];
 }) {
+  // The kept router must wrap the *public* router (what useRouter() returns: methods are own
+  // properties), not _app's `props.router` (the Router class instance: methods on the
+  // prototype). Consumers destructure it — useSearchRouting does `{ query, ...router }` — and
+  // object rest copies own properties only, so with the class instance `router.push` was gone
+  // and every search filter silently threw.
+  const publicRouter = useContext(RouterContext) ?? router;
   const kept = useRef<KeptPage | null>(null);
   const scroll = useRef<{ asPath: string; y: number } | null>(null);
   const keepable = KEEP_ALIVE_ROUTES.has(router.pathname);
@@ -284,8 +290,8 @@ export default function KeepAlivePages({
     // nothing re-renders. Any other case renders normally with the new props/query.
     const returning = !fresh && prev.hiddenAt !== null && prev.asPath === router.asPath;
     returningRender = returning;
-    const routerState: KeptRouterState = fresh ? { live: router, visible: true, snapshot: {} } : prev.routerState;
-    routerState.live = router;
+    const routerState: KeptRouterState = fresh ? { live: publicRouter, visible: true, snapshot: {} } : prev.routerState;
+    routerState.live = publicRouter;
     routerState.visible = true;
     routerState.snapshot = snapshotRouter(router);
     kept.current = {
