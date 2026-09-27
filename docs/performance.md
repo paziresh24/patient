@@ -277,6 +277,30 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 **قدم بعدی:** کم کردن `(program)`، یعنی کار 4.4 (CSS Plasmic فقط در صفحه‌ی خودش). بزرگ‌ترین سهم باقی‌مونده همینه.
 
+## ۳.۸ Dialog تنبل: تا اولین باز شدن فقط trigger (2026-09-27)
+
+**مشکل:** هر کارت سرچ ۴ تا Dialog بسته داره (حدود ۸۰ تا در صفحه). Radix محتوای بسته رو mount نمی‌کنه، ولی هر نمونه باز هم ماشین state پلاسمیک (`useDollarState`) و درخت Root/Trigger/Portal/Presence رو اجرا می‌کرد، فقط برای نشون دادن یه trigger بسته.
+
+**اصلاح** (`.plasmic/Dialog.tsx`، wrapper قابل‌ویرایش؛ فایل generate‌شده دست نخورده): تا وقتی `open` اولین بار true نشده، فقط trigger رندر می‌شه. **دقیقاً** همون کاری رو می‌کنه که `DialogTrigger asChild` در Radix: همون `Slot` (از `@radix-ui/react-slot@1.3.0`، همون نسخه‌ی Radix)، همون attributeها (`type`، `aria-haspopup`، `aria-expanded=false`، `data-state=closed`) و همون رفتار کلیک (اگه onClick خود trigger `preventDefault` کنه، باز نمی‌شه). کلیک، `onOpenChange(true)` رو صدا می‌زنه؛ والد `open` رو true می‌کنه و Dialog واقعی mount می‌شه و **از اون به بعد واقعی می‌مونه** (انیمیشن بستن، برگشت focus و بازشدن‌های بعدی دست‌نخورده).
+- **فقط حالت امن تنبله:** `open` کنترل‌شده باشه (همه‌ی استفاده‌های Studio به state وصلش می‌کنن) و trigger یه element تکی و غیر Fragment باشه (Fragment توی div با classهای root پیچیده می‌شه)، یا `noTrigger`. هر حالت دیگه همون Dialog واقعی رو رندر می‌کنه.
+- **آمار:** محتوای Dialog بسته قبلاً هم mount نمی‌شد، پس هیچ رویداد mount‌ای عوض نمی‌شه. trigger همون کامپوننت با همون props‌ه.
+
+**بررسی:**
+- markup همه‌ی triggerها روی `/s/tehran/cardiovascular/` قبل و بعد: **۳۸ تا، ۴ شکل، کاملاً یکسان**.
+- باز کردن با تپ، بستن با Escape، باز کردن دوباره و بستن با دکمه‌ی X روی build واقعی کار می‌کنه.
+- spec: `.plasmic/Dialog.spec.tsx` (۵ تست).
+- خطاهای `Z` توی کنسول لوکال مال `setTerminal.ts`ن (API احراز هویت از localhost جواب نمی‌ده) و ربطی به این تغییر ندارن.
+
+**نتیجه** (سرچ ← سرچ غیر shallow، CPU ×4، **پشت سر هم و نه یکی در میون**، به‌همراه اصلاح ۳.۷):
+
+| | قبل (۵ اجرا) | بعد (۴ اجرا) |
+|---|---|---|
+| `routeChangeComplete` | ۳.۵ تا ۷.۲ ثانیه | **۱.۵ تا ۱.۹ ثانیه** |
+| TBT | ۷.۰ تا ۱۰.۵ ثانیه | **۳.۰ تا ۳.۳ ثانیه** |
+| کارت‌های mount‌شده بعد از ۶ ثانیه | ۳ تا ۹ از ۲۰ | **۲۰ از ۲۰** |
+
+بازه‌ها هم‌پوشانی ندارن، ولی عدد دقیق رو بعد از deploy از RUM بخون (`to_route=/s/[[...params]]`، p75 `render_ms`).
+
 ---
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
@@ -289,7 +313,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 4 | ✅ **profile رندر موبایل** | انجام شد | بخش ۳.۳. مقصرها: کارت‌های خارج از صفحه، Dialogهای بسته، nprogress، و CSS سراسری |
 | 4.1 | nprogress بدون reflow اجباری | ✅ branch `perf/mobile-render` | بخش ۳.۴. پاک کردن پکیج `nprogress` مونده |
 | 4.2 | رندر تدریجی کارت‌های سرچ | ✅ branch `perf/mobile-render` | بخش ۳.۴. قدم بعدی احتمالی: `content-visibility: auto` برای کارت‌های بیرون از صفحه |
-| 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
+| 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ✅ | بخش ۳.۸. markup trigger قبل و بعد یکسان؛ سرچ ← سرچ روی ×4 حدود ۲ تا ۳ برابر سریع‌تر |
 | 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
 | 4.4.1 | map فلگ‌های GrowthBook بدون O(n²) | ✅ | بخش ۳.۷. سرچ ← سرچ غیر shallow پروفایل شد؛ نصف زمان style/layout native ه، پس 4.4 اولویت بعدیه |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
