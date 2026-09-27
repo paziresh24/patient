@@ -9,6 +9,7 @@ import BookingGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import RismanAsideSection from './rismanAside';
+import { HamdastKhedmatInactiveWrapper } from '@/modules/hamdast/components/khedmatInactiveWrapper';
 import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
 import {
   hasCheraghFacilitiesDisplayData,
@@ -346,7 +347,9 @@ export const Aside = (data: any) => {
                             widget?.placement?.includes?.('center_info') &&
                             widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
                         );
-                        if (!showBikoCheragh && centerWidgets.length === 0) return null;
+                        const hasKhedmat = centerWidgets.some(
+                          (widget: any) => widget?.app === 'khedmat' || widget?.id === 'rrr3pbcc8ixyi8p',
+                        );
                         return (
                           <div className="flex flex-col w-full gap-2">
                             {showBikoCheragh && centerFacilityData && (
@@ -372,6 +375,13 @@ export const Aside = (data: any) => {
                                 }}
                               />
                             ))}
+                            {!hasKhedmat && (
+                              <HamdastKhedmatInactiveWrapper
+                                profileData={profileData}
+                                centerId={center.id}
+                                userId={user_id}
+                              />
+                            )}
                           </div>
                         );
                       })(),
