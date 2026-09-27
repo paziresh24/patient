@@ -171,6 +171,31 @@ const AssistantRow = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/** Long enough to read the one-line answer, short enough to feel like a response to the question. */
+export const PROVIDER_REDIRECT_DELAY_MS = 1200;
+
+const REDIRECTS_KEY = 'yara_provider_redirects';
+/** Session-scoped so it survives the round trip to the profile and back. */
+function redirectedProviders(): Set<string> {
+  try {
+    return new Set(JSON.parse(window.sessionStorage.getItem(REDIRECTS_KEY) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function rememberProviderRedirect(key: string): void {
+  try {
+    const all = redirectedProviders();
+    all.add(key);
+    window.sessionStorage.setItem(REDIRECTS_KEY, JSON.stringify([...all].slice(-50)));
+  } catch {
+    /* blocked storage: worst case one extra redirect */
+  }
+}
+
+/** Where a visit to /yara came from — a closed list, never the raw query string. */
+const ENTRY_SOURCES = new Set(['symptom_search']);
+
 /** A search query is a sentence, not an essay; anything longer is not from our own offer. */
 const MAX_OPENER_CHARS = 300;
 
@@ -184,7 +209,9 @@ export function internalPath(raw: unknown): string | null {
   if (!url) return null;
   const m = /^https?:\/\/(www\.)?paziresh24\.com(\/.*)$/i.exec(url);
   const path = m ? m[2] : url;
-  return path.startsWith('/') && !path.startsWith('//') ? path : null;
+  // A backslash path (`/\evil.com`) resolves to another origin in browsers, like `//evil.com`.
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
+  return path;
 }
 
 const CHIP_CLASS =
@@ -245,6 +272,7 @@ export const YaraChat = () => {
   const [pendingCancel, setPendingCancel] = useState<BookingSummary | null>(null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [needsLogin, setNeedsLogin] = useState(false);
   const bookingsRef = useRef<BookingSummary[]>([]);
 
   const terminalId = useMemo(() => String(getCookie('terminal_id') ?? ''), []);
@@ -290,13 +318,19 @@ export const YaraChat = () => {
    */
   const runClientAction = useCallback(
     async (action: NonNullable<TurnResponse['client_action']>) => {
+      // A guest has no bookings to read: without this, the empty 401 result would
+      // tell them «نوبتِ فعالی پیدا نکردم», which is false.
+      if (!isLogin) {
+        setNeedsLogin(true);
+        return;
+      }
       const rows = await loadBookings();
       const plan = planClientAction(action, rows);
       if (plan.kind === 'refuse') return;
       setShowBookings(true);
       if (plan.kind === 'confirm_cancel') setPendingCancel(plan.booking);
     },
-    [loadBookings]
+    [loadBookings, isLogin]
   );
 
   /**
@@ -405,10 +439,15 @@ export const YaraChat = () => {
       // booking button this card lacks (owner 2026-09-27: 25 of 87 September
       // conversations dead-ended on this card). The thread survives via the
       // session snapshot, so «back» returns here.
+      // Once per doctor per conversation: a follow-up about the same doctor after
+      // «back» must be answered here, not bounce the patient off again. A short
+      // pause so the answer is on screen before the page changes.
       const providerPath = internalPath(res.provider?.url);
-      if (providerPath) {
+      const redirectKey = `${res.conversation_id}|${providerPath}`;
+      if (providerPath && !redirectedProviders().has(redirectKey)) {
+        rememberProviderRedirect(redirectKey);
         sendYaraEvent('provider_redirect', { conversation_id: res.conversation_id, turn_index: res.turn_index });
-        void router.push(providerPath);
+        setTimeout(() => void router.push(providerPath), PROVIDER_REDIRECT_DELAY_MS);
       }
     },
     [terminalId, city, runClientAction, router]
@@ -513,7 +552,8 @@ export const YaraChat = () => {
     const opener = String(router.query.q ?? '').trim().slice(0, MAX_OPENER_CHARS);
     if (opener) {
       clearSnapshot();
-      sendYaraEvent('entry', { from: String(router.query.from ?? '') });
+      const from = String(router.query.from ?? '');
+      sendYaraEvent('entry', { from: ENTRY_SOURCES.has(from) ? from : 'other' });
       void router.replace({ pathname: '/yara' }, undefined, { shallow: true });
       send(opener);
       return;
@@ -907,6 +947,16 @@ export const YaraChat = () => {
                   onConfirm={confirmCancel}
                   onDismiss={() => setPendingCancel(null)}
                 />
+              )}
+
+              {needsLogin && (
+                <p data-testid="yara-login-notice" className="rounded-2xl border border-solid border-[#e6e8ec] bg-white px-4 py-3 text-sm leading-7">
+                  برای دیدن یا لغوِ نوبت‌هایتان{' '}
+                  <a href={`/login?redirect_url=${encodeURIComponent('/yara')}`} className="font-bold text-primary underline">
+                    وارد حساب‌تان شوید
+                  </a>
+                  .
+                </p>
               )}
 
               {notice && (

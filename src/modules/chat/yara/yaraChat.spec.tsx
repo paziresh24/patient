@@ -17,8 +17,9 @@ const routerQuery: Record<string, string> = {};
 jest.mock('next/router', () => ({ useRouter: () => ({ query: routerQuery, push, replace, pathname: '/yara', isReady: true }) }));
 jest.mock('cookies-next', () => ({ getCookie: jest.fn().mockReturnValue('terminal-1') }));
 // storeِ واقعی زنجیره‌اش به getConfig می‌رسد؛ mockِ selector-خور (zustand-style).
+let mockIsLogin = true;
 jest.mock('@/modules/login/store/userInfo', () => ({
-  useUserInfoStore: (selector: (s: unknown) => unknown) => selector({ info: { name: '' }, isLogin: true, pending: false }),
+  useUserInfoStore: (selector: (s: unknown) => unknown) => selector({ info: { name: '' }, isLogin: mockIsLogin, pending: false }),
 }));
 jest.mock('../userDataBridge', () => ({
   fetchMyBookings: jest.fn().mockResolvedValue([]),
@@ -40,7 +41,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { postTurn, sendChatClick, sendChatView, sendYaraEvent, type ChatCard, type TurnResponse } from '../chatApi';
 import { fetchMyBookings } from '../userDataBridge';
-import YaraChat from './yaraChat';
+import YaraChat, { internalPath } from './yaraChat';
 import { FAILURE_CTA, WELCOME_TITLE, YARA_ENTRY_POINT } from './yaraTurn';
 
 /** A symptom sentence — the only kind of opener Yara is offered for now. */
@@ -216,8 +217,31 @@ describe('پزشکِ نام‌برده ⇒ مستقیم صفحهٔ همان پز
     );
     render(<YaraChat />);
     await say('دکتر سینا رحمانی');
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/dr/دکتر-سینا-رحمانی/'));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dr/دکتر-سینا-رحمانی/'), { timeout: 3000 });
     expect(sendYaraEvent).toHaveBeenCalledWith('provider_redirect', expect.anything());
+  });
+
+  it('برای همان پزشک در همان گفتگو فقط یک‌بار', async () => {
+    const prov = { name: 'x', url: '/dr/x/', centers: [], actions: [], insurances: [] } as unknown as TurnResponse['provider'];
+    mockPostTurn.mockResolvedValue(answer({ provider: prov }));
+    render(<YaraChat />);
+    await say('دکتر ایکس');
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/dr/x/'), { timeout: 3000 });
+    await say('ساعت کاریش چیه');
+    await waitFor(() => expect(mockPostTurn).toHaveBeenCalledTimes(2));
+    await new Promise(r => setTimeout(r, 1400));
+    expect(push.mock.calls.filter(c => c[0] === '/dr/x/')).toHaveLength(1);
+  });
+
+  it.each(['https://evil.example/dr/x', '//evil.example/dr/x', '/\\evil.example', 'javascript:alert(1)'])(
+    'internalPath(%s) ⇒ null',
+    raw => {
+      expect(internalPath(raw)).toBeNull();
+    }
+  );
+
+  it('آدرسِ کاملِ خودمان به مسیر تبدیل می‌شود', () => {
+    expect(internalPath('https://www.paziresh24.com/dr/x/')).toBe('/dr/x/');
   });
 
   it('url بیرونی هرگز دنبال نمی‌شود', async () => {
@@ -495,5 +519,27 @@ describe('بازگشتِ مرورگر — نوبت‌ها باید برگردن�
     render(<YaraChat />);
     await waitFor(() => expect(fetchMyBookings).toHaveBeenCalled());
     delete routerQuery.c;
+  });
+});
+
+describe('مهمان (بی‌دیوارِ ورود)', () => {
+  afterEach(() => {
+    mockIsLogin = true;
+  });
+
+  it('درخواستِ «نوبت‌های من» ⇒ دعوت به ورود، نه «نوبتی پیدا نکردم»', async () => {
+    mockIsLogin = false;
+    mockPostTurn.mockResolvedValue(answer({ message: 'نوبت‌های شما را همین‌جا می‌آورم:', client_action: { kind: 'fetch_my_bookings' } } as Partial<TurnResponse>));
+    render(<YaraChat />);
+    await say('نوبت‌هایم را نشان بده');
+    const notice = await screen.findByTestId('yara-login-notice');
+    expect(notice.querySelector('a')?.getAttribute('href')).toBe(`/login?redirect_url=${encodeURIComponent('/yara')}`);
+    expect(fetchMyBookings).not.toHaveBeenCalled();
+  });
+
+  it('فهرستِ «گفت‌وگوهای من» برای مهمان نیست', () => {
+    mockIsLogin = false;
+    render(<YaraChat />);
+    expect(screen.queryByTestId('yara-rail-toggle')).not.toBeInTheDocument();
   });
 });

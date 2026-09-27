@@ -266,7 +266,6 @@ const nextConfig = {
     // seconds-level kill-switch. publicRuntimeConfig is read from the process env
     // at server start, so flipping it is a pod restart, not a rebuild.
     CHAT_MVP_ENABLED: process.env.CHAT_MVP_ENABLED,
-    CHAT_MVP_PREVIEW_KEY: process.env.CHAT_MVP_PREVIEW_KEY,
     CHAT_API_BASE: process.env.CHAT_API_BASE,
     NOTIFICATIONS_API_URL: process.env.NOTIFICATIONS_API_URL || defaultNotificationsApiUrl,
   },

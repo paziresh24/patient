@@ -57,7 +57,7 @@ const ConsultBanner = dynamic(() => import('@/modules/search/components/consultB
 });
 const { publicRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
-import { markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
+import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
@@ -304,17 +304,17 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
-        <div className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}>
+        {/* A click on a card, button or link in the results — either renderer —
+            means the patient is acting on plain search, so the Yara offer must not
+            appear. Captured on the row itself (a wrapper would break `space-s-5`);
+            the filter column opts out with `data-yara-ignore`. */}
+        <div
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          onClickCapture={e => {
+            if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
+          }}
+        >
           {!isLanding && <Filter isLoading={isLoading} />}
-          {/* Any click on a card, button or link in the results — either renderer —
-              means the patient is acting on plain search; the Yara offer must not
-              appear. `contents` keeps this wrapper out of the flex layout. */}
-          <div
-            className="contents"
-            onClickCapture={e => {
-              if ((e.target as HTMLElement)?.closest?.('a,button,[role="button"]')) markSearchResultClick(yaraSearchText);
-            }}
-          >
           {fragmentComponents?.showPlasmicResult || showPlasmicResult ? (
             <SearchGlobalContextsProvider>
               <Fragment
@@ -409,7 +409,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
               <Result />
             </div>
           )}
-          </div>
         </div>
         <div>
           <SearchSeoBox />

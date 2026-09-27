@@ -73,6 +73,27 @@ describe('گروهِ دعوت', () => {
     expect(mockSend).toHaveBeenCalledWith('dismiss', 'invite', 'معده درد');
   });
 
+  it('نمایشِ دوباره در همان نشست ⇒ view دوباره، eligible نه', () => {
+    const { unmount } = render(<YaraSymptomInvite text="معده درد" />);
+    wait();
+    unmount();
+    render(<YaraSymptomInvite text="معده درد" />);
+    wait();
+    expect(screen.getByTestId('yara-symptom-invite')).toBeInTheDocument();
+    expect(mockSend.mock.calls.filter(c => c[0] === 'view')).toHaveLength(2);
+    expect(mockSend.mock.calls.filter(c => c[0] === 'eligible')).toHaveLength(1);
+  });
+
+  it('بسته‌شده برای همین جستجو بسته می‌ماند', () => {
+    const { unmount } = render(<YaraSymptomInvite text="معده درد" />);
+    wait();
+    fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
+    unmount();
+    render(<YaraSymptomInvite text="معده درد" />);
+    wait();
+    expect(screen.queryByTestId('yara-symptom-invite')).not.toBeInTheDocument();
+  });
+
   it('eligible برای یک جستجو فقط یک‌بار در این نشست', () => {
     const { unmount } = render(<YaraSymptomInvite text="معده درد" />);
     wait();

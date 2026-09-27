@@ -33,13 +33,19 @@ const SYMPTOM_WORDS = [
 ];
 const WORDS = new RegExp(`(^|\\s)(${SYMPTOM_WORDS.join('|')})(\\s|$)`);
 
-/** «متخصص درد»، «فلوشیپ درد»، «کلینیک درد» are a specialty or a place, not a complaint. */
-const PAIN_AS_SPECIALTY = /(متخصص|فلوشیپ|فوق تخصص|کلینیک|درمانگاه|مرکز|طب)\s+(درمان\s+)?درد/;
+/**
+ * «متخصص درد»، «کلینیک ریزش مو»، «مرکز درمان اضطراب» are a specialty or a place,
+ * not a complaint — for any symptom word, not only pain.
+ */
+const PLACE_OR_SPECIALTY = /(متخصص|فلوشیپ|فوق تخصص|کلینیک|درمانگاه|مرکز|طب|بیهوشی و)\s+(درمان\s+)?/;
+const SYMPTOM_AS_SPECIALTY = new RegExp(
+  `${PLACE_OR_SPECIALTY.source}(\\S*درد|${SYMPTOM_WORDS.join('|')})(\\s|$)`
+);
 
 export function isSymptomQuery(raw: unknown): boolean {
   const q = normalize(raw);
   if (!q) return false;
-  if (PAIN_AS_SPECIALTY.test(q)) return false;
+  if (SYMPTOM_AS_SPECIALTY.test(q)) return false;
   return PAIN.test(q) || WORDS.test(q);
 }
 
@@ -81,6 +87,7 @@ export function symptomInviteArm(terminalId: unknown): SymptomInviteArm | null {
 export const CLICKED_EVENT = 'yara-symptom-result-click';
 export const clickedKey = (text: string) => `yara_si_clicked:${text.trim()}`;
 export const eligibleKey = (text: string) => `yara_si_eligible:${text.trim()}`;
+export const dismissedKey = (text: string) => `yara_si_dismissed:${text.trim()}`;
 
 export function session(): Storage | null {
   try {
@@ -88,6 +95,13 @@ export function session(): Storage | null {
   } catch {
     return null;
   }
+}
+
+/** A click on something actionable in the results, not in the filter column. */
+export function isResultClick(target: EventTarget | null): boolean {
+  const el = target as Element | null;
+  if (!el?.closest) return false;
+  return Boolean(el.closest('a,button,[role="button"]')) && !el.closest('[data-yara-ignore]');
 }
 
 /**

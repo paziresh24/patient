@@ -23,6 +23,7 @@ import { useChatGate } from '../useChatGate';
 import {
   CLICKED_EVENT,
   clickedKey,
+  dismissedKey,
   eligibleKey,
   isSymptomQuery,
   session,
@@ -65,9 +66,13 @@ export const YaraSymptomInvite = ({ text }: { text: string }) => {
           /* counted once per mount instead — acceptable */
         }
         sendSymptomInviteEvent('eligible', arm, q);
-        if (arm === 'invite') sendSymptomInviteEvent('view', arm, q);
       }
-      if (arm === 'invite') setVisible(true);
+      // `view` on every showing (not deduped like `eligible`), so view→click is
+      // honest; a bar the patient closed stays closed for this search.
+      if (arm === 'invite' && store?.getItem(dismissedKey(q)) !== '1') {
+        sendSymptomInviteEvent('view', arm, q);
+        setVisible(true);
+      }
     }, INVITE_DELAY_MS);
     return () => {
       clearTimeout(timer);
@@ -101,6 +106,11 @@ export const YaraSymptomInvite = ({ text }: { text: string }) => {
         className="shrink-0 px-1 text-lg leading-none text-[#98a2b3]"
         onClick={() => {
           setVisible(false);
+          try {
+            session()?.setItem(dismissedKey(q), '1');
+          } catch {
+            /* closed for this mount only */
+          }
           sendSymptomInviteEvent('dismiss', 'invite', q);
         }}
       >
