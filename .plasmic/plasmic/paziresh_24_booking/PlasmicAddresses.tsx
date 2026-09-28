@@ -65,7 +65,7 @@ import AddressesCard from "../../AddressesCard"; // plasmic-import: z1k0-vbkFtby
 import "@plasmicapp/react-web/lib/plasmic.css";
 
 import plasmic_fragment_design_system_css from "../fragment_design_system/plasmic.module.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
-import projectcss from "./plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
 import sty from "./PlasmicAddresses.module.css"; // plasmic-import: xUh1xJ9SUAar/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: B-8Hh4cFrk03/icon

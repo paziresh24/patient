@@ -66,7 +66,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sqPBLwEBBKHA2WDuGb17eV/projectcss
+import projectcss from "../lodash/plasmic.module.css"; // plasmic-import: sqPBLwEBBKHA2WDuGb17eV/projectcss
 import sty from "./PlasmicRadixUiButton.module.css"; // plasmic-import: 5nirPCGmCnRD/css
 
 import CheckSvgIcon from "./icons/PlasmicIcon__CheckSvg"; // plasmic-import: Wyt3GMMsLefj/icon

@@ -62,7 +62,7 @@ import {
 import "@plasmicapp/react-web/lib/plasmic.css";
 
 import plasmic_fragment_design_system_css from "../fragment_design_system/plasmic.module.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
-import projectcss from "./plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
 import sty from "./PlasmicAlert.module.css"; // plasmic-import: Yao9Qgv8d_YU/css
 
 import Icon8Icon from "./icons/PlasmicIcon__Icon8"; // plasmic-import: H_p52mz3gin0/icon
