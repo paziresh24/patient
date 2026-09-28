@@ -1,300 +1,217 @@
 import dynamic from 'next/dynamic';
-const PlasmicClaim = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicClaim'));
-const ReviewList2 = dynamic(() => import('.plasmic/ReviewList2'));
-const PlasmicReviewRateAndCommentCount = dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndCommentCount'));
-const PlasmicProgressList = dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicReviewProgressList'));
-const PlasmicReviewRateAndReviews = dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndReviews'));
-const ReviewList = dynamic(() => import('.plasmic/ReviewList'));
-const PlasmicRateAndCommentCount = dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount'));
-const PlasmicRateProgressBar = dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicRateProgressBar'));
-const PlasmicServices = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicServices'));
-const PlasmicActivity = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicActivity'));
-const PlasmicAbout = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicAbout'));
-const PlasmicLocationSelectionScript = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript'));
-// اسکلتِ خودمان روی همان کارتِ Plasmic — «حضورِ پزشک» را اضافه می‌کند و بقیه‌ی propها را عیناً پاس می‌دهد.
-// این مسیرِ رندرِ دومِ کارت است (پروفایلِ مرکز)؛ مسیرِ لیستینگ از قبل از همین اسکلت می‌آید.
-const ProductCardWithPresence = dynamic(() => import('.plasmic/ProductCard'));
-const PlasmicSearchResults = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults'));
-const PlasmicBookingSchedules = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingSchedules'));
-const PlasmicSearchRequest = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchRequest'));
-const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
-const PlasmicBookingAddressesCard = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'));
-const PlasmicBookingServiceList = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList'));
-const PlasmicProfileHead = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileHead'));
-const PlasmicProfileAbout = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileAbout'));
-const PlasmicProfileActivity = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileActivity'));
-const PlasmicProfileSeo = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileSeo'));
-const PlasmicProfileGallery = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileGallery'));
-const PlasmicFilterListView = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterListView'));
-const PlasmicFilterExpertiseView = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterExpertiseView'));
-const PlasmicFilterSelectedView = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterSelectedView'));
-const PlasmicFilterRow = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterRow'));
-const PlasmicHomePageShortcuts = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts'));
-const PlasmicOnlineVisit = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit'));
-const PlasmicSearch = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch'));
-const PlasmicSeoBox = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSeoBox'));
-const PlasmicSort = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSort'));
-const PlasmicConsultBanner = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicConsultBanner'));
-const PlasmicResultView = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicResultView'));
-const PlasmicRisman = dynamic(() => import('.plasmic/plasmic/risman/PlasmicRisman'));
-// اسکلتِ خودمان — مخفی‌سازی «پیگیری تأخیر / پشتیبانی این نوبت» بدون دست‌کاری فایل auto-generated
-const PlasmicReceiptActionButtons = dynamic(() => import('.plasmic/ReceiptActionButtons'));
-const PlasmicRecentSearch = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch'));
+import { ComponentType } from 'react';
+import { withAllowedProps } from './withAllowedProps';
 
-import { PlasmicReviewRateAndReviews__ArgProps } from '.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndReviews';
-import { PlasmicReviewProgressList__ArgProps } from '.plasmic/plasmic/ravi_r_r/PlasmicReviewProgressList';
-import { PlasmicReceiptActionButtons__ArgProps } from '.plasmic/plasmic/paziresh_24/PlasmicReceiptActionButtons';
-import { PlasmicClaim__ArgProps } from '.plasmic/plasmic/paziresh_24/PlasmicClaim';
-import { PlasmicReviewList__ArgProps } from '.plasmic/plasmic/ravi_r_r/PlasmicReviewList';
-import { PlasmicRateAndCommentCount__ArgProps } from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
-import { PlasmicRateProgressBar__ArgProps } from '.plasmic/plasmic/ravi_r_r/PlasmicRateProgressBar';
-import { PlasmicServices__ArgProps } from '.plasmic/plasmic/paziresh_24/PlasmicServices';
-import { PlasmicActivity__ArgProps } from '.plasmic/plasmic/paziresh_24/PlasmicActivity';
-import { PlasmicAbout__ArgProps } from '.plasmic/plasmic/paziresh_24/PlasmicAbout';
-import { PlasmicLocationSelectionScript__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript';
-import { PlasmicProductCard__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicProductCard';
-import { PlasmicSearchResults__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults';
-import { PlasmicBookingSchedules__ArgProps } from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingSchedules';
-import { PlasmicSearchRequest__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchRequest';
-import { PlasmicBookingAddressesWrapper__ArgProps } from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper';
-import { PlasmicBookingAddressesCard__ArgProps } from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard';
-import { PlasmicBookingServiceList__ArgProps } from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList';
-import { PlasmicProfileHead__ArgProps } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileHead';
-import { PlasmicProfileAbout__ArgProps } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileAbout';
-import { PlasmicProfileActivity__ArgProps } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileActivity';
-import { PlasmicProfileSeo__ArgProps } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileSeo';
-import { PlasmicProfileGallery__ArgProps } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileGallery';
-import { PlasmicFilterListView__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicFilterListView';
-import { PlasmicFilterExpertiseView__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicFilterExpertiseView';
-import { PlasmicFilterSelectedView__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicFilterSelectedView';
-import { PlasmicFilterRow__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicFilterRow';
-import { PlasmicHomePageShortcuts__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts';
-import { PlasmicOnlineVisit__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit';
-import { PlasmicSearch__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicSearch';
-import { PlasmicSeoBox__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicSeoBox';
-import { PlasmicRecentSearch__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch';
-import { PlasmicSort__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicSort';
-import { PlasmicConsultBanner__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicConsultBanner';
-import { PlasmicResultView__ArgProps } from '.plasmic/plasmic/paziresh_24_search/PlasmicResultView';
-import { PlasmicRisman__ArgProps } from '.plasmic/plasmic/risman/PlasmicRisman';
+// Every Plasmic module here is loaded ONLY through its entry's dynamic() import — including its
+// `__ArgProps` list. These lists are runtime arrays, so importing them statically (as this file
+// used to) pulled every component module, and its CSS modules, into the static graph of every
+// page that renders a <Fragment/>: /s/ shipped booking/profile/ravi CSS it never uses.
+// docs/performance.md §۳.۱۰
 
-export const Components = {
-  Claim: { Component: PlasmicClaim, id: '5jjwlzFYfMqI', propsAllowed: PlasmicClaim__ArgProps, projectId: 'iDYgiKJB9Yi7CUB81stQBK' },
+type FragmentEntry = { Component: ComponentType<any>; id: string; projectId: string };
+
+export const Components: Record<string, FragmentEntry> = {
+  Claim: {
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicClaim').then(m => withAllowedProps(m.default, m.PlasmicClaim__ArgProps))),
+    id: '5jjwlzFYfMqI',
+    projectId: 'iDYgiKJB9Yi7CUB81stQBK',
+  },
   ReviewList2: {
-    Component: ReviewList2,
+    Component: dynamic(() =>
+      Promise.all([import('.plasmic/ReviewList2'), import('.plasmic/plasmic/ravi_r_r/PlasmicReviewList')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicReviewList__ArgProps)),
+    ),
     id: 'Kz2u6VAJ02yE',
-    propsAllowed: PlasmicReviewList__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   RateAndCommentCount2: {
-    Component: PlasmicReviewRateAndCommentCount,
+    Component: dynamic(() =>
+      Promise.all([import('.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndCommentCount'), import('.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicRateAndCommentCount__ArgProps)),
+    ),
     id: 'etOCIhcu_Yx5',
-    propsAllowed: PlasmicRateAndCommentCount__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   RateProgressList: {
-    Component: PlasmicProgressList,
+    Component: dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicReviewProgressList').then(m => withAllowedProps(m.default, m.PlasmicReviewProgressList__ArgProps))),
     id: 'xpGRRNKB86D2',
-    propsAllowed: PlasmicReviewProgressList__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   RateAndReviews: {
-    Component: PlasmicReviewRateAndReviews,
+    Component: dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndReviews').then(m => withAllowedProps(m.default, m.PlasmicReviewRateAndReviews__ArgProps))),
     id: 'qb59XTke1gWO',
-    propsAllowed: PlasmicReviewRateAndReviews__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   ReviewList: {
-    Component: ReviewList,
+    Component: dynamic(() =>
+      Promise.all([import('.plasmic/ReviewList'), import('.plasmic/plasmic/ravi_r_r/PlasmicReviewList')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicReviewList__ArgProps)),
+    ),
     id: 'Bx6gxTOoja9k',
-    propsAllowed: PlasmicReviewList__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   RateAndCommentCount: {
-    Component: PlasmicRateAndCommentCount,
+    Component: dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount').then(m => withAllowedProps(m.default, m.PlasmicRateAndCommentCount__ArgProps))),
     id: 'u3Jgb_UfiULc',
-    propsAllowed: PlasmicRateAndCommentCount__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
   RateProgressBar: {
-    Component: PlasmicRateProgressBar,
+    Component: dynamic(() => import('.plasmic/plasmic/ravi_r_r/PlasmicRateProgressBar').then(m => withAllowedProps(m.default, m.PlasmicRateProgressBar__ArgProps))),
     id: 'YorKPsj5-KCA',
-    propsAllowed: PlasmicRateProgressBar__ArgProps,
     projectId: 'qQzsBf58SqzNJX45iggq96',
   },
+  // اسکلتِ خودمان — مخفی‌سازی «پیگیری تأخیر / پشتیبانی این نوبت» بدون دست‌کاری فایل auto-generated
   ReceiptActionButtons: {
-    Component: PlasmicReceiptActionButtons,
+    Component: dynamic(() =>
+      Promise.all([import('.plasmic/ReceiptActionButtons'), import('.plasmic/plasmic/paziresh_24/PlasmicReceiptActionButtons')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicReceiptActionButtons__ArgProps)),
+    ),
     id: 'EifS7TB9I3zC',
-    propsAllowed: PlasmicReceiptActionButtons__ArgProps,
     projectId: 'iDYgiKJB9Yi7CUB81stQBK',
   },
   Services: {
-    Component: PlasmicServices,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicServices').then(m => withAllowedProps(m.default, m.PlasmicServices__ArgProps))),
     id: 'q3FGMz6XNu9L',
-    propsAllowed: PlasmicServices__ArgProps,
     projectId: 'iDYgiKJB9Yi7CUB81stQBK',
   },
   Activity: {
-    Component: PlasmicActivity,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicActivity').then(m => withAllowedProps(m.default, m.PlasmicActivity__ArgProps))),
     id: 'pggD1apWa_wW',
-    propsAllowed: PlasmicActivity__ArgProps,
     projectId: 'iDYgiKJB9Yi7CUB81stQBK',
   },
-  About: { Component: PlasmicAbout, id: '6mjf324FkOZF', propsAllowed: PlasmicAbout__ArgProps, projectId: 'iDYgiKJB9Yi7CUB81stQBK' },
+  About: {
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicAbout').then(m => withAllowedProps(m.default, m.PlasmicAbout__ArgProps))),
+    id: '6mjf324FkOZF',
+    projectId: 'iDYgiKJB9Yi7CUB81stQBK',
+  },
   LocationSelectionScript: {
-    Component: PlasmicLocationSelectionScript,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript').then(m => withAllowedProps(m.default, m.PlasmicLocationSelectionScript__ArgProps))),
     id: '5bzKtjF_q24p',
-    propsAllowed: PlasmicLocationSelectionScript__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
+  // اسکلتِ خودمان روی همان کارتِ Plasmic — «حضورِ پزشک» را اضافه می‌کند و بقیه‌ی propها را عیناً پاس می‌دهد.
+  // این مسیرِ رندرِ دومِ کارت است (پروفایلِ مرکز)؛ مسیرِ لیستینگ از قبل از همین اسکلت می‌آید.
   ProductCard: {
-    Component: ProductCardWithPresence,
+    Component: dynamic(() =>
+      Promise.all([import('.plasmic/ProductCard'), import('.plasmic/plasmic/paziresh_24_search/PlasmicProductCard')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicProductCard__ArgProps)),
+    ),
     id: 'NhMGML-3Q4Pu',
-    propsAllowed: PlasmicProductCard__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   SearchResults: {
-    Component: PlasmicSearchResults,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults').then(m => withAllowedProps(m.default, m.PlasmicSearchResults__ArgProps, ['overrides']))),
     id: 'XhSI4pxMLR3L',
-    propsAllowed: [...PlasmicSearchResults__ArgProps, 'overrides'],
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   Schedules: {
-    Component: PlasmicBookingSchedules,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingSchedules').then(m => withAllowedProps(m.default, m.PlasmicBookingSchedules__ArgProps))),
     id: 'Mt_WMP6AHSGv',
-    propsAllowed: PlasmicBookingSchedules__ArgProps,
     projectId: '8NbkXymcLwvMUC2yXeRrWk',
   },
   SearchRequest: {
-    Component: PlasmicSearchRequest,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchRequest').then(m => withAllowedProps(m.default, m.PlasmicSearchRequest__ArgProps))),
     id: '35vwUOYdUX87',
-    propsAllowed: PlasmicSearchRequest__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   AddressesWrapper: {
-    Component: PlasmicBookingAddressesWrapper,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper').then(m => withAllowedProps(m.default, m.PlasmicBookingAddressesWrapper__ArgProps))),
     id: 'Z7E4nvI5-Dtv',
-    propsAllowed: PlasmicBookingAddressesWrapper__ArgProps,
     projectId: '8NbkXymcLwvMUC2yXeRrWk',
   },
   AddressesCard: {
-    Component: PlasmicBookingAddressesCard,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard').then(m => withAllowedProps(m.default, m.PlasmicBookingAddressesCard__ArgProps))),
     id: 'z1k0-vbkFtby',
-    propsAllowed: PlasmicBookingAddressesCard__ArgProps,
     projectId: '8NbkXymcLwvMUC2yXeRrWk',
   },
   BookingServiceList: {
-    Component: PlasmicBookingServiceList,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList').then(m => withAllowedProps(m.default, m.PlasmicBookingServiceList__ArgProps))),
     id: 'fpdRSzutXHoq',
-    propsAllowed: PlasmicBookingServiceList__ArgProps,
     projectId: '8NbkXymcLwvMUC2yXeRrWk',
   },
   ProfileHead: {
-    Component: PlasmicProfileHead,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileHead').then(m => withAllowedProps(m.default, m.PlasmicProfileHead__ArgProps))),
     id: 'fKBGdItR62E2',
-    propsAllowed: PlasmicProfileHead__ArgProps,
     projectId: '7r312uiqyadpVPdnRoAggk',
   },
   ProfileAbout: {
-    Component: PlasmicProfileAbout,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileAbout').then(m => withAllowedProps(m.default, m.PlasmicProfileAbout__ArgProps))),
     id: 'VlJvd0AHTT9_',
-    propsAllowed: PlasmicProfileAbout__ArgProps,
     projectId: '7r312uiqyadpVPdnRoAggk',
   },
   ProfileActivity: {
-    Component: PlasmicProfileActivity,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileActivity').then(m => withAllowedProps(m.default, m.PlasmicProfileActivity__ArgProps))),
     id: 'LIHtK_X7GpDY',
-    propsAllowed: PlasmicProfileActivity__ArgProps,
     projectId: '7r312uiqyadpVPdnRoAggk',
   },
   ProfileSeo: {
-    Component: PlasmicProfileSeo,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileSeo').then(m => withAllowedProps(m.default, m.PlasmicProfileSeo__ArgProps))),
     id: 'AyZkzO0Ld0SI',
-    propsAllowed: PlasmicProfileSeo__ArgProps,
     projectId: '7r312uiqyadpVPdnRoAggk',
   },
   ProfileGallery: {
-    Component: PlasmicProfileGallery,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileGallery').then(m => withAllowedProps(m.default, m.PlasmicProfileGallery__ArgProps))),
     id: '-M0f8W0T-8eT',
-    propsAllowed: PlasmicProfileGallery__ArgProps,
     projectId: '7r312uiqyadpVPdnRoAggk',
   },
   FilterListView: {
-    Component: PlasmicFilterListView,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterListView').then(m => withAllowedProps(m.default, m.PlasmicFilterListView__ArgProps))),
     id: 'Z5K_XiJUvXFD',
-    propsAllowed: PlasmicFilterListView__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   FilterExpertiseView: {
-    Component: PlasmicFilterExpertiseView,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterExpertiseView').then(m => withAllowedProps(m.default, m.PlasmicFilterExpertiseView__ArgProps))),
     id: 'N8MUho5TZvBe',
-    propsAllowed: PlasmicFilterExpertiseView__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   FilterSelectedView: {
-    Component: PlasmicFilterSelectedView,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterSelectedView').then(m => withAllowedProps(m.default, m.PlasmicFilterSelectedView__ArgProps))),
     id: 'hzanYC1FO-Wr',
-    propsAllowed: PlasmicFilterSelectedView__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   FilterRow: {
-    Component: PlasmicFilterRow,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicFilterRow').then(m => withAllowedProps(m.default, m.PlasmicFilterRow__ArgProps))),
     id: 'OC23iWRW1Dia',
-    propsAllowed: PlasmicFilterRow__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   HomePageShortcuts: {
-    Component: PlasmicHomePageShortcuts,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts').then(m => withAllowedProps(m.default, m.PlasmicHomePageShortcuts__ArgProps))),
     id: 'pfHDjmK7Jo_j',
-    propsAllowed: PlasmicHomePageShortcuts__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   OnlineVisit: {
-    Component: PlasmicOnlineVisit,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit').then(m => withAllowedProps(m.default, m.PlasmicOnlineVisit__ArgProps))),
     id: 'kiuZ6fZVjKcZ',
-    propsAllowed: PlasmicOnlineVisit__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   SearchInput: {
-    Component: PlasmicSearch,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch').then(m => withAllowedProps(m.default, m.PlasmicSearch__ArgProps))),
     id: 'd_qMEJ14UZf0',
-    propsAllowed: PlasmicSearch__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   RecentSearch: {
-    Component: PlasmicRecentSearch,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch').then(m => withAllowedProps(m.default, m.PlasmicRecentSearch__ArgProps))),
     id: 'ARWFU9130hug',
-    propsAllowed: PlasmicRecentSearch__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   SeoBox: {
-    Component: PlasmicSeoBox,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSeoBox').then(m => withAllowedProps(m.default, m.PlasmicSeoBox__ArgProps))),
     id: 'LCOgDdMa8kxO',
-    propsAllowed: PlasmicSeoBox__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   Sort: {
-    Component: PlasmicSort,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSort').then(m => withAllowedProps(m.default, m.PlasmicSort__ArgProps))),
     id: 's-wlX7BnSeTl',
-    propsAllowed: PlasmicSort__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   ConsultBanner: {
-    Component: PlasmicConsultBanner,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicConsultBanner').then(m => withAllowedProps(m.default, m.PlasmicConsultBanner__ArgProps))),
     id: 'KmDr0VPQLI2_',
-    propsAllowed: PlasmicConsultBanner__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   ResultView: {
-    Component: PlasmicResultView,
+    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicResultView').then(m => withAllowedProps(m.default, m.PlasmicResultView__ArgProps))),
     id: 'NYqLbXm7Qk5C',
-    propsAllowed: PlasmicResultView__ArgProps,
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   Risman: {
-    Component: PlasmicRisman,
+    Component: dynamic(() => import('.plasmic/plasmic/risman/PlasmicRisman').then(m => withAllowedProps(m.default, m.PlasmicRisman__ArgProps))),
     id: 'KinPlL1Jj1j3',
-    propsAllowed: PlasmicRisman__ArgProps,
     projectId: 'bN5uNsAhTefwW3S14VjvMG',
   },
 };
