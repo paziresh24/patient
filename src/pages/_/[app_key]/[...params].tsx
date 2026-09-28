@@ -14,7 +14,6 @@ import { Report } from '@/modules/hamdast/components/report';
 import { HamdastWidget } from '@/modules/hamdast/components/widget';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import isEmpty from 'lodash/isEmpty';
 import { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,31 +33,9 @@ import Button from '@/common/components/atom/button';
 import Link from 'next/link';
 import { loadHamdastAppPageProps } from '@/modules/hamdast/utils/loadHamdastAppPageProps';
 
-export function replaceKeysInString(template: string, keys: string[], values: string[]) {
-  const regex = /{{(.*?)}}/g;
-
-  return template.replace(regex, (match, key) => {
-    const index = keys.indexOf(key);
-
-    return index !== -1 ? values[index] : match;
-  });
-}
-export function constructUrlWithQuery(template: string, queryParams: any) {
-  const [_, queryPart] = template.split('?');
-
-  if (isEmpty(queryParams)) return template;
-
-  const queryString = new URLSearchParams(queryParams).toString();
-  if (queryPart) {
-    const existingQueryParams = new URLSearchParams(queryPart);
-    for (const [key, value] of Object.entries<string>(queryParams)) {
-      existingQueryParams.set(key, value);
-    }
-    return `${_}?${existingQueryParams.toString()}`;
-  }
-
-  return queryString ? `${_}?${queryString}` : template;
-}
+// Lives in a module: appFrame used to import these from this page file, which dragged the page's
+// launcher imports (and their CSS) into the shared layout of every page.
+import { constructUrlWithQuery, replaceKeysInString } from '@/modules/hamdast/utils/appUrl';
 const Page = ({ page, app }: any) => {
   const {
     asPath,
@@ -205,7 +182,6 @@ const Page = ({ page, app }: any) => {
     }
   }, [app_key, isLogin, userPending, params?.[0]]);
 
-
   return (
     <LayoutWithHeaderAndFooter
       showSearchSuggestionButton={false}
@@ -228,8 +204,7 @@ const Page = ({ page, app }: any) => {
               return;
             }
             const hasHistory = window.history.length > 1;
-            const referrerSameOrigin =
-              document.referrer && document.referrer.startsWith(window.location.origin);
+            const referrerSameOrigin = document.referrer && document.referrer.startsWith(window.location.origin);
             if (!hasHistory || !referrerSameOrigin) {
               router.push('/_/');
             } else {
@@ -312,7 +287,13 @@ const Page = ({ page, app }: any) => {
       <HamdastDoctorServicePayment app_key={app?.key} app_name={app?.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
       <HamdastAuth app_key={app?.key} iframeRef={iframeRef} />
       <HamdastWidget app_name={app.display_name?.fa} app_id={app?.id} iframeRef={iframeRef} />
-      <HamdastSubscriptionPayment ref={subscriptionPaymentRef} app_key={app?.key} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
+      <HamdastSubscriptionPayment
+        ref={subscriptionPaymentRef}
+        app_key={app?.key}
+        app_name={app.display_name?.fa}
+        icon={app?.icon}
+        iframeRef={iframeRef}
+      />
       <HamdastRasanActivate app_name={app.display_name?.fa} iframeRef={iframeRef} />
       <HamdastRasanCharge iframeRef={iframeRef} />
       <HamdastSupport app_name={app.display_name?.fa} ref={supportRef} app_key={app?.key} iframeRef={iframeRef} />

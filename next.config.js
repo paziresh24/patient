@@ -69,9 +69,7 @@ const nextConfig = {
       transform: 'lodash/{{member}}',
     },
   },
-  transpilePackages: [
-    '@plasmicpkgs/plasmic-rich-components',
-  ],
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components'],
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev }) => {

@@ -9,7 +9,7 @@ import ChevronDownIcon from '.plasmic/plasmic/fragment_icons/icons/PlasmicIcon__
 import InfoIcon from '.plasmic/plasmic/fragment_icons/icons/PlasmicIcon__Info';
 import Icon17Icon from '.plasmic/plasmic/fragment_design_system/icons/PlasmicIcon__Icon17';
 import XIcon from '.plasmic/plasmic/fragment_icons/icons/PlasmicIcon__X';
-import projectcss from '.plasmic/plasmic/paziresh_24_booking/plasmic.module.css';
+import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import sty from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingSchedules.module.css';
 import { _useStyleTokens } from '.plasmic/plasmic/paziresh_24_booking/PlasmicStyleTokensProvider';
 import {

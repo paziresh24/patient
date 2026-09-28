@@ -1,3 +1,4 @@
+/* Shared base for Plasmic projects: lodash, nanoid, plasmic_basic_components, radix_ui, react_aria (identical reset rules, merged tokens). */
 :where(.all) {
   display: block;
   white-space: inherit;
@@ -15,6 +16,7 @@
   margin: 0;
   border-width: 0px;
 }
+
 :where(.__wab_expr_html_text *) {
   white-space: inherit;
   grid-row: auto;
@@ -33,6 +35,7 @@
 :where(.img) {
   display: inline-block;
 }
+
 :where(.__wab_expr_html_text img) {
   white-space: inherit;
 }
@@ -40,6 +43,7 @@
 :where(.li) {
   display: list-item;
 }
+
 :where(.__wab_expr_html_text li) {
   white-space: inherit;
 }
@@ -55,6 +59,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text span) {
   white-space: inherit;
   font-family: inherit;
@@ -78,6 +83,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text input) {
   white-space: inherit;
   font-family: inherit;
@@ -103,6 +109,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text textarea) {
   white-space: inherit;
   font-family: inherit;
@@ -130,6 +137,7 @@
   padding: 2px 6px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text button) {
   white-space: inherit;
   font-family: inherit;
@@ -150,6 +158,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text code) {
   white-space: inherit;
   font-family: inherit;
@@ -160,6 +169,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text pre) {
   white-space: inherit;
   font-family: inherit;
@@ -175,6 +185,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text p) {
   white-space: inherit;
   font-family: inherit;
@@ -194,6 +205,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text i) {
   white-space: inherit;
   font-family: inherit;
@@ -212,6 +224,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text em) {
   white-space: inherit;
   font-family: inherit;
@@ -229,6 +242,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text strong) {
   white-space: inherit;
   font-family: inherit;
@@ -242,6 +256,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h1) {
   white-space: inherit;
   font-size: inherit;
@@ -252,6 +267,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h2) {
   white-space: inherit;
   font-size: inherit;
@@ -262,6 +278,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h3) {
   white-space: inherit;
   font-size: inherit;
@@ -272,6 +289,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h4) {
   white-space: inherit;
   font-size: inherit;
@@ -282,6 +300,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h5) {
   white-space: inherit;
   font-size: inherit;
@@ -292,6 +311,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h6) {
   white-space: inherit;
   font-size: inherit;
@@ -301,6 +321,7 @@
 :where(.address) {
   font-style: inherit;
 }
+
 :where(.__wab_expr_html_text address) {
   white-space: inherit;
   font-style: inherit;
@@ -309,6 +330,7 @@
 :where(.a) {
   color: inherit;
 }
+
 :where(.__wab_expr_html_text a) {
   white-space: inherit;
   color: inherit;
@@ -318,6 +340,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ol) {
   white-space: inherit;
   list-style-type: none;
@@ -328,6 +351,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ul) {
   white-space: inherit;
   list-style-type: none;
@@ -337,6 +361,7 @@
 :where(.select) {
   padding: 2px 6px;
 }
+
 :where(.__wab_expr_html_text select) {
   white-space: inherit;
   padding: 2px 6px;
@@ -345,9 +370,11 @@
 .plasmic_default__component_wrapper {
   display: grid;
 }
+
 .plasmic_default__inline {
   display: inline;
 }
+
 .plasmic_page_wrapper {
   display: flex;
   width: 100%;
@@ -355,11 +382,15 @@
   align-items: stretch;
   align-self: start;
 }
+
 .plasmic_page_wrapper > * {
   height: auto !important;
 }
+
 .__wab_expr_html_text {
   white-space: normal;
 }
+
 :where(.root_reset) {
+
 }

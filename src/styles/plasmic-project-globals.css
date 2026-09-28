@@ -1,0 +1,11 @@
+/*
+ * The only unhashed Plasmic classes components use as literal strings (e.g. in rich-text
+ * spans). They used to come from the per-project global plasmic.css files _app imported;
+ * everything else in those files is duplicated, hashed, in each project's plasmic.module.css.
+ */
+.plasmic_default__component_wrapper {
+  display: grid;
+}
+.plasmic_default__inline {
+  display: inline;
+}

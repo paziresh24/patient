@@ -131,7 +131,6 @@
 
 .plasmic_mixins {
   --mixin-AHio1fEILgeF_white-space: pre-wrap;
-  --plasmic-mixin-selected-item_white-space: var(--mixin-AHio1fEILgeF_white-space);
 }
 
 :where(.all) {
@@ -151,6 +150,7 @@
   margin: 0;
   border-width: 0px;
 }
+
 :where(.__wab_expr_html_text *) {
   white-space: inherit;
   grid-row: auto;
@@ -169,6 +169,7 @@
 :where(.img) {
   display: inline-block;
 }
+
 :where(.__wab_expr_html_text img) {
   white-space: inherit;
 }
@@ -176,6 +177,7 @@
 :where(.li) {
   display: list-item;
 }
+
 :where(.__wab_expr_html_text li) {
   white-space: inherit;
 }
@@ -191,6 +193,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text span) {
   white-space: inherit;
   font-family: inherit;
@@ -214,6 +217,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text input) {
   white-space: inherit;
   font-family: inherit;
@@ -239,6 +243,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text textarea) {
   white-space: inherit;
   font-family: inherit;
@@ -266,6 +271,7 @@
   padding: 2px 6px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text button) {
   white-space: inherit;
   font-family: inherit;
@@ -286,6 +292,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text code) {
   white-space: inherit;
   font-family: inherit;
@@ -296,6 +303,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text pre) {
   white-space: inherit;
   font-family: inherit;
@@ -311,6 +319,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text p) {
   white-space: inherit;
   font-family: inherit;
@@ -326,6 +335,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h1) {
   white-space: inherit;
   font-size: inherit;
@@ -336,6 +346,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h2) {
   white-space: inherit;
   font-size: inherit;
@@ -346,6 +357,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h3) {
   white-space: inherit;
   font-size: inherit;
@@ -356,6 +368,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h4) {
   white-space: inherit;
   font-size: inherit;
@@ -366,6 +379,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h5) {
   white-space: inherit;
   font-size: inherit;
@@ -376,6 +390,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h6) {
   white-space: inherit;
   font-size: inherit;
@@ -385,6 +400,7 @@
 :where(.address) {
   font-style: inherit;
 }
+
 :where(.__wab_expr_html_text address) {
   white-space: inherit;
   font-style: inherit;
@@ -393,6 +409,7 @@
 :where(.a) {
   color: inherit;
 }
+
 :where(.__wab_expr_html_text a) {
   white-space: inherit;
   color: inherit;
@@ -402,6 +419,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ol) {
   white-space: inherit;
   list-style-type: none;
@@ -412,6 +430,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ul) {
   white-space: inherit;
   list-style-type: none;
@@ -421,6 +440,7 @@
 :where(.select) {
   padding: 2px 6px;
 }
+
 :where(.__wab_expr_html_text select) {
   white-space: inherit;
   padding: 2px 6px;
@@ -429,9 +449,11 @@
 .plasmic_default__component_wrapper {
   display: grid;
 }
+
 .plasmic_default__inline {
   display: inline;
 }
+
 .plasmic_page_wrapper {
   display: flex;
   width: 100%;
@@ -439,12 +461,15 @@
   align-items: stretch;
   align-self: start;
 }
+
 .plasmic_page_wrapper > * {
   height: auto !important;
 }
+
 .__wab_expr_html_text {
   white-space: normal;
 }
+
 :where(.root_reset) {
   font-family: var(--mixin-q3NryEb6TjYu_font-family);
   font-size: var(--mixin-q3NryEb6TjYu_font-size);
@@ -458,11 +483,7 @@
   white-space: var(--mixin-q3NryEb6TjYu_white-space);
 }
 
-:where(.root_reset) h1:where(.h1),
-h1:where(.root_reset.h1),
-:where(.root_reset .__wab_expr_html_text) h1,
-:where(.root_reset_tags) h1,
-h1:where(.root_reset_tags) {
+:where(.root_reset) h1:where(.h1), h1:where(.root_reset.h1), :where(.root_reset .__wab_expr_html_text) h1, :where(.root_reset_tags) h1, h1:where(.root_reset_tags) {
   color: var(--mixin-18uGx5DMx6_4_color);
   font-weight: var(--mixin-18uGx5DMx6_4_font-weight);
   font-size: var(--mixin-18uGx5DMx6_4_font-size);
@@ -470,11 +491,7 @@ h1:where(.root_reset_tags) {
   letter-spacing: var(--mixin-18uGx5DMx6_4_letter-spacing);
 }
 
-:where(.root_reset) h2:where(.h2),
-h2:where(.root_reset.h2),
-:where(.root_reset .__wab_expr_html_text) h2,
-:where(.root_reset_tags) h2,
-h2:where(.root_reset_tags) {
+:where(.root_reset) h2:where(.h2), h2:where(.root_reset.h2), :where(.root_reset .__wab_expr_html_text) h2, :where(.root_reset_tags) h2, h2:where(.root_reset_tags) {
   color: var(--mixin-ihgENPHiz60Q_color);
   font-size: var(--mixin-ihgENPHiz60Q_font-size);
   font-weight: var(--mixin-ihgENPHiz60Q_font-weight);
@@ -482,94 +499,53 @@ h2:where(.root_reset_tags) {
   line-height: var(--mixin-ihgENPHiz60Q_line-height);
 }
 
-:where(.root_reset) a:where(.a),
-a:where(.root_reset.a),
-:where(.root_reset .__wab_expr_html_text) a,
-:where(.root_reset_tags) a,
-a:where(.root_reset_tags) {
+:where(.root_reset) a:where(.a), a:where(.root_reset.a), :where(.root_reset .__wab_expr_html_text) a, :where(.root_reset_tags) a, a:where(.root_reset_tags) {
   color: var(--mixin-pRHOwgzGuAc6_color);
 }
 
-:where(.root_reset) h3:where(.h3),
-h3:where(.root_reset.h3),
-:where(.root_reset .__wab_expr_html_text) h3,
-:where(.root_reset_tags) h3,
-h3:where(.root_reset_tags) {
+:where(.root_reset) h3:where(.h3), h3:where(.root_reset.h3), :where(.root_reset .__wab_expr_html_text) h3, :where(.root_reset_tags) h3, h3:where(.root_reset_tags) {
   color: var(--mixin-5SUSdx24MG1R_color);
   font-size: var(--mixin-5SUSdx24MG1R_font-size);
   font-weight: var(--mixin-5SUSdx24MG1R_font-weight);
   line-height: var(--mixin-5SUSdx24MG1R_line-height);
 }
 
-:where(.root_reset) h4:where(.h4),
-h4:where(.root_reset.h4),
-:where(.root_reset .__wab_expr_html_text) h4,
-:where(.root_reset_tags) h4,
-h4:where(.root_reset_tags) {
+:where(.root_reset) h4:where(.h4), h4:where(.root_reset.h4), :where(.root_reset .__wab_expr_html_text) h4, :where(.root_reset_tags) h4, h4:where(.root_reset_tags) {
   color: var(--mixin-DNs00kZw04Ya_color);
   font-size: var(--mixin-DNs00kZw04Ya_font-size);
   font-weight: var(--mixin-DNs00kZw04Ya_font-weight);
   line-height: var(--mixin-DNs00kZw04Ya_line-height);
 }
 
-:where(.root_reset) code:where(.code),
-code:where(.root_reset.code),
-:where(.root_reset .__wab_expr_html_text) code,
-:where(.root_reset_tags) code,
-code:where(.root_reset_tags) {
+:where(.root_reset) code:where(.code), code:where(.root_reset.code), :where(.root_reset .__wab_expr_html_text) code, :where(.root_reset_tags) code, code:where(.root_reset_tags) {
   background: #f8f8f8;
   font-family: var(--mixin-w8jLkRLgOfOJ_font-family);
-  border-radius: var(--mixin-w8jLkRLgOfOJ_border-top-left-radius) var(--mixin-w8jLkRLgOfOJ_border-top-right-radius)
-    var(--mixin-w8jLkRLgOfOJ_border-bottom-right-radius) var(--mixin-w8jLkRLgOfOJ_border-bottom-left-radius);
-  padding: var(--mixin-w8jLkRLgOfOJ_padding-top) var(--mixin-w8jLkRLgOfOJ_padding-right) var(--mixin-w8jLkRLgOfOJ_padding-bottom)
-    var(--mixin-w8jLkRLgOfOJ_padding-left);
-  border-top: var(--mixin-w8jLkRLgOfOJ_border-top-width) var(--mixin-w8jLkRLgOfOJ_border-top-style)
-    var(--mixin-w8jLkRLgOfOJ_border-top-color);
-  border-right: var(--mixin-w8jLkRLgOfOJ_border-right-width) var(--mixin-w8jLkRLgOfOJ_border-right-style)
-    var(--mixin-w8jLkRLgOfOJ_border-right-color);
-  border-bottom: var(--mixin-w8jLkRLgOfOJ_border-bottom-width) var(--mixin-w8jLkRLgOfOJ_border-bottom-style)
-    var(--mixin-w8jLkRLgOfOJ_border-bottom-color);
-  border-left: var(--mixin-w8jLkRLgOfOJ_border-left-width) var(--mixin-w8jLkRLgOfOJ_border-left-style)
-    var(--mixin-w8jLkRLgOfOJ_border-left-color);
+  border-radius: var(--mixin-w8jLkRLgOfOJ_border-top-left-radius) var(--mixin-w8jLkRLgOfOJ_border-top-right-radius) var(--mixin-w8jLkRLgOfOJ_border-bottom-right-radius) var(--mixin-w8jLkRLgOfOJ_border-bottom-left-radius);
+  padding: var(--mixin-w8jLkRLgOfOJ_padding-top) var(--mixin-w8jLkRLgOfOJ_padding-right) var(--mixin-w8jLkRLgOfOJ_padding-bottom) var(--mixin-w8jLkRLgOfOJ_padding-left);
+  border-top: var(--mixin-w8jLkRLgOfOJ_border-top-width) var(--mixin-w8jLkRLgOfOJ_border-top-style) var(--mixin-w8jLkRLgOfOJ_border-top-color);
+  border-right: var(--mixin-w8jLkRLgOfOJ_border-right-width) var(--mixin-w8jLkRLgOfOJ_border-right-style) var(--mixin-w8jLkRLgOfOJ_border-right-color);
+  border-bottom: var(--mixin-w8jLkRLgOfOJ_border-bottom-width) var(--mixin-w8jLkRLgOfOJ_border-bottom-style) var(--mixin-w8jLkRLgOfOJ_border-bottom-color);
+  border-left: var(--mixin-w8jLkRLgOfOJ_border-left-width) var(--mixin-w8jLkRLgOfOJ_border-left-style) var(--mixin-w8jLkRLgOfOJ_border-left-color);
 }
 
-:where(.root_reset) blockquote:where(.blockquote),
-blockquote:where(.root_reset.blockquote),
-:where(.root_reset .__wab_expr_html_text) blockquote,
-:where(.root_reset_tags) blockquote,
-blockquote:where(.root_reset_tags) {
+:where(.root_reset) blockquote:where(.blockquote), blockquote:where(.root_reset.blockquote), :where(.root_reset .__wab_expr_html_text) blockquote, :where(.root_reset_tags) blockquote, blockquote:where(.root_reset_tags) {
   color: var(--mixin-J4wx2He9UaDF_color);
   padding-left: var(--mixin-J4wx2He9UaDF_padding-left);
-  border-left: var(--mixin-J4wx2He9UaDF_border-left-width) var(--mixin-J4wx2He9UaDF_border-left-style)
-    var(--mixin-J4wx2He9UaDF_border-left-color);
+  border-left: var(--mixin-J4wx2He9UaDF_border-left-width) var(--mixin-J4wx2He9UaDF_border-left-style) var(--mixin-J4wx2He9UaDF_border-left-color);
 }
 
-:where(.root_reset) pre:where(.pre),
-pre:where(.root_reset.pre),
-:where(.root_reset .__wab_expr_html_text) pre,
-:where(.root_reset_tags) pre,
-pre:where(.root_reset_tags) {
+:where(.root_reset) pre:where(.pre), pre:where(.root_reset.pre), :where(.root_reset .__wab_expr_html_text) pre, :where(.root_reset_tags) pre, pre:where(.root_reset_tags) {
   background: #f8f8f8;
   font-family: var(--mixin-6AmnGTSXkmCH_font-family);
-  border-radius: var(--mixin-6AmnGTSXkmCH_border-top-left-radius) var(--mixin-6AmnGTSXkmCH_border-top-right-radius)
-    var(--mixin-6AmnGTSXkmCH_border-bottom-right-radius) var(--mixin-6AmnGTSXkmCH_border-bottom-left-radius);
-  padding: var(--mixin-6AmnGTSXkmCH_padding-top) var(--mixin-6AmnGTSXkmCH_padding-right) var(--mixin-6AmnGTSXkmCH_padding-bottom)
-    var(--mixin-6AmnGTSXkmCH_padding-left);
-  border-top: var(--mixin-6AmnGTSXkmCH_border-top-width) var(--mixin-6AmnGTSXkmCH_border-top-style)
-    var(--mixin-6AmnGTSXkmCH_border-top-color);
-  border-right: var(--mixin-6AmnGTSXkmCH_border-right-width) var(--mixin-6AmnGTSXkmCH_border-right-style)
-    var(--mixin-6AmnGTSXkmCH_border-right-color);
-  border-bottom: var(--mixin-6AmnGTSXkmCH_border-bottom-width) var(--mixin-6AmnGTSXkmCH_border-bottom-style)
-    var(--mixin-6AmnGTSXkmCH_border-bottom-color);
-  border-left: var(--mixin-6AmnGTSXkmCH_border-left-width) var(--mixin-6AmnGTSXkmCH_border-left-style)
-    var(--mixin-6AmnGTSXkmCH_border-left-color);
+  border-radius: var(--mixin-6AmnGTSXkmCH_border-top-left-radius) var(--mixin-6AmnGTSXkmCH_border-top-right-radius) var(--mixin-6AmnGTSXkmCH_border-bottom-right-radius) var(--mixin-6AmnGTSXkmCH_border-bottom-left-radius);
+  padding: var(--mixin-6AmnGTSXkmCH_padding-top) var(--mixin-6AmnGTSXkmCH_padding-right) var(--mixin-6AmnGTSXkmCH_padding-bottom) var(--mixin-6AmnGTSXkmCH_padding-left);
+  border-top: var(--mixin-6AmnGTSXkmCH_border-top-width) var(--mixin-6AmnGTSXkmCH_border-top-style) var(--mixin-6AmnGTSXkmCH_border-top-color);
+  border-right: var(--mixin-6AmnGTSXkmCH_border-right-width) var(--mixin-6AmnGTSXkmCH_border-right-style) var(--mixin-6AmnGTSXkmCH_border-right-color);
+  border-bottom: var(--mixin-6AmnGTSXkmCH_border-bottom-width) var(--mixin-6AmnGTSXkmCH_border-bottom-style) var(--mixin-6AmnGTSXkmCH_border-bottom-color);
+  border-left: var(--mixin-6AmnGTSXkmCH_border-left-width) var(--mixin-6AmnGTSXkmCH_border-left-style) var(--mixin-6AmnGTSXkmCH_border-left-color);
 }
 
-:where(.root_reset) ul:where(.ul),
-ul:where(.root_reset.ul),
-:where(.root_reset .__wab_expr_html_text) ul,
-:where(.root_reset_tags) ul,
-ul:where(.root_reset_tags) {
+:where(.root_reset) ul:where(.ul), ul:where(.root_reset.ul), :where(.root_reset .__wab_expr_html_text) ul, :where(.root_reset_tags) ul, ul:where(.root_reset_tags) {
   display: var(--mixin--2fFMoE3YR2A_display);
   flex-direction: var(--mixin--2fFMoE3YR2A_flex-direction);
   align-items: var(--mixin--2fFMoE3YR2A_align-items);
@@ -581,11 +557,7 @@ ul:where(.root_reset_tags) {
   column-gap: var(--mixin--2fFMoE3YR2A_column-gap);
 }
 
-:where(.root_reset) ol:where(.ol),
-ol:where(.root_reset.ol),
-:where(.root_reset .__wab_expr_html_text) ol,
-:where(.root_reset_tags) ol,
-ol:where(.root_reset_tags) {
+:where(.root_reset) ol:where(.ol), ol:where(.root_reset.ol), :where(.root_reset .__wab_expr_html_text) ol, :where(.root_reset_tags) ol, ol:where(.root_reset_tags) {
   display: var(--mixin-zQn_P-lKS8qY_display);
   flex-direction: var(--mixin-zQn_P-lKS8qY_flex-direction);
   align-items: var(--mixin-zQn_P-lKS8qY_align-items);
@@ -597,46 +569,28 @@ ol:where(.root_reset_tags) {
   column-gap: var(--mixin-zQn_P-lKS8qY_column-gap);
 }
 
-:where(.root_reset) h5:where(.h5),
-h5:where(.root_reset.h5),
-:where(.root_reset .__wab_expr_html_text) h5,
-:where(.root_reset_tags) h5,
-h5:where(.root_reset_tags) {
+:where(.root_reset) h5:where(.h5), h5:where(.root_reset.h5), :where(.root_reset .__wab_expr_html_text) h5, :where(.root_reset_tags) h5, h5:where(.root_reset_tags) {
   color: var(--mixin-gkGcVpos_c4Q_color);
   font-size: var(--mixin-gkGcVpos_c4Q_font-size);
   font-weight: var(--mixin-gkGcVpos_c4Q_font-weight);
   line-height: var(--mixin-gkGcVpos_c4Q_line-height);
 }
 
-:where(.root_reset) h6:where(.h6),
-h6:where(.root_reset.h6),
-:where(.root_reset .__wab_expr_html_text) h6,
-:where(.root_reset_tags) h6,
-h6:where(.root_reset_tags) {
+:where(.root_reset) h6:where(.h6), h6:where(.root_reset.h6), :where(.root_reset .__wab_expr_html_text) h6, :where(.root_reset_tags) h6, h6:where(.root_reset_tags) {
   color: var(--mixin-npBuhL0KztWn_color);
   font-size: var(--mixin-npBuhL0KztWn_font-size);
   font-weight: var(--mixin-npBuhL0KztWn_font-weight);
   line-height: var(--mixin-npBuhL0KztWn_line-height);
 }
 
-:where(.root_reset) a:where(.a):hover,
-a:where(.root_reset.a):hover,
-:where(.root_reset .__wab_expr_html_text) a:hover,
-:where(.root_reset_tags) a:hover,
-a:where(.root_reset_tags):hover {
+:where(.root_reset) a:where(.a):hover, a:where(.root_reset.a):hover, :where(.root_reset .__wab_expr_html_text) a:hover, :where(.root_reset_tags) a:hover, a:where(.root_reset_tags):hover {
   color: var(--mixin-EiFVBm0ql2E__color);
 }
 
-:where(.root_reset) li:where(.li),
-li:where(.root_reset.li),
-:where(.root_reset .__wab_expr_html_text) li,
-:where(.root_reset_tags) li,
-li:where(.root_reset_tags) {
+:where(.root_reset) li:where(.li), li:where(.root_reset.li), :where(.root_reset .__wab_expr_html_text) li, :where(.root_reset_tags) li, li:where(.root_reset_tags) {
+
 }
 
-:where(.root_reset) p:where(.p),
-p:where(.root_reset.p),
-:where(.root_reset .__wab_expr_html_text) p,
-:where(.root_reset_tags) p,
-p:where(.root_reset_tags) {
+:where(.root_reset) p:where(.p), p:where(.root_reset.p), :where(.root_reset .__wab_expr_html_text) p, :where(.root_reset_tags) p, p:where(.root_reset_tags) {
+
 }

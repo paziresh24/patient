@@ -63,7 +63,7 @@ import Paziresh24Button from "../../Paziresh24Button"; // plasmic-import: YOhw5f
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import plasmic_paziresh_24_design_system_css from "../paziresh_24_design_system/plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
+import plasmic_paziresh_24_design_system_css from "../launcher/plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
 import projectcss from "./plasmic.module.css"; // plasmic-import: bN5uNsAhTefwW3S14VjvMG/projectcss
 import sty from "./PlasmicHamdastRismanWidget.module.css"; // plasmic-import: KinPlL1Jj1j3/css
 
