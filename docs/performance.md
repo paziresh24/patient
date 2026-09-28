@@ -192,6 +192,26 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 ---
 
+## ۳.۱۱ CSS مشترک همه‌ی صفحه‌ها (`_app`): ۳۷۸ ← ۱۷۲KB (2026-09-28)
+
+CSS `_app` روی **همه‌ی** صفحه‌ها render-blocking ه. دو مقصر داشت:
+
+**۱. فایل‌های سراسری `plasmic.css` هر پروژه (حدود ۱۶۰KB).** محتوای `plasmic.css` هر پروژه **دقیقاً همون** `plasmic.module.css`ه، و کامپوننت‌های generate‌شده فقط از نسخه‌ی module استفاده می‌کنن. تنها کلاس‌های بدون hash که به‌صورت رشته استفاده می‌شن `plasmic_default__inline` و `plasmic_default__component_wrapper`ن. استثنا `hamdast_khedmat`ه (codegen قدیمی‌تر: `root_reset_<id>` و `plasmic_tokens_<id>` سراسری، و tokenهای design system رو از طریق `@import`های خودش می‌گیره).
+- ⚠️ **پاک کردن importها از `_app` جواب نمی‌ده:** CLI پلاسمیک (`fixNextjsGlobalCssFileImports`) موقع هر sync، برای هر پروژه‌ای که `plasmic.css` داره، importش رو برمی‌گردونه.
+- **اصلاح:** importها سر جاشون می‌مونن. یه `NormalModuleReplacementPlugin` در `next.config.js` فقط importهایی رو که **خود `_app`** وارد کرده به `src/styles/plasmic-project-globals.css` (همون دو کلاس) هدایت می‌کنه. خدمت و `@import`های زنجیره‌ش دست‌نخورده می‌مونن. `_app` اون فایل رو صریحاً هم import می‌کنه.
+
+**۲. زنجیره‌ی لانچر هم‌دست (حدود ۵۰KB CSS، به‌علاوه‌ی JS).** سه مسیر استاتیک بود، هر سه برای چیزی که فقط کاربر واردشده یا پزشک می‌بینه:
+- `LauncherBlockNotifications` در `appBar`، `header` و `mobileNavbar`، و `LauncherDesktopApps` (فقط پزشک) در `header` ← `dynamic()` با SSR.
+- `appFrame` دو تابع URL رو از **فایل صفحه‌ی** `src/pages/_/[app_key]/[...params].tsx` import می‌کرد، و اون صفحه `LauncherProfile` رو استاتیک وارد می‌کنه. توابع رفتن به `src/modules/hamdast/utils/appUrl.ts`. ⚠️ **از فایل صفحه import نکن**؛ کل گراف اون صفحه همراهش میاد.
+
+**نتیجه:** `_app` از **۳۷۸KB به ۱۷۲KB** رسید. باقیش حدود ۱۳۳KB `globals.css` (Tailwind) و زنجیره‌ی خدمت (حدود ۳۵KB)ه.
+
+**بررسی:** build سبز. ظاهر خانه، سرچ، و `/_/apps` روی موبایل با پروداکشن یکی بود (تفاوت فقط داده‌ی API که روی localhost به‌خاطر CORS نمیاد). خطای hydration نبود. `real-flows` روی `localhost:3445`: ۶ تست پاس و ۵ تست skip (پروفایل و رزرو به‌خاطر CORS؛ keep-alive هنوز در `main` نیست). **تست نشده:** نوار لانچر پزشک و اعلان‌ها بعد از ورود. قبل از merge با اکانت پزشک چک بشه.
+
+**قدم بعدی:** Tailwind ‏(۱۳۳KB) ‏— `content` در `tailwind.config` و safelistها.
+
+---
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
@@ -203,7 +223,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 4.1 | nprogress بدون reflow اجباری (نوار CSS خالص یا بدون trickle) | ⏳ کم‌ریسک | حدود ۵۰۰ms در ×4، و روی همه‌ی صفحه‌ها اثر داره |
 | 4.2 | رندر تدریجی کارت‌های سرچ: چندتای اول همون لحظه، بقیه بعد از paint، یا `content-visibility: auto` برای کارت‌های بیرون از صفحه | ⏳ | فقط ۲ تا از ۲۰ کارت دیده می‌شن |
 | 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
-| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
+| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | 🟡 بیشترش انجام شد | ۳.۹ (`commons`)، ۳.۱۰ (Fragment)، ۳.۱۱ (`_app` ‏۳۷۸←۱۷۲KB). مونده: Tailwind سراسری (۱۳۳KB) و CSS خود `SearchResults` |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
 | 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |
