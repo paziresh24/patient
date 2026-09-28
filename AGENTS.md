@@ -92,7 +92,6 @@ CI runs the same specs in `search-e2e` on the MR's own build and blocks merge wh
 ## Gotchas
 
 - **Husky hooks are not actually installed** — `.husky/` has no `pre-commit`/`commit-msg` file despite `package.json` defining `lint-staged` + `commitlint.config.js`. Don't assume commits get auto-linted locally.
-- `middleware.ts` is a no-op stub, but its mere existence (no `matcher`) makes it run on every request and changes client prefetch: `next/link` prefetch sends a `/_next/data` request the server answers empty (`x-middleware-skip`). See `docs/performance.md`.
 - `legacy-peer-deps=true` in `.npmrc` — dependency tree may have version mismatches that npm won't flag.
 - `README.md`'s "Technologies Used" list is stale (omits Plasmic, Firebase, GrowthBook, Storybook). Don't treat it as authoritative.
 - CONTRIBUTING.md has two small inaccuracies: says PRs merge into "master" (actual default branch is `main`), and cites `https://localhost:8766` (actual `server.js` default is port 443/`$PORT`).
