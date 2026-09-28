@@ -3,7 +3,7 @@ import * as plasmicHost from '@plasmicapp/host';
 import type { NextRouter } from 'next/router';
 import { HeadManagerContext } from 'next/dist/shared/lib/head-manager-context.shared-runtime';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
-import { Context, ReactNode, useContext, useEffect, useRef } from 'react';
+import { Context, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createKeepAliveShownEmitter, KeepAliveShownContext, KeepAliveShownEmitter } from '@/common/hooks/useKeepAliveShown';
 
 /**
@@ -22,13 +22,42 @@ import { createKeepAliveShownEmitter, KeepAliveShownContext, KeepAliveShownEmitt
  * - it gets an **inert head manager**, so its <Head> tags (title, canonical, …) leave
  *   the document head instead of leaking into the next page.
  * `router.events` subscriptions still reach it (methods are forwarded to the real router).
+ *
+ * Render is pure (StrictMode / concurrent safe): a render only *reads* what the last commit
+ * left behind and derives the next state from it; every write (kept page record, router
+ * snapshot, hidden-since time) happens in a layout effect, i.e. only for renders React
+ * commits. A render that is replayed or thrown away changes nothing.
  */
 
 /** Route templates (`router.pathname`) that stay alive when navigated away from. */
 export const KEEP_ALIVE_ROUTES = new Set(['/s/[[...params]]']);
 
-/** Hidden longer than this → dropped on return and rebuilt fresh (stale results). */
-export const KEEP_ALIVE_MAX_HIDDEN_MS = 10 * 60 * 1000;
+/**
+ * Hidden longer than this → dropped on return and rebuilt fresh.
+ *
+ * Equal to react-query's default `cacheTime` on purpose, so result freshness on Back is what it
+ * was before keep-alive: the search query is `refetchOnMount: false` and client navigations get
+ * no server data (`withCSR`), so a remount within 5 minutes showed the cached results without
+ * refetching, and after 5 minutes the inactive query had been garbage-collected and was fetched
+ * again. A kept page never lets its query go inactive, so without this cap it would show cached
+ * results for as long as it stays hidden.
+ */
+export const KEEP_ALIVE_MAX_HIDDEN_MS = 5 * 60 * 1000;
+
+/**
+ * Devices reporting at most this much RAM (`navigator.deviceMemory`, GB) never keep a page:
+ * there the hidden page's memory raises the chance the OS discards the tab, which would turn
+ * the saved re-render into a full reload. Unknown (Safari/Firefox) → keep.
+ */
+export const KEEP_ALIVE_MIN_DEVICE_MEMORY_GB = 2;
+
+export function deviceCanKeepAlive(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  const memory = (navigator as any).deviceMemory;
+  return typeof memory !== 'number' || memory > KEEP_ALIVE_MIN_DEVICE_MEMORY_GB;
+}
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 const SNAPSHOT_KEYS = [
   'pathname',
@@ -55,13 +84,21 @@ export function snapshotRouter(router: NextRouter): Record<string, unknown> {
   return snapshot;
 }
 
-export type KeptRouterState = { live: NextRouter; visible: boolean; snapshot: Record<string, unknown> };
+export type KeptRouterState = {
+  live: NextRouter;
+  /** router values of the last *committed* render in which the page was visible */
+  snapshot: Record<string, unknown>;
+};
+
+/** The kept page is visible exactly when the current route is a keep-alive route. */
+const isKeptPageVisible = (router: NextRouter) => KEEP_ALIVE_ROUTES.has(router.pathname);
 
 /**
  * Router given to the kept page. Its identity never changes: switching the context value
  * would re-render every `useRouter()`/`next/link` consumer in the (hidden) page — hundreds
  * of Plasmic nodes, measured at ~10s on CPU x4. Instead it reads live values while visible
  * and the last visible snapshot while hidden. Methods/events always go to the live router.
+ * Visibility is derived from the live router, so nothing is flipped during render.
  */
 export function createKeptRouter(state: KeptRouterState): NextRouter {
   // Target MUST be the real router (never `{}`): `in`/`Object.keys` go to the target, and
@@ -71,7 +108,7 @@ export function createKeptRouter(state: KeptRouterState): NextRouter {
   // eslint-disable-next-line no-undef -- ES2015 global; this repo's eslint env predates it
   return new Proxy(state.live, {
     get(_target, prop) {
-      if (!state.visible && typeof prop === 'string' && prop in state.snapshot) return state.snapshot[prop];
+      if (typeof prop === 'string' && prop in state.snapshot && !isKeptPageVisible(state.live)) return state.snapshot[prop];
       const value = Reflect.get(state.live, prop);
       return typeof value === 'function' ? value.bind(state.live) : value;
     },
@@ -172,19 +209,19 @@ const STABILIZED_CONTEXTS: Stabilized[] = [
 
 function StableContext({ entry, frozen, children }: { entry: Stabilized; frozen: boolean; children: ReactNode }) {
   const live = useContext(entry.context);
-  const held = useRef(live);
-  const heldFingerprint = useRef(entry.fingerprint?.(live));
-  if (!frozen && held.current !== live && (entry.trusted?.(live) ?? true)) {
+  // State, not a ref: "adjusting state while rendering" is the pattern React supports — a
+  // render that is thrown away or replayed cannot leave a half-applied value behind.
+  const [held, setHeld] = useState(() => ({ value: live, fingerprint: entry.fingerprint?.(live) }));
+  let next = held;
+  if (!frozen && held.value !== live && (entry.trusted?.(live) ?? true)) {
     const nextFingerprint = entry.fingerprint?.(live);
     const same = entry.fingerprint
-      ? held.current?.growthbook === live?.growthbook && heldFingerprint.current === nextFingerprint
-      : sameContent(held.current, live);
-    if (!same) {
-      held.current = live;
-      heldFingerprint.current = nextFingerprint;
-    }
+      ? held.value?.growthbook === live?.growthbook && held.fingerprint === nextFingerprint
+      : sameContent(held.value, live);
+    if (!same) next = { value: live, fingerprint: nextFingerprint };
   }
-  return <entry.context.Provider value={held.current}>{children}</entry.context.Provider>;
+  if (next !== held) setHeld(next);
+  return <entry.context.Provider value={next.value}>{children}</entry.context.Provider>;
 }
 
 function StabilizeContexts({ frozen, children }: { frozen: boolean; children: ReactNode }) {
@@ -210,8 +247,6 @@ type KeptPage = {
   route: string;
   asPath: string;
   element: ReactNode;
-  routerState: KeptRouterState;
-  keptRouter: NextRouter;
   hiddenAt: number | null;
   /** bumped to force a fresh mount (expired while hidden) */
   generation: number;
@@ -277,41 +312,50 @@ export default function KeepAlivePages({
   // object rest copies own properties only, so with the class instance `router.push` was gone
   // and every search filter silently threw.
   const publicRouter = useContext(RouterContext) ?? router;
+  // Committed state only: written in the layout effect below, never during render.
   const kept = useRef<KeptPage | null>(null);
   const scroll = useRef<{ asPath: string; y: number } | null>(null);
+  // One router state + proxy for the component's lifetime (the public router never changes).
+  const [routerState] = useState<KeptRouterState>(() => ({ live: publicRouter, snapshot: snapshotRouter(router) }));
+  const [keptRouter] = useState(() => createKeptRouter(routerState));
   const keepable = KEEP_ALIVE_ROUTES.has(router.pathname);
-  let returningRender = false;
 
+  // Derive what this render shows from the last committed record — no writes here.
+  const prev = kept.current;
+  let next: KeptPage | null = prev;
+  let returning = false;
+  let expired = false;
   if (keepable) {
-    const prev = kept.current;
-    const expired = !!prev?.hiddenAt && Date.now() - prev.hiddenAt > KEEP_ALIVE_MAX_HIDDEN_MS;
+    expired = !!prev?.hiddenAt && Date.now() - prev.hiddenAt > KEEP_ALIVE_MAX_HIDDEN_MS;
     const fresh = !prev || expired;
     // Back to the exact URL it was hidden at: reuse the same element so React bails out and
     // nothing re-renders. Any other case renders normally with the new props/query.
-    const returning = !fresh && prev.hiddenAt !== null && prev.asPath === router.asPath;
-    returningRender = returning;
-    const routerState: KeptRouterState = fresh ? { live: publicRouter, visible: true, snapshot: {} } : prev.routerState;
-    routerState.live = publicRouter;
-    routerState.visible = true;
-    routerState.snapshot = snapshotRouter(router);
-    kept.current = {
+    returning = !fresh && prev.hiddenAt !== null && prev.asPath === router.asPath;
+    const reuse = returning || (!fresh && sameInputs(prev.pageInputs, pageInputs) && prev.asPath === router.asPath);
+    next = {
       route: router.pathname,
       asPath: router.asPath,
       pageInputs,
-      element:
-        returning || (!fresh && sameInputs(prev.pageInputs, pageInputs) && prev.asPath === router.asPath)
-          ? prev.element
-          : renderPage(),
-      routerState,
-      keptRouter: fresh ? createKeptRouter(routerState) : prev.keptRouter,
+      element: reuse && prev ? prev.element : renderPage(),
       hiddenAt: null,
       generation: (prev?.generation ?? 0) + (expired ? 1 : 0),
     };
-    if (expired) scroll.current = null; // fresh page starts at the top
-  } else if (kept.current) {
-    kept.current.routerState.visible = false;
-    if (kept.current.hiddenAt === null) kept.current.hiddenAt = Date.now();
+  } else if (prev && !deviceCanKeepAlive()) {
+    next = null; // low-memory device: let the page go, exactly as without keep-alive
   }
+
+  useIsomorphicLayoutEffect(() => {
+    if (keepable) {
+      kept.current = next;
+      routerState.snapshot = snapshotRouter(router);
+      if (expired) scroll.current = null; // fresh page starts at the top
+    } else if (next) {
+      kept.current = next.hiddenAt === null ? { ...next, hiddenAt: Date.now() } : next;
+    } else {
+      kept.current = null;
+      scroll.current = null;
+    }
+  });
 
   useEffect(() => {
     const onStart = () => {
@@ -333,14 +377,9 @@ export default function KeepAlivePages({
 
   return (
     <>
-      {kept.current && (
-        <KeepAliveSlot
-          key={`${kept.current.route}#${kept.current.generation}`}
-          visible={keepable}
-          returning={returningRender}
-          keptRouter={kept.current.keptRouter}
-        >
-          {kept.current.element}
+      {next && (
+        <KeepAliveSlot key={`${next.route}#${next.generation}`} visible={keepable} returning={returning} keptRouter={keptRouter}>
+          {next.element}
         </KeepAliveSlot>
       )}
       {!keepable && renderPage()}

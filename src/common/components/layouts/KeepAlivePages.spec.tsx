@@ -2,9 +2,15 @@ import { act, render } from '@testing-library/react';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
-import { ReactElement, useEffect, useState } from 'react';
+import { ReactElement, StrictMode, useEffect, useState } from 'react';
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
-import KeepAlivePages, { createKeptRouter, KEEP_ALIVE_MAX_HIDDEN_MS, sameContent, snapshotRouter } from './KeepAlivePages';
+import KeepAlivePages, {
+  createKeptRouter,
+  deviceCanKeepAlive,
+  KEEP_ALIVE_MAX_HIDDEN_MS,
+  sameContent,
+  snapshotRouter,
+} from './KeepAlivePages';
 
 const makeRouter = (pathname: string, asPath: string, query: Record<string, string> = {}) => {
   const handlers: Record<string, Array<() => void>> = {};
@@ -86,14 +92,63 @@ describe('KeepAlivePages', () => {
   });
 });
 
+describe('KeepAlivePages — pure render (StrictMode / concurrent)', () => {
+  beforeEach(() => {
+    searchMounts = 0;
+    seenAsPaths.length = 0;
+  });
+
+  it('behaves the same under StrictMode double render', () => {
+    const inStrict = (router: NextRouter, Page: () => ReactElement) => <StrictMode>{renderAt(router, Page)}</StrictMode>;
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender, getByTestId, container } = render(inStrict(search, SearchPage));
+    const firstId = getByTestId('search').textContent;
+
+    rerender(inStrict(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    expect(container.querySelector('[data-keep-alive="hidden"]')).toBeTruthy();
+
+    rerender(inStrict(search, SearchPage));
+    expect(getByTestId('search').textContent).toBe(firstId); // same instance, not remounted
+    expect(container.querySelector('[data-keep-alive="visible"]')).toBeTruthy();
+  });
+});
+
+describe('KeepAlivePages — low-memory devices', () => {
+  const setDeviceMemory = (gb: number | undefined) =>
+    Object.defineProperty(navigator, 'deviceMemory', { value: gb, configurable: true });
+  afterEach(() => setDeviceMemory(undefined));
+  beforeEach(() => {
+    searchMounts = 0;
+  });
+
+  it('does not keep the page when the device reports ≤ 2GB RAM (Back remounts, as before)', () => {
+    setDeviceMemory(2);
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender, getByTestId, container } = render(renderAt(search, SearchPage));
+    rerender(renderAt(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    expect(container.querySelector('[data-keep-alive]')).toBeNull();
+    rerender(renderAt(search, SearchPage));
+    expect(getByTestId('search').textContent).toBe('search#2');
+  });
+
+  it('keeps the page when the device reports more RAM, or nothing', () => {
+    expect(deviceCanKeepAlive()).toBe(true);
+    setDeviceMemory(4);
+    expect(deviceCanKeepAlive()).toBe(true);
+    setDeviceMemory(1);
+    expect(deviceCanKeepAlive()).toBe(false);
+  });
+});
+
 describe('createKeptRouter', () => {
   it('reads live values while visible, the snapshot while hidden; methods always live', () => {
     const live = makeRouter('/s/[[...params]]', '/s/a/', { params: 'a' } as any);
-    const state = { live, visible: true, snapshot: snapshotRouter(live) };
+    const state = { live, snapshot: snapshotRouter(live) };
     const kept = createKeptRouter(state);
     expect(kept.asPath).toBe('/s/a/');
 
-    state.visible = false;
+    // navigated to a non-kept route → hidden, derived from the live router itself
+    (live as any).pathname = '/dr/[slug]';
     (live as any).asPath = '/dr/x/';
     (live as any).query = { slug: 'x' };
     expect(kept.asPath).toBe('/s/a/');
@@ -101,8 +156,9 @@ describe('createKeptRouter', () => {
     kept.push('/next');
     expect(live.push).toHaveBeenCalledWith('/next');
 
-    state.visible = true;
-    expect(kept.asPath).toBe('/dr/x/');
+    (live as any).pathname = '/s/[[...params]]';
+    (live as any).asPath = '/s/b/';
+    expect(kept.asPath).toBe('/s/b/');
   });
 
   it('wraps the public router, so `{ query, ...router } = useRouter()` keeps push (search filters)', () => {
@@ -137,7 +193,7 @@ describe('createKeptRouter', () => {
 
   it('looks like the real router to `in` checks (next/link uses `beforePopState in router`)', () => {
     const live = Object.assign(makeRouter('/s/[[...params]]', '/s/a/'), { beforePopState: jest.fn() });
-    const kept = createKeptRouter({ live, visible: true, snapshot: snapshotRouter(live) });
+    const kept = createKeptRouter({ live, snapshot: snapshotRouter(live) });
     expect('beforePopState' in kept).toBe(true);
     expect('push' in kept).toBe(true);
   });
