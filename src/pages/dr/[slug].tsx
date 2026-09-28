@@ -282,6 +282,16 @@ const DoctorProfile = (props: any) => {
       });
     };
   }, [currentSlug, slug, growthbook]);
+  // Plasmic's GrowthbookGlobalContext overwrites `slug` with the viewer's own provider slug whenever a
+  // Plasmic section mounts. On the progressive shell sections mount after the layout effect above
+  // (legacy: under the spinner, before it), so restore it — a passive parent effect runs after the
+  // children's. The page-view gate below depends on it.
+  useEffect(() => {
+    if (!growthbook || !isClientShell) return;
+    const doctorSlugForGrowthbook = (typeof slug === 'string' && slug ? slug : null) ?? currentSlug;
+    if (growthbook.getAttributes().slug === doctorSlugForGrowthbook) return;
+    growthbook.setAttributes({ ...growthbook.getAttributes(), slug: doctorSlugForGrowthbook });
+  });
 
   const rateDebug = query.rateDebug === '1';
   const rateDebugSlug = slug ?? currentSlug;
@@ -389,9 +399,12 @@ const DoctorProfile = (props: any) => {
         });
       }
     }
+    // information?.id, not the object: the progressive assembly re-creates it on unrelated query
+    // status changes; the legacy single fetch changed it once (null → profile).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     dontShowRateDetails,
-    information,
+    isClientShell ? information?.id : information,
     slug,
     growthbook?.getAttributes()?.slug,
     slug,
