@@ -92,29 +92,35 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: fetchTags };
   const key = (piece: string, ...deps: unknown[]) => ['profilePiece', piece, slug, university ?? null, ...deps];
   const opts = (on: boolean) => ({ ...Q, enabled: enabled && on });
+  // Slug-keyed pieces keep the previous (optimistic URL-slug) data while re-fetching under validatedSlug.
+  const sopts = (on: boolean) => ({ ...opts(on), keepPreviousData: true });
 
   // ---- Tier A: all at once, no dependencies ----
   const nav = useQuery(key('slug'), () => resolveSlug(slug, university), opts(true));
-  const name = useQuery(key('name'), nn(() => P.fetchFullName(slug)), opts(true));
-  const expertise = useQuery(key('expertise'), nn(() => P.fetchExpertise(slug)), opts(true));
-  const image = useQuery(key('image'), nn(() => P.fetchImage(slug)), opts(true));
-  const bio = useQuery(key('bio'), nn(() => P.fetchBiography(slug)), opts(true));
-  const centers = useQuery(key('centers'), nn(() => P.fetchCenters(slug, university)), opts(true));
-  const gallery = useQuery(key('gallery'), nn(() => P.fetchGallery(slug, university)), opts(true));
-  const rate = useQuery(key('rate'), nn(() => P.fetchRateDetails(slug)), opts(true));
-  const waiting = useQuery(key('waiting'), nn(() => P.fetchWaitingTime(slug)), opts(true));
-  const pageView = useQuery(key('pv'), nn(() => P.fetchPageView(slug)), opts(!university));
-
-  // ---- Tier B: dependency gated ----
   const navigation = nav.data?.navigation;
   const render = navigation?.type === 'render' ? navigation : null;
   const validatedSlug = render?.validatedSlug ?? slug;
+  // Optimistic on the URL slug; once resolution says render under a different canonical slug
+  // (case/alias, or full-profile alias with no master user) every slug-keyed piece is re-issued under it.
+  const s = validatedSlug;
+  const name = useQuery(key('name', s), nn(() => P.fetchFullName(s)), sopts(true));
+  const expertise = useQuery(key('expertise', s), nn(() => P.fetchExpertise(s)), sopts(true));
+  const image = useQuery(key('image', s), nn(() => P.fetchImage(s)), sopts(true));
+  const bio = useQuery(key('bio', s), nn(() => P.fetchBiography(s)), sopts(true));
+  const centers = useQuery(key('centers', s), nn(() => P.fetchCenters(s, university)), sopts(true));
+  const gallery = useQuery(key('gallery', s), nn(() => P.fetchGallery(s, university)), sopts(true));
+  const rate = useQuery(key('rate', s), nn(() => P.fetchRateDetails(s)), sopts(true));
+  const waiting = useQuery(key('waiting', s), nn(() => P.fetchWaitingTime(s)), sopts(true));
+  const pageView = useQuery(key('pv', s), nn(() => P.fetchPageView(s)), sopts(!university));
+
+  // ---- Tier B: dependency gated ----
   // Pending until slug resolution settles on "render" (redirect / notFound never render pieces).
   const slugInfo = render ? render.slugInfo ?? null : undefined;
   const hideRates = !!(rate.data as any)?.hide_rates;
-  const reviewsOn = rate.isSuccess && !!rate.data && !hideRates;
+  // reviews are fetched under the final validatedSlug only (never the optimistic URL slug)
+  const reviewsOn = !!render && rate.isSuccess && !rate.isPreviousData && !!rate.data && !hideRates;
 
-  const reviews = useQuery(key('reviews'), nn(() => P.fetchReviews(slug)), opts(reviewsOn));
+  const reviews = useQuery(key('reviews', s), nn(() => P.fetchReviews(s)), opts(reviewsOn));
   const code = useQuery(key('code', validatedSlug), nn(() => P.fetchMedicalCode(validatedSlug, slugInfo)), opts(!!render));
   const risman = useQuery(key('risman', slugInfo?.owner_id ?? null, slugInfo?.server_id ?? null), nn(() => P.fetchRisman(slugInfo)), opts(!!render));
 
@@ -139,20 +145,20 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   };
 
   const consult = partial.centers !== undefined ? P.findConsultCenter(partial) : undefined;
-  const online = useQuery(key('online'), () => P.fetchOnlineServices(slug), opts(!!consult));
+  const online = useQuery(key('online', s), () => P.fetchOnlineServices(s), opts(!!consult));
   const tagsReady = fetchTags && partial.fullName !== undefined && partial.centers !== undefined;
-  const tags = useQuery(key('tags'), nn(() => P.fetchKeywordTags(slug, partial.fullName, partial.centers ?? null)), opts(tagsReady));
+  const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), opts(tagsReady));
   const linksReady = partial.centers !== undefined && partial.expertise !== undefined && partial.fullProfile !== undefined;
   const relatedLinks = useMemo(
     () => (linksReady ? P.resolveRelatedSpecialityLinks(partial) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [linksReady, partial.centers, partial.expertise, partial.fullProfile],
   );
-  const links = useQuery(key('links', relatedLinks.join('|')), nn(() => P.fetchInternalLinks(relatedLinks)), opts(linksReady));
+  const links = useQuery(key('links', s, relatedLinks.join('|')), nn(() => P.fetchInternalLinks(relatedLinks)), opts(linksReady));
 
   // DrProfile user lookup only when slugInfo carries no user_id (as the aggregator).
   const userOn = !university && !!render && !slugInfo?.user_id;
-  const user = useQuery(key('user'), nn(() => P.fetchUserData(slug)), opts(userOn));
+  const user = useQuery(key('user', s), nn(() => P.fetchUserData(s)), opts(userOn));
   const userData = university || (render && slugInfo?.user_id) ? null : isSettled(user) ? user.data ?? null : undefined;
 
   const pieces: P.ProfilePieces = {
@@ -160,7 +166,7 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
     onlineServices:
       partial.centers === undefined ? undefined : !consult ? null : online.isSuccess ? online.data.services : online.isError ? null : undefined,
     onlineChannels: partial.centers === undefined ? undefined : !consult ? [] : online.isSuccess ? online.data.channels : online.isError ? [] : undefined,
-    keywordTags: !fetchTags ? [] : settledValue(tags, []) ?? (isSettled(tags) ? [] : undefined),
+    keywordTags: !fetchTags ? [] : isSettled(tags) ? tags.data ?? [] : undefined,
     internalLinks: settledValue(links),
     userData,
   };
@@ -222,7 +228,9 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   );
 
   const complete = Object.values(pieces).every(v => v !== undefined);
-  const headFailed = name.isError && image.isError && expertise.isError;
+  // Only after slug resolution settled on render: the header queries are then keyed on the final slug,
+  // so a failure there is real (never raise it for optimistic URL-slug failures).
+  const headFailed = !!render && name.isError && image.isError && expertise.isError;
   const fatal = navigation?.type === 'notFound' ? { statusCode: 404 } : headFailed && !seed ? { statusCode: 500 } : null;
   return { props, pieces, seed, complete, fatal };
 }

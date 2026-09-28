@@ -14,7 +14,11 @@ function mockDeferred() {
 var mockD: Record<string, ReturnType<typeof mockDeferred>> = {}; // eslint-disable-line no-var
 // lazy: jest.mock factories run before this module body (hoisted imports)
 function mockGate(k: string) {
-  return jest.fn((..._a: any[]) => (mockD[k] = mockD[k] ?? mockDeferred()).promise);
+  return jest.fn((...a: any[]) => {
+    // requests under the alias' canonical slug get their own deferred: '<piece>@alias'
+    const id = a[0] === 'دکتر-کانونی-0' ? `${k}@alias` : k;
+    return (mockD[id] = mockD[id] ?? mockDeferred()).promise;
+  });
 }
 var mockSendEvent = jest.fn(); // eslint-disable-line no-var
 
@@ -51,6 +55,7 @@ const replace = jest.fn();
 Object.defineProperty(window, 'location', { value: { ...window.location, replace }, writable: true });
 
 import { useProgressiveProfile } from './useProgressiveProfile';
+import { getProfile } from '@/modules/profile/functions/getProfileData';
 const d = mockD;
 const wrap =
   (qc = new QueryClient(), strict = false) =>
@@ -100,6 +105,46 @@ it('tier B waits for its dependency', async () => {
   d.rate.resolve(R.rateDetails);
   await waitFor(() => expect(d.reviews).toBeDefined());
 });
+
+it('alias: validation error + full-profile under another slug → pieces re-issued under validatedSlug, no fatal', async () => {
+  const ALIAS = 'دکتر-کانونی-0';
+  (getProfile as jest.Mock).mockResolvedValueOnce({ fullProfileData: { slug: ALIAS } });
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => ['name', 'image', 'expertise', 'rate'].forEach(k => expect(d[k]).toBeDefined()));
+  // optimistic URL-slug header requests fail (slug unknown to drprofile) — incl. their one retry
+  for (const k of ['name', 'image', 'expertise']) {
+    d[k].reject(new Error('404'));
+    d[k].promise.catch(() => undefined);
+  }
+  d.rate.resolve(R.rateDetails);
+  await waitFor(() => expect(result.current.fatal).toBeNull());
+  d.slug.resolve(NOT_FOUND);
+  await waitFor(() => expect(d['name@alias']).toBeDefined());
+  expect(result.current.fatal).toBeNull();
+  expect(d.reviews).toBeUndefined(); // reviews only under validatedSlug
+  d['rate@alias'].resolve(R.rateDetails); // rate re-issued under the canonical slug too
+  await waitFor(() => expect(d['reviews@alias']).toBeDefined());
+  d['name@alias'].resolve(R.fullName);
+  d['image@alias'].resolve(R.image);
+  d['expertise@alias'].resolve(R.expertise);
+  await waitFor(() => expect(result.current.props.information?.display_name).toBe('تست نمونه'));
+  expect(result.current.props.slug).toBe(ALIAS);
+  expect(result.current.fatal).toBeNull();
+  expect(replace).not.toHaveBeenCalled();
+}, 10000);
+
+it('fatal 500: header pieces all fail under the final slug and there is no seed', async () => {
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => ['name', 'image', 'expertise'].forEach(k => expect(d[k]).toBeDefined()));
+  for (const k of ['name', 'image', 'expertise']) {
+    d[k].reject(new Error('500'));
+    d[k].promise.catch(() => undefined);
+  }
+  await new Promise(r => setTimeout(r, 1500)); // past the one retry
+  expect(result.current.fatal).toBeNull(); // slug resolution still pending
+  d.slug.resolve(R.slugValidation);
+  await waitFor(() => expect(result.current.fatal).toEqual({ statusCode: 500 }));
+}, 10000);
 
 it('slugInfo with user_id → user data never requested; widgets/biko wait for header pieces', async () => {
   renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
