@@ -1,8 +1,7 @@
 /*
- * Stand-in for the per-project global `.plasmic/plasmic/<project>/plasmic.css` imports in _app
- * (swapped in by next.config.js). Generated components style themselves through
- * plasmic.module.css; these are the only unhashed classes they use as literal strings.
- * Keep in sync with the same rules in any project's plasmic.css.
+ * The only unhashed Plasmic classes components use as literal strings (e.g. in rich-text
+ * spans). They used to come from the per-project global plasmic.css files _app imported;
+ * everything else in those files is duplicated, hashed, in each project's plasmic.module.css.
  */
 .plasmic_default__component_wrapper {
   display: grid;
