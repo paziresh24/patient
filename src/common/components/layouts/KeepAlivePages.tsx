@@ -35,14 +35,13 @@ export const KEEP_ALIVE_ROUTES = new Set(['/s/[[...params]]']);
 /**
  * Hidden longer than this → dropped on return and rebuilt fresh.
  *
- * Equal to react-query's default `cacheTime` on purpose, so result freshness on Back is what it
- * was before keep-alive: the search query is `refetchOnMount: false` and client navigations get
- * no server data (`withCSR`), so a remount within 5 minutes showed the cached results without
- * refetching, and after 5 minutes the inactive query had been garbage-collected and was fetched
- * again. A kept page never lets its query go inactive, so without this cap it would show cached
- * results for as long as it stays hidden.
+ * Product decision: 10 minutes. For comparison, before keep-alive a Back within 5 minutes
+ * (react-query's default `cacheTime`) also showed cached results without refetching — the
+ * search query is `refetchOnMount: false` and client navigations get no server data
+ * (`withCSR`). A kept page never lets its query go inactive, so without this cap it would show
+ * cached results for as long as it stays hidden.
  */
-export const KEEP_ALIVE_MAX_HIDDEN_MS = 5 * 60 * 1000;
+export const KEEP_ALIVE_MAX_HIDDEN_MS = 10 * 60 * 1000;
 
 /**
  * Devices reporting at most this much RAM (`navigator.deviceMemory`, GB) never keep a page:
