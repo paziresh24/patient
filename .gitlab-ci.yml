@@ -260,6 +260,14 @@ ci-app-image:
         - src/modules/search/**/*
         - .plasmic/plasmic/paziresh_24_search/**/*
         - src/pages/s/**/*
+        - src/pages/dr/**/*
+        - src/pages/center/**/*
+        - src/pages/booking/**/*
+        - src/pages/factor/**/*
+        - src/pages/index.tsx
+        - src/pages/apphome.tsx
+        - src/modules/profile/**/*
+        - src/common/hooks/useKeepAliveShown.ts
         - src/pages/_document.tsx
         - src/common/fragment/**/*
         - src/styles/plasmicRadixBaseCss.ts
@@ -688,7 +696,7 @@ search-e2e:
     - |
       # Playwright از داخلِ imageِ رسمی. repo با `docker cp` منتقل می‌شود چون workspaceِ jobِ
       # container روی فایل‌سیستمِ dind وجود ندارد (bind-mount این‌جا بی‌صدا خالی می‌شود).
-      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "npm i --no-save --registry=https://registry.npmmirror.com/ @playwright/test@1.49.1 && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
+      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "npm i --no-save --registry=https://registry.npmmirror.com/ @playwright/test@1.49.1 && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts e2e/specs/real-flows.spec.ts e2e/specs/search-back-keep-alive.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
     - docker cp . e2e-runner:/work
     - docker start -a e2e-runner
   after_script:
@@ -744,6 +752,17 @@ search-e2e:
         - .plasmic/plasmic/paziresh_24_search/**/*
         # — صفحه‌ای که تست‌ها واقعاً بازش می‌کنند (جا افتاده بود) —
         - src/pages/s/**/*
+        # — فلوهای واقعیِ کاربران (e2e/specs/real-flows.spec.ts، از Clarity): پروفایل، مرکز،
+        #   نوبت‌دهی، اپ، و layoutها (keep-alive صفحهٔ سرچ آن‌جاست) —
+        - src/pages/dr/**/*
+        - src/pages/center/**/*
+        - src/pages/booking/**/*
+        - src/pages/factor/**/*
+        - src/pages/index.tsx
+        - src/pages/apphome.tsx
+        - src/modules/profile/**/*
+        - src/common/components/layouts/**/*
+        - src/common/hooks/useKeepAliveShown.ts
         # — bootstrapِ سراسری: providerها، SDKها، contextهایی که کلِ درختِ Plasmic از آن‌ها تغذیه
         #   می‌شود. مصداقِ عینی: MR !155 فقط `growthbookGlobalContext.tsx` را عوض کرد و چون در این
         #   لیست نبود، بدونِ این گیت merge شد —

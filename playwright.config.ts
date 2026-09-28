@@ -72,7 +72,8 @@ export default defineConfig({
     timezoneId: 'Asia/Tehran',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    video: 'retain-on-failure',
+    // E2E_VIDEO=off where ffmpeg can't be downloaded (e.g. local machines in Iran)
+    video: process.env.E2E_VIDEO === 'off' ? 'off' : 'retain-on-failure',
     actionTimeout: 20_000,
     // ⚠️ بدونِ این، `waitForLoadState`/`waitForURL` **هیچ سقفی ندارند** (پیش‌فرضِ Playwright برای
     // navigationTimeout صفر = بی‌نهایت است، و `actionTimeout` شاملشان نمی‌شود). نتیجه‌ی واقعی

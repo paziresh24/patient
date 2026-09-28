@@ -72,7 +72,19 @@ Also enable pipelines for merge requests. To get inline comments later, change t
 
 ## Testing
 
-Jest + React Testing Library, `.spec.tsx` naming, colocated with source. Coverage is thin and uneven — concentrated almost entirely in `src/common/components/atom/*` and `src/modules/rate-and-review/`. Most modules (booking, search, dashboard) have no tests. No E2E runner.
+Jest + React Testing Library, `.spec.tsx` naming, colocated with source. Coverage is thin and uneven — concentrated almost entirely in `src/common/components/atom/*` and `src/modules/rate-and-review/`. Most modules (booking, search, dashboard) have no tests.
+
+E2E: Playwright in `e2e/` (see `e2e/README.md`).
+
+### Real-user flows — mandatory for every frontend change
+
+`e2e/specs/real-flows.spec.ts` encodes the paths real users actually take, extracted from Microsoft Clarity (project `4zn9fqioi8`): Google → doctor profile → «دریافت نوبت», Google → hospital → doctor, city/specialty landing → filters → doctor → Back → another doctor, card «نوبت‌دهی», direct `/booking/<slug>/` entry, home search, «نمایش نتایج بیشتر», the Android app shell, city → specialty. Before calling any frontend change done (and before opening/updating an MR):
+
+1. `npm run build && NODE_ENV=production PORT=3443 node server.js`, then
+   `E2E_BASE_URL=https://localhost:3443 E2E_VIDEO=off npm run e2e:real-flows` — must be green.
+2. `E2E_VIDEO=off npm run e2e:real-flows` against production — the baseline. A test red on both is a test or data problem; red only on the branch is a regression you introduced.
+
+CI runs the same specs in `search-e2e` on the MR's own build and blocks merge when they fail. When Clarity shows a new frequent path (Dashboard → smart events, Recordings entry/exit), add it here. The tests block analytics/Clarity so runs never pollute real data; never put personal data from Clarity (names, user IDs) into tests — pick doctors/centers live from results or the sitemap.
 
 ## Gotchas
 

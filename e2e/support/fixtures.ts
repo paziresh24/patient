@@ -30,7 +30,10 @@ const isProductionTarget = (baseURL?: string) => !!baseURL && /(^https:\/\/(www\
  *
  * ⛔ عمداً فقط روی هدفِ غیر-production: روی production هیچ بازنویسیِ هدری انجام نمی‌شود.
  */
-const OWN_API_CORS_PATTERNS = ['**/api/getbaseinfo**'];
+// drprofile/ravi-apis: the doctor page fetches its data from these on a *client* navigation
+// (search → doctor), so without the header every search→doctor flow rendered an empty profile
+// on a local build (2026-09-28, e2e/specs/real-flows.spec.ts).
+const OWN_API_CORS_PATTERNS = ['**/api/getbaseinfo**', 'https://drprofile.paziresh24.com/**', 'https://ravi-apis.paziresh24.com/**'];
 
 export const test = base.extend({
   page: async ({ page, baseURL }, use) => {
