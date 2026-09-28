@@ -1,5 +1,17 @@
 import { FIXTURE_SLUG, fixtureResponses as R } from './__fixtures__/aggregatorPieces';
 
+let lastPieces: any;
+jest.mock('./assembleProfile', () => {
+  const real = jest.requireActual('./assembleProfile');
+  return {
+    ...real,
+    assembleProfile: (p: any, c: any) => {
+      lastPieces = p;
+      return real.assembleProfile(p, c);
+    },
+  };
+});
+
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: jest.fn() }) }));
 jest.mock('@/common/apis/services/doctor/validateDoctorSlug', () => ({ validateDoctorSlug: jest.fn(async () => R.slugValidation) }));
 jest.mock('./getRateDetailsData', () => ({ getRateDetailsData: jest.fn(async () => R.rateDetails) }));
@@ -55,5 +67,11 @@ describe('getAggregatedProfileData (legacy) — characterization', () => {
   it('university (partner) call skips drprofile page-view/user/widgets', async () => {
     const out = await getAggregatedProfileData(FIXTURE_SLUG, 'uni', false, CLIENT_OPTIONS);
     expect(out).toMatchSnapshot();
+  });
+
+  it('assembleProfile(all pieces) equals the aggregator output', async () => {
+    const { assembleProfile } = await import('./assembleProfile');
+    const out = await getAggregatedProfileData(FIXTURE_SLUG, undefined, false, CLIENT_OPTIONS);
+    expect(assembleProfile(lastPieces!, { isServer: false, options: CLIENT_OPTIONS })).toEqual(out);
   });
 });
