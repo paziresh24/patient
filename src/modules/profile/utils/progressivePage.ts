@@ -37,7 +37,10 @@ export function progressiveHeadArgs<T extends HeadArgs>(args: T, seed: ProfileSe
     .filter(Boolean);
   return {
     ...args,
-    displayName: args.displayName ?? seed.display_name,
+    // Until the name piece arrives the assembled display_name is a slug-derived fallback
+    // («دکتر-…-1» → «دکتر … 1»); the seed is the real name, so it must win — else the header
+    // shows the wrong text and re-wraps when the name lands (CLS).
+    displayName: pieces.fullName === undefined ? seed.display_name : args.displayName ?? seed.display_name,
     imageUrl: args.imageUrl || seed.image,
     serviceList: pieces.expertise === undefined && seedServices.length > 0 ? seedServices : args.serviceList,
     pageViewCount: args.pageViewCount ?? (pieces.pageView === undefined ? seed.pageView : undefined),

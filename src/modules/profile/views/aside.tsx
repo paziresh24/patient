@@ -46,6 +46,24 @@ const OfficeFacilitiesWidget = dynamic(
   },
 );
 
+/**
+ * Progressive profile: load the aside's lazy chunks before its sections are revealed. A `dynamic()`
+ * component renders nothing (or its loading box) on first mount and grows when the chunk lands —
+ * after the section is already on screen, shifting everything below it (CLS). Once these chunks
+ * are loaded, the component mounts at its real size before the frame is painted.
+ */
+export const preloadAsideChunks = () =>
+  // next/dynamic's `preload` is not reachable on the forwardRef it returns, and the dynamic() calls
+  // must keep their inline `import()` (Next's loadable transform registers them for SSR hydration),
+  // so the same modules are imported here; the dynamic components then resolve from webpack's cache.
+  Promise.all([
+    import('./recommend'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'),
+    import('./rateReview/fragmentRateReview'),
+    import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget'),
+  ]);
+
 export const Aside = (data: any) => {
   const {
     information,

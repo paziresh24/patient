@@ -13,6 +13,8 @@ import {
 } from '@/modules/profile/utils/resolveDoctorProfileSlugNavigation';
 import { assembleProfile, type AggregatorOptions } from '@/modules/profile/functions/assembleProfile';
 import * as P from '@/modules/profile/functions/profilePieces';
+import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
+import { CENTERS } from '@/common/types/centers';
 import { getProfileSeedFromSearch, type ProfileSeed } from '@/modules/profile/utils/profileSeedFromSearch';
 import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
 
@@ -145,7 +147,17 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   };
 
   const consult = partial.centers !== undefined ? P.findConsultCenter(partial) : undefined;
-  const online = useQuery(key('online', s), () => P.fetchOnlineServices(s), opts(!!consult));
+  // Seed Services' own consult-services query with the same response: otherwise it refetches on
+  // mount and shows a 120px placeholder that grows into the online-visit card after reveal (CLS).
+  const online = useQuery(
+    key('online', s),
+    () =>
+      P.fetchOnlineServices(s).then(r => {
+        if (Array.isArray(r.services)) qc.setQueryData([ServerStateKeysEnum.DoctorCenterServices, s, CENTERS.CONSULT], r.services);
+        return r;
+      }),
+    opts(!!consult),
+  );
   const tagsReady = fetchTags && partial.fullName !== undefined && partial.centers !== undefined;
   const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), opts(tagsReady));
   const linksReady = partial.centers !== undefined && partial.expertise !== undefined && partial.fullProfile !== undefined;

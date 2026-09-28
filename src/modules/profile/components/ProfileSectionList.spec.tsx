@@ -60,4 +60,17 @@ describe('ProfileSectionList', () => {
     expect(busy.length).toBe(3);
     expect(container.querySelector('[data-section-id="reviews"] [aria-busy="true"]')).not.toBeNull();
   });
+
+  it('progressive: a new pendingKey mounts fresh skeleton nodes (moved nodes would count as layout shift)', () => {
+    const states: any = ['decided', 'pending', 'pending', 'pending'];
+    const { container, rerender } = render(
+      <ProfileSectionList sections={sections} allowFallback states={states} pendingKey={1} />,
+    );
+    const before = container.querySelector('[data-section-id="reviews"]');
+    rerender(<ProfileSectionList sections={sections} allowFallback states={states} pendingKey={1} />);
+    expect(container.querySelector('[data-section-id="reviews"]')).toBe(before);
+    rerender(<ProfileSectionList sections={sections} allowFallback states={states} pendingKey={2} />);
+    expect(container.querySelector('[data-section-id="reviews"]')).not.toBe(before);
+    expect(screen.getByText('نوبت')).toBeInTheDocument();
+  });
 });

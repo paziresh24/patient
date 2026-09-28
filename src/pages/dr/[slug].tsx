@@ -19,7 +19,7 @@ import { buildDoctorProfileJsonLds } from '@/modules/profile/functions/buildDoct
 import { useProfileSplunkEvent } from '@/modules/profile/hooks/useProfileEvent';
 import { useFeedbackDataStore } from '@/modules/profile/store/feedbackData';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
-import { Aside } from '@/modules/profile/views/aside';
+import { Aside, preloadAsideChunks } from '@/modules/profile/views/aside';
 import { sections } from '@/modules/profile/views/sections';
 import { getCookie } from 'cookies-next';
 import config from 'next/config';
@@ -72,7 +72,10 @@ import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBa
 import { useProgressiveProfile } from '@/modules/profile/hooks/useProgressiveProfile';
 import { ProfileSectionList } from '@/modules/profile/components/ProfileSectionList';
 import { ProfileSectionSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
-import { sectionReady } from '@/modules/profile/utils/sectionReadiness';
+import { sectionReady, type SectionId } from '@/modules/profile/utils/sectionReadiness';
+import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
+import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
+import { CENTERS } from '@/common/types/centers';
 import {
   isProgressiveProfileShell,
   progressiveHeadArgs,
@@ -134,6 +137,23 @@ const DoctorProfile = (props: any) => {
     isSsrErrorPage,
   });
   const progressive = useProgressiveProfile(currentSlug, isClientShell);
+  // Booking/Risman render a 198px placeholder until Saman availability arrives and then grow
+  // (measured: +245px after reveal → CLS). Hold them pending until it settles; same query key as
+  // Services/Risman/SamanBooking, so this only starts the shared request earlier.
+  const samanForReveal = useSamanDoctorAvailabilityStatus(isClientShell ? String(currentSlug ?? '') : '', {
+    enabled: isClientShell && !!currentSlug,
+  });
+  const samanSettled = samanForReveal.isSuccess || samanForReveal.isError;
+  const [asideChunksReady, setAsideChunksReady] = useState(false);
+  useEffect(() => {
+    if (!isClientShell || asideChunksReady) return;
+    let live = true;
+    const done = () => live && setAsideChunksReady(true);
+    Promise.resolve(preloadAsideChunks?.()).then(done, done);
+    return () => {
+      live = false;
+    };
+  }, [isClientShell, asideChunksReady]);
   // Analytics/profile-data side effects wait for every piece (same count/payload as a full render).
   const progressivePending = isClientShell && !progressive.complete;
   const clientData = isClientShell ? { props: progressive.props } : undefined;
@@ -298,6 +318,20 @@ const DoctorProfile = (props: any) => {
   const centerFacilitiesQuery = useDoctorCenterFacilities(user_id, centers, {
     enabled: !!user_id && Array.isArray(centers) && centers.length > 0,
     initialData: (centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? null,
+  });
+  // Client shell: the online-visit card re-lays out (+12px) when Hami's chat-lifecycle days land,
+  // which is after the booking section is revealed. Start that request here (same key as Services)
+  // and keep booking pending until it settles, so the card appears once, at its final height.
+  const chatLifecycleFlag = useFeatureIsOn('online-visit-chat-lifecycle-duration');
+  const lifecycleUserId = information?.user_id ?? user_id;
+  const chatLifecycleForReveal = useChatLifecycleAutoCloseHours({
+    enabled:
+      isClientShell &&
+      chatLifecycleFlag &&
+      Array.isArray(centers) &&
+      centers.some((c: any) => String(c?.id) === CENTERS.CONSULT),
+    doctorUserId: lifecycleUserId,
+    doctorSlug: lifecycleUserId ? undefined : String(currentSlug ?? ''),
   });
   const centerFacilities: CenterFacilitiesMap = {
     ...((centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? {}),
@@ -595,10 +629,17 @@ const DoctorProfile = (props: any) => {
   const sectionStates = isClientShell
     ? revealSectionStates(
         ['head', ...asideSections.map((x: any) => x.sectionId), ...mainSections.map((x: any) => x.sectionId)],
-        id => sectionReady(id, progressive.pieces, progressive.seed),
+        id => sectionReady(id, progressive.pieces, progressive.seed) && (!SAMAN_GATED.includes(id) || samanSettled) &&
+          (id !== 'booking' || !chatLifecycleForReveal.isPending) &&
+          (id === 'head' || asideChunksReady),
       )
     : undefined;
   const headPending = sectionStates?.[0] === 'pending';
+  // Bumps on every reveal so both columns remount their pending skeletons (no CLS from moving them).
+  const pendingKey = sectionStates?.filter(s => s === 'decided').length;
+  // The main column sits under the aside on mobile; while the aside still has skeletons the main
+  // column is all skeletons. Remount it once the aside is done so its box is new, not moved (CLS).
+  const asideDone = !sectionStates || sectionStates.slice(0, 1 + asideSections.length).every(s => s === 'decided');
 
   const brandName = customize?.partnerTitle || 'پذیرش24';
   const resolvedDocumentTitle =
@@ -757,7 +798,9 @@ const DoctorProfile = (props: any) => {
                             {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
                               <RaviGlobalContextsProvider>
                                 <div
-                                  className="self-center cursor-pointer"
+                                  // Client shell: the rate line is 24px until feedbacks arrive, 29px with
+                                  // the star rate — reserve it so the page below does not shift 5px.
+                                  className={`self-center cursor-pointer${isClientShell ? ' min-h-[29px]' : ''}`}
                                   role="button"
                                   tabIndex={0}
                                   aria-label="مشاهده نظرات و امتیاز پزشک"
@@ -801,14 +844,16 @@ const DoctorProfile = (props: any) => {
                 sections={asideSections}
                 allowFallback={false}
                 states={sectionStates?.slice(1, 1 + asideSections.length)}
+                pendingKey={pendingKey}
               />
             </div>
 
-            <div className="lg:float-right lg:w-[670px] flex flex-col space-y-3">
+            <div key={`main-${asideDone}`} className="lg:float-right lg:w-[670px] flex flex-col space-y-3">
               <ProfileSectionList
                 sections={mainSections}
                 allowFallback
                 states={sectionStates?.slice(1 + asideSections.length)}
+                pendingKey={pendingKey}
               />
             </div>
 
@@ -884,6 +929,8 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
     </LayoutWithHeaderAndFooter>
   );
 };
+
+const SAMAN_GATED: SectionId[] = ['booking', 'risman'];
 
 const isSearchOrBookingUrl = (url: string) => url.startsWith('/s') || url.startsWith('/booking');
 

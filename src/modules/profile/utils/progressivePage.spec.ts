@@ -47,9 +47,14 @@ describe('progressiveHeadArgs', () => {
     const out = progressiveHeadArgs(
       { ...real, displayName: 'واقعی', imageUrl: 'https://real', serviceList: ['x'], pageViewCount: 5 },
       seed,
-      { expertise: [], pageView: 5 } as any,
+      { expertise: [], pageView: 5, fullName: {} } as any,
     );
     expect(out).toMatchObject({ displayName: 'واقعی', imageUrl: 'https://real', serviceList: ['x'], pageViewCount: 5 });
+  });
+
+  it('seed name beats the slug-derived display_name while the name piece is pending', () => {
+    const out = progressiveHeadArgs({ ...real, displayName: 'دکتر الف ب 1' }, seed, { fullName: undefined } as any);
+    expect(out.displayName).toBe('الف ب');
   });
 
   it('no seed → args unchanged', () => {
