@@ -1,0 +1,109 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/fixtures';
+
+/**
+ * پروفایلِ تدریجی (docs/superpowers/specs/2026-09-28-progressive-profile-design.md).
+ *
+ * روی ناوبریِ کلاینتی (سرچ ← پروفایل) صفحه اسپینرِ تمام‌صفحه ندارد: هدر از همان فریمِ اول با دادهٔ
+ * کارتِ سرچ پر است، بقیهٔ بخش‌ها با اسکلتِ هم‌قد (`aria-busy="true"`) جا می‌گیرند و وقتی داده رسید
+ * بدونِ جابه‌جایی (CLS ≈ 0) جایگزین می‌شوند. پزشک‌ها همیشه زنده از نتایج انتخاب می‌شوند.
+ */
+
+const LISTING = '/s/tehran/internal/';
+
+const startClsObserver = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.__cls = 0;
+    w.__shifts = [];
+    new PerformanceObserver(list =>
+      list.getEntries().forEach((e: any) => {
+        if (e.hadRecentInput) return;
+        w.__cls += e.value;
+        w.__shifts.push({
+          value: e.value,
+          sources: (e.sources ?? []).map((s: any) => {
+            const el = s.node && (s.node.nodeType === 1 ? s.node : s.node.parentElement);
+            return {
+              section: el?.closest?.('[data-section-id]')?.getAttribute('data-section-id') ?? null,
+              tag: el?.tagName ?? null,
+              cls: String(el?.className ?? '').slice(0, 80),
+              prev: s.previousRect && { y: s.previousRect.y, h: s.previousRect.height },
+              curr: s.currentRect && { y: s.currentRect.y, h: s.currentRect.height },
+            };
+          }),
+        });
+      }),
+    ).observe({ type: 'layout-shift', buffered: false });
+  });
+
+test.describe('پروفایل تدریجی', () => {
+  test.use({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true });
+  test.beforeEach(({}, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'فقط موبایل (۴۱۲px) — ارتفاعِ اسکلت‌ها برای همین عرض اندازه شده');
+  });
+
+  test('از سرچ به پروفایل: بدون اسپینر تمام‌صفحه، هدر از همان فریم اول، CLS صفر', async ({ page }) => {
+    await page.goto(LISTING);
+    // هر کارت چند لینک دارد؛ لینکِ نام (h2) را می‌زنیم.
+    const card = page.locator('a[href*="/dr/"]:visible:has(h2)').nth(2);
+    await card.scrollIntoViewIfNeeded();
+    const name = (await card.locator('h2').first().innerText()).trim();
+    expect(name.length).toBeGreaterThan(2);
+    await startClsObserver(page);
+    // شبکهٔ کند، تا تکه‌ها با فاصلهٔ قابلِ دیدن برسند
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 200_000, uploadThroughput: 100_000 });
+    await card.tap();
+    await page.waitForURL(/\/dr\//);
+    await expect(page.locator('h1', { hasText: name }).or(page.getByText(name)).first()).toBeVisible({ timeout: 1500 });
+    await expect(page.locator('main .animate-spin, main [data-testid="loading"]')).toHaveCount(0);
+    await expect(page.locator('[aria-busy="true"]').first()).toBeAttached();
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+    await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await page.waitForTimeout(1000);
+    const { cls, shifts } = await page.evaluate(() => ({ cls: (window as any).__cls, shifts: (window as any).__shifts }));
+    test.info().annotations.push({ type: 'cls', description: `${cls} ${JSON.stringify(shifts)}` });
+    console.log('CLS', cls, JSON.stringify(shifts));
+    expect(cls).toBeLessThan(0.01);
+  });
+
+  test('برگشت به پروفایلِ دیده‌شده بدونِ اسکلت رندر می‌شود', async ({ page }) => {
+    await page.goto(LISTING);
+    const card = page.locator('a[href*="/dr/"]:visible').first();
+    await card.tap();
+    await page.waitForURL(/\/dr\//);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+    await page.goBack();
+    await page.waitForURL(/\/s\//);
+    await page.goForward();
+    await page.waitForURL(/\/dr\//);
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 300 });
+  });
+
+  test('اسلاگِ قدیمی هنوز ریدایرکت می‌شود', async ({ page, baseURL }) => {
+    await page.goto(LISTING);
+    // نامزدِ ریدایرکت را زنده می‌سازیم: اسلاگِ نتیجه بدونِ پسوندِ عددی («-1/») اغلب 301 است.
+    const hrefs = await page.locator('a[href*="/dr/"]').evaluateAll(as => as.map(a => new URL((a as HTMLAnchorElement).href).pathname));
+    const candidates = [...new Set(hrefs.filter(h => /-\d+\/$/.test(h)).map(h => h.replace(/-\d+\/$/, '/')))].slice(0, 10);
+    let from: string | null = null;
+    for (const c of candidates) {
+      const r = await page.request.get(new URL(c, baseURL).toString(), { maxRedirects: 0 });
+      if ([301, 302, 307, 308].includes(r.status())) {
+        from = c;
+        break;
+      }
+    }
+    test.skip(!from, 'هیچ اسلاگِ ریدایرکت‌شونده‌ای در نتایج پیدا نشد');
+    await page.evaluate(u => (window as any).next.router.push(u), from!);
+    await page.waitForURL(u => u.pathname.startsWith('/dr/') && u.pathname !== from, { timeout: 30_000 });
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+  });
+
+  test('اسلاگِ ناموجود ← صفحهٔ خطا، نه اسکلتِ بی‌پایان', async ({ page }) => {
+    await page.goto(LISTING);
+    await page.evaluate(() => (window as any).next.router.push('/dr/%D8%AF%DA%A9%D8%AA%D8%B1-%D9%86%D8%A7%D9%85%D9%88%D8%AC%D9%88%D8%AF-xyz/'));
+    await expect(page.getByText(/یافت نشد|404/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  });
+});
