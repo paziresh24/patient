@@ -600,9 +600,6 @@ const DoctorProfile = (props: any) => {
     : undefined;
   const headPending = sectionStates?.[0] === 'pending';
 
-  const withSeed = <T extends Record<string, any>>(args: T): T =>
-    isClientShell ? progressiveHeadArgs(args, progressive.seed, progressive.pieces) : args;
-
   const brandName = customize?.partnerTitle || 'پذیرش24';
   const resolvedDocumentTitle =
     (typeof documentTitleFromProps === 'string' && documentTitleFromProps.trim()) ||
@@ -722,74 +719,78 @@ const DoctorProfile = (props: any) => {
                   <Fragment2
                     Component={PlasmicProfileHead}
                     name="ProfileHead"
-                    args={withSeed({
-                      pageViewCount: profileData.history?.count_of_page_view,
-                      serviceList: useExpertiseChipsLikeSearch
-                        ? buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                            keywordTags: profileData.keywordTags,
-                          })
-                        : profileData.expertises?.expertises?.flatMap(({ alias_title }: any) =>
-                            String(alias_title ?? '')
-                              .split('|')
-                              .map((part: string) => part.trim())
-                              .filter(Boolean),
-                          ) ?? [],
-                      displayName: profileData.information.display_name,
-                      title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
-                      subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
-                      imageUrl: doctorProfileLcpImageUrl,
-                      slug: slug,
-                      children: (
-                        <div className="flex flex-col w-full gap-2">
-                          {hamdastWidgets
-                            ?.filter((widget: any) => widget?.placement?.includes?.('head'))
-                            ?.map((widget: any) => (
-                              <Hamdast
-                                key={widget.id}
-                                id={widget.id}
-                                app={widget?.app}
-                                backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
-                                profileData={profileData}
-                                widgetData={{
-                                  placement: widget?.placement,
-                                  placement_metadata: widget.placements_metadata,
-                                }}
-                              />
-                            ))}
-                          {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
-                            <RaviGlobalContextsProvider>
-                              <div
-                                className="self-center cursor-pointer"
-                                role="button"
-                                tabIndex={0}
-                                aria-label="مشاهده نظرات و امتیاز پزشک"
-                                onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
-                                onKeyDown={e => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault();
-                                    scrollIntoViewWithOffset('#reviews', 90);
-                                  }
-                                }}
-                              >
-                                <Fragment2
-                                  name="RateAndCommentCount2"
-                                  Component={PlasmicRateAndCommentCount}
-                                  args={{
-                                    ...profileData,
-                                    rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
-                                    rate:
-                                      customize.showRateAndReviews &&
-                                      !dontShowRateAndReviewMessage &&
-                                      formatAverageRate(profileData.feedbacks?.details?.average_rates),
-                                    hideRates: profileData.feedbacks?.details?.hide_rates,
+                    args={progressiveHeadArgs(
+                      {
+                        pageViewCount: profileData.history?.count_of_page_view,
+                        serviceList: useExpertiseChipsLikeSearch
+                          ? buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                              keywordTags: profileData.keywordTags,
+                            })
+                          : profileData.expertises?.expertises?.flatMap(({ alias_title }: any) =>
+                              String(alias_title ?? '')
+                                .split('|')
+                                .map((part: string) => part.trim())
+                                .filter(Boolean),
+                            ) ?? [],
+                        displayName: profileData.information.display_name,
+                        title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
+                        subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
+                        imageUrl: doctorProfileLcpImageUrl,
+                        slug: slug,
+                        children: (
+                          <div className="flex flex-col w-full gap-2">
+                            {hamdastWidgets
+                              ?.filter((widget: any) => widget?.placement?.includes?.('head'))
+                              ?.map((widget: any) => (
+                                <Hamdast
+                                  key={widget.id}
+                                  id={widget.id}
+                                  app={widget?.app}
+                                  backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
+                                  profileData={profileData}
+                                  widgetData={{
+                                    placement: widget?.placement,
+                                    placement_metadata: widget.placements_metadata,
                                   }}
                                 />
-                              </div>
-                            </RaviGlobalContextsProvider>
-                          ) : null}
-                        </div>
-                      ),
-                    })}
+                              ))}
+                            {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
+                              <RaviGlobalContextsProvider>
+                                <div
+                                  className="self-center cursor-pointer"
+                                  role="button"
+                                  tabIndex={0}
+                                  aria-label="مشاهده نظرات و امتیاز پزشک"
+                                  onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
+                                  onKeyDown={e => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      scrollIntoViewWithOffset('#reviews', 90);
+                                    }
+                                  }}
+                                >
+                                  <Fragment2
+                                    name="RateAndCommentCount2"
+                                    Component={PlasmicRateAndCommentCount}
+                                    args={{
+                                      ...profileData,
+                                      rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
+                                      rate:
+                                        customize.showRateAndReviews &&
+                                        !dontShowRateAndReviewMessage &&
+                                        formatAverageRate(profileData.feedbacks?.details?.average_rates),
+                                      hideRates: profileData.feedbacks?.details?.hide_rates,
+                                    }}
+                                  />
+                                </div>
+                              </RaviGlobalContextsProvider>
+                            ) : null}
+                          </div>
+                        ),
+                      },
+                      isClientShell ? progressive.seed : null,
+                      progressive.pieces,
+                    )}
                   />
                 </ProfileGlobalContextsProvider>
               )}

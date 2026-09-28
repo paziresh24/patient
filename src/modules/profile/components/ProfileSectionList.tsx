@@ -23,6 +23,11 @@ export const ProfileSectionList = ({ sections, allowFallback, states }: Props) =
           <div key={index} data-section-id={section.sectionId}>
             <ProfileSectionSkeleton id={section.sectionId} />
           </div>
+        ) : section.noWrapper ? (
+          // Section renders noWrapper children bare; `contents` keeps the layout unchanged.
+          <div key={index} className="contents" data-section-id={section.sectionId}>
+            <Section {...section}>{section[section.isShow ? 'children' : 'fallback']?.(section?.function?.())}</Section>
+          </div>
         ) : (
           <Section
             key={index}

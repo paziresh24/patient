@@ -181,7 +181,7 @@ export const Aside = (data: any) => {
     // Recommend
     {
       sectionId: 'recommend' as SectionId,
-      isShow: information?.should_recommend_other_doctors && centers[0] && expertises?.expertises?.[0],
+      isShow: information?.should_recommend_other_doctors && centers?.[0] && expertises?.expertises?.[0],
       function: () => {
         return {
           doctorId: information.id,

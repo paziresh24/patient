@@ -3,9 +3,20 @@ import { ProfileSectionList } from './ProfileSectionList';
 
 const sections = [
   { sectionId: 'booking', id: 'book-me', isShow: true, children: () => <div>نوبت</div> },
-  { sectionId: 'about', isShow: false, isShowFallback: true, children: () => <div>بیو</div>, fallback: () => <div>افزودن</div> },
+  {
+    sectionId: 'about',
+    isShow: false,
+    isShowFallback: true,
+    children: () => <div>بیو</div>,
+    fallback: () => <div>افزودن</div>,
+  },
   { sectionId: 'reviews', id: 'reviews', isShow: false, children: () => <div>نظرات</div> },
-  { sectionId: 'recommend', isShow: true, dataAttributes: { 'data-nosnippet': 'true' }, children: () => <div>پیشنهاد</div> },
+  {
+    sectionId: 'recommend',
+    isShow: true,
+    dataAttributes: { 'data-nosnippet': 'true' },
+    children: () => <div>پیشنهاد</div>,
+  },
 ];
 
 describe('ProfileSectionList', () => {
@@ -19,6 +30,18 @@ describe('ProfileSectionList', () => {
     const rec = container.querySelector('[data-section-id="recommend"]');
     expect(rec?.getAttribute('data-nosnippet')).toBe('true');
     expect(container.querySelectorAll('[aria-busy="true"]').length).toBe(0);
+  });
+
+  it('decided noWrapper section carries data-section-id', () => {
+    const { container } = render(
+      <ProfileSectionList
+        sections={[{ sectionId: 'insurance', noWrapper: true, isShow: true, children: () => <p>بیمه</p> }]}
+        allowFallback
+      />,
+    );
+    const el = container.querySelector('[data-section-id="insurance"]');
+    expect(el?.className).toBe('contents');
+    expect(el?.textContent).toBe('بیمه');
   });
 
   it('legacy main: renders fallback for isShowFallback', () => {
