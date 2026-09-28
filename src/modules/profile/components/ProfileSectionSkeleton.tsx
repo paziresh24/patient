@@ -20,13 +20,10 @@ export const SECTION_SKELETON_HEIGHT: Record<SectionId, number> = {
   recommend: 44,
 };
 
-const HEAD_VARIANT: SectionId[] = ['head'];
-const BOOKING_VARIANT: SectionId[] = ['booking'];
-
 export const ProfileSectionSkeleton = ({ id }: { id: SectionId }) => {
   const h = SECTION_SKELETON_HEIGHT[id];
 
-  if (HEAD_VARIANT.includes(id)) {
+  if (id === 'head') {
     return (
       <div className="bg-white p-4 flex flex-col gap-3" style={{ height: h }} aria-busy="true">
         <div className="flex gap-3 items-center">
@@ -40,7 +37,7 @@ export const ProfileSectionSkeleton = ({ id }: { id: SectionId }) => {
     );
   }
 
-  if (BOOKING_VARIANT.includes(id)) {
+  if (id === 'booking') {
     return (
       <div className="bg-white p-4 flex flex-col gap-3 md:rounded-lg" style={{ height: h }} aria-busy="true">
         <Skeleton w="50%" h="1.25rem" rounded="md" />

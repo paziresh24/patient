@@ -52,11 +52,11 @@ export function sectionReady(id: SectionId, p: ProfilePieces, seed: ProfileSeed 
     case 'gallery':
       return settled(p.gallery);
     case 'waiting':
-      return settled(p.rateDetails) && (!!p.rateDetails?.hide_rates || p.rateDetails === null || settled(p.reviews));
+      return feedbacksReady(p);
     case 'centers':
       return settled(p.centers) && settled(p.centerFacilities);
     case 'reviews':
-      return settled(p.rateDetails) && (!!p.rateDetails?.hide_rates || p.rateDetails === null || settled(p.reviews));
+      return feedbacksReady(p);
     case 'widgets':
       return settled(p.widgets);
     case 'insurance':
@@ -66,6 +66,11 @@ export function sectionReady(id: SectionId, p: ProfilePieces, seed: ProfileSeed 
     case 'recommend':
       return settled(p.centers) && settled(p.expertise);
   }
+}
+
+/** feedbacks (reviews card + waiting chart): rate details and, unless hidden/absent, reviews. */
+function feedbacksReady(p: ProfilePieces) {
+  return settled(p.rateDetails) && (!!p.rateDetails?.hide_rates || p.rateDetails === null || settled(p.reviews));
 }
 
 export type RevealState = 'pending' | 'decided';

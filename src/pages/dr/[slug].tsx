@@ -282,16 +282,6 @@ const DoctorProfile = (props: any) => {
       });
     };
   }, [currentSlug, slug, growthbook]);
-  // Plasmic's GrowthbookGlobalContext overwrites `slug` with the viewer's own provider slug whenever a
-  // Plasmic section mounts. On the progressive shell sections mount after the layout effect above
-  // (legacy: under the spinner, before it), so restore it — a passive parent effect runs after the
-  // children's. The page-view gate below depends on it.
-  useEffect(() => {
-    if (!growthbook || !isClientShell) return;
-    const doctorSlugForGrowthbook = (typeof slug === 'string' && slug ? slug : null) ?? currentSlug;
-    if (growthbook.getAttributes().slug === doctorSlugForGrowthbook) return;
-    growthbook.setAttributes({ ...growthbook.getAttributes(), slug: doctorSlugForGrowthbook });
-  });
 
   const rateDebug = query.rateDebug === '1';
   const rateDebugSlug = slug ?? currentSlug;
@@ -359,6 +349,31 @@ const DoctorProfile = (props: any) => {
     // Same key as Services (doctor.user_id ?? profileData.user_id, else seo.slug) → shared cache, no extra request.
     doctorSlug: lifecycleUserId ? undefined : slug,
   });
+  // Plasmic's GrowthbookGlobalContext overwrites `slug` with the viewer's own provider slug whenever a
+  // Plasmic section mounts. On the progressive shell sections mount after the layout effect above
+  // (legacy: under the spinner, before it), so restore it — a passive parent effect runs after the
+  // children's. The page-view gate below depends on it.
+  // Deps: sections mount only on commits driven by the progressive data / reveal inputs
+  // (progressive.props, samanSettled, asideChunksReady, chat-lifecycle pending), so re-running on
+  // those covers every Plasmic mount; the render-time GB slug covers any later overwrite that
+  // re-renders this page. Must not run for legacy SSR pages (isClientShell false).
+  const growthbookSlugAttr = growthbook?.getAttributes()?.slug;
+  useEffect(() => {
+    if (!growthbook || !isClientShell) return;
+    const doctorSlugForGrowthbook = (typeof slug === 'string' && slug ? slug : null) ?? currentSlug;
+    if (growthbook.getAttributes().slug === doctorSlugForGrowthbook) return;
+    growthbook.setAttributes({ ...growthbook.getAttributes(), slug: doctorSlugForGrowthbook });
+  }, [
+    growthbook,
+    isClientShell,
+    slug,
+    currentSlug,
+    growthbookSlugAttr,
+    progressive.props,
+    samanSettled,
+    asideChunksReady,
+    chatLifecycleForReveal.isPending,
+  ]);
   const centerFacilities: CenterFacilitiesMap = {
     ...((centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? {}),
     ...(centerFacilitiesQuery.data ?? {}),
@@ -407,7 +422,6 @@ const DoctorProfile = (props: any) => {
     isClientShell ? information?.id : information,
     slug,
     growthbook?.getAttributes()?.slug,
-    slug,
     growthbook?.ready,
     userPending,
     progressivePending,
