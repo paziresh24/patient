@@ -86,13 +86,14 @@ const useCustomize = create<{ customize: Partial<ThemeConfig>; setCustomize: (qu
   setCustomize: (query: any) => {
     if (!query) return;
 
-    return set(state => ({
-      ...state,
-      customize: {
-        ...state.customize,
-        ...query,
-      },
-    }));
+    return set(state => {
+      const customize = { ...state.customize, ...query };
+      // _app calls this on every navigation, usually with identical content. A new object
+      // re-rendered every subscriber (layout, search page, …) for nothing — see
+      // docs/performance.md §۳.۵. The config is small, so a JSON compare is cheap.
+      if (JSON.stringify(customize) === JSON.stringify(state.customize)) return state;
+      return { ...state, customize };
+    });
   },
 }));
 

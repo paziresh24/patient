@@ -64,6 +64,7 @@ import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
 import useLockScroll from '@/common/hooks/useLockScroll';
+import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
 
@@ -99,34 +100,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
-  const { lockScroll, openScroll } = useLockScroll();
 
-  const router = useRouter();
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/dr') || url.startsWith('/center')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof queries?.text === 'string') setUserSearchValue(queries.text);
@@ -155,7 +129,10 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   // search always has a fresh query_id, and pagination grows result.length, so both still emit.
   const lastSearchViewEmitKey = useRef<string | null>(null);
 
-  useEffect(() => {
+  // search_view / search_card_view / stat — must behave exactly as before keep-alive
+  // (owner rule: analytics events never change). The body is unchanged; it is a named
+  // function only so it can also run when the kept page is shown again (see below).
+  const emitSearchView = () => {
     if (growthbook.ready && !userPending && !isLoading) {
       // Check if this is a listing page (e.g., /s/city/doctor/)
       const isListingPage = (params as string[])?.length === 2 && (params as string[])?.[1] === 'doctor';
@@ -238,7 +215,21 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         ...(!isLanding && { centerTypeFilterPresence: 1 }),
       });
     }
+  };
+
+  useEffect(() => {
+    emitSearchView();
+    // Same trigger as before; emitSearchView reads this render's values like the old inline body.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, userPending, isLoading, growthbook.ready]);
+
+  // Keep-alive: Back no longer remounts this page, but before keep-alive every Back remounted
+  // it — resetting the dedupe ref and emitting search_view / search_card_view / stat again.
+  // Reproduce exactly that. docs/performance.md §۳.۵
+  useKeepAliveShown(() => {
+    lastSearchViewEmitKey.current = null;
+    emitSearchView();
+  });
 
   const handleNextPage = useCallback(() => {
     const currentPage = (queries?.page as string) ? (queries?.page as string) : 1;
@@ -416,12 +407,51 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       </div>
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
-      {isPageLoading && (
-        <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
-          <Loading width={50} />
-        </div>
-      )}
+      <ProfileNavigationOverlay />
     </>
+  );
+};
+
+/**
+ * Full-screen loader while leaving search for a doctor/center page. Owns its own state on
+ * purpose: this state used to live at the page root, so every route start/complete
+ * re-rendered the entire search tree — and with keep-alive (docs/performance.md §۳.۵) the
+ * page stays mounted, so that meant two full re-renders of a hidden page per navigation.
+ */
+const ProfileNavigationOverlay = () => {
+  const router = useRouter();
+  const { lockScroll, openScroll } = useLockScroll();
+  const [isPageLoading, setIsPageLoading] = useState(false);
+
+  useEffect(() => {
+    const handleRouteChangeStart = (url: string) => {
+      if (url.startsWith('/dr') || url.startsWith('/center')) {
+        setIsPageLoading(true);
+        lockScroll();
+      }
+    };
+
+    const handleRouteChangeComplete = () => {
+      setIsPageLoading(false);
+      openScroll();
+    };
+
+    router.events.on('routeChangeStart', handleRouteChangeStart);
+    router.events.on('routeChangeComplete', handleRouteChangeComplete);
+    router.events.on('routeChangeError', handleRouteChangeComplete);
+
+    return () => {
+      router.events.off('routeChangeStart', handleRouteChangeStart);
+      router.events.off('routeChangeComplete', handleRouteChangeComplete);
+      router.events.off('routeChangeError', handleRouteChangeComplete);
+    };
+  }, []);
+
+  if (!isPageLoading) return null;
+  return (
+    <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
+      <Loading width={50} />
+    </div>
   );
 };
 

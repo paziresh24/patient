@@ -73,7 +73,7 @@ type NextWindow = Window & {
   __NEXT_DATA__?: { buildId?: string };
 };
 
-type RouterLike = { locale?: string; locales?: string[]; asPath: string };
+type RouterLike = { locale?: string; locales?: string[]; asPath: string; prefetch?: (url: string) => Promise<void> };
 
 const HOVER_INTENT_MS = 80;
 
@@ -108,6 +108,11 @@ export function startNextDataPrefetch(router: RouterLike): () => void {
       if (!built || requested.has(built.dataHref) || uncacheablePages.has(built.page)) return;
       if (w.__SSG_MANIFEST?.has(built.page)) return;
       requested.add(built.dataHref);
+
+      // The destination's JS too: next/link only prefetches links it renders with prefetch on
+      // (viewport-visible, not `prefetch={false}`, not plain <a>/router.push). RUM showed
+      // /center/[slug] waiting p75 ~1.2s on its chunks. router.prefetch dedupes by route.
+      void router.prefetch?.(asPath)?.catch(() => undefined);
 
       // Same request shape as Next's fetchRetry(), so the HTTP cache entry is reusable.
       void fetch(built.dataHref, { credentials: 'same-origin', headers: { 'x-nextjs-data': '1' } })

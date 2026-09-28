@@ -23,12 +23,13 @@ import "../styles/globals.css";
 // The per-project plasmic.css files are not imported: components use the identical
 // plasmic.module.css; these are the only unhashed classes they reference. docs/performance.md §۳.۱۱
 import "../styles/plasmic-project-globals.css";
-import "../styles/nprogress.css";
+import "../styles/route-progress.css";
 import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
 import RouteProgress from "@/common/components/layouts/RouteProgress";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
+import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
@@ -212,7 +213,11 @@ function MyApp(props: AppProps) {
                 />
               </Head>
               <Hydrate state={pageProps.dehydratedState}>
-                {getLayout(<Component {...pageProps} />, router)}
+                <KeepAlivePages
+                  router={router}
+                  pageInputs={[Component, pageProps]}
+                  renderPage={() => getLayout(<Component {...pageProps} />, router)}
+                />
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
                 <Script

@@ -30,7 +30,14 @@ const isProductionTarget = (baseURL?: string) => !!baseURL && /(^https:\/\/(www\
  *
  * ⛔ عمداً فقط روی هدفِ غیر-production: روی production هیچ بازنویسیِ هدری انجام نمی‌شود.
  */
-const OWN_API_CORS_PATTERNS = ['**/api/getbaseinfo**'];
+// drprofile/ravi-apis: the doctor page fetches its data from these on a *client* navigation
+// (search → doctor), so without the header every search→doctor flow rendered an empty profile
+// on an origin our APIs don't allow (CI's http://app:3000, localhost:<port>). Locally, prefer
+// https://local.paziresh24.com — its origin is allowed, so no rewrite happens there at all.
+const OWN_API_CORS_PATTERNS = ['**/api/getbaseinfo**', 'https://drprofile.paziresh24.com/**', 'https://ravi-apis.paziresh24.com/**'];
+
+/** Origins our own APIs already allow (production, local.paziresh24.com): never rewrite headers there. */
+const isAllowedOrigin = (baseURL?: string) => !!baseURL && /^https:\/\/([a-z0-9-]+\.)?paziresh24\.com(:443)?(\/|$)/.test(baseURL);
 
 export const test = base.extend({
   page: async ({ page, baseURL }, use) => {
@@ -38,7 +45,7 @@ export const test = base.extend({
       for (const pattern of THIRD_PARTY_BLOCKLIST) {
         await page.route(pattern, route => route.abort());
       }
-      for (const pattern of OWN_API_CORS_PATTERNS) {
+      for (const pattern of isAllowedOrigin(baseURL) ? [] : OWN_API_CORS_PATTERNS) {
         await page.route(pattern, async route => {
           try {
             const response = await route.fetch();

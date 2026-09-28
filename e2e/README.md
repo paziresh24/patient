@@ -71,6 +71,24 @@ E2E_BOOKING_SUBMIT=1 npm run e2e
 | گاردِ بصری: chromeِ بالای لیستینگ + invariantهای چیدمان | `specs/visual.spec.ts` | ✅ سبز، دو اجرای پشت‌سرهم پایدار (+ mutation-test شد) |
 | لیستِ نوبت‌های من | `specs/appointments.spec.ts` | ⏸️ نوشته شده، **هنوز با حسابِ واقعی اجرا نشده** |
 | انتخاب بیمار → ثبتِ نهایی → لغو | `specs/booking-authenticated.spec.ts` | ⏸️ همان بالا |
+| **فلوهای واقعی کاربران از Clarity** (۹ مسیر، فقط موبایل) | `specs/real-flows.spec.ts` | ✅ production ۱۸/۱۸ و build لوکال سبز (2026-09-28) |
+| سرچ ← پزشک ← Back با keep-alive (نتایج، اسکرول، title، فیلترها، گوشی کم‌حافظه) | `specs/search-back-keep-alive.spec.ts` | ✅ |
+
+### فلوهای واقعی کاربران (`npm run e2e:real-flows`)
+
+از Clarity استخراج شده‌اند (۱.۳ میلیون session در ۳ روز، ۹۶٪ موبایل، ۷۵٪ ورودی از گوگل) و **قبل از هر
+تغییرِ فرانت** اجرا می‌شوند، هم روی build همان تغییر و هم روی production به‌عنوانِ مبنا (دستورها در
+`AGENTS.md` پروژه). در CI هم جزوِ `search-e2e` روی build همان MR هستند و merge را بلاک می‌کنند.
+
+- رویدادهای آماری و Clarity در این تست‌ها بلاک می‌شوند، حتی روی production، تا دادهٔ واقعی آلوده نشود.
+- هیچ دادهٔ شخصی‌ای از Clarity در تست نیست؛ پزشک از نتایجِ زنده و بیمارستان از sitemap انتخاب می‌شود.
+- **هدفِ لوکال: `https://local.paziresh24.com`** (در hosts به 127.0.0.1، سرور با `PORT=443`). APIهای ما
+  این origin را مجاز می‌دانند، پس پروفایل و نوبت‌دهی هم کامل اجرا می‌شوند (۱۷ از ۱۷، 2026-09-28)، بدونِ
+  هیچ دست‌کاریِ CORS. روی `localhost:<port>` و در CI (`http://app:3000`) پاسخِ `drprofile` و `ravi-apis`
+  هدرِ CORS می‌گیرد (`support/fixtures.ts`)؛ بدونِ آن هر «سرچ ← پزشک» پروفایلِ خالی نشان می‌داد.
+- `E2E_VIDEO=off` جایی که ffmpegِ Playwright دانلود نمی‌شود (ماشین‌های داخلِ ایران).
+- مسیرِ جدیدی که در Clarity پرتکرار شد (Dashboard ← Smart events، یا Recordings ← Entry/Exit) این‌جا
+  اضافه شود.
 
 دو ردیفِ آخر از روی نقشه‌ی رویدادهای قیف نوشته شده‌اند
 (`ghane/docs/infrastructure-maneuver/analytics-events-map.md`) و اولین اجرا با حسابِ تست ممکن است

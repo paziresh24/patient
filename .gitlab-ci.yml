@@ -226,12 +226,23 @@ ci-app-image:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
       CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE"
-      docker build --provenance=false \
+      # Layer cache across pipelines: every job gets an empty dind, so without this each push
+      # rebuilt from zero (npm ci + next build, ~12 min) even when only e2e/CI files changed, and
+      # npm ci hit the mirror's 429. The tag stays ci-<sha>; `ci-cache` only carries the inline
+      # BuildKit cache of the last successful build. Unchanged lockfile -> npm ci layer reused;
+      # unchanged build context (.dockerignore drops e2e/, docs/, CI files) -> next build reused too.
+      CACHE_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-cache"
+      echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE (cache: $CACHE_IMAGE)"
+      DOCKER_BUILDKIT=1 docker build --provenance=false \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$CACHE_IMAGE" \
         -t "$CI_IMAGE" \
+        -t "$CACHE_IMAGE" \
         .
       echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
       docker push "$CI_IMAGE"
+      # Best effort: a failed cache push must never fail the gate.
+      docker push "$CACHE_IMAGE" || echo "WARN: could not push $CACHE_IMAGE (next build starts cold)"
   # Infra-only retry: a real Next/build failure must not burn 2–3× wall-clock.
   retry:
     max: 1
@@ -260,6 +271,14 @@ ci-app-image:
         - src/modules/search/**/*
         - .plasmic/plasmic/paziresh_24_search/**/*
         - src/pages/s/**/*
+        - src/pages/dr/**/*
+        - src/pages/center/**/*
+        - src/pages/booking/**/*
+        - src/pages/factor/**/*
+        - src/pages/index.tsx
+        - src/pages/apphome.tsx
+        - src/modules/profile/**/*
+        - src/common/hooks/useKeepAliveShown.ts
         - src/pages/_document.tsx
         - src/common/fragment/**/*
         - src/styles/plasmicRadixBaseCss.ts
@@ -688,7 +707,10 @@ search-e2e:
     - |
       # Playwright از داخلِ imageِ رسمی. repo با `docker cp` منتقل می‌شود چون workspaceِ jobِ
       # container روی فایل‌سیستمِ dind وجود ندارد (bind-mount این‌جا بی‌صدا خالی می‌شود).
-      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "npm i --no-save --registry=https://registry.npmmirror.com/ @playwright/test@1.49.1 && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
+      # Only @playwright/test is installed, in /tmp/pw, and linked in. `npm i <pkg>` inside /work
+      # installed the WHOLE project (package.json + lockfile) from the npm mirror just to get it,
+      # and the mirror started answering 429 (pipelines 26804/26835). The specs need nothing else.
+      docker create --name e2e-runner --network e2e-net         -e E2E_BASE_URL=http://app:3000 -e E2E_BROWSER_CHANNEL= -e CI=true -e E2E_UPDATE_SNAPSHOTS="$E2E_UPDATE_SNAPSHOTS"         -w /work "$E2E_IMAGE"         sh -lc "mkdir -p /tmp/pw && cd /tmp/pw && npm init -y > /dev/null && npm i --no-audit --no-fund --registry=https://registry.npmmirror.com/ @playwright/test@1.49.1 && cd /work && { [ -e node_modules ] || ln -s /tmp/pw/node_modules node_modules; } && npx playwright test --project=mobile e2e/specs/search.spec.ts e2e/specs/ssr-critical-markup.spec.ts e2e/specs/ssr-style-dedupe.spec.ts e2e/specs/dialog-city-select.spec.ts e2e/specs/card-content.spec.ts e2e/specs/card-visual.spec.ts e2e/specs/card-instrumentation.spec.ts e2e/specs/real-flows.spec.ts e2e/specs/search-back-keep-alive.spec.ts ${E2E_UPDATE_SNAPSHOTS:+--update-snapshots}"
     - docker cp . e2e-runner:/work
     - docker start -a e2e-runner
   after_script:
@@ -744,6 +766,17 @@ search-e2e:
         - .plasmic/plasmic/paziresh_24_search/**/*
         # — صفحه‌ای که تست‌ها واقعاً بازش می‌کنند (جا افتاده بود) —
         - src/pages/s/**/*
+        # — فلوهای واقعیِ کاربران (e2e/specs/real-flows.spec.ts، از Clarity): پروفایل، مرکز،
+        #   نوبت‌دهی، اپ، و layoutها (keep-alive صفحهٔ سرچ آن‌جاست) —
+        - src/pages/dr/**/*
+        - src/pages/center/**/*
+        - src/pages/booking/**/*
+        - src/pages/factor/**/*
+        - src/pages/index.tsx
+        - src/pages/apphome.tsx
+        - src/modules/profile/**/*
+        - src/common/components/layouts/**/*
+        - src/common/hooks/useKeepAliveShown.ts
         # — bootstrapِ سراسری: providerها، SDKها، contextهایی که کلِ درختِ Plasmic از آن‌ها تغذیه
         #   می‌شود. مصداقِ عینی: MR !155 فقط `growthbookGlobalContext.tsx` را عوض کرد و چون در این
         #   لیست نبود، بدونِ این گیت merge شد —

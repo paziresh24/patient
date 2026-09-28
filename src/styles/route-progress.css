@@ -1,0 +1,40 @@
+/* Route-change progress bar — see src/common/components/layouts/RouteProgress.tsx.
+   Only transform/opacity are animated, so nothing here triggers layout or main-thread work. */
+.route-progress {
+  position: fixed;
+  z-index: 9999;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--route-progress-height, 2px);
+  background: var(--route-progress-color, #3861fb);
+  pointer-events: none;
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.route-progress[data-state='loading'] {
+  opacity: 1;
+  /* Fast start, then slows down asymptotically — the nprogress "trickle", without JS. */
+  animation: route-progress-trickle 12s cubic-bezier(0.05, 0.75, 0.2, 1) forwards;
+}
+.route-progress[data-state='done'] {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: transform 200ms ease-out, opacity 300ms ease 200ms;
+}
+@keyframes route-progress-trickle {
+  from {
+    transform: scaleX(var(--route-progress-min, 0.3));
+  }
+  to {
+    transform: scaleX(0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-progress[data-state='loading'] {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+}

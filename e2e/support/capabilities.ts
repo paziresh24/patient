@@ -18,10 +18,19 @@
  */
 const PRODUCTION_TARGET = /^https:\/\/(www\.)?paziresh24\.com\/?$/;
 
+/**
+ * لوکال روی `https://local.paziresh24.com` (پورت ۴۴۳، در hosts به 127.0.0.1) هم فلوی کامل را سرو
+ * می‌کند: APIها این origin را مجاز می‌دانند، پس مشکلِ CORSِ بالا روی آن نیست. اندازه‌گیری
+ * 2026-09-28: پروفایل، نوبت‌دهی عمومی و همهٔ real-flows روی این هدف سبز (۱۳ از ۱۳).
+ * روی `localhost:<port>` همچنان نه.
+ */
+const LOCAL_TRUSTED_TARGET = /^https:\/\/local\.paziresh24\.com\/?$/;
+
 export function shouldRunFullFlows(baseURL: string | undefined): boolean {
   if (process.env.E2E_FORCE_FULL_FLOWS === '1') return true;
   if (!baseURL) return false;
-  return PRODUCTION_TARGET.test(baseURL.replace(/\/$/, '') + '/');
+  const target = baseURL.replace(/\/$/, '') + '/';
+  return PRODUCTION_TARGET.test(target) || LOCAL_TRUSTED_TARGET.test(target);
 }
 
 export const FULL_FLOW_SKIP =

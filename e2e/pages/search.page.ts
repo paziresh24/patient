@@ -50,8 +50,14 @@ export class SearchPage {
   /** «صفحه‌ی نتایج سالم است» = حداقل چند کارتِ واقعی رندر شده. */
   async expectHealthyResults() {
     await expect(this.doctorCards.first()).toBeVisible({ timeout: 30_000 });
-    const count = await this.uniqueDoctorLinks();
-    expect(count.length, `تعدادِ نتایجِ یکتا کمتر از ${MIN_RESULTS} است`).toBeGreaterThanOrEqual(MIN_RESULTS);
+    // کارت‌ها تدریجی رندر می‌شوند (docs/performance.md §۳.۴)؛ شمردنِ لحظه‌ایِ بعد از اولین کارت روی
+    // ماشینِ کند (CI، pipeline 26819) کمتر از ۵ می‌دید. صبر تا حدِ نصاب، نه یک نمونهٔ لحظه‌ای.
+    await expect
+      .poll(async () => (await this.uniqueDoctorLinks()).length, {
+        message: `تعدادِ نتایجِ یکتا کمتر از ${MIN_RESULTS} است`,
+        timeout: 20_000,
+      })
+      .toBeGreaterThanOrEqual(MIN_RESULTS);
   }
 
   /** هر کارت چند لینک به یک پزشک دارد (عکس/نام/دکمه) ⇒ یکتاسازی لازم است. */
