@@ -266,18 +266,23 @@ function KeepAliveSlot({
   children: ReactNode;
 }) {
   const headManager = useContext(HeadManagerContext);
-  const shown = useRef<KeepAliveShownEmitter | null>(null);
-  if (!shown.current) shown.current = createKeepAliveShownEmitter();
+  const [signals] = useState<KeepAliveShownEmitter>(createKeepAliveShownEmitter);
 
   // After the page is committed visible again: let it redo what used to run on remount
   // (analytics events that must behave exactly as before — see useKeepAliveShown).
   useEffect(() => {
-    if (returning) shown.current?.emit();
-  }, [returning]);
+    if (returning) signals.emit('shown');
+  }, [returning, signals]);
+
+  // After the page is committed hidden: let it stop what an unmount used to stop (timers
+  // that would otherwise fire on the next page — see useKeepAliveActive).
+  useEffect(() => {
+    if (!visible) signals.emit('hidden');
+  }, [visible, signals]);
 
   return (
     <RouterContext.Provider value={keptRouter}>
-      <KeepAliveShownContext.Provider value={shown.current}>
+      <KeepAliveShownContext.Provider value={signals}>
         <HeadManagerContext.Provider value={visible ? headManager : (inertHeadManager as any)}>
           <StabilizeContexts frozen={!visible || returning}>
             <div data-keep-alive={visible ? 'visible' : 'hidden'}>

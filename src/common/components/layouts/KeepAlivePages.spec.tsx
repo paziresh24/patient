@@ -3,7 +3,7 @@ import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import { ReactElement, StrictMode, useEffect, useState } from 'react';
-import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
+import { useKeepAliveActive, useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import KeepAlivePages, {
   createKeptRouter,
   deviceCanKeepAlive,
@@ -222,6 +222,39 @@ describe('sameContent (context stabilization)', () => {
     const b = { Growthbook: { attributes: { id: 't1', url: 'https://x/dr/y/' } } };
     expect(sameContent(a, b)).toBe(true);
     expect(sameContent(a, { Growthbook: { attributes: { id: 't2', url: 'https://x/s/' } } })).toBe(false);
+  });
+});
+
+describe('useKeepAliveActive (unmount/remount parity for effects)', () => {
+  it('stops an effect when the page is left and runs it again on Back — timers never fire on the next page', () => {
+    jest.useFakeTimers();
+    const fired: string[] = [];
+    const TimedPage = () => {
+      const active = useKeepAliveActive();
+      useEffect(() => {
+        if (!active) return undefined;
+        const t = setTimeout(() => fired.push('event'), 6000);
+        return () => clearTimeout(t);
+      }, [active]);
+      return <div>timed</div>;
+    };
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender } = render(renderAt(search, TimedPage));
+    act(() => {
+      jest.advanceTimersByTime(2000);
+    });
+    rerender(renderAt(makeRouter('/dr/[slug]', '/dr/x/'), ProfilePage));
+    act(() => {
+      jest.advanceTimersByTime(10000);
+    });
+    expect(fired).toEqual([]); // left before 6s: nothing fires on the profile
+
+    rerender(renderAt(search, TimedPage));
+    act(() => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(fired).toEqual(['event']); // Back = fresh 6s, like a remount
+    jest.useRealTimers();
   });
 });
 
