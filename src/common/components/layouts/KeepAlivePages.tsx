@@ -381,9 +381,11 @@ export default function KeepAlivePages({
     // After Next's own scroll handling (it may scroll to top), put the user back where they were.
     const onComplete = () => {
       if (KEEP_ALIVE_ROUTES.has(router.pathname) && scroll.current?.asPath === router.asPath) {
-        // `instant`: <html> may carry `scroll-smooth`, which turns this into an animation that
-        // the page's own layout shifts cut short a few pixels from the top.
-        window.scrollTo({ top: scroll.current.y, behavior: 'instant' as ScrollBehavior });
+        // Wait until the search page is painted, then animate (<html> has scroll-smooth) so the
+        // scroll happens on search, not on the outgoing profile — and isn't cut short by the
+        // commit that swaps the pages.
+        const y = scroll.current.y;
+        requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'smooth' })));
       }
     };
     router.events.on('routeChangeStart', onStart);
