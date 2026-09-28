@@ -8,6 +8,10 @@ import {
 import { HTMLElementRefOf } from "@plasmicapp/react-web";
 import { applyDoctorPresence } from "@/modules/search/components/productCard/doctorPresence";
 import { useDoctorPresence } from "@/modules/search/hooks/useDoctorPresence";
+import { useProgressiveMount } from "@/common/hooks/useProgressiveMount";
+
+/** Rendered card height on mobile (measured 2026-09-26); keeps scroll position stable. */
+const CARD_PLACEHOLDER_HEIGHT = 325;
 
 export interface ProductCardProps extends DefaultProductCardProps {}
 
@@ -31,6 +35,13 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   React.useEffect(() => {
     applyDoctorPresence(cardRef.current, presence, slug);
   });
+
+  // Client-side lists mount only the first cards immediately; the rest upgrade one per
+  // frame after paint (SSR/hydration always full). See docs/performance.md §۳.۳.
+  const mounted = useProgressiveMount();
+  if (!mounted) {
+    return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
+  }
 
   return <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug }} {...props} />;
 }

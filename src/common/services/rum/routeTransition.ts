@@ -57,10 +57,29 @@ export interface RouteTransitionPayload {
 
 const round = (n: number) => Math.round(n);
 
+/** `/s/tehran/` → `/s/tehran`, `/` → `` — the part of a data URL after build id + locale. */
+export function dataPathOf(pathname: string): string {
+  const clean = pathname.split(/[?#]/)[0].replace(/\/+$/, '');
+  try {
+    return decodeURIComponent(clean);
+  } catch {
+    return clean;
+  }
+}
+
+/** `https://x/_next/data/<build>/fa/s/tehran.json?params=…` → `/s/tehran` */
+export function dataPathFromEntry(url: string): string | undefined {
+  const m = url.match(/\/_next\/data\/[^/]+(?:\/[a-z]{2})?((?:\/[^?]*?)?)\.json(?:\?|$)/);
+  if (!m) return undefined;
+  return dataPathOf(m[1] === '/index' ? '' : m[1]);
+}
+
 /** Pure — splits one transition into phases from the resource entries seen during it. */
 export function summarizeTransition(input: {
   startedAt: number;
   completedAt: number;
+  /** pathname of the navigation target (routeChangeStart url) */
+  targetPath?: string;
   paintedAt: number | null;
   resources: ResourceSample[];
 }) {
@@ -68,7 +87,11 @@ export function summarizeTransition(input: {
   const during = input.resources.filter(r => r.startTime >= startedAt && r.startTime <= completedAt);
 
   const dataEntries = during.filter(r => r.name.includes('/_next/data/'));
-  const data = dataEntries[dataEntries.length - 1];
+  // Other data requests can run inside the window (e.g. intent prefetch of another link);
+  // only the destination's own request counts. Unknown target → old behavior (last one).
+  const target = input.targetPath === undefined ? undefined : dataPathOf(input.targetPath);
+  const matching = target === undefined ? dataEntries : dataEntries.filter(r => dataPathFromEntry(r.name) === target);
+  const data = matching[matching.length - 1];
   // Same-origin, so sizes are exposed: 0 bytes over the wire with a body = HTTP cache hit.
   const dataSource: DataSource = !data ? 'none' : data.transferSize === 0 && data.decodedBodySize > 0 ? 'cache' : 'network';
 
@@ -145,10 +168,10 @@ export function startRouteTransitionRum(router: RouterLike): () => void {
     return () => undefined;
   }
 
-  let current: { startedAt: number; from: string; shallow: boolean } | null = null;
+  let current: { startedAt: number; from: string; shallow: boolean; targetPath: string } | null = null;
 
-  const onStart = (_url: string, opts?: { shallow?: boolean }) => {
-    current = { startedAt: performance.now(), from: router.pathname, shallow: !!opts?.shallow };
+  const onStart = (url: string, opts?: { shallow?: boolean }) => {
+    current = { startedAt: performance.now(), from: router.pathname, shallow: !!opts?.shallow, targetPath: url };
   };
   const onError = () => {
     current = null; // cancelled / superseded navigation — not a real transition
@@ -171,6 +194,7 @@ export function startRouteTransitionRum(router: RouterLike): () => void {
           const phases = summarizeTransition({
             startedAt: started.startedAt,
             completedAt,
+            targetPath: started.targetPath,
             paintedAt,
             resources,
           });

@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getCookie } from 'cookies-next';
+import { useKeepAliveActive } from '@/common/hooks/useKeepAliveShown';
 import { sendSymptomInviteEvent } from '../chatApi';
 import { useChatGate } from '../useChatGate';
 import {
@@ -40,10 +41,14 @@ export const YaraSymptomInvite = ({ text }: { text: string }) => {
   const clicked = useRef(false);
   const q = String(text ?? '').trim();
   const eligibleQuery = gate.allowed && isSymptomQuery(q);
+  // The search page is kept alive (docs/performance.md §۳.۵): leaving it no longer unmounts
+  // this component. `active` makes the effect stop on leave and start again on Back, exactly
+  // like the unmount/remount it used to get — so events never fire on the next page.
+  const active = useKeepAliveActive();
 
   useEffect(() => {
     setVisible(false);
-    if (!eligibleQuery) return undefined;
+    if (!active || !eligibleQuery) return undefined;
     const arm = symptomInviteArm(getCookie('terminal_id'));
     if (!arm) return undefined;
     clicked.current = session()?.getItem(clickedKey(q)) === '1';
@@ -78,7 +83,7 @@ export const YaraSymptomInvite = ({ text }: { text: string }) => {
       clearTimeout(timer);
       window.removeEventListener(CLICKED_EVENT, onClick);
     };
-  }, [eligibleQuery, q]);
+  }, [active, eligibleQuery, q]);
 
   if (!visible) return null;
 
