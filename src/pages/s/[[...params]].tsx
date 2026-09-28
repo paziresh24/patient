@@ -64,6 +64,7 @@ import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
 import useLockScroll from '@/common/hooks/useLockScroll';
+import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
@@ -413,39 +414,16 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
 };
 
 /**
- * Full-screen loader while leaving search for a doctor/center page. Owns its own state on
+ * Full-screen loader while leaving search for a doctor/center page — only when the navigation
+ * is slow (useSlowNavigationOverlay); fast ones show just the top progress bar. Owns its own state on
  * purpose: this state used to live at the page root, so every route start/complete
  * re-rendered the entire search tree — and with keep-alive (docs/performance.md §۳.۵) the
  * page stays mounted, so that meant two full re-renders of a hidden page per navigation.
  */
+const isProfileUrl = (url: string) => url.startsWith('/dr') || url.startsWith('/center');
+
 const ProfileNavigationOverlay = () => {
-  const router = useRouter();
-  const { lockScroll, openScroll } = useLockScroll();
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/dr') || url.startsWith('/center')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
+  const isPageLoading = useSlowNavigationOverlay(isProfileUrl);
 
   if (!isPageLoading) return null;
   return (

@@ -32,6 +32,7 @@ import ProfileGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { useSearchStore } from '@/modules/search/store/search';
 import useLockScroll from '@/common/hooks/useLockScroll';
+import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { newApiFeatureFlaggingCondition } from '@/common/helper/newApiFeatureFlaggingCondition';
 import ErrorPage from '@/modules/profile/components/errorPage';
@@ -298,31 +299,7 @@ const DoctorProfile = (props: any) => {
     useFeedbackDataStore.setState({ data: feedbacks?.feedbacks ?? [] });
   }, [feedbacks]);
 
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/s') || url.startsWith('/booking')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
+  const isPageLoading = useSlowNavigationOverlay(isSearchOrBookingUrl);
 
   useEffect(() => {
     setIsOpenSuggestion(false);
@@ -870,6 +847,8 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
     </LayoutWithHeaderAndFooter>
   );
 };
+
+const isSearchOrBookingUrl = (url: string) => url.startsWith('/s') || url.startsWith('/booking');
 
 export const getServerSideProps = getProfileServerSideProps;
 
