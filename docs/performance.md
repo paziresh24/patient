@@ -332,6 +332,40 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 **تله‌ی اندازه‌گیری:** سرورهای لوکال روی پوشه‌ی مشترک با سشن‌های دیگه تداخل دارن (`.next` زیر پای سرور همدیگه عوض می‌شه). آزمایش build رو همیشه توی یه git worktree جدا انجام بده، روی پورت آزاد. برای اینکه APIها از پورتی غیر از ۳۴۴۳ جواب بدن، Chrome رو با `--disable-web-security` بالا بیار (فقط برای تست).
 
+## ۳.۱۱ پروفایل تدریجی: بدون اسپینر، هر بخش به‌محض آماده شدن (2026-09-28)
+
+**مشکل:** روی ناوبری کلاینت به `/dr/[slug]` (پوسته‌ی CSR، `shouldFetchOnClient`) کل پروفایل با یه fetch تجمیعی (`getAggregatedProfileData`) گرفته می‌شد و تا آخرین API جواب نمی‌داد، کاربر فقط اسپینر می‌دید.
+
+**مکانیزم:**
+- **تکه‌ها:** همون aggregator به fetcherهای جدا شکسته شد (`src/modules/profile/functions/profilePieces.ts`) و یه `assembleProfile` خالص همون props قبلی رو از تکه‌ها می‌سازه. `useProgressiveProfile` هر تکه رو یه query جدا می‌کنه.
+- **دو ردیف:** ردیف A بدون وابستگی و همه با هم (اعتبارسنجی slug، نام، تخصص، عکس، بیوگرافی، مطب‌ها، گالری، امتیاز، زمان انتظار، بازدید). ردیف B منتظر وابستگیش می‌مونه (نظرها بعد از امتیاز، کد نظام و risman بعد از slug، ویزیت آنلاین بعد از مطب‌ها، ویجت‌ها و بیمه و امکانات بعد از user id).
+- **`validatedSlug`:** تکه‌ها اول خوش‌بینانه روی slug آدرس می‌رن. اگه اعتبارسنجی slug دیگه‌ای (canonical) بده، همه دوباره زیر اون slug گرفته می‌شن (`keepPreviousData`) و نظرها فقط زیر slug نهایی.
+- **seed از کش سرچ:** اگه کاربر از کارت سرچ اومده، نام و عکس و تخصص از کش react-query سرچ خونده می‌شه و هدر در همون فریم اول نشون داده می‌شه (`profileSeedFromSearch.ts`).
+- **رونمایی به ترتیب:** هر بخش وقتی آماده‌ست (`sectionReady`) که تکه‌هاش settle شده باشن، ولی فقط وقتی نشون داده می‌شه که همه‌ی بخش‌های بالاترش هم نشون داده شده باشن (`revealInOrder`). پس هیچ بخشی زیر دست کاربر جابه‌جا نمی‌شه. تا اون موقع یه skeleton هم‌اندازه با `aria-busy` جاش هست.
+- کارت نوبت‌دهی و risman تا جواب Saman (وضعیت نوبت‌دهی) منتظر می‌مونن، وگرنه ۲۴۵px رشد می‌کنن. این انتظار **حداکثر ۲.۵ ثانیه** از لحظه‌ی آماده شدن داده‌ی خود بخش شمرده می‌شه (`SAMAN_REVEAL_TIMEOUT_MS`).
+
+**بدون فلگ (تصمیم owner):** مسیر تدریجی مستقیماً جای fetch قدیمی رو گرفت و فلگ GrowthBook نداره. برگشت یعنی revert کامیت‌ها.
+
+**عددها** (2026-09-28، موبایل ۴۱۲×۹۱۵، CPU ×4، ۵ اجرای یکی در میون، build پایه `ae202f4d` در برابر build جدید، زمان از tap روی کارت سرچ):
+
+| میانه (ms) | پایه (اسپینر) | تدریجی |
+|---|---|---|
+| نام پزشک در هدر | ۲۲۷۸ | **۱۴۹۳** |
+| کارت نوبت‌دهی | ۳۱۶۱ | ۳۰۷۶ |
+| کامل شدن صفحه | ۳۱۶۱ | ۳۰۷۶ |
+
+سود اصلی **اولین محتوای واقعی**ه (حدود ۰.۸ ثانیه زودتر، و به‌جای اسپینر، skeleton هم‌شکل صفحه). زمان کامل شدن تقریباً همونه، چون کارت نوبت‌دهی منتظر Saman می‌مونه. یه اجرا ۴.۴ ثانیه طول کشید (سقف ۲.۵ ثانیه‌ی Saman).
+
+**برابری آمار:** `scripts/perf/event-parity.js` روی پایه و جدید (هر دو با `--disable-web-security`، چون پورت غیر ۴۴۳ بود)، سه بار: همه‌ی ردیف‌ها برابر، به‌جز `doctor profile page view` روی بعضی پزشک‌ها. پایه اونجا **یه نسخه‌ی تکراری byte-به-byte یکسان** می‌فرسته (۲ به‌جای ۱، به‌خاطر race). جدید همیشه دقیقاً یکی می‌فرسته، با payload یکسان.
+
+**تله‌ها:**
+1. **آمار فقط بعد از `complete`.** همه‌ی effectهای آمار و داده‌ی پروفایل (page view، `profile_render_result`، بازدید، store بازخوردها) پشت `progressivePending` هستن تا همون تعداد و payload یه رندر کامل رو داشته باشن.
+2. **page view صفر بار فرستاده می‌شد.** `GrowthbookGlobalContext` (Plasmic) موقع mount هر بخش Plasmic، `slug` در GrowthBook رو با slug پزشکِ **بیننده** (برای مهمان `undefined`) بازنویسی می‌کنه. در مسیر قدیم بخش‌ها زیر اسپینر و قبل از set شدن slug mount می‌شدن. در مسیر تدریجی بعدش mount می‌شن، پس شرط `getAttributes().slug === slug` هیچ‌وقت درست نمی‌شد. اصلاح: یه effect غیر-layout در خود صفحه (که بعد از effectهای فرزندها اجرا می‌شه) slug رو برمی‌گردونه. dependency هم `information.id` شد، نه خود object، چون assemble روی هر تغییر وضعیت query یه object تازه می‌سازه (۲ تا ۳ page view).
+3. **skeleton باید remount بشه، نه جابه‌جا.** هر skeleton جای خودش هست و با آماده شدن بخش، unmount می‌شه. اگه یه skeleton رو بین بخش‌ها جابه‌جا کنی، React state بخش‌ها رو قاطی می‌کنه.
+4. **ارتفاع skeletonها اندازه‌گیری شده‌ست** (`SECTION_SKELETON_HEIGHT` در `ProfileSectionSkeleton.tsx`). هر وقت طراحی یه بخش عوض شد، دوباره اندازه بگیر، وگرنه موقع رونمایی CLS برمی‌گرده. تست محافظ در `sectionReadiness.spec.ts` هست.
+5. **rule CSS فقط زیر `[data-progressive]`.** wrapper خالی fetcher امتیاز ویزیت آنلاین (`PlasmicServices_httpRestApiFetcher:empty`) یه gap اضافه می‌گرفت و دکمه رو ۱۲px پایین می‌برد. پروفایل‌های SSR نباید تغییر کنن.
+6. **CLS باقی‌مونده در cold start:** وقتی chunkهای aside هنوز لود نشدن یا کش خالیه، یه جابه‌جایی کوچیک ممکنه بمونه. روی ناوبری گرم صفره (e2e).
+
 ---
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
@@ -340,7 +374,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 |---|---|---|---|
 | 1 | RUM جابه‌جایی (۳.۱) | ✅ ساخته شد، منتظر deploy | یه هفته داده جمع کن، بعد p75 موبایل رو اینجا بنویس |
 | 2 | کش CSR و prefetch روی intent (۳.۲) | ✅ ساخته شد، منتظر deploy | سهم `data_source=cache` رو دنبال کن |
-| 3 | فیدبک فوری: skeleton صفحه‌ی مقصد روی `routeChangeStart` | ⏳ | الان فقط nprogress ۲ پیکسلی هست |
+| 3 | فیدبک فوری: skeleton صفحه‌ی مقصد روی `routeChangeStart` | ✅ برای `/dr` / ⏳ بقیه | بخش ۳.۱۱: پروفایل تدریجی، هدر از کش سرچ در فریم اول. صفحه‌های دیگه هنوز فقط nprogress ۲ پیکسلی دارن |
 | 4 | ✅ **profile رندر موبایل** | انجام شد | بخش ۳.۳. مقصرها: کارت‌های خارج از صفحه، Dialogهای بسته، nprogress، و CSS سراسری |
 | 4.1 | nprogress بدون reflow اجباری | ✅ branch `perf/mobile-render` | بخش ۳.۴. پاک کردن پکیج `nprogress` مونده |
 | 4.2 | رندر تدریجی کارت‌های سرچ | ✅ branch `perf/mobile-render` | بخش ۳.۴. قدم بعدی احتمالی: `content-visibility: auto` برای کارت‌های بیرون از صفحه |
@@ -374,4 +408,5 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 2026-09-26 | تشخیص (بخش ۲)، RUM جابه‌جایی، کش CSR، کش پوسته‌ی پروفایل، prefetch روی intent | branch `perf/route-transitions`، MR !352 |
 | 2026-09-26 | profile موبایل (۳.۳)، رندر تدریجی کارت‌ها و نوار پیشرفت بدون reflow (۳.۴) | branch `perf/mobile-render` |
 | 2026-09-27 | keep-alive با برابری کامل رویدادهای آماری، content-visibility، پایدارسازی GrowthBook، استفاده‌ی دوباره از element؛ اصلاح انتساب داده در RUM (۳.۵) | branch `perf/mobile-render` |
+| 2026-09-28 | پروفایل تدریجی بدون اسپینر (۳.۱۱)، بدون فلگ؛ اصلاح page view صفر/تکراری روی مسیر تدریجی | branch `perf/mobile-render` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
