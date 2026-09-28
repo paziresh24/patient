@@ -19,7 +19,7 @@ import { buildDoctorProfileJsonLds } from '@/modules/profile/functions/buildDoct
 import { useProfileSplunkEvent } from '@/modules/profile/hooks/useProfileEvent';
 import { useFeedbackDataStore } from '@/modules/profile/store/feedbackData';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
-import { Aside, preloadAsideChunks } from '@/modules/profile/views/aside';
+import { Aside, areAsideChunksLoaded, preloadAsideChunks } from '@/modules/profile/views/aside';
 import { sections } from '@/modules/profile/views/sections';
 import { getCookie } from 'cookies-next';
 import config from 'next/config';
@@ -89,6 +89,11 @@ const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ de
   loading: () => null,
 });
 
+/** Sections that render Saman availability and grow when it lands (held pending until it settles). */
+const SAMAN_GATED: SectionId[] = ['booking', 'risman'];
+/** Upper bound on that wait: a hanging Saman must not keep the booking card a skeleton. */
+const SAMAN_REVEAL_TIMEOUT_MS = 2500;
+
 const SSR_ERROR_STATUSES = [404, 410, 500, 502, 503, 504];
 
 const DoctorProfile = (props: any) => {
@@ -143,13 +148,23 @@ const DoctorProfile = (props: any) => {
   const samanForReveal = useSamanDoctorAvailabilityStatus(isClientShell ? String(currentSlug ?? '') : '', {
     enabled: isClientShell && !!currentSlug,
   });
-  const samanSettled = samanForReveal.isSuccess || samanForReveal.isError;
-  const [asideChunksReady, setAsideChunksReady] = useState(false);
+  // Bounded wait, counted from the moment booking's own data is ready (so a slow network that delays
+  // everything does not use the budget up before booking could show anyway).
+  const bookingDataReady = isClientShell && sectionReady('booking', progressive.pieces, progressive.seed);
+  const [samanWaitExpired, setSamanWaitExpired] = useState(false);
+  useEffect(() => {
+    setSamanWaitExpired(false);
+    if (!bookingDataReady) return;
+    const t = setTimeout(() => setSamanWaitExpired(true), SAMAN_REVEAL_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [bookingDataReady, currentSlug]);
+  const samanSettled = samanForReveal.isSuccess || samanForReveal.isError || samanWaitExpired;
+  const [asideChunksReady, setAsideChunksReady] = useState(areAsideChunksLoaded);
   useEffect(() => {
     if (!isClientShell || asideChunksReady) return;
     let live = true;
     const done = () => live && setAsideChunksReady(true);
-    Promise.resolve(preloadAsideChunks?.()).then(done, done);
+    preloadAsideChunks().then(done, done);
     return () => {
       live = false;
     };
@@ -331,7 +346,8 @@ const DoctorProfile = (props: any) => {
       Array.isArray(centers) &&
       centers.some((c: any) => String(c?.id) === CENTERS.CONSULT),
     doctorUserId: lifecycleUserId,
-    doctorSlug: lifecycleUserId ? undefined : String(currentSlug ?? ''),
+    // Same key as Services (doctor.user_id ?? profileData.user_id, else seo.slug) → shared cache, no extra request.
+    doctorSlug: lifecycleUserId ? undefined : slug,
   });
   const centerFacilities: CenterFacilitiesMap = {
     ...((centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? {}),
@@ -749,7 +765,11 @@ const DoctorProfile = (props: any) => {
                   {item?.script}
                 </Script>
               ))}
-          <main key={isClientShell ? currentSlug : information?.id} className="lg:py-10 pwa:pb-24">
+          <main
+            key={isClientShell ? currentSlug : information?.id}
+            className="lg:py-10 pwa:pb-24"
+            data-progressive={isClientShell ? '' : undefined}
+          >
             <div className="lg:float-right lg:w-[670px] mb-3">
               {headPending ? (
                 <div data-section-id="head">
@@ -929,8 +949,6 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
     </LayoutWithHeaderAndFooter>
   );
 };
-
-const SAMAN_GATED: SectionId[] = ['booking', 'risman'];
 
 const isSearchOrBookingUrl = (url: string) => url.startsWith('/s') || url.startsWith('/booking');
 

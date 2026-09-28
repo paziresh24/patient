@@ -673,8 +673,8 @@ html[data-doctor-device="1"] body {
  * Online-visit card (PlasmicServices): the absent-score fetcher renders nothing while loading and an
  * empty wrapper once loaded (no penalty to show). That empty wrapper still took a flex gap, pushing
  * the CTA button down 12px after the card was already on screen — a layout shift on every profile
- * with online visit. Hide it while empty; a real penalty notice still renders as before.
+ * with online visit. Scoped to the progressive client shell (SSR profiles unchanged). Hide it while empty; a real penalty notice still renders as before.
  */
-[class*='PlasmicServices_httpRestApiFetcher']:empty {
+[data-progressive] [class*='PlasmicServices_httpRestApiFetcher']:empty {
   display: none;
 }

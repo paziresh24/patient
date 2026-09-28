@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../support/fixtures';
 
 /**
@@ -10,6 +10,14 @@ import { expect, test } from '../support/fixtures';
  */
 
 const LISTING = '/s/tehran/internal/';
+
+/** A tap right after load can land before hydration and do nothing — retry until the URL changes. */
+const tapToProfile = async (page: Page, card: Locator) => {
+  await expect(async () => {
+    if (!/\/dr\//.test(page.url())) await card.tap();
+    await page.waitForURL(/\/dr\//, { timeout: 5_000 });
+  }).toPass({ timeout: 45_000 });
+};
 
 const startClsObserver = (page: Page) =>
   page.evaluate(() => {
@@ -54,8 +62,7 @@ test.describe('پروفایل تدریجی', () => {
     // شبکهٔ کند، تا تکه‌ها با فاصلهٔ قابلِ دیدن برسند
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 200_000, uploadThroughput: 100_000 });
-    await card.tap();
-    await page.waitForURL(/\/dr\//);
+    await tapToProfile(page, card);
     await expect(page.locator('h1', { hasText: name }).or(page.getByText(name)).first()).toBeVisible({ timeout: 1500 });
     await expect(page.locator('main .animate-spin, main [data-testid="loading"]')).toHaveCount(0);
     await expect(page.locator('[aria-busy="true"]').first()).toBeAttached();
@@ -64,21 +71,41 @@ test.describe('پروفایل تدریجی', () => {
     await page.waitForTimeout(1000);
     const { cls, shifts } = await page.evaluate(() => ({ cls: (window as any).__cls, shifts: (window as any).__shifts }));
     test.info().annotations.push({ type: 'cls', description: `${cls} ${JSON.stringify(shifts)}` });
-    console.log('CLS', cls, JSON.stringify(shifts));
-    expect(cls).toBeLessThan(0.01);
+    expect(cls, JSON.stringify(shifts)).toBeLessThan(0.01);
   });
 
   test('برگشت به پروفایلِ دیده‌شده بدونِ اسکلت رندر می‌شود', async ({ page }) => {
     await page.goto(LISTING);
     const card = page.locator('a[href*="/dr/"]:visible').first();
-    await card.tap();
-    await page.waitForURL(/\/dr\//);
+    await tapToProfile(page, card);
+    // Wait for the profile itself to mount first: right after the URL changes nothing is busy yet,
+    // so a bare "0 skeletons" check would pass before the profile even started loading.
+    await expect(page.locator('main[data-progressive] [data-section-id]').first()).toBeAttached({ timeout: 30_000 });
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
     await page.goBack();
     await page.waitForURL(/\/s\//);
     await page.goForward();
     await page.waitForURL(/\/dr\//);
-    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 300 });
+    // No skeleton may appear at any point in the first second (MutationObserver catches brief flashes
+    // that a single count check could miss, without a timing-sensitive 300ms bound).
+    const sawSkeleton = await page.evaluate(
+      () =>
+        new Promise<boolean>(resolve => {
+          if (document.querySelector('[aria-busy="true"]')) return resolve(true);
+          const mo = new MutationObserver(() => {
+            if (document.querySelector('[aria-busy="true"]')) {
+              mo.disconnect();
+              resolve(true);
+            }
+          });
+          mo.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-busy'] });
+          setTimeout(() => {
+            mo.disconnect();
+            resolve(false);
+          }, 1000);
+        }),
+    );
+    expect(sawSkeleton).toBe(false);
   });
 
   test('اسلاگِ قدیمی هنوز ریدایرکت می‌شود', async ({ page, baseURL }) => {

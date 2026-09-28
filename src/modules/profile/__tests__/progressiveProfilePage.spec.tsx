@@ -50,6 +50,8 @@ jest.mock('@/modules/profile/events/nightBatEvents', () => ({
   sendDoctorProfileEvent: (...a: any[]) => sendDoctorProfileEvent(...a),
 }));
 jest.mock('@/modules/profile/views/aside', () => ({
+  preloadAsideChunks: () => Promise.resolve(),
+  areAsideChunksLoaded: () => false,
   Aside: () => [
     { sectionId: 'booking', id: 'book-me', isShow: true, children: () => <div>نوبت</div> },
     { sectionId: 'reviews', id: 'reviews', isShow: true, children: () => <div>نظرات</div> },

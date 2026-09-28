@@ -52,6 +52,10 @@ const OfficeFacilitiesWidget = dynamic(
  * after the section is already on screen, shifting everything below it (CLS). Once these chunks
  * are loaded, the component mounts at its real size before the frame is painted.
  */
+let asideChunksLoaded = false;
+/** True once the chunks were loaded in this page session (a revisit must not flash skeletons). */
+export const areAsideChunksLoaded = () => asideChunksLoaded;
+
 export const preloadAsideChunks = () =>
   // next/dynamic's `preload` is not reachable on the forwardRef it returns, and the dynamic() calls
   // must keep their inline `import()` (Next's loadable transform registers them for SSR hydration),
@@ -62,7 +66,9 @@ export const preloadAsideChunks = () =>
     import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'),
     import('./rateReview/fragmentRateReview'),
     import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget'),
-  ]);
+  ]).then(() => {
+    asideChunksLoaded = true;
+  });
 
 export const Aside = (data: any) => {
   const {
