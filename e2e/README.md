@@ -82,8 +82,10 @@ E2E_BOOKING_SUBMIT=1 npm run e2e
 
 - رویدادهای آماری و Clarity در این تست‌ها بلاک می‌شوند، حتی روی production، تا دادهٔ واقعی آلوده نشود.
 - هیچ دادهٔ شخصی‌ای از Clarity در تست نیست؛ پزشک از نتایجِ زنده و بیمارستان از sitemap انتخاب می‌شود.
-- روی لوکال، پاسخِ `drprofile` و `ravi-apis` هدرِ CORS می‌گیرد (`support/fixtures.ts`)؛ بدونِ آن هر
-  «سرچ ← پزشک» پروفایلِ خالی نشان می‌داد.
+- **هدفِ لوکال: `https://local.paziresh24.com`** (در hosts به 127.0.0.1، سرور با `PORT=443`). APIهای ما
+  این origin را مجاز می‌دانند، پس پروفایل و نوبت‌دهی هم کامل اجرا می‌شوند (۱۷ از ۱۷، 2026-09-28)، بدونِ
+  هیچ دست‌کاریِ CORS. روی `localhost:<port>` و در CI (`http://app:3000`) پاسخِ `drprofile` و `ravi-apis`
+  هدرِ CORS می‌گیرد (`support/fixtures.ts`)؛ بدونِ آن هر «سرچ ← پزشک» پروفایلِ خالی نشان می‌داد.
 - `E2E_VIDEO=off` جایی که ffmpegِ Playwright دانلود نمی‌شود (ماشین‌های داخلِ ایران).
 - مسیرِ جدیدی که در Clarity پرتکرار شد (Dashboard ← Smart events، یا Recordings ← Entry/Exit) این‌جا
   اضافه شود.
