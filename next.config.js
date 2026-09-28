@@ -111,6 +111,13 @@ const nextConfig = {
           commons: {
             name: 'commons',
             chunks: 'all',
+            // JS only. With CSS in this single named group, the CSS modules of every component
+            // used by 4+ pages (search, ravi, booking, profile Plasmic projects…) merged into one
+            // ~500KB render-blocking file loaded on almost every page, ~6% of it used on /s/.
+            // Left out, each page gets only its own components' CSS: /dr 501→155KB, / 504→170KB,
+            // booking/dashboard/login → _app CSS only. Pixel-identical in screenshots.
+            // docs/performance.md §۳.۹
+            type: /javascript/,
             minChunks: 4,
             priority: 5,
           },
