@@ -75,7 +75,7 @@ slug piece; on redirect/404 anything already rendered is discarded exactly as to
 ### 3. Page (`src/pages/dr/[slug].tsx`)
 
 - Remove the full-page `<Loading>` branch and the aside `<Loading>` for the progressive path.
-- `finalProps` comes from `useProgressiveProfile` when the flag is on and the page is a
+- `finalProps` comes from `useProgressiveProfile` whenever the page is a
   client-fetch shell; otherwise the current behaviour.
 
 ### 4. Sections: pending / shown / hidden, revealed in order
@@ -126,8 +126,10 @@ piece its payload reads has arrived, so count and payload equal today's. Verifie
 
 ## Rollout
 
-GrowthBook flag `profile.progressive-client` (default off): off = current single fetch
-+ spinner; on = progressive. Remove the old path after the flag has been at 100 % for a
+**Decision (owner, 2026-09-28): no flag.** The progressive path replaces the legacy client
+fetch outright (`useProfileClientFetch` and the page spinners are removed); rollback = revert.
+Kept simple on purpose. (Superseded text: GrowthBook flag `profile.progressive-client`
+(default off): off = current single fetch + spinner; on = progressive. Remove the old path after the flag has been at 100 % for a
 stable period.
 
 ## Testing
