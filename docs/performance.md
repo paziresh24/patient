@@ -28,7 +28,7 @@
 - بیشتر این `getServerSideProps`ها با `withCSR` (`src/common/hoc/withCsr.ts`) پیچیده شدن. این HOC توی ناوبری کلاینت **props خالی** برمی‌گردونه. یعنی رفت‌وبرگشت به سرور عملاً فایده‌ای نداره.
 - **چرا اصلاً `getServerSideProps` خالی دارن؟** چون Next برای صفحه‌های static (automatic static optimization) مقدار `publicRuntimeConfig` رو پر نمی‌کنه، و ۶۸ فایل به اون وابسته‌ن. این باگ یه بار روی پروداکشن خورده؛ کامنت بالای `src/pages/yara/index.tsx` رو ببین. پس GSSP خالی فقط برای اینه که صفحه dynamic بمونه.
 - قبل از این کار، جواب این درخواست `Cache-Control: private, no-cache, no-store` داشت. یعنی مرورگر هیچ‌وقت کشش نمی‌کرد، حتی برای برگشتن به صفحه‌ی قبلی (Back).
-- `next/link` روی hover یا touch، `router.prefetch` صدا می‌زنه. ولی برای صفحه‌های SSP **فقط JS** رو prefetch می‌کنه. به‌خاطر وجود `middleware.ts` هم یه درخواست data با `x-middleware-prefetch: 1` می‌فرسته که سرور عمداً با `{}` و `x-middleware-skip` جواب می‌ده، که عملاً درخواست هدررفته‌ست.
+- `next/link` روی hover یا touch، `router.prefetch` صدا می‌زنه. ولی برای صفحه‌های SSP **فقط JS** رو prefetch می‌کنه. (قبلاً اینجا نوشته بودیم `middleware.ts` یه درخواست data بیهوده با `x-middleware-prefetch` می‌فرسته. **غلط بود:** اون فایل ریشه‌ی پروژه بود، ولی چون صفحه‌ها در `src/pages`ن Next فقط `src/middleware.ts` رو می‌شناسه. پس هیچ‌وقت کامپایل نشد: `middleware-manifest.json` خالیه و روی پروداکشن `self.__MIDDLEWARE_MATCHERS` برابر `[]`ه. 2026-09-28 حذف شد.)
 
 ### اندازه‌گیری روی پروداکشن (دسکتاپ و اینترنت خوب، ناوبری کلاینت)
 
@@ -348,7 +348,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
 | 4.4.1 | map فلگ‌های GrowthBook بدون O(n²) | ✅ | بخش ۳.۷. سرچ ← سرچ غیر shallow پروفایل شد؛ نصف زمان style/layout native ه، پس 4.4 اولویت بعدیه |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
-| 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
+| 5 | حذف `middleware.ts` بی‌اثر | ✅ | حذف شد، ولی **اثر پرفورمنسی نداشت**: فایل در ریشه بود و Next با `src/pages` فقط `src/middleware.ts` رو اجرا می‌کنه، پس هیچ‌وقت اجرا نشده بود (بخش ۲) |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |
 | 7 | `withServerUtils` روی ناوبری کلاینت: GrowthBook برای هر درخواست | ⏳ | برای صفحه‌های بدون `withCSR` (بخش ۲، استثناها) |
 
@@ -360,7 +360,6 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 - **`trailingSlash: true`** هست، ولی مسیر data اسلش آخر نداره (`/s/tehran/` تبدیل می‌شه به `/s/tehran.json?params=tehran`).
 - **صفحه‌ی بدون data-fetching یعنی `publicRuntimeConfig` خالی.** هر صفحه‌ی جدید یا GSSP می‌خواد یا باید مطمئن باشی به runtime config وابسته نیست (`src/pages/yara/index.tsx`).
 - **Next اگه `Cache-Control` رو خودت توی GSSP ست کنی، بهش احترام می‌ذاره**، وگرنه `private, no-store` می‌ذاره. CDN (ArvanCloud) هم `s-maxage` رو رعایت می‌کنه (`X-Cache: HIT` دیده شده).
-- **جواب prefetchِ bail‌شده‌ی middleware `no-store`ه**، پس کش رو آلوده نمی‌کنه.
 - **`getEntriesByType('resource')` توی سشن طولانی دروغ می‌گه** (بافرش پر می‌شه). از `PerformanceObserver` استفاده کن.
 - اندازه‌گیری روی دسکتاپ فقط **نسبت** رو درست نشون می‌ده، نه عدد واقعی کاربر رو. دسکتاپ «۳۰۰ms» نشون داد؛ موبایل ×4 می‌شه «۵ ثانیه».
 - **Playwright: `context.route()` کش HTTP رو خاموش می‌کنه.** اگه برای بلاک کردن Splunk از `route` استفاده کنی، همه‌ی درخواست‌ها «از شبکه» دیده می‌شن و فکر می‌کنی کش کار نمی‌کنه. به‌جاش `fetch` رو با `addInitScript` stub کن.

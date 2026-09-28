@@ -10,9 +10,8 @@ import { getRouteRegex } from 'next/dist/shared/lib/router/utils/route-regex';
  * Intent prefetch for `getServerSideProps` data.
  *
  * The pages router never prefetches SSP data: `router.prefetch` (fired by `next/link` on
- * hover/touch) only warms JS, and — because `middleware.ts` exists — sends a data request
- * the server deliberately answers with an empty `x-middleware-skip` body. So every
- * navigation still blocks on a fresh `/_next/data/…json` round trip.
+ * hover/touch) only warms JS, so every navigation still blocks on a fresh
+ * `/_next/data/…json` round trip.
  *
  * On a touch/hover of an internal link we fetch the *exact* URL the router is about to
  * fetch, with the same headers. If the page answers with a cacheable response (all
