@@ -19,6 +19,49 @@ const tapToProfile = async (page: Page, card: Locator) => {
   }).toPass({ timeout: 45_000 });
 };
 
+/** Two live doctors from the listing: path + card name (h2). */
+const pickDoctors = async (page: Page) => {
+  const cards = page.locator('a[href*="/dr/"]:visible:has(h2)');
+  await expect(cards.nth(3)).toBeAttached({ timeout: 30_000 });
+  const out: { path: string; name: string }[] = [];
+  for (const i of [1, 3]) {
+    const c = cards.nth(i);
+    out.push({
+      path: new URL((await c.getAttribute('href'))!, page.url()).pathname,
+      name: (await c.locator('h2').first().innerText()).trim(),
+    });
+  }
+  expect(out[0].name).not.toBe(out[1].name);
+  return out;
+};
+
+/**
+ * Client navigation /dr/A → /dr/B keeps the page mounted: flags any frame where B's own render
+ * (a new profile <main>, keyed by slug) shows A's name in its head — the "A's header under B's URL"
+ * bug. A's old <main> is ignored: Next updates the URL just before it renders the new route.
+ */
+const watchStaleHead = (page: Page, staleName: string) =>
+  page.evaluate(stale => {
+    const w = window as any;
+    w.__staleHead = false;
+    const oldMain = document.querySelector('main[data-progressive]');
+    const check = () => {
+      const main = document.querySelector('main[data-progressive]');
+      if (!main || main === oldMain) return;
+      if (main.querySelector(':scope > div:first-child')?.textContent?.includes(stale)) w.__staleHead = true;
+    };
+    new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
+    const tick = () => {
+      check();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, staleName);
+
+/** The head column (first child of the profile main; the loaded head carries no section id). */
+const HEAD = 'main[data-progressive] > div:first-child';
+const headOf = (page: Page) => page.locator(HEAD);
+
 const startClsObserver = (page: Page) =>
   page.evaluate(() => {
     const w = window as any;
@@ -106,6 +149,35 @@ test.describe('پروفایل تدریجی', () => {
         }),
     );
     expect(sawSkeleton).toBe(false);
+  });
+
+  test('پروفایل A ← برگشت به سرچ ← پروفایل B: هدرِ B هیچ‌وقت نامِ A را نشان نمی‌دهد', async ({ page }) => {
+    await page.goto(LISTING);
+    const [a, b] = await pickDoctors(page);
+    await tapToProfile(page, page.locator(`a[href*="/dr/"]:visible:has(h2)`).nth(1));
+    await expect(headOf(page)).toContainText(a.name, { timeout: 30_000 });
+    await page.goBack();
+    await page.waitForURL(/\/s\//);
+    await watchStaleHead(page, a.name);
+    const cardB = page.locator('a[href*="/dr/"]:visible:has(h2)').nth(3);
+    await cardB.scrollIntoViewIfNeeded();
+    await tapToProfile(page, cardB);
+    await expect(headOf(page)).toContainText(b.name, { timeout: 30_000 });
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+    expect(await page.evaluate(() => (window as any).__staleHead)).toBe(false);
+  });
+
+  test('پروفایل A ← router.push به پروفایل B: هدرِ B هیچ‌وقت نامِ A را نشان نمی‌دهد', async ({ page }) => {
+    await page.goto(LISTING);
+    const [a, b] = await pickDoctors(page);
+    await tapToProfile(page, page.locator(`a[href*="/dr/"]:visible:has(h2)`).nth(1));
+    await expect(headOf(page)).toContainText(a.name, { timeout: 30_000 });
+    await watchStaleHead(page, a.name);
+    await page.evaluate(u => (window as any).next.router.push(u), b.path);
+    await page.waitForURL(u => decodeURI(u.pathname) === decodeURI(b.path), { timeout: 30_000 });
+    await expect(headOf(page)).toContainText(b.name, { timeout: 30_000 });
+    await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+    expect(await page.evaluate(() => (window as any).__staleHead)).toBe(false);
   });
 
   test('اسلاگِ قدیمی هنوز ریدایرکت می‌شود', async ({ page, baseURL }) => {

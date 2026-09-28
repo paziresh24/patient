@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -90,12 +90,21 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   const university = useCustomize(s => s.customize?.partnerKey) || undefined;
   const chips = useFeatureValue<{ slugs?: string[] }>('profile.expertise-chips-like-search', { slugs: [] });
   const fetchTags = newApiFeatureFlaggingCondition(chips?.slugs ?? [], slug);
-  const [seed] = useState<ProfileSeed | null>(() => (enabled ? getProfileSeedFromSearch(qc, slug) : null));
+  // Read once per URL slug (not per mount): a client navigation /dr/A → /dr/B keeps this hook mounted,
+  // and B must show its own search seed, never A's (A's seed would also mask B's fatal).
+  const seedRef = useRef<{ slug: string; seed: ProfileSeed | null } | null>(null);
+  if (seedRef.current?.slug !== slug) seedRef.current = { slug, seed: enabled ? getProfileSeedFromSearch(qc, slug) : null };
+  const seed = seedRef.current.seed;
   const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: fetchTags };
   const key = (piece: string, ...deps: unknown[]) => ['profilePiece', piece, slug, university ?? null, ...deps];
   const opts = (on: boolean) => ({ ...Q, enabled: enabled && on });
-  // Slug-keyed pieces keep the previous (optimistic URL-slug) data while re-fetching under validatedSlug.
-  const sopts = (on: boolean) => ({ ...opts(on), keepPreviousData: true });
+  // Slug-keyed pieces show the optimistic URL-slug data (same URL slug only) while re-fetching under
+  // validatedSlug. Not keepPreviousData: that would also carry doctor A's data into /dr/B on a client
+  // navigation (the page stays mounted), revealing A's header under B's URL.
+  const sopts = (piece: string, on: boolean) => ({
+    ...opts(on),
+    placeholderData: () => (validatedSlug !== slug ? qc.getQueryData(key(piece, slug)) : undefined),
+  });
 
   // ---- Tier A: all at once, no dependencies ----
   const nav = useQuery(key('slug'), () => resolveSlug(slug, university), opts(true));
@@ -105,22 +114,23 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   // Optimistic on the URL slug; once resolution says render under a different canonical slug
   // (case/alias, or full-profile alias with no master user) every slug-keyed piece is re-issued under it.
   const s = validatedSlug;
-  const name = useQuery(key('name', s), nn(() => P.fetchFullName(s)), sopts(true));
-  const expertise = useQuery(key('expertise', s), nn(() => P.fetchExpertise(s)), sopts(true));
-  const image = useQuery(key('image', s), nn(() => P.fetchImage(s)), sopts(true));
-  const bio = useQuery(key('bio', s), nn(() => P.fetchBiography(s)), sopts(true));
-  const centers = useQuery(key('centers', s), nn(() => P.fetchCenters(s, university)), sopts(true));
-  const gallery = useQuery(key('gallery', s), nn(() => P.fetchGallery(s, university)), sopts(true));
-  const rate = useQuery(key('rate', s), nn(() => P.fetchRateDetails(s)), sopts(true));
-  const waiting = useQuery(key('waiting', s), nn(() => P.fetchWaitingTime(s)), sopts(true));
-  const pageView = useQuery(key('pv', s), nn(() => P.fetchPageView(s)), sopts(!university));
+  const name = useQuery(key('name', s), nn(() => P.fetchFullName(s)), sopts('name', true));
+  const expertise = useQuery(key('expertise', s), nn(() => P.fetchExpertise(s)), sopts('expertise', true));
+  const image = useQuery(key('image', s), nn(() => P.fetchImage(s)), sopts('image', true));
+  // fetchBiography retries internally; a query retry on top would multiply it.
+  const bio = useQuery(key('bio', s), nn(() => P.fetchBiography(s)), { ...sopts('bio', true), retry: 0 });
+  const centers = useQuery(key('centers', s), nn(() => P.fetchCenters(s, university)), sopts('centers', true));
+  const gallery = useQuery(key('gallery', s), nn(() => P.fetchGallery(s, university)), sopts('gallery', true));
+  const rate = useQuery(key('rate', s), nn(() => P.fetchRateDetails(s)), sopts('rate', true));
+  const waiting = useQuery(key('waiting', s), nn(() => P.fetchWaitingTime(s)), sopts('waiting', true));
+  const pageView = useQuery(key('pv', s), nn(() => P.fetchPageView(s)), sopts('pv', !university));
 
   // ---- Tier B: dependency gated ----
   // Pending until slug resolution settles on "render" (redirect / notFound never render pieces).
   const slugInfo = render ? render.slugInfo ?? null : undefined;
   const hideRates = !!(rate.data as any)?.hide_rates;
   // reviews are fetched under the final validatedSlug only (never the optimistic URL slug)
-  const reviewsOn = !!render && rate.isSuccess && !rate.isPreviousData && !!rate.data && !hideRates;
+  const reviewsOn = !!render && rate.isSuccess && !rate.isPlaceholderData && !!rate.data && !hideRates;
 
   const reviews = useQuery(key('reviews', s), nn(() => P.fetchReviews(s)), opts(reviewsOn));
   const code = useQuery(key('code', validatedSlug), nn(() => P.fetchMedicalCode(validatedSlug, slugInfo)), opts(!!render));

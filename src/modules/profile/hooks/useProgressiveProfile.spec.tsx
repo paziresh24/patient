@@ -16,7 +16,8 @@ var mockD: Record<string, ReturnType<typeof mockDeferred>> = {}; // eslint-disab
 function mockGate(k: string) {
   return jest.fn((...a: any[]) => {
     // requests under the alias' canonical slug get their own deferred: '<piece>@alias'
-    const id = a[0] === 'دکتر-کانونی-0' ? `${k}@alias` : k;
+    // …and a second doctor (client navigation /dr/A → /dr/B): '<piece>@b'
+    const id = a[0] === 'دکتر-کانونی-0' ? `${k}@alias` : a[0] === 'دکتر-دوم-0' ? `${k}@b` : k;
     return (mockD[id] = mockD[id] ?? mockDeferred()).promise;
   });
 }
@@ -56,6 +57,7 @@ Object.defineProperty(window, 'location', { value: { ...window.location, replace
 
 import { useProgressiveProfile } from './useProgressiveProfile';
 import { getProfile } from '@/modules/profile/functions/getProfileData';
+import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 const d = mockD;
 const wrap =
   (qc = new QueryClient(), strict = false) =>
@@ -132,6 +134,34 @@ it('alias: validation error + full-profile under another slug → pieces re-issu
   expect(result.current.fatal).toBeNull();
   expect(replace).not.toHaveBeenCalled();
 }, 10000);
+
+it('client navigation to another doctor: nothing of A shows under B, B reads its own seed', async () => {
+  const B = 'دکتر-دوم-0';
+  const qc = new QueryClient();
+  qc.setQueryData([ServerStateKeysEnum.Search, 'b'], {
+    search: { result: [{ type: 'doctor', slug: B, display_name: 'دکتر دوم', display_expertise: 'قلب' }] },
+  });
+  const { result, rerender } = renderHook(({ slug }) => useProgressiveProfile(slug, true), {
+    wrapper: wrap(qc),
+    initialProps: { slug: FIXTURE_SLUG },
+  });
+  await waitFor(() => ['slug', 'name', 'image', 'expertise'].forEach(k => expect(d[k]).toBeDefined()));
+  d.slug.resolve(R.slugValidation);
+  d.name.resolve(R.fullName);
+  d.image.resolve(R.image);
+  d.expertise.resolve(R.expertise);
+  await waitFor(() => expect(result.current.pieces.fullName).toBeDefined());
+  expect(result.current.seed).toBeNull();
+
+  rerender({ slug: B });
+  expect(result.current.pieces.fullName).toBeUndefined();
+  expect(result.current.pieces.image).toBeUndefined();
+  expect(result.current.props.information?.display_name).not.toBe('تست نمونه');
+  expect(result.current.seed).toEqual(expect.objectContaining({ display_name: 'دکتر دوم' }));
+  expect(result.current.complete).toBe(false);
+  await waitFor(() => expect(d['name@b']).toBeDefined());
+  expect(result.current.pieces.fullName).toBeUndefined();
+});
 
 it('fatal 500: header pieces all fail under the final slug and there is no seed', async () => {
   const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
