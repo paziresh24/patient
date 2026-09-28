@@ -5,3 +5,13 @@ npm-debug.log
 README.md
 .next
 .git
+
+# Not part of the app: keeping them out of the build context lets a commit that only
+# touches tests/docs/CI reuse the cached `next build` layer (ci-app-image --cache-from).
+e2e
+docs
+test-results
+.gitlab-ci.yml
+.ai-review.yaml
+prompts
+.claude
