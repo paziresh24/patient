@@ -286,13 +286,19 @@ function send(type: string, event: Record<string, unknown>): void {
 export type ChatEntryPoint = 'search_box' | 'chat_route' | 'yara';
 
 /**
- * دعوتِ کم‌صدای هوم‌پیج (DR-11 §۱۳-۴). CTRِ همین دو رویداد، عددِ کلیدیِ M-8 است —
- * بدونِ view، click قابلِ تفسیر نیست (نمی‌دانیم چند نفر دعوت را دیدند).
+ * The offer under symptom searches (owner 2026-09-27) — the only place Yara is
+ * offered. `eligible` is sent by **both** arms at the same moment (symptom search,
+ * no result clicked for a few seconds); it is the experiment's denominator, and the
+ * booking comparison is eligible-invite vs eligible-control. `view`/`click`/
+ * `dismiss` exist only in the invite arm. The query rides along in the same
+ * `filters.text` field every search event already carries.
  */
-export function sendYaraInvite(action: 'view' | 'click'): void {
-  send('conversational_invite', {
+export function sendSymptomInviteEvent(action: 'eligible' | 'view' | 'click' | 'dismiss', arm: string, text: string): void {
+  send('yara_symptom_invite', {
     action,
-    entry_point: 'homepage',
+    arm,
+    filters: { text },
+    entry_point: 'symptom_search',
     is_conversational: true,
     has_token: Boolean(getCookie('token')),
   });

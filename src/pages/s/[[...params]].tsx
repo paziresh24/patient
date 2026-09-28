@@ -57,6 +57,9 @@ const ConsultBanner = dynamic(() => import('@/modules/search/components/consultB
 });
 const { publicRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
+import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
+// Yara is offered only under symptom searches (owner 2026-09-27); client-only.
+const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
@@ -79,6 +82,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     asPath,
     query: { params, lat, lon, ...queries },
   } = useRouter();
+  const yaraSearchText = typeof queries.text === 'string' ? queries.text.trim() : '';
 
   const { handleChange, filters } = useFilterChange();
   const { isLanding, isLoading, total, seoInfo, selectedFilters, result, search, orderItems, selectedCategory, isConsult, responseData } =
@@ -291,7 +295,16 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
-        <div className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}>
+        {/* A click on a card, button or link in the results — either renderer —
+            means the patient is acting on plain search, so the Yara offer must not
+            appear. Captured on the row itself (a wrapper would break `space-s-5`);
+            the filter column opts out with `data-yara-ignore`. */}
+        <div
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          onClickCapture={e => {
+            if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
+          }}
+        >
           {!isLanding && <Filter isLoading={isLoading} />}
           {fragmentComponents?.showPlasmicResult || showPlasmicResult ? (
             <SearchGlobalContextsProvider>
@@ -393,6 +406,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         </div>
       </div>
       <UnknownCity />
+      {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
       <ProfileNavigationOverlay />
     </>
   );

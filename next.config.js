@@ -111,6 +111,13 @@ const nextConfig = {
           commons: {
             name: 'commons',
             chunks: 'all',
+            // JS only. With CSS in this single named group, the CSS modules of every component
+            // used by 4+ pages (search, ravi, booking, profile Plasmic projects…) merged into one
+            // ~500KB render-blocking file loaded on almost every page, ~6% of it used on /s/.
+            // Left out, each page gets only its own components' CSS: /dr 501→155KB, / 504→170KB,
+            // booking/dashboard/login → _app CSS only. Pixel-identical in screenshots.
+            // docs/performance.md §۳.۹
+            type: /javascript/,
             minChunks: 4,
             priority: 5,
           },
@@ -266,12 +273,6 @@ const nextConfig = {
     // seconds-level kill-switch. publicRuntimeConfig is read from the process env
     // at server start, so flipping it is a pod restart, not a rebuild.
     CHAT_MVP_ENABLED: process.env.CHAT_MVP_ENABLED,
-    CHAT_MVP_PREVIEW_KEY: process.env.CHAT_MVP_PREVIEW_KEY,
-    // فهرستِ user_idهایی که یارا برایشان باز است، فارغ از درصدِ rollout. برخلافِ
-    // PREVIEW_KEY به **حساب** بسته است نه به URL، پس با اولین ناوبری از بین نمی‌رود.
-    CHAT_MVP_ALLOW_USER_IDS: process.env.CHAT_MVP_ALLOW_USER_IDS,
-    // فقط در NODE_ENV=development اثر دارد (chatEligibility.devFakeLogin) — برای E2E local.
-    CHAT_MVP_DEV_FAKE_LOGIN: process.env.CHAT_MVP_DEV_FAKE_LOGIN,
     CHAT_API_BASE: process.env.CHAT_API_BASE,
     NOTIFICATIONS_API_URL: process.env.NOTIFICATIONS_API_URL || defaultNotificationsApiUrl,
   },
