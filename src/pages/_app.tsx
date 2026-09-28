@@ -36,6 +36,7 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import "react-photo-view/dist/react-photo-view.css";
 import "../styles/globals.css";
+import "../styles/plasmic-project-globals.css";
 import "../styles/nprogress.css";
 import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";

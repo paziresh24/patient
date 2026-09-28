@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
+const path = require('path');
 
 const isProduction = process.env.NODE_ENV === 'production';
 // Public profiles-api host (health: https://profile.p24cloud.ir/api/health).
@@ -69,12 +70,26 @@ const nextConfig = {
       transform: 'lodash/{{member}}',
     },
   },
-  transpilePackages: [
-    '@plasmicpkgs/plasmic-rich-components',
-  ],
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components'],
   compress: true,
   poweredByHeader: false,
-  webpack: (config, { isServer, dev }) => {
+  webpack: (config, { isServer, dev, webpack }) => {
+    // The Plasmic CLI keeps one global `import ".../<project>/plasmic.css"` per project in _app
+    // (every sync restores them), ~160KB of render-blocking CSS on every page. Generated
+    // components use the identical plasmic.module.css instead; the only global classes they
+    // reference are in plasmic-project-globals.css. hamdast_khedmat still uses its global
+    // root_reset/tokens classes, so it (and its own @imports) is left alone. Only imports issued
+    // by _app are swapped. docs/performance.md §۳.۱۱
+    config.plugins.push(
+      new webpack.NormalModuleReplacementPlugin(/[\\/]plasmic\.css$/, resource => {
+        const issuer = resource.contextInfo?.issuer || '';
+        if (!/[\\/]src[\\/]pages[\\/]_app\.tsx$/.test(issuer)) return;
+        if (!/\.plasmic\/plasmic\/[^/]+\/plasmic\.css$/.test(resource.request)) return;
+        if (resource.request.includes('/hamdast_khedmat/')) return;
+        resource.request = path.resolve(__dirname, 'src/styles/plasmic-project-globals.css');
+      }),
+    );
+
     config.module.rules.push({
       test: [/lib\/.*.tsx?/i],
       sideEffects: false,
