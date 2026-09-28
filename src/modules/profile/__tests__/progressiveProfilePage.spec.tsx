@@ -21,7 +21,7 @@ jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeCo
 jest.mock('next/dynamic', () => () => () => null);
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }));
 jest.mock('next/script', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../_app', () => ({ growthbook: null }));
+jest.mock('../../../pages/_app', () => ({ growthbook: null }));
 jest.mock('@growthbook/growthbook-react', () => ({
   ...jest.requireActual('@growthbook/growthbook-react'),
   useFeatureIsOn: () => false,
@@ -60,7 +60,7 @@ jest.mock('@/modules/profile/views/sections', () => ({
 }));
 
 // eslint-disable-next-line import/first
-import DoctorProfile from '../[slug]';
+import DoctorProfile from '../../../pages/dr/[slug]';
 
 beforeAll(() => {
   window.matchMedia = ((q: string) => ({
