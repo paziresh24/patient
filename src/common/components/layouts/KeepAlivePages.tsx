@@ -381,7 +381,9 @@ export default function KeepAlivePages({
     // After Next's own scroll handling (it may scroll to top), put the user back where they were.
     const onComplete = () => {
       if (KEEP_ALIVE_ROUTES.has(router.pathname) && scroll.current?.asPath === router.asPath) {
-        window.scrollTo(0, scroll.current.y);
+        // `instant`: <html> may carry `scroll-smooth`, which turns this into an animation that
+        // the page's own layout shifts cut short a few pixels from the top.
+        window.scrollTo({ top: scroll.current.y, behavior: 'instant' as ScrollBehavior });
       }
     };
     router.events.on('routeChangeStart', onStart);
