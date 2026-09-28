@@ -322,6 +322,14 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 - زنجیره‌ی ناوبری کلاینت (خانه ← سرچ ← پروفایل ← نوبت‌دهی ← Back ← Back): هیچ کلاس Plasmic قابل‌مشاهده‌ای بدون rule نموند. فقط sheetهای فعال شمرده شدن، چون Next CSS صفحه‌ی قبلی رو با `media="x"` غیرفعال می‌کنه نه حذف.
 - زمان سرچ ← پروفایل روی CPU ×4 (۶ اجرا، یکی در میون): میانه حدود ۱۰ تا ۱۵٪ بهتر، ولی بازه‌ها هم‌پوشانی دارن. سود قطعی، **CSS render-blocking کمتر در اولین لود** صفحه‌هاست؛ بعد از deploy از Web Vitals (LCP/FCP صفحه‌ی `/dr`) بخون.
 
+## ۳.۱۰ رجیستری Fragment دیگه همه‌ی پروژه‌های Plasmic رو به صفحه نمی‌کشه (2026-09-28)
+
+**مشکل:** CSS صفحه‌ی سرچ بعد از ۳.۹ هم ۵۰۱KB موند، و شامل CSS نوبت‌دهی، پروفایل، ravi، factor و risman بود. علتش `src/common/fragment/components.tsx` بود. خود کامپوننت‌ها با `dynamic()` لود می‌شدن، ولی `Plasmic<X>__ArgProps` همه‌شون **استاتیک** import می‌شد. این لیست‌ها آرایه‌ی runtime هستن، نه فقط type، پس build حذفشون نمی‌کنه. در نتیجه هر ماژول کامپوننت با CSS moduleهاش وارد گراف استاتیک هر صفحه‌ای می‌شد که `<Fragment/>` داره.
+
+**اصلاح:** هر entry کامپوننت و `__ArgProps`ش رو **داخل همون `dynamic(() => import(...))`** لود می‌کنه. فیلتر propها رفت داخل chunk تنبل (`withAllowedProps.tsx`)، و `Fragment` حالا `fragmentInput={{ props, variants }}` پاس می‌ده. خروجی دقیقاً همونه: `pick(props, allowed)` و بعد `...variants`، به‌همراه `data-fragment-*`.
+- ⚠️ `import()` باید **مستقیم داخل آرگومان `dynamic()`** بمونه، نه پشت یه تابع کمکی. SWC از روی همین `import()`ها `loadableGenerated` رو می‌سازه تا chunk برای SSR و hydration preload بشه.
+- بازنویسی مکانیکی بود (۳۸ entry)، و با یه اسکریپت مقایسه، entry به entry چک شد: همون ماژول کامپوننت، همون لیست ArgProps، همون extraها (`overrides` برای SearchResults)، همون `id` و `projectId`. **۰ اختلاف.**
+
 **تله‌ی اندازه‌گیری:** سرورهای لوکال روی پوشه‌ی مشترک با سشن‌های دیگه تداخل دارن (`.next` زیر پای سرور همدیگه عوض می‌شه). آزمایش build رو همیشه توی یه git worktree جدا انجام بده، روی پورت آزاد. برای اینکه APIها از پورتی غیر از ۳۴۴۳ جواب بدن، Chrome رو با `--disable-web-security` بالا بیار (فقط برای تست).
 
 ---
