@@ -191,6 +191,28 @@ describe('createKeptRouter', () => {
     expect(publicPush).toHaveBeenCalledWith('/s/tehran/?good_behave_doctor=true');
   });
 
+  it('sees the current query although Next re-creates the public router with copied values (filters stack)', () => {
+    // Next: props.router = the Router singleton (always current); useRouter() = a public
+    // instance re-created on every render with URL values copied in at that moment.
+    const singleton = makeRouter('/s/[[...params]]', '/s/tehran/', { good_behave_doctor: 'true' } as any);
+    const publicCopy = () => ({ ...singleton, query: { ...singleton.query }, push: singleton.push }) as unknown as NextRouter;
+    let seen: any;
+    const Page = () => {
+      seen = useRouter().query;
+      return null;
+    };
+    const tree = () => (
+      <RouterContext.Provider value={publicCopy()}>
+        <KeepAlivePages router={singleton} renderPage={() => <Page />} />
+      </RouterContext.Provider>
+    );
+    const { rerender } = render(tree());
+    (singleton as any).asPath = '/s/tehran/?good_behave_doctor=true&popular_doctor=true';
+    (singleton as any).query = { good_behave_doctor: 'true', popular_doctor: 'true' };
+    rerender(tree());
+    expect(seen).toEqual({ good_behave_doctor: 'true', popular_doctor: 'true' });
+  });
+
   it('looks like the real router to `in` checks (next/link uses `beforePopState in router`)', () => {
     const live = Object.assign(makeRouter('/s/[[...params]]', '/s/a/'), { beforePopState: jest.fn() });
     const kept = createKeptRouter({ live, snapshot: snapshotRouter(live) });

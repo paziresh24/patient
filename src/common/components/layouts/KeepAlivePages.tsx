@@ -84,10 +84,20 @@ export function snapshotRouter(router: NextRouter): Record<string, unknown> {
 }
 
 export type KeptRouterState = {
+  /** the public router (useRouter()): object shape and methods */
   live: NextRouter;
+  /**
+   * where current URL values are read from: Next's Router singleton (`props.router` in _app).
+   * NOT the public router — Next builds a new public instance on every render with the URL
+   * values *copied* into it, so a pinned public instance keeps its first query forever (every
+   * filter tap then replaced the previous filter instead of adding to it). Defaults to `live`.
+   */
+  current?: NextRouter;
   /** router values of the last *committed* render in which the page was visible */
   snapshot: Record<string, unknown>;
 };
+
+const SNAPSHOT_KEY_SET = new Set<string>(SNAPSHOT_KEYS);
 
 /** The kept page is visible exactly when the current route is a keep-alive route. */
 const isKeptPageVisible = (router: NextRouter) => KEEP_ALIVE_ROUTES.has(router.pathname);
@@ -107,7 +117,10 @@ export function createKeptRouter(state: KeptRouterState): NextRouter {
   // eslint-disable-next-line no-undef -- ES2015 global; this repo's eslint env predates it
   return new Proxy(state.live, {
     get(_target, prop) {
-      if (typeof prop === 'string' && prop in state.snapshot && !isKeptPageVisible(state.live)) return state.snapshot[prop];
+      const current = state.current ?? state.live;
+      if (typeof prop === 'string' && SNAPSHOT_KEY_SET.has(prop)) {
+        return !isKeptPageVisible(current) && prop in state.snapshot ? state.snapshot[prop] : Reflect.get(current, prop);
+      }
       const value = Reflect.get(state.live, prop);
       return typeof value === 'function' ? value.bind(state.live) : value;
     },
@@ -320,7 +333,7 @@ export default function KeepAlivePages({
   const kept = useRef<KeptPage | null>(null);
   const scroll = useRef<{ asPath: string; y: number } | null>(null);
   // One router state + proxy for the component's lifetime (the public router never changes).
-  const [routerState] = useState<KeptRouterState>(() => ({ live: publicRouter, snapshot: snapshotRouter(router) }));
+  const [routerState] = useState<KeptRouterState>(() => ({ live: publicRouter, current: router, snapshot: snapshotRouter(router) }));
   const [keptRouter] = useState(() => createKeptRouter(routerState));
   const keepable = KEEP_ALIVE_ROUTES.has(router.pathname);
 

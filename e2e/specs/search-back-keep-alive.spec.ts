@@ -13,7 +13,7 @@ import { SearchPage } from '../pages/search.page';
  * روی buildی که keep-alive ندارد (مثلاً production قبل از deploy) skip می‌شود.
  */
 test.describe('برگشت به سرچ (keep-alive)', () => {
-  test('Back همان نتایج و اسکرول را نشان می‌دهد و صفحه بعدش زنده است', async ({ page }) => {
+  test('Back همان نتایج و اسکرول را نشان می‌دهد و صفحه بعدش زنده است', async ({ page, isMobile }) => {
     const search = new SearchPage(page);
     await search.gotoListing(LISTING_TEMPLATES.specialtyInCity);
     await search.expectHealthyResults();
@@ -45,6 +45,20 @@ test.describe('برگشت به سرچ (keep-alive)', () => {
     expect(await search.uniqueDoctorLinks()).toEqual(before);
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrollY - 50);
     expect(await page.title()).not.toBe(profileTitle);
+
+    // فیلترها روی هم جمع می‌شوند، با یک بار زدن (یک بار router نگه‌داشته‌شده query کهنه
+    // می‌خواند و هر فیلتر قبلی را پاک می‌کرد، کاربر فکر می‌کرد باید دو بار بزند)
+    // (چیپ‌های فیلتر فقط در لی‌اوت موبایل‌اند؛ دسکتاپ فیلترها را در سایدبار با برچسب دیگری دارد.)
+    if (isMobile) {
+      await page.getByText('خوش برخورد', { exact: true }).first().click();
+      await page.waitForURL(/good_behave_doctor=true/, { timeout: 30_000 });
+      await search.expectHealthyResults();
+      await page.waitForTimeout(1000); // کاربر واقعی هم بین دو فیلتر نتیجه را می‌بیند
+      await page.getByText('محبوب', { exact: true }).first().click();
+      await page.waitForURL(/popular_doctor=true/, { timeout: 30_000 });
+      expect(page.url()).toContain('good_behave_doctor=true');
+      await search.expectHealthyResults();
+    }
 
     // صفحه‌ی برگشته هنوز ناوبری می‌کند (router نگه‌داشته‌شده push دارد)
     const again = page.locator('a[href*="/dr/"]:visible').first();
