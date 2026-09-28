@@ -16,6 +16,7 @@ import {
   withoutHamdastCheraghWidgets,
   type CenterFacilitiesMap,
 } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const RecommendWrapper = dynamic(() => import('./recommend'));
 const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
@@ -95,6 +96,7 @@ export const Aside = (data: any) => {
 
   return [
     {
+      sectionId: 'booking' as SectionId,
       id: 'saman-booking',
       // On MS (allowlist) profiles, widget is only for unavailable/inactive messaging.
       isShow: isSamanBookingEnabled,
@@ -110,6 +112,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'booking' as SectionId,
       id: 'book-me',
       // Legacy: hide when saman-booking owns the slot. MS allowlist: keep Services as CTA
       // (SamanBooking returns null when bookable via deferBookableToServices).
@@ -137,6 +140,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'risman' as SectionId,
       id: 'risman',
       isShow: !customize.partnerKey && !!fragmentComponents?.risman,
       children: () => (
@@ -149,6 +153,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () => {
@@ -175,6 +180,7 @@ export const Aside = (data: any) => {
     },
     // Recommend
     {
+      sectionId: 'recommend' as SectionId,
       isShow: information?.should_recommend_other_doctors && centers[0] && expertises?.expertises?.[0],
       function: () => {
         return {
@@ -210,6 +216,7 @@ export const Aside = (data: any) => {
     },
     // Reviews
     {
+      sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews && fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
@@ -220,6 +227,7 @@ export const Aside = (data: any) => {
     },
     // Centers Info
     {
+      sectionId: 'centers' as SectionId,
       id: 'phone-and-address',
       isShow: centers?.some?.((center: any) => center.id !== CENTERS.CONSULT),
       function: () => {
@@ -371,6 +379,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
