@@ -197,8 +197,8 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 CSS `_app` روی **همه‌ی** صفحه‌ها render-blocking ه. دو مقصر داشت:
 
 **۱. فایل‌های سراسری `plasmic.css` هر پروژه (حدود ۱۶۰KB).** محتوای `plasmic.css` هر پروژه **دقیقاً همون** `plasmic.module.css`ه، و کامپوننت‌های generate‌شده فقط از نسخه‌ی module استفاده می‌کنن. تنها کلاس‌های بدون hash که به‌صورت رشته استفاده می‌شن `plasmic_default__inline` و `plasmic_default__component_wrapper`ن. استثنا `hamdast_khedmat`ه (codegen قدیمی‌تر: `root_reset_<id>` و `plasmic_tokens_<id>` سراسری، و tokenهای design system رو از طریق `@import`های خودش می‌گیره).
-- ⚠️ **پاک کردن importها از `_app` جواب نمی‌ده:** CLI پلاسمیک (`fixNextjsGlobalCssFileImports`) موقع هر sync، برای هر پروژه‌ای که `plasmic.css` داره، importش رو برمی‌گردونه.
-- **اصلاح:** importها سر جاشون می‌مونن. یه `NormalModuleReplacementPlugin` در `next.config.js` فقط importهایی رو که **خود `_app`** وارد کرده به `src/styles/plasmic-project-globals.css` (همون دو کلاس) هدایت می‌کنه. خدمت و `@import`های زنجیره‌ش دست‌نخورده می‌مونن. `_app` اون فایل رو صریحاً هم import می‌کنه.
+- **اصلاح:** importهای ۱۶ پروژه از `_app` پاک شدن و ۲۲ فایل `plasmic.css` که دیگه کسی import نمی‌کرد حذف شدن. `_app` به‌جاشون `src/styles/plasmic-project-globals.css` (همون دو کلاس) رو import می‌کنه. خدمت و `@import`های زنجیره‌ش دست‌نخورده موندن.
+- اول با `NormalModuleReplacementPlugin` در webpack حلش کرده بودیم، چون CLI پلاسمیک موقع sync importها رو برمی‌گردوند. ولی **Plasmic دیگه استفاده نمی‌شه** (آخرین sync: 2026-06-17؛ workflow و `plasmic-sync` و `plasmic.json` هم حذف شدن)، پس اصلاح مستقیم جایگزینش شد. ⚠️ **کار دور زدن sync نکن؛ خروجی Plasmic کد خودمونه.**
 
 **۲. زنجیره‌ی لانچر هم‌دست (حدود ۵۰KB CSS، به‌علاوه‌ی JS).** سه مسیر استاتیک بود، هر سه برای چیزی که فقط کاربر واردشده یا پزشک می‌بینه:
 - `LauncherBlockNotifications` در `appBar`، `header` و `mobileNavbar`، و `LauncherDesktopApps` (فقط پزشک) در `header` ← `dynamic()` با SSR.
@@ -208,7 +208,23 @@ CSS `_app` روی **همه‌ی** صفحه‌ها render-blocking ه. دو مق�
 
 **بررسی:** build سبز. ظاهر خانه، سرچ، و `/_/apps` روی موبایل با پروداکشن یکی بود (تفاوت فقط داده‌ی API که روی localhost به‌خاطر CORS نمیاد). خطای hydration نبود. `real-flows` روی `localhost:3445`: ۶ تست پاس و ۵ تست skip (پروفایل و رزرو به‌خاطر CORS؛ keep-alive هنوز در `main` نیست). **تست نشده:** نوار لانچر پزشک و اعلان‌ها بعد از ورود. قبل از merge با اکانت پزشک چک بشه.
 
-**قدم بعدی:** Tailwind ‏(۱۳۳KB) ‏— `content` در `tailwind.config` و safelistها.
+## ۳.۱۲ فایل پایه‌ی تکراری پروژه‌های Plasmic یکی شد (2026-09-28)
+
+**مشکل:** `plasmic.module.css` هر پروژه ۴۸ تا ۷۲ rule reset داره که بین پروژه‌ها **متنش یکیه**، ولی چون CSS module ه هر نسخه hash خودش رو می‌گیره. صفحه‌ای که ۸ پروژه استفاده می‌کنه (سرچ) همون resetها رو ۸ بار parse می‌کنه. فقط سه rule فرق دارن: `.plasmic_tokens`، `.plasmic_default_styles` و `.plasmic_mixins`، که فقط custom property دارن.
+
+**اصلاح (مستقیم در کد):** پروژه‌هایی که resetشون **دقیقاً** یکیه یه فایل مشترک گرفتن، مثلاً `fragment_design_system` برای fragment/booking/search/ravi_r_r، و `launcher` برای launcher/paziresh_24_design_system. هدر هر فایل اعضاش رو نوشته. token و mixinهاشون کنار هم ادغام شدن، چون شناسه‌ها یکتان و برخورد مقدار چک شد. متغیرهای alias `--plasmic-token-*`/`--plasmic-mixin-*` که هیچ‌جا استفاده نمی‌شدن حذف شدن. ۱۲ فایل حذف شد و importها به فایل مشترک اشاره می‌کنن. `hamdast_khedmat` (با `@import`) دست نخورده.
+
+| صفحه | CSS قبل | بعد | ruleها |
+|---|---|---|---|
+| `/s/…` | ۵۳۰KB | ۴۵۴KB | ۴۰۹۱ ← ۳۸۸۴ |
+| `/dr/…` | ۵۷۸KB | ۴۹۰KB | ۳۹۶۷ ← ۳۶۹۸ |
+| `/` | ۴۴۸KB | ۳۹۷KB | ۳۶۷۷ ← ۳۵۳۸ |
+
+**بررسی:** `scripts/perf/style-snapshot.mjs` و `style-diff.mjs`. این دو اسکریپت `getComputedStyle` همه‌ی عناصر ۶ صفحه رو روی موبایل می‌گیرن و دو build رو **هم‌زمان** مقایسه می‌کنن؛ تفاوت‌هایی که بین دو اجرای خود build پایه هم هست نویز حساب می‌شن. برای هر دو قدم ۳.۱۱ و ۳.۱۲: **۰ تفاوت در ۳۳۴۲ عنصر.** ⚠️ build پایه رو هم‌زمان روی پورت دیگه بالا بیار. snapshot قدیمی به‌خاطر تغییر داده‌ی زنده تفاوت الکی نشون می‌ده.
+
+## ۳.۱۳ Tailwind چاق نیست (بررسی، 2026-09-28)
+
+Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی همه‌ی صفحه‌ها. توزیعش طبیعیه (bg، border، text، shadow و…)، و safelist یا پلاگینی که حجم بسازه نداره. با `content` محدود به فایل‌هایی که واقعاً در bundle کلاینت هستن (از source mapها)، فقط **۸۷ rule** کم شد (حدود ۴٪، از ۱۷۶ فایل `src` که به مرورگر نمی‌رسن). پس کوچیک‌کردنش یعنی حذف کد مرده، نه تنظیمات. ارزشش برای پرفورمنس کمه.
 
 ---
 
@@ -223,7 +239,7 @@ CSS `_app` روی **همه‌ی** صفحه‌ها render-blocking ه. دو مق�
 | 4.1 | nprogress بدون reflow اجباری (نوار CSS خالص یا بدون trickle) | ⏳ کم‌ریسک | حدود ۵۰۰ms در ×4، و روی همه‌ی صفحه‌ها اثر داره |
 | 4.2 | رندر تدریجی کارت‌های سرچ: چندتای اول همون لحظه، بقیه بعد از paint، یا `content-visibility: auto` برای کارت‌های بیرون از صفحه | ⏳ | فقط ۲ تا از ۲۰ کارت دیده می‌شن |
 | 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ⏳ ریسک بصری | ۸۰ نمونه؛ کامپوننت design system سراسریه و باید ظاهر trigger دقیقاً حفظ بشه |
-| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | 🟡 بیشترش انجام شد | ۳.۹ (`commons`)، ۳.۱۰ (Fragment)، ۳.۱۱ (`_app` ‏۳۷۸←۱۷۲KB). مونده: Tailwind سراسری (۱۳۳KB) و CSS خود `SearchResults` |
+| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ✅ | ۳.۹ (`commons`)، ۳.۱۰ (Fragment)، ۳.۱۱ (`_app` ‏۳۷۸←۱۷۲KB)، ۳.۱۲ (resetهای تکراری)، ۳.۱۳ (Tailwind: جای کار نداره). بزرگ‌ترین باقی‌مونده CSS خود کارت‌های سرچه (واریانت‌های Plasmic) |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
 | 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |
