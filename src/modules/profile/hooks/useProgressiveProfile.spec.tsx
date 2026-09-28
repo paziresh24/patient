@@ -1,0 +1,167 @@
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { FIXTURE_SLUG, fixtureResponses as R } from '../functions/__fixtures__/aggregatorPieces';
+
+function mockDeferred() {
+  let resolve!: (v: any) => void, reject!: (e: any) => void;
+  const promise = new Promise((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+}
+var mockD: Record<string, ReturnType<typeof mockDeferred>> = {}; // eslint-disable-line no-var
+// lazy: jest.mock factories run before this module body (hoisted imports)
+function mockGate(k: string) {
+  return jest.fn((..._a: any[]) => (mockD[k] = mockD[k] ?? mockDeferred()).promise);
+}
+var mockSendEvent = jest.fn(); // eslint-disable-line no-var
+
+jest.mock('@/common/apis/services/doctor/validateDoctorSlug', () => ({ validateDoctorSlug: mockGate('slug') }));
+jest.mock('@/modules/profile/functions/getProfileData', () => ({ getProfile: jest.fn(async () => ({ fullProfileData: null })) }));
+jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: (...a: any[]) => mockSendEvent(...a) }) }));
+jest.mock('@/common/apis/client', () => ({}));
+jest.mock('@/modules/profile/functions/profilePieces', () => {
+  const real = jest.requireActual('@/modules/profile/functions/profilePieces');
+  return {
+    ...real,
+    fetchRateDetails: mockGate('rate'),
+    fetchReviews: mockGate('reviews'),
+    fetchWaitingTime: mockGate('waiting'),
+    fetchRisman: mockGate('risman'),
+    fetchFullName: mockGate('name'),
+    fetchExpertise: mockGate('expertise'),
+    fetchImage: mockGate('image'),
+    fetchBiography: mockGate('bio'),
+    fetchMedicalCode: mockGate('code'),
+    fetchCenters: mockGate('centers'),
+    fetchKeywordTags: mockGate('tags'),
+    fetchGallery: mockGate('gallery'),
+    fetchPageView: mockGate('pv'),
+    fetchOnlineServices: mockGate('online'),
+    fetchInternalLinks: mockGate('links'),
+    fetchUserData: mockGate('user'),
+    fetchWidgets: mockGate('widgets'),
+    fetchBikoInsurance: mockGate('biko'),
+    fetchCenterFacilities: mockGate('fac'),
+  };
+});
+const replace = jest.fn();
+Object.defineProperty(window, 'location', { value: { ...window.location, replace }, writable: true });
+
+import { useProgressiveProfile } from './useProgressiveProfile';
+const d = mockD;
+const wrap =
+  (qc = new QueryClient(), strict = false) =>
+  ({ children }: any) => {
+    const tree = <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    return strict ? <StrictMode>{tree}</StrictMode> : tree;
+  };
+
+// Real shapes handled by validateDoctorSlug / resolveDoctorProfileSlugNavigation
+const REDIRECT = { redirect: { route: '/dr/دکتر-جدید-0/', statusCode: 301 } };
+const NOT_FOUND = { error: 'Slug not found' };
+
+beforeEach(() => {
+  for (const k of Object.keys(d)) delete d[k];
+  replace.mockReset();
+  mockSendEvent.mockReset();
+});
+
+it('tier A starts immediately, in parallel, before slug validation resolves', async () => {
+  renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() =>
+    ['slug', 'name', 'image', 'expertise', 'bio', 'centers', 'gallery', 'rate', 'waiting', 'pv'].forEach(k =>
+      expect(d[k]).toBeDefined(),
+    ),
+  );
+  expect(d.code).toBeUndefined(); // needs slugInfo
+  expect(d.reviews).toBeUndefined(); // needs rate details
+});
+
+it('each piece shows up as soon as it resolves (header before centers)', async () => {
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.name).toBeDefined());
+  d.name.resolve(R.fullName);
+  d.image.resolve(R.image);
+  d.expertise.resolve(R.expertise);
+  await waitFor(() => expect(result.current.props.information?.display_name).toBe('تست نمونه'));
+  expect(result.current.props.centers).toBeUndefined();
+  d.centers.resolve(R.centers);
+  await waitFor(() => expect(result.current.props.centers).toHaveLength(2));
+});
+
+it('tier B waits for its dependency', async () => {
+  renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.slug).toBeDefined());
+  d.slug.resolve(R.slugValidation);
+  await waitFor(() => expect(d.code).toBeDefined());
+  d.rate.resolve(R.rateDetails);
+  await waitFor(() => expect(d.reviews).toBeDefined());
+});
+
+it('slugInfo with user_id → user data never requested; widgets/biko wait for header pieces', async () => {
+  renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.slug).toBeDefined());
+  d.slug.resolve(R.slugValidation);
+  await waitFor(() => expect(d.code).toBeDefined());
+  expect(d.biko).toBeUndefined();
+  d.name.resolve(R.fullName);
+  d.image.resolve(R.image);
+  d.expertise.resolve(R.expertise);
+  d.bio.resolve(R.biography);
+  d.centers.resolve(R.centers);
+  await waitFor(() => expect(d.biko).toBeDefined());
+  expect(d.user).toBeUndefined();
+});
+
+it('hidden rates → reviews never requested, feedbacks still resolve', async () => {
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.rate).toBeDefined());
+  d.rate.resolve({ ...R.rateDetails, hide_rates: true });
+  await waitFor(() => expect(result.current.props.feedbacks).toBeDefined());
+  expect(d.reviews).toBeUndefined();
+});
+
+it('piece failure isolates: biography fails, header still renders, no fatal', async () => {
+  // per-piece retry: 1 (hook option wins over client defaults) → the retry hits the same rejected promise
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.bio).toBeDefined());
+  d.bio.reject(new Error('500'));
+  d.bio.promise.catch(() => undefined);
+  d.name.resolve(R.fullName);
+  d.image.resolve(R.image);
+  d.expertise.resolve(R.expertise);
+  await waitFor(() => expect(result.current.pieces.biography).toBeNull(), { timeout: 3000 });
+  expect(result.current.fatal).toBeNull();
+  expect(result.current.props.information.display_name).toBe('تست نمونه');
+});
+
+it('redirect: slug validation says redirect → location.replace, same as today; events once (StrictMode)', async () => {
+  const { rerender } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap(new QueryClient(), true) });
+  await waitFor(() => expect(d.slug).toBeDefined());
+  d.slug.resolve(REDIRECT);
+  await waitFor(() => expect(replace).toHaveBeenCalledWith(encodeURI('/dr/دکتر-جدید-0/')));
+  rerender();
+  expect(replace).toHaveBeenCalledTimes(1);
+  const redirects = mockSendEvent.mock.calls.filter(([e]) => e.group === 'doctor_slug_redirect');
+  expect(redirects).toHaveLength(1);
+  expect(redirects[0][0]).toMatchObject({
+    type: 'slug_validation_alias',
+    event: { original_slug: FIXTURE_SLUG, redirect_route: '/dr/دکتر-جدید-0/', redirect_status_code: 301, isServer: false },
+  });
+});
+
+it('not found → fatal 404 + 404 event', async () => {
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.slug).toBeDefined());
+  d.slug.resolve(NOT_FOUND);
+  await waitFor(() => expect(result.current.fatal).toEqual({ statusCode: 404 }));
+  expect(mockSendEvent).toHaveBeenCalledWith(expect.objectContaining({ group: 'doctor_profile_404', type: 'page_not_found' }));
+});
+
+it('disabled → no requests', () => {
+  renderHook(() => useProgressiveProfile(FIXTURE_SLUG, false), { wrapper: wrap() });
+  expect(Object.keys(d)).toHaveLength(0);
+});

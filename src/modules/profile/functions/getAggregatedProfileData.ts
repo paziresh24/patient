@@ -2,6 +2,7 @@ import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { getDoctorBiography } from '@/common/apis/services/doctor/getDoctorBiography';
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
 import { samanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
+import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
 import { splunkInstance } from '@/common/services/splunk';
 import { QueryClient } from '@tanstack/react-query';
 import { isProfileMicroserviceEnabledForSlug } from '@/modules/profile/utils/profileApiSourceBySlugFlag';
@@ -164,34 +165,13 @@ export async function getAggregatedProfileData(
       fullProfile,
     });
 
+    reportSlugNavigation(slug, navigation, isServer, result);
+
     if (navigation.type === 'redirect') {
-      splunkInstance('doctor-profile').sendEvent({
-        group: 'doctor_slug_redirect',
-        type: navigation.reason === 'full_profile' ? 'full_profile_alias' : 'slug_validation_alias',
-        event: {
-          original_slug: slug,
-          redirect_route: navigation.destination,
-          redirect_status_code: navigation.statusCode,
-          reason: navigation.reason,
-          isServer: isServer,
-          timestamp: new Date().toISOString(),
-        },
-      });
       return applySlugRedirect(navigation.destination, navigation.statusCode);
     }
 
     if (navigation.type === 'notFound') {
-      splunkInstance('doctor-profile').sendEvent({
-        group: 'doctor_profile_404',
-        type: 'page_not_found',
-        event: {
-          original_slug: slug,
-          error_message: 'error' in result ? result.error : 'Slug not found',
-          isServer: isServer,
-          timestamp: new Date().toISOString(),
-        },
-      });
-
       if (isServer) {
         return {
           notFound: true,
@@ -205,43 +185,10 @@ export async function getAggregatedProfileData(
     fullProfileData = navigation.fullProfileData;
     if ('redirect' in result && isDoctorProfileSelfRedirect(slug, result.redirect.route)) {
       skipFullProfile = true;
-      splunkInstance('doctor-profile').sendEvent({
-        group: 'doctor_slug_self_redirect_ignored',
-        type: 'self_redirect_ignored',
-        event: {
-          original_slug: slug,
-          redirect_route: result.redirect.route,
-          isServer: isServer,
-          timestamp: new Date().toISOString(),
-        },
-      });
-    } else if (navigation.slugInfo) {
-      splunkInstance('doctor-profile').sendEvent({
-        group: 'profile_slug_validation_primary',
-        type: 'slug_validation_primary_success',
-        event: {
-          original_slug: slug,
-          validated_slug: validatedSlug,
-          doctor_id: navigation.slugInfo.id,
-          user_id: navigation.slugInfo.user_id,
-          isServer: isServer,
-          timestamp: new Date().toISOString(),
-        },
-      });
     }
   } else {
     console.error('Error validating doctor slug:', slugValidationResult.reason);
-    splunkInstance('doctor-profile').sendEvent({
-      group: 'profile_slug_validation_error',
-      type: 'slug_validation_error',
-      event: {
-        original_slug: slug,
-        error_message:
-          slugValidationResult.reason instanceof Error ? slugValidationResult.reason.message : String(slugValidationResult.reason),
-        isServer: isServer,
-        timestamp: new Date().toISOString(),
-      },
-    });
+    reportSlugValidationError(slug, slugValidationResult.reason, isServer);
     slugInfo = null;
     validatedSlug = slug;
   }
