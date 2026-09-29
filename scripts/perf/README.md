@@ -9,6 +9,9 @@ Measurement tools behind `docs/performance.md`. Run against a **local production
 | `back-to-search-timing.js` | Mobile + CPU x4: search → profile → Back; prints routeChangeComplete, first card, max long task, TBT. `BASE=https://localhost:3444` to point at a second (base) build. Run base/new **alternating**, 6+ pairs. |
 | `event-parity.js out.json` | Records every Splunk / `/seapi/stat` call during search → profile → Back (x2) **without sending them** (captured and blocked in-page). |
 | `parity-compare.js base.json new.json` | Diffs two recordings by phase and event type. Must print `0 differing rows` for any change touching navigation/mount (analytics must never change). |
+| `search-to-search-visible.js` | Mobile + CPU x4: what the user SEES after a non-shallow search → search (skeleton, first card, all cards, TBT). `routeChangeComplete` is not a valid "content visible" marker. `NOSEC=1` launches Chrome with `--disable-web-security` so the APIs answer from `localhost:<port>` (otherwise the failing `baseInfo` query retries and adds renders). |
+| `event-parity-search.js out.json` | Like `event-parity.js` but for search state changes: load, search → category, shallow filter, page 2, profile, Back. Compare two recordings with `parity-compare.js`. |
+| `inclusive.js profile.cpuprofile [n] [regex]` | Inclusive (top-down) time per original function of a CPU profile, via production source maps. |
 | `analyze.js profile.cpuprofile [n]` | Self time of a CPU profile by original source (uses `productionBrowserSourceMaps`). |
 | `callers.js profile.cpuprofile <fn>` | Call stacks leading to a native function (e.g. `getClientRects`). |
 

@@ -165,10 +165,24 @@ export const useSearch = () => {
   const [result, setResult] = useState(search?.result ?? []);
   const [isLoading, setIsLoading] = useState(searchRequest.isLoading);
 
+  // A new URL means new results are coming. This used to be an effect only, so the first commit for the
+  // new path still rendered the PREVIOUS list (a whole extra render of every card — about half of the
+  // page's render work on a mid-range phone, docs/performance.md §۳.۱۴) and only then flipped to
+  // "loading + empty". Adjusting state while rendering (React's documented pattern) makes that first
+  // commit already show loading + empty. The commits after it — and so every effect that depends on
+  // `result`/`isLoading` — are the same as before, so analytics events do not change.
+  const [seenPath, setSeenPath] = useState(asPath);
+  if (seenPath !== asPath) {
+    setSeenPath(asPath);
+    setIsLoading(true);
+    if (!query.page) setResult([]);
+  }
+
   useEffect(() => {
     setIsLoading(true);
     if (!query.page) {
-      setResult([]);
+      // Already emptied while rendering; keep the identity so this does not schedule another render.
+      setResult(prev => (prev.length === 0 ? prev : []));
     }
   }, [asPath]);
 
