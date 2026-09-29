@@ -53,6 +53,25 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   });
   const { handleBook, isLoading: bookLoading } = useBooking();
 
+  // TEMP: measure how often factor users hit "no price" / booking errors. Remove after analysis.
+  const logFactorIssue = (reason: string, extra: Record<string, unknown> = {}) => {
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'FactorIssue',
+        type: reason,
+        event: {
+          center_id: centerId,
+          service_id: serviceId,
+          user_center_id: userCenterId,
+          book_id: bookId,
+          user_id: userInfo?.id,
+          doctor_name: doctorName,
+          ...extra,
+        },
+      });
+    } catch {}
+  };
+
   const { isLoading, ...invoice } = useInvoice({
     bookId,
     centerId,
@@ -66,6 +85,13 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userCenterId: userCenterId,
   });
   const discountInquiry = useDiscountInquiry();
+
+  // TEMP: price still missing 10s after login → invoice never loaded.
+  useEffect(() => {
+    if (!isLogin || invoice.price) return;
+    const timer = setTimeout(() => logFactorIssue('price_not_loaded', { has_user_center_id: !!userCenterId }), 10_000);
+    return () => clearTimeout(timer);
+  }, [isLogin, invoice.price, userCenterId, serviceId]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
   const [extraWalletTopupEnabled, setExtraWalletTopupEnabled] = useState(false);
   // 0 = not set yet → first open uses visit total (with tax); later reopen uses last amount
@@ -147,7 +173,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         let reserveId: string | undefined;
 
         const freeturnData = await getFirstFreeTime.getFirstFreeTime();
-        if (!freeturnData.timeId) return toast.error(freeturnData?.message ?? 'خطا در دریافت نوبت خالی پزشک.');
+        if (!freeturnData.timeId) {
+          logFactorIssue('free_turn_error', { message: freeturnData?.message, has_price: !!invoice.price });
+          return toast.error(freeturnData?.message ?? 'خطا در دریافت نوبت خالی پزشک.');
+        }
         reserveId = freeturnData.timeId;
 
         return handleBook(
@@ -201,10 +230,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   //location.assign(paymentData.url);
                   return;
                 }
+                logFactorIssue('payment_error', { message: paymentData?.message });
                 toast.error(paymentData?.message ?? 'یک خطای غیرمنتظره رخ داد.');
               }
             },
             onError(data) {
+              logFactorIssue('book_error', { message: data?.message, has_price: !!invoice.price });
               if (Object.values(data?.details ?? {})?.length > 0) {
                 toast.error(
                   `${data.message} \n ${Object.entries(data?.details)
@@ -246,6 +277,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         //location.assign(data.url);
         return;
       }
+      logFactorIssue('payment_error', { message: data?.message });
       toast.error(data?.message ?? 'یک خطای غیرمنتظره رخ داد.');
     }
   };
