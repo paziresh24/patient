@@ -1,0 +1,75 @@
+import { useLayoutEffect } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { useSearch } from './useSearch';
+
+let mockRouter: { query: Record<string, unknown>; asPath: string };
+let mockRequest: { data: any; isLoading: boolean; isSuccess: boolean; isError: boolean; error: any; refetch: () => void };
+
+jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
+jest.mock('@/common/apis/services/config/baseInfo', () => ({ useGetBaseInfo: () => ({ data: undefined }) }));
+jest.mock('@/common/apis/services/search/search', () => ({ useSearch: () => mockRequest }));
+
+const doctors = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ _id: `${prefix}${i}` }));
+const response = (result: any[], page = 1) => ({
+  search: { result, is_landing: false, pagination: { limit: 20, page }, total: result.length, query_id: 'q' },
+});
+
+describe('useSearch — state on a path change', () => {
+  beforeEach(() => {
+    mockRouter = { query: { params: ['tehran'] }, asPath: '/s/tehran/' };
+    mockRequest = { data: response(doctors(20, 'a')), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+  });
+
+  it('the first render for a new path already shows loading + empty, never the previous list', () => {
+    const renders: Array<{ path: string; isLoading: boolean; length: number }> = [];
+    const { rerender } = renderHook(() => {
+      const s = useSearch();
+      // committed renders only: React throws away a render whose state was adjusted while rendering
+      useLayoutEffect(() => {
+        renders.push({ path: mockRouter.asPath, isLoading: s.isLoading, length: s.result.length });
+      });
+      return s;
+    });
+    expect(renders[renders.length - 1]).toMatchObject({ isLoading: false, length: 20 });
+
+    renders.length = 0;
+    mockRouter = { query: { params: ['tehran', 'cardiovascular'] }, asPath: '/s/tehran/cardiovascular/' };
+    // the query for the new path has not answered yet
+    mockRequest = { ...mockRequest, isLoading: true, isSuccess: false, data: undefined };
+    rerender();
+
+    const forNewPath = renders.filter(r => r.path === '/s/tehran/cardiovascular/');
+    expect(forNewPath.length).toBeGreaterThan(0);
+    // no COMMITTED render of the old list under the new path
+    expect(forNewPath.every(r => r.isLoading && r.length === 0)).toBe(true);
+  });
+
+  it('results of the new path replace the empty list when they arrive', () => {
+    const { result, rerender } = renderHook(() => useSearch());
+    mockRouter = { query: { params: ['tehran', 'cardiovascular'] }, asPath: '/s/tehran/cardiovascular/' };
+    mockRequest = { ...mockRequest, isLoading: true, isSuccess: false, data: undefined };
+    rerender();
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.result).toHaveLength(0);
+
+    mockRequest = { ...mockRequest, isLoading: false, isSuccess: true, data: response(doctors(7, 'b')) };
+    act(() => rerender());
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.result.map((r: any) => r._id)).toEqual(doctors(7, 'b').map(d => d._id));
+  });
+
+  it('pagination keeps the list: a path change that carries `page` does not empty it', () => {
+    const { result, rerender } = renderHook(() => useSearch());
+    expect(result.current.result).toHaveLength(20);
+
+    mockRouter = { query: { params: ['tehran'], page: '2' }, asPath: '/s/tehran/?page=2' };
+    mockRequest = { ...mockRequest, isLoading: true, isSuccess: false, data: undefined };
+    rerender();
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.result).toHaveLength(20);
+
+    mockRequest = { ...mockRequest, isLoading: false, isSuccess: true, data: response(doctors(20, 'c'), 2) };
+    act(() => rerender());
+    expect(result.current.result).toHaveLength(40);
+  });
+});
