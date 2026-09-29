@@ -78,9 +78,8 @@ export type HeadSeed = {
   ratesCount?: number;
 };
 
-const fa = (v: string | number) => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
-const Icon = ({ d }: { d: string }) => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+const Icon = ({ d, size = 18 }: { d: string; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#1b1b18" strokeWidth="2" aria-hidden="true">
     <path d={d} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -91,8 +90,8 @@ const SHARE = 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0
 /** Same rate line as the real header, from the search result (rates shown only from 5 reviews). */
 export const SeedRate = ({ rate, count }: { rate: number; count: number }) => (
   <div className="flex items-center gap-1 h-[29px] self-center text-sm" aria-hidden="true">
-    <span className="h-[29px] px-3 rounded-full bg-green-600 text-white font-bold flex items-center">{fa(rate.toFixed(1))} از ۵</span>
-    <span className="text-slate-700">رضایت ({fa(count)} نظر)</span>
+    <span className="h-[29px] px-3 rounded-full bg-green-600 text-slate-50 font-medium flex items-center gap-1"><span>{rate.toFixed(1)}</span><span>از ۵</span></span>
+    <span className="font-medium text-[#2b2f33]">رضایت ({count} نظر)</span>
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-slate-700">
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5M12 8h.01" strokeLinecap="round" />
@@ -115,11 +114,11 @@ export const ProfileHeadSkeleton = ({ seed }: { seed?: HeadSeed | null }) => {
     <div className="flex flex-col gap-px">
       <div className="bg-white rounded-lg p-4 flex flex-col gap-3 h-[223px]">
         {seed ? (
-          <div className="flex justify-between items-center h-[21px] text-sm text-slate-700">
-            <span className="flex items-center gap-1">{seed.view ? <><Icon d={EYE} />{fa(seed.view)}</> : null}</span>
+          <div className="flex justify-between items-center h-[21px] text-sm font-normal text-[#2b2f33]">
+            <span className="flex items-center gap-1">{seed.view ? <><span>{seed.view}</span><Icon d={EYE} size={18} /></> : null}</span>
             <div className="flex gap-3">
-              <span className="flex items-center gap-1"><Icon d={BOOKMARK} />ذخیره</span>
-              <span className="flex items-center gap-1"><Icon d={SHARE} />اشتراک گذاری</span>
+              <span className="flex items-center gap-1"><Icon d={BOOKMARK} size={16} />ذخیره</span>
+              <span className="flex items-center gap-1"><Icon d={SHARE} size={16} />اشتراک گذاری</span>
             </div>
           </div>
         ) : (
