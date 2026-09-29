@@ -293,7 +293,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
       )}
       <div className={`flex flex-col items-center justify-center bg-white ${isMobile ? 'sticky top-0 z-20' : ''}`}>
-        <Suggestion showPlasmicSuggestion={showPlasmicSuggestion} key={asPath.toString()} overlay />
+        {/* Remount only when the text or the city changes — the box reads its text as a default value at mount.
+            Keyed on the whole path it was rebuilt (a full Plasmic mount, ~0.8s at CPU x4) on every filter,
+            category and page change (docs/performance.md §۳.۱۴). */}
+        <Suggestion
+          showPlasmicSuggestion={showPlasmicSuggestion}
+          key={`${typeof queries.text === 'string' ? queries.text : ''}|${city?.id}`}
+          overlay
+        />
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
