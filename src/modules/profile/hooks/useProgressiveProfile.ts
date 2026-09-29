@@ -33,7 +33,7 @@ type SlugResult = {
   validationError?: unknown;
 };
 
-const BASE_OPTIONS: AggregatorOptions = {
+export const BASE_OPTIONS: AggregatorOptions = {
   useNewDoctorFullNameAPI: true,
   useNewDoctorExpertiseAPI: true,
   useNewDoctorImageAPI: true,

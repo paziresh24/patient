@@ -64,13 +64,13 @@ import Loading from '@/common/components/atom/loading';
 import { useRouter } from 'next/router';
 import Script from 'next/script';
 import Head from 'next/head';
-import { PlasmicProfileHead } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileHead';
+import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 import { useRate } from '@/common/apis/services/reviews/rate';
 import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBackendDebugBadge';
 import { useProgressiveProfile } from '@/modules/profile/hooks/useProgressiveProfile';
 import { ProfileSectionList } from '@/modules/profile/components/ProfileSectionList';
-import { ProfileSectionSkeleton, RatePillSkeleton, SeedRate } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { BookingHintsContext, ProfileSectionSkeleton, RatePillSkeleton, SeedRate } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { useProgressiveHeadImage } from '@/modules/profile/hooks/useProgressiveHeadImage';
 import { sectionReady, type SectionId } from '@/modules/profile/utils/sectionReadiness';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
@@ -616,6 +616,18 @@ const DoctorProfile = (props: any) => {
   if (feedbacks !== undefined) lastFeedbacksRef.current = { slug: String(currentSlug), value: feedbacks };
   const lastFeedbacks = lastFeedbacksRef.current?.slug === String(currentSlug) ? lastFeedbacksRef.current.value : undefined;
   const headFeedbacks = feedbacks ?? lastFeedbacks;
+  const bookingHints = useMemo(
+    () => (isClientShell && progressive.seed ? { online: progressive.seed.online, presence: progressive.seed.presence } : null),
+    [isClientShell, progressive.seed],
+  );
+  const pieceRate = isClientShell ? (progressive.pieces.rateDetails as any) : undefined;
+  const headRateDetails: any =
+    headFeedbacks?.details ??
+    (pieceRate
+      ? { average_rates: pieceRate.averageRates, count_of_feedbacks: pieceRate.countOfFeedbacks, hide_rates: pieceRate.hide_rates }
+      : isClientShell
+        ? undefined
+        : headFeedbacks?.details);
 
   const profileData = {
     information: {
@@ -792,6 +804,7 @@ const DoctorProfile = (props: any) => {
                   {item?.script}
                 </Script>
               ))}
+          <BookingHintsContext.Provider value={bookingHints}>
           <main
             key={isClientShell ? currentSlug : information?.id}
             className="lg:py-10 pwa:pb-24"
@@ -806,88 +819,53 @@ const DoctorProfile = (props: any) => {
                   <ProfileSectionSkeleton id="head" />
                 </div>
               ) : (
-                <ProfileGlobalContextsProvider>
-                  <Fragment2
-                    Component={PlasmicProfileHead}
-                    name="ProfileHead"
-                    args={progressiveHeadArgs(
-                      {
-                        pageViewCount: profileData.history?.count_of_page_view,
-                        serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                          keywordTags: profileData.keywordTags,
-                        }),
-                        displayName: profileData.information.display_name,
-                        title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
-                        subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
-                        imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
-                        slug: slug,
-                        children: (
-                          <div className="flex flex-col w-full gap-2">
-                            {hamdastWidgets
-                              ?.filter((widget: any) => widget?.placement?.includes?.('head'))
-                              ?.map((widget: any) => (
-                                <Hamdast
-                                  key={widget.id}
-                                  id={widget.id}
-                                  app={widget?.app}
-                                  backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
-                                  profileData={profileData}
-                                  widgetData={{
-                                    placement: widget?.placement,
-                                    placement_metadata: widget.placements_metadata,
-                                  }}
-                                />
-                              ))}
-                            {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
-                              <RaviGlobalContextsProvider>
-                                <div
-                                  // Client shell: the rate line is 24px until feedbacks arrive, 29px with
-                                  // the star rate — reserve it so the page below does not shift 5px.
-                                  className={`self-center cursor-pointer${isClientShell ? ' min-h-[29px]' : ''}`}
-                                  role="button"
-                                  tabIndex={0}
-                                  aria-label="مشاهده نظرات و امتیاز پزشک"
-                                  onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
-                                  onKeyDown={e => {
-                                    if (e.key === 'Enter' || e.key === ' ') {
-                                      e.preventDefault();
-                                      scrollIntoViewWithOffset('#reviews', 90);
-                                    }
-                                  }}
-                                >
-                                  {isClientShell && headFeedbacks === undefined ? (
-                                    // Rate details still loading: a placeholder the shape of the badge
-                                    // + «رضایت (N نظر)» line, exactly where it will be.
-                                    progressive.seed?.rate != null && (progressive.seed.ratesCount ?? 0) >= 5 ? (
-                                      <SeedRate rate={progressive.seed.rate} count={progressive.seed.ratesCount ?? 0} />
-                                    ) : (
-                                      <RatePillSkeleton />
-                                    )
-                                  ) : (
-                                    <Fragment2
-                                      name="RateAndCommentCount2"
-                                      Component={PlasmicRateAndCommentCount}
-                                      args={{
-                                        ...profileData,
-                                        rateCount: headFeedbacks?.details?.count_of_feedbacks,
-                                        rate:
-                                          customize.showRateAndReviews &&
-                                          !dontShowRateAndReviewMessage &&
-                                          formatAverageRate(headFeedbacks?.details?.average_rates),
-                                        hideRates: headFeedbacks?.details?.hide_rates,
-                                      }}
-                                    />
-                                  )}
-                                </div>
-                              </RaviGlobalContextsProvider>
-                            ) : null}
-                          </div>
-                        ),
-                      },
-                      isClientShell ? { seed: progressive.seed, pieces: progressive.pieces } : null,
-                    )}
-                  />
-                </ProfileGlobalContextsProvider>
+                <ProfileHead
+                  {...progressiveHeadArgs(
+                    {
+                      pageViewCount: profileData.history?.count_of_page_view,
+                      serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                        keywordTags: profileData.keywordTags,
+                      }),
+                      displayName: profileData.information.display_name,
+                      title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
+                      subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
+                      imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
+                      slug: slug,
+                    },
+                    isClientShell ? { seed: progressive.seed, pieces: progressive.pieces } : null,
+                  )}
+                  widgets={hamdastWidgets
+                    ?.filter((widget: any) => widget?.placement?.includes?.('head'))
+                    ?.map((widget: any) => (
+                      <Hamdast
+                        key={widget.id}
+                        id={widget.id}
+                        app={widget?.app}
+                        backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
+                        profileData={profileData}
+                        widgetData={{
+                          placement: widget?.placement,
+                          placement_metadata: widget.placements_metadata,
+                        }}
+                      />
+                    ))}
+                  rate={
+                    !shouldShowProfileHeadRateBox(customize.showRateAndReviews)
+                      ? null
+                      : headRateDetails === undefined
+                        ? 'pending'
+                        : {
+                            count: headRateDetails.count_of_feedbacks,
+                            rate:
+                              customize.showRateAndReviews &&
+                              !dontShowRateAndReviewMessage &&
+                              formatAverageRate(headRateDetails.average_rates),
+                            hideRates: headRateDetails.hide_rates,
+                          }
+                  }
+                  rateArgs={profileData}
+                  reserveRateHeight={isClientShell}
+                />
               )}
             </div>
 
@@ -911,6 +889,7 @@ const DoctorProfile = (props: any) => {
 
             <div className="clear-both"></div>
           </main>
+          </BookingHintsContext.Provider>
           <Modal {...viewAsModalProps} title={viewAdData?.title ?? ''} fullScreen bodyClassName="p-0">
             <iframe
               title={viewAdData?.title || 'ویرایش پروفایل پزشک'}

@@ -1,7 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { BookingSkeleton, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { BookingHintsContext, BookingSkeleton, bookingSkeletonHeight, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { ProfileHead } from '@/modules/profile/components/ProfileHead';
+import { assembleProfile } from '@/modules/profile/functions/assembleProfile';
+import { BASE_OPTIONS } from '@/modules/profile/hooks/useProgressiveProfile';
+import { findSearchDoctor, seedPiecesFromSearchDoctor } from '@/modules/profile/utils/seedPiecesFromSearch';
+import { buildDoctorExpertiseChips } from '@/common/utils/buildDoctorExpertiseChips';
+import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
+import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShowProfileHeadRateBox';
+import useCustomize from '@/common/hooks/useCustomize';
 import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
 
 /** A tap counts as the start of the navigation it triggers for this long. */
@@ -13,7 +21,7 @@ export const profileSlugFromUrl = (url: string): string | null => {
   return match ? match[1] : null;
 };
 
-type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string };
+type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
 
 /**
  * Instant first frame for search → profile on mobile.
@@ -35,6 +43,7 @@ export const ProfileNavigationPreview = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
+  const customize = useCustomize(state => state.customize);
 
   useEffect(() => {
     let tappedPath: string | null = null;
@@ -77,6 +86,7 @@ export const ProfileNavigationPreview = () => {
         slug,
         seed: getProfileSeedFromSearch(queryClient, slug),
         headerHtml: header?.outerHTML ?? '',
+        head: buildPreviewHead(queryClient, slug),
       });
     };
     const onDone = () => setPreview(null);
@@ -93,6 +103,7 @@ export const ProfileNavigationPreview = () => {
   }, [router.events, queryClient]);
 
   if (!preview) return null;
+  const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
   return (
     <div
       className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#f2f3f5] pointer-events-none"
@@ -101,10 +112,28 @@ export const ProfileNavigationPreview = () => {
     >
       {preview.headerHtml && <div dangerouslySetInnerHTML={{ __html: preview.headerHtml }} />}
       <div className="flex flex-col gap-3">
-        <ProfileHeadSkeleton seed={preview.seed} />
-        <div className="h-[427px]">
-          <BookingSkeleton />
-        </div>
+        {preview.head ? (
+          <div className="flex flex-col gap-px">
+            <ProfileHead
+              {...(preview.head as any)}
+              rate={
+                !shouldShowProfileHeadRateBox(customize?.showRateAndReviews)
+                  ? null
+                  : preview.head.rate === undefined
+                    ? 'pending'
+                    : { ...preview.head.rate, rate: customize?.showRateAndReviews !== false && preview.head.rate.rate }
+              }
+              reserveRateHeight
+            />
+          </div>
+        ) : (
+          <ProfileHeadSkeleton seed={preview.seed} />
+        )}
+        <BookingHintsContext.Provider value={previewHints}>
+          <div style={{ height: bookingSkeletonHeight(previewHints) }}>
+            <BookingSkeleton />
+          </div>
+        </BookingHintsContext.Provider>
         <div className="h-[663px]">
           <CentersSkeleton />
         </div>
@@ -112,3 +141,33 @@ export const ProfileNavigationPreview = () => {
     </div>
   );
 };
+
+/**
+ * Header args for the preview, built exactly like the profile page's: the search result becomes
+ * profile pieces, assembled by the same `assembleProfile`, then the same chips/rate helpers — and
+ * rendered by the same `ProfileHead` component (single source of truth).
+ */
+function buildPreviewHead(queryClient: ReturnType<typeof useQueryClient>, slug: string): Record<string, any> | null {
+  const doctor = findSearchDoctor(queryClient, slug);
+  if (!doctor) return null;
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {}
+  const pieces = seedPiecesFromSearchDoctor(doctor);
+  const props: any = assembleProfile({ validatedSlug: decoded, ...pieces } as any, {
+    isServer: false,
+    options: { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true },
+  }).props;
+  const r: any = pieces.rateDetails;
+  return {
+    pageViewCount: props.history?.count_of_page_view,
+    serviceList: buildDoctorExpertiseChips(props.expertises?.expertises, { keywordTags: props.keywordTags ?? pieces.keywordTags }),
+    displayName: props.information?.display_name ?? doctor.display_name,
+    title: typeof doctor.experience === 'number' && doctor.experience > 1 ? `${doctor.experience - 1} سال تجربه` : undefined,
+    subTitle: `شماره نظام پزشکی: ${props.information?.employee_id ?? ''}`,
+    imageUrl: pieces.image?.image,
+    slug: decoded,
+    rate: r ? { count: r.countOfFeedbacks ?? undefined, rate: formatAverageRate(r.averageRates), hideRates: r.hide_rates } : undefined,
+  };
+}

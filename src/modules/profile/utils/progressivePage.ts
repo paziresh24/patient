@@ -52,6 +52,8 @@ export function progressiveHeadArgs<T extends HeadArgs>(args: T, progress: HeadP
     // shows the wrong text and re-wraps when the name lands (CLS).
     displayName: pieces.fullName === undefined ? seed.display_name : args.displayName ?? seed.display_name,
     serviceList: pieces.expertise === undefined && seedServices.length > 0 ? seedServices : args.serviceList,
+    // Experience comes from the expertise piece (graduation date); until then use the search value.
+    title: pieces.expertise === undefined && seed.experience ? `${seed.experience} سال تجربه` : (args as any).title,
     pageViewPending,
   };
 }

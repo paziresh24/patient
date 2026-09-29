@@ -1,7 +1,7 @@
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import classNames from '@/common/utils/classNames';
 import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
-import type { ReactElement, ReactNode } from 'react';
+import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
 
 // Rendered height (px) of each section *when present*, at 412px width. Median of real profiles from
 // /s/tehran/internal/ (production build at https://local.paziresh24.com): 2026-09-28 (task-5-report.md),
@@ -69,6 +69,8 @@ export const RatePillSkeleton = ({ className }: { className?: string }) => (
 );
 
 export type HeadSeed = {
+  online?: { price?: number } | false;
+  presence?: boolean;
   display_name: string;
   image?: string;
   expertiseText?: string;
@@ -195,38 +197,99 @@ const CardHeader = ({ icon, title, value }: { icon: ReactNode; title: string; va
   </div>
 );
 
-/** Online-visit card (229px) + in-person booking card, 12px apart on the grey page. */
-export const BookingSkeleton = () => (
-  <div className="flex flex-col gap-3 h-full">
-    <Card className="py-4 h-[229px] shrink-0">
-      <CardHeader icon={<B w="18px" h={18} r="full" />} title="108px" value="82px" />
-      <div className="px-4 pt-4 flex flex-col gap-3">
-        <div className="border-r-2 border-slate-200 flex flex-col">
-          <div className="flex justify-between items-center h-[29px] pr-3">
-            <B w="103px" h={21} />
-            <B w="139px" h={24} />
-          </div>
-          <div className="flex items-center h-[29px] pr-3">
-            <B w="85%" h={21} />
-          </div>
-          <div className="flex items-center h-[29px] pr-3">
-            <B w="72%" h={21} />
-          </div>
-        </div>
-        <B w="100%" h={43} />
-      </div>
-    </Card>
-    <Card className="py-4 flex-grow">
-      <CardHeader icon={<B w="12px" h={20} />} title="178px" />
-      <div className="mx-4 mt-3 border-r-2 border-slate-200 px-3 py-1 h-8 flex items-center">
-        <B w="156px" h={21} />
-      </div>
-      <div className="px-4 mt-3">
-        <B w="100%" h={48} r="lg" />
-      </div>
-    </Card>
-  </div>
+/** What the search result already told us about this doctor's booking cards. */
+export type BookingHints = { online?: { price?: number } | false; presence?: boolean };
+export const BookingHintsContext = createContext<BookingHints | null>(null);
+
+const ONLINE_CARD_H = 229;
+const GAP = 12;
+const PRESENCE_CARD_H = SECTION_SKELETON_HEIGHT.booking - ONLINE_CARD_H - GAP;
+
+/** Booking skeleton height for these hints (only the cards this doctor has). */
+export const bookingSkeletonHeight = (h: BookingHints | null) => {
+  const online = h?.online !== false;
+  const presence = h?.presence !== false;
+  if (online && presence) return SECTION_SKELETON_HEIGHT.booking;
+  if (online) return ONLINE_CARD_H;
+  if (presence) return PRESENCE_CARD_H;
+  return SECTION_SKELETON_HEIGHT.booking;
+};
+
+const GreenDot = () => (
+  <span className="w-[18px] h-[18px] rounded-full bg-emerald-100 flex items-center justify-center shrink-0" aria-hidden="true">
+    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+  </span>
 );
+const WalkIcon = () => (
+  <svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor" aria-hidden="true" className="text-[#2b2f33] shrink-0">
+    <circle cx="7" cy="2.5" r="2.2" />
+    <path d="M5 6h3l1.5 4 2 1-.6 1.3L8.4 11 7.7 13l2 3-1.3.9-2.4-3.3-.9 2.5L2.5 19l-1.1-1 2.4-3.6L5 9.5 3.4 10.6 2.6 13H1l1-3.4L5 6Z" />
+  </svg>
+);
+
+/**
+ * Online-visit card (229px) + in-person booking card, 12px apart on the grey page. Driven by the
+ * search result when there is one: only the cards this doctor actually has, their real titles and
+ * the online-visit price; only what is still unknown shimmers.
+ */
+export const BookingSkeleton = () => {
+  const hints = useContext(BookingHintsContext);
+  const online = hints?.online !== false;
+  const presence = hints?.presence !== false;
+  const price = hints?.online ? hints.online.price : undefined;
+  return (
+    <div className="flex flex-col gap-3 h-full">
+      {online && (
+        <Card className="py-4 h-[229px] shrink-0">
+          {hints?.online ? (
+            <div className="flex justify-between items-center px-4 pb-4 border-b-2 border-slate-100 h-[39px] text-sm font-bold text-[#2b2f33]">
+              <div className="flex items-center gap-2">
+                <GreenDot />
+                <span>آنلاین ویزیت شوید</span>
+              </div>
+              {price ? <span>{(price / 10).toLocaleString('en-US')} تومان</span> : <B w="82px" h={21} />}
+            </div>
+          ) : (
+            <CardHeader icon={<B w="18px" h={18} r="full" />} title="108px" value="82px" />
+          )}
+          <div className="px-4 pt-4 flex flex-col gap-3">
+            <div className="border-r-2 border-slate-200 flex flex-col">
+              <div className="flex justify-between items-center h-[29px] pr-3">
+                <B w="103px" h={21} />
+                <B w="139px" h={24} />
+              </div>
+              <div className="flex items-center h-[29px] pr-3">
+                <B w="85%" h={21} />
+              </div>
+              <div className="flex items-center h-[29px] pr-3">
+                <B w="72%" h={21} />
+              </div>
+            </div>
+            <div className="h-[43px] rounded-md bg-blue-100 animate-pulse" />
+          </div>
+        </Card>
+      )}
+      {presence && (
+        <Card className="py-4 flex-grow">
+          {hints ? (
+            <div className="flex items-center gap-2 px-4 pb-4 border-b-2 border-slate-100 h-[39px] text-sm font-bold text-[#2b2f33]">
+              <WalkIcon />
+              <span>نوبت اینترنتی و مراجعه حضوری</span>
+            </div>
+          ) : (
+            <CardHeader icon={<B w="12px" h={20} />} title="178px" />
+          )}
+          <div className="mx-4 mt-3 border-r-2 border-slate-200 px-3 py-1 h-8 flex items-center">
+            <B w="156px" h={21} />
+          </div>
+          <div className="px-4 mt-3">
+            <div className="h-12 rounded-lg bg-blue-100 animate-pulse" />
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+};
 
 /** «آدرس و تلفن تماس»: title on the page, white card with one slate box per center. */
 export const CentersSkeleton = () => (
@@ -364,8 +427,10 @@ const BODY: Partial<Record<SectionId, () => ReactElement>> = {
 
 export const ProfileSectionSkeleton = ({ id }: { id: SectionId }) => {
   const Body = BODY[id] ?? (() => <TextCardSkeleton lines={2} />);
+  const hints = useContext(BookingHintsContext);
+  const height = id === 'booking' ? bookingSkeletonHeight(hints) : SECTION_SKELETON_HEIGHT[id];
   return (
-    <div className="overflow-hidden" style={{ height: SECTION_SKELETON_HEIGHT[id] }} aria-busy="true">
+    <div className="overflow-hidden" style={{ height }} aria-busy="true">
       <Body />
     </div>
   );
