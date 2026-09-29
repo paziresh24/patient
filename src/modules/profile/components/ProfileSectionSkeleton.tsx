@@ -36,6 +36,10 @@ export const COLLAPSED_WHILE_PENDING: ReadonlySet<SectionId> = new Set<SectionId
   'credentials',
   'risman',
   'recommend',
+  // Gallery / Aparat video / online-visit waiting chart: absent for most doctors — a 231–268px
+  // placeholder that then disappears pulled the reviews up (seen on desktop).
+  'gallery',
+  'waiting',
 ]);
 
 /** One shimmering block (same animation as every other skeleton in the app). */
@@ -85,10 +89,14 @@ const BOOKMARK = 'M6 3h12v18l-6-4-6 4V3Z';
 const SHARE = 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4';
 
 /** Same rate line as the real header, from the search result (rates shown only from 5 reviews). */
-const SeedRate = ({ rate, count }: { rate: number; count: number }) => (
+export const SeedRate = ({ rate, count }: { rate: number; count: number }) => (
   <div className="flex items-center gap-1 h-[29px] self-center text-sm" aria-hidden="true">
     <span className="h-[29px] px-3 rounded-full bg-green-600 text-white font-bold flex items-center">{fa(rate.toFixed(1))} از ۵</span>
     <span className="text-slate-700">رضایت ({fa(count)} نظر)</span>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="text-slate-700">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" strokeLinecap="round" />
+    </svg>
   </div>
 );
 

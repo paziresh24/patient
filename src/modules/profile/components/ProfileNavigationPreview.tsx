@@ -55,7 +55,20 @@ export const ProfileNavigationPreview = () => {
       const slug = profileSlugFromUrl(url);
       const path = url.split(/[?#]/)[0];
       const tapped = !!tappedPath && Date.now() - tappedAt < TAP_TO_ROUTE_START_MS && decodeURI(tappedPath) === decodeURI(path);
-      if (!slug || !tapped || window.matchMedia?.('(min-width: 1024px)').matches) {
+      // Already visited this doctor: the profile renders straight from the query cache, so a
+      // skeleton preview would only flash over data we already have.
+      let cached = false;
+      if (slug) {
+        let decoded = slug;
+        try {
+          decoded = decodeURIComponent(slug);
+        } catch {}
+        cached = queryClient
+          .getQueryCache()
+          .findAll(['profilePiece', 'centers'])
+          .some(q => (q.queryKey[2] === decoded || q.queryKey[2] === slug) && q.state.data !== undefined);
+      }
+      if (!slug || !tapped || cached || window.matchMedia?.('(min-width: 1024px)').matches) {
         setPreview(null);
         return;
       }

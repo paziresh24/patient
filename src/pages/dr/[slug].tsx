@@ -70,7 +70,7 @@ import { useRate } from '@/common/apis/services/reviews/rate';
 import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBackendDebugBadge';
 import { useProgressiveProfile } from '@/modules/profile/hooks/useProgressiveProfile';
 import { ProfileSectionList } from '@/modules/profile/components/ProfileSectionList';
-import { ProfileSectionSkeleton, RatePillSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { ProfileSectionSkeleton, RatePillSkeleton, SeedRate } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { useProgressiveHeadImage } from '@/modules/profile/hooks/useProgressiveHeadImage';
 import { sectionReady, type SectionId } from '@/modules/profile/utils/sectionReadiness';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
@@ -609,6 +609,14 @@ const DoctorProfile = (props: any) => {
     handleOpenViewAsModal();
   };
 
+  // Header rate line: keep the last shown rate (search seed, then real) while feedbacks are briefly
+  // pending again — rate details arrive before the reviews list, and dropping back to the skeleton
+  // in between made the rate flicker. Per doctor: never carry doctor A's rate into /dr/B.
+  const lastFeedbacksRef = useRef<{ slug: string; value: any } | undefined>(undefined);
+  if (feedbacks !== undefined) lastFeedbacksRef.current = { slug: String(currentSlug), value: feedbacks };
+  const lastFeedbacks = lastFeedbacksRef.current?.slug === String(currentSlug) ? lastFeedbacksRef.current.value : undefined;
+  const headFeedbacks = feedbacks ?? lastFeedbacks;
+
   const profileData = {
     information: {
       ...(information ?? {}),
@@ -847,22 +855,26 @@ const DoctorProfile = (props: any) => {
                                     }
                                   }}
                                 >
-                                  {isClientShell && feedbacks === undefined ? (
+                                  {isClientShell && headFeedbacks === undefined ? (
                                     // Rate details still loading: a placeholder the shape of the badge
                                     // + «رضایت (N نظر)» line, exactly where it will be.
-                                    <RatePillSkeleton />
+                                    progressive.seed?.rate != null && (progressive.seed.ratesCount ?? 0) >= 5 ? (
+                                      <SeedRate rate={progressive.seed.rate} count={progressive.seed.ratesCount ?? 0} />
+                                    ) : (
+                                      <RatePillSkeleton />
+                                    )
                                   ) : (
                                     <Fragment2
                                       name="RateAndCommentCount2"
                                       Component={PlasmicRateAndCommentCount}
                                       args={{
                                         ...profileData,
-                                        rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
+                                        rateCount: headFeedbacks?.details?.count_of_feedbacks,
                                         rate:
                                           customize.showRateAndReviews &&
                                           !dontShowRateAndReviewMessage &&
-                                          formatAverageRate(profileData.feedbacks?.details?.average_rates),
-                                        hideRates: profileData.feedbacks?.details?.hide_rates,
+                                          formatAverageRate(headFeedbacks?.details?.average_rates),
+                                        hideRates: headFeedbacks?.details?.hide_rates,
                                       }}
                                     />
                                   )}
