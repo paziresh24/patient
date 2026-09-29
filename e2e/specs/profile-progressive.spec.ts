@@ -62,6 +62,28 @@ const watchStaleHead = (page: Page, staleName: string) =>
 const HEAD = 'main[data-progressive] > div:first-child';
 const headOf = (page: Page) => page.locator(HEAD);
 
+/**
+ * Records every text a pending profile ever shows that came from a missing value ("NaN",
+ * "undefined", "null", "Infinity") — checked on each DOM change, so a one-frame flash counts too.
+ * Also records whether the slow-navigation loader appeared.
+ */
+const watchPendingText = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as any;
+    w.__badText = [];
+    w.__loader = false;
+    const BAD = /(^|[^A-Za-z])(NaN|undefined|null|Infinity)([^A-Za-z]|$)/;
+    const check = () => {
+      if (document.querySelector('.fixed.bg-opacity-80')) w.__loader = true;
+      for (const root of document.querySelectorAll('main[data-progressive], [data-profile-preview]')) {
+        const text = (root as HTMLElement).innerText ?? '';
+        const hit = BAD.exec(text);
+        if (hit) w.__badText.push(text.slice(Math.max(0, hit.index - 30), hit.index + 30));
+      }
+    };
+    new MutationObserver(check).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+
 const startClsObserver = (page: Page) =>
   page.evaluate(() => {
     const w = window as any;
@@ -102,6 +124,7 @@ test.describe('پروفایل تدریجی', () => {
     const name = (await card.locator('h2').first().innerText()).trim();
     expect(name.length).toBeGreaterThan(2);
     await startClsObserver(page);
+    await watchPendingText(page);
     // شبکهٔ کند، تا تکه‌ها با فاصلهٔ قابلِ دیدن برسند
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 300, downloadThroughput: 200_000, uploadThroughput: 100_000 });
@@ -110,6 +133,10 @@ test.describe('پروفایل تدریجی', () => {
     await expect(page.locator('main .animate-spin, main [data-testid="loading"]')).toHaveCount(0);
     await expect(page.locator('[aria-busy="true"]').first()).toBeAttached();
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
+    // در حالت در انتظار هیچ‌جا «NaN/undefined/null» نمایش داده نشده و لودینگ تمام‌صفحه هم نیامده
+    const { badText, loader } = await page.evaluate(() => ({ badText: (window as any).__badText, loader: (window as any).__loader }));
+    expect(badText).toEqual([]);
+    expect(loader).toBe(false);
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await page.waitForTimeout(1000);
     const { cls, shifts } = await page.evaluate(() => ({ cls: (window as any).__cls, shifts: (window as any).__shifts }));

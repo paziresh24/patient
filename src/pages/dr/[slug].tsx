@@ -70,7 +70,8 @@ import { useRate } from '@/common/apis/services/reviews/rate';
 import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBackendDebugBadge';
 import { useProgressiveProfile } from '@/modules/profile/hooks/useProgressiveProfile';
 import { ProfileSectionList } from '@/modules/profile/components/ProfileSectionList';
-import { ProfileSectionSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { ProfileSectionSkeleton, RatePillSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { useProgressiveHeadImage } from '@/modules/profile/hooks/useProgressiveHeadImage';
 import { sectionReady, type SectionId } from '@/modules/profile/utils/sectionReadiness';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
@@ -92,6 +93,9 @@ const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ de
 const SAMAN_GATED: SectionId[] = ['booking', 'risman'];
 /** Upper bound on that wait: a hanging Saman must not keep the booking card a skeleton. */
 const SAMAN_REVEAL_TIMEOUT_MS = 2500;
+
+/** Avatar src while the picture is unknown (the circle shimmers via [data-avatar-pending]). */
+const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const SSR_ERROR_STATUSES = [404, 410, 500, 502, 503, 504];
 
@@ -286,6 +290,15 @@ const DoctorProfile = (props: any) => {
     () => resolveDoctorProfileLcpImageUrl(information, user_id),
     [information?.user_id, information?.image, user_id],
   );
+
+  // Progressive header avatar: the search card's (cached) image from the first frame, a shimmering
+  // circle while unknown — never the "noimage" fallback of a still-pending user id.
+  const headImageUrl = useProgressiveHeadImage({
+    enabled: isClientShell,
+    seedImage: progressive.seed?.image,
+    finalUrl: doctorProfileLcpImageUrl,
+    complete: progressive.complete,
+  });
 
   const clientSeoJsonLds = useMemo(
     () =>
@@ -737,11 +750,11 @@ const DoctorProfile = (props: any) => {
         <link rel="dns-prefetch" href="//pic.paziresh24.com" />
         <link rel="preconnect" href="https://cdn.paziresh24.com" crossOrigin="" />
         <link rel="preconnect" href="https://pic.paziresh24.com" crossOrigin="" />
-        {isPicUserImageUrl(doctorProfileLcpImageUrl) ? (
+        {isPicUserImageUrl(headImageUrl) ? (
           <link
             rel="preload"
             as="image"
-            href={doctorProfileLcpImageUrl}
+            href={headImageUrl}
             // Avatar is ~85px CSS; tell the browser not to treat this as a full-bleed hero.
             imageSizes="85px"
             fetchPriority="high"
@@ -776,7 +789,10 @@ const DoctorProfile = (props: any) => {
             className="lg:py-10 pwa:pb-24"
             data-progressive={isClientShell ? '' : undefined}
           >
-            <div className="lg:float-right lg:w-[670px] mb-3">
+            <div
+              className="lg:float-right lg:w-[670px] mb-3"
+              data-avatar-pending={isClientShell && !headImageUrl ? '' : undefined}
+            >
               {headPending ? (
                 <div data-section-id="head">
                   <ProfileSectionSkeleton id="head" />
@@ -795,7 +811,7 @@ const DoctorProfile = (props: any) => {
                         displayName: profileData.information.display_name,
                         title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
                         subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
-                        imageUrl: doctorProfileLcpImageUrl,
+                        imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
                         slug: slug,
                         children: (
                           <div className="flex flex-col w-full gap-2">
@@ -831,27 +847,32 @@ const DoctorProfile = (props: any) => {
                                     }
                                   }}
                                 >
-                                  <Fragment2
-                                    name="RateAndCommentCount2"
-                                    Component={PlasmicRateAndCommentCount}
-                                    args={{
-                                      ...profileData,
-                                      rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
-                                      rate:
-                                        customize.showRateAndReviews &&
-                                        !dontShowRateAndReviewMessage &&
-                                        formatAverageRate(profileData.feedbacks?.details?.average_rates),
-                                      hideRates: profileData.feedbacks?.details?.hide_rates,
-                                    }}
-                                  />
+                                  {isClientShell && feedbacks === undefined ? (
+                                    // Rate details still loading: a placeholder the shape of the badge
+                                    // + «رضایت (N نظر)» line, exactly where it will be.
+                                    <RatePillSkeleton />
+                                  ) : (
+                                    <Fragment2
+                                      name="RateAndCommentCount2"
+                                      Component={PlasmicRateAndCommentCount}
+                                      args={{
+                                        ...profileData,
+                                        rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
+                                        rate:
+                                          customize.showRateAndReviews &&
+                                          !dontShowRateAndReviewMessage &&
+                                          formatAverageRate(profileData.feedbacks?.details?.average_rates),
+                                        hideRates: profileData.feedbacks?.details?.hide_rates,
+                                      }}
+                                    />
+                                  )}
                                 </div>
                               </RaviGlobalContextsProvider>
                             ) : null}
                           </div>
                         ),
                       },
-                      isClientShell ? progressive.seed : null,
-                      progressive.pieces,
+                      isClientShell ? { seed: progressive.seed, pieces: progressive.pieces } : null,
                     )}
                   />
                 </ProfileGlobalContextsProvider>

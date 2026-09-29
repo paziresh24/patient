@@ -164,7 +164,8 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 **چی عوض شد:**
 
 - **`useProgressiveMount`** (`src/common/hooks/useProgressiveMount.ts`) توی `.plasmic/ProductCard.tsx` استفاده شده. بعد از hydration، توی هر render pass فقط ۳ کارت اول همون لحظه رندر می‌شن و بقیه یه placeholder هم‌قد (۳۲۵px) می‌گیرن. placeholderها **بعد از paint، یکی‌یکی و هر فریم یکی** به کارت واقعی تبدیل می‌شن. SSR و hydration دست نخوردن: قبل از `markHydrated()` (توی `NavigationPerf`) همه‌چیز کامل رندر می‌شه، پس SEO و hydration مشکلی ندارن.
-- **`RouteProgress`** دیگه nprogress نیست. فقط `data-state` رو عوض می‌کنه و حرکتش فقط انیمیشن CSS روی `transform`/`opacity`ه، که روی compositor اجرا می‌شه. CSSش در `src/styles/route-progress.css`ه. پکیج `nprogress` هنوز توی `package.json` مونده و بعداً باید پاکش کرد.
+- **`RouteProgress`** دیگه nprogress نیست. فقط `data-state` رو عوض می‌کنه و حرکتش فقط انیمیشن CSS روی `transform`/`opacity`ه، که روی compositor اجرا می‌شه. CSSش در `src/styles/route-progress.css`ه. پکیج `nprogress` هم از `package.json` پاک شد.
+  - **بروزرسانی (2026-09-29):** نوار پیشرفت بالای صفحه کلاً حذف شد (کامپوننت `RouteProgress` و `route-progress.css` پاک شدن).
 
 **نتیجه** (برگشت به سرچ، CPU ×4، ۵ بار متناوب برای هر build، میانه):
 
@@ -184,7 +185,7 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 ## ۳.۵ keep-alive صفحه‌ی سرچ، با آمار دست‌نخورده (2026-09-27)
 
-**ایده:** وقتی کاربر از سرچ به پروفایل می‌ره، صفحه‌ی سرچ رو dispose نمی‌کنیم؛ فقط مخفیش می‌کنیم و با Back همون صفحه، با همون نتایج و همون اسکرول، دوباره نشون داده می‌شه. کد در `src/common/components/layouts/KeepAlivePages.tsx`ه و فقط `/s/[[...params]]` رو شامل می‌شه (`KEEP_ALIVE_ROUTES`). اگه صفحه بیشتر از ۱۰ دقیقه مخفی بمونه، موقع برگشت از نو ساخته می‌شه.
+**ایده:** وقتی کاربر از سرچ به پروفایل می‌ره، صفحه‌ی سرچ رو dispose نمی‌کنیم؛ فقط مخفیش می‌کنیم و با Back همون صفحه، با همون نتایج و همون اسکرول، دوباره نشون داده می‌شه. کد در `src/common/components/layouts/KeepAlivePages.tsx`ه و فقط `/s/[[...params]]` رو شامل می‌شه (`KEEP_ALIVE_ROUTES`). اگه صفحه بیشتر از ۱۰ دقیقه مخفی بمونه، موقع برگشت از نو ساخته می‌شه (تصمیم owner). برای مقایسه: قبل از keep-alive هم Back تا ۵ دقیقه (`cacheTime` پیش‌فرض react-query) نتیجه‌ی کش‌شده رو بدون fetch نشون می‌داد، چون کوئری سرچ `refetchOnMount: false` داره و `withCSR` در ناوبری کلاینت داده نمی‌ده.
 
 **نتیجه** (CPU ×4، موبایل، ۶ اجرای یکی در میون با build پایه، روی سیستم شلوغ):
 
@@ -215,6 +216,13 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 6. **رندر مجدد خود `_app`** (به‌خاطر store کاربر، وضعیت شبکه و…) با `renderPage()` یه element تازه می‌ساخت و **کل صفحه** رو رندر می‌کرد. این علت قفل‌های ۶ تا ۱۴ ثانیه‌ای گاه‌به‌گاه بود. حالا تا وقتی `[Component, pageProps]` و URL عوض نشدن، همون element استفاده می‌شه (`pageInputs`).
 7. **router نگه‌داشته‌شده باید روی router عمومی ساخته بشه، نه `props.router` در `_app`.** `props.router` نمونه‌ی کلاس `Router`ه و `push`/`replace` روی prototype هستن. `useSearchRouting` می‌نویسه `{ query, ...router } = useRouter()`، و object rest فقط propertyهای خود object رو کپی می‌کنه. پس `router.push` حذف می‌شد و **همه‌ی فیلترهای سرچ بی‌صدا خطا می‌دادن** (تست دستی لوکال پیداش کرد). حالا `live` از `RouterContext` خود Next خونده می‌شه، که همون نمونه‌ی عمومی `useRouter()`ه. spec: «wraps the public router».
 8. **ابزار عیب‌یابی:** `__REACT_DEVTOOLS_GLOBAL_HOOK__` با `addInitScript` و مقایسه‌ی `fiber.dependencies` بین commitها. ⚠️ نصب این hook زمان‌بندی رو عوض می‌کنه و race گاه‌به‌گاه رو پنهان می‌کنه. outlierها رو با اسکریپت بدون hook و به تعداد کافی اجرا بشمار.
+
+### حافظه، رندر خالص و تست e2e (2026-09-28، بعد از ریویو)
+
+- **حافظه:** heap جاوااسکریپت روی صفحه‌ی پزشک بعد از GC، با و بدون keep-alive روی همون build (`scripts/perf/keep-alive-memory.js`، ۳ اجرا، کاملاً پایدار): **۱۸.۹ ← ۳۳.۹ مگابایت، یعنی حدود ۱۵ مگ بیشتر**. شمارنده‌ی DOM در هر دو حالت یکی بود و تفاوت DOM رو جدا نمی‌کنه.
+- **گوشی کم‌حافظه:** اگه `navigator.deviceMemory ≤ 2` باشه، keep-alive خاموشه و Back مثل قبل از نو می‌سازه (`deviceCanKeepAlive`). Safari این عدد رو نمی‌ده، پس روی iPhone نگه داشته می‌شه.
+- **رندر خالص:** رندر هیچ چیزی رو mutate نمی‌کنه. رکورد صفحه، snapshot روتر و زمان مخفی شدن فقط توی layout effect (بعد از commit) نوشته می‌شن. دیده شدن صفحه از خود روتر زنده (`pathname`) درمیاد و context‌ها با state پایدار می‌شن. تست StrictMode داره.
+- **e2e:** `e2e/specs/search-back-keep-alive.spec.ts` چک می‌کنه: همون نتایج و اسکرول، نشت نکردن title، ناوبری بعد از Back، و حالت کم‌حافظه. ⚠️ `click` در Playwright اول عنصر رو به دید میاره و اسکرول رو عوض می‌کنه. کارتی رو بزن که قبلش به دیدش اسکرول کردی.
 
 ### render بی‌خود کل اپ که از سرچشمه درست شد
 

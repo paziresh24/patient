@@ -1,7 +1,13 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 
-export type ProfileSeed = { display_name: string; image?: string; expertiseText?: string; pageView?: string };
+/**
+ * Header data the search card already has. `image` is the card's URL verbatim, so the header's
+ * first frame is a browser-cache hit. Not seeded: the card's view count (a rounded string such as
+ * "2K" — the profile shows "2.7K", and Intl formatting a string gave "NaN") and its rate (the profile
+ * may hide rates the card shows); both get a placeholder until their piece arrives.
+ */
+export type ProfileSeed = { display_name: string; image?: string; expertiseText?: string };
 
 const decode = (s: string) => {
   try {
@@ -19,7 +25,11 @@ export const getProfileSeedFromSearch = (queryClient: QueryClient, slug: string)
     if (!Array.isArray(results)) continue;
     const hit = results.find((r: any) => r?.type === 'doctor' && typeof r?.slug === 'string' && decode(r.slug) === wanted);
     if (hit?.display_name) {
-      return { display_name: hit.display_name, image: hit.image, expertiseText: hit.display_expertise, pageView: hit.view };
+      return {
+        display_name: hit.display_name,
+        image: typeof hit.image === 'string' && hit.image ? hit.image : undefined,
+        expertiseText: hit.display_expertise,
+      };
     }
   }
   return null;

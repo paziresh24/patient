@@ -678,3 +678,12 @@ html[data-doctor-device="1"] body {
 [data-progressive] [class*='PlasmicServices_httpRestApiFetcher']:empty {
   display: none;
 }
+
+/*
+ * Progressive profile header: the avatar URL is not known yet (no search seed). The <img> gets a
+ * transparent pixel and the circle shimmers like the other skeletons, instead of the "noimage" man.
+ */
+[data-avatar-pending] img[alt^='دکتر'] {
+  background-color: rgb(226 232 240);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}

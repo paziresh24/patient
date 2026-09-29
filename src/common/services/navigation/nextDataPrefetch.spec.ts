@@ -47,3 +47,65 @@ describe('buildNextDataHref — matches what the Next router fetches', () => {
     expect(build('/dr/%E0%A4%A/')).toBeNull();
   });
 });
+
+describe('startNextDataPrefetch — visible doctor links', () => {
+  let observed: Element[] = [];
+  let ioCallback: (entries: any[]) => void = () => undefined;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    observed = [];
+    fetchMock.mockReset().mockResolvedValue({ ok: true, headers: new Headers({ 'cache-control': 'public, max-age=60' }), arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) });
+    (global as any).fetch = fetchMock;
+    (global as any).IntersectionObserver = class {
+      constructor(cb: any) {
+        ioCallback = cb;
+      }
+      observe(el: Element) {
+        observed.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    };
+    (window as any).__BUILD_MANIFEST = { sortedPages: pages };
+    (window as any).__NEXT_DATA__ = { buildId: BID };
+    document.body.innerHTML = Array.from({ length: 12 }, (_, i) => `<a href="/dr/doc-${i}/">d${i}</a>`).join('');
+  });
+  afterEach(() => jest.useRealTimers());
+
+  const flush = async () => {
+    for (let i = 0; i < 20; i++) {
+      jest.advanceTimersByTime(300);
+      await Promise.resolve();
+    }
+  };
+
+  it('prefetches profile data for links that stay visible: low priority, prefetch header, capped', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { startNextDataPrefetch, VISIBLE_PREFETCH_CAP, PREFETCH_HEADER } = require('./nextDataPrefetch');
+    const stop = startNextDataPrefetch({ asPath: '/s/tehran/', locale: 'fa', events: { on() {}, off() {} } });
+    await flush();
+    expect(observed.length).toBe(12);
+    ioCallback(observed.map(target => ({ target, isIntersecting: true })));
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(VISIBLE_PREFETCH_CAP);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`/_next/data/${BID}/fa/dr/doc-0.json?slug=doc-0`);
+    expect(init.priority).toBe('low');
+    expect(init.headers[PREFETCH_HEADER]).toBe('1');
+    stop();
+  });
+
+  it('a link scrolled past before the dwell time is not prefetched', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const { startNextDataPrefetch } = require('./nextDataPrefetch');
+    const stop = startNextDataPrefetch({ asPath: '/s/tehran/', locale: 'fa', events: { on() {}, off() {} } });
+    await flush();
+    ioCallback([{ target: observed[0], isIntersecting: true }]);
+    ioCallback([{ target: observed[0], isIntersecting: false }]);
+    await flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+    stop();
+  });
+});

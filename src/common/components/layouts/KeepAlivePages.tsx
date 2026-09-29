@@ -381,11 +381,13 @@ export default function KeepAlivePages({
     // After Next's own scroll handling (it may scroll to top), put the user back where they were.
     const onComplete = () => {
       if (KEEP_ALIVE_ROUTES.has(router.pathname) && scroll.current?.asPath === router.asPath) {
-        // Wait until the search page is painted, then animate (<html> has scroll-smooth) so the
-        // scroll happens on search, not on the outgoing profile — and isn't cut short by the
-        // commit that swaps the pages.
-        const y = scroll.current.y;
-        requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'smooth' })));
+        // Jump straight back, before the first paint of the returning page (routeChangeComplete runs
+        // in the commit's microtasks): the user sees the list where they left it, like a native
+        // Back. The old smooth scroll (<html> has scroll-smooth) first showed the top of the list
+        // and then animated ~1000px, and every animation step fired scroll handlers (analytics
+        // scroll maps) that forced layout of the whole page: ~1.5s extra at CPU x4.
+        // eslint-disable-next-line no-undef -- DOM lib type; this repo's eslint env predates it
+        window.scrollTo({ top: scroll.current.y, behavior: 'instant' as ScrollBehavior });
       }
     };
     router.events.on('routeChangeStart', onStart);

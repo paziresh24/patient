@@ -169,6 +169,14 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         context.res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=30, stale-while-revalidate=120');
         return { props: clientFetchFallbackProps(slug) };
       }
+      // A background prefetch (nextDataPrefetch) of an allowlisted doctor: the full render is not
+      // cacheable, so it would be thrown away — and it sends server-side profile events for a page
+      // nobody opened. Answer cheaply instead; the real navigation fetches again without the header.
+      if (context.req.headers['x-p24-prefetch'] === '1') {
+        context.res.setHeader('Cache-Control', 'private, no-store');
+        context.res.setHeader('x-p24-prefetch-skipped', '1');
+        return { props: clientFetchFallbackProps(slug) };
+      }
       // Fall through to full SSR hybrid for allowlisted slugs.
     }
 

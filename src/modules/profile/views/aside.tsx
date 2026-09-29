@@ -219,6 +219,8 @@ export const Aside = (data: any) => {
       sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews && fragmentComponents?.raviComponentTopOrderProfile,
+      // Mobile-only copy; off unless the top-order flag is on — no skeleton for it while pending.
+      pendingSkeleton: !!fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div className="md:hidden flex flex-col gap-y-3">
           <FragmentRateReview profileData={profileData} />

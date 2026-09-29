@@ -85,6 +85,7 @@ export const PlasmicProfileHead__VariantProps = new Array<VariantPropType>();
 export type PlasmicProfileHead__ArgsType = {
   children?: React.ReactNode;
   pageViewCount?: string;
+  pageViewPending?: boolean;
   serviceList?: any;
   displayName?: string;
   title?: string;
@@ -96,6 +97,7 @@ type ArgPropType = keyof PlasmicProfileHead__ArgsType;
 export const PlasmicProfileHead__ArgProps = new Array<ArgPropType>(
   "children",
   "pageViewCount",
+  "pageViewPending",
   "serviceList",
   "displayName",
   "title",
@@ -117,6 +119,7 @@ export type PlasmicProfileHead__OverridesType = {
 export interface DefaultProfileHeadProps {
   children?: React.ReactNode;
   pageViewCount?: string;
+  pageViewPending?: boolean;
   serviceList?: any;
   displayName?: string;
   title?: string;
@@ -205,6 +208,19 @@ function PlasmicProfileHead__RenderFunc(props: {
                 <React.Fragment>
                   {(() => {
                     try {
+                      // Progressive profile: the count is still loading → placeholder, not "NaN".
+                      if ($props.pageViewPending) {
+                        return (
+                          <span
+                            aria-hidden="true"
+                            className="inline-block align-middle w-[27px] h-[18px] rounded-md bg-slate-200 animate-pulse"
+                          />
+                        );
+                      }
+                      const count = Number($props.pageViewCount);
+                      if ($props.pageViewCount == null || $props.pageViewCount === "" || !Number.isFinite(count)) {
+                        return "";
+                      }
                       return Intl.NumberFormat("en", {
                         notation: "compact"
                       }).format($props.pageViewCount);

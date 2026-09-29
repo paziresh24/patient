@@ -63,6 +63,7 @@ const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomI
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
+import { ProfileNavigationPreview } from '@/modules/profile/components/ProfileNavigationPreview';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
@@ -409,21 +410,28 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
       <ProfileNavigationOverlay />
+      <ProfileNavigationPreview />
     </>
   );
 };
 
 /**
  * Full-screen loader while leaving search for a doctor/center page — only when the navigation
- * is slow (useSlowNavigationOverlay); fast ones show just the top progress bar. Owns its own state on
+ * is slow (useSlowNavigationOverlay); fast ones show just the top progress bar. On mobile a tap on
+ * a doctor shows ProfileNavigationPreview instead (the profile's own first frame), so there the
+ * loader is desktop-only for /dr. Owns its own state on
  * purpose: this state used to live at the page root, so every route start/complete
  * re-rendered the entire search tree — and with keep-alive (docs/performance.md §۳.۵) the
  * page stays mounted, so that meant two full re-renders of a hidden page per navigation.
  */
 const isProfileUrl = (url: string) => url.startsWith('/dr') || url.startsWith('/center');
 
+/** Mobile taps on a doctor get ProfileNavigationPreview; the loader stays for centers and desktop. */
+const overlayForUrl = (url: string) =>
+  isProfileUrl(url) && !(url.startsWith('/dr') && typeof window !== 'undefined' && !window.matchMedia?.('(min-width: 1024px)').matches);
+
 const ProfileNavigationOverlay = () => {
-  const isPageLoading = useSlowNavigationOverlay(isProfileUrl);
+  const isPageLoading = useSlowNavigationOverlay(overlayForUrl);
 
   if (!isPageLoading) return null;
   return (

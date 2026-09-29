@@ -1,5 +1,5 @@
 import Section from '@/common/components/atom/section/section';
-import { ProfileSectionSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { COLLAPSED_WHILE_PENDING, ProfileSectionSkeleton } from '@/modules/profile/components/ProfileSectionSkeleton';
 import type { RevealState } from '@/modules/profile/utils/sectionReadiness';
 
 type Props = {
@@ -30,6 +30,14 @@ const renderSection = (section: any, index: number) =>
     </Section>
   );
 
+/**
+ * Entries that usually render nothing on mobile reserve no space while pending (see
+ * COLLAPSED_WHILE_PENDING): bare slots (`noWrapper`: Hamdast widgets, insurance, the «own page»
+ * banner) and entries that opt out with `pendingSkeleton: false` (e.g. the aside copy of reviews).
+ */
+const collapsedWhilePending = (section: any) =>
+  section.noWrapper || section.pendingSkeleton === false || COLLAPSED_WHILE_PENDING.has(section.sectionId);
+
 export const ProfileSectionList = ({ sections, allowFallback, states, pendingKey }: Props) => {
   const entries = sections.map((section: any, position: number) => ({ section, state: states?.[position] ?? 'decided' }));
   const decided = entries.filter(
@@ -44,7 +52,7 @@ export const ProfileSectionList = ({ sections, allowFallback, states, pendingKey
         <div key={`pending-${pendingKey ?? ''}`} className="flex flex-col space-y-3">
           {pending.map(({ section }, index) => (
             <div key={index} data-section-id={section.sectionId}>
-              <ProfileSectionSkeleton id={section.sectionId} />
+              {collapsedWhilePending(section) ? <div aria-busy="true" /> : <ProfileSectionSkeleton id={section.sectionId} />}
             </div>
           ))}
         </div>

@@ -28,9 +28,19 @@ export function revealSectionStates(order: SectionId[], ready: (id: SectionId) =
 
 type HeadArgs = { displayName?: any; imageUrl?: any; serviceList?: any; pageViewCount?: any; [k: string]: any };
 
-/** Header args with search-seed fallbacks for values whose piece is still pending. */
-export function progressiveHeadArgs<T extends HeadArgs>(args: T, seed: ProfileSeed | null, pieces: ProfilePieces): T {
-  if (!seed) return args;
+/** What the header knows on the progressive path; `null` on SSR renders (args pass through untouched). */
+export type HeadProgress = { seed: ProfileSeed | null; pieces: ProfilePieces };
+
+/**
+ * Header args while pieces are pending: search-seed fallbacks for name/chips, and
+ * `pageViewPending` (ProfileHead renders a placeholder instead of formatting a missing count, which
+ * printed "NaN"). The avatar URL is chosen separately (`pickHeadImage`), it needs load state.
+ */
+export function progressiveHeadArgs<T extends HeadArgs>(args: T, progress: HeadProgress | null): T & { pageViewPending?: boolean } {
+  if (!progress) return args;
+  const { seed, pieces } = progress;
+  const pageViewPending = args.pageViewCount == null && pieces.pageView === undefined;
+  if (!seed) return { ...args, pageViewPending };
   const seedServices = String(seed.expertiseText ?? '')
     .split('|')
     .map(s => s.trim())
@@ -41,8 +51,34 @@ export function progressiveHeadArgs<T extends HeadArgs>(args: T, seed: ProfileSe
     // («دکتر-…-1» → «دکتر … 1»); the seed is the real name, so it must win — else the header
     // shows the wrong text and re-wraps when the name lands (CLS).
     displayName: pieces.fullName === undefined ? seed.display_name : args.displayName ?? seed.display_name,
-    imageUrl: args.imageUrl || seed.image,
     serviceList: pieces.expertise === undefined && seedServices.length > 0 ? seedServices : args.serviceList,
-    pageViewCount: args.pageViewCount ?? (pieces.pageView === undefined ? seed.pageView : undefined),
+    pageViewPending,
   };
+}
+
+const picId = (url?: string | null) => (url ? /pic\.paziresh24\.com\/api\/image\/(\d+)/.exec(url)?.[1] ?? null : null);
+
+/**
+ * Header avatar on the progressive path. `undefined` = still unknown → avatar placeholder.
+ * - A search seed wins from the first frame (same URL the card used → browser cache hit). It stays
+ *   while the profile URL is unknown or shows the same picture (the thumb variant of the same id:
+ *   swapping would only re-download a smaller copy). A *different* picture replaces it only once that
+ *   picture has loaded (`finalLoaded`), so there is never an empty circle in between.
+ * - Without a seed: the placeholder until the profile URL is final, never the "noimage" fallback
+ *   that the assembly returns while the doctor's user id is still pending.
+ */
+export function pickHeadImage(p: {
+  seedImage?: string;
+  finalUrl?: string;
+  /** the profile URL will not change any more (a real picture, or every piece settled) */
+  finalKnown: boolean;
+  finalLoaded: boolean;
+}): string | undefined {
+  const { seedImage, finalUrl, finalKnown, finalLoaded } = p;
+  if (!finalKnown) return seedImage;
+  if (!seedImage || !finalUrl) return finalUrl || seedImage;
+  if (finalUrl === seedImage) return seedImage;
+  const seedId = picId(seedImage);
+  if (seedId && seedId === picId(finalUrl)) return seedImage;
+  return finalLoaded ? finalUrl : seedImage;
 }

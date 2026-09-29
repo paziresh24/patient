@@ -287,6 +287,8 @@ export const sections = (data: any) => {
       sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews,
+      // Hidden on mobile when the aside copy is shown instead.
+      pendingSkeleton: !fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div
           className={classNames('flex flex-col gap-y-3', {
