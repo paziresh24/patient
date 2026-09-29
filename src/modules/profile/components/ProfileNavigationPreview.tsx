@@ -1,0 +1,179 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
+import { BookingHintsContext, BookingSkeleton, bookingSkeletonHeight, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { ProfileHead } from '@/modules/profile/components/ProfileHead';
+import { assembleProfile } from '@/modules/profile/functions/assembleProfile';
+import { BASE_OPTIONS } from '@/modules/profile/hooks/useProgressiveProfile';
+import { findSearchDoctor, seedPiecesFromSearchDoctor } from '@/modules/profile/utils/seedPiecesFromSearch';
+import { buildDoctorExpertiseChips } from '@/common/utils/buildDoctorExpertiseChips';
+import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
+import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShowProfileHeadRateBox';
+import useCustomize from '@/common/hooks/useCustomize';
+import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
+
+/** A tap counts as the start of the navigation it triggers for this long. */
+const TAP_TO_ROUTE_START_MS = 3000;
+
+/** `/dr/<slug>/…` → the slug (still URL-encoded), else null. */
+export const profileSlugFromUrl = (url: string): string | null => {
+  const match = /^\/dr\/([^/?#]+)/.exec(url);
+  return match ? match[1] : null;
+};
+
+type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
+
+/**
+ * Instant first frame for search → profile on mobile.
+ *
+ * Next renders the new route inside a React transition. On a mid-range phone (CPU ×4) that render
+ * competes with third-party scripts reacting to the URL change and only commits after ~5s (when the
+ * transition expires) — all that time the user saw the search page, then a dimmed 3-dot overlay.
+ * Instead, the moment the tapped navigation starts, this paints what the profile's first frame will
+ * be: the site header, the profile head filled from the tapped card (name, the card's already-cached
+ * photo, chips) and the booking/address skeletons, at the exact positions of the real page
+ * (measured at 412px). When the profile commits, the search page — and this layer with it — is
+ * hidden (keep-alive), so the real page simply takes its place.
+ *
+ * Only for taps (push navigations): Back/Forward to a cached profile renders without skeletons,
+ * so no preview there. Decorative only (`aria-hidden`, no pointer events) — nothing on it can be
+ * clicked or tracked. Below `lg`; desktop keeps the slow-navigation overlay.
+ */
+export const ProfileNavigationPreview = () => {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const customize = useCustomize(state => state.customize);
+
+  useEffect(() => {
+    let tappedPath: string | null = null;
+    let tappedAt = 0;
+    const onClick = (event: MouseEvent) => {
+      const anchor = event.target instanceof Element ? (event.target.closest('a[href]') as HTMLAnchorElement | null) : null;
+      if (!anchor) return;
+      try {
+        const url = new URL(anchor.href, location.href);
+        if (url.origin !== location.origin) return;
+        tappedPath = url.pathname;
+        tappedAt = Date.now();
+      } catch {
+        tappedPath = null;
+      }
+    };
+    const onStart = (url: string) => {
+      const slug = profileSlugFromUrl(url);
+      const path = url.split(/[?#]/)[0];
+      const tapped = !!tappedPath && Date.now() - tappedAt < TAP_TO_ROUTE_START_MS && decodeURI(tappedPath) === decodeURI(path);
+      // Already visited this doctor: the profile renders straight from the query cache, so a
+      // skeleton preview would only flash over data we already have.
+      let cached = false;
+      if (slug) {
+        let decoded = slug;
+        try {
+          decoded = decodeURIComponent(slug);
+        } catch {}
+        cached = queryClient
+          .getQueryCache()
+          .findAll(['profilePiece', 'centers'])
+          .some(q => (q.queryKey[2] === decoded || q.queryKey[2] === slug) && q.state.data !== undefined);
+      }
+      if (!slug || !tapped || cached || window.matchMedia?.('(min-width: 1024px)').matches) {
+        setPreview(null);
+        return;
+      }
+      const header = document.querySelector('header');
+      setPreview({
+        slug,
+        seed: getProfileSeedFromSearch(queryClient, slug),
+        headerHtml: header?.outerHTML ?? '',
+        head: buildPreviewHead(queryClient, slug),
+      });
+    };
+    const onDone = () => setPreview(null);
+    document.addEventListener('click', onClick, { capture: true, passive: true });
+    router.events.on('routeChangeStart', onStart);
+    router.events.on('routeChangeComplete', onDone);
+    router.events.on('routeChangeError', onDone);
+    return () => {
+      document.removeEventListener('click', onClick, { capture: true });
+      router.events.off('routeChangeStart', onStart);
+      router.events.off('routeChangeComplete', onDone);
+      router.events.off('routeChangeError', onDone);
+    };
+  }, [router.events, queryClient]);
+
+  if (!preview) return null;
+  const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
+  return (
+    <div
+      className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#f2f3f5] pointer-events-none"
+      aria-hidden="true"
+      data-profile-preview=""
+    >
+      {preview.headerHtml && <div dangerouslySetInnerHTML={{ __html: preview.headerHtml }} />}
+      <div className="flex flex-col gap-3">
+        {preview.head ? (
+          <div className="flex flex-col gap-px">
+            <ProfileHead
+              {...(preview.head as any)}
+              rate={
+                !shouldShowProfileHeadRateBox(customize?.showRateAndReviews)
+                  ? null
+                  : preview.head.rate === undefined
+                    ? 'pending'
+                    : { ...preview.head.rate, rate: customize?.showRateAndReviews !== false && preview.head.rate.rate }
+              }
+              reserveRateHeight
+            />
+          </div>
+        ) : (
+          <ProfileHeadSkeleton seed={preview.seed} />
+        )}
+        <BookingHintsContext.Provider value={previewHints}>
+          <div style={{ height: bookingSkeletonHeight(previewHints) }}>
+            <BookingSkeleton />
+          </div>
+        </BookingHintsContext.Provider>
+        <div className="h-[663px]">
+          <CentersSkeleton />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Header args for the preview, built exactly like the profile page's: the search result becomes
+ * profile pieces, assembled by the same `assembleProfile`, then the same chips/rate helpers — and
+ * rendered by the same `ProfileHead` component (single source of truth).
+ */
+function buildPreviewHead(queryClient: ReturnType<typeof useQueryClient>, slug: string): Record<string, any> | null {
+  const doctor = findSearchDoctor(queryClient, slug);
+  if (!doctor) return null;
+  let decoded = slug;
+  try {
+    decoded = decodeURIComponent(slug);
+  } catch {}
+  const pieces = seedPiecesFromSearchDoctor(doctor);
+  const props: any = assembleProfile({ validatedSlug: decoded, ...pieces } as any, {
+    isServer: false,
+    options: { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true },
+  }).props;
+  const r: any = pieces.rateDetails;
+  return {
+    pageViewCount: props.history?.count_of_page_view,
+    serviceList: (() => {
+      const tags = pieces.keywordTags ?? [];
+      const chips = buildDoctorExpertiseChips(props.expertises?.expertises, { keywordTags: tags });
+      if (chips.length) return chips;
+      // No structured expertises on the search item: its display text + keyword tags, like the card.
+      return [...String(doctor.display_expertise ?? '').split('|'), ...tags].map(x => String(x).trim()).filter(Boolean);
+    })(),
+    displayName: props.information?.display_name ?? doctor.display_name,
+    title: typeof doctor.experience === 'number' && doctor.experience > 1 ? `${doctor.experience - 1} سال تجربه` : undefined,
+    subTitle: `شماره نظام پزشکی: ${props.information?.employee_id ?? ''}`,
+    imageUrl: pieces.image?.image,
+    slug: decoded,
+    rate: r ? { count: r.countOfFeedbacks ?? undefined, rate: formatAverageRate(r.averageRates), hideRates: r.hide_rates } : undefined,
+  };
+}

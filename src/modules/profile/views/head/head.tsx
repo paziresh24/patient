@@ -15,10 +15,8 @@ import EditButton from '../../components/viewAs/editButton';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import RaviGlobalContextsProvider from '../../../../../.plasmic/plasmic/ravi_r_r/PlasmicGlobalContextsProvider';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import PlasmicReviewRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicReviewRateAndCommentCount';
-import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 
 interface HeadProps {
   image: string;
@@ -68,7 +66,6 @@ export const Head = (props: HeadProps) => {
     userInfo: state.info,
   }));
   const { handleOpenLoginModal } = useLoginModalContext();
-  const newRateAndCommentCount = useFeatureIsOn('ravi_show_new_rate_count');
 
   return (
     <section className={classNames('py-4 flex flex-col space-y-3 bg-white', className)}>
@@ -142,30 +139,18 @@ export const Head = (props: HeadProps) => {
               caption={`رضایت (${rateCount} نظر)`}
             />
           )}
-          {shouldUseFragmentReviewCard &&
-            (newRateAndCommentCount ? (
-              <Fragment2
-                name="RateAndCommentCount2"
-                Component={PlasmicReviewRateAndCommentCount}
-                args={{
-                  ...profileData,
-                  rateCount: rateCount,
-                  rate: satisfaction,
-                  hideRates: hideRates,
-                }}
-              />
-            ) : (
-              <Fragment2
-                name="RateAndCommentCount"
-                Component={PlasmicRateAndCommentCount}
-                args={{
-                  ...profileData,
-                  rateCount: rateCount,
-                  rate: satisfaction,
-                  hideRates: hideRates,
-                }}
-              />
-            ))}
+          {shouldUseFragmentReviewCard && (
+            <Fragment2
+              name="RateAndCommentCount2"
+              Component={PlasmicReviewRateAndCommentCount}
+              args={{
+                ...profileData,
+                rateCount: rateCount,
+                rate: satisfaction,
+                hideRates: hideRates,
+              }}
+            />
+          )}
         </div>
       )}
       {children}

@@ -9,7 +9,6 @@ import { handleSsrError } from '@/common/utils/handleSsrError';
 import { trackSsrError } from '@/common/utils/ssrErrorTracker';
 import { getProfileMicroserviceConfig } from '@/common/apis/clients/profileMicroserviceClient';
 import { isProfileMicroserviceAllowlistedSlug } from '@/modules/profile/utils/profileApiSourceAllowlist.server';
-import { isExpertiseChipsLikeSearchEnabledForSlug } from '@/modules/profile/utils/expertiseChipsLikeSearchFlag';
 import { sendDoctorProfileEventServer, sendProfileMicroserviceErrorEvent } from '@/modules/profile/events/nightBatEvents';
 import {
   isPicUserImageUrl,
@@ -139,7 +138,6 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
     let prefetchSamanAvailability = true;
     // Explicit false = legacy for this request (no second GB check in aggregator).
     let useProfileMicroservice = false;
-    let fetchExpertiseKeywordTags = false;
 
     // Allowlist comes from GrowthBook via a dedicated cached loader,
     // so editing GB still works and SSR does not coin-flip to full legacy on slow GB/CDN.
@@ -171,28 +169,18 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         context.res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=30, stale-while-revalidate=120');
         return { props: clientFetchFallbackProps(slug) };
       }
+      // A background prefetch (nextDataPrefetch) of an allowlisted doctor: the full render is not
+      // cacheable, so it would be thrown away — and it sends server-side profile events for a page
+      // nobody opened. Answer cheaply instead; the real navigation fetches again without the header.
+      if (context.req.headers['x-p24-prefetch'] === '1') {
+        context.res.setHeader('Cache-Control', 'private, no-store');
+        context.res.setHeader('x-p24-prefetch-skipped', '1');
+        return { props: clientFetchFallbackProps(slug) };
+      }
       // Fall through to full SSR hybrid for allowlisted slugs.
     }
 
-    const chipsFlagPromise = (async () => {
-      try {
-        return await isExpertiseChipsLikeSearchEnabledForSlug(slug);
-      } catch (error) {
-        trackSsrError(error, {
-          source: 'ProfileSSR',
-          message: 'Error resolving profile.expertise-chips-like-search',
-          path: context.resolvedUrl,
-        });
-        return false;
-      }
-    })();
-
-    const [chipsEnabled, allowlisted] = await Promise.all([
-      chipsFlagPromise,
-      allowlistPromise,
-    ]);
-    useProfileMicroservice = allowlisted;
-    fetchExpertiseKeywordTags = chipsEnabled;
+    useProfileMicroservice = await allowlistPromise;
 
     try {
       const finalProps = await getAggregatedProfileData(slug, university, true, {
@@ -204,7 +192,9 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         useNewDoctorGalleryAPI: true,
         prefetchSamanAvailability,
         useProfileMicroservice,
-        fetchExpertiseKeywordTags,
+        // Expertise chips "like search" are on for every doctor (former GrowthBook
+        // profile.expertise-chips-like-search, slugs ["*"]), so keyword tags are always fetched.
+        fetchExpertiseKeywordTags: true,
       });
 
       const props = (finalProps as any)?.props ?? {};
@@ -240,7 +230,6 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         props: sanitizeObject({
           ...finalProps?.props,
           similarDoctors,
-          expertiseChipsLikeSearchEnabled: fetchExpertiseKeywordTags,
           status: context.res.statusCode,
         }),
       };

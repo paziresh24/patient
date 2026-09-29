@@ -24,6 +24,7 @@ import {
   resolveCouncilMedicalCode,
   stripCouncilMedicalCodeFromBiography,
 } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
+import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const { publicRuntimeConfig } = config();
 
@@ -114,6 +115,7 @@ export const sections = (data: any) => {
   return [
     // About
     {
+      sectionId: 'about' as SectionId,
       noWrapper: true,
       ActionButton: editable && aboutBiography && <EditButton onClick={() => handleViewAs('biography')} />,
       isShow: hasAboutContent,
@@ -135,6 +137,7 @@ export const sections = (data: any) => {
     },
     // Credentials / honors / experience — new profile backend (allowlist)
     {
+      sectionId: 'credentials' as SectionId,
       title: 'سوابق و افتخارات',
       isShow: showMsCredentials,
       children: () => (
@@ -146,6 +149,7 @@ export const sections = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
@@ -167,6 +171,7 @@ export const sections = (data: any) => {
     },
     // Video
     {
+      sectionId: 'gallery' as SectionId,
       isShow: media?.aparat && media?.aparat !== '0',
       children: () => (
         <div
@@ -182,6 +187,7 @@ export const sections = (data: any) => {
     },
     // Gallery
     {
+      sectionId: 'gallery' as SectionId,
       ActionButton: editable && media?.gallery?.length > 0 && <EditButton onClick={() => handleViewAs('gallery')} />,
       isShow: customize.showGalleryProfile && media?.gallery?.length > 0,
       isShowFallback: editable,
@@ -221,6 +227,7 @@ export const sections = (data: any) => {
     },
     // Waiting Time Statistics
     {
+      sectionId: 'waiting' as SectionId,
       title: 'نمودار زمان انتظار بیماران ویزیت آنلاین',
       isShow:
         customize.showWaitingTimeStatistics &&
@@ -235,11 +242,13 @@ export const sections = (data: any) => {
     },
     // Own Page
     {
+      sectionId: 'centers' as SectionId,
       isShow: !customize?.partnerKey && centers?.length > 0,
       noWrapper: true,
       children: () => <Fragment2 name="Claim" Component={PlasmicClaim} args={{ ...profileData }} />,
     },
     {
+      sectionId: 'insurance' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
@@ -275,8 +284,11 @@ export const sections = (data: any) => {
     },
     // Reviews
     {
+      sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews,
+      // Hidden on mobile when the aside copy is shown instead.
+      pendingSkeleton: !fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div
           className={classNames('flex flex-col gap-y-3', {
@@ -288,6 +300,7 @@ export const sections = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
@@ -309,6 +322,7 @@ export const sections = (data: any) => {
     },
     // Seo Box
     {
+      sectionId: 'seo' as SectionId,
       isShow: customize.showSeoBoxs,
       children: () => (
         <ProfileSeoSection
@@ -326,6 +340,7 @@ export const sections = (data: any) => {
     // Same specialty, same city — server-rendered links (SEO internal linking).
     // Named doctors only when should_recommend_other_doctors allows it (decided in getSimilarDoctorsInCity).
     {
+      sectionId: 'seo' as SectionId,
       isShow: customize.showSeoBoxs && !!similarDoctors?.listUrl,
       children: () => <SimilarDoctorsLinks data={similarDoctors} />,
     },

@@ -1,7 +1,6 @@
-import { useSearchRecommendByDoctor } from '@/common/apis/services/search/recommend';
 import { useSearch } from '@/common/apis/services/search/search';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
-import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
+import { useFeatureValue } from '@growthbook/growthbook-react';
 import { HTMLAttributes } from 'react';
 import { growthbook } from 'src/pages/_app';
 import RecommendCard from './card/card';
@@ -16,15 +15,6 @@ interface RecommendProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 export const Recommend = ({ className, clickRecommendEvent, limit, ...props }: RecommendProps) => {
-  const useVisitOnlineDoctorSubstitute = useFeatureIsOn('profile.use-visit-online-doctor-substitute');
-
-  const recommendDoctor = useSearchRecommendByDoctor(
-    {
-      ...props,
-    },
-    { enabled: growthbook.ready && !useVisitOnlineDoctorSubstitute },
-  );
-
   const searchDoctor = useSearch(
     {
       route: decodeURIComponent(props?.city ? props.city : `ir`),
@@ -33,15 +23,15 @@ export const Recommend = ({ className, clickRecommendEvent, limit, ...props }: R
         text: props.category,
       },
     },
-    { enabled: growthbook.ready && useVisitOnlineDoctorSubstitute },
+    { enabled: growthbook.ready },
   );
 
   const recommendButton = useFeatureValue<any>('profile.recommend_button', {});
-  const doctors = useVisitOnlineDoctorSubstitute ? searchDoctor.data?.search?.result ?? [] : recommendDoctor.data?.data ?? [];
+  const doctors = searchDoctor.data?.search?.result ?? [];
 
   return (
     <div className={className}>
-      {recommendDoctor.isLoading && searchDoctor.isLoading ? (
+      {searchDoctor.isLoading ? (
         <div className="flex pb-5 overflow-auto no-scroll space-s-3">
           <Skeleton w="16rem" h="14rem" rounded="lg" className="min-w-[17rem]" />
           <Skeleton w="16rem" h="14rem" rounded="lg" />
@@ -51,16 +41,15 @@ export const Recommend = ({ className, clickRecommendEvent, limit, ...props }: R
           listOfDoctors={
             (!limit ? doctors : doctors.slice(0, limit))?.map((doctor: any) => ({
               image: doctor.image,
-              ...(!useVisitOnlineDoctorSubstitute && { displayAddress: doctor.display_address }),
               displayExpertise: doctor.display_expertise,
               displayName: doctor.title ?? doctor.display_name,
               freeturn: doctor.freeturn,
               isBulk: doctor.is_bluk,
               ratesCount: doctor.rates_count,
               rate: doctor.satisfaction ?? doctor.star * 20,
-              url: doctor.url + (useVisitOnlineDoctorSubstitute ? '?from_recommend_section=1&centerTarget=5532' : ''),
+              url: doctor.url + '?from_recommend_section=1&centerTarget=5532',
               id: doctor.id,
-              isOnline: !!useVisitOnlineDoctorSubstitute,
+              isOnline: true,
               badges: doctor.badges,
               price: doctor.price,
               ...(recommendButton?.is_show && {

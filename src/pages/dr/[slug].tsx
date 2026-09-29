@@ -1,7 +1,6 @@
 import { useIncrementPageView } from '@/common/apis/services/profile/incrementPageView';
 import { usePageView } from '@/common/apis/services/profile/pageView';
 import Modal from '@/common/components/atom/modal/modal';
-import Section from '@/common/components/atom/section/section';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import useApplication from '@/common/hooks/useApplication';
@@ -14,13 +13,13 @@ import { getDoctorKeywordTags } from '@/common/apis/services/doctor/getDoctorKey
 import scrollIntoViewWithOffset from '@/common/utils/scrollIntoViewWithOffset';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
-import { pageViewEvent } from '@/modules/profile/events/pageView';
+import { useDoctorPageView } from '@/modules/profile/hooks/useDoctorPageView';
 import { getProfileServerSideProps } from '@/modules/profile/functions/getProfileServerSideProps';
 import { buildDoctorProfileJsonLds } from '@/modules/profile/functions/buildDoctorProfileJsonLds';
 import { useProfileSplunkEvent } from '@/modules/profile/hooks/useProfileEvent';
 import { useFeedbackDataStore } from '@/modules/profile/store/feedbackData';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
-import { Aside } from '@/modules/profile/views/aside';
+import { Aside, areAsideChunksLoaded, preloadAsideChunks } from '@/modules/profile/views/aside';
 import { sections } from '@/modules/profile/views/sections';
 import { getCookie } from 'cookies-next';
 import config from 'next/config';
@@ -32,12 +31,11 @@ import ProfileGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { useSearchStore } from '@/modules/search/store/search';
 import useLockScroll from '@/common/hooks/useLockScroll';
-import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
-import { newApiFeatureFlaggingCondition } from '@/common/helper/newApiFeatureFlaggingCondition';
+import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import ErrorPage from '@/modules/profile/components/errorPage';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import dynamic from 'next/dynamic';
-import { useProfileClientFetch } from '@/modules/profile/hooks/useProfileClientFetch';
 import { useProfileHamdastWidgets } from '@/modules/profile/hooks/useProfileHamdastWidgets';
 import { useDoctorBikoInsurance } from '@/modules/profile/hooks/useDoctorBikoInsurance';
 import { useDoctorCenterFacilities } from '@/modules/profile/hooks/useDoctorCenterFacilities';
@@ -66,10 +64,23 @@ import Loading from '@/common/components/atom/loading';
 import { useRouter } from 'next/router';
 import Script from 'next/script';
 import Head from 'next/head';
-import { PlasmicProfileHead } from '.plasmic/plasmic/paziresh_24_profile/PlasmicProfileHead';
+import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 import { useRate } from '@/common/apis/services/reviews/rate';
 import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBackendDebugBadge';
+import { useProgressiveProfile } from '@/modules/profile/hooks/useProgressiveProfile';
+import { ProfileSectionList } from '@/modules/profile/components/ProfileSectionList';
+import { BookingHintsContext, ProfileSectionSkeleton, RatePillSkeleton, SeedRate } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { useProgressiveHeadImage } from '@/modules/profile/hooks/useProgressiveHeadImage';
+import { sectionReady, type SectionId } from '@/modules/profile/utils/sectionReadiness';
+import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
+import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
+import { CENTERS } from '@/common/types/centers';
+import {
+  isProgressiveProfileShell,
+  progressiveHeadArgs,
+  revealSectionStates,
+} from '@/modules/profile/utils/progressivePage';
 
 const { publicRuntimeConfig } = config();
 
@@ -77,6 +88,14 @@ const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ de
   ssr: false,
   loading: () => null,
 });
+
+/** Sections that render Saman availability and grow when it lands (held pending until it settles). */
+const SAMAN_GATED: SectionId[] = ['booking', 'risman'];
+/** Upper bound on that wait: a hanging Saman must not keep the booking card a skeleton. */
+const SAMAN_REVEAL_TIMEOUT_MS = 2500;
+
+/** Avatar src while the picture is unknown (the circle shimmers via [data-avatar-pending]). */
+const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const SSR_ERROR_STATUSES = [404, 410, 500, 502, 503, 504];
 
@@ -118,17 +137,44 @@ const DoctorProfile = (props: any) => {
     return cleanup;
   }, []);
 
-  const {
-    data: clientData,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useProfileClientFetch(
-    currentSlug,
-    // MS 503/5xx must not hydrate from legacy CSR (browser cannot call PROFILE_API).
-    !isSsrErrorPage && (!!shouldFetchOnClient || !props?.information),
-  );
+  // Client-fetch shell: fetch the profile piece by piece and render each section as soon as it is ready.
+  // MS 503/5xx SSR error pages must not hydrate from the browser (it cannot call PROFILE_API).
+  const isClientShell = isProgressiveProfileShell({
+    shouldFetchOnClient: !!shouldFetchOnClient,
+    hasInformation: !!props?.information,
+    isSsrErrorPage,
+  });
+  const progressive = useProgressiveProfile(currentSlug, isClientShell);
+  // Booking/Risman render a 198px placeholder until Saman availability arrives and then grow
+  // (measured: +245px after reveal → CLS). Hold them pending until it settles; same query key as
+  // Services/Risman/SamanBooking, so this only starts the shared request earlier.
+  const samanForReveal = useSamanDoctorAvailabilityStatus(isClientShell ? String(currentSlug ?? '') : '', {
+    enabled: isClientShell && !!currentSlug,
+  });
+  // Bounded wait, counted from the moment booking's own data is ready (so a slow network that delays
+  // everything does not use the budget up before booking could show anyway).
+  const bookingDataReady = isClientShell && sectionReady('booking', progressive.pieces, progressive.seed);
+  const [samanWaitExpired, setSamanWaitExpired] = useState(false);
+  useEffect(() => {
+    setSamanWaitExpired(false);
+    if (!bookingDataReady) return;
+    const t = setTimeout(() => setSamanWaitExpired(true), SAMAN_REVEAL_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [bookingDataReady, currentSlug]);
+  const samanSettled = samanForReveal.isSuccess || samanForReveal.isError || samanWaitExpired;
+  const [asideChunksReady, setAsideChunksReady] = useState(areAsideChunksLoaded);
+  useEffect(() => {
+    if (!isClientShell || asideChunksReady) return;
+    let live = true;
+    const done = () => live && setAsideChunksReady(true);
+    preloadAsideChunks().then(done, done);
+    return () => {
+      live = false;
+    };
+  }, [isClientShell, asideChunksReady]);
+  // Analytics/profile-data side effects wait for every piece (same count/payload as a full render).
+  const progressivePending = isClientShell && !progressive.complete;
+  const clientData = isClientShell ? { props: progressive.props } : undefined;
 
   const { customize } = useCustomize();
   const isApplication = useApplication();
@@ -146,16 +192,12 @@ const DoctorProfile = (props: any) => {
   const { openScroll, lockScroll } = useLockScroll();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
-  // Must stay above early returns — Aside is a plain function and receives this flag.
-  const isSamanBookingEnabled = useFeatureIsOn('saman-booking');
-  const expertiseChipsConfig = useFeatureValue<{ slugs?: string[] }>('profile.expertise-chips-like-search', { slugs: [] });
 
   // Initial page props only (stable for this mount) — layout SEO may be a CSR shell.
   const layoutWasCsrFallback = !!props?.shouldFetchOnClient;
 
   const preferClientProps =
-    !isSsrErrorPage &&
-    ((!!shouldFetchOnClient && !props?.information) || !!(clientData?.props as any)?.information);
+    !isSsrErrorPage && ((!!shouldFetchOnClient && !props?.information) || !!(clientData?.props as any)?.information);
   const finalProps = (preferClientProps && clientData?.props ? clientData.props : props) ?? props;
 
   const {
@@ -180,7 +222,6 @@ const DoctorProfile = (props: any) => {
     bikoInsurance: bikoInsuranceFromProps,
     centerFacilities: centerFacilitiesFromProps,
     keywordTags,
-    expertiseChipsLikeSearchEnabled: ssrExpertiseChipsLikeSearchEnabled,
     user_id,
     dontShowRateAndReviewMessage,
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
@@ -196,14 +237,7 @@ const DoctorProfile = (props: any) => {
     host: documentHostFromProps,
   } = finalProps ?? {};
 
-  const showProfileBackendDebug =
-    query.profileDebug === '1' || query.profile_debug === '1' || query.rateDebug === '1';
-
-  const clientExpertiseChipsLikeSearch = newApiFeatureFlaggingCondition(
-    expertiseChipsConfig?.slugs ?? [],
-    String(slug ?? currentSlug ?? ''),
-  );
-  const useExpertiseChipsLikeSearch = Boolean(ssrExpertiseChipsLikeSearchEnabled) || clientExpertiseChipsLikeSearch;
+  const showProfileBackendDebug = query.profileDebug === '1' || query.profile_debug === '1' || query.rateDebug === '1';
 
   const doctorSlugForTags = String(slug ?? currentSlug ?? '');
   const { data: clientKeywordTags = [] } = useQuery(
@@ -214,12 +248,14 @@ const DoctorProfile = (props: any) => {
         searchText: [information?.name, information?.family].filter(Boolean).join(' ') || undefined,
       }),
     {
-      enabled: useExpertiseChipsLikeSearch && !!doctorSlugForTags && !(Array.isArray(keywordTags) && keywordTags.length > 0),
+      enabled:
+        !!doctorSlugForTags && !(Array.isArray(keywordTags) && keywordTags.length > 0),
       staleTime: 60_000,
       refetchOnWindowFocus: false,
     },
   );
-  const resolvedKeywordTags = (Array.isArray(keywordTags) && keywordTags.length > 0 ? keywordTags : clientKeywordTags) ?? [];
+  const resolvedKeywordTags =
+    (Array.isArray(keywordTags) && keywordTags.length > 0 ? keywordTags : clientKeywordTags) ?? [];
 
   // useLayoutEffect so slug is on GB before Services evaluates online-visit-chat-lifecycle-duration.
   useLayoutEffect(() => {
@@ -255,6 +291,15 @@ const DoctorProfile = (props: any) => {
     [information?.user_id, information?.image, user_id],
   );
 
+  // Progressive header avatar: the search card's (cached) image from the first frame, a shimmering
+  // circle while unknown — never the "noimage" fallback of a still-pending user id.
+  const headImageUrl = useProgressiveHeadImage({
+    enabled: isClientShell,
+    seedImage: progressive.seed?.image,
+    finalUrl: doctorProfileLcpImageUrl,
+    complete: progressive.complete,
+  });
+
   const clientSeoJsonLds = useMemo(
     () =>
       buildDoctorProfileJsonLds({
@@ -283,56 +328,80 @@ const DoctorProfile = (props: any) => {
   const bikoInsurance = hasBikoInsuranceDisplayData(bikoInsuranceQuery.data)
     ? bikoInsuranceQuery.data
     : hasBikoInsuranceDisplayData(bikoInsuranceFromProps)
-      ? bikoInsuranceFromProps
-      : null;
+    ? bikoInsuranceFromProps
+    : null;
   const centerFacilitiesQuery = useDoctorCenterFacilities(user_id, centers, {
     enabled: !!user_id && Array.isArray(centers) && centers.length > 0,
     initialData: (centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? null,
   });
+  // Client shell: the online-visit card re-lays out (+12px) when Hami's chat-lifecycle days land,
+  // which is after the booking section is revealed. Start that request here (same key as Services)
+  // and keep booking pending until it settles, so the card appears once, at its final height.
+  const chatLifecycleFlag = useFeatureIsOn('online-visit-chat-lifecycle-duration');
+  const lifecycleUserId = information?.user_id ?? user_id;
+  const chatLifecycleForReveal = useChatLifecycleAutoCloseHours({
+    enabled:
+      isClientShell &&
+      chatLifecycleFlag &&
+      Array.isArray(centers) &&
+      centers.some((c: any) => String(c?.id) === CENTERS.CONSULT),
+    doctorUserId: lifecycleUserId,
+    // Same key as Services (doctor.user_id ?? profileData.user_id, else seo.slug) → shared cache, no extra request.
+    doctorSlug: lifecycleUserId ? undefined : slug,
+  });
+  // Plasmic's GrowthbookGlobalContext overwrites `slug` with the viewer's own provider slug whenever a
+  // Plasmic section mounts. On the progressive shell sections mount after the layout effect above
+  // (legacy: under the spinner, before it), so restore it — a passive parent effect runs after the
+  // children's. Section flags (useFeatureIsOn, e.g. ravi_show_external_rate, chat lifecycle) depend on it.
+  // Deps: sections mount only on commits driven by the progressive data / reveal inputs
+  // (progressive.props, samanSettled, asideChunksReady, chat-lifecycle pending), so re-running on
+  // those covers every Plasmic mount; the render-time GB slug covers any later overwrite that
+  // re-renders this page. Must not run for legacy SSR pages (isClientShell false).
+  const growthbookSlugAttr = growthbook?.getAttributes()?.slug;
+  useEffect(() => {
+    if (!growthbook || !isClientShell) return;
+    const doctorSlugForGrowthbook = (typeof slug === 'string' && slug ? slug : null) ?? currentSlug;
+    if (growthbook.getAttributes().slug === doctorSlugForGrowthbook) return;
+    growthbook.setAttributes({ ...growthbook.getAttributes(), slug: doctorSlugForGrowthbook });
+  }, [
+    growthbook,
+    isClientShell,
+    slug,
+    currentSlug,
+    growthbookSlugAttr,
+    progressive.props,
+    samanSettled,
+    asideChunksReady,
+    chatLifecycleForReveal.isPending,
+  ]);
   const centerFacilities: CenterFacilitiesMap = {
     ...((centerFacilitiesFromProps as CenterFacilitiesMap | null) ?? {}),
     ...(centerFacilitiesQuery.data ?? {}),
   };
 
   useEffect(() => {
+    if (progressivePending) return;
     useFeedbackDataStore.setState({ data: feedbacks?.feedbacks ?? [] });
-  }, [feedbacks]);
+  }, [feedbacks, progressivePending]);
 
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/s') || url.startsWith('/booking')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
+  const isPageLoading = useSlowNavigationOverlay(isSearchOrBookingUrl);
 
   useEffect(() => {
     setIsOpenSuggestion(false);
     openScroll();
   }, [currentSlug]);
 
-  useEffect(() => {
-    if (information) {
-      if (growthbook?.ready && growthbook.getAttributes().slug === slug && !userPending) {
-        pageViewEvent({
+  // One page view per visit. ravi_show_external_rate is evaluated for this doctor's slug inside the
+  // hook, so it no longer waits on the global GB slug attribute (growthbookGlobalContext rewrites it
+  // when the user loads, which could drop the event).
+  useDoctorPageView({
+    growthbook,
+    ready: !!growthbook?.ready,
+    userPending,
+    progressivePending,
+    informationDep: isClientShell ? information?.id : information,
+    input: information
+      ? {
           information,
           centers,
           expertises,
@@ -341,20 +410,19 @@ const DoctorProfile = (props: any) => {
           isBulk,
           isWebView: !!isWebView || !!isApplication,
           features: {
-            ravi_show_external_rate: dontShowRateDetails,
             risman: fragmentComponents?.risman && isBulk,
             risman_stale_dropped: !!fragmentComponents?.risman?.data?.destination?.['stale-dropped'],
           },
           viewer_user_id: userInfo?.id,
           enabledWidgets: hamdastWidgets?.map((item: any) => item?.id) ?? [],
           slug,
-        });
-      }
-    }
-  }, [dontShowRateDetails, information, slug, growthbook?.getAttributes()?.slug, slug, growthbook?.ready, userPending]);
+        }
+      : null,
+  });
 
   const renderResultSentRef = useRef<string | null>(null);
   useEffect(() => {
+    if (progressivePending) return;
     if (!information?.id) return;
     const key = `${slug}:${information.id}`;
     if (renderResultSentRef.current === key) return;
@@ -366,9 +434,10 @@ const DoctorProfile = (props: any) => {
       centers_count: centers?.length ?? 0,
       is_bulk: !!isBulk,
     });
-  }, [information?.id, slug, shouldFetchOnClient, centers?.length, isBulk]);
+  }, [information?.id, slug, shouldFetchOnClient, centers?.length, isBulk, progressivePending]);
 
   useEffect(() => {
+    if (progressivePending) return;
     if (information) {
       if (shouldUseIncrementPageView) {
         incrementPageView.mutate({
@@ -423,10 +492,12 @@ const DoctorProfile = (props: any) => {
     user_id,
     profile_backend,
     profile_api_id,
+    progressivePending,
   ]);
 
   // Cache doctor identity for hamdast doctor-service payment (only clear when user_id/slug lifecycle ends).
   useEffect(() => {
+    if (progressivePending) return;
     const doctorUserId = information?.user_id ?? user_id;
     if (!doctorUserId) return;
 
@@ -445,10 +516,11 @@ const DoctorProfile = (props: any) => {
     return () => {
       clearProfileDoctorInfo(epoch);
     };
-  }, [information?.user_id, user_id, slug, currentSlug]);
+  }, [information?.user_id, user_id, slug, currentSlug, progressivePending]);
 
   // Keep display name / avatar fresh without clearing the cached user id.
   useEffect(() => {
+    if (progressivePending) return;
     const cached = getProfileDoctorInfo();
     if (!cached?.userId) return;
 
@@ -468,18 +540,21 @@ const DoctorProfile = (props: any) => {
     information?.family,
     doctorProfileImageUrl,
     slug,
+    progressivePending,
   ]);
 
   useEffect(() => {
+    if (progressivePending) return;
     const doctorId = information?.id ? String(information.id) : '';
     if (!doctorId) return;
     if (trackedDoctorIdRef.current === doctorId) return;
 
     trackedDoctorIdRef.current = doctorId;
     trackDoctorProfileViewByDoctorId(doctorId);
-  }, [information?.id, currentSlug]);
+  }, [information?.id, currentSlug, progressivePending]);
 
   useEffect(() => {
+    if (progressivePending) return;
     if (hasDoctorIdentity(userInfo) && slug === userInfo?.provider?.slug && information) {
       setEditable(true);
       splunkInstance('doctor-profile').sendEvent({
@@ -493,7 +568,7 @@ const DoctorProfile = (props: any) => {
         },
       });
     }
-  }, [userInfo, slug]);
+  }, [userInfo, slug, progressivePending]);
 
   const handleViewAs = (key: 'information' | 'gallery' | 'biography' | 'services' | 'workHours') => {
     const views = {
@@ -533,6 +608,26 @@ const DoctorProfile = (props: any) => {
     });
     handleOpenViewAsModal();
   };
+
+  // Header rate line: keep the last shown rate (search seed, then real) while feedbacks are briefly
+  // pending again — rate details arrive before the reviews list, and dropping back to the skeleton
+  // in between made the rate flicker. Per doctor: never carry doctor A's rate into /dr/B.
+  const lastFeedbacksRef = useRef<{ slug: string; value: any } | undefined>(undefined);
+  if (feedbacks !== undefined) lastFeedbacksRef.current = { slug: String(currentSlug), value: feedbacks };
+  const lastFeedbacks = lastFeedbacksRef.current?.slug === String(currentSlug) ? lastFeedbacksRef.current.value : undefined;
+  const headFeedbacks = feedbacks ?? lastFeedbacks;
+  const bookingHints = useMemo(
+    () => (isClientShell && progressive.seed ? { online: progressive.seed.online, presence: progressive.seed.presence } : null),
+    [isClientShell, progressive.seed],
+  );
+  const pieceRate = isClientShell ? (progressive.pieces.rateDetails as any) : undefined;
+  const headRateDetails: any =
+    headFeedbacks?.details ??
+    (pieceRate
+      ? { average_rates: pieceRate.averageRates, count_of_feedbacks: pieceRate.countOfFeedbacks, hide_rates: pieceRate.hide_rates }
+      : isClientShell
+        ? undefined
+        : headFeedbacks?.details);
 
   const profileData = {
     information: {
@@ -575,18 +670,31 @@ const DoctorProfile = (props: any) => {
     );
   }
 
-  if (!finalProps?.information?.id ? shouldFetchOnClient || isLoading : false) {
-    return (
-      <div className="flex flex-grow justify-center items-center">
-        <Loading width={50} />
-      </div>
-    );
+  if (isClientShell && progressive.fatal) {
+    return <ErrorPage statusCode={progressive.fatal.statusCode} refresh={() => location.reload()} slug={currentSlug} />;
   }
 
-  if (isError) {
-    const clientErrorStatusCode = (error as any)?.response?.status ?? 500;
-    return <ErrorPage statusCode={clientErrorStatusCode} refresh={refetch} slug={currentSlug} />;
-  }
+  const asideSections = Aside({
+    ...profileData,
+    fragmentComponents,
+    hamdast: { ga: showHamdastGa },
+  });
+  const mainSections = sections({ ...profileData, fragmentComponents });
+  // DOM order on mobile: head, aside, main. Only the client shell reveals progressively.
+  const sectionStates = isClientShell
+    ? revealSectionStates(
+        ['head', ...asideSections.map((x: any) => x.sectionId), ...mainSections.map((x: any) => x.sectionId)],
+        id => sectionReady(id, progressive.pieces, progressive.seed) && (!SAMAN_GATED.includes(id) || samanSettled) &&
+          (id !== 'booking' || !chatLifecycleForReveal.isPending) &&
+          (id === 'head' || asideChunksReady),
+      )
+    : undefined;
+  const headPending = sectionStates?.[0] === 'pending';
+  // Bumps on every reveal so both columns remount their pending skeletons (no CLS from moving them).
+  const pendingKey = sectionStates?.filter(s => s === 'decided').length;
+  // The main column sits under the aside on mobile; while the aside still has skeletons the main
+  // column is all skeletons. Remount it once the aside is done so its box is new, not moved (CLS).
+  const asideDone = !sectionStates || sectionStates.slice(0, 1 + asideSections.length).every(s => s === 'decided');
 
   const brandName = customize?.partnerTitle || 'پذیرش24';
   const resolvedDocumentTitle =
@@ -610,9 +718,7 @@ const DoctorProfile = (props: any) => {
             information?.display_name ||
             ''
           }
-          description={
-            (typeof documentDescriptionFromProps === 'string' && documentDescriptionFromProps) || ''
-          }
+          description={(typeof documentDescriptionFromProps === 'string' && documentDescriptionFromProps) || ''}
           jsonlds={clientSeoJsonLds}
           openGraph={{
             image: {
@@ -639,8 +745,8 @@ const DoctorProfile = (props: any) => {
             {rateDebugProbe.isLoading
               ? 'loading…'
               : rateDebugProbe.isError
-                ? `error: ${(rateDebugProbe.error as any)?.message ?? 'unknown'}`
-                : `ok (list ${rateDebugProbe.data?.list?.length ?? 0})`}
+              ? `error: ${(rateDebugProbe.error as any)?.message ?? 'unknown'}`
+              : `ok (list ${rateDebugProbe.data?.list?.length ?? 0})`}
           </div>
           <div>
             SSR props average_rates:{' '}
@@ -653,8 +759,8 @@ const DoctorProfile = (props: any) => {
               : 'set'}
           </div>
           <div className="text-[10px] text-amber-800 mt-1">
-            Tip: first HTML load fetches rate on the server — you will not see ravi-api in the browser Network tab until client
-            refetch (e.g. profile client fetch or this probe).
+            Tip: first HTML load fetches rate on the server — you will not see ravi-api in the browser Network tab until
+            client refetch (e.g. profile client fetch or this probe).
           </div>
         </div>
       )}
@@ -664,11 +770,11 @@ const DoctorProfile = (props: any) => {
         <link rel="dns-prefetch" href="//pic.paziresh24.com" />
         <link rel="preconnect" href="https://cdn.paziresh24.com" crossOrigin="" />
         <link rel="preconnect" href="https://pic.paziresh24.com" crossOrigin="" />
-        {isPicUserImageUrl(doctorProfileLcpImageUrl) ? (
+        {isPicUserImageUrl(headImageUrl) ? (
           <link
             rel="preload"
             as="image"
-            href={doctorProfileLcpImageUrl}
+            href={headImageUrl}
             // Avatar is ~85px CSS; tell the browser not to treat this as a full-bleed hero.
             imageSizes="85px"
             fetchPriority="high"
@@ -698,114 +804,92 @@ const DoctorProfile = (props: any) => {
                   {item?.script}
                 </Script>
               ))}
-          <main key={information?.id} className="lg:py-10 pwa:pb-24">
-            <div className="lg:float-right lg:w-[670px] mb-3">
-              <ProfileGlobalContextsProvider>
-                <Fragment2
-                  Component={PlasmicProfileHead}
-                  name="ProfileHead"
-                  args={{
-                    pageViewCount: profileData.history?.count_of_page_view,
-                    serviceList: useExpertiseChipsLikeSearch
-                      ? buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                          keywordTags: profileData.keywordTags,
-                        })
-                      : profileData.expertises?.expertises?.flatMap(({ alias_title }: any) =>
-                          String(alias_title ?? '')
-                            .split('|')
-                            .map((part: string) => part.trim())
-                            .filter(Boolean),
-                        ) ?? [],
-                    displayName: profileData.information.display_name,
-                    title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
-                    subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
-                    imageUrl: doctorProfileLcpImageUrl,
-                    slug: slug,
-                    children: (
-                      <div className="flex flex-col w-full gap-2">
-                        {hamdastWidgets
-                          ?.filter((widget: any) => widget?.placement?.includes?.('head'))
-                          ?.map((widget: any) => (
-                            <Hamdast
-                              key={widget.id}
-                              id={widget.id}
-                              app={widget?.app}
-                              backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
-                              profileData={profileData}
-                              widgetData={{
-                                placement: widget?.placement,
-                                placement_metadata: widget.placements_metadata,
-                              }}
-                            />
-                          ))}
-                        {shouldShowProfileHeadRateBox(customize.showRateAndReviews) ? (
-                          <RaviGlobalContextsProvider>
-                            <div
-                              className="self-center cursor-pointer"
-                              role="button"
-                              tabIndex={0}
-                              aria-label="مشاهده نظرات و امتیاز پزشک"
-                              onClick={() => scrollIntoViewWithOffset('#reviews', 90)}
-                              onKeyDown={e => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  scrollIntoViewWithOffset('#reviews', 90);
-                                }
-                              }}
-                            >
-                              <Fragment2
-                                name="RateAndCommentCount2"
-                                Component={PlasmicRateAndCommentCount}
-                                args={{
-                                  ...profileData,
-                                  rateCount: profileData.feedbacks?.details?.count_of_feedbacks,
-                                  rate:
-                                    customize.showRateAndReviews &&
-                                    !dontShowRateAndReviewMessage &&
-                                    formatAverageRate(profileData.feedbacks?.details?.average_rates),
-                                  hideRates: profileData.feedbacks?.details?.hide_rates,
-                                }}
-                              />
-                            </div>
-                          </RaviGlobalContextsProvider>
-                        ) : null}
-                      </div>
-                    ),
-                  }}
+          <BookingHintsContext.Provider value={bookingHints}>
+          <main
+            key={isClientShell ? currentSlug : information?.id}
+            className="lg:py-10 pwa:pb-24"
+            data-progressive={isClientShell ? '' : undefined}
+          >
+            <div
+              className="lg:float-right lg:w-[670px] mb-3"
+              data-avatar-pending={isClientShell && !headImageUrl ? '' : undefined}
+            >
+              {headPending ? (
+                <div data-section-id="head">
+                  <ProfileSectionSkeleton id="head" />
+                </div>
+              ) : (
+                <ProfileHead
+                  {...progressiveHeadArgs(
+                    {
+                      pageViewCount: profileData.history?.count_of_page_view,
+                      serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                        keywordTags: profileData.keywordTags,
+                      }),
+                      displayName: profileData.information.display_name,
+                      title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
+                      subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
+                      imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
+                      slug: slug,
+                    },
+                    isClientShell ? { seed: progressive.seed, pieces: progressive.pieces } : null,
+                  )}
+                  widgets={hamdastWidgets
+                    ?.filter((widget: any) => widget?.placement?.includes?.('head'))
+                    ?.map((widget: any) => (
+                      <Hamdast
+                        key={widget.id}
+                        id={widget.id}
+                        app={widget?.app}
+                        backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
+                        profileData={profileData}
+                        widgetData={{
+                          placement: widget?.placement,
+                          placement_metadata: widget.placements_metadata,
+                        }}
+                      />
+                    ))}
+                  rate={
+                    !shouldShowProfileHeadRateBox(customize.showRateAndReviews)
+                      ? null
+                      : headRateDetails === undefined
+                        ? 'pending'
+                        : {
+                            count: headRateDetails.count_of_feedbacks,
+                            rate:
+                              customize.showRateAndReviews &&
+                              !dontShowRateAndReviewMessage &&
+                              formatAverageRate(headRateDetails.average_rates),
+                            hideRates: headRateDetails.hide_rates,
+                          }
+                  }
+                  rateArgs={profileData}
+                  reserveRateHeight={isClientShell}
                 />
-              </ProfileGlobalContextsProvider>
+              )}
             </div>
 
             <div className="flex flex-col space-y-3 lg:float-left lg:w-[calc(100%_-_690px)]">
-              {isLoading && shouldFetchOnClient && (
-                <div className="w-full py-20 flex justify-center items-center">
-                  <Loading />
-                </div>
-              )}
-
-              {/* Continue showing page even if full profile has error */}
-
-              {Aside({ ...profileData, fragmentComponents, hamdast: { ga: showHamdastGa }, isSamanBookingEnabled })
-                .filter(({ isShow }: any) => Boolean(isShow))
-                .map((section: any, index: number) => (
-                  <Section key={index} {...section}>
-                    {section.children(section?.function?.())}
-                  </Section>
-                ))}
+              <ProfileSectionList
+                sections={asideSections}
+                allowFallback={false}
+                states={sectionStates?.slice(1, 1 + asideSections.length)}
+                pendingKey={pendingKey}
+              />
             </div>
 
-            <div className="lg:float-right lg:w-[670px] flex flex-col space-y-3">
-              {sections({ ...profileData, fragmentComponents })
-                .filter(({ isShow, isShowFallback }: any) => Boolean(isShow) || Boolean(isShowFallback))
-                .map((section: any, index: number) => (
-                  <Section key={index} {...section}>
-                    {section[section.isShow ? 'children' : 'fallback']?.(section?.function?.())}
-                  </Section>
-                ))}
+            <div key={`main-${asideDone}`} className="lg:float-right lg:w-[670px] flex flex-col space-y-3">
+              <ProfileSectionList
+                sections={mainSections}
+                allowFallback
+                states={sectionStates?.slice(1 + asideSections.length)}
+                pendingKey={pendingKey}
+              />
             </div>
 
             <div className="clear-both"></div>
           </main>
+          </BookingHintsContext.Provider>
           <Modal {...viewAsModalProps} title={viewAdData?.title ?? ''} fullScreen bodyClassName="p-0">
             <iframe
               title={viewAdData?.title || 'ویرایش پروفایل پزشک'}
@@ -847,15 +931,21 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
       <Seo
         title={isCsrShell ? '' : title}
         description={isCsrShell ? '' : description}
-        jsonlds={isCsrShell ? [] : centers?.length > 0 ? buildDoctorProfileJsonLds({
-          slug,
-          centers,
-          information,
-          expertises,
-          feedbacks,
-          breadcrumbs,
-          doctorProfileImageUrl,
-        }) : []}
+        jsonlds={
+          isCsrShell
+            ? []
+            : centers?.length > 0
+            ? buildDoctorProfileJsonLds({
+                slug,
+                centers,
+                information,
+                expertises,
+                feedbacks,
+                breadcrumbs,
+                doctorProfileImageUrl,
+              })
+            : []
+        }
         openGraph={{
           image: {
             src: doctorProfileImageUrl,
@@ -870,6 +960,8 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
     </LayoutWithHeaderAndFooter>
   );
 };
+
+const isSearchOrBookingUrl = (url: string) => url.startsWith('/s') || url.startsWith('/booking');
 
 export const getServerSideProps = getProfileServerSideProps;
 

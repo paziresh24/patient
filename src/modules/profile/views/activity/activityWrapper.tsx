@@ -3,8 +3,6 @@ import Text from '@/common/components/atom/text';
 import AwardIcon from '@/common/components/icons/award';
 import ChatIcon from '@/common/components/icons/chat';
 import SuccessIcon from '@/common/components/icons/success';
-import { newApiFeatureFlaggingCondition } from '@/common/helper/newApiFeatureFlaggingCondition';
-import { useFeatureValue } from '@growthbook/growthbook-react';
 import moment from 'jalali-moment';
 import { useEffect, useState } from 'react';
 import { appointmentsCount } from '../../apis/appointmentsCount';
@@ -20,9 +18,7 @@ interface ActivityProps {
 }
 
 export const ActivityWrapper = (props: ActivityProps) => {
-  const { className, history, displayName, onlineVisitUserCenterId: visitOnlineUserCenterId, onlineVisitEnabled, slug } = props;
-  const showDeletedBooksRateDoctorList = useFeatureValue('profile:show-deleted-books-rate|doctor-list', { slugs: [''] });
-  const shouldShowDeletedBooksRate = newApiFeatureFlaggingCondition(showDeletedBooksRateDoctorList.slugs, slug);
+  const { className, history, displayName, onlineVisitUserCenterId: visitOnlineUserCenterId, onlineVisitEnabled } = props;
 
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
@@ -61,8 +57,8 @@ export const ActivityWrapper = (props: ActivityProps) => {
   };
 
   useEffect(() => {
-    if (shouldShowDeletedBooksRate && onlineVisitEnabled) deletedBooksRateHandler();
-  }, [shouldShowDeletedBooksRate, onlineVisitEnabled]);
+    if (onlineVisitEnabled) deletedBooksRateHandler();
+  }, [onlineVisitEnabled]);
 
   const items = [
     history?.count_of_consult_books && {
@@ -70,8 +66,7 @@ export const ActivityWrapper = (props: ActivityProps) => {
       text: `<b>${history?.count_of_consult_books}</b> مشاوره فعال`,
     },
     !isError &&
-      onlineVisitEnabled &&
-      shouldShowDeletedBooksRate && {
+      onlineVisitEnabled && {
         icon: <SuccessIcon className="min-w-fit w-6 h-6" />,
         text: (
           <Text fontSize="sm" className="align-middle flex items-center">

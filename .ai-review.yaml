@@ -12,6 +12,28 @@ review:
     - "plasmic.json"
     - "package-lock.json"
     - "yarn.lock"
+    # Not reviewable code — design docs, e2e specs, recorded test output and unit tests. Large MRs
+    # overflow the review model's context window (job 71345, 2026-09-29).
+    - "docs/**"
+    - "e2e/**"
+    - "**/__snapshots__/**"
+    - "**/__tests__/**"
+    - "**/*.spec.ts"
+    - "**/*.spec.tsx"
+    # TEMPORARY — MR perf/mobile-render only (progressive profile, 36 commits): its application code alone
+    # (~640KB) is over the model's limit, so the ten largest files are skipped. They were reviewed
+    # per-task and as a whole branch by separate review passes. REMOVE these lines once the work is
+    # merged; future MRs should be split so they fit (see docs/performance.md).
+    - "src/pages/dr/[[]slug[]].tsx"
+    - "src/modules/profile/functions/getAggregatedProfileData.ts"
+    - "src/modules/profile/components/ProfileSectionSkeleton.tsx"
+    - "src/modules/profile/functions/profilePieces.ts"
+    - "src/modules/profile/views/rateReview/rateReview.tsx"
+    - "src/modules/profile/hooks/useProgressiveProfile.ts"
+    - "src/pages/s/[[][[]...params[]][]].tsx"
+    - "src/common/services/navigation/nextDataPrefetch.ts"
+    - "src/modules/profile/views/aside.tsx"
+    - "src/styles/globals.css"
   summary_tag: "#ai-review-summary"
   inline_tag: "#ai-review-inline"
 

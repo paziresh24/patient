@@ -26,7 +26,7 @@ export const Skeleton: React.FC<SkeletonProps> = props => {
   return (
     <div
       style={{ width: w, height: h }}
-      className={classNames('animate-pulse duration-75 bg-slate-200', skeletonStyles.rounded[rounded], className)}
+      className={classNames('skeleton-shimmer bg-slate-200', skeletonStyles.rounded[rounded], className)}
     >
       {children}
     </div>

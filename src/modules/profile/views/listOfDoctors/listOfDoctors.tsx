@@ -7,7 +7,7 @@ import ErrorBoundary from '@/common/components/layouts/errorBoundary';
 import { splunkInstance } from '@/common/services/splunk';
 import SearchCard from '@/modules/search/components/card/card';
 import { flattenCenterSearchDoctors } from '@/modules/profile/utils/sanitizeCenterSearchDoctors';
-import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import { useRouter } from 'next/router';
 import { useEffect, useRef } from 'react';
@@ -18,6 +18,12 @@ import { PlasmicSearchResults } from '.plasmic/plasmic/paziresh_24_search/Plasmi
 import { Fragment2 } from '@/common/fragment/fragment2';
 
 const { publicRuntimeConfig } = config();
+
+// Former GrowthBook `them-config` (never defined there, so every user got this default).
+const CUSTOM_THEME = {
+  'search_result:show_first_free_time': true,
+  'search_result:show_available_time': true,
+} as const;
 
 type ExpertiseType = {
   lable: string;
@@ -67,10 +73,6 @@ export const ListOfDoctors = (props: ListOfDoctorsProps) => {
     page.current = 1;
   }, [paginationResetKey]);
 
-  const customTheme = useFeatureValue('them-config', {
-    'search_result:show_first_free_time': true,
-    'search_result:show_available_time': true,
-  });
   const usePlasmicSearchResult = useFeatureIsOn('center-profile::use-plasmic-search-result');
 
   const handleClickEelmentEvent = (item: any, elementName: string, elementContent?: string) => {
@@ -157,14 +159,14 @@ export const ListOfDoctors = (props: ListOfDoctorsProps) => {
                   }}
                   details={{
                     badges: (doctor.badges ?? []).filter((item: any) =>
-                      !customTheme['search_result:show_first_free_time'] ? !(item?.title as string)?.includes('فعال شدن نوبت‌دهی') : true,
+                      !CUSTOM_THEME['search_result:show_first_free_time'] ? !(item?.title as string)?.includes('فعال شدن نوبت‌دهی') : true,
                     ),
                   }}
                   actions={(doctor.actions ?? [])
                     .filter((action: any) => action?.title && action?.title !== 'ویزیت آنلاین' && action?.url)
                     .map((action: any) => ({
                       text: action.title,
-                      description: customTheme['search_result:show_available_time'] ? action.top_title : '',
+                      description: CUSTOM_THEME['search_result:show_available_time'] ? action.top_title : '',
                       outline: action.outline,
                       action: () => {
                         router.push(action.url);

@@ -6,7 +6,6 @@ import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Services from './services';
 import pick from 'lodash/pick';
 import BookingGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_booking/PlasmicGlobalContextsProvider';
-import { SamanBooking } from '@/modules/samanBooking';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import RismanAsideSection from './rismanAside';
@@ -16,6 +15,7 @@ import {
   withoutHamdastCheraghWidgets,
   type CenterFacilitiesMap,
 } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const RecommendWrapper = dynamic(() => import('./recommend'));
 const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
@@ -45,6 +45,30 @@ const OfficeFacilitiesWidget = dynamic(
   },
 );
 
+/**
+ * Progressive profile: load the aside's lazy chunks before its sections are revealed. A `dynamic()`
+ * component renders nothing (or its loading box) on first mount and grows when the chunk lands —
+ * after the section is already on screen, shifting everything below it (CLS). Once these chunks
+ * are loaded, the component mounts at its real size before the frame is painted.
+ */
+let asideChunksLoaded = false;
+/** True once the chunks were loaded in this page session (a revisit must not flash skeletons). */
+export const areAsideChunksLoaded = () => asideChunksLoaded;
+
+export const preloadAsideChunks = () =>
+  // next/dynamic's `preload` is not reachable on the forwardRef it returns, and the dynamic() calls
+  // must keep their inline `import()` (Next's loadable transform registers them for SSR hydration),
+  // so the same modules are imported here; the dynamic components then resolve from webpack's cache.
+  Promise.all([
+    import('./recommend'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'),
+    import('./rateReview/fragmentRateReview'),
+    import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget'),
+  ]).then(() => {
+    asideChunksLoaded = true;
+  });
+
 export const Aside = (data: any) => {
   const {
     information,
@@ -68,13 +92,8 @@ export const Aside = (data: any) => {
     hamdastWidgets,
     user_id,
     centerFacilities,
-    // Passed from the page so Aside stays a plain function (no hooks after early returns).
-    isSamanBookingEnabled = false,
-    // Set only for allowlist slugs (GrowthBook profile.api-source-by-slug).
-    profile_backend,
   } = data;
 
-  const isMicroserviceProfile = profile_backend === 'microservice';
   const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
   const facilitiesByCenter: CenterFacilitiesMap =
     centerFacilities && typeof centerFacilities === 'object' ? centerFacilities : {};
@@ -95,25 +114,9 @@ export const Aside = (data: any) => {
 
   return [
     {
-      id: 'saman-booking',
-      // On MS (allowlist) profiles, widget is only for unavailable/inactive messaging.
-      isShow: isSamanBookingEnabled,
-      function: () => {
-        return {
-          expertises,
-          doctorCity: information.city_en_slug,
-          deferBookableToServices: isMicroserviceProfile,
-        };
-      },
-      children: (props: any) => (
-        <SamanBooking {...props} slug={seo.slug} displayName={information.display_name} centers={centers} />
-      ),
-    },
-    {
+      sectionId: 'booking' as SectionId,
       id: 'book-me',
-      // Legacy: hide when saman-booking owns the slot. MS allowlist: keep Services as CTA
-      // (SamanBooking returns null when bookable via deferBookableToServices).
-      isShow: centers?.length > 0 && (isMicroserviceProfile || !isSamanBookingEnabled),
+      isShow: centers?.length > 0,
       function: () => {
         return {
           id: information.id,
@@ -137,6 +140,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'risman' as SectionId,
       id: 'risman',
       isShow: !customize.partnerKey && !!fragmentComponents?.risman,
       children: () => (
@@ -149,11 +153,12 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () => {
         // When book-me/Services is shown, services-placement widgets render there (after online visit).
-        const servicesOwnsWidgets = centers?.length > 0 && (isMicroserviceProfile || !isSamanBookingEnabled);
+        const servicesOwnsWidgets = centers?.length > 0;
         if (servicesOwnsWidgets) return null;
 
         return profileHamdastWidgets
@@ -175,7 +180,8 @@ export const Aside = (data: any) => {
     },
     // Recommend
     {
-      isShow: information?.should_recommend_other_doctors && centers[0] && expertises?.expertises?.[0],
+      sectionId: 'recommend' as SectionId,
+      isShow: information?.should_recommend_other_doctors && centers?.[0] && expertises?.expertises?.[0],
       function: () => {
         return {
           doctorId: information.id,
@@ -210,8 +216,11 @@ export const Aside = (data: any) => {
     },
     // Reviews
     {
+      sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews && fragmentComponents?.raviComponentTopOrderProfile,
+      // Mobile-only copy; off unless the top-order flag is on — no skeleton for it while pending.
+      pendingSkeleton: !!fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div className="md:hidden flex flex-col gap-y-3">
           <FragmentRateReview profileData={profileData} />
@@ -220,6 +229,7 @@ export const Aside = (data: any) => {
     },
     // Centers Info
     {
+      sectionId: 'centers' as SectionId,
       id: 'phone-and-address',
       isShow: centers?.some?.((center: any) => center.id !== CENTERS.CONSULT),
       function: () => {
@@ -371,6 +381,7 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
