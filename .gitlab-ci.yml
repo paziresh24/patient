@@ -51,6 +51,7 @@ ai-review:
     VCS__PIPELINE__MERGE_REQUEST_ID: "$CI_MERGE_REQUEST_IID"
     VCS__HTTP_CLIENT__API_URL: "$CI_SERVER_URL"
     VCS__HTTP_CLIENT__API_TOKEN: "$GITLAB_API_TOKEN"
+    REVIEW__IGNORE_CHANGES: '[".plasmic/plasmic/**", "package-lock.json", "yarn.lock"]'
     PROMPT__SUMMARY_PROMPT_FILES: '["./prompts/ai-review/summary.md"]'
   script:
     - |
@@ -74,17 +75,7 @@ ai-review:
       # (seen on MR !257, 2026-08-31). Fill it from the branch name rather than
       # letting a missing field block a merge.
       python3 scripts/ci-ensure-mr-description.py || true
-      # Fit the MR into the model's context window: trim tests/docs/snapshots to a byte budget; if the
-      # application code alone is too big, fail with an actionable message (exit 3) instead of the
-      # tool's cryptic context_window_exceeded. Budget: CI variable AI_REVIEW_BUDGET_BYTES (default 300000).
-      budget="${AI_REVIEW_BUDGET_BYTES:-300000}"
-      REVIEW__IGNORE_CHANGES="$(python3 scripts/ci-ai-review-budget.py --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$(git merge-base HEAD "origin/${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-main}")}" --budget "$budget")"
-      export REVIEW__IGNORE_CHANGES
       ai-review run-summary 2>&1 | tee /tmp/ai-review.log
-      if grep -q "context_window_exceeded" /tmp/ai-review.log; then
-        echo "ERROR: still over the model's context window at budget ${budget}B — lower AI_REVIEW_BUDGET_BYTES or split the MR."
-        exit 1
-      fi
       # Tool often exits 0 even after LLM/VCS failures — treat log errors as job failure.
       if grep -E -q "ERROR \\||Illegal header value|LLM request failed|Failed to fetch|HTTPStatusError|LocalProtocolError" /tmp/ai-review.log; then
         echo "ERROR: ai-review reported failures (see log above)."
