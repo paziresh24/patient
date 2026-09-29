@@ -7,7 +7,17 @@ import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
  * "2K" — the profile shows "2.7K", and Intl formatting a string gave "NaN") and its rate (the profile
  * may hide rates the card shows); both get a placeholder until their piece arrives.
  */
-export type ProfileSeed = { display_name: string; image?: string; expertiseText?: string };
+export type ProfileSeed = {
+  display_name: string;
+  image?: string;
+  expertiseText?: string;
+  /** keyword tags shown as extra chips (same list the profile fetches from search) */
+  keywordTags?: string[];
+  /** card's compact view count, e.g. "15K" */
+  view?: string;
+  rate?: number;
+  ratesCount?: number;
+};
 
 const decode = (s: string) => {
   try {
@@ -29,6 +39,10 @@ export const getProfileSeedFromSearch = (queryClient: QueryClient, slug: string)
         display_name: hit.display_name,
         image: typeof hit.image === 'string' && hit.image ? hit.image : undefined,
         expertiseText: hit.display_expertise,
+        keywordTags: Array.isArray(hit.keyword_tags_user_priority_1) ? hit.keyword_tags_user_priority_1.filter(Boolean) : undefined,
+        view: typeof hit.view === 'string' && hit.view ? hit.view : undefined,
+        rate: typeof hit.rate_info?.rate === 'number' ? hit.rate_info.rate : undefined,
+        ratesCount: typeof hit.rate_info?.rates_count === 'number' ? hit.rate_info.rates_count : undefined,
       };
     }
   }

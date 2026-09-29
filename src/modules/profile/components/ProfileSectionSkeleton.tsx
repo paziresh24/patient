@@ -64,7 +64,33 @@ export const RatePillSkeleton = ({ className }: { className?: string }) => (
   </div>
 );
 
-export type HeadSeed = { display_name: string; image?: string; expertiseText?: string };
+export type HeadSeed = {
+  display_name: string;
+  image?: string;
+  expertiseText?: string;
+  keywordTags?: string[];
+  view?: string;
+  rate?: number;
+  ratesCount?: number;
+};
+
+const fa = (v: string | number) => String(v).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+const Icon = ({ d }: { d: string }) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <path d={d} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const EYE = 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z';
+const BOOKMARK = 'M6 3h12v18l-6-4-6 4V3Z';
+const SHARE = 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 7a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4';
+
+/** Same rate line as the real header, from the search result (rates shown only from 5 reviews). */
+const SeedRate = ({ rate, count }: { rate: number; count: number }) => (
+  <div className="flex items-center gap-1 h-[29px] self-center text-sm" aria-hidden="true">
+    <span className="h-[29px] px-3 rounded-full bg-green-600 text-white font-bold flex items-center">{fa(rate.toFixed(1))} از ۵</span>
+    <span className="text-slate-700">رضایت ({fa(count)} نظر)</span>
+  </div>
+);
 
 /**
  * Profile head card (223px) + tab bar (1px gap, 53px), measured on the real ProfileHead at 412px.
@@ -75,17 +101,28 @@ export const ProfileHeadSkeleton = ({ seed }: { seed?: HeadSeed | null }) => {
   const chips = String(seed?.expertiseText ?? '')
     .split('|')
     .map(x => x.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    .concat(seed?.keywordTags ?? []);
   return (
     <div className="flex flex-col gap-px">
       <div className="bg-white rounded-lg p-4 flex flex-col gap-3 h-[223px]">
-        <div className="flex justify-between items-center h-[21px]">
-          <B w="51px" h={21} />
-          <div className="flex gap-3">
-            <B w="57px" h={21} />
-            <B w="100px" h={21} />
+        {seed ? (
+          <div className="flex justify-between items-center h-[21px] text-sm text-slate-700">
+            <span className="flex items-center gap-1">{seed.view ? <><Icon d={EYE} />{fa(seed.view)}</> : null}</span>
+            <div className="flex gap-3">
+              <span className="flex items-center gap-1"><Icon d={BOOKMARK} />ذخیره</span>
+              <span className="flex items-center gap-1"><Icon d={SHARE} />اشتراک گذاری</span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="flex justify-between items-center h-[21px]">
+            <B w="51px" h={21} />
+            <div className="flex gap-3">
+              <B w="57px" h={21} />
+              <B w="100px" h={21} />
+            </div>
+          </div>
+        )}
         <div className="bg-slate-50 rounded-lg p-4 flex items-center gap-3 h-[117px]">
           {seed?.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- the card's already-cached URL, as is
@@ -124,7 +161,11 @@ export const ProfileHeadSkeleton = ({ seed }: { seed?: HeadSeed | null }) => {
             )}
           </div>
         </div>
-        <RatePillSkeleton className="self-center" />
+        {seed?.rate != null && (seed.ratesCount ?? 0) >= 5 ? (
+          <SeedRate rate={seed.rate} count={seed.ratesCount ?? 0} />
+        ) : (
+          <RatePillSkeleton className="self-center" />
+        )}
       </div>
       <div className="bg-white p-4 h-[53px] grid grid-cols-2 text-sm leading-[21px] text-center">
         <span>نظرات</span>
