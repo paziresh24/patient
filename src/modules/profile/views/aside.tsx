@@ -6,7 +6,6 @@ import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Services from './services';
 import pick from 'lodash/pick';
 import BookingGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_booking/PlasmicGlobalContextsProvider';
-import { SamanBooking } from '@/modules/samanBooking';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import RismanAsideSection from './rismanAside';
@@ -93,13 +92,8 @@ export const Aside = (data: any) => {
     hamdastWidgets,
     user_id,
     centerFacilities,
-    // Passed from the page so Aside stays a plain function (no hooks after early returns).
-    isSamanBookingEnabled = false,
-    // Set only for allowlist slugs (GrowthBook profile.api-source-by-slug).
-    profile_backend,
   } = data;
 
-  const isMicroserviceProfile = profile_backend === 'microservice';
   const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
   const facilitiesByCenter: CenterFacilitiesMap =
     centerFacilities && typeof centerFacilities === 'object' ? centerFacilities : {};
@@ -121,26 +115,8 @@ export const Aside = (data: any) => {
   return [
     {
       sectionId: 'booking' as SectionId,
-      id: 'saman-booking',
-      // On MS (allowlist) profiles, widget is only for unavailable/inactive messaging.
-      isShow: isSamanBookingEnabled,
-      function: () => {
-        return {
-          expertises,
-          doctorCity: information.city_en_slug,
-          deferBookableToServices: isMicroserviceProfile,
-        };
-      },
-      children: (props: any) => (
-        <SamanBooking {...props} slug={seo.slug} displayName={information.display_name} centers={centers} />
-      ),
-    },
-    {
-      sectionId: 'booking' as SectionId,
       id: 'book-me',
-      // Legacy: hide when saman-booking owns the slot. MS allowlist: keep Services as CTA
-      // (SamanBooking returns null when bookable via deferBookableToServices).
-      isShow: centers?.length > 0 && (isMicroserviceProfile || !isSamanBookingEnabled),
+      isShow: centers?.length > 0,
       function: () => {
         return {
           id: information.id,
@@ -182,7 +158,7 @@ export const Aside = (data: any) => {
       noWrapper: true,
       children: () => {
         // When book-me/Services is shown, services-placement widgets render there (after online visit).
-        const servicesOwnsWidgets = centers?.length > 0 && (isMicroserviceProfile || !isSamanBookingEnabled);
+        const servicesOwnsWidgets = centers?.length > 0;
         if (servicesOwnsWidgets) return null;
 
         return profileHamdastWidgets

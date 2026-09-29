@@ -8,7 +8,6 @@ import { Fragment2 } from '@/common/fragment/fragment2';
 import classNames from '@/common/utils/classNames';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import { openGoogleMap } from '@/common/utils/openGoogleMap';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import isEmpty from 'lodash/isEmpty';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -37,7 +36,6 @@ interface CentersInfoProps {
 
 export const CentersInfo = memo((props: CentersInfoProps) => {
   const { centers, className, onEventPhoneNumber, onEventAddress } = props;
-  const showSchedules = useFeatureIsOn('booking:schedules-section');
 
   const DescriptionWrapper = ({ children, length }: { children: ReactNode; length: number }) => {
     if (length >= 140) {
@@ -89,7 +87,7 @@ export const CentersInfo = memo((props: CentersInfoProps) => {
             </DescriptionWrapper>
           )}
           <div className="flex flex-col space-y-2">
-            {showSchedules && center?.userCenterId && (
+            {center?.userCenterId && (
               <Fragment2
                 name="Schedules"
                 Component={PlasmicBookingSchedules}

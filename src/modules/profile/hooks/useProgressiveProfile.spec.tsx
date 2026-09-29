@@ -99,6 +99,19 @@ it('each piece shows up as soon as it resolves (header before centers)', async (
   await waitFor(() => expect(result.current.props.centers).toHaveLength(2));
 });
 
+// Expertise chips "like search" are on for every doctor (GrowthBook flag removed), so keyword
+// tags are always requested once name + centers are known.
+it('keyword tags are always fetched after name and centers', async () => {
+  const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
+  await waitFor(() => expect(d.name).toBeDefined());
+  expect(d.tags).toBeUndefined();
+  d.name.resolve(R.fullName);
+  d.centers.resolve(R.centers);
+  await waitFor(() => expect(d.tags).toBeDefined());
+  d.tags.resolve([{ name: 'x' }]);
+  await waitFor(() => expect(result.current.props.keywordTags).toEqual([{ name: 'x' }]));
+});
+
 it('tier B waits for its dependency', async () => {
   renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap() });
   await waitFor(() => expect(d.slug).toBeDefined());

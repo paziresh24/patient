@@ -32,8 +32,7 @@ import { Fragment2 } from '@/common/fragment/fragment2';
 import { useSearchStore } from '@/modules/search/store/search';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
-import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
-import { newApiFeatureFlaggingCondition } from '@/common/helper/newApiFeatureFlaggingCondition';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import ErrorPage from '@/modules/profile/components/errorPage';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import dynamic from 'next/dynamic';
@@ -189,11 +188,6 @@ const DoctorProfile = (props: any) => {
   const { openScroll, lockScroll } = useLockScroll();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
-  // Must stay above early returns — Aside is a plain function and receives this flag.
-  const isSamanBookingEnabled = useFeatureIsOn('saman-booking');
-  const expertiseChipsConfig = useFeatureValue<{ slugs?: string[] }>('profile.expertise-chips-like-search', {
-    slugs: [],
-  });
 
   // Initial page props only (stable for this mount) — layout SEO may be a CSR shell.
   const layoutWasCsrFallback = !!props?.shouldFetchOnClient;
@@ -224,7 +218,6 @@ const DoctorProfile = (props: any) => {
     bikoInsurance: bikoInsuranceFromProps,
     centerFacilities: centerFacilitiesFromProps,
     keywordTags,
-    expertiseChipsLikeSearchEnabled: ssrExpertiseChipsLikeSearchEnabled,
     user_id,
     dontShowRateAndReviewMessage,
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
@@ -242,12 +235,6 @@ const DoctorProfile = (props: any) => {
 
   const showProfileBackendDebug = query.profileDebug === '1' || query.profile_debug === '1' || query.rateDebug === '1';
 
-  const clientExpertiseChipsLikeSearch = newApiFeatureFlaggingCondition(
-    expertiseChipsConfig?.slugs ?? [],
-    String(slug ?? currentSlug ?? ''),
-  );
-  const useExpertiseChipsLikeSearch = Boolean(ssrExpertiseChipsLikeSearchEnabled) || clientExpertiseChipsLikeSearch;
-
   const doctorSlugForTags = String(slug ?? currentSlug ?? '');
   const { data: clientKeywordTags = [] } = useQuery(
     ['profileExpertiseKeywordTags', doctorSlugForTags],
@@ -258,7 +245,7 @@ const DoctorProfile = (props: any) => {
       }),
     {
       enabled:
-        useExpertiseChipsLikeSearch && !!doctorSlugForTags && !(Array.isArray(keywordTags) && keywordTags.length > 0),
+        !!doctorSlugForTags && !(Array.isArray(keywordTags) && keywordTags.length > 0),
       staleTime: 60_000,
       refetchOnWindowFocus: false,
     },
@@ -665,7 +652,6 @@ const DoctorProfile = (props: any) => {
     ...profileData,
     fragmentComponents,
     hamdast: { ga: showHamdastGa },
-    isSamanBookingEnabled,
   });
   const mainSections = sections({ ...profileData, fragmentComponents });
   // DOM order on mobile: head, aside, main. Only the client shell reveals progressively.
@@ -810,16 +796,9 @@ const DoctorProfile = (props: any) => {
                     args={progressiveHeadArgs(
                       {
                         pageViewCount: profileData.history?.count_of_page_view,
-                        serviceList: useExpertiseChipsLikeSearch
-                          ? buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                              keywordTags: profileData.keywordTags,
-                            })
-                          : profileData.expertises?.expertises?.flatMap(({ alias_title }: any) =>
-                              String(alias_title ?? '')
-                                .split('|')
-                                .map((part: string) => part.trim())
-                                .filter(Boolean),
-                            ) ?? [],
+                        serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                          keywordTags: profileData.keywordTags,
+                        }),
                         displayName: profileData.information.display_name,
                         title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
                         subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,

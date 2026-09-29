@@ -2,16 +2,15 @@
  * The auto-open timer writes the A/B label for the substitute popup test (DR-41). Two failures on
  * 2026-09-20 made the first read unusable, and both are guarded here:
  *   1. the variant was captured in the timer's closure, so a timer armed before GrowthBook resolved
- *      reported `legacy` while the modal rendered the online-first copy;
+ *      reported `legacy` while the modal rendered the online-first copy. The online-first popup is
+ *      now always on (flag removed), and the label must stay the constant 'online-first';
  *   2. the timer was never cleared, so leaving the page still counted a modal view.
  */
 import { act, render } from '@testing-library/react';
 
 const sendEvent = jest.fn();
-let featureOn = false;
 
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
-jest.mock('@growthbook/growthbook-react', () => ({ useFeatureIsOn: () => featureOn }));
 // Three hits on purpose: the component picks one with `random(0, 2)`, so a single-hit fixture
 // would arm the timer only a third of the time.
 jest.mock('@/common/apis/services/search/search', () => ({
@@ -49,15 +48,11 @@ describe('substitute popup auto-open telemetry', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     sendEvent.mockClear();
-    featureOn = false;
   });
   afterEach(() => jest.useRealTimers());
 
-  it('reports the variant the visitor actually saw, not the one at arm time', () => {
-    const view = render(<SubstituteDoctorButton displayName="د" expertises={expertisesProp} autoOpenDelay={6000} />);
-    // GrowthBook resolves after the timer was armed — exactly the race that mislabelled the arms.
-    featureOn = true;
-    view.rerender(<SubstituteDoctorButton displayName="د" expertises={expertisesProp} autoOpenDelay={6000} />);
+  it('labels every open with the online-first variant (payload unchanged after the flag removal)', () => {
+    render(<SubstituteDoctorButton displayName="د" expertises={expertisesProp} autoOpenDelay={6000} />);
     act(() => {
       jest.advanceTimersByTime(6000);
     });

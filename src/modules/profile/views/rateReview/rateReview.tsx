@@ -40,12 +40,10 @@ import { useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import compact from 'lodash/compact';
 import config from 'next/config';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useInView } from 'react-intersection-observer';
-const DoctorTags = dynamic(() => import('./doctorTags'));
 const { publicRuntimeConfig } = config();
 
 interface RateReviewProps {
@@ -80,7 +78,7 @@ interface RateReviewProps {
 }
 
 export const RateReview = (props: RateReviewProps) => {
-  const { doctor, serverId, rateDetails, className, symptomes = [] } = props;
+  const { doctor, serverId, rateDetails, className } = props;
   const { isLoading, rateSearch, rateSortFilter, rateFilterType, showMore, showMoreButtonLoading, message } = useGetFeedbackData({
     doctor_id: doctor.id,
     server_id: serverId,
@@ -139,11 +137,7 @@ export const RateReview = (props: RateReviewProps) => {
   const options = useFeatureValue('rate-review.options', { card: ['REACTION', 'REPORT'], dropdown: ['SHARE'] });
   const specialDoctor = useFeatureValue<any>('profile:feedback_api', { slug: [] });
   const listOfDoctorForLoginInDiscourse = useFeatureValue<any>('profile:discourse-sso-login', { slugs: [] });
-  const listOfDoctorForRaviProfile = useFeatureValue('ravi:profile|enabled', { slugs: [] });
-  const listOfShowDoctorTags = useFeatureValue('profile:doctor-tags|enabled', { slugs: [] });
-  const shouldLinkToRaviProfile = newApiFeatureFlaggingCondition(listOfDoctorForRaviProfile?.slugs, doctor.slug);
   const shouldLoginWithDiscourse = newApiFeatureFlaggingCondition(listOfDoctorForLoginInDiscourse?.slugs, doctor.slug);
-  const shouldShowDoctorTags = newApiFeatureFlaggingCondition(listOfShowDoctorTags?.slugs, doctor.slug);
 
   const isShowOption = (key: string) => {
     return (options?.card as string[])?.includes?.(key) || (options?.dropdown as string[])?.includes?.(key);
@@ -197,7 +191,7 @@ export const RateReview = (props: RateReviewProps) => {
           type: 'parent',
           name: feedback.user_name ?? feedback.name,
           id: feedback.id,
-          ...(shouldLinkToRaviProfile && { userId: feedback.user_id }),
+          userId: feedback.user_id,
           description: feedback.description,
           avatar: feedback.user_image,
           external: feedback?.external_score,
@@ -286,7 +280,7 @@ export const RateReview = (props: RateReviewProps) => {
             return {
               type: 'reply',
               id: feedback.id,
-              ...(shouldLinkToRaviProfile && { userId: feedback.user_id }),
+              userId: feedback.user_id,
               name: feedback.user_name,
               description: feedback.description,
               avatar: feedback.user_image,
@@ -600,7 +594,6 @@ export const RateReview = (props: RateReviewProps) => {
           </div>
         </div>
       )}
-      {shouldShowDoctorTags && !message && <DoctorTags symptomes={symptomes} doctorId={doctor.id} serverId={doctor.server_id} />}
       <div
         className={classNames(
           'w-full bg-white md:rounded-b-lg',

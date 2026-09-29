@@ -7,7 +7,6 @@ import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import buildSubstituteDoctorSearch, { SUBSTITUTE_DOCTOR_SEARCH_REF, buildSubstituteDoctorSearchText } from '@/common/utils/buildSubstituteDoctorSearch';
 import { buildInPersonLine, resolveInPersonCity } from '@/common/utils/substituteInPersonLine';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import SearchCard from '@/modules/search/components/card/card';
@@ -43,8 +42,8 @@ const SubstituteDoctorButton = ({
     enabled: !customize.partnerKey,
   });
   // Online visit stays the main action; in-person is offered as one quieter line (owner 2026-09-18,
-  // ghane WA §16.9.1). Off by default: GrowthBook `profile:substitute-online-first`.
-  const onlineFirst = useFeatureIsOn('profile:substitute-online-first');
+  // ghane WA §16.9.1). Always on — the former GrowthBook `profile:substitute-online-first` flag was
+  // forced true for everyone and has been removed; the Splunk `variant` stays 'online-first'.
   const inPersonText = buildSubstituteDoctorSearchText(expertises?.expertises);
   // The specialty's city page (/s/<city>/<group>/) pins the city in the path. A free-text search on
   // /s/<city>/?text= lets the visitor's saved city override it (seen 2026-09-19: Isfahan link showed
@@ -59,11 +58,11 @@ const SubstituteDoctorButton = ({
       route: inPersonRoute,
       query: groupSlug ? { ref: SUBSTITUTE_DOCTOR_SEARCH_REF } : { ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: inPersonText },
     },
-    { enabled: onlineFirst && !customize.partnerKey && !!inPersonCityResolved && (!!groupSlug || !!inPersonText) },
+    { enabled: !customize.partnerKey && !!inPersonCityResolved && (!!groupSlug || !!inPersonText) },
   );
   const inPersonLine = useMemo(
-    () => (onlineFirst ? buildInPersonLine(inPersonSearch.data?.search?.result, displayName) : null),
-    [onlineFirst, inPersonSearch.data, displayName],
+    () => buildInPersonLine(inPersonSearch.data?.search?.result, displayName),
+    [inPersonSearch.data, displayName],
   );
   const groupName = expertises?.group_expertises?.[0]?.name;
   const { changeRoute } = useSearchRouting();
@@ -78,7 +77,7 @@ const SubstituteDoctorButton = ({
       event: {
         slug: substituteDoctor?.url?.replace('/dr/', ''),
         // Which popup the visitor saw, so the 20% test can be measured per group (DR-41).
-        variant: onlineFirst ? 'online-first' : 'legacy',
+        variant: 'online-first',
         trigger,
       },
     });
@@ -91,7 +90,7 @@ const SubstituteDoctorButton = ({
       type: 'profile_visit_online_doctor_recommendation-click-doctor-card',
       event: {
         slug: url.replace('/dr/', ''),
-        variant: onlineFirst ? 'online-first' : 'legacy',
+        variant: 'online-first',
       },
     });
     if (element == 'button') {
@@ -124,7 +123,7 @@ const SubstituteDoctorButton = ({
       event: {
         slug: substituteDoctor?.url?.replace('/dr/', ''),
         // Which popup the visitor saw, so the 20% test can be measured per group (DR-41).
-        variant: onlineFirst ? 'online-first' : 'legacy',
+        variant: 'online-first',
       },
     });
     changeRoute({
@@ -144,13 +143,12 @@ const SubstituteDoctorButton = ({
 
   // The auto-open fires ~6s after the substitute arrives, and it reports which popup the visitor
   // saw. Two things it must not do (both seen 2026-09-20):
-  //   * capture `onlineFirst` in the closure — GrowthBook resolves asynchronously, so a timer armed
-  //     before the payload lands would report `legacy` while the modal renders the online-first
-  //     copy, and the A/B read is then comparing mislabelled arms;
+  //   * fire with a stale handler (it once captured a GrowthBook value that resolved later, so the
+  //     event and the rendered popup disagreed);
   //   * survive the visitor leaving — an uncleared timer counts a modal view nobody ever saw and
   //     inflates the denominator of whichever arm they were in.
   // A ref keeps the handler current, so the event is written with the variant at FIRE time — the
-  // same value the modal renders with — and the cleanup drops the timer on unmount.
+  // same state the modal renders with — and the cleanup drops the timer on unmount.
   const openModalRef = useRef(handleOpenSubstituteDoctorModal);
   useEffect(() => {
     openModalRef.current = handleOpenSubstituteDoctorModal;
@@ -182,18 +180,12 @@ const SubstituteDoctorButton = ({
         {searchData.isSuccess && substituteDoctor?.url && (
           <div className="flex flex-col mb-2 space-y-2">
             <div className="flex bg-slate-50 border-slate-200 text-slate-900 items-center p-3 space-s-2 rounded-md border">
-              <Text className="text-sm font-medium">{displayName} نوبت {onlineFirst ? 'اینترنتی ' : ''}ندارد.</Text>
+              <Text className="text-sm font-medium">{displayName} نوبت اینترنتی ندارد.</Text>
             </div>
-            {onlineFirst ? (
-              <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
-                <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
-                <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
-              </div>
-            ) : (
-              <div className="p-3 bg-green-600 border-green-700 text-sm font-medium text-white rounded-md border">
-                طبق نظر بیماران، مشابه ترین پزشک آنلاین به {displayName}:
-              </div>
-            )}
+            <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
+              <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
+              <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
+            </div>
             <div onClick={() => handleClickDoctorCard({ url: substituteDoctor.url, element: 'card' })}>
               <SearchCard
                 avatarSize="lg"
@@ -221,7 +213,7 @@ const SubstituteDoctorButton = ({
             </div>
           </div>
         )}
-        {onlineFirst && inPersonLine && (
+        {inPersonLine && (
           <Button block size="sm" className="text-xs" variant="text" onClick={handleClickInPersonLine}>
             ترجیح می‌دهید حضوری بروید؟ {inPersonLine.count} پزشک {groupName ?? ''}
             {inPersonLine.cityName ? ` در ${inPersonLine.cityName}` : ''}، اولین نوبت {inPersonLine.earliest}

@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useFeatureValue } from '@growthbook/growthbook-react';
 import useCustomize from '@/common/hooks/useCustomize';
-import { newApiFeatureFlaggingCondition } from '@/common/helper/newApiFeatureFlaggingCondition';
 import { validateDoctorSlug, type DoctorSlugResponse } from '@/common/apis/services/doctor/validateDoctorSlug';
 import { getProfile } from '@/modules/profile/functions/getProfileData';
 import {
@@ -88,14 +86,12 @@ async function resolveSlug(slug: string, university: string | undefined): Promis
 export function useProgressiveProfile(slug: string, enabled: boolean): ProgressiveProfile {
   const qc = useQueryClient();
   const university = useCustomize(s => s.customize?.partnerKey) || undefined;
-  const chips = useFeatureValue<{ slugs?: string[] }>('profile.expertise-chips-like-search', { slugs: [] });
-  const fetchTags = newApiFeatureFlaggingCondition(chips?.slugs ?? [], slug);
   // Read once per URL slug (not per mount): a client navigation /dr/A → /dr/B keeps this hook mounted,
   // and B must show its own search seed, never A's (A's seed would also mask B's fatal).
   const seedRef = useRef<{ slug: string; seed: ProfileSeed | null } | null>(null);
   if (seedRef.current?.slug !== slug) seedRef.current = { slug, seed: enabled ? getProfileSeedFromSearch(qc, slug) : null };
   const seed = seedRef.current.seed;
-  const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: fetchTags };
+  const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true };
   const key = (piece: string, ...deps: unknown[]) => ['profilePiece', piece, slug, university ?? null, ...deps];
   const opts = (on: boolean) => ({ ...Q, enabled: enabled && on });
   // Slug-keyed pieces show the optimistic URL-slug data (same URL slug only) while re-fetching under
@@ -168,7 +164,7 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
       }),
     opts(!!consult),
   );
-  const tagsReady = fetchTags && partial.fullName !== undefined && partial.centers !== undefined;
+  const tagsReady = partial.fullName !== undefined && partial.centers !== undefined;
   const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), opts(tagsReady));
   const linksReady = partial.centers !== undefined && partial.expertise !== undefined && partial.fullProfile !== undefined;
   const relatedLinks = useMemo(
@@ -188,13 +184,13 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
     onlineServices:
       partial.centers === undefined ? undefined : !consult ? null : online.isSuccess ? online.data.services : online.isError ? null : undefined,
     onlineChannels: partial.centers === undefined ? undefined : !consult ? [] : online.isSuccess ? online.data.channels : online.isError ? [] : undefined,
-    keywordTags: !fetchTags ? [] : isSettled(tags) ? tags.data ?? [] : undefined,
+    keywordTags: isSettled(tags) ? tags.data ?? [] : undefined,
     internalLinks: settledValue(links),
     userData,
   };
 
   const queries = [nav, name, expertise, image, bio, centers, gallery, rate, waiting, pageView, reviews, code, risman, online, tags, links, user];
-  const baseDeps = [university, fetchTags, slug, ...queries.flatMap(r => [r.data, r.status, r.fetchStatus])];
+  const baseDeps = [university, slug, ...queries.flatMap(r => [r.data, r.status, r.fetchStatus])];
 
   // Pre-assembly: information/centers as the aggregator had them before below-the-fold fetches.
   const pre = useMemo(
