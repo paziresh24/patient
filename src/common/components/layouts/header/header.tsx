@@ -30,6 +30,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useRouter } from 'next/router';
 import HamiBanner from './hamiBanner';
+import DoctorChatsHeaderLink from './components/doctorChatsHeaderLink';
 
 enum MegaMenuItem {
   CONSULT = 'consult',
@@ -177,6 +178,7 @@ const Header = (props: HeaderProps) => {
                 <LauncherDesktopApps />
               </GlobalContextsProvider>
             )}
+            {isLogin && isDoctor ? <DoctorChatsHeaderLink /> : null}
             {isLogin && (
               <div>
                 <LauncherBlockNotifications />
