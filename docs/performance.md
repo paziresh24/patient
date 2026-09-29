@@ -28,7 +28,7 @@
 - بیشتر این `getServerSideProps`ها با `withCSR` (`src/common/hoc/withCsr.ts`) پیچیده شدن. این HOC توی ناوبری کلاینت **props خالی** برمی‌گردونه. یعنی رفت‌وبرگشت به سرور عملاً فایده‌ای نداره.
 - **چرا اصلاً `getServerSideProps` خالی دارن؟** چون Next برای صفحه‌های static (automatic static optimization) مقدار `publicRuntimeConfig` رو پر نمی‌کنه، و ۶۸ فایل به اون وابسته‌ن. این باگ یه بار روی پروداکشن خورده؛ کامنت بالای `src/pages/yara/index.tsx` رو ببین. پس GSSP خالی فقط برای اینه که صفحه dynamic بمونه.
 - قبل از این کار، جواب این درخواست `Cache-Control: private, no-cache, no-store` داشت. یعنی مرورگر هیچ‌وقت کشش نمی‌کرد، حتی برای برگشتن به صفحه‌ی قبلی (Back).
-- `next/link` روی hover یا touch، `router.prefetch` صدا می‌زنه. ولی برای صفحه‌های SSP **فقط JS** رو prefetch می‌کنه. به‌خاطر وجود `middleware.ts` هم یه درخواست data با `x-middleware-prefetch: 1` می‌فرسته که سرور عمداً با `{}` و `x-middleware-skip` جواب می‌ده، که عملاً درخواست هدررفته‌ست.
+- `next/link` روی hover یا touch، `router.prefetch` صدا می‌زنه. ولی برای صفحه‌های SSP **فقط JS** رو prefetch می‌کنه. (قبلاً اینجا نوشته بودیم `middleware.ts` یه درخواست data بیهوده با `x-middleware-prefetch` می‌فرسته. **غلط بود:** اون فایل ریشه‌ی پروژه بود، ولی چون صفحه‌ها در `src/pages`ن Next فقط `src/middleware.ts` رو می‌شناسه. پس هیچ‌وقت کامپایل نشد: `middleware-manifest.json` خالیه و روی پروداکشن `self.__MIDDLEWARE_MATCHERS` برابر `[]`ه. 2026-09-28 حذف شد.)
 
 ### اندازه‌گیری روی پروداکشن (دسکتاپ و اینترنت خوب، ناوبری کلاینت)
 
@@ -376,6 +376,42 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 
 ---
 
+## ۳.۱۱ CSS مشترک همه‌ی صفحه‌ها (`_app`): ۳۷۸ ← ۱۷۲KB (2026-09-28)
+
+CSS `_app` روی **همه‌ی** صفحه‌ها render-blocking ه. دو مقصر داشت:
+
+**۱. فایل‌های سراسری `plasmic.css` هر پروژه (حدود ۱۶۰KB).** محتوای `plasmic.css` هر پروژه **دقیقاً همون** `plasmic.module.css`ه، و کامپوننت‌های generate‌شده فقط از نسخه‌ی module استفاده می‌کنن. تنها کلاس‌های بدون hash که به‌صورت رشته استفاده می‌شن `plasmic_default__inline` و `plasmic_default__component_wrapper`ن. استثنا `hamdast_khedmat`ه (codegen قدیمی‌تر: `root_reset_<id>` و `plasmic_tokens_<id>` سراسری، و tokenهای design system رو از طریق `@import`های خودش می‌گیره).
+- **اصلاح:** importهای ۱۶ پروژه از `_app` پاک شدن و ۲۲ فایل `plasmic.css` که دیگه کسی import نمی‌کرد حذف شدن. `_app` به‌جاشون `src/styles/plasmic-project-globals.css` (همون دو کلاس) رو import می‌کنه. خدمت و `@import`های زنجیره‌ش دست‌نخورده موندن.
+- اول با `NormalModuleReplacementPlugin` در webpack حلش کرده بودیم، چون CLI پلاسمیک موقع sync importها رو برمی‌گردوند. ولی **Plasmic دیگه استفاده نمی‌شه** (آخرین sync: 2026-06-17؛ workflow و `plasmic-sync` و `plasmic.json` هم حذف شدن)، پس اصلاح مستقیم جایگزینش شد. ⚠️ **کار دور زدن sync نکن؛ خروجی Plasmic کد خودمونه.**
+
+**۲. زنجیره‌ی لانچر هم‌دست (حدود ۵۰KB CSS، به‌علاوه‌ی JS).** سه مسیر استاتیک بود، هر سه برای چیزی که فقط کاربر واردشده یا پزشک می‌بینه:
+- `LauncherBlockNotifications` در `appBar`، `header` و `mobileNavbar`، و `LauncherDesktopApps` (فقط پزشک) در `header` ← `dynamic()` با SSR.
+- `appFrame` دو تابع URL رو از **فایل صفحه‌ی** `src/pages/_/[app_key]/[...params].tsx` import می‌کرد، و اون صفحه `LauncherProfile` رو استاتیک وارد می‌کنه. توابع رفتن به `src/modules/hamdast/utils/appUrl.ts`. ⚠️ **از فایل صفحه import نکن**؛ کل گراف اون صفحه همراهش میاد.
+
+**نتیجه:** `_app` از **۳۷۸KB به ۱۷۲KB** رسید. باقیش حدود ۱۳۳KB `globals.css` (Tailwind) و زنجیره‌ی خدمت (حدود ۳۵KB)ه.
+
+**بررسی:** build سبز. ظاهر خانه، سرچ، و `/_/apps` روی موبایل با پروداکشن یکی بود (تفاوت فقط داده‌ی API که روی localhost به‌خاطر CORS نمیاد). خطای hydration نبود. `real-flows` روی `localhost:3445`: ۶ تست پاس و ۵ تست skip (پروفایل و رزرو به‌خاطر CORS؛ keep-alive هنوز در `main` نیست). **تست نشده:** نوار لانچر پزشک و اعلان‌ها بعد از ورود. قبل از merge با اکانت پزشک چک بشه.
+
+## ۳.۱۲ فایل پایه‌ی تکراری پروژه‌های Plasmic یکی شد (2026-09-28)
+
+**مشکل:** `plasmic.module.css` هر پروژه ۴۸ تا ۷۲ rule reset داره که بین پروژه‌ها **متنش یکیه**، ولی چون CSS module ه هر نسخه hash خودش رو می‌گیره. صفحه‌ای که ۸ پروژه استفاده می‌کنه (سرچ) همون resetها رو ۸ بار parse می‌کنه. فقط سه rule فرق دارن: `.plasmic_tokens`، `.plasmic_default_styles` و `.plasmic_mixins`، که فقط custom property دارن.
+
+**اصلاح (مستقیم در کد):** پروژه‌هایی که resetشون **دقیقاً** یکیه یه فایل مشترک گرفتن، مثلاً `fragment_design_system` برای fragment/booking/search/ravi_r_r، و `launcher` برای launcher/paziresh_24_design_system. هدر هر فایل اعضاش رو نوشته. token و mixinهاشون کنار هم ادغام شدن، چون شناسه‌ها یکتان و برخورد مقدار چک شد. متغیرهای alias `--plasmic-token-*`/`--plasmic-mixin-*` که هیچ‌جا استفاده نمی‌شدن حذف شدن. ۱۲ فایل حذف شد و importها به فایل مشترک اشاره می‌کنن. `hamdast_khedmat` (با `@import`) دست نخورده.
+
+| صفحه | CSS قبل | بعد | ruleها |
+|---|---|---|---|
+| `/s/…` | ۵۳۰KB | ۴۵۴KB | ۴۰۹۱ ← ۳۸۸۴ |
+| `/dr/…` | ۵۷۸KB | ۴۹۰KB | ۳۹۶۷ ← ۳۶۹۸ |
+| `/` | ۴۴۸KB | ۳۹۷KB | ۳۶۷۷ ← ۳۵۳۸ |
+
+**بررسی:** `scripts/perf/style-snapshot.mjs` و `style-diff.mjs`. این دو اسکریپت `getComputedStyle` همه‌ی عناصر ۶ صفحه رو روی موبایل می‌گیرن و دو build رو **هم‌زمان** مقایسه می‌کنن؛ تفاوت‌هایی که بین دو اجرای خود build پایه هم هست نویز حساب می‌شن. برای هر دو قدم ۳.۱۱ و ۳.۱۲: **۰ تفاوت در ۳۳۴۲ عنصر.** ⚠️ build پایه رو هم‌زمان روی پورت دیگه بالا بیار. snapshot قدیمی به‌خاطر تغییر داده‌ی زنده تفاوت الکی نشون می‌ده.
+
+## ۳.۱۳ Tailwind چاق نیست (بررسی، 2026-09-28)
+
+Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی همه‌ی صفحه‌ها. توزیعش طبیعیه (bg، border، text، shadow و…)، و safelist یا پلاگینی که حجم بسازه نداره. با `content` محدود به فایل‌هایی که واقعاً در bundle کلاینت هستن (از source mapها)، فقط **۸۷ rule** کم شد (حدود ۴٪، از ۱۷۶ فایل `src` که به مرورگر نمی‌رسن). پس کوچیک‌کردنش یعنی حذف کد مرده، نه تنظیمات. ارزشش برای پرفورمنس کمه.
+
+---
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
@@ -387,10 +423,10 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 | 4.1 | nprogress بدون reflow اجباری | ✅ branch `perf/mobile-render` | بخش ۳.۴. پاک کردن پکیج `nprogress` مونده |
 | 4.2 | رندر تدریجی کارت‌های سرچ | ✅ branch `perf/mobile-render` | بخش ۳.۴. قدم بعدی احتمالی: `content-visibility: auto` برای کارت‌های بیرون از صفحه |
 | 4.3 | Dialog تنبل: تا اولین باز شدن فقط trigger رندر بشه (توی `.plasmic/Dialog.tsx`) | ✅ | بخش ۳.۸. markup trigger قبل و بعد یکسان؛ سرچ ← سرچ روی ×4 حدود ۲ تا ۳ برابر سریع‌تر |
-| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ⏳ بزرگ | ۱.۴MB و حدود ۵۴۰۰ rule روی هر style recalc |
+| 4.4 | CSS پروژه‌های Plasmic فقط در صفحه‌هایی که لازم دارن، نه global در `_app` | ✅ | ۳.۹ (`commons`)، ۳.۱۰ (Fragment)، ۳.۱۱ (`_app` ‏۳۷۸←۱۷۲KB)، ۳.۱۲ (resetهای تکراری)، ۳.۱۳ (Tailwind: جای کار نداره). بزرگ‌ترین باقی‌مونده CSS خود کارت‌های سرچه (واریانت‌های Plasmic) |
 | 4.4.1 | map فلگ‌های GrowthBook بدون O(n²) | ✅ | بخش ۳.۷. سرچ ← سرچ غیر shallow پروفایل شد؛ نصف زمان style/layout native ه، پس 4.4 اولویت بعدیه |
 | 4.5 | profile سرچ ← پروفایل (حدود ۱.۵ ثانیه در ×4) | ⏳ | هنوز تفکیک نشده |
-| 5 | حذف `middleware.ts` بی‌اثر | ⏳ | هیچ کاری نمی‌کنه ولی روی هر درخواست اجرا می‌شه و رفتار prefetch رو هم عوض می‌کنه. قبلش چک کن کسی به `x-middleware-*` تکیه نکرده |
+| 5 | حذف `middleware.ts` بی‌اثر | ✅ | حذف شد، ولی **اثر پرفورمنسی نداشت**: فایل در ریشه بود و Next با `src/pages` فقط `src/middleware.ts` رو اجرا می‌کنه، پس هیچ‌وقت اجرا نشده بود (بخش ۲) |
 | 6 | کندن وابستگی به `publicRuntimeConfig` و حذف GSSP از صفحه‌های غیر-SEO | ⏳ بزرگ | مثلاً یه `config.js` که موقع بالا اومدن کانتینر از env ساخته می‌شه. بعدش `dashboard/*`، `patient/*`، `booking`، `factor`، `login`، `receipt` static می‌شن و روی ناوبری اصلاً سرور نمی‌رن. SSR فقط برای `/dr`، `/s`، `/center` و `/` می‌مونه |
 | 7 | `withServerUtils` روی ناوبری کلاینت: GrowthBook برای هر درخواست | ⏳ | برای صفحه‌های بدون `withCSR` (بخش ۲، استثناها) |
 
@@ -402,7 +438,6 @@ curl -sI -H "x-nextjs-data: 1" "https://www.paziresh24.com/_next/data/<buildId>/
 - **`trailingSlash: true`** هست، ولی مسیر data اسلش آخر نداره (`/s/tehran/` تبدیل می‌شه به `/s/tehran.json?params=tehran`).
 - **صفحه‌ی بدون data-fetching یعنی `publicRuntimeConfig` خالی.** هر صفحه‌ی جدید یا GSSP می‌خواد یا باید مطمئن باشی به runtime config وابسته نیست (`src/pages/yara/index.tsx`).
 - **Next اگه `Cache-Control` رو خودت توی GSSP ست کنی، بهش احترام می‌ذاره**، وگرنه `private, no-store` می‌ذاره. CDN (ArvanCloud) هم `s-maxage` رو رعایت می‌کنه (`X-Cache: HIT` دیده شده).
-- **جواب prefetchِ bail‌شده‌ی middleware `no-store`ه**، پس کش رو آلوده نمی‌کنه.
 - **`getEntriesByType('resource')` توی سشن طولانی دروغ می‌گه** (بافرش پر می‌شه). از `PerformanceObserver` استفاده کن.
 - اندازه‌گیری روی دسکتاپ فقط **نسبت** رو درست نشون می‌ده، نه عدد واقعی کاربر رو. دسکتاپ «۳۰۰ms» نشون داد؛ موبایل ×4 می‌شه «۵ ثانیه».
 - **Playwright: `context.route()` کش HTTP رو خاموش می‌کنه.** اگه برای بلاک کردن Splunk از `route` استفاده کنی، همه‌ی درخواست‌ها «از شبکه» دیده می‌شن و فکر می‌کنی کش کار نمی‌کنه. به‌جاش `fetch` رو با `addInitScript` stub کن.

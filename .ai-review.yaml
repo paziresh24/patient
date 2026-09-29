@@ -7,6 +7,9 @@ review:
   dry_run: false
   ignore_changes:
     - ".plasmic/plasmic/**"
+    # Deleted with the Plasmic tooling (2026-09-28): ~8k lines of generated config that
+    # overflowed the review model's context window.
+    - "plasmic.json"
     - "package-lock.json"
     - "yarn.lock"
   summary_tag: "#ai-review-summary"

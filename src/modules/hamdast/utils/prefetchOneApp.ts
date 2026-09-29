@@ -1,6 +1,6 @@
 import { oneApp } from '@/modules/dashboard/apis/one-app';
 import { getPageFromOneAppData } from '@/modules/hamdast/utils/getPageFromOneAppData';
-import { constructUrlWithQuery, replaceKeysInString } from 'src/pages/_/[app_key]/[...params]';
+import { constructUrlWithQuery, replaceKeysInString } from '@/modules/hamdast/utils/appUrl';
 import { QueryClient } from '@tanstack/react-query';
 
 export type OneAppParams = { appKey: string; pageKey: string };

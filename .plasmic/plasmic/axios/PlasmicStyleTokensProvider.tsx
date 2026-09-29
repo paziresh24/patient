@@ -12,7 +12,7 @@ import {
 
 import { _useGlobalVariants } from "./plasmic"; // plasmic-import: k6BnBuAUepzRX8Qs2WvkKs/projectModule
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: k6BnBuAUepzRX8Qs2WvkKs/projectcss
+import projectcss from "../antd_5_hostless/plasmic.module.css"; // plasmic-import: k6BnBuAUepzRX8Qs2WvkKs/projectcss
 
 const data = {
   base: `${projectcss.plasmic_tokens}`,

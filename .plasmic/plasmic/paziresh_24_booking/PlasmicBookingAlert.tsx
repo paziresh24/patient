@@ -64,7 +64,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
 import sty from "./PlasmicBookingAlert.module.css"; // plasmic-import: Yao9Qgv8d_YU/css
 
 import Icon8Icon from "./icons/PlasmicIcon__Icon8"; // plasmic-import: H_p52mz3gin0/icon

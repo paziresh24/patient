@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import Loading from '@/common/components/atom/loading';
 import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
@@ -17,10 +18,12 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import Button from '@/common/components/atom/button';
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
-import LauncherProfile from '.plasmic/LauncherProfile';
+// Shown only before an app opens; appFrame is reachable from the shared layout, so static
+// imports put the launcher's CSS/JS on every page.
+const GlobalContextsProvider = dynamic(() => import('.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider'));
+const LauncherProfile = dynamic(() => import('.plasmic/LauncherProfile'));
 import Logo from '@/common/components/atom/logo';
-import { constructUrlWithQuery, replaceKeysInString } from 'src/pages/_/[app_key]/[...params]';
+import { constructUrlWithQuery, replaceKeysInString } from '@/modules/hamdast/utils/appUrl';
 import Permissions from '@/modules/hamdast/components/permissions';
 import { HamdastSubscriptionPayment, HamdastSubscriptionPaymentRef } from './components/subscription-payment';
 import { HamdastClose } from './components/close';
@@ -92,9 +95,7 @@ export const AppFrame = ({
       ? constructUrlWithQuery(replaceParameters, {
           ...queries,
           user_id: user.id,
-          ...(doctorUserId
-            ? { doctor_user_id: doctorUserId, provider_user_id: doctorUserId }
-            : {}),
+          ...(doctorUserId ? { doctor_user_id: doctorUserId, provider_user_id: doctorUserId } : {}),
           hamdast_embedded: true,
         })
       : null;
@@ -168,7 +169,6 @@ export const AppFrame = ({
       data-hamdast-run-fullscreen={runFullscreen ? 'true' : undefined}
     >
       {!dontShowAppBar && (
-
         <AppBar
           title={page?.name?.fa ?? ''}
           backButton={showBackButton}
@@ -192,14 +192,18 @@ export const AppFrame = ({
       )}
       {embedSrc && <Link rel="preconnect" href={embedSrc!} />}
       {embedSrc && <Link rel="dns-prefetch" href={embedSrc!} />}
-      {onHamdastClose && (
-        <HamdastClose onClose={onHamdastClose} closeVardast={closeVardastOnHamdastClose} />
-      )}
+      {onHamdastClose && <HamdastClose onClose={onHamdastClose} closeVardast={closeVardastOnHamdastClose} />}
       {app?.id && isEmbeddedModal && (
         <>
           <HamdastPayment app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
           <HamdastDoctorServicePayment app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
-          <HamdastSubscriptionPayment ref={subscriptionPaymentRef} app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
+          <HamdastSubscriptionPayment
+            ref={subscriptionPaymentRef}
+            app_key={appKey}
+            app_name={app.display_name?.fa}
+            icon={app?.icon}
+            iframeRef={iframeRef}
+          />
           <HamdastRasanActivate app_name={app.display_name?.fa} iframeRef={iframeRef} />
           <HamdastRasanCharge iframeRef={iframeRef} />
           <HamdastAuth app_key={appKey} iframeRef={iframeRef} />
@@ -210,7 +214,13 @@ export const AppFrame = ({
         <>
           <HamdastPayment app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
           <HamdastDoctorServicePayment app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
-          <HamdastSubscriptionPayment ref={subscriptionPaymentRef} app_key={appKey} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
+          <HamdastSubscriptionPayment
+            ref={subscriptionPaymentRef}
+            app_key={appKey}
+            app_name={app.display_name?.fa}
+            icon={app?.icon}
+            iframeRef={iframeRef}
+          />
           <HamdastRasanActivate app_name={app.display_name?.fa} iframeRef={iframeRef} />
           <HamdastRasanCharge iframeRef={iframeRef} />
           <HamdastAuth app_key={appKey} iframeRef={iframeRef} />

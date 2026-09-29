@@ -13,7 +13,8 @@ import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoct
 import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
-import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
+// Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
+const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface MobileNavbarProps {

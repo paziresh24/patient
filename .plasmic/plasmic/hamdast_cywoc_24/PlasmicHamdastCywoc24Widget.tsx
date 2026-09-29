@@ -64,7 +64,7 @@ import LineClamp from "../../LineClamp"; // plasmic-import: fa_t7ELXcm5k/compone
 import "@plasmicapp/react-web/lib/plasmic.css";
 
 import plasmic_fragment_design_system_css from "../fragment_design_system/plasmic.module.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
-import projectcss from "./plasmic.module.css"; // plasmic-import: fc2TT88raN5pz7nywm4q4q/projectcss
+import projectcss from "../hamdast_bimehnama/plasmic.module.css"; // plasmic-import: fc2TT88raN5pz7nywm4q4q/projectcss
 import sty from "./PlasmicHamdastCywoc24Widget.module.css"; // plasmic-import: Y2Dk4BvdV4zZ/css
 
 import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; // plasmic-import: r9Upp9NbiZkf/icon
