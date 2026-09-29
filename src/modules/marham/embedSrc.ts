@@ -30,3 +30,17 @@ export function buildMarhamEmbedSrc(
   url.searchParams.set('embed', '1');
   return url.toString();
 }
+
+/** Outer address for a page Marham reports from inside the frame. */
+export function marhamShellHrefFromEmbed(path: string, search: string): string | null {
+  const bare = path.split('?')[0]?.split('#')[0] ?? '';
+  if (!bare.startsWith('/') || bare.startsWith('//') || bare.includes('\\') || bare.includes('..')) {
+    return null;
+  }
+  const withSlash = bare.endsWith('/') ? bare : `${bare}/`;
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  params.delete('embed');
+  params.delete('path');
+  const query = params.toString();
+  return `/marham${withSlash}${query ? `?${query}` : ''}`;
+}
