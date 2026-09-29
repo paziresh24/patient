@@ -1,6 +1,8 @@
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import classNames from '@/common/utils/classNames';
 import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
+import StatusIcon from '@/common/components/icons/status';
+import PresenceIcon from '@/common/components/icons/presence';
 import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
 
 // Rendered height (px) of each section *when present*, at 412px width. Median of real profiles from
@@ -215,18 +217,6 @@ export const bookingSkeletonHeight = (h: BookingHints | null) => {
   return SECTION_SKELETON_HEIGHT.booking;
 };
 
-const GreenDot = () => (
-  <span className="w-[18px] h-[18px] rounded-full bg-emerald-100 flex items-center justify-center shrink-0" aria-hidden="true">
-    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-  </span>
-);
-const WalkIcon = () => (
-  <svg width="12" height="20" viewBox="0 0 12 20" fill="currentColor" aria-hidden="true" className="text-[#2b2f33] shrink-0">
-    <circle cx="7" cy="2.5" r="2.2" />
-    <path d="M5 6h3l1.5 4 2 1-.6 1.3L8.4 11 7.7 13l2 3-1.3.9-2.4-3.3-.9 2.5L2.5 19l-1.1-1 2.4-3.6L5 9.5 3.4 10.6 2.6 13H1l1-3.4L5 6Z" />
-  </svg>
-);
-
 /**
  * Online-visit card (229px) + in-person booking card, 12px apart on the grey page. Driven by the
  * search result when there is one: only the cards this doctor actually has, their real titles and
@@ -236,7 +226,6 @@ export const BookingSkeleton = () => {
   const hints = useContext(BookingHintsContext);
   const online = hints?.online !== false;
   const presence = hints?.presence !== false;
-  const price = hints?.online ? hints.online.price : undefined;
   return (
     <div className="flex flex-col gap-3 h-full">
       {online && (
@@ -244,10 +233,10 @@ export const BookingSkeleton = () => {
           {hints?.online ? (
             <div className="flex justify-between items-center px-4 pb-4 border-b-2 border-slate-100 h-[39px] text-sm font-bold text-[#2b2f33]">
               <div className="flex items-center gap-2">
-                <GreenDot />
+                <StatusIcon />
                 <span>آنلاین ویزیت شوید</span>
               </div>
-              {price ? <span>{(price / 10).toLocaleString('en-US')} تومان</span> : <B w="82px" h={21} />}
+              <B w="82px" h={21} />
             </div>
           ) : (
             <CardHeader icon={<B w="18px" h={18} r="full" />} title="108px" value="82px" />
@@ -273,7 +262,7 @@ export const BookingSkeleton = () => {
         <Card className="py-4 flex-grow">
           {hints ? (
             <div className="flex items-center gap-2 px-4 pb-4 border-b-2 border-slate-100 h-[39px] text-sm font-bold text-[#2b2f33]">
-              <WalkIcon />
+              <PresenceIcon />
               <span>نوبت اینترنتی و مراجعه حضوری</span>
             </div>
           ) : (

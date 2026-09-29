@@ -52,7 +52,8 @@ export const getProfileSeedFromSearch = (queryClient: QueryClient, slug: string)
           Array.isArray(hit.center_id) && hit.center_id.includes('5532')
             ? { price: hit.consult_services?.find?.((c: any) => c?.free_price != null)?.free_price }
             : false,
-        presence: Array.isArray(hit.centers) ? hit.centers.some((c: any) => String(c?.id) !== '5532') : undefined,
+        // an active (status 1) office / clinic other than the online-visit center
+        presence: Array.isArray(hit.centers) ? hit.centers.some((c: any) => String(c?.id) !== '5532' && c?.status === 1) : undefined,
         experience: typeof hit.experience === 'number' && hit.experience > 1 ? hit.experience - 1 : undefined,
       };
     }
