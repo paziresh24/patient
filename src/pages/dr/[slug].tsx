@@ -13,7 +13,7 @@ import { getDoctorKeywordTags } from '@/common/apis/services/doctor/getDoctorKey
 import scrollIntoViewWithOffset from '@/common/utils/scrollIntoViewWithOffset';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
-import { pageViewEvent } from '@/modules/profile/events/pageView';
+import { useDoctorPageView } from '@/modules/profile/hooks/useDoctorPageView';
 import { getProfileServerSideProps } from '@/modules/profile/functions/getProfileServerSideProps';
 import { buildDoctorProfileJsonLds } from '@/modules/profile/functions/buildDoctorProfileJsonLds';
 import { useProfileSplunkEvent } from '@/modules/profile/hooks/useProfileEvent';
@@ -339,7 +339,7 @@ const DoctorProfile = (props: any) => {
   // Plasmic's GrowthbookGlobalContext overwrites `slug` with the viewer's own provider slug whenever a
   // Plasmic section mounts. On the progressive shell sections mount after the layout effect above
   // (legacy: under the spinner, before it), so restore it — a passive parent effect runs after the
-  // children's. The page-view gate below depends on it.
+  // children's. Section flags (useFeatureIsOn, e.g. ravi_show_external_rate, chat lifecycle) depend on it.
   // Deps: sections mount only on commits driven by the progressive data / reveal inputs
   // (progressive.props, samanSettled, asideChunksReady, chat-lifecycle pending), so re-running on
   // those covers every Plasmic mount; the render-time GB slug covers any later overwrite that
@@ -378,11 +378,17 @@ const DoctorProfile = (props: any) => {
     openScroll();
   }, [currentSlug]);
 
-  useEffect(() => {
-    if (progressivePending) return;
-    if (information) {
-      if (growthbook?.ready && growthbook.getAttributes().slug === slug && !userPending) {
-        pageViewEvent({
+  // One page view per visit. ravi_show_external_rate is evaluated for this doctor's slug inside the
+  // hook, so it no longer waits on the global GB slug attribute (growthbookGlobalContext rewrites it
+  // when the user loads, which could drop the event).
+  useDoctorPageView({
+    growthbook,
+    ready: !!growthbook?.ready,
+    userPending,
+    progressivePending,
+    informationDep: isClientShell ? information?.id : information,
+    input: information
+      ? {
           information,
           centers,
           expertises,
@@ -391,28 +397,15 @@ const DoctorProfile = (props: any) => {
           isBulk,
           isWebView: !!isWebView || !!isApplication,
           features: {
-            ravi_show_external_rate: dontShowRateDetails,
             risman: fragmentComponents?.risman && isBulk,
             risman_stale_dropped: !!fragmentComponents?.risman?.data?.destination?.['stale-dropped'],
           },
           viewer_user_id: userInfo?.id,
           enabledWidgets: hamdastWidgets?.map((item: any) => item?.id) ?? [],
           slug,
-        });
-      }
-    }
-    // information?.id, not the object: the progressive assembly re-creates it on unrelated query
-    // status changes; the legacy single fetch changed it once (null → profile).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    dontShowRateDetails,
-    isClientShell ? information?.id : information,
-    slug,
-    growthbook?.getAttributes()?.slug,
-    growthbook?.ready,
-    userPending,
-    progressivePending,
-  ]);
+        }
+      : null,
+  });
 
   const renderResultSentRef = useRef<string | null>(null);
   useEffect(() => {
