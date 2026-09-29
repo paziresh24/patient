@@ -17,11 +17,26 @@ export function isProgressiveProfileShell(p: {
 /**
  * Per-position in-order reveal (same rule as `revealInOrder`, but ids may repeat —
  * e.g. several Hamdast 'widgets' blocks — so the result is indexed by position, not id).
+ *
+ * `revealed` (one set per doctor, kept by the caller) makes a reveal final: a section that was
+ * shown never goes back to its skeleton. Readiness can flip back — the booking card's chat-lifecycle
+ * gate restarts when its query key moves from the slug to the doctor's user id — and without this
+ * the card vanished and reappeared ~300ms later, remounting Services (a second
+ * `online_visit_visibility` event). Keyed `id#n` (n-th occurrence of the id), not by position,
+ * since the number of widget blocks can change.
  */
-export function revealSectionStates(order: SectionId[], ready: (id: SectionId) => boolean): RevealState[] {
+export function revealSectionStates(
+  order: SectionId[],
+  ready: (id: SectionId) => boolean,
+  revealed?: Set<string>,
+): RevealState[] {
   let open = true;
+  const seen: Partial<Record<SectionId, number>> = {};
   return order.map(id => {
-    open = open && ready(id);
+    const n = (seen[id] = (seen[id] ?? -1) + 1);
+    const key = `${id}#${n}`;
+    open = open && (!!revealed?.has(key) || ready(id));
+    if (open) revealed?.add(key);
     return open ? 'decided' : 'pending';
   });
 }

@@ -71,6 +71,7 @@ export const Services = ({
   enabledWidgets,
   hamdastWidgetsData,
   dontShowDeactiveBox,
+  progressivePending,
 }: {
   id: string;
   expertises: any;
@@ -84,6 +85,8 @@ export const Services = ({
   enabledWidgets?: any[];
   hamdastWidgetsData?: Record<string, any>;
   dontShowDeactiveBox?: boolean;
+  /** progressive profile shell still loading pieces (analytics wait for the doctor id) */
+  progressivePending?: boolean;
 }) => {
   const router = useRouter();
   const [servicesRef, inViewServices] = useInView({
@@ -170,6 +173,9 @@ export const Services = ({
 
   useEffect(() => {
     if (!slug) return;
+    // Progressive profile: the card can be revealed before the doctor's id arrives; wait for it so
+    // the payload carries doctor_id as on a full render.
+    if (progressivePending && !id) return;
     // Wait until Saman settled (or errored) so reason is meaningful; still log pending once if never settles.
     if (!samanLoaded && !samanAvailability.isError) return;
     const key = `${slug}:${onlineVisitVisibility.reason}:${showOnlineVisit}`;
@@ -187,6 +193,7 @@ export const Services = ({
   }, [
     slug,
     id,
+    progressivePending,
     samanLoaded,
     samanAvailability.isError,
     showOnlineVisit,

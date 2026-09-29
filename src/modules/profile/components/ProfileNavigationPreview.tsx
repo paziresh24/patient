@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { BookingHintsContext, BookingSkeleton, bookingSkeletonHeight, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { assembleProfile } from '@/modules/profile/functions/assembleProfile';
-import { BASE_OPTIONS } from '@/modules/profile/hooks/useProgressiveProfile';
+import { BASE_OPTIONS, prefetchBookingPieces } from '@/modules/profile/hooks/useProgressiveProfile';
 import { findSearchDoctor, seedPiecesFromSearchDoctor } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { buildDoctorExpertiseChips } from '@/common/utils/buildDoctorExpertiseChips';
 import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
@@ -44,6 +44,7 @@ export const ProfileNavigationPreview = () => {
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
   const customize = useCustomize(state => state.customize);
+  const university = customize?.partnerKey || undefined;
 
   useEffect(() => {
     let tappedPath: string | null = null;
@@ -66,16 +67,27 @@ export const ProfileNavigationPreview = () => {
       const tapped = !!tappedPath && Date.now() - tappedAt < TAP_TO_ROUTE_START_MS && decodeURI(tappedPath) === decodeURI(path);
       // Already visited this doctor: the profile renders straight from the query cache, so a
       // skeleton preview would only flash over data we already have.
+      // Keyed on 'name', which prefetchBookingPieces never fetches: a prefetched-but-abandoned tap
+      // must not count as a visit.
       let cached = false;
+      let decoded = slug;
       if (slug) {
-        let decoded = slug;
         try {
           decoded = decodeURIComponent(slug);
         } catch {}
         cached = queryClient
           .getQueryCache()
-          .findAll(['profilePiece', 'centers'])
+          .findAll(['profilePiece', 'name'])
           .some(q => (q.queryKey[2] === decoded || q.queryKey[2] === slug) && q.state.data !== undefined);
+      }
+      // The booking card's data, from the tap instead of from the profile's (late) commit. Any tapped
+      // profile, desktop too; a revisit within staleTime is a no-op.
+      if (decoded && tapped) {
+        try {
+          prefetchBookingPieces(queryClient, decoded, university);
+        } catch {
+          // Best-effort; never let a prefetch break the navigation.
+        }
       }
       if (!slug || !tapped || cached || window.matchMedia?.('(min-width: 1024px)').matches) {
         setPreview(null);
@@ -100,7 +112,7 @@ export const ProfileNavigationPreview = () => {
       router.events.off('routeChangeComplete', onDone);
       router.events.off('routeChangeError', onDone);
     };
-  }, [router.events, queryClient]);
+  }, [router.events, queryClient, university]);
 
   if (!preview) return null;
   const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;

@@ -107,6 +107,7 @@ const DoctorProfile = (props: any) => {
   const profileScriptsReadyRef = useRef(false);
   const vicControlSentForSlugRef = useRef<string | null>(null);
   const trackedDoctorIdRef = useRef<string | null>(null);
+  const revealedSectionsRef = useRef<{ slug: unknown; set: Set<string> }>({ slug: undefined, set: new Set() });
 
   const currentSlug = initialSlug ?? query.slug;
 
@@ -630,6 +631,7 @@ const DoctorProfile = (props: any) => {
         : headFeedbacks?.details);
 
   const profileData = {
+    progressivePending,
     information: {
       ...(information ?? {}),
       display_name: information?.display_name,
@@ -681,12 +683,15 @@ const DoctorProfile = (props: any) => {
   });
   const mainSections = sections({ ...profileData, fragmentComponents });
   // DOM order on mobile: head, aside, main. Only the client shell reveals progressively.
+  // Reveals are final per doctor (see revealSectionStates); a new slug starts a new set.
+  if (revealedSectionsRef.current.slug !== currentSlug) revealedSectionsRef.current = { slug: currentSlug, set: new Set() };
   const sectionStates = isClientShell
     ? revealSectionStates(
         ['head', ...asideSections.map((x: any) => x.sectionId), ...mainSections.map((x: any) => x.sectionId)],
         id => sectionReady(id, progressive.pieces, progressive.seed) && (!SAMAN_GATED.includes(id) || samanSettled) &&
           (id !== 'booking' || !chatLifecycleForReveal.isPending) &&
           (id === 'head' || asideChunksReady),
+        revealedSectionsRef.current.set,
       )
     : undefined;
   const headPending = sectionStates?.[0] === 'pending';
