@@ -13,6 +13,7 @@ import { assembleProfile, type AggregatorOptions } from '@/modules/profile/funct
 import * as P from '@/modules/profile/functions/profilePieces';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { CENTERS } from '@/common/types/centers';
+import { findSearchDoctor, seedPiecesFromSearchDoctor, type SeedPieces } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { getProfileSeedFromSearch, type ProfileSeed } from '@/modules/profile/utils/profileSeedFromSearch';
 import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
 
@@ -88,18 +89,27 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   const university = useCustomize(s => s.customize?.partnerKey) || undefined;
   // Read once per URL slug (not per mount): a client navigation /dr/A → /dr/B keeps this hook mounted,
   // and B must show its own search seed, never A's (A's seed would also mask B's fatal).
-  const seedRef = useRef<{ slug: string; seed: ProfileSeed | null } | null>(null);
-  if (seedRef.current?.slug !== slug) seedRef.current = { slug, seed: enabled ? getProfileSeedFromSearch(qc, slug) : null };
+  const seedRef = useRef<{ slug: string; seed: ProfileSeed | null; pieces: SeedPieces } | null>(null);
+  if (seedRef.current?.slug !== slug) {
+    seedRef.current = {
+      slug,
+      seed: enabled ? getProfileSeedFromSearch(qc, slug) : null,
+      pieces: enabled ? seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)) : {},
+    };
+  }
   const seed = seedRef.current.seed;
+  const seedPieces = seedRef.current.pieces;
   const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true };
   const key = (piece: string, ...deps: unknown[]) => ['profilePiece', piece, slug, university ?? null, ...deps];
   const opts = (on: boolean) => ({ ...Q, enabled: enabled && on });
   // Slug-keyed pieces show the optimistic URL-slug data (same URL slug only) while re-fetching under
   // validatedSlug. Not keepPreviousData: that would also carry doctor A's data into /dr/B on a client
   // navigation (the page stays mounted), revealing A's header under B's URL.
-  const sopts = (piece: string, on: boolean) => ({
+  // Before that, pieces the search result already has are shown from it (stale-while-revalidate):
+  // the query still fetches and its fresh response replaces the search data.
+  const sopts = (piece: string, on: boolean, fromSearch?: unknown) => ({
     ...opts(on),
-    placeholderData: () => (validatedSlug !== slug ? qc.getQueryData(key(piece, slug)) : undefined),
+    placeholderData: () => (validatedSlug !== slug ? qc.getQueryData(key(piece, slug)) : fromSearch),
   });
 
   // ---- Tier A: all at once, no dependencies ----
@@ -110,16 +120,16 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   // Optimistic on the URL slug; once resolution says render under a different canonical slug
   // (case/alias, or full-profile alias with no master user) every slug-keyed piece is re-issued under it.
   const s = validatedSlug;
-  const name = useQuery(key('name', s), nn(() => P.fetchFullName(s)), sopts('name', true));
-  const expertise = useQuery(key('expertise', s), nn(() => P.fetchExpertise(s)), sopts('expertise', true));
-  const image = useQuery(key('image', s), nn(() => P.fetchImage(s)), sopts('image', true));
+  const name = useQuery(key('name', s), nn(() => P.fetchFullName(s)), sopts('name', true, seedPieces.fullName));
+  const expertise = useQuery(key('expertise', s), nn(() => P.fetchExpertise(s)), sopts('expertise', true, seedPieces.expertise));
+  const image = useQuery(key('image', s), nn(() => P.fetchImage(s)), sopts('image', true, seedPieces.image));
   // fetchBiography retries internally; a query retry on top would multiply it.
   const bio = useQuery(key('bio', s), nn(() => P.fetchBiography(s)), { ...sopts('bio', true), retry: 0 });
-  const centers = useQuery(key('centers', s), nn(() => P.fetchCenters(s, university)), sopts('centers', true));
+  const centers = useQuery(key('centers', s), nn(() => P.fetchCenters(s, university)), sopts('centers', true, seedPieces.centers));
   const gallery = useQuery(key('gallery', s), nn(() => P.fetchGallery(s, university)), sopts('gallery', true));
-  const rate = useQuery(key('rate', s), nn(() => P.fetchRateDetails(s)), sopts('rate', true));
-  const waiting = useQuery(key('waiting', s), nn(() => P.fetchWaitingTime(s)), sopts('waiting', true));
-  const pageView = useQuery(key('pv', s), nn(() => P.fetchPageView(s)), sopts('pv', !university));
+  const rate = useQuery(key('rate', s), nn(() => P.fetchRateDetails(s)), sopts('rate', true, seedPieces.rateDetails));
+  const waiting = useQuery(key('waiting', s), nn(() => P.fetchWaitingTime(s)), sopts('waiting', true, seedPieces.waitingTime));
+  const pageView = useQuery(key('pv', s), nn(() => P.fetchPageView(s)), sopts('pv', !university, seedPieces.pageView));
 
   // ---- Tier B: dependency gated ----
   // Pending until slug resolution settles on "render" (redirect / notFound never render pieces).
@@ -129,7 +139,7 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   const reviewsOn = !!render && rate.isSuccess && !rate.isPlaceholderData && !!rate.data && !hideRates;
 
   const reviews = useQuery(key('reviews', s), nn(() => P.fetchReviews(s)), opts(reviewsOn));
-  const code = useQuery(key('code', validatedSlug), nn(() => P.fetchMedicalCode(validatedSlug, slugInfo)), opts(!!render));
+  const code = useQuery(key('code', validatedSlug), nn(() => P.fetchMedicalCode(validatedSlug, slugInfo)), { ...opts(!!render), placeholderData: seedPieces.medicalCode });
   const risman = useQuery(key('risman', slugInfo?.owner_id ?? null, slugInfo?.server_id ?? null), nn(() => P.fetchRisman(slugInfo)), opts(!!render));
 
   const partial: P.ProfilePieces = {
@@ -162,10 +172,10 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
         if (Array.isArray(r.services)) qc.setQueryData([ServerStateKeysEnum.DoctorCenterServices, s, CENTERS.CONSULT], r.services);
         return r;
       }),
-    opts(!!consult),
+    { ...opts(!!consult), placeholderData: seedPieces.onlineServices ? { services: seedPieces.onlineServices, channels: [] } : undefined },
   );
   const tagsReady = partial.fullName !== undefined && partial.centers !== undefined;
-  const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), opts(tagsReady));
+  const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), { ...opts(tagsReady), placeholderData: seedPieces.keywordTags });
   const linksReady = partial.centers !== undefined && partial.expertise !== undefined && partial.fullProfile !== undefined;
   const relatedLinks = useMemo(
     () => (linksReady ? P.resolveRelatedSpecialityLinks(partial) : []),
@@ -245,7 +255,10 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
     [...baseDeps, ...[widgets, biko, facilities].flatMap(r => [r.data, r.status, r.fetchStatus])],
   );
 
-  const complete = Object.values(pieces).every(v => v !== undefined);
+  // Placeholder (search / optimistic) data never counts: analytics wait for real responses.
+  const complete =
+    Object.values(pieces).every(v => v !== undefined) &&
+    ![name, expertise, image, bio, centers, gallery, rate, waiting, pageView, code, tags, online].some(q => q.isPlaceholderData);
   // Only after slug resolution settled on render: the header queries are then keyed on the final slug,
   // so a failure there is real (never raise it for optimistic URL-slug failures).
   const headFailed = !!render && name.isError && image.isError && expertise.isError;
