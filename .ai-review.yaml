@@ -12,6 +12,11 @@ review:
     - "plasmic.json"
     - "package-lock.json"
     - "yarn.lock"
+    # Not reviewable code — design docs and recorded test output. Large MRs (e.g. the progressive
+    # profile: 1.2k-line plan + 500-line snapshots) overflowed the review model's context.
+    - "docs/**"
+    - "e2e/**"
+    - "**/__snapshots__/**"
   summary_tag: "#ai-review-summary"
   inline_tag: "#ai-review-inline"
 
