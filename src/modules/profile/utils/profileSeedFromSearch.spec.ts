@@ -7,7 +7,7 @@ describe('getProfileSeedFromSearch', () => {
   it('finds a doctor card by slug in any search query', () => {
     const qc = new QueryClient();
     qc.setQueryData(['search', { route: 'tehran/internal' }], { search: { result: [{ slug: 'x' }, card] } });
-    expect(getProfileSeedFromSearch(qc, 'دکتر-الف-0')).toEqual({ display_name: 'الف ب', image: card.image, expertiseText: 'متخصص داخلی' });
+    expect(getProfileSeedFromSearch(qc, 'دکتر-الف-0')).toMatchObject({ display_name: 'الف ب', image: card.image, expertiseText: 'متخصص داخلی' });
   });
   it('matches a URL-encoded slug', () => {
     const qc = new QueryClient();

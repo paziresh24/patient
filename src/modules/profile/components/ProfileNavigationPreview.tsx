@@ -162,7 +162,13 @@ function buildPreviewHead(queryClient: ReturnType<typeof useQueryClient>, slug: 
   const r: any = pieces.rateDetails;
   return {
     pageViewCount: props.history?.count_of_page_view,
-    serviceList: buildDoctorExpertiseChips(props.expertises?.expertises, { keywordTags: props.keywordTags ?? pieces.keywordTags }),
+    serviceList: (() => {
+      const tags = pieces.keywordTags ?? [];
+      const chips = buildDoctorExpertiseChips(props.expertises?.expertises, { keywordTags: tags });
+      if (chips.length) return chips;
+      // No structured expertises on the search item: its display text + keyword tags, like the card.
+      return [...String(doctor.display_expertise ?? '').split('|'), ...tags].map(x => String(x).trim()).filter(Boolean);
+    })(),
     displayName: props.information?.display_name ?? doctor.display_name,
     title: typeof doctor.experience === 'number' && doctor.experience > 1 ? `${doctor.experience - 1} سال تجربه` : undefined,
     subTitle: `شماره نظام پزشکی: ${props.information?.employee_id ?? ''}`,

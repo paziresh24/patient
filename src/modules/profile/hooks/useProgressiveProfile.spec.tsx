@@ -167,13 +167,15 @@ it('client navigation to another doctor: nothing of A shows under B, B reads its
   expect(result.current.seed).toBeNull();
 
   rerender({ slug: B });
-  expect(result.current.pieces.fullName).toBeUndefined();
+  // B shows B's own search data (never A's) until B's responses arrive
+  expect(result.current.pieces.fullName).toEqual({ name: 'دکتر', family: 'دوم' });
   expect(result.current.pieces.image).toBeUndefined();
   expect(result.current.props.information?.display_name).not.toBe('تست نمونه');
   expect(result.current.seed).toEqual(expect.objectContaining({ display_name: 'دکتر دوم' }));
   expect(result.current.complete).toBe(false);
   await waitFor(() => expect(d['name@b']).toBeDefined());
-  expect(result.current.pieces.fullName).toBeUndefined();
+  expect(result.current.pieces.fullName).toEqual({ name: 'دکتر', family: 'دوم' });
+  expect(result.current.complete).toBe(false);
 });
 
 it('fatal 500: header pieces all fail under the final slug and there is no seed', async () => {

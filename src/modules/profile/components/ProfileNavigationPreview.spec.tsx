@@ -1,3 +1,14 @@
+// The real header (Plasmic) is covered by the profile page tests; here only what the preview feeds it.
+jest.mock('@/modules/profile/components/ProfileHead', () => ({
+  ProfileHead: (p: any) => (
+    <div>
+      <span>{p.displayName}</span>
+      <span>{(p.serviceList ?? []).map((c: any) => (typeof c === 'string' ? c : c?.title ?? c?.name ?? '')).join(' ')}</span>
+      <img src={p.imageUrl} alt="" />
+    </div>
+  ),
+}));
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -21,7 +32,7 @@ const setup = () => {
   const qc = new QueryClient();
   qc.setQueryData(['search', {}], {
     search: {
-      result: [{ type: 'doctor', slug: 'دکتر-الف', display_name: 'الف ب', image: 'https://pic.paziresh24.com/api/image/7', display_expertise: 'قلب|عروق' }],
+      result: [{ type: 'doctor', slug: 'دکتر-الف', display_name: 'الف ب', image: 'https://pic.paziresh24.com/api/image/7', display_expertise: 'قلب|عروق', keyword_tags_user_priority_1: ['عروق'] }],
     },
   });
   const utils = render(
