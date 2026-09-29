@@ -51,7 +51,6 @@ ai-review:
     VCS__PIPELINE__MERGE_REQUEST_ID: "$CI_MERGE_REQUEST_IID"
     VCS__HTTP_CLIENT__API_URL: "$CI_SERVER_URL"
     VCS__HTTP_CLIENT__API_TOKEN: "$GITLAB_API_TOKEN"
-    REVIEW__IGNORE_CHANGES: '[".plasmic/plasmic/**", "package-lock.json", "yarn.lock"]'
     PROMPT__SUMMARY_PROMPT_FILES: '["./prompts/ai-review/summary.md"]'
   script:
     - |
