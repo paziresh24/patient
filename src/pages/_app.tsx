@@ -36,11 +36,9 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import "react-photo-view/dist/react-photo-view.css";
 import "../styles/globals.css";
-import "../styles/route-progress.css";
 import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
-import RouteProgress from "@/common/components/layouts/RouteProgress";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
@@ -212,12 +210,6 @@ function MyApp(props: AppProps) {
         <Provider pageProps={pageProps}>
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
-              <RouteProgress
-                height={2}
-                color="#3861fb"
-                showSpinner={false}
-                minimum={0.3}
-              />
               <NavigationPerf />
               <Head>
                 <meta

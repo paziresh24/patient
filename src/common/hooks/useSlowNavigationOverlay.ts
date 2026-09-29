@@ -9,8 +9,7 @@ export const SLOW_NAVIGATION_OVERLAY_DELAY_MS = 400;
  * True while a client navigation to a matching URL is in flight *and* has taken longer than
  * `delayMs`. With data caching and search keep-alive (docs/performance.md §۳.۲, §۳.۵) most
  * search ↔ profile transitions finish well under that, so the overlay no longer flashes;
- * it only shows up on a genuinely slow network/render. The top RouteProgress bar still gives
- * instant feedback on every tap.
+ * it only shows up on a genuinely slow network/render. (The top progress bar was removed.)
  */
 export const useSlowNavigationOverlay = (
   matches: (url: string) => boolean,
