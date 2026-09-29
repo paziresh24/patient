@@ -254,7 +254,7 @@ export const BookingSkeleton = () => {
                 <B w="72%" h={21} />
               </div>
             </div>
-            <div className="h-[43px] rounded-md bg-blue-100 animate-pulse" />
+            <div className="h-[43px] rounded-md bg-blue-100 skeleton-shimmer" />
           </div>
         </Card>
       )}
@@ -272,7 +272,7 @@ export const BookingSkeleton = () => {
             <B w="156px" h={21} />
           </div>
           <div className="px-4 mt-3">
-            <div className="h-12 rounded-lg bg-blue-100 animate-pulse" />
+            <div className="h-12 rounded-lg bg-blue-100 skeleton-shimmer" />
           </div>
         </Card>
       )}
