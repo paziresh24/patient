@@ -16,6 +16,9 @@ import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { CENTERS } from '@/common/types/centers';
 import { filterBookableMappedCenterServices, mapDoctorCenterServices } from '@/modules/booking/functions/mapDoctorCenterServices';
 import { onlineVisitFirstAvailableQuery } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
+import { chatLifecycleSlugKey, fetchChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
+import { growthbook } from '@/common/growthbook/client';
+import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 import { findSearchDoctor, seedPiecesFromSearchDoctor, type SeedPieces } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { getProfileSeedFromSearch, type ProfileSeed } from '@/modules/profile/utils/profileSeedFromSearch';
 import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
@@ -88,7 +91,7 @@ const fetchOnlineServicesPiece = (qc: QueryClient, s: string) =>
  * that on a mid-range phone commits ~2s after the tap, and the profile's queries only start then; now
  * they are answered from the cache instead (docs/performance.md). Only pieces whose fetchers send no
  * analytics: the header fetchers (name, expertise, image, biography) report to Splunk and keep their
- * timing. Consult services only when the tapped search card says the doctor has online visit.
+ * timing. Online-visit pieces (services, first free slot, chat lifecycle) only for online-visit doctors.
  *
  * A prefetch that fails is dropped from the cache unless the profile is already reading it: the
  * profile must start as it would without a prefetch (its own request, search placeholders), not
@@ -106,9 +109,17 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
   const centersDone = prefetch(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
   // The in-person card's "average waiting time" line; without it the card grew 28px after opening.
   void prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
-  const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
-  if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) {
+  const consultPieces = () => {
     const onlineDone = prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    // The online-visit card's "تا N روز پس از ویزیت" line (Hami chat lifecycle), when that flag is on for
+    // this doctor: it arrived after the card was on screen and moved it. By slug (no user id yet), the
+    // key the profile then seeds its user-id key from (`fallbackSlug`): one request.
+    if (isOnForSlug(growthbook, 'online-visit-chat-lifecycle-duration', slug)) {
+      void prefetch(chatLifecycleSlugKey(slug), () => fetchChatLifecycleAutoCloseHours({ doctorSlug: slug }), {
+        staleTime: 5 * 60 * 1000,
+        retry: 1,
+      });
+    }
     // The online-visit CTA text ("… حدود ساعت ۱۴:۴۵ …") comes from first-available, requested by the card
     // only once it is on screen: its text changed (and could wrap) right after the profile opened.
     // Same services the card shows (Services: bookable 5532 services), same key and fetcher.
@@ -123,7 +134,16 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
         void prefetch(q.queryKey, q.queryFn, { staleTime: q.staleTime, retry: 0 });
       });
     });
-  }
+  };
+  // Online visit: as soon as the search card says so; else once the centers show a 5532 center (some
+  // search results list only the in-person centers of an online-visit doctor).
+  const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
+  if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) consultPieces();
+  else
+    void centersDone.then(() => {
+      const centers = qc.getQueryData<any[] | null>(key('centers', slug));
+      if (centers?.some?.((c: any) => String(c?.id) === CENTERS.CONSULT)) consultPieces();
+    });
   // Same key and fetcher as useSamanDoctorAvailabilityStatus (its staleTime too).
   void prefetch([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
     staleTime: 60_000,

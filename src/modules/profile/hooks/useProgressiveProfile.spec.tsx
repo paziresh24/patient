@@ -28,6 +28,13 @@ jest.mock('@/modules/profile/functions/getProfileData', () => ({ getProfile: jes
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: (...a: any[]) => mockSendEvent(...a) }) }));
 jest.mock('@/common/apis/client', () => ({}));
 jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => ({ samanDoctorAvailabilityStatus: mockGate('saman') }));
+var mockFlagOn = false; // eslint-disable-line no-var
+jest.mock('@/common/growthbook/client', () => ({ growthbook: {} }));
+jest.mock('@/common/growthbook/isOnForSlug', () => ({ isOnForSlug: () => mockFlagOn }));
+jest.mock('@/common/apis/services/hami/chatLifecycleSettings', () => ({
+  ...jest.requireActual('@/common/apis/services/hami/chatLifecycleSettings'),
+  fetchChatLifecycleAutoCloseHours: jest.fn(async () => 72),
+}));
 jest.mock('@/common/apis/services/booking/getFirstAvailableBooking', () => ({
   ...jest.requireActual('@/common/apis/services/booking/getFirstAvailableBooking'),
   getFirstAvailableBooking: jest.fn((p: any) => ((mockD[`first:${p.service_id}:${p.user_center_id}`] = mockD[`first:${p.service_id}:${p.user_center_id}`] ?? mockDeferred()).promise)),
@@ -357,6 +364,35 @@ describe('prefetchBookingPieces (started at the tap)', () => {
     expect(d['first:old:uc-consult']).toBeUndefined(); // not bookable: the card does not show it
     d['first:sv1:uc-consult'].resolve({ status: 0, result: { free_turn: { from: 1790000000 } } });
     await waitFor(() => expect(qc.getQueryData(['firstAvailableBooking', '5532', 'sv1', 'uc-consult'])).toBeDefined());
+  });
+
+  it('online visit missing from the search card but present in the centers: still prefetched, after the centers', async () => {
+    const qc = new QueryClient();
+    const hit = { ...consultHit(FIXTURE_SLUG), center_id: ['c1'], consult_services: [] };
+    qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [hit] } });
+    prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
+    await waitFor(() => expect(d.centers).toBeDefined());
+    expect(d.online).toBeUndefined();
+    d.centers.resolve(R.centers); // includes the 5532 center
+    await waitFor(() => expect(d.online).toBeDefined());
+  });
+
+  it('chat lifecycle hours: prefetched by slug only when the flag is on for this doctor', async () => {
+    const lifecycle = jest.requireMock('@/common/apis/services/hami/chatLifecycleSettings');
+    const qc = new QueryClient();
+    qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
+    mockFlagOn = false;
+    prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
+    await waitFor(() => expect(d.online).toBeDefined());
+    expect(lifecycle.fetchChatLifecycleAutoCloseHours).not.toHaveBeenCalled();
+
+    const qc2 = new QueryClient();
+    qc2.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
+    mockFlagOn = true;
+    prefetchBookingPieces(qc2, FIXTURE_SLUG, undefined);
+    await waitFor(() => expect(lifecycle.fetchChatLifecycleAutoCloseHours).toHaveBeenCalledWith({ doctorSlug: FIXTURE_SLUG }));
+    await waitFor(() => expect(qc2.getQueryData(lifecycle.chatLifecycleSlugKey(FIXTURE_SLUG))).toBe(72));
+    mockFlagOn = false;
   });
 
   it('no online-visit request when the tapped card has no online visit', async () => {

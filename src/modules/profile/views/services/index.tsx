@@ -46,6 +46,7 @@ import {
   bookingSkeletonHeight,
   type BookingHints,
 } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -120,7 +121,10 @@ export const Services = ({
     setFeatureFromSlugAttr(growthbook.isOn('online-visit-chat-lifecycle-duration'));
   }, [growthbook, slug, growthbook?.ready, featureFromHook]);
 
-  const useChatLifecycleDuration = !preview && (featureFromHook || featureFromSlugAttr);
+  // The preview may not write the slug attribute (search page); evaluate the slug-targeted flag purely.
+  const useChatLifecycleDuration = preview
+    ? featureFromHook || isOnForSlug(growthbook, 'online-visit-chat-lifecycle-duration', slug)
+    : featureFromHook || featureFromSlugAttr;
   // Profile already has doctor.user_id (information.user_id) in the normal flow → Hami directly.
   // Fall back to profileData.user_id when information omits it; slug only when both missing.
   const profileDoctorUserId = doctor?.user_id ?? profileData?.user_id ?? profileData?.information?.user_id;
@@ -129,6 +133,7 @@ export const Services = ({
       enabled: useChatLifecycleDuration,
       doctorUserId: profileDoctorUserId,
       doctorSlug: profileDoctorUserId ? undefined : slug,
+      fallbackSlug: slug,
     });
 
   const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
