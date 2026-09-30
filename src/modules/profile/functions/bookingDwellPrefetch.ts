@@ -4,7 +4,9 @@ import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
  * Search results → doctor profile: start the booking card's requests when the patient pauses on a
  * doctor's card, before the tap (docs/performance.md §۳.۱۸).
  *
- * A doctor link that stays at least 60% on screen for 1s counts as a pause. Each doctor is
+ * A doctor link that stays at least 60% on screen for 1s counts as a pause. Cards already on the first
+ * screen of a result set (before the patient scrolls) are prefetched at once: they are the ones most
+ * often tapped right away (owner decision, 2026-09-30). Each doctor is
  * prefetched once, at most `DWELL_PREFETCH_CAP` doctors per result set (the caller restarts this
  * on a new search), never on Save-Data / 2G. What is fetched, and under which keys, is up to
  * `onDwell` (the same `prefetchBookingPieces` a tap uses), so the profile reads the prefetched
@@ -41,8 +43,15 @@ export function startBookingDwellPrefetch(root: HTMLElement, onDwell: (slug: str
   const timers = new Map<Element, ReturnType<typeof setTimeout>>();
   const observed = new WeakSet<Element>();
   const full = () => done.size >= DWELL_PREFETCH_CAP;
+  // True until the first scroll of this result set: cards on screen until then need no pause.
+  let firstScreen = true;
+  const onScroll = () => {
+    firstScreen = false;
+    window.removeEventListener('scroll', onScroll);
+  };
 
   const stop = () => {
+    window.removeEventListener('scroll', onScroll);
     io.disconnect();
     mo.disconnect();
     timers.forEach(t => clearTimeout(t));
@@ -68,7 +77,7 @@ export function startBookingDwellPrefetch(root: HTMLElement, onDwell: (slug: str
       for (const entry of entries) {
         const anchor = entry.target as HTMLAnchorElement;
         if (entry.isIntersecting && entry.intersectionRatio >= DWELL_VISIBLE_RATIO) {
-          if (!timers.has(anchor)) timers.set(anchor, setTimeout(() => fire(anchor), DWELL_MS));
+          if (!timers.has(anchor)) timers.set(anchor, setTimeout(() => fire(anchor), firstScreen ? 0 : DWELL_MS));
         } else {
           clearTimeout(timers.get(anchor));
           timers.delete(anchor);
@@ -97,6 +106,7 @@ export function startBookingDwellPrefetch(root: HTMLElement, onDwell: (slug: str
   });
 
   if (isConstrainedConnection()) return () => undefined;
+  window.addEventListener('scroll', onScroll, { passive: true });
   mo.observe(root, { childList: true, subtree: true });
   scan();
   return stop;

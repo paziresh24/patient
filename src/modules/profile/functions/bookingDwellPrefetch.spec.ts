@@ -30,6 +30,9 @@ const card = (root: HTMLElement, slug: string) => {
   return a;
 };
 
+/** The patient scrolled the results: from now on a card needs the 1s pause. */
+const scrolled = () => window.dispatchEvent(new Event('scroll'));
+
 const setConnection = (connection: any) => Object.defineProperty(navigator, 'connection', { value: connection, configurable: true });
 
 let root: HTMLElement;
@@ -48,10 +51,24 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-it('a card on screen (≥60%) for 1s prefetches its doctor once, with the decoded slug', () => {
+it('first screen of results (no scroll yet): a card on screen is prefetched at once', () => {
+  const onDwell = jest.fn();
+  const a = card(root, 'a');
+  const b = card(root, 'b');
+  const stop = startBookingDwellPrefetch(root, onDwell);
+  show(a);
+  show(b, 0.5); // less than 60% on screen: not yet
+  jest.advanceTimersByTime(0);
+  expect(onDwell).toHaveBeenCalledTimes(1);
+  expect(onDwell).toHaveBeenCalledWith('a');
+  stop();
+});
+
+it('after the first scroll: a card on screen (≥60%) for 1s prefetches its doctor once, with the decoded slug', () => {
   const onDwell = jest.fn();
   const a = card(root, 'دکتر-تست-0');
   const stop = startBookingDwellPrefetch(root, onDwell);
+  scrolled();
   show(a);
   jest.advanceTimersByTime(DWELL_MS - 1);
   expect(onDwell).not.toHaveBeenCalled();
@@ -70,6 +87,7 @@ it('a card scrolled past (<1s) or barely visible (<60%) is not prefetched', () =
   const a = card(root, 'a');
   const b = card(root, 'b');
   startBookingDwellPrefetch(root, onDwell);
+  scrolled();
   show(a);
   jest.advanceTimersByTime(DWELL_MS - 100);
   hide(a);
