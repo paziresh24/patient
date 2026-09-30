@@ -87,19 +87,29 @@ const fetchOnlineServicesPiece = (qc: QueryClient, s: string) =>
  * they are answered from the cache instead (docs/performance.md). Only pieces whose fetchers send no
  * analytics: the header fetchers (name, expertise, image, biography) report to Splunk and keep their
  * timing. Consult services only when the tapped search card says the doctor has online visit.
+ *
+ * A prefetch that fails is dropped from the cache unless the profile is already reading it: the
+ * profile must start as it would without a prefetch (its own request, search placeholders), not
+ * from a cached error — a cached centers/Saman error hid the booking card until the retry, then
+ * showed it again (a large layout shift).
  */
 export function prefetchBookingPieces(qc: QueryClient, slug: string, university: string | undefined) {
   const key = (piece: string, ...deps: unknown[]) => pieceKey(slug, university, piece, ...deps);
   const opts = { staleTime: Q.staleTime, retry: Q.retry };
-  void qc.prefetchQuery(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
+  const prefetch = (queryKey: unknown[], fn: () => Promise<unknown>, o: Record<string, unknown>) =>
+    void qc.prefetchQuery(queryKey, fn, o).then(() => {
+      const query = qc.getQueryCache().find(queryKey, { exact: true });
+      if (query?.state.status === 'error' && query.getObserversCount() === 0) qc.removeQueries(queryKey, { exact: true });
+    });
+  prefetch(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
   // The in-person card's "average waiting time" line; without it the card grew 28px after opening.
-  void qc.prefetchQuery(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
+  prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
   const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
   if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) {
-    void qc.prefetchQuery(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
   }
   // Same key and fetcher as useSamanDoctorAvailabilityStatus (its staleTime too).
-  void qc.prefetchQuery([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
+  prefetch([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
     staleTime: 60_000,
   });
 }

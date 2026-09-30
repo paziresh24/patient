@@ -313,6 +313,29 @@ describe('prefetchBookingPieces (started at the tap)', () => {
     expect(P.fetchOnlineServices.mock.calls.length).toBe(before.online);
   });
 
+  it('a failed prefetch leaves nothing cached: the profile starts as without it (own request)', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
+    prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
+    await waitFor(() => expect(d.centers).toBeDefined());
+    const P = jest.requireMock('@/modules/profile/functions/profilePieces');
+    const failed = d.centers;
+    delete d.centers; // the retry (and the profile's own request) get a fresh deferred
+    failed.reject(new Error('network'));
+    await waitFor(() => expect(d.centers).toBeDefined(), { timeout: 3000 }); // retry: 1 (after ~1s)
+    const retry = d.centers;
+    delete d.centers;
+    retry.reject(new Error('network'));
+    const centersKey = ['profilePiece', 'centers', FIXTURE_SLUG, null, FIXTURE_SLUG];
+    await waitFor(() => expect(qc.getQueryCache().find(centersKey, { exact: true })).toBeUndefined());
+
+    const calls = P.fetchCenters.mock.calls.length;
+    const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap(qc) });
+    await waitFor(() => expect(P.fetchCenters.mock.calls.length).toBe(calls + 1));
+    d.centers.resolve(R.centers);
+    await waitFor(() => expect(result.current.pieces.centers).toEqual(R.centers));
+  });
+
   it('no online-visit request when the tapped card has no online visit', async () => {
     const qc = new QueryClient();
     const hit = { ...consultHit(FIXTURE_SLUG), center_id: ['c1'], consult_services: [] };
