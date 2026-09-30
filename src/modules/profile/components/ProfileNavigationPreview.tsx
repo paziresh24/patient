@@ -11,15 +11,12 @@ import { formatAverageRate } from '@/modules/profile/utils/getAverageRate';
 import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShowProfileHeadRateBox';
 import useCustomize from '@/common/hooks/useCustomize';
 import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
+import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
+
+export { profileSlugFromUrl };
 
 /** A tap counts as the start of the navigation it triggers for this long. */
 const TAP_TO_ROUTE_START_MS = 3000;
-
-/** `/dr/<slug>/…` → the slug (still URL-encoded), else null. */
-export const profileSlugFromUrl = (url: string): string | null => {
-  const match = /^\/dr\/([^/?#]+)/.exec(url);
-  return match ? match[1] : null;
-};
 
 type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
 

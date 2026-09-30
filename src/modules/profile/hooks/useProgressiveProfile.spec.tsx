@@ -290,6 +290,27 @@ describe('prefetchBookingPieces (started at the tap)', () => {
     expect(samanDoctorAvailabilityStatus).toHaveBeenCalledTimes(1);
   });
 
+  it('still in flight when the profile opens: the booking card stays loading and waits for that same request', async () => {
+    const qc = new QueryClient();
+    qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
+    prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
+    await waitFor(() => ['centers', 'online', 'saman'].forEach(k => expect(d[k]).toBeDefined()));
+
+    const P = jest.requireMock('@/modules/profile/functions/profilePieces');
+    const before = { centers: P.fetchCenters.mock.calls.length, online: P.fetchOnlineServices.mock.calls.length };
+    const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap(qc) });
+    await waitFor(() => expect(d.name).toBeDefined()); // the profile's own queries have started
+    expect(qc.getQueryState(['profilePiece', 'centers', FIXTURE_SLUG, null, FIXTURE_SLUG])?.status).toBe('loading');
+    expect(P.fetchCenters.mock.calls.length).toBe(before.centers);
+
+    d.centers.resolve(R.centers);
+    d.online.resolve({ services: [], channels: [] });
+    await waitFor(() => expect(result.current.pieces.centers).toEqual(R.centers));
+    await waitFor(() => expect(result.current.pieces.onlineServices).toEqual([]));
+    expect(P.fetchCenters.mock.calls.length).toBe(before.centers);
+    expect(P.fetchOnlineServices.mock.calls.length).toBe(before.online);
+  });
+
   it('no online-visit request when the tapped card has no online visit', async () => {
     const qc = new QueryClient();
     const hit = { ...consultHit(FIXTURE_SLUG), center_id: ['c1'], consult_services: [] };
