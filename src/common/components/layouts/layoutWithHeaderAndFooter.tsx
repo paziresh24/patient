@@ -41,7 +41,7 @@ export const LayoutWithHeaderAndFooter = ({
           shouldShowPromoteApp={shouldShowPromoteApp}
         />
       )}
-      <div className="flex flex-col flex-grow w-full">{children}</div>
+      <div className="flex min-h-0 w-full flex-grow flex-col">{children}</div>
       {customize.showFooter &&
         !isWebView &&
         showFooter &&
