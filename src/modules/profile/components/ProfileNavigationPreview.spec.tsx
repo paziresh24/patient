@@ -1,3 +1,4 @@
+jest.mock('@/modules/profile/functions/preloadProfileAsideCode', () => ({ preloadProfileAsideCode: jest.fn() }));
 // The real header (Plasmic) is covered by the profile page tests; here only what the preview feeds it.
 jest.mock('@/modules/profile/components/ProfileHead', () => ({
   ProfileHead: (p: any) => (

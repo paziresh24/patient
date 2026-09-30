@@ -12,6 +12,7 @@ import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShow
 import useCustomize from '@/common/hooks/useCustomize';
 import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
 import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
+import { preloadProfileAsideCode } from '@/modules/profile/functions/preloadProfileAsideCode';
 
 export { profileSlugFromUrl };
 
@@ -82,6 +83,7 @@ export const ProfileNavigationPreview = () => {
       if (decoded && tapped) {
         try {
           prefetchBookingPieces(queryClient, decoded, university);
+          preloadProfileAsideCode();
         } catch {
           // Best-effort; never let a prefetch break the navigation.
         }
