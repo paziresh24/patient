@@ -66,7 +66,7 @@ const DesktopDrawerPanel = ({
   originRect?: OriginRect | null;
 }) => {
   const isFlush = className?.includes('!p-0');
-  const accessibleLabel = title ?? description ?? 'sheet';
+  const accessibleLabel = title ?? description ?? 'پنجره';
   const overlayZ = DRAWER_BASE_Z + level * 10;
   const panelZ = DRAWER_BASE_Z + 1 + level * 10;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -194,7 +194,7 @@ const MobileDrawerPanel = ({
 }) => {
   const Root = nested ? Drawer.NestedRoot : Drawer.Root;
   const isFlush = className?.includes('!p-0');
-  const accessibleLabel = title ?? description ?? 'sheet';
+  const accessibleLabel = title ?? description ?? 'پنجره';
 
   return (
     <Root
