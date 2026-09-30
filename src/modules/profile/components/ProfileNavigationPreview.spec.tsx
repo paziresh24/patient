@@ -1,4 +1,8 @@
-jest.mock('@/modules/profile/functions/preloadProfileAsideCode', () => ({ preloadProfileAsideCode: jest.fn() }));
+var mockPreviewBooking: any = null; // eslint-disable-line no-var
+jest.mock('@/modules/profile/functions/preloadProfileAsideCode', () => ({
+  preloadProfileAsideCode: jest.fn(() => Promise.resolve()),
+  loadedPreviewBooking: () => mockPreviewBooking,
+}));
 // The real header (Plasmic) is covered by the profile page tests; here only what the preview feeds it.
 jest.mock('@/modules/profile/components/ProfileHead', () => ({
   ProfileHead: (p: any) => (
@@ -89,6 +93,54 @@ describe('ProfileNavigationPreview', () => {
     act(() => getByText('کارت').click());
     emit('routeChangeStart', encodeURI('/dr/دکتر-الف/'));
     expect(container.querySelector('[data-profile-preview]')).not.toBeNull();
+  });
+
+  describe('booking card', () => {
+    const tapPreview = (container: HTMLElement, getByText: any) => {
+      act(() => getByText('کارت').click());
+      emit('routeChangeStart', encodeURI('/dr/دکتر-الف/'));
+      return container.querySelector('[data-profile-preview]')!;
+    };
+    afterEach(() => {
+      mockPreviewBooking = null;
+    });
+
+    it('prefetched data and loaded code: the real card, built for the decoded slug — no skeleton', () => {
+      const build = jest.fn((..._a: any[]) => ({ sectionId: 'booking' }));
+      mockPreviewBooking = { buildPreviewBookingSection: build, PreviewBooking: () => <div data-testid="real-booking">کادر</div> };
+      const { container, getByText } = setup();
+      const preview = tapPreview(container, getByText);
+      expect(preview.querySelector('[data-testid="real-booking"]')).not.toBeNull();
+      expect(build.mock.calls[0][1]).toBe('دکتر-الف');
+    });
+
+    it('data not in the cache yet: the skeleton, then the card as soon as the data lands', () => {
+      let ready = false;
+      mockPreviewBooking = {
+        buildPreviewBookingSection: () => (ready ? { sectionId: 'booking' } : null),
+        PreviewBooking: () => <div data-testid="real-booking" />,
+      };
+      let qc!: QueryClient;
+      const { container, getByText } = setup(c => (qc = c));
+      const preview = tapPreview(container, getByText);
+      expect(preview.querySelector('[data-testid="real-booking"]')).toBeNull();
+      ready = true;
+      act(() => qc.setQueryData(['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف'], [{ id: 'c1' }]));
+      expect(container.querySelector('[data-testid="real-booking"]')).not.toBeNull();
+    });
+
+    it('a failing build keeps the skeleton instead of breaking the navigation', () => {
+      mockPreviewBooking = {
+        buildPreviewBookingSection: () => {
+          throw new Error('x');
+        },
+        PreviewBooking: () => <div data-testid="real-booking" />,
+      };
+      const { container, getByText } = setup();
+      const preview = tapPreview(container, getByText);
+      expect(preview).not.toBeNull();
+      expect(preview.querySelector('[data-testid="real-booking"]')).toBeNull();
+    });
   });
 
   it('no preview for Back/Forward (no tap) or non-profile routes', () => {

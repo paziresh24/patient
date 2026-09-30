@@ -72,6 +72,7 @@ export const Services = ({
   hamdastWidgetsData,
   dontShowDeactiveBox,
   progressivePending,
+  preview,
 }: {
   id: string;
   expertises: any;
@@ -87,6 +88,12 @@ export const Services = ({
   dontShowDeactiveBox?: boolean;
   /** progressive profile shell still loading pieces (analytics wait for the doctor id) */
   progressivePending?: boolean;
+  /**
+   * Drawn inside the search → profile navigation preview (ProfileNavigationPreview) from prefetched
+   * data: no analytics, no GrowthBook writes, no requests of its own, no Saman refresh. The real
+   * card mounts on the profile and does all of that exactly as before (docs/performance.md §۳.۱۸).
+   */
+  preview?: boolean;
 }) => {
   const router = useRouter();
   const [servicesRef, inViewServices] = useInView({
@@ -101,6 +108,7 @@ export const Services = ({
   // GB payload listing a slug ≠ feature on. Attribute `slug` must match exactly (e.g. …-3), and
   // features must be ready — otherwise Hami is never called and Plasmic keeps the hardcoded 3-day line.
   useLayoutEffect(() => {
+    if (preview) return;
     if (!growthbook || !slug) {
       setFeatureFromSlugAttr(false);
       return;
@@ -112,7 +120,7 @@ export const Services = ({
     setFeatureFromSlugAttr(growthbook.isOn('online-visit-chat-lifecycle-duration'));
   }, [growthbook, slug, growthbook?.ready, featureFromHook]);
 
-  const useChatLifecycleDuration = featureFromHook || featureFromSlugAttr;
+  const useChatLifecycleDuration = !preview && (featureFromHook || featureFromSlugAttr);
   // Profile already has doctor.user_id (information.user_id) in the normal flow → Hami directly.
   // Fall back to profileData.user_id when information omits it; slug only when both missing.
   const profileDoctorUserId = doctor?.user_id ?? profileData?.user_id ?? profileData?.information?.user_id;
@@ -124,7 +132,7 @@ export const Services = ({
     });
 
   const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
-    enabled: !!slug,
+    enabled: !!slug && !preview,
   });
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
@@ -172,7 +180,7 @@ export const Services = ({
   const onlineVisitVisibilitySentRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || preview) return;
     // Progressive profile: the card can be revealed before the doctor's id arrives; wait for it so
     // the payload carries doctor_id as on a full render.
     if (progressivePending && !id) return;
@@ -206,7 +214,7 @@ export const Services = ({
   const needsOnlineServices = showOnlineVisit && !!consultCenter;
 
   const onlineServicesQuery = useDoctorCenterServices(slug, CENTERS.CONSULT, {
-    enabled: !!slug && needsOnlineServices,
+    enabled: !!slug && needsOnlineServices && !preview,
   });
 
   const onlineVisitServices = useMemo(() => {
@@ -489,7 +497,7 @@ export const Services = ({
           ))}
       </div>
 
-      {isMobile && !inViewServices && (
+      {isMobile && !inViewServices && !preview && (
         <div
           className={classNames('fixed z-50 w-full p-3 bg-white border-t bottom-16 shadow-card border-slate-100', {
             'bottom-0': isWebView,

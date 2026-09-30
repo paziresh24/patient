@@ -130,6 +130,7 @@ export const Aside = (data: any) => {
           profileData,
           isBulk,
           progressivePending,
+          preview: data.bookingPreview,
         };
       },
       children: (props: any) => (

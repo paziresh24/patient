@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { BookingHintsContext, BookingSkeleton, bookingSkeletonHeight, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { assembleProfile } from '@/modules/profile/functions/assembleProfile';
@@ -12,14 +12,14 @@ import { shouldShowProfileHeadRateBox } from '@/modules/profile/utils/shouldShow
 import useCustomize from '@/common/hooks/useCustomize';
 import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
 import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
-import { preloadProfileAsideCode } from '@/modules/profile/functions/preloadProfileAsideCode';
+import { loadedPreviewBooking, preloadProfileAsideCode } from '@/modules/profile/functions/preloadProfileAsideCode';
 
 export { profileSlugFromUrl };
 
 /** A tap counts as the start of the navigation it triggers for this long. */
 const TAP_TO_ROUTE_START_MS = 3000;
 
-type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
+type Preview = { slug: string; decoded: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
 
 /**
  * Instant first frame for search → profile on mobile.
@@ -29,7 +29,8 @@ type Preview = { slug: string; seed: HeadSeed | null; headerHtml: string; head: 
  * transition expires) — all that time the user saw the search page, then a dimmed 3-dot overlay.
  * Instead, the moment the tapped navigation starts, this paints what the profile's first frame will
  * be: the site header, the profile head filled from the tapped card (name, the card's already-cached
- * photo, chips) and the booking/address skeletons, at the exact positions of the real page
+ * photo, chips), the real booking card when a pause/tap already prefetched its data (PreviewBooking,
+ * else its skeleton) and the address skeleton, at the exact positions of the real page
  * (measured at 412px). When the profile commits, the search page — and this layer with it — is
  * hidden (keep-alive), so the real page simply takes its place.
  *
@@ -41,6 +42,8 @@ export const ProfileNavigationPreview = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
+  // Re-render when the booking data or the preview booking code lands while the preview is up.
+  const [, refresh] = useReducer((n: number) => n + 1, 0);
   const customize = useCustomize(state => state.customize);
   const university = customize?.partnerKey || undefined;
 
@@ -83,7 +86,7 @@ export const ProfileNavigationPreview = () => {
       if (decoded && tapped) {
         try {
           prefetchBookingPieces(queryClient, decoded, university);
-          preloadProfileAsideCode();
+          void preloadProfileAsideCode().then(refresh);
         } catch {
           // Best-effort; never let a prefetch break the navigation.
         }
@@ -95,6 +98,7 @@ export const ProfileNavigationPreview = () => {
       const header = document.querySelector('header');
       setPreview({
         slug,
+        decoded: decoded ?? slug,
         seed: getProfileSeedFromSearch(queryClient, slug),
         headerHtml: header?.outerHTML ?? '',
         head: buildPreviewHead(queryClient, slug),
@@ -113,7 +117,22 @@ export const ProfileNavigationPreview = () => {
     };
   }, [router.events, queryClient, university]);
 
+  useEffect(() => {
+    if (!preview) return;
+    const mine = (key: readonly unknown[]) => key.includes(preview.decoded);
+    return queryClient.getQueryCache().subscribe(event => {
+      if (event?.type === 'updated' && mine(event.query.queryKey)) refresh();
+    });
+  }, [preview, queryClient]);
+
   if (!preview) return null;
+  const previewBooking = loadedPreviewBooking();
+  let bookingSection: any = null;
+  try {
+    bookingSection = previewBooking?.buildPreviewBookingSection(queryClient, preview.decoded, customize) ?? null;
+  } catch {
+    bookingSection = null; // the preview must never break the navigation; keep the skeleton
+  }
   const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
   return (
     <div
@@ -140,11 +159,17 @@ export const ProfileNavigationPreview = () => {
         ) : (
           <ProfileHeadSkeleton seed={preview.seed} />
         )}
-        <BookingHintsContext.Provider value={previewHints}>
-          <div style={{ height: bookingSkeletonHeight(previewHints) }}>
-            <BookingSkeleton />
+        {bookingSection && previewBooking ? (
+          <div className="flex flex-col space-y-3">
+            <previewBooking.PreviewBooking section={bookingSection} />
           </div>
-        </BookingHintsContext.Provider>
+        ) : (
+          <BookingHintsContext.Provider value={previewHints}>
+            <div style={{ height: bookingSkeletonHeight(previewHints) }}>
+              <BookingSkeleton />
+            </div>
+          </BookingHintsContext.Provider>
+        )}
         <div className="h-[663px]">
           <CentersSkeleton />
         </div>
