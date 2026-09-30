@@ -746,8 +746,8 @@ html[data-doctor-device="1"] body {
 }
 
 /*
- * Search ↔ doctor profile fade on mobile (routeFade.ts, docs/performance.md §۳.۲۰): the navigation
- * preview fades in over the search page; the other search ↔ profile changes crossfade through a View
+ * Page-change fade on mobile (routeFade.ts, docs/performance.md §۳.۲۰): the search → profile
+ * navigation preview fades in over the search page; every other page change crossfades through a View
  * Transition, shortened from the browser's 250ms default. Opacity only: no layout change.
  */
 @keyframes p24-route-fade-in {
