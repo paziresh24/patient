@@ -40,6 +40,12 @@ import { getProfileOnlineVisitVisibility } from '@/modules/profile/utils/onlineV
 import { shouldShowRismanExternalBooking } from '@/modules/profile/utils/rismanBookingVisibility';
 import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
+import {
+  BookingHintsContext,
+  BookingSkeleton,
+  bookingSkeletonHeight,
+  type BookingHints,
+} from '@/modules/profile/components/ProfileSectionSkeleton';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -354,7 +360,16 @@ export const Services = ({
   }
 
   if (samanPending) {
-    return <Skeleton w="100%" h="198px" rounded="lg" />;
+    // Same skeleton as the booking section's own pending state (not a plain box), with only the
+    // cards this doctor has — so when the reveal gate times out on a slow Saman, nothing changes.
+    const hints: BookingHints = { online: showOnlineVisit ? {} : false, presence: hasPresence };
+    return (
+      <BookingHintsContext.Provider value={hints}>
+        <div style={{ height: bookingSkeletonHeight(hints) }}>
+          <BookingSkeleton />
+        </div>
+      </BookingHintsContext.Provider>
+    );
   }
 
   // Legacy / fully unavailable: show only Bulk when nothing is bookable
