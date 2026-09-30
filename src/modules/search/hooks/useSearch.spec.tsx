@@ -72,4 +72,28 @@ describe('useSearch — state on a path change', () => {
     act(() => rerender());
     expect(result.current.result).toHaveLength(40);
   });
+
+  it('a new URL whose query is already cached (same data object) ends loading — keep-alive `/s` → `/s/?`', () => {
+    mockRouter = { query: {}, asPath: '/s' };
+    const { result, rerender } = renderHook(() => useSearch());
+    expect(result.current.result).toHaveLength(20);
+
+    mockRouter = { query: {}, asPath: '/s/?' };
+    act(() => rerender());
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.result).toHaveLength(20);
+  });
+
+  it('a URL change with the same next-page data does not append that page twice', () => {
+    const { result, rerender } = renderHook(() => useSearch());
+    mockRouter = { query: { params: ['tehran'], page: '2' }, asPath: '/s/tehran/?page=2' };
+    mockRequest = { ...mockRequest, data: response(doctors(20, 'c'), 2) };
+    act(() => rerender());
+    expect(result.current.result).toHaveLength(40);
+
+    mockRouter = { query: { params: ['tehran'], page: '2' }, asPath: '/s/tehran?page=2' };
+    act(() => rerender());
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.result).toHaveLength(40);
+  });
 });
