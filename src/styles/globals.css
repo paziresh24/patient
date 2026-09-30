@@ -744,3 +744,30 @@ html[data-doctor-device="1"] body {
     animation: none;
   }
 }
+
+/*
+ * Search ↔ doctor profile fade on mobile (routeFade.ts, docs/performance.md §۳.۲۰): the navigation
+ * preview fades in over the search page; the other search ↔ profile changes crossfade through a View
+ * Transition, shortened from the browser's 250ms default. Opacity only: no layout change.
+ */
+@keyframes p24-route-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+[data-profile-preview] {
+  animation: p24-route-fade-in 150ms ease-out both;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 150ms;
+  animation-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-profile-preview] {
+    animation: none;
+  }
+}
