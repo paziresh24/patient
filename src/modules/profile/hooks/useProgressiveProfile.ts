@@ -14,6 +14,8 @@ import { assembleProfile, type AggregatorOptions } from '@/modules/profile/funct
 import * as P from '@/modules/profile/functions/profilePieces';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { CENTERS } from '@/common/types/centers';
+import { filterBookableMappedCenterServices, mapDoctorCenterServices } from '@/modules/booking/functions/mapDoctorCenterServices';
+import { onlineVisitFirstAvailableQuery } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
 import { findSearchDoctor, seedPiecesFromSearchDoctor, type SeedPieces } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { getProfileSeedFromSearch, type ProfileSeed } from '@/modules/profile/utils/profileSeedFromSearch';
 import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
@@ -97,19 +99,33 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
   const key = (piece: string, ...deps: unknown[]) => pieceKey(slug, university, piece, ...deps);
   const opts = { staleTime: Q.staleTime, retry: Q.retry };
   const prefetch = (queryKey: unknown[], fn: () => Promise<unknown>, o: Record<string, unknown>) =>
-    void qc.prefetchQuery(queryKey, fn, o).then(() => {
+    qc.prefetchQuery(queryKey, fn, o).then(() => {
       const query = qc.getQueryCache().find(queryKey, { exact: true });
       if (query?.state.status === 'error' && query.getObserversCount() === 0) qc.removeQueries(queryKey, { exact: true });
     });
-  prefetch(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
+  const centersDone = prefetch(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
   // The in-person card's "average waiting time" line; without it the card grew 28px after opening.
-  prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
+  void prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
   const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
   if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) {
-    prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    const onlineDone = prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    // The online-visit CTA text ("… حدود ساعت ۱۴:۴۵ …") comes from first-available, requested by the card
+    // only once it is on screen: its text changed (and could wrap) right after the profile opened.
+    // Same services the card shows (Services: bookable 5532 services), same key and fetcher.
+    void Promise.all([centersDone, onlineDone]).then(() => {
+      const centers = qc.getQueryData<any[] | null>(key('centers', slug));
+      const online = qc.getQueryData<{ services: any[] | null }>(key('online', slug));
+      const consult = centers?.find?.((c: any) => String(c?.id) === CENTERS.CONSULT);
+      if (!consult || !Array.isArray(online?.services)) return;
+      filterBookableMappedCenterServices(mapDoctorCenterServices(online!.services, consult.user_center_id)).forEach((service: any) => {
+        if (service?.id == null || service?.user_center_id == null) return;
+        const q = onlineVisitFirstAvailableQuery(String(service.id), String(service.user_center_id));
+        void prefetch(q.queryKey, q.queryFn, { staleTime: q.staleTime, retry: 0 });
+      });
+    });
   }
   // Same key and fetcher as useSamanDoctorAvailabilityStatus (its staleTime too).
-  prefetch([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
+  void prefetch([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
     staleTime: 60_000,
   });
 }

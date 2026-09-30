@@ -28,6 +28,10 @@ jest.mock('@/modules/profile/functions/getProfileData', () => ({ getProfile: jes
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: (...a: any[]) => mockSendEvent(...a) }) }));
 jest.mock('@/common/apis/client', () => ({}));
 jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => ({ samanDoctorAvailabilityStatus: mockGate('saman') }));
+jest.mock('@/common/apis/services/booking/getFirstAvailableBooking', () => ({
+  ...jest.requireActual('@/common/apis/services/booking/getFirstAvailableBooking'),
+  getFirstAvailableBooking: jest.fn((p: any) => ((mockD[`first:${p.service_id}:${p.user_center_id}`] = mockD[`first:${p.service_id}:${p.user_center_id}`] ?? mockDeferred()).promise)),
+}));
 jest.mock('@/modules/profile/functions/profilePieces', () => {
   const real = jest.requireActual('@/modules/profile/functions/profilePieces');
   return {
@@ -334,6 +338,25 @@ describe('prefetchBookingPieces (started at the tap)', () => {
     await waitFor(() => expect(P.fetchCenters.mock.calls.length).toBe(calls + 1));
     d.centers.resolve(R.centers);
     await waitFor(() => expect(result.current.pieces.centers).toEqual(R.centers));
+  });
+
+  it("prefetches the online-visit CTA's first free slot for each bookable consult service, under the card's key", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
+    prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
+    await waitFor(() => ['centers', 'online'].forEach(k => expect(d[k]).toBeDefined()));
+    d.centers.resolve(R.centers); // includes 5532 with user_center_id 'uc-consult'
+    d.online.resolve({
+      services: [
+        { id: 'cs1|1', can_booking: true, service: { id: 'sv1', title: 'ویزیت آنلاین' } },
+        { id: 'cs2|1', can_booking: false, can_request: false, service: { id: 'old', title: 'قدیمی' } },
+      ],
+      channels: [],
+    });
+    await waitFor(() => expect(d['first:sv1:uc-consult']).toBeDefined());
+    expect(d['first:old:uc-consult']).toBeUndefined(); // not bookable: the card does not show it
+    d['first:sv1:uc-consult'].resolve({ status: 0, result: { free_turn: { from: 1790000000 } } });
+    await waitFor(() => expect(qc.getQueryData(['firstAvailableBooking', '5532', 'sv1', 'uc-consult'])).toBeDefined());
   });
 
   it('no online-visit request when the tapped card has no online visit', async () => {
