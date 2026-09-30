@@ -24,6 +24,8 @@ import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import Suggestion from '@/modules/search/view/suggestion';
+import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
+import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
 import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
@@ -43,18 +45,6 @@ const Sort = dynamic(() => import('@/modules/search/components/filters/sort'), {
   loading: () => <Skeleton w="100%" h="3rem" />,
   ssr: false,
 });
-// LCP fix (DR-08 §۱۸, docs/dev-requests/dr-08-listing-pagespeed.md): this banner used to be
-// `ssr: false`, which meant the server sent nothing for it and its own text could not paint until
-// the chunk was downloaded and mounted. RUM (index=p24_web_vitals) showed that on 20% of mobile
-// `listing_specialty_city` views this banner's text *is* the LCP element, with a p75
-// `elementRenderDelay` of 3.8s — i.e. the largest paint on the page was waiting on a client-only
-// component. Nothing in it needs the browser: both of its shapes are derived from `selectedCategory`
-// /`isConsult`, which are already resolved server-side, and the substitute-doctor request it makes is
-// gated behind `enabled: modalProps.isOpen`. `dynamic()` is kept (without `ssr: false`) so the chunk
-// still stays out of the initial JS bundle for TBT — only the *markup* moves to the server.
-const ConsultBanner = dynamic(() => import('@/modules/search/components/consultBanner'), {
-  loading: () => <Skeleton w="100%" h="4rem" />,
-});
 const { publicRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
@@ -70,6 +60,15 @@ import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverla
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
+
+// Start loading the lazy parts of the first render as soon as this page's code runs (on a client
+// navigation: before its first render), so the search box and the results list render in their
+// first commit instead of a painted frame later. Same chunks this page renders anyway.
+// docs/performance.md §۳.۲۱
+if (typeof window !== 'undefined') {
+  preloadSearchBox().catch(() => {});
+  loadResultsCode();
+}
 
 const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes }: any) => {
   const { isMobile } = useResponsive();
@@ -388,30 +387,24 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
                   )}
                 </div>
               )}
-              {customize.showConsultServices &&
-                (showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner ? (
-                  <div className="mb-3 md:hidden">
-                    <Fragment
-                      name="ConsultBanner"
-                      props={{
-                        categoryValue: selectedCategory?.value,
-                        categoryTitle: selectedCategory?.title,
-                        isHide: isConsult,
-                      }}
-                    />
-                  </div>
-                ) : (
-                  // This wrapper used to carry a `min-height` estimate (getConsultBannerReservedSpace)
-                  // because ConsultBanner was `ssr: false` and popped in after its chunk mounted. Now
-                  // that it is server-rendered (see the `dynamic()` call above) the real card is part
-                  // of the first paint, so an estimate can only be wrong: measured on the production
-                  // build, the reserved 5rem exceeded the real 4.06rem card on the city-root shape,
-                  // i.e. the estimate had turned into permanent dead space rather than a CLS guard.
-                  <div className="md:hidden">
-                    <ConsultBanner />
-                  </div>
-                ))}
-              <Result />
+              {customize.showConsultServices && (showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner) && (
+                <div className="mb-3 md:hidden">
+                  <Fragment
+                    name="ConsultBanner"
+                    props={{
+                      categoryValue: selectedCategory?.value,
+                      categoryTitle: selectedCategory?.title,
+                      isHide: isConsult,
+                    }}
+                  />
+                </div>
+              )}
+              {/* The non-Plasmic consult banner is rendered by Result (same place in the DOM) so it can
+                  appear together with the list instead of reshaping above the loading skeleton
+                  (docs/performance.md §۳.۲۱). It is server-rendered (DR-08 §۱۸), no reserved min-height. */}
+              <Result
+                showConsultBanner={customize.showConsultServices && !(showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner)}
+              />
             </div>
           )}
         </div>

@@ -13,8 +13,23 @@ import Text from '@/common/components/atom/text';
 import axios from 'axios';
 import { getErrorMessage } from '@/common/utils/errorHandler';
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import dynamic from 'next/dynamic';
+import { useEffect, useRef, useState } from 'react';
+import { isResultsCodeReady, loadResultsCode } from '../../functions/resultsCode';
+// LCP fix (DR-08 §۱۸, docs/dev-requests/dr-08-listing-pagespeed.md): this banner used to be
+// `ssr: false`, which meant the server sent nothing for it and its own text could not paint until
+// the chunk was downloaded and mounted. RUM (index=p24_web_vitals) showed that on 20% of mobile
+// `listing_specialty_city` views this banner's text *is* the LCP element, with a p75
+// `elementRenderDelay` of 3.8s — i.e. the largest paint on the page was waiting on a client-only
+// component. Nothing in it needs the browser: both of its shapes are derived from `selectedCategory`
+// /`isConsult`, which are already resolved server-side, and the substitute-doctor request it makes is
+// gated behind `enabled: modalProps.isOpen`. `dynamic()` is kept (without `ssr: false`) so the chunk
+// still stays out of the initial JS bundle for TBT — only the *markup* moves to the server.
+// No loading placeholder: on a client navigation the banner is held back until the list is revealed
+// (see `hold` below), so a placeholder would only appear and then collapse (docs/performance.md §۳.۲۱).
+const ConsultBanner = dynamic(() => import('@/modules/search/components/consultBanner'), { loading: () => null });
 
-export const Result = () => {
+export const Result = ({ showConsultBanner = false }: { showConsultBanner?: boolean }) => {
   const {
     query: { params, ...query },
   } = useRouter();
@@ -23,6 +38,29 @@ export const Result = () => {
   const { changeRoute } = useSearchRouting();
   const city = useSearchStore(state => state.city);
   const geoLocation = useSearchStore(state => state.geoLocation);
+
+  // On a client navigation from another page the list's code (and the banner's) is not loaded yet.
+  // Keep the loading skeleton until it is, instead of dropping to an empty column for a few frames
+  // (docs/performance.md §۳.۲۱). Only a mount that actually showed the skeleton waits: an SSR/hydrated
+  // render never does, so its markup is unchanged.
+  const loadingList = isLoading && !isError && result.length == 0;
+  const [codeReady, setCodeReady] = useState(isResultsCodeReady);
+  const [awaitingCode, setAwaitingCode] = useState(false);
+  if (loadingList && !codeReady && !awaitingCode) setAwaitingCode(true);
+  useEffect(() => {
+    if (!awaitingCode || codeReady) return;
+    let active = true;
+    loadResultsCode().finally(() => active && setCodeReady(true));
+    return () => {
+      active = false;
+    };
+  }, [awaitingCode, codeReady]);
+  const holdForCode = awaitingCode && !codeReady && !isError;
+  const showSkeleton = loadingList || holdForCode;
+  // The skeleton's shape follows the loading-time guess; keep it while holding so it does not
+  // switch from cards to lines under the user once `isLanding` comes from the response.
+  const skeletonLine = useRef(isLanding);
+  if (loadingList) skeletonLine.current = isLanding;
 
   const handleNextPage = () => {
     const currentPage = (query?.page as string) ? (query?.page as string) : 1;
@@ -36,6 +74,14 @@ export const Result = () => {
 
   return (
     <>
+      {showConsultBanner && (
+        // Held while the skeleton is up: it keeps what it last showed (nothing yet after a client
+        // navigation) and takes the new category in the same commit that replaces the skeleton, so
+        // growing from the no-category shape never pushes the skeleton down.
+        <div className="md:hidden">
+          <ConsultBanner hold={showSkeleton} />
+        </div>
+      )}
       {isError && (
         <div className="flex flex-col justify-center items-center w-full space-y-3 p-5">
           <span className="font-semibold text-center">
@@ -46,7 +92,7 @@ export const Result = () => {
           <Button onClick={() => refetch()}>تلاش مجدد</Button>
         </div>
       )}
-      {isLoading && !isError && result.length == 0 && (
+      {showSkeleton && (
         <div className="flex flex-col w-full space-y-3">
           <div className="flex flex-col p-5 space-y-4 rounded-lg bg-white">
             <div className="flex items-center space-s-2">
@@ -54,10 +100,10 @@ export const Result = () => {
               <Text>در حال آماده سازی نتایج جستجو ...</Text>
             </div>
           </div>
-          <Loading line={isLanding} />
+          <Loading line={skeletonLine.current} />
         </div>
       )}
-      {(result.length === 0 ? !isLoading : !isError) && (
+      {!holdForCode && (result.length === 0 ? !isLoading : !isError) && (
         <SearchGlobalContextsProvider>
           <Fragment
             name="SearchResults"
