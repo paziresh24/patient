@@ -103,6 +103,28 @@ describe('startRouteFade', () => {
     expect(startViewTransition).not.toHaveBeenCalled();
   });
 
+  it('Back: the address already shows the search page at routeChangeStart; the page on screen decides', async () => {
+    window.history.replaceState(null, '', '/dr/x/');
+    startRouteFade(router);
+    window.history.replaceState(null, '', '/s/tehran/'); // popstate moved the address first
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    emit('routeChangeStart', '/s/tehran/', {});
+    await flush();
+    expect(startViewTransition).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows completed navigations: profile reached by a forward fade, then Back fades too', async () => {
+    startRouteFade(router);
+    emit('routeChangeStart', '/dr/x/', {});
+    await flush();
+    window.history.replaceState(null, '', '/dr/x/');
+    emit('routeChangeComplete', '/dr/x/');
+    window.history.replaceState(null, '', '/s/tehran/');
+    emit('routeChangeStart', '/s/tehran/', {});
+    await flush();
+    expect(startViewTransition).toHaveBeenCalledTimes(2);
+  });
+
   it('no fade for Back on iOS (Safari animates its own swipe-back)', async () => {
     const ua = jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)');
     window.history.replaceState(null, '', '/dr/x/');

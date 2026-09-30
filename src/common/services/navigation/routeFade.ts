@@ -57,6 +57,9 @@ const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 export function startRouteFade(router: RouterLike): () => void {
   let finish: (() => void) | null = null;
   let popState = false;
+  // The page on screen. Not location.pathname: on Back the address already shows the destination
+  // when routeChangeStart fires.
+  let currentPath = location.pathname;
   const onPopState = () => {
     popState = true;
   };
@@ -65,13 +68,17 @@ export function startRouteFade(router: RouterLike): () => void {
     finish?.();
     finish = null;
   };
+  const onComplete = () => {
+    currentPath = location.pathname;
+    done();
+  };
 
   const onStart = (url: string, { shallow }: { shallow?: boolean } = {}) => {
     const wasPop = popState;
     popState = false;
     done();
     if (shallow) return;
-    const direction = routeFadeDirection(location.pathname, url);
+    const direction = routeFadeDirection(currentPath, url);
     if (!direction || !canAnimate()) return;
     if (direction === 'back' && wasPop && isIOS()) return;
     previewShown = false;
@@ -98,13 +105,13 @@ export function startRouteFade(router: RouterLike): () => void {
   window.addEventListener('popstate', onPopState, { capture: true });
   router.events.on('routeChangeStart', onStart);
   // routeChangeComplete runs in the commit's microtasks (after the scroll restore): the new screen.
-  router.events.on('routeChangeComplete', done);
+  router.events.on('routeChangeComplete', onComplete);
   router.events.on('routeChangeError', done);
   return () => {
     done();
     window.removeEventListener('popstate', onPopState, { capture: true });
     router.events.off('routeChangeStart', onStart);
-    router.events.off('routeChangeComplete', done);
+    router.events.off('routeChangeComplete', onComplete);
     router.events.off('routeChangeError', done);
   };
 }
