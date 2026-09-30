@@ -209,6 +209,16 @@ export const Services = ({
     centers,
   ]);
 
+  // Until the doctor's expertise piece lands (progressive shell, navigation preview) the expertise is
+  // the search card's, whose groups carry no id: the Plasmic online-visit card then takes its "no
+  // group" branch and shows a chat-duration row, removed a moment later when the real expertise
+  // (ids) arrives — a 29px jump right after the profile opened. Render the common branch meanwhile;
+  // only the duration-row groups (21/47) swap that one line of text when their ids arrive.
+  const plasmicProfileData =
+    (preview || progressivePending) && !profileData?.expertises?.group_expertises?.length
+      ? { ...profileData, expertises: { ...(profileData?.expertises ?? {}), group_expertises: [{ id: null }] } }
+      : profileData;
+
   const consultCenter = centers.find((center: any) => String(center.id) === CENTERS.CONSULT);
   // full-profile service ids can be stale; always load 5532 services from drprofile when showing online visit.
   const needsOnlineServices = showOnlineVisit && !!consultCenter;
@@ -457,7 +467,7 @@ export const Services = ({
                   name="Services"
                   Component={PlasmicServicesWrapper}
                   args={{
-                    ...profileData,
+                    ...plasmicProfileData,
                     service: serviceWithLifecycleDuration,
                     onEvent: () => onEvent({ centerId: CENTERS.CONSULT, serviceId: service.id }),
                   }}

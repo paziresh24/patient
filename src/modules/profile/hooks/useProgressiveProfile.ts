@@ -82,7 +82,7 @@ const fetchOnlineServicesPiece = (qc: QueryClient, s: string) =>
 
 /**
  * Starts, at the tap, the requests the booking card waits for (centers, consult services, Saman
- * availability), under the exact keys the profile reads. Next renders the new route in a transition
+ * availability, average waiting time), under the exact keys the profile reads. Next renders the new route in a transition
  * that on a mid-range phone commits ~2s after the tap, and the profile's queries only start then; now
  * they are answered from the cache instead (docs/performance.md). Only pieces whose fetchers send no
  * analytics: the header fetchers (name, expertise, image, biography) report to Splunk and keep their
@@ -92,6 +92,8 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
   const key = (piece: string, ...deps: unknown[]) => pieceKey(slug, university, piece, ...deps);
   const opts = { staleTime: Q.staleTime, retry: Q.retry };
   void qc.prefetchQuery(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
+  // The in-person card's "average waiting time" line; without it the card grew 28px after opening.
+  void qc.prefetchQuery(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
   const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
   if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) {
     void qc.prefetchQuery(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);

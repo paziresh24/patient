@@ -28,11 +28,14 @@ export function buildPreviewBookingSection(qc: QueryClient, slug: string, custom
 
   // The doctor's identity (name, expertise) comes from the tapped search card, as for the header.
   const doctor = findSearchDoctor(qc, slug);
+  const waiting = qc.getQueryData<any[] | null>(key('waiting'));
   if (!doctor) return null;
   const pieces: any = {
     ...seedPiecesFromSearchDoctor(doctor),
     validatedSlug: slug,
     centers,
+    // Prefetched with the booking pieces; the search card's own value until it lands.
+    ...(waiting !== undefined && { waitingTime: waiting }),
     onlineServices: consult ? online?.services ?? null : null,
     onlineChannels: consult ? online?.channels ?? [] : [],
   };
@@ -42,18 +45,8 @@ export function buildPreviewBookingSection(qc: QueryClient, slug: string, custom
     options: { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true },
   }).props;
   if (!props.information) return null;
-  // Search results carry expertise group names but no ids, so group_expertises comes out empty and
-  // the online-visit card would take its "no group" branch (a chat-duration row the real card does
-  // not show). Named groups without ids render the common branch; only the two duration-row groups
-  // (ids 21/47) then swap one line of text when the profile commits.
-  const groups = (pieces.expertise ?? []).flatMap((e: any) => e?.groups ?? []).filter((g: any) => g?.name);
-  const expertises =
-    props.expertises?.group_expertises?.length || !groups.length
-      ? props.expertises
-      : { ...props.expertises, group_expertises: groups.map((g: any) => ({ id: null, name: g.name })) };
   const section = Aside({
     ...props,
-    expertises,
     information: { ...(props.information ?? {}) },
     seo: { ...(props.seo ?? {}), slug },
     hamdastWidgets: [],

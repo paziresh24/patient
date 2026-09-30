@@ -272,20 +272,22 @@ describe('prefetchBookingPieces (started at the tap)', () => {
     const qc = new QueryClient();
     qc.setQueryData([ServerStateKeysEnum.Search, 'x'], { search: { result: [consultHit(FIXTURE_SLUG)] } });
     prefetchBookingPieces(qc, FIXTURE_SLUG, undefined);
-    await waitFor(() => ['centers', 'online', 'saman'].forEach(k => expect(d[k]).toBeDefined()));
+    await waitFor(() => ['centers', 'online', 'saman', 'waiting'].forEach(k => expect(d[k]).toBeDefined()));
     // the header fetchers report to Splunk: never started before the profile itself
     ['name', 'expertise', 'image', 'bio', 'slug'].forEach(k => expect(d[k]).toBeUndefined());
     d.centers.resolve(R.centers);
     d.online.resolve({ services: [], channels: [] });
     d.saman.resolve({ centers: [] });
+    d.waiting.resolve(R.waitingTime ?? []);
 
     const P = jest.requireMock('@/modules/profile/functions/profilePieces');
     const { samanDoctorAvailabilityStatus } = jest.requireMock('@/common/apis/services/booking/samanDoctorAvailabilityStatus');
-    const before = { centers: P.fetchCenters.mock.calls.length, online: P.fetchOnlineServices.mock.calls.length };
+    const before = { centers: P.fetchCenters.mock.calls.length, online: P.fetchOnlineServices.mock.calls.length, waiting: P.fetchWaitingTime.mock.calls.length };
     const { result } = renderHook(() => useProgressiveProfile(FIXTURE_SLUG, true), { wrapper: wrap(qc) });
     await waitFor(() => expect(result.current.pieces.centers).toEqual(R.centers));
     expect(P.fetchCenters.mock.calls.length).toBe(before.centers);
     expect(P.fetchOnlineServices.mock.calls.length).toBe(before.online);
+    expect(P.fetchWaitingTime.mock.calls.length).toBe(before.waiting);
     expect(qc.getQueryData([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, FIXTURE_SLUG])).toEqual({ centers: [] });
     expect(samanDoctorAvailabilityStatus).toHaveBeenCalledTimes(1);
   });
