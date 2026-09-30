@@ -19,8 +19,6 @@ interface TurnDetailsDataParam {
   activePaymentStatus: Boolean;
   centerType: CenterType;
   translate: Translate;
-  /** Align with profile online-visit box — +15 then ceil-to-5 display buffer. */
-  useOnlineVisitDisplayBuffer?: boolean;
 }
 
 export const turnDetailsData = ({
@@ -31,7 +29,6 @@ export const turnDetailsData = ({
   paymentStatus,
   activePaymentStatus,
   translate,
-  useOnlineVisitDisplayBuffer = false,
 }: TurnDetailsDataParam) => {
   const { bookTime, trackingCode, waitingTime, centerName, patientName } = data;
 
@@ -44,7 +41,7 @@ export const turnDetailsData = ({
           : translate('patient/appointments:turnDetails.time'),
       value:
         centerType === CenterType.consult
-          ? formatOnlineVisitPatientBookTime(String(bookTime ?? ''), { enabled: useOnlineVisitDisplayBuffer })
+          ? formatOnlineVisitPatientBookTime(String(bookTime ?? ''))
           : bookTime,
       shouldShow:
         status !== BookStatus.requested && ([BookStatus.visited, BookStatus.notVisited, BookStatus.expired].includes(status) || isDelete),

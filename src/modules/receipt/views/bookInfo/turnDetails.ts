@@ -53,11 +53,9 @@ interface TurnDetailsDataParam {
     messengerButtonType?: string;
     possibilityBeingVisited?: boolean;
   };
-  /** Align with profile online-visit box — +15 then ceil-to-5 display buffer. */
-  useOnlineVisitDisplayBuffer?: boolean;
 }
 
-export const turnDetailsData = ({ data, centerType, metaData, useOnlineVisitDisplayBuffer = false }: TurnDetailsDataParam) => {
+export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataParam) => {
   const {
     bookTime,
     trackingCode,
@@ -92,7 +90,7 @@ export const turnDetailsData = ({ data, centerType, metaData, useOnlineVisitDisp
         id: 1,
         name: isOnlineVisit ? 'زمان ارتباط با پزشک' : 'زمان دقیق نوبت',
         value: isOnlineVisit
-          ? formatOnlineVisitPatientBookTime(bookTime, { enabled: useOnlineVisitDisplayBuffer })
+          ? formatOnlineVisitPatientBookTime(bookTime)
           : bookTime,
         type: 'Text',
         isBoldValue: true,
@@ -186,7 +184,7 @@ export const turnDetailsData = ({ data, centerType, metaData, useOnlineVisitDisp
       id: 1,
       name: centerType === CenterType.consult ? 'زمان ارتباط با پزشک' : 'زمان تقریبی نوبت',
       value: centerType === CenterType.consult
-        ? formatOnlineVisitPatientBookTime(bookTime, { enabled: useOnlineVisitDisplayBuffer })
+        ? formatOnlineVisitPatientBookTime(bookTime)
         : bookTime,
       shouldShow: turnStatus !== BookStatus.requested,
       type: 'Text',

@@ -6,10 +6,8 @@ import {
   DefaultServicesProps,
 } from './plasmic/paziresh_24/PlasmicServices';
 import { HTMLElementRefOf } from '@plasmicapp/react-web';
-import { useRouter } from 'next/router';
 import { CENTERS } from '@/common/types/centers';
 import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
-import { useNewOnlineVisitBoxEnabled } from '@/modules/profile/hooks/useNewOnlineVisitBoxEnabled';
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
 import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
@@ -25,32 +23,20 @@ const hideConsultWaitingTime = (waitingTimeInfo: unknown) => {
 
 function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
   const slug = typeof props.seo?.slug === 'string' ? props.seo.slug : '';
-  const router = useRouter();
-  const featureEnabled = useNewOnlineVisitBoxEnabled(slug);
-  const qaOverride =
-    process.env.NODE_ENV === 'development' &&
-    (router.query.new_onlinevisit_box === '1' || router.query.new_onlinevisit_box === 'true');
-
-  const showNewBox = props.type === 'onlineVisit' && (qaOverride || featureEnabled);
+  const isOnlineVisit = props.type === 'onlineVisit';
   const { freeturnMs } = useOnlineVisitFirstAvailable({
-    enabled: showNewBox,
+    enabled: isOnlineVisit,
     serviceId: props.service?.id != null ? String(props.service.id) : undefined,
     userCenterId: props.service?.user_center_id != null ? String(props.service.user_center_id) : undefined,
   });
   const ctaButton = onlineVisitCtaButtonProps(freeturnMs);
   const onlineAbsentFetcher =
-    props.type === 'onlineVisit' && slug
+    isOnlineVisit && slug
       ? { props: { url: onlineVisitAbsentScoreUrl(slug) } }
       : undefined;
 
-  if (!showNewBox) {
-    return (
-      <PlasmicServices
-        root={{ props: { ref, 'data-new-online-visit-box': 'off' } }}
-        {...props}
-        httpRestApiFetcher={onlineAbsentFetcher}
-      />
-    );
+  if (!isOnlineVisit) {
+    return <PlasmicServices root={{ props: { ref } }} {...props} httpRestApiFetcher={onlineAbsentFetcher} />;
   }
 
   return (
