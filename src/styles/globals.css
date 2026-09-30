@@ -692,32 +692,52 @@ html[data-doctor-device="1"] body {
  * Skeleton shimmer — one light band sweeping right→left (RTL reading direction) over every
  * skeleton block (Skeleton atom + profile placeholders). Falls back to a static block when the
  * user prefers reduced motion.
+ *
+ * The band is a pseudo-element moved with `transform`, which the compositor animates off the main
+ * thread. It used to be the block's own background animated via `background-position`, which
+ * repaints every skeleton on the main thread every frame — measured ~2s of Paint (vs ~1.2s without
+ * the animation) between a search-card tap and the profile's first commit at CPU x4, exactly while
+ * the page is being built (docs/performance.md). Same geometry as before: a band half the block's
+ * width, travelling from -150% to 250% of its own width (= background-position -150% → 250% with
+ * background-size 50%).
  */
 @keyframes skeleton-shimmer {
   from {
-    background-position: -150% 0;
+    transform: translateX(-150%);
   }
   to {
-    background-position: 250% 0;
+    transform: translateX(250%);
   }
 }
 .skeleton-shimmer {
+  overflow: hidden;
+}
+/* Only as the band's containing block; never override a positioned skeleton. */
+.skeleton-shimmer:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0; /* physical, in RTL too: the geometry above is in physical pixels */
+  width: 50%;
   background-image: linear-gradient(
     270deg,
     rgba(255, 255, 255, 0) 0%,
     rgba(255, 255, 255, 0.55) 50%,
     rgba(255, 255, 255, 0) 100%
   );
-  background-size: 50% 100%;
-  background-repeat: no-repeat;
+  pointer-events: none;
   animation: skeleton-shimmer 1.4s ease-in-out infinite;
 }
-[dir='rtl'] .skeleton-shimmer {
+[dir='rtl'] .skeleton-shimmer::after {
   animation-direction: reverse;
 }
 @media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer {
+  .skeleton-shimmer::after {
+    content: none;
     animation: none;
-    background-image: none;
   }
 }
