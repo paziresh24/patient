@@ -223,8 +223,6 @@ const MobileDrawerPanel = ({
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
             <Drawer.Handle className="!h-1 !w-10 !rounded-full !bg-slate-200 transition-transform duration-200 active:scale-95" />
           </div>
-          <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>
-          {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
           <div
             className={classNames(
               'no-scroll flex min-h-0 flex-col overscroll-contain',
@@ -236,6 +234,9 @@ const MobileDrawerPanel = ({
           >
             {children}
           </div>
+          {/* After the content: the visible heading (e.g. Modal's header) must come first in the DOM. */}
+          <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>
+          {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
         </Drawer.Content>
       </Drawer.Portal>
     </Root>
