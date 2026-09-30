@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import useResponsive from '@/common/hooks/useResponsive';
 import useSheetHistory from '@/common/hooks/useSheetHistory';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import { splunkInstance } from '@/common/services/splunk';
@@ -37,7 +38,8 @@ const CHIP_CLASS =
  */
 export const OfficeFacilitiesWidget = ({ data, centerId, doctorName = '', profileSlug = '' }: Props) => {
   const [open, setOpen] = useState(false);
-  useSheetHistory(open, () => setOpen(false), 'facilities');
+  const { isMobile } = useResponsive();
+  useSheetHistory(open && isMobile, () => setOpen(false), 'facilities');
 
   const general = data.general ?? [];
   const notes = data.note ?? [];

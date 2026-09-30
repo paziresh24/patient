@@ -40,6 +40,8 @@ interface DsDrawerProps {
   expanded?: boolean;
   /** کارت مبدأ برای shared-element و origin-aware دسکتاپ */
   originRect?: OriginRect | null;
+  /** محتوا خودش `Drawer.Title` قابل‌دیدن دارد (مثل هدر Modal) — عنوان sr-only تکراری ساخته نشود */
+  hasVisibleTitle?: boolean;
 }
 
 const DesktopDrawerPanel = ({
@@ -179,7 +181,9 @@ const MobileDrawerPanel = ({
   mobileOpen,
   onMobileOpenChange,
   onAnimationEnd,
+  hasVisibleTitle,
 }: {
+  hasVisibleTitle?: boolean;
   title?: string;
   description?: string;
   children: ReactNode;
@@ -234,8 +238,7 @@ const MobileDrawerPanel = ({
           >
             {children}
           </div>
-          {/* After the content: the visible heading (e.g. Modal's header) must come first in the DOM. */}
-          <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>
+          {!hasVisibleTitle && <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>}
           {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
         </Drawer.Content>
       </Drawer.Portal>
@@ -256,6 +259,7 @@ export const DsDrawer = ({
   nested = false,
   expanded = false,
   originRect = null,
+  hasVisibleTitle = false,
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
   const [desktopVisible, setDesktopVisible] = useState(false);
@@ -476,6 +480,7 @@ export const DsDrawer = ({
           mobileOpen={mobileOpen}
           onMobileOpenChange={handleMobileOpenChange}
           onAnimationEnd={handleMobileAnimationEnd}
+          hasVisibleTitle={hasVisibleTitle}
         >
           {children}
         </MobileDrawerPanel>

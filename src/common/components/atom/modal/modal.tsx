@@ -2,7 +2,11 @@ import useSheetHistory from '@/common/hooks/useSheetHistory';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import useResponsive from '@/common/hooks/useResponsive';
 import classNames from '@/common/utils/classNames';
+import dynamic from 'next/dynamic';
+import { Drawer } from 'vaul';
 import CloseIcon from '../../icons/close';
+import ClientOnlyPortal from '../../layouts/clientOnlyPortal';
+const Transition = dynamic(() => import('../transition'));
 
 /** بالاتر از شیت‌های معمولی داشبورد (level 0) تا لاگین/پرداخت روی آن‌ها دیده شود */
 const MODAL_LEVEL = 5;
@@ -22,15 +26,64 @@ export interface ModalProps {
   name?: string;
 }
 
+/** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
+const DesktopModal = (props: ModalProps) => {
+  const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noLine, noScroll = false } = props;
+
+  return (
+    <ClientOnlyPortal selector="body">
+      <Transition
+        match={isOpen}
+        animation="fade"
+        duration={180}
+        className="fixed top-0 bottom-0 left-0 right-0 flex items-end md:pb-14 z-infinity pointer-events-auto overscroll-none md:pt-20 md:justify-center md:items-start bg-slate-900 bg-opacity-60"
+        onClick={onClose}
+        id="modal"
+      >
+        <Transition
+          match={isOpen}
+          animation={'bottom'}
+          duration={240}
+          delay={20}
+          className={classNames(
+            'bg-white w-full flex flex-col rounded-tr-xl rounded-tl-xl md:!rounded-lg md:w-[28rem] max-h-screen overflow-auto overscroll-contain',
+            {
+              'h-full overflow-hidden rounded-tr-none rounded-tl-none': fullScreen,
+              'overflow-visible': noScroll,
+            },
+            className,
+          )}
+          onClick={e => e.stopPropagation()}
+        >
+          {noHeader && !noLine && <div className="h-1 mx-auto mt-4 rounded-full w-11 md:hidden bg-slate-300" />}
+          {!noHeader && (
+            <div className="flex items-center justify-between p-4 border-b border-slate-100">
+              <span className="font-bold line-clamp-1">{title}</span>
+              <CloseIcon onClick={onClose} className="cursor-pointer" />
+            </div>
+          )}
+          <div className={classNames('p-5 flex-grow overflow-auto no-scroll', bodyClassName, { 'overflow-visible': noScroll })}>
+            {children}
+          </div>
+        </Transition>
+      </Transition>
+    </ClientOnlyPortal>
+  );
+};
+
 /**
- * مودال سراسری سایت — همان باتم‌شیت داشبورد پزشک (`DsDrawer`): موبایل شیت کشیدنی از پایین،
- * دسکتاپ پنل وسط صفحه. باز بودنش در آدرس ثبت می‌شود و Back مرورگر آن را می‌بندد.
+ * موبایل: همان باتم‌شیت داشبورد پزشک (`DsDrawer`) با Back مرورگر و مسیر در آدرس.
+ * دسکتاپ: همان مودال قبلی، بدون تغییر.
  */
 export const Modal = (props: ModalProps) => {
-  const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noScroll = false, name } = props;
-  const { isDesktop } = useResponsive();
+  const { isMobile } = useResponsive();
+  useSheetHistory(props.isOpen && isMobile, props.onClose, props.name ?? 'modal');
+  if (!isMobile) return <DesktopModal {...props} />;
+  return <MobileModal {...props} />;
+};
 
-  useSheetHistory(isOpen, onClose, name ?? 'modal');
+const MobileModal = (props: ModalProps) => {
+  const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noScroll = false } = props;
 
   return (
     <DsDrawer
@@ -40,20 +93,21 @@ export const Modal = (props: ModalProps) => {
       level={MODAL_LEVEL}
       fullHeight={fullScreen}
       className={classNames('!p-0', { 'overflow-visible': noScroll }, className)}
+      hasVisibleTitle={!noHeader}
     >
       {!noHeader && (
-        <div className="flex items-center justify-between gap-3 px-5 pb-3 border-b border-slate-100 md:pt-4">
-          <div className="font-bold leading-8 line-clamp-1">{title}</div>
-          {!isDesktop && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="بستن"
-              className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
-            >
-              <CloseIcon className="h-5 w-5" />
-            </button>
-          )}
+        <div className="flex items-center justify-between gap-3 px-5 pb-3 border-b border-slate-100">
+          <Drawer.Title asChild>
+            <div className="font-bold leading-8 line-clamp-1">{title}</div>
+          </Drawer.Title>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن"
+            className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
         </div>
       )}
       <div

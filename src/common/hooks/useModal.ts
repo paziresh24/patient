@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import useLockScroll from './useLockScroll';
+import { isMobileViewport } from './useResponsive';
 
 type ModalProps = {
   isOpen: IsOpen;
@@ -12,12 +14,29 @@ type HookProps = {
 type OnClose = () => void;
 type IsOpen = boolean;
 
-/** Scroll lock and the browser Back button are handled by `Modal` itself (sheet + useSheetHistory). */
+/**
+ * Mobile: `Modal` is a bottom sheet that handles scroll lock and browser Back itself.
+ * Desktop: unchanged (scroll lock here).
+ */
 export const useModal = (props?: HookProps) => {
   const [isOpen, setIsOpen] = useState(false);
+  const { lockScroll, openScroll } = useLockScroll();
 
-  const handleOpen = () => setIsOpen(true);
-  const handleClose = () => setIsOpen(false);
+  useEffect(() => {
+    return () => {
+      document.querySelectorAll('#modal').length === 0 && openScroll();
+    };
+  }, []);
+
+  const handleOpen = () => {
+    setIsOpen(true);
+    if (!isMobileViewport()) lockScroll();
+  };
+
+  const handleClose = () => {
+    setIsOpen(false);
+    document.querySelectorAll('#modal').length <= 1 && openScroll();
+  };
 
   return {
     handleOpen,
