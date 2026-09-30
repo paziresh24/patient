@@ -541,6 +541,19 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 
 ---
 
+## ۳.۲۰ محو شدن نرم در جابه‌جایی صفحه‌ها (موبایل) (2026-09-30)
+
+**خواسته‌ی owner:** جابه‌جایی بین صفحه‌ها در موبایل با یه fade نرم (حدود ۱۵۰ms). اول فقط سرچ ↔ پروفایل، بعد همه‌ی صفحه‌ها.
+
+**مکانیزم** (`src/common/services/navigation/routeFade.ts`، از `NavigationPerf`):
+- **سرچ ← پروفایل با پیش‌نمایش:** خود پیش‌نمایش (`[data-profile-preview]`) با CSS از opacity صفر روی صفحه‌ی سرچ ظاهر می‌شه: crossfade واقعی، چون سرچ زیرش دیده می‌شه. بعد پروفایل واقعی جاش میاد که همون فریمه (۳.۱۹). View Transition نمی‌گیره.
+- **بقیه‌ی جابه‌جایی‌ها به یه صفحه‌ی دیگه** (Back به سرچ keep-alive، پروفایل تکراری، خانه، …): View Transition. **در `beforeHistoryChange` شروع می‌شه، نه `routeChangeStart`:** اون موقع داده‌ی صفحه‌ی جدید رسیده و React هنوز رندرش نکرده (اندازه‌گیری: موقع گرفتن تصویر قدیمی، DOM صفحه‌ی جدید هنوز نبود). پس صفحه‌ی قبلی هیچ‌وقت موقع لود داده منجمد نمی‌مونه؛ فقط زمان رندر صفحه‌ی جدید (اندازه‌گیری: ۷۰ تا ۴۰۰ms) و حداکثر `ROUTE_FADE_MAX_WAIT_MS` = ۵۰۰ms.
+- صفحه‌ی روی نمایش از `routeChangeComplete` خونده می‌شه، نه `location`: روی Back آدرس موقع `routeChangeStart` از قبل مقصده.
+- **نه:** دسکتاپ (`min-width: 1024px`)، `prefers-reduced-motion`، shallow، تغییر فقط query/hash در همون صفحه (فیلتر، مرتب‌سازی)، **Back در iOS** (سافاری خودش swipe-back رو انیمیت می‌کنه؛ `popstate` با capture قبل از listener خود Next گرفته می‌شه). مرورگر بدون View Transitions: بدون انیمیشن، مثل قبل.
+- فقط opacity: بدون رویداد، بدون layout shift. **CLS با و بدون fade یکسانه** (۳ جفت، خانه ← سرچ حدود ۰.۷۷ تا ۰.۸۵ در هر دو). اون CLS از قبل روی اولین ورود به سرچ بوده و مال fade نیست.
+
+---
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
@@ -587,4 +600,5 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 | 2026-09-30 | درخشش skeletonها با `transform` روی compositor؛ Paint کمتر، ظاهر یکسان (۳.۱۷) | branch `perf/skeleton-shimmer-compositor` |
 | 2026-09-30 | شروع درخواست‌های کارت نوبت‌دهی با مکث ۱ ثانیه‌ای روی کارت سرچ، فقط موبایل، سقف ۶، نه روی Save-Data/2G (۳.۱۸) | branch `perf/booking-prefetch-on-dwell` |
 | 2026-09-30 | کارت نوبت‌دهی واقعی در پیش‌نمایش، و رفع همه‌ی پرش‌های کارت بعد از ورود از سرچ (۳.۱۹) | branch `perf/booking-prefetch-on-dwell` |
+| 2026-09-30 | محو شدن نرم در جابه‌جایی همه‌ی صفحه‌ها در موبایل: پیش‌نمایش سرچ ← پروفایل fade-in، بقیه View Transition از `beforeHistoryChange` (۳.۲۰) | branch `feat/search-profile-fade` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |

@@ -13,6 +13,7 @@ import useCustomize from '@/common/hooks/useCustomize';
 import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFromSearch';
 import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
 import { loadedPreviewBooking, preloadProfileAsideCode } from '@/modules/profile/functions/preloadProfileAsideCode';
+import { markNavigationPreviewShown } from '@/common/services/navigation/routeFade';
 
 export { profileSlugFromUrl };
 
@@ -96,6 +97,7 @@ export const ProfileNavigationPreview = () => {
         return;
       }
       const header = document.querySelector('header');
+      markNavigationPreviewShown(); // it fades in on its own (no View Transition)
       setPreview({
         slug,
         decoded: decoded ?? slug,
