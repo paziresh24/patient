@@ -1,7 +1,7 @@
 import { drProfileClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 
 const hamiBackClient = axios.create({
@@ -80,18 +80,30 @@ export const fetchChatLifecycleAutoCloseHours = async (params: {
   return typeof hours === 'number' && Number.isFinite(hours) ? hours : null;
 };
 
+/** Query key of a doctor's lifecycle hours resolved from the slug (what the booking prefetch warms). */
+export const chatLifecycleSlugKey = (slug: string) => [ServerStateKeysEnum.ChatLifecycleAutoCloseHours, undefined, slug, undefined];
+
 export const useChatLifecycleAutoCloseHours = ({
   enabled,
   doctorUserId,
   doctorSlug,
   bookId,
+  fallbackSlug,
 }: {
   enabled: boolean;
   doctorUserId?: string | number | null;
   doctorSlug?: string | null;
   bookId?: string | null;
+  /**
+   * Profile: the doctor's slug while `doctorUserId` is set. The hours already resolved by slug (search
+   * pause/tap prefetch, or before the user id arrived) seed the user-id key with their original fetch
+   * time, so the same hours show at once and are not requested again within staleTime.
+   */
+  fallbackSlug?: string | null;
 }) => {
   const canResolve = hasUserId(doctorUserId) || !!doctorSlug || !!bookId;
+  const queryClient = useQueryClient();
+  const seedKey = hasUserId(doctorUserId) && fallbackSlug ? chatLifecycleSlugKey(fallbackSlug) : null;
 
   const query = useQuery(
     [ServerStateKeysEnum.ChatLifecycleAutoCloseHours, doctorUserId, doctorSlug, bookId],
@@ -108,6 +120,9 @@ export const useChatLifecycleAutoCloseHours = ({
       retry: 1,
       // Receipt doctorUserId arrives async after slug→drprofile; keep prior hours to avoid skeleton flash.
       keepPreviousData: true,
+      // Only real hours: a null seed would never count as fetched (no fallback) and stay pending.
+      initialData: () => (seedKey ? queryClient.getQueryData<number | null>(seedKey) ?? undefined : undefined),
+      initialDataUpdatedAt: () => (seedKey ? queryClient.getQueryState(seedKey)?.dataUpdatedAt : undefined),
     },
   );
 

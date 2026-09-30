@@ -26,6 +26,20 @@ describe('revealSectionStates', () => {
       'pending',
     ]);
   });
+  it('a revealed section never goes back to its skeleton when its readiness flips back', () => {
+    const revealed = new Set<string>();
+    let chatPending = false;
+    const ready = (id: string) => id !== 'booking' || !chatPending;
+    expect(revealSectionStates(['booking', 'risman'] as any, ready as any, revealed)).toEqual(['decided', 'decided']);
+    chatPending = true; // the gate's query key moved to the user id and is loading again
+    expect(revealSectionStates(['booking', 'risman'] as any, ready as any, revealed)).toEqual(['decided', 'decided']);
+    // without the set (another doctor): readiness decides as before
+    expect(revealSectionStates(['booking', 'risman'] as any, ready as any)).toEqual(['pending', 'pending']);
+  });
+  it('repeated ids are remembered per occurrence', () => {
+    const revealed = new Set<string>(['widgets#0']);
+    expect(revealSectionStates(['widgets', 'widgets'] as any, () => false, revealed)).toEqual(['decided', 'pending']);
+  });
   it('everything decided when not progressive (ready always true)', () => {
     expect(revealSectionStates(['about', 'seo'] as any, () => true)).toEqual(['decided', 'decided']);
   });

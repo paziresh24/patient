@@ -46,6 +46,7 @@ import {
   bookingSkeletonHeight,
   type BookingHints,
 } from '@/modules/profile/components/ProfileSectionSkeleton';
+import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -71,6 +72,8 @@ export const Services = ({
   enabledWidgets,
   hamdastWidgetsData,
   dontShowDeactiveBox,
+  progressivePending,
+  preview,
 }: {
   id: string;
   expertises: any;
@@ -84,6 +87,14 @@ export const Services = ({
   enabledWidgets?: any[];
   hamdastWidgetsData?: Record<string, any>;
   dontShowDeactiveBox?: boolean;
+  /** progressive profile shell still loading pieces (analytics wait for the doctor id) */
+  progressivePending?: boolean;
+  /**
+   * Drawn inside the search → profile navigation preview (ProfileNavigationPreview) from prefetched
+   * data: no analytics, no GrowthBook writes, no requests of its own, no Saman refresh. The real
+   * card mounts on the profile and does all of that exactly as before (docs/performance.md §۳.۱۹).
+   */
+  preview?: boolean;
 }) => {
   const router = useRouter();
   const [servicesRef, inViewServices] = useInView({
@@ -98,6 +109,7 @@ export const Services = ({
   // GB payload listing a slug ≠ feature on. Attribute `slug` must match exactly (e.g. …-3), and
   // features must be ready — otherwise Hami is never called and Plasmic keeps the hardcoded 3-day line.
   useLayoutEffect(() => {
+    if (preview) return;
     if (!growthbook || !slug) {
       setFeatureFromSlugAttr(false);
       return;
@@ -109,7 +121,10 @@ export const Services = ({
     setFeatureFromSlugAttr(growthbook.isOn('online-visit-chat-lifecycle-duration'));
   }, [growthbook, slug, growthbook?.ready, featureFromHook]);
 
-  const useChatLifecycleDuration = featureFromHook || featureFromSlugAttr;
+  // The preview may not write the slug attribute (search page); evaluate the slug-targeted flag purely.
+  const useChatLifecycleDuration = preview
+    ? featureFromHook || isOnForSlug(growthbook, 'online-visit-chat-lifecycle-duration', slug)
+    : featureFromHook || featureFromSlugAttr;
   // Profile already has doctor.user_id (information.user_id) in the normal flow → Hami directly.
   // Fall back to profileData.user_id when information omits it; slug only when both missing.
   const profileDoctorUserId = doctor?.user_id ?? profileData?.user_id ?? profileData?.information?.user_id;
@@ -118,10 +133,11 @@ export const Services = ({
       enabled: useChatLifecycleDuration,
       doctorUserId: profileDoctorUserId,
       doctorSlug: profileDoctorUserId ? undefined : slug,
+      fallbackSlug: slug,
     });
 
   const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
-    enabled: !!slug,
+    enabled: !!slug && !preview,
   });
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
@@ -169,7 +185,10 @@ export const Services = ({
   const onlineVisitVisibilitySentRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || preview) return;
+    // Progressive profile: the card can be revealed before the doctor's id arrives; wait for it so
+    // the payload carries doctor_id as on a full render.
+    if (progressivePending && !id) return;
     // Wait until Saman settled (or errored) so reason is meaningful; still log pending once if never settles.
     if (!samanLoaded && !samanAvailability.isError) return;
     const key = `${slug}:${onlineVisitVisibility.reason}:${showOnlineVisit}`;
@@ -187,6 +206,7 @@ export const Services = ({
   }, [
     slug,
     id,
+    progressivePending,
     samanLoaded,
     samanAvailability.isError,
     showOnlineVisit,
@@ -194,12 +214,22 @@ export const Services = ({
     centers,
   ]);
 
+  // Until the doctor's expertise piece lands (progressive shell, navigation preview) the expertise is
+  // the search card's, whose groups carry no id: the Plasmic online-visit card then takes its "no
+  // group" branch and shows a chat-duration row, removed a moment later when the real expertise
+  // (ids) arrives — a 29px jump right after the profile opened. Render the common branch meanwhile;
+  // only the duration-row groups (21/47) swap that one line of text when their ids arrive.
+  const plasmicProfileData =
+    (preview || progressivePending) && !profileData?.expertises?.group_expertises?.length
+      ? { ...profileData, expertises: { ...(profileData?.expertises ?? {}), group_expertises: [{ id: null }] } }
+      : profileData;
+
   const consultCenter = centers.find((center: any) => String(center.id) === CENTERS.CONSULT);
   // full-profile service ids can be stale; always load 5532 services from drprofile when showing online visit.
   const needsOnlineServices = showOnlineVisit && !!consultCenter;
 
   const onlineServicesQuery = useDoctorCenterServices(slug, CENTERS.CONSULT, {
-    enabled: !!slug && needsOnlineServices,
+    enabled: !!slug && needsOnlineServices && !preview,
   });
 
   const onlineVisitServices = useMemo(() => {
@@ -442,7 +472,7 @@ export const Services = ({
                   name="Services"
                   Component={PlasmicServicesWrapper}
                   args={{
-                    ...profileData,
+                    ...plasmicProfileData,
                     service: serviceWithLifecycleDuration,
                     onEvent: () => onEvent({ centerId: CENTERS.CONSULT, serviceId: service.id }),
                   }}
@@ -482,7 +512,7 @@ export const Services = ({
           ))}
       </div>
 
-      {isMobile && !inViewServices && (
+      {isMobile && !inViewServices && !preview && (
         <div
           className={classNames('fixed z-50 w-full p-3 bg-white border-t bottom-16 shadow-card border-slate-100', {
             'bottom-0': isWebView,

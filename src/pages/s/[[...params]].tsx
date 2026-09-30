@@ -64,6 +64,7 @@ import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
 import { ProfileNavigationPreview } from '@/modules/profile/components/ProfileNavigationPreview';
+import { useBookingDwellPrefetch } from '@/modules/profile/hooks/useBookingDwellPrefetch';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
 import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
@@ -94,6 +95,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const geoLocation = useSearchStore(state => state.geoLocation);
   const city = useSearchStore(state => state.city);
   const { changeRoute } = useSearchRouting();
+  // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۸).
+  const resultsRowRef = useRef<HTMLDivElement>(null);
+  useBookingDwellPrefetch(resultsRowRef, isMobile && !error, asPath);
   const stat = useStat();
   const customize = useCustomize(state => state.customize);
   const showDesktopFiltersRow = useFeatureIsOn('search::desktop-filters-row');
@@ -309,6 +313,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
             appear. Captured on the row itself (a wrapper would break `space-s-5`);
             the filter column opts out with `data-yara-ignore`. */}
         <div
+          ref={resultsRowRef}
           className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);

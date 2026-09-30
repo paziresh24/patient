@@ -26,6 +26,7 @@ import config from 'next/config';
 import { ReactElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { growthbook } from '../_app';
+import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 import RaviGlobalContextsProvider from '../../../.plasmic/plasmic/ravi_r_r/PlasmicGlobalContextsProvider';
 import ProfileGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_profile/PlasmicGlobalContextsProvider';
 import { Fragment2 } from '@/common/fragment/fragment2';
@@ -107,6 +108,7 @@ const DoctorProfile = (props: any) => {
   const profileScriptsReadyRef = useRef(false);
   const vicControlSentForSlugRef = useRef<string | null>(null);
   const trackedDoctorIdRef = useRef<string | null>(null);
+  const revealedSectionsRef = useRef<{ slug: unknown; set: Set<string> }>({ slug: undefined, set: new Set() });
 
   const currentSlug = initialSlug ?? query.slug;
 
@@ -337,7 +339,11 @@ const DoctorProfile = (props: any) => {
   // Client shell: the online-visit card re-lays out (+12px) when Hami's chat-lifecycle days land,
   // which is after the booking section is revealed. Start that request here (same key as Services)
   // and keep booking pending until it settles, so the card appears once, at its final height.
-  const chatLifecycleFlag = useFeatureIsOn('online-visit-chat-lifecycle-duration');
+  // Also when the flag targets this doctor's slug (Services turns it on that way too): otherwise the card
+  // was revealed without the lifecycle line and grew when the hours arrived.
+  const chatLifecycleFlagGlobal = useFeatureIsOn('online-visit-chat-lifecycle-duration');
+  const chatLifecycleFlag =
+    chatLifecycleFlagGlobal || isOnForSlug(growthbook, 'online-visit-chat-lifecycle-duration', String(currentSlug ?? ''));
   const lifecycleUserId = information?.user_id ?? user_id;
   const chatLifecycleForReveal = useChatLifecycleAutoCloseHours({
     enabled:
@@ -346,6 +352,7 @@ const DoctorProfile = (props: any) => {
       Array.isArray(centers) &&
       centers.some((c: any) => String(c?.id) === CENTERS.CONSULT),
     doctorUserId: lifecycleUserId,
+    fallbackSlug: slug,
     // Same key as Services (doctor.user_id ?? profileData.user_id, else seo.slug) → shared cache, no extra request.
     doctorSlug: lifecycleUserId ? undefined : slug,
   });
@@ -630,6 +637,7 @@ const DoctorProfile = (props: any) => {
         : headFeedbacks?.details);
 
   const profileData = {
+    progressivePending,
     information: {
       ...(information ?? {}),
       display_name: information?.display_name,
@@ -681,12 +689,15 @@ const DoctorProfile = (props: any) => {
   });
   const mainSections = sections({ ...profileData, fragmentComponents });
   // DOM order on mobile: head, aside, main. Only the client shell reveals progressively.
+  // Reveals are final per doctor (see revealSectionStates); a new slug starts a new set.
+  if (revealedSectionsRef.current.slug !== currentSlug) revealedSectionsRef.current = { slug: currentSlug, set: new Set() };
   const sectionStates = isClientShell
     ? revealSectionStates(
         ['head', ...asideSections.map((x: any) => x.sectionId), ...mainSections.map((x: any) => x.sectionId)],
         id => sectionReady(id, progressive.pieces, progressive.seed) && (!SAMAN_GATED.includes(id) || samanSettled) &&
           (id !== 'booking' || !chatLifecycleForReveal.isPending) &&
           (id === 'head' || asideChunksReady),
+        revealedSectionsRef.current.set,
       )
     : undefined;
   const headPending = sectionStates?.[0] === 'pending';

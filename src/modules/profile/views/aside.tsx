@@ -92,6 +92,7 @@ export const Aside = (data: any) => {
     hamdastWidgets,
     user_id,
     centerFacilities,
+    progressivePending,
   } = data;
 
   const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
@@ -128,6 +129,8 @@ export const Aside = (data: any) => {
           slug: seo.slug,
           profileData,
           isBulk,
+          progressivePending,
+          preview: data.bookingPreview,
         };
       },
       children: (props: any) => (

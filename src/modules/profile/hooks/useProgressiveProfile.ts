@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import useCustomize from '@/common/hooks/useCustomize';
 import { validateDoctorSlug, type DoctorSlugResponse } from '@/common/apis/services/doctor/validateDoctorSlug';
 import { getProfile } from '@/modules/profile/functions/getProfileData';
+import { samanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import {
   resolveDoctorProfileSlugNavigation,
   shouldLookupFullProfileForSlug,
@@ -13,6 +14,11 @@ import { assembleProfile, type AggregatorOptions } from '@/modules/profile/funct
 import * as P from '@/modules/profile/functions/profilePieces';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { CENTERS } from '@/common/types/centers';
+import { filterBookableMappedCenterServices, mapDoctorCenterServices } from '@/modules/booking/functions/mapDoctorCenterServices';
+import { onlineVisitFirstAvailableQuery } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
+import { chatLifecycleSlugKey, fetchChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
+import { growthbook } from '@/common/growthbook/client';
+import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 import { findSearchDoctor, seedPiecesFromSearchDoctor, type SeedPieces } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { getProfileSeedFromSearch, type ProfileSeed } from '@/modules/profile/utils/profileSeedFromSearch';
 import { reportSlugNavigation, reportSlugValidationError } from '@/modules/profile/utils/reportSlugNavigation';
@@ -59,6 +65,91 @@ function settledValue(r: R, onError: any = null) {
 }
 const isSettled = (r: R) => r.isSuccess || r.isError;
 
+/** Query key of a profile piece. `slug` is the URL slug; slug-keyed pieces add the fetch slug as a dep. */
+const pieceKey = (slug: string, university: string | undefined, piece: string, ...deps: unknown[]) => [
+  'profilePiece',
+  piece,
+  slug,
+  university ?? null,
+  ...deps,
+];
+
+/**
+ * Online services of the consult center. Also seeds Services' own consult-services query with the same
+ * response: otherwise it refetches on mount and shows a 120px placeholder that grows into the
+ * online-visit card after reveal (CLS).
+ */
+const fetchOnlineServicesPiece = (qc: QueryClient, s: string) =>
+  P.fetchOnlineServices(s).then(r => {
+    if (Array.isArray(r.services)) qc.setQueryData([ServerStateKeysEnum.DoctorCenterServices, s, CENTERS.CONSULT], r.services);
+    return r;
+  });
+
+/**
+ * Starts, at the tap, the requests the booking card waits for (centers, consult services, Saman
+ * availability, average waiting time), under the exact keys the profile reads. Next renders the new route in a transition
+ * that on a mid-range phone commits ~2s after the tap, and the profile's queries only start then; now
+ * they are answered from the cache instead (docs/performance.md). Only pieces whose fetchers send no
+ * analytics: the header fetchers (name, expertise, image, biography) report to Splunk and keep their
+ * timing. Online-visit pieces (services, first free slot, chat lifecycle) only for online-visit doctors.
+ *
+ * A prefetch that fails is dropped from the cache unless the profile is already reading it: the
+ * profile must start as it would without a prefetch (its own request, search placeholders), not
+ * from a cached error — a cached centers/Saman error hid the booking card until the retry, then
+ * showed it again (a large layout shift).
+ */
+export function prefetchBookingPieces(qc: QueryClient, slug: string, university: string | undefined) {
+  const key = (piece: string, ...deps: unknown[]) => pieceKey(slug, university, piece, ...deps);
+  const opts = { staleTime: Q.staleTime, retry: Q.retry };
+  const prefetch = (queryKey: unknown[], fn: () => Promise<unknown>, o: Record<string, unknown>) =>
+    qc.prefetchQuery(queryKey, fn, o).then(() => {
+      const query = qc.getQueryCache().find(queryKey, { exact: true });
+      if (query?.state.status === 'error' && query.getObserversCount() === 0) qc.removeQueries(queryKey, { exact: true });
+    });
+  const centersDone = prefetch(key('centers', slug), nn(() => P.fetchCenters(slug, university)), opts);
+  // The in-person card's "average waiting time" line; without it the card grew 28px after opening.
+  void prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
+  const consultPieces = () => {
+    const onlineDone = prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    // The online-visit card's "تا N روز پس از ویزیت" line (Hami chat lifecycle), when that flag is on for
+    // this doctor: it arrived after the card was on screen and moved it. By slug (no user id yet), the
+    // key the profile then seeds its user-id key from (`fallbackSlug`): one request.
+    if (isOnForSlug(growthbook, 'online-visit-chat-lifecycle-duration', slug)) {
+      void prefetch(chatLifecycleSlugKey(slug), () => fetchChatLifecycleAutoCloseHours({ doctorSlug: slug }), {
+        staleTime: 5 * 60 * 1000,
+        retry: 1,
+      });
+    }
+    // The online-visit CTA text ("… حدود ساعت ۱۴:۴۵ …") comes from first-available, requested by the card
+    // only once it is on screen: its text changed (and could wrap) right after the profile opened.
+    // Same services the card shows (Services: bookable 5532 services), same key and fetcher.
+    void Promise.all([centersDone, onlineDone]).then(() => {
+      const centers = qc.getQueryData<any[] | null>(key('centers', slug));
+      const online = qc.getQueryData<{ services: any[] | null }>(key('online', slug));
+      const consult = centers?.find?.((c: any) => String(c?.id) === CENTERS.CONSULT);
+      if (!consult || !Array.isArray(online?.services)) return;
+      filterBookableMappedCenterServices(mapDoctorCenterServices(online!.services, consult.user_center_id)).forEach((service: any) => {
+        if (service?.id == null || service?.user_center_id == null) return;
+        const q = onlineVisitFirstAvailableQuery(String(service.id), String(service.user_center_id));
+        void prefetch(q.queryKey, q.queryFn, { staleTime: q.staleTime, retry: 0 });
+      });
+    });
+  };
+  // Online visit: as soon as the search card says so; else once the centers show a 5532 center (some
+  // search results list only the in-person centers of an online-visit doctor).
+  const searchCenters = seedPiecesFromSearchDoctor(findSearchDoctor(qc, slug)).centers;
+  if (searchCenters && P.findConsultCenter({ centers: searchCenters } as P.ProfilePieces)) consultPieces();
+  else
+    void centersDone.then(() => {
+      const centers = qc.getQueryData<any[] | null>(key('centers', slug));
+      if (centers?.some?.((c: any) => String(c?.id) === CENTERS.CONSULT)) consultPieces();
+    });
+  // Same key and fetcher as useSamanDoctorAvailabilityStatus (its staleTime too).
+  void prefetch([ServerStateKeysEnum.SamanDoctorAvailabilityStatus, slug], () => samanDoctorAvailabilityStatus(slug), {
+    staleTime: 60_000,
+  });
+}
+
 /** Client slug resolution — same steps as the aggregator (validate → maybe full-profile → resolve). */
 async function resolveSlug(slug: string, university: string | undefined): Promise<SlugResult> {
   let slugValidation: DoctorSlugResponse;
@@ -100,7 +191,7 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   const seed = seedRef.current.seed;
   const seedPieces = seedRef.current.pieces;
   const options: AggregatorOptions = { ...BASE_OPTIONS, fetchExpertiseKeywordTags: true };
-  const key = (piece: string, ...deps: unknown[]) => ['profilePiece', piece, slug, university ?? null, ...deps];
+  const key = (piece: string, ...deps: unknown[]) => pieceKey(slug, university, piece, ...deps);
   const opts = (on: boolean) => ({ ...Q, enabled: enabled && on });
   // Slug-keyed pieces show the optimistic URL-slug data (same URL slug only) while re-fetching under
   // validatedSlug. Not keepPreviousData: that would also carry doctor A's data into /dr/B on a client
@@ -163,15 +254,9 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   };
 
   const consult = partial.centers !== undefined ? P.findConsultCenter(partial) : undefined;
-  // Seed Services' own consult-services query with the same response: otherwise it refetches on
-  // mount and shows a 120px placeholder that grows into the online-visit card after reveal (CLS).
   const online = useQuery(
     key('online', s),
-    () =>
-      P.fetchOnlineServices(s).then(r => {
-        if (Array.isArray(r.services)) qc.setQueryData([ServerStateKeysEnum.DoctorCenterServices, s, CENTERS.CONSULT], r.services);
-        return r;
-      }),
+    () => fetchOnlineServicesPiece(qc, s),
     { ...opts(!!consult), placeholderData: seedPieces.onlineServices ? { services: seedPieces.onlineServices, channels: [] } : undefined },
   );
   const tagsReady = partial.fullName !== undefined && partial.centers !== undefined;
