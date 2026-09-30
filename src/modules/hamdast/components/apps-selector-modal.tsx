@@ -244,7 +244,7 @@ export const HamdastAppsSelectorModal = forwardRef<HamdastAppsSelectorModalRef, 
           <Loading />
         </div>
       )}
-      <Modal title={title} {...modalProps} bodyClassName="p-0">
+      <Modal name="apps-selector-modal" title={title} {...modalProps} bodyClassName="p-0">
         {isLoading && (
           <div className="flex items-center justify-center py-8">
             <Loading />

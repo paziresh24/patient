@@ -67,7 +67,7 @@ export const SubuserList = () => {
       <Button className="self-center mt-5" onClick={handleOpenAddSubuserModal}>
         {t('addUser')}
       </Button>
-      <Modal title={t('newUserModalTitle')} {...addModalProps}>
+      <Modal name="subuser" title={t('newUserModalTitle')} {...addModalProps}>
         <PatinetProfileForm
           loading={addSubUser.isLoading}
           onSubmit={handleAddSubuser}

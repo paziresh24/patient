@@ -251,7 +251,7 @@ export const RaviReviewOptions = ({
       </Popover.Root>
 
       {editModal.modalProps.isOpen ? (
-        <Modal title="ویرایش نظر" {...editModal.modalProps}>
+        <Modal name="ravi-review-options-1" title="ویرایش نظر" {...editModal.modalProps}>
           <div className="space-y-4" dir="rtl">
             <textarea
               value={editText}
@@ -268,7 +268,7 @@ export const RaviReviewOptions = ({
       ) : null}
 
       {deleteModal.modalProps.isOpen ? (
-        <Modal title="حذف نظر" {...deleteModal.modalProps}>
+        <Modal name="ravi-review-options-2" title="حذف نظر" {...deleteModal.modalProps}>
           <div className="space-y-4" dir="rtl">
             <p className="text-sm leading-7 text-slate-600">آیا از حذف این نظر اطمینان دارید؟</p>
             <div className="flex gap-2">
@@ -284,7 +284,7 @@ export const RaviReviewOptions = ({
       ) : null}
 
       {reportModal.modalProps.isOpen ? (
-        <Modal title="گزارش نظر" {...reportModal.modalProps}>
+        <Modal name="ravi-review-options-3" title="گزارش نظر" {...reportModal.modalProps}>
           <div className="space-y-3" dir="rtl">
             <p className="text-sm text-slate-600">دلیل گزارش این نظر را انتخاب کنید.</p>
             <div className="space-y-1">

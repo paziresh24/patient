@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import useLockScroll from './useLockScroll';
-import useVirtualBack from './useVirtualBack';
+import { isMobileViewport } from './useResponsive';
 
 type ModalProps = {
   isOpen: IsOpen;
@@ -14,6 +14,10 @@ type HookProps = {
 type OnClose = () => void;
 type IsOpen = boolean;
 
+/**
+ * Mobile: `Modal` is a bottom sheet that handles scroll lock and browser Back itself.
+ * Desktop: unchanged (scroll lock here).
+ */
 export const useModal = (props?: HookProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const { lockScroll, openScroll } = useLockScroll();
@@ -21,25 +25,18 @@ export const useModal = (props?: HookProps) => {
   useEffect(() => {
     return () => {
       document.querySelectorAll('#modal').length === 0 && openScroll();
-      removeBack();
     };
   }, []);
 
   const handleOpen = () => {
     setIsOpen(true);
-    lockScroll();
-    neutralizeBack();
+    if (!isMobileViewport()) lockScroll();
   };
 
   const handleClose = () => {
     setIsOpen(false);
-    document.querySelectorAll('#modal').length === 1 && openScroll();
-    removeBack();
+    document.querySelectorAll('#modal').length <= 1 && openScroll();
   };
-
-  const { neutralizeBack, removeBack } = useVirtualBack({
-    handleClose,
-  });
 
   return {
     handleOpen,

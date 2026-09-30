@@ -50,7 +50,7 @@ export const AppBridge = ({ modalProps, children }: { children: ReactNode; modal
   return (
     <>
       {children}
-      <Modal {...modalProps} bodyClassName="p-0">
+      <Modal name="use-setup-app-bridge" {...modalProps} bodyClassName="p-0">
         <div dangerouslySetInnerHTML={{ __html: modalProps.children as string }}></div>
       </Modal>
     </>

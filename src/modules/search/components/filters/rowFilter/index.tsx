@@ -248,7 +248,7 @@ export const MobileRowFilter = () => {
           <FilterChip key={index} {...item} />
         ))}
       </div>
-      <Modal fullScreen title="فیلترها" {...filtersModalProps}>
+      <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
         <div className="space-y-3 pb-36">
           <div className="flex justify-between" onClick={handleOpenCategoryModal}>
             <Text fontSize="sm" fontWeight="bold">
@@ -270,15 +270,15 @@ export const MobileRowFilter = () => {
           </div>
         </div>
       </Modal>
-      <Modal title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'} {...categoryModalProps} fullScreen>
+      <Modal name="filter-2" title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'} {...categoryModalProps} fullScreen>
         <div className="pb-36">
           <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} />
         </div>
       </Modal>
-      <Modal title="مرتب سازی" {...sortsModalProps}>
+      <Modal name="filter-3" title="مرتب سازی" {...sortsModalProps}>
         <RadioFilter items={orderItemsFormatted} name="sortBy" onChange={handleCloseSortsModal} />
       </Modal>
-      <Modal title={selectedFilter?.title} {...modalProps}>
+      <Modal name="filter-4" title={selectedFilter?.title} {...modalProps}>
         <RadioFilter items={selectedFilter?.items ?? []} name={selectedFilter?.name} onChange={handleClose} />
       </Modal>
     </>

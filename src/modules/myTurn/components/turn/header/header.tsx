@@ -197,7 +197,7 @@ export const TurnHeader: React.FC<TurnHeaderProps> = props => {
         />
       )}
 
-      <Modal title="آیا از لغو نوبت مطمئن هستید؟" {...removeModalProps}>
+      <Modal name="header" title="آیا از لغو نوبت مطمئن هستید؟" {...removeModalProps}>
         <div className="flex space-s-2">
           <Button theme="error" block onClick={removeBookAction} loading={removeBookApi.isLoading} data-testid="modal__remove-turn-button">
             لغو نوبت

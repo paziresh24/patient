@@ -37,7 +37,7 @@ export const MoveTurn = (props: MoveTurnProps) => {
         events={events}
         onFirstFreeTimeError={errorText => toast.error(errorText)}
       />
-      <Modal {...confirmModalProps} noHeader bodyClassName="space-y-3">
+      <Modal name="move-turn" {...confirmModalProps} noHeader bodyClassName="space-y-3">
         <Text fontWeight="semiBold">
           آیا از جابجایی نوبت خود از {currentDate} به زمان {getTimeAndDate(freeTurnInfo?.timeStamp ?? 0)} اطمینان دارید؟
         </Text>

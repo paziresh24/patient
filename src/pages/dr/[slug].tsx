@@ -901,7 +901,7 @@ const DoctorProfile = (props: any) => {
             <div className="clear-both"></div>
           </main>
           </BookingHintsContext.Provider>
-          <Modal {...viewAsModalProps} title={viewAdData?.title ?? ''} fullScreen bodyClassName="p-0">
+          <Modal name="profile" {...viewAsModalProps} title={viewAdData?.title ?? ''} fullScreen bodyClassName="p-0">
             <iframe
               title={viewAdData?.title || 'ویرایش پروفایل پزشک'}
               src={`${publicRuntimeConfig.DOCTOR_APP_BASE_URL}${viewAdData?.url}`}

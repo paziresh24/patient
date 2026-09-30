@@ -24,7 +24,7 @@ export const HamdastAppModal = ({
   const { isMobile } = useResponsive();
 
   return (
-    <Modal
+    <Modal name="app-modal"
       isOpen={isOpen}
       onClose={onClose}
       title={title}

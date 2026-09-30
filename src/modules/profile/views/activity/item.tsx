@@ -21,7 +21,7 @@ export const Item = (props: ItemProps) => {
         {typeof text === 'string' ? <Text fontSize="sm" dangerouslySetInnerHTML={{ __html: text }} /> : text}
         {hint && <InfoIcon className="w-5 h-5 opacity-80 cursor-pointer !mr-1" onClick={handleOpen} />}
       </div>
-      <Modal {...modalProps} noHeader>
+      <Modal name="item" {...modalProps} noHeader>
         <Text fontSize="sm" fontWeight="medium">
           {hint}
         </Text>

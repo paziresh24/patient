@@ -305,7 +305,7 @@ export const Presence = memo((props: PresenceProps) => {
         }}
       />
 
-      <Modal title="انتخاب مرکز درمانی" {...selectCenterModalProps} bodyClassName="pl-3">
+      <Modal name="presence-1" title="انتخاب مرکز درمانی" {...selectCenterModalProps} bodyClassName="pl-3">
         {selectCenterModalProps.isOpen && (
           <div className="pl-2 overflow-auto max-h-[28rem]">
             <SelectCenter
@@ -316,7 +316,7 @@ export const Presence = memo((props: PresenceProps) => {
         )}
       </Modal>
 
-      <Modal title="انتخاب خدمت" {...selectServiceModalProps}>
+      <Modal name="presence-2" title="انتخاب خدمت" {...selectServiceModalProps}>
         {selectServiceModalProps.isOpen && (
           <div>
             {isResolvingServices ? (
@@ -333,7 +333,7 @@ export const Presence = memo((props: PresenceProps) => {
           </div>
         )}
       </Modal>
-      <Modal title="نوبت دهی اینترنتی و حضوری (غیرفعال)" {...externalBookingModalProps} bodyClassName="space-y-3">
+      <Modal name="presence-3" title="نوبت دهی اینترنتی و حضوری (غیرفعال)" {...externalBookingModalProps} bodyClassName="space-y-3">
         <Text fontWeight="medium" className="leading-7">
           در حال حاضر نوبت‌دهی اینترنتی این پزشک غیرفعال می‌باشد! شما می‌توانید با کلیک بر روی دکمه زیر، از طریق سایت دانشگاه علوم پزشکی
           مشهد نوبت خود را دریافت نمایید.
@@ -342,7 +342,7 @@ export const Presence = memo((props: PresenceProps) => {
           ورود به سایت دانشگاه علوم پزشکی مشهد
         </Button>
       </Modal>
-      <Modal title="دانلود اپلیکیشن" {...downloadAppModalProps} bodyClassName="space-y-3">
+      <Modal name="presence-4" title="دانلود اپلیکیشن" {...downloadAppModalProps} bodyClassName="space-y-3">
         <Text fontWeight="medium" className="leading-7">
           {selectedCenter?.is_only_in_app?.message}
         </Text>

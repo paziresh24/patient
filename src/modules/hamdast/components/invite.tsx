@@ -1186,7 +1186,7 @@ export const HamdastInvite = ({ app_key }: { app_key: string }) => {
   }, [debouncedSearchTerm, searchDoctorsVisible, recommendedForWidgetVisible, friendsAndColleaguesVisible, ownDoctorSlug, selfDoctorId]);
 
   return (
-    <Modal
+    <Modal name="invite"
       {...modalProps}
       noHeader
       noLine

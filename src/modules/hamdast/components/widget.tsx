@@ -217,7 +217,7 @@ export const HamdastWidget = ({
 
   return (
     <div>
-      <Modal noHeader {...modalProps} bodyClassName="gap-2 flex flex-col">
+      <Modal name="widget-1" noHeader {...modalProps} bodyClassName="gap-2 flex flex-col">
         {(widgetInfo.isLoading || widgetInfo?.error) && (
           <div className="flex justify-center items-center py-7">
             <Loading className="w-10" />
@@ -280,7 +280,7 @@ export const HamdastWidget = ({
         )}
       </Modal>
 
-      <Modal noHeader {...previewWidgetModalProps} bodyClassName="gap-2 items-center text-center flex flex-col">
+      <Modal name="widget-2" noHeader {...previewWidgetModalProps} bodyClassName="gap-2 items-center text-center flex flex-col">
         <img className="w-96" src={widgetInfo.data?.data?.successful_popup?.image} />
         <span className="font-bold">{widgetInfo.data?.data?.successful_popup?.title}</span>
         <span className="text-sm">{widgetInfo.data?.data?.successful_popup?.description} </span>

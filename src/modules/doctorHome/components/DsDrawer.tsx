@@ -40,6 +40,8 @@ interface DsDrawerProps {
   expanded?: boolean;
   /** کارت مبدأ برای shared-element و origin-aware دسکتاپ */
   originRect?: OriginRect | null;
+  /** محتوا خودش `Drawer.Title` قابل‌دیدن دارد (مثل هدر Modal) — عنوان sr-only تکراری ساخته نشود */
+  hasVisibleTitle?: boolean;
 }
 
 const DesktopDrawerPanel = ({
@@ -66,7 +68,7 @@ const DesktopDrawerPanel = ({
   originRect?: OriginRect | null;
 }) => {
   const isFlush = className?.includes('!p-0');
-  const accessibleLabel = title ?? description ?? 'sheet';
+  const accessibleLabel = title ?? description ?? 'پنجره';
   const overlayZ = DRAWER_BASE_Z + level * 10;
   const panelZ = DRAWER_BASE_Z + 1 + level * 10;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -179,7 +181,9 @@ const MobileDrawerPanel = ({
   mobileOpen,
   onMobileOpenChange,
   onAnimationEnd,
+  hasVisibleTitle,
 }: {
+  hasVisibleTitle?: boolean;
   title?: string;
   description?: string;
   children: ReactNode;
@@ -194,7 +198,7 @@ const MobileDrawerPanel = ({
 }) => {
   const Root = nested ? Drawer.NestedRoot : Drawer.Root;
   const isFlush = className?.includes('!p-0');
-  const accessibleLabel = title ?? description ?? 'sheet';
+  const accessibleLabel = title ?? description ?? 'پنجره';
 
   return (
     <Root
@@ -223,8 +227,6 @@ const MobileDrawerPanel = ({
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
             <Drawer.Handle className="!h-1 !w-10 !rounded-full !bg-slate-200 transition-transform duration-200 active:scale-95" />
           </div>
-          <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>
-          {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
           <div
             className={classNames(
               'no-scroll flex min-h-0 flex-col overscroll-contain',
@@ -236,6 +238,8 @@ const MobileDrawerPanel = ({
           >
             {children}
           </div>
+          {!hasVisibleTitle && <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>}
+          {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
         </Drawer.Content>
       </Drawer.Portal>
     </Root>
@@ -255,6 +259,7 @@ export const DsDrawer = ({
   nested = false,
   expanded = false,
   originRect = null,
+  hasVisibleTitle = false,
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
   const [desktopVisible, setDesktopVisible] = useState(false);
@@ -475,6 +480,7 @@ export const DsDrawer = ({
           mobileOpen={mobileOpen}
           onMobileOpenChange={handleMobileOpenChange}
           onAnimationEnd={handleMobileAnimationEnd}
+          hasVisibleTitle={hasVisibleTitle}
         >
           {children}
         </MobileDrawerPanel>

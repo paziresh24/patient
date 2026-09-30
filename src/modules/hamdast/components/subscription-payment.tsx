@@ -425,7 +425,7 @@ export const HamdastSubscriptionPayment = forwardRef<HamdastSubscriptionPaymentR
 
     return (
       <div>
-        <Modal noHeader bodyClassName={classNames('justify-center flex items-center')} {...modalProps} onClose={modalProps.onClose}>
+        <Modal name="subscription-payment" noHeader bodyClassName={classNames('justify-center flex items-center')} {...modalProps} onClose={modalProps.onClose}>
           {isLoading && <Loading />}
           {!isLoading && showPlansList && plansList.length > 0 && !showPlanSelection && (
             <div className="flex-grow flex flex-col overflow-y-auto">

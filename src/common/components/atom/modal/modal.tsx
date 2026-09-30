@@ -1,26 +1,34 @@
+import useSheetHistory from '@/common/hooks/useSheetHistory';
+import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import useResponsive from '@/common/hooks/useResponsive';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
+import { Drawer } from 'vaul';
 import CloseIcon from '../../icons/close';
 import ClientOnlyPortal from '../../layouts/clientOnlyPortal';
 const Transition = dynamic(() => import('../transition'));
+
+/** بالاتر از شیت‌های معمولی داشبورد (level 0) تا لاگین/پرداخت روی آن‌ها دیده شود */
+const MODAL_LEVEL = 5;
 
 export interface ModalProps {
   isOpen: boolean;
   onClose: (_?: any) => void;
   children: React.ReactNode;
-  title?: string;
+  title?: React.ReactNode;
   fullScreen?: boolean;
   bodyClassName?: string;
   className?: string;
   noHeader?: boolean;
   noScroll?: boolean;
   noLine?: boolean;
+  /** نام شیت در آدرس (`?sheets=<name>`) — دکمهٔ بازگشت مرورگر آن را می‌بندد */
+  name?: string;
 }
 
-export const Modal = (props: ModalProps) => {
+/** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
+const DesktopModal = (props: ModalProps) => {
   const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noLine, noScroll = false } = props;
-  const { isMobile } = useResponsive();
 
   return (
     <ClientOnlyPortal selector="body">
@@ -34,7 +42,7 @@ export const Modal = (props: ModalProps) => {
       >
         <Transition
           match={isOpen}
-          animation={fullScreen && isMobile ? 'right' : 'bottom'}
+          animation={'bottom'}
           duration={240}
           delay={20}
           className={classNames(
@@ -60,6 +68,58 @@ export const Modal = (props: ModalProps) => {
         </Transition>
       </Transition>
     </ClientOnlyPortal>
+  );
+};
+
+/**
+ * موبایل: همان باتم‌شیت داشبورد پزشک (`DsDrawer`) با Back مرورگر و مسیر در آدرس.
+ * دسکتاپ: همان مودال قبلی، بدون تغییر.
+ */
+export const Modal = (props: ModalProps) => {
+  const { isMobile } = useResponsive();
+  useSheetHistory(props.isOpen && isMobile, props.onClose, props.name ?? 'modal');
+  if (!isMobile) return <DesktopModal {...props} />;
+  return <MobileModal {...props} />;
+};
+
+const MobileModal = (props: ModalProps) => {
+  const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noScroll = false } = props;
+
+  return (
+    <DsDrawer
+      open={isOpen}
+      onOpenChange={next => !next && onClose()}
+      title={typeof title === 'string' ? title : undefined}
+      level={MODAL_LEVEL}
+      fullHeight={fullScreen}
+      className={classNames('!p-0', { 'overflow-visible': noScroll }, className)}
+      hasVisibleTitle={!noHeader}
+    >
+      {!noHeader && (
+        <div className="flex items-center justify-between gap-3 px-5 pb-3 border-b border-slate-100">
+          <Drawer.Title asChild>
+            <div className="font-bold leading-8 line-clamp-1">{title}</div>
+          </Drawer.Title>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="بستن"
+            className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
+          >
+            <CloseIcon className="h-5 w-5" />
+          </button>
+        </div>
+      )}
+      <div
+        className={classNames(
+          'p-5 flex-grow no-scroll pb-[max(1.25rem,env(safe-area-inset-bottom))]',
+          noScroll ? 'overflow-visible' : 'overflow-auto',
+          bodyClassName,
+        )}
+      >
+        {children}
+      </div>
+    </DsDrawer>
   );
 };
 

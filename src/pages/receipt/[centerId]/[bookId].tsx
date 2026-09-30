@@ -1413,7 +1413,7 @@ const Receipt = () => {
             )}
           </OnlineVisitCancelModal>
         ) : (
-          <Modal
+          <Modal name="receipt-1"
             title={turnStatus.requestedTurn ? 'آیا از لغو درخواست اطمینان دارید؟' : 'آیا از لغو نوبت اطمینان دارید؟'}
             {...removeModalProps}
           >
@@ -1447,7 +1447,7 @@ const Receipt = () => {
           doctorSlug={bookDetailsData?.doctor?.slug ?? resolvedDoctorSlug ?? ''}
           expertiseName={bookDetailsData?.doctor?.display_expertise}
         />
-        <Modal title="احتمال معطلی بیش از یک ساعت!" {...waitingTimeModalProps}>
+        <Modal name="receipt-2" title="احتمال معطلی بیش از یک ساعت!" {...waitingTimeModalProps}>
           <div className="flex flex-col space-y-3">
             <Text fontWeight="medium">نوبت شما ثبت شد ولی با توجه به گزارش کاربران، احتمال معطلی بیش از یک ساعت در مرکز وجود دارد.</Text>
             <Button block onClick={() => handleCloseWaitingTimeModal()}>
@@ -1455,7 +1455,7 @@ const Receipt = () => {
             </Button>
           </div>
         </Modal>
-        <Modal {...waitingTimeFollowUpModalProps} title="پیگیری تاخیر پزشک">
+        <Modal name="receipt-3" {...waitingTimeFollowUpModalProps} title="پیگیری تاخیر پزشک">
           <form
             method="post"
             onSubmit={() => {
@@ -1491,7 +1491,7 @@ const Receipt = () => {
             </Button>
           </form>
         </Modal>
-        <Modal title={rateAppModalInfo?.modal_title} {...rateAppModal}>
+        <Modal name="receipt-4" title={rateAppModalInfo?.modal_title} {...rateAppModal}>
           <div className="flex flex-col items-center space-y-3">
             <SuccessIcon className="text-green-600" />
             <Text fontWeight="bold" className="text-green-600">
@@ -1530,7 +1530,7 @@ const Receipt = () => {
                 onHamdastClose={handleCloseWidgetModal}
               />
             </HamdastAppModal>
-            <Modal {...closePromptWidgetModalProps} noHeader>
+            <Modal name="receipt-5" {...closePromptWidgetModalProps} noHeader>
               <div className='flex flex-col gap-3'>
                 <span>
                   من دستیار پزشک هستم؛

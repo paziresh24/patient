@@ -3,6 +3,8 @@
 import * as React from 'react';
 import { Slot } from '@radix-ui/react-slot';
 import { PlasmicDialog, DefaultDialogProps } from './plasmic/fragment_design_system/PlasmicDialog';
+import SheetDialog, { type SheetDialogProps } from "@/common/components/atom/modal/sheetDialog";
+import useResponsive from '@/common/hooks/useResponsive';
 
 export interface DialogProps extends DefaultDialogProps {}
 
@@ -25,7 +27,7 @@ export interface DialogProps extends DefaultDialogProps {}
 // Slot's typings just don't list it).
 const closedTriggerAttrs = { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': false, 'data-state': 'closed' } as const;
 
-function Dialog(props: DialogProps) {
+function DesktopDialog(props: DialogProps) {
   const [activated, setActivated] = React.useState(false);
   const { open, onOpenChange, trigger, noTrigger } = props;
   const wantsReal = activated || open === undefined || !!open;
@@ -51,6 +53,13 @@ function Dialog(props: DialogProps) {
       {trigger}
     </Slot>
   );
+}
+
+/** Mobile: the site-wide bottom sheet (browser Back, `?sheets=` in the URL). Desktop: unchanged. */
+function Dialog(props: DialogProps) {
+  const { isMobile } = useResponsive();
+  if (isMobile) return <SheetDialog {...(props as SheetDialogProps)} />;
+  return <DesktopDialog {...props} />;
 }
 
 export default Dialog;

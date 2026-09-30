@@ -39,7 +39,7 @@ export const WrongDoctorCancelSuccessModal = ({
   };
 
   return (
-    <Modal title="نوبت لغو شد" {...modalProps} bodyClassName="!p-4">
+    <Modal name="wrong-doctor-cancel-success-modal" title="نوبت لغو شد" {...modalProps} bodyClassName="!p-4">
       <div dir="rtl" className="space-y-4">
         <Text fontSize="sm" className="leading-6 text-slate-700">
           نوبت شما با موفقیت لغو شد.

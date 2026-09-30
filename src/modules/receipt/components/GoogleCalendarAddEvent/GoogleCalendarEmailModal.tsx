@@ -47,7 +47,7 @@ export const GoogleCalendarEmailModal = ({
   const isSubmitDisabled = isLocked ? !hasPreferenceChanges || isSaving : !isEmailValid || isSaving;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="اضافه کردن نوبت به تقویم گوگل">
+    <Modal name="google-calendar-email-modal" isOpen={isOpen} onClose={onClose} title="اضافه کردن نوبت به تقویم گوگل">
       <form onSubmit={onSubmit} className={styles.modalForm}>
         {isLocked ? (
           <div className="flex flex-col space-y-2">

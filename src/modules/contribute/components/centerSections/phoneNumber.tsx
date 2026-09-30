@@ -101,7 +101,7 @@ export const PhoneNumberSection = (props: PhoneNumberSectionProps) => {
           />
         )}
       </div>
-      <Modal
+      <Modal name="phone-number"
         title="شماره تماس پیشنهادی شما"
         {...addPhoneModalProps}
         onClose={() => {

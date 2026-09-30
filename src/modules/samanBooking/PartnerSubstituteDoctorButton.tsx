@@ -88,7 +88,7 @@ const PartnerSubstituteDoctorButton = ({
         <Text>{buttonText}</Text>
       </Button>
 
-      <Modal bodyClassName="p-3" title="" {...modalProps}>
+      <Modal name="partner-substitute-doctor-button" bodyClassName="p-3" title="" {...modalProps}>
         {(searchData.isLoading || searchData.isFetching) && (
           <div className="flex justify-center w-full">
             <Loading className="w-8 h-8 my-8 " />

@@ -90,7 +90,7 @@ export const UserCard = memo((props: UserCardProps) => {
           </Button>
         </div>
       </div>
-      <Modal title={t('patient/subuser:removeUserModalTitle')} {...removeModalProps}>
+      <Modal name="user-card-1" title={t('patient/subuser:removeUserModalTitle')} {...removeModalProps}>
         <div className="flex space-s-3">
           <Button block onClick={handleRemove} loading={removeSubuser.isLoading}>
             {t('common:words.delete')}
@@ -100,7 +100,7 @@ export const UserCard = memo((props: UserCardProps) => {
           </Button>
         </div>
       </Modal>
-      <Modal title={t('patient/subuser:editUserModalTitle')} {...editModalProps}>
+      <Modal name="user-card-2" title={t('patient/subuser:editUserModalTitle')} {...editModalProps}>
         <PatinetProfileForm
           fields={['NAME', 'FAMILY', 'GENDER', 'NATIONAL_CODE', 'CELL', 'IS_FOREIGNER']}
           defaultValues={{

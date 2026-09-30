@@ -188,7 +188,7 @@ export const UserCard = (props: UserCardProps) => {
   return (
     <>
       {loading ? <LoadingWrapper>{selectUser}</LoadingWrapper> : selectUser}
-      <Modal title="ویرایش کاربر" {...modalProps}>
+      <Modal name="user-card" title="ویرایش کاربر" {...modalProps}>
         <PatinetProfileForm
           fields={fields as FormFields}
           defaultValues={{

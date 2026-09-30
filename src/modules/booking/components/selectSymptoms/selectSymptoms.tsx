@@ -75,7 +75,7 @@ export const SelecSymptoms = (props: SelecSymptomsProps) => {
           <AddIcon />
           {title}
         </Text>
-        <Modal fullScreen title={modalTitle} {...modalProps} bodyClassName="!pb-16 !px-0 !pt-0">
+        <Modal name="select-symptoms" fullScreen title={modalTitle} {...modalProps} bodyClassName="!pb-16 !px-0 !pt-0">
           <div className="flex flex-col p-4 space-y-1">
             <SelectedSymptomsChips />
             <TextField value={searchText} onChange={e => setSearchText(e.target.value)} placeholder={placeholder} />

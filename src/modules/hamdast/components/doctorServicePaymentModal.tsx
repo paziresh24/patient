@@ -289,7 +289,7 @@ export default forwardRef(
 
     return (
       <div>
-        <Modal
+        <Modal name="doctor-service-payment-modal"
           bodyClassName="justify-center flex-col flex items-center"
           {...modalProps}
           fullScreen={fullScreen}

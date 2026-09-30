@@ -528,7 +528,7 @@ export const Services = ({
         </div>
       )}
 
-      <Modal title="درخواست نوبت" {...availabilityModalProps} bodyClassName="space-y-3">
+      <Modal name="services" title="درخواست نوبت" {...availabilityModalProps} bodyClassName="space-y-3">
         <Text fontWeight="medium" className="leading-7">
           {availabilityMessage}
         </Text>

@@ -171,7 +171,7 @@ const SubstituteDoctorButton = ({
         <Text>{buttonText}</Text>
       </Button>
 
-      <Modal bodyClassName="p-3" title="" {...modalProps}>
+      <Modal name="substitute-doctor-button" bodyClassName="p-3" title="" {...modalProps}>
         {(searchData.isLoading || !substituteDoctor?.url) && (
           <div className="flex justify-center w-full">
             <Loading className="w-8 h-8 my-8 " />
