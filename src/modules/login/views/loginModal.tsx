@@ -22,7 +22,7 @@ export const LoginModal = () => {
   }, [pathname])
 
   return (
-    <Modal
+    <Modal name="login-modal"
       {...modalProps}
       onClose={() => {
         if (loginModalState.closable) {

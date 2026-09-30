@@ -39,7 +39,7 @@ export const UnknownCity = () => {
   };
 
   return (
-    <Modal noHeader {...modalProps}>
+    <Modal name="unknown-city" noHeader {...modalProps}>
       <Text fontWeight="medium" className="leading-8">
         شما قبلاً «{city?.name}» را برای مشاهده نتایج در پذیرش24 انتخاب کردید. لطفا شهر مورد نظر خود را انتخاب کنید.
       </Text>

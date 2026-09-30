@@ -429,11 +429,11 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
         </div>
       )}
 
-      <Modal {...queueModalProps} bodyClassName="p-0" noHeader>
+      <Modal name="footer-1" {...queueModalProps} bodyClassName="p-0" noHeader>
         <Queue bookId={id} />
       </Modal>
 
-      <Modal {...moveTurnModalProps} title="انتخاب تاريخ جابجایی نوبت" bodyClassName="space-y-3 pb-24 md:pb-5">
+      <Modal name="footer-2" {...moveTurnModalProps} title="انتخاب تاريخ جابجایی نوبت" bodyClassName="space-y-3 pb-24 md:pb-5">
         <MoveTurn
           serverId={serverId?.toString()}
           centerId={centerId}
@@ -487,7 +487,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
           )}
         </OnlineVisitCancelModal>
       ) : (
-        <Modal
+        <Modal name="footer-3"
           title={
             notRefundable
               ? 'عدم امکان لغو نوبت'
@@ -541,7 +541,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
           </>
         </Modal>
       )}
-      <Modal {...turnDesciriptionProp} title="توضیحات درمان">
+      <Modal name="footer-4" {...turnDesciriptionProp} title="توضیحات درمان">
         <Text fontSize="sm">{description}</Text>
       </Modal>
       <WrongDoctorCancelSuccessModal modalProps={wrongDoctorSuccessModalProps} doctorSlug={slug} expertiseName={expertise} />

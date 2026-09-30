@@ -254,7 +254,7 @@ export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
 
   return (
     <>
-      <Modal
+      <Modal name="sms-charge"
         {...modalProps}
         onClose={() => {
           if (busy) return;

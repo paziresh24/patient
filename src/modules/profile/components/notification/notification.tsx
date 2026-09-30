@@ -168,7 +168,7 @@ export const Notification = (props: NotificationProps) => {
           </div>
         )}
       </Card>
-      <Modal {...submitModalProps} title="اطلاع رسانی امکان دریافت نوبت">
+      <Modal name="notification-1" {...submitModalProps} title="اطلاع رسانی امکان دریافت نوبت">
         <div className="flex flex-col space-y-3">
           <Text fontWeight="medium" fontSize="sm" className="leading-6">
             به چه شماره موبایلی اطلاع رسانی شود؟
@@ -192,7 +192,7 @@ export const Notification = (props: NotificationProps) => {
           </Button>
         </div>
       </Modal>
-      <Modal {...cancelModalProps} title="لغو اطلاع رسانی">
+      <Modal name="notification-2" {...cancelModalProps} title="لغو اطلاع رسانی">
         <div className="flex flex-col space-y-2">
           <Text fontWeight="medium" fontSize="sm" className="leading-6">
             آیا تمایل دارید اطلاع رسانی امکان دریافت نوبت لغو شود؟

@@ -563,7 +563,7 @@ export const MyReviewsList = () => {
         </Card>
       ) : null}
 
-      <Modal title={COPY.deleteModalTitle} {...deleteModal.modalProps}>
+      <Modal name="my-reviews-list" title={COPY.deleteModalTitle} {...deleteModal.modalProps}>
         <div className="space-y-3 p-1">
           <Text fontSize="sm" className="leading-7 text-slate-600">
             {COPY.deleteModalBody}

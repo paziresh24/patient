@@ -109,7 +109,7 @@ export const CitySelect = (props: CitySelectProps) => {
       >
         <Text fontSize="sm">{geoLocation ? 'اطراف من' : city?.name}</Text>
       </Button>
-      <Modal fullScreen bodyClassName="pt-2 md:pt-5" title="انتخاب شهر" {...modalProps}>
+      <Modal name="city-select" fullScreen bodyClassName="pt-2 md:pt-5" title="انتخاب شهر" {...modalProps}>
         <div className="flex flex-col h-full space-y-3">
           <div className="relative">
             <SearchIcon className="absolute top-[0.6rem] rtl:right-[0.6rem] ltr:left-[0.6rem] h-5 w-5" />

@@ -42,7 +42,7 @@ export const OnlineVisitCancelModal = ({
   children,
 }: OnlineVisitCancelModalProps) => {
   return (
-    <Modal title={title} {...modalProps} bodyClassName="!p-4" className="md:!w-[26rem]">
+    <Modal name="online-visit-cancel-modal" title={title} {...modalProps} bodyClassName="!p-4" className="md:!w-[26rem]">
       <div dir="rtl">
         {showInPersonBanner && onBookInPerson && (
           <button

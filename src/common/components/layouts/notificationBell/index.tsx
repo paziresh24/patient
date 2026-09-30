@@ -175,7 +175,7 @@ export default function NotificationBell() {
         ) : null}
       </button>
 
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="اعلان‌ها" noHeader bodyClassName="!p-0">
+      <Modal name="notifications" isOpen={open} onClose={() => setOpen(false)} title="اعلان‌ها" noHeader bodyClassName="!p-0">
         <div className="flex max-h-[75vh] flex-col md:max-h-[70vh]" dir="rtl">
           <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5">
             <h2 className="text-base font-bold text-slate-800">اعلان‌ها</h2>

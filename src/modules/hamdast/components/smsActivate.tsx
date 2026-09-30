@@ -183,7 +183,7 @@ export const HamdastRasanActivate = ({
   const busy = phase === 'checking' || isActivating;
 
   return (
-    <Modal
+    <Modal name="sms-activate"
       {...modalProps}
       onClose={() => {
         if (busy) {

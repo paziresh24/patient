@@ -94,7 +94,7 @@ export const AddressSection = (props: AddressSectionProps) => {
           )}
         {addresses.every(item => !item.address) && <AddButton text="افزودن آدرس جدید" onClick={() => handleOpenInsertAddressModal()} />}
       </div>
-      <Modal title="آدرس پیشنهادی شما" {...insertAddressModalProps}>
+      <Modal name="address-1" title="آدرس پیشنهادی شما" {...insertAddressModalProps}>
         <EditCenterInfo
           onSubmit={handleAddAddress}
           onCancel={() => handleCloseInsertAddressModal()}
@@ -106,7 +106,7 @@ export const AddressSection = (props: AddressSectionProps) => {
           }}
         />
       </Modal>
-      <Modal title="آدرس پیشنهادی شما" {...editAddressModalProps}>
+      <Modal name="address-2" title="آدرس پیشنهادی شما" {...editAddressModalProps}>
         <EditCenterInfo
           onSubmit={handleSubmitEditAddress}
           onCancel={() => handleCloseEditAddressModal()}

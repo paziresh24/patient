@@ -114,7 +114,7 @@ export const ProfileFallback = ({ addLabel, editLabel, title, app, profileData, 
           </div>
         )
       }
-      <Modal {...modalProps} title={title} bodyClassName="p-0" className='h-[40rem]'>
+      <Modal name="profile-fallback" {...modalProps} title={title} bodyClassName="p-0" className='h-[40rem]'>
         <AppFrame appKey={app} params={['launcher']} queries={{ open_from: 'profile' }} dontShowProfile onChangeWidget={onWidgetChange} />
       </Modal>
     </>

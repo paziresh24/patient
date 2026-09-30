@@ -23,7 +23,7 @@ export const BookingAddonModal = ({
   if (formFields.length === 0) return null;
 
   return (
-    <Modal title={title} isOpen={isOpen} onClose={onClose} bodyClassName="flex flex-col space-y-4">
+    <Modal name="booking-addon-modal" title={title} isOpen={isOpen} onClose={onClose} bodyClassName="flex flex-col space-y-4">
       <DynamicForm key={formKey} formFields={formFields} onSubmit={onSubmit} loading={loading} />
     </Modal>
   );

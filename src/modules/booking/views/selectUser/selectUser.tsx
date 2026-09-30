@@ -143,7 +143,7 @@ export const SelectUser = (props: SelectUserProps) => {
       <Button className="self-center" variant="secondary" onClick={handleOpenAddSubuserModal}>
         دریافت نوبت برای فرد دیگر
       </Button>
-      <Modal title="کاربر جدید" {...addUserModalProps}>
+      <Modal name="select-user" title="کاربر جدید" {...addUserModalProps}>
         <PatinetProfileForm
           loading={addSubUser.isLoading}
           onSubmit={handleAddSubuser}

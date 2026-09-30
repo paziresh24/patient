@@ -1051,7 +1051,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         />
       )}
 
-      <Modal noHeader {...turnTimeOutModalProps} onClose={() => { }}>
+      <Modal name="booking-1" noHeader {...turnTimeOutModalProps} onClose={() => { }}>
         <div className="flex flex-col space-y-3">
           <Text fontWeight="medium">زمان شما برای دریافت نوبت به پایان رسیده است، لطفا دوباره تلاش کنید.</Text>
           <Button
@@ -1065,7 +1065,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           </Button>
         </div>
       </Modal>
-      <Modal title="انتخاب بیمه" {...insuranceModalProps} noScroll>
+      <Modal name="booking-2" title="انتخاب بیمه" {...insuranceModalProps} noScroll>
         <div className="flex flex-col space-y-3">
           {insuranceEnabled && centerInsurancesQuery.isLoading ? (
             <div className="flex justify-center py-6">
@@ -1095,7 +1095,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           </Button>
         </div>
       </Modal>
-      <Modal {...errorModalProps} noHeader bodyClassName="flex flex-col space-y-2">
+      <Modal name="booking-3" {...errorModalProps} noHeader bodyClassName="flex flex-col space-y-2">
         <Text dangerouslySetInnerHTML={{ __html: errorModalMetaData.text }} />
         <div className="flex items-center space-s-2">
           {errorModalMetaData?.buttons?.map((button: any, index: number) => (
@@ -1105,7 +1105,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           ))}
         </div>
       </Modal>
-      <Modal title="تاریخ تولد خود را وارد کنید." {...birthDateModalProps} bodyClassName="flex flex-col space-y-2">
+      <Modal name="booking-4" title="تاریخ تولد خود را وارد کنید." {...birthDateModalProps} bodyClassName="flex flex-col space-y-2">
         <InputMask mask="9999/99/99" ref={birthDateInputValue}>
           {
             ((inputProps: any) => {
@@ -1160,7 +1160,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         title={bookingAddon.bookingAddonTitle}
         formKey={bookingAddon.bookingAddonFormKey}
       />
-      <Modal
+      <Modal name="booking-5"
         noHeader
         {...recommendModalProps}
         onClose={() => {

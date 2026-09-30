@@ -621,7 +621,7 @@ export const RateReview = (props: RateReviewProps) => {
           </div>
         )}
       </div>
-      <Modal title="گزارش نظر" {...reportModalProps}>
+      <Modal name="rate-review-1" title="گزارش نظر" {...reportModalProps}>
         <TextField
           multiLine
           placeholder="لطفا علت و شرح گزارش نظر این کاربر را اعلام کنید تا تیم پشتیبانی پذیرش24 بر اساس پیشنهاد شما، نظر کاربر را مجددا بررسی نماید."
@@ -637,7 +637,7 @@ export const RateReview = (props: RateReviewProps) => {
           ارسال گزارش
         </Button>
       </Modal>
-      <Modal title="پاسخ به نظر" {...modalProps} noHeader={!isDesktop}>
+      <Modal name="rate-review-2" title="پاسخ به نظر" {...modalProps} noHeader={!isDesktop}>
         {isDesktop ? (
           <>
             <TextField
@@ -661,7 +661,7 @@ export const RateReview = (props: RateReviewProps) => {
           />
         )}
       </Modal>
-      <Modal title="ویرایش نظر" {...editModalProps}>
+      <Modal name="rate-review-3" title="ویرایش نظر" {...editModalProps}>
         <span className="text-[0.8rem] font-medium !mb-3 !-mt-1 !mr-1 block"> آیا این پزشک را به دیگران پیشنهاد میدهید؟</span>
         <div className="flex space-s-2">
           {doctorSuggestionButton.map((item: any) => (
@@ -686,7 +686,7 @@ export const RateReview = (props: RateReviewProps) => {
           ویرایش نظر
         </Button>
       </Modal>
-      <Modal title="آیا از حذف نظر خود مطمئن هستید؟" {...removeModalProps}>
+      <Modal name="rate-review-4" title="آیا از حذف نظر خود مطمئن هستید؟" {...removeModalProps}>
         <div className="flex justify-between space-s-2">
           <Button loading={removeComment.isLoading || deleteComment.isLoading} onClick={removeCommentHandler} block theme="error">
             حذف
@@ -696,7 +696,7 @@ export const RateReview = (props: RateReviewProps) => {
           </Button>
         </div>
       </Modal>
-      <Modal title="ثبت نظر" {...addReviewModalProps}>
+      <Modal name="rate-review-5" title="ثبت نظر" {...addReviewModalProps}>
         <div>
           <TextField multiLine className="h-[10rem]" ref={commentText} />
           <Button loading={addReview.isLoading} onClick={() => addReviewHandler(commentText.current?.value!)} block className="mt-4">

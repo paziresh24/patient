@@ -95,7 +95,7 @@ export const Report = ({
           <path d="M12 13h.01" />
         </svg>
       )}
-      <Modal {...modalProps} fullScreen={isMobile} title="گزارش مشکل">
+      <Modal name="report" {...modalProps} fullScreen={isMobile} title="گزارش مشکل">
         <div className="flex flex-col gap-6">
           <span className="font-semibold">در بارگزاری یا عملکرد صفحه مشکل دارید؟</span>
           <span className="text-sm opacity-70">یکی از گزینه‌های زیر را انتخاب کنید و دکمه ثبت را بزنید.</span>
