@@ -2,7 +2,7 @@ import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/
 import moment from 'jalali-moment';
 
 export type FreeturnDisplayOptions = {
-  /** When true, apply +15 then ceil-to-5 (same as profile new_onlinevisit_box). */
+  /** When true, apply +15 then ceil-to-5 (same as the profile online-visit box). */
   enabled?: boolean;
 };
 

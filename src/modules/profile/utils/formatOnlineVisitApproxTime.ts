@@ -73,15 +73,15 @@ export const formatJalaliDayMonthFa = (ms: number): string => {
   return `${day} ${month}ماه`;
 };
 
-export const formatRoundedOnlineVisitClock = (ms: number): string => {
-  const displayMs = applyOnlineVisitPatientDisplayBufferMs(ms);
-  const { hour, minute } = getTehranClock(displayMs);
-  const clock = minute === 0 ? String(hour) : `${hour}:${String(minute).padStart(2, '0')}`;
-  return `حدود ساعت ${clock} ${timeOfDayLabelFa(hour)}`;
+export const formatBufferedOnlineVisitClockFa = (ms: number): string => {
+  const { hour, minute } = getTehranClock(applyOnlineVisitPatientDisplayBufferMs(ms));
+  return minute === 0 ? String(hour) : `${hour}:${String(minute).padStart(2, '0')}`;
 };
 
-export const todayOrTonightLabelFa = (hour: number): 'امروز' | 'امشب' =>
-  timeOfDayLabelFa(hour) === 'شب' ? 'امشب' : 'امروز';
+export const formatRoundedOnlineVisitClock = (ms: number): string => {
+  const hour = getTehranClock(applyOnlineVisitPatientDisplayBufferMs(ms)).hour;
+  return `حدود ساعت ${formatBufferedOnlineVisitClockFa(ms)} ${timeOfDayLabelFa(hour)}`;
+};
 
 export const ONLINE_VISIT_CTA_BASE = 'شروع ویزیت آنلاین';
 
@@ -90,12 +90,17 @@ export const buildOnlineVisitCtaText = (freeturnMs: number | null, nowMs = Date.
 
   const sourceMs = freeturnMs < nowMs ? nowMs : freeturnMs;
   const displayMs = applyOnlineVisitPatientDisplayBufferMs(sourceMs);
-  const timeText = formatRoundedOnlineVisitClock(sourceMs);
+  const clockText = `حدود ساعت ${formatBufferedOnlineVisitClockFa(sourceMs)}`;
+  const period = timeOfDayLabelFa(getTehranClock(displayMs).hour);
+
   if (isSameTehranCalendarDay(displayMs, nowMs)) {
-    return `${ONLINE_VISIT_CTA_BASE} ${timeText} ${todayOrTonightLabelFa(getTehranClock(displayMs).hour)}`;
+    // «شب» is redundant next to «امشب», so for tonight keep only امشب
+    return period === 'شب'
+      ? `${ONLINE_VISIT_CTA_BASE} ${clockText} امشب`
+      : `${ONLINE_VISIT_CTA_BASE} ${clockText} ${period} امروز`;
   }
 
-  return `${ONLINE_VISIT_CTA_BASE} ${timeText} ${formatJalaliDayMonthFa(displayMs)}`;
+  return `${ONLINE_VISIT_CTA_BASE} ${clockText} ${period} ${formatJalaliDayMonthFa(displayMs)}`;
 };
 
 export const onlineVisitCtaButtonProps = (

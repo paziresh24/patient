@@ -19,7 +19,7 @@ interface TurnDetailsDataParam {
   activePaymentStatus: Boolean;
   centerType: CenterType;
   translate: Translate;
-  /** Align with profile `new_onlinevisit_box` — buffer only when enabled for this doctor. */
+  /** Align with profile online-visit box — +15 then ceil-to-5 display buffer. */
   useOnlineVisitDisplayBuffer?: boolean;
 }
 

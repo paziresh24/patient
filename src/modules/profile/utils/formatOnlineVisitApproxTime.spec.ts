@@ -59,7 +59,25 @@ describe('buildOnlineVisitCtaText', () => {
       'شروع ویزیت آنلاین حدود ساعت 15:45 ظهر امروز',
     );
     expect(buildOnlineVisitCtaText(tehranMs(21, 40), tehranMs(16, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 21:55 شب امشب',
+      'شروع ویزیت آنلاین حدود ساعت 21:55 امشب',
+    );
+  });
+
+  it('labels every period of day correctly for today slots', () => {
+    expect(buildOnlineVisitCtaText(tehranMs(9, 10), tehranMs(8, 0))).toBe(
+      'شروع ویزیت آنلاین حدود ساعت 9:25 صبح امروز',
+    );
+    expect(buildOnlineVisitCtaText(tehranMs(12, 0), tehranMs(10, 0))).toBe(
+      'شروع ویزیت آنلاین حدود ساعت 12:15 ظهر امروز',
+    );
+    expect(buildOnlineVisitCtaText(tehranMs(15, 55), tehranMs(14, 0))).toBe(
+      'شروع ویزیت آنلاین حدود ساعت 16:10 عصر امروز',
+    );
+    expect(buildOnlineVisitCtaText(tehranMs(19, 50), tehranMs(14, 0))).toBe(
+      'شروع ویزیت آنلاین حدود ساعت 20:05 امشب',
+    );
+    expect(buildOnlineVisitCtaText(tehranMs(23, 20), tehranMs(16, 0))).toBe(
+      'شروع ویزیت آنلاین حدود ساعت 23:35 امشب',
     );
   });
 
@@ -70,6 +88,12 @@ describe('buildOnlineVisitCtaText', () => {
         Date.parse('2026-08-29T16:00:00+03:30'),
       ),
     ).toBe('شروع ویزیت آنلاین حدود ساعت 17:25 عصر 4 مهرماه');
+    expect(
+      buildOnlineVisitCtaText(
+        Date.parse('2026-09-26T22:00:00+03:30'),
+        Date.parse('2026-08-29T16:00:00+03:30'),
+      ),
+    ).toBe('شروع ویزیت آنلاین حدود ساعت 22:15 شب 4 مهرماه');
   });
 });
 
