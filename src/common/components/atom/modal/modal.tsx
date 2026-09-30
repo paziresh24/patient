@@ -42,9 +42,18 @@ export const Modal = (props: ModalProps) => {
       className={classNames('!p-0', { 'overflow-visible': noScroll }, className)}
     >
       {!noHeader && (
-        <div className="flex items-center justify-between px-4 pb-3 border-b border-slate-100 md:pt-3">
-          <div className="font-bold line-clamp-1">{title}</div>
-          {!isDesktop && <CloseIcon onClick={onClose} className="cursor-pointer" />}
+        <div className="flex items-center justify-between gap-3 px-5 pb-3 border-b border-slate-100 md:pt-4">
+          <div className="font-bold leading-8 line-clamp-1">{title}</div>
+          {!isDesktop && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="بستن"
+              className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          )}
         </div>
       )}
       <div
