@@ -52,24 +52,16 @@ const parseBookTimeToMs = (timeText: string): number | null => {
     return parsed?.isValid() ? parsed.valueOf() : null;
   }
 
-  const parsed = moment.from(body, 'fa', 'JYYYY/JMM/JDD HH:mm');
-  return parsed?.isValid() ? parsed.valueOf() : null;
+  // Anything else is not a time we understand: the caller keeps the text as it is. (moment.from is
+  // lenient and used to turn e.g. «بزودی» into «حدود 00:15 - 0000/01/01».)
+  return null;
 };
 
-export type OnlineVisitPatientDisplayOptions = {
-  /** When false/omitted, keep legacy «حدود» without +15/ceil-5 (flag off). */
-  enabled?: boolean;
-};
-
-/** Receipt / my-appointments book_time strings → «حدود HH:mm - YYYY/MM/DD» with +15 then ceil-to-5 when enabled. */
-export const formatOnlineVisitPatientBookTime = (
-  timeText: string | null | undefined,
-  options?: OnlineVisitPatientDisplayOptions,
-): string => {
+/** Receipt / my-appointments book_time strings → «حدود HH:mm - YYYY/MM/DD» with +15 then ceil-to-5. */
+export const formatOnlineVisitPatientBookTime = (timeText: string | null | undefined): string => {
   if (timeText == null) return '';
   const trimmed = String(timeText).trim();
   if (!trimmed) return '';
-  if (!options?.enabled) return withApproxTimePrefix(trimmed);
 
   const ms = parseBookTimeToMs(trimmed);
   if (ms == null) return withApproxTimePrefix(trimmed);

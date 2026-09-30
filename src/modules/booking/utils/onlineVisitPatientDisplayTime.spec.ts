@@ -34,26 +34,23 @@ describe('applyOnlineVisitPatientDisplayBufferMs', () => {
 });
 
 describe('formatOnlineVisitPatientBookTime', () => {
-  it('buffers jalali date+time strings when enabled', () => {
-    expect(formatOnlineVisitPatientBookTime('۱۴۰۵/۰۶/۰۵ ۲۰:۰۰', { enabled: true })).toBe(
+  it('buffers jalali date+time strings', () => {
+    expect(formatOnlineVisitPatientBookTime('۱۴۰۵/۰۶/۰۵ ۲۰:۰۰')).toBe(
       'حدود 20:15 - 1405/06/05',
     );
-    expect(formatOnlineVisitPatientBookTime('1405/06/05 20:14', { enabled: true })).toBe(
+    expect(formatOnlineVisitPatientBookTime('1405/06/05 20:14')).toBe(
       'حدود 20:30 - 1405/06/05',
     );
-    expect(formatOnlineVisitPatientBookTime('ساعت ۲۰:۲۷ - ۱۴۰۵/۰۶/۰۵', { enabled: true })).toBe(
+    expect(formatOnlineVisitPatientBookTime('ساعت ۲۰:۲۷ - ۱۴۰۵/۰۶/۰۵')).toBe(
       'حدود 20:45 - 1405/06/05',
     );
-    expect(formatOnlineVisitPatientBookTime('حدود ۲۰:۵۵ - ۱۴۰۵/۰۶/۰۵', { enabled: true })).toBe(
+    expect(formatOnlineVisitPatientBookTime('حدود ۲۰:۵۵ - ۱۴۰۵/۰۶/۰۵')).toBe(
       'حدود 21:10 - 1405/06/05',
     );
   });
 
-  it('keeps legacy approx prefix without buffer when disabled', () => {
-    expect(formatOnlineVisitPatientBookTime('۱۴۰۵/۰۶/۰۵ ۲۰:۰۰')).toBe('حدود ۲۰:۰۰ - ۱۴۰۵/۰۶/۰۵');
-    expect(formatOnlineVisitPatientBookTime('1405/06/05 20:14', { enabled: false })).toBe(
-      'حدود 20:14 - 1405/06/05',
-    );
+  it('keeps the approx prefix without buffer when the time cannot be parsed', () => {
+    expect(formatOnlineVisitPatientBookTime('بزودی')).toBe('حدود بزودی');
   });
 
   it('returns empty for empty input', () => {

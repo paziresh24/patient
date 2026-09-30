@@ -1,39 +1,111 @@
-import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import {
   buildOnlineVisitCtaText,
+  dayPeriodFa,
+  describeOnlineVisitStartFa,
   formatJalaliDayMonthFa,
-  formatRoundedOnlineVisitClock,
   onlineVisitCtaButtonProps,
-  roundUpToQuarterHourTehran,
 } from './formatOnlineVisitApproxTime';
 
-const tehranMs = (hour: number, minute: number, second = 0) =>
-  Date.parse(`2099-08-29T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}+03:30`);
+/** Tehran wall clock → ms. 2026-09-30 is a Wednesday (8 مهر). */
+const at = (date: string, hour: number, minute = 0) =>
+  Date.parse(`${date}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+03:30`);
+const WED = '2026-09-30';
+const THU = '2026-10-01';
+const SAT = '2026-10-03';
 
-describe('roundUpToQuarterHourTehran (compat → +15 then ceil-to-5)', () => {
-  it('applies +15m then ceil to 5 minutes', () => {
-    expect(roundUpToQuarterHourTehran(tehranMs(20, 0))).toEqual({ hour: 20, minute: 15 });
-    expect(roundUpToQuarterHourTehran(tehranMs(20, 14))).toEqual({ hour: 20, minute: 30 });
-    expect(roundUpToQuarterHourTehran(tehranMs(20, 27))).toEqual({ hour: 20, minute: 45 });
-    expect(roundUpToQuarterHourTehran(tehranMs(20, 55))).toEqual({ hour: 21, minute: 10 });
-  });
-});
-
-describe('formatRoundedOnlineVisitClock', () => {
-  it('formats buffered clock with period of day', () => {
-    expect(formatRoundedOnlineVisitClock(tehranMs(20, 0))).toBe('حدود ساعت 20:15 شب');
-    expect(formatRoundedOnlineVisitClock(tehranMs(20, 14))).toBe('حدود ساعت 20:30 شب');
-    expect(formatRoundedOnlineVisitClock(tehranMs(20, 27))).toBe('حدود ساعت 20:45 شب');
-    expect(formatRoundedOnlineVisitClock(tehranMs(20, 55))).toBe('حدود ساعت 21:10 شب');
-    expect(formatRoundedOnlineVisitClock(tehranMs(14, 50))).toBe('حدود ساعت 15:05 ظهر');
-    expect(formatRoundedOnlineVisitClock(tehranMs(17, 0))).toBe('حدود ساعت 17:15 عصر');
-    expect(formatRoundedOnlineVisitClock(tehranMs(9, 10))).toBe('حدود ساعت 9:25 صبح');
+describe('dayPeriodFa', () => {
+  it.each([
+    [0, 'بامداد'],
+    [4, 'بامداد'],
+    [5, 'صبح'],
+    [11, 'صبح'],
+    [12, 'ظهر'],
+    [13, 'ظهر'],
+    [14, 'عصر'],
+    [17, 'عصر'],
+    [19, 'عصر'],
+    [20, 'شب'],
+    [23, 'شب'],
+  ])('%i → %s', (hour, label) => {
+    expect(dayPeriodFa(hour)).toBe(label);
   });
 });
 
 describe('formatJalaliDayMonthFa', () => {
-  it('formats day and month with ماه suffix and latin digits', () => {
-    expect(formatJalaliDayMonthFa(Date.parse('2026-09-26T17:30:00+03:30'))).toBe('4 مهرماه');
+  it('day and month name, latin digits, no ماه suffix', () => {
+    expect(formatJalaliDayMonthFa(at('2026-10-12', 10))).toBe('20 مهر');
+  });
+});
+
+describe('describeOnlineVisitStartFa (display time already buffered)', () => {
+  it('under an hour: minutes from now, rounded up to 5', () => {
+    expect(describeOnlineVisitStartFa(at(WED, 14, 20), at(WED, 14, 2))).toBe('حدود 20 دقیقه دیگر');
+    expect(describeOnlineVisitStartFa(at(WED, 14, 55), at(WED, 14, 0))).toBe('حدود 55 دقیقه دیگر');
+  });
+
+  it('today: 12-hour clock with the part of day', () => {
+    expect(describeOnlineVisitStartFa(at(WED, 15, 30), at(WED, 9))).toBe('امروز حدود 3:30 عصر');
+    expect(describeOnlineVisitStartFa(at(WED, 12, 0), at(WED, 9))).toBe('امروز حدود 12 ظهر');
+    expect(describeOnlineVisitStartFa(at(WED, 10, 45), at(WED, 8))).toBe('امروز حدود 10:45 صبح');
+    expect(describeOnlineVisitStartFa(at(WED, 18, 0), at(WED, 9))).toBe('امروز حدود 6 عصر');
+  });
+
+  it('tonight: «امشب» without repeating «شب», 12-hour clock (the reported «22:15 شب امشب»)', () => {
+    expect(describeOnlineVisitStartFa(at(WED, 22, 15), at(WED, 17))).toBe('امشب حدود 10:15');
+  });
+
+  it('past midnight while it is still evening now: tonight, «بامداد»', () => {
+    expect(describeOnlineVisitStartFa(at(THU, 0, 30), at(WED, 22, 0))).toBe('امشب حدود 12:30 بامداد');
+    expect(describeOnlineVisitStartFa(at(THU, 1, 15), at(WED, 23, 0))).toBe('امشب حدود 1:15 بامداد');
+  });
+
+  it('small hours of today, seen from the small hours: tonight', () => {
+    expect(describeOnlineVisitStartFa(at(THU, 3, 0), at(THU, 1, 0))).toBe('امشب حدود 3 بامداد');
+  });
+
+  it('tomorrow', () => {
+    expect(describeOnlineVisitStartFa(at(THU, 9, 0), at(WED, 16))).toBe('فردا حدود 9 صبح');
+    expect(describeOnlineVisitStartFa(at(THU, 21, 0), at(WED, 16))).toBe('فردا شب حدود 9');
+    // past midnight but seen from the morning: that is tomorrow's small hours, not tonight
+    expect(describeOnlineVisitStartFa(at(THU, 2, 0), at(WED, 10))).toBe('فردا حدود 2 بامداد');
+  });
+
+  it('within a week: weekday', () => {
+    expect(describeOnlineVisitStartFa(at(SAT, 10, 0), at(WED, 16))).toBe('شنبه حدود 10 صبح');
+    expect(describeOnlineVisitStartFa(at(SAT, 20, 30), at(WED, 16))).toBe('شنبه شب حدود 8:30');
+  });
+
+  it('a week or more: Jalali date', () => {
+    expect(describeOnlineVisitStartFa(at('2026-10-12', 10, 0), at(WED, 16))).toBe('20 مهر حدود 10 صبح');
+  });
+});
+
+describe('buildOnlineVisitCtaText', () => {
+  it('no slot → the plain CTA', () => {
+    expect(buildOnlineVisitCtaText(null)).toBe('شروع ویزیت آنلاین');
+  });
+
+  it('applies the patient buffer (+15m, then up to 5m) before describing', () => {
+    // 21:57 → 22:12 → 22:15
+    expect(buildOnlineVisitCtaText(at(WED, 21, 57), at(WED, 17))).toBe('شروع ویزیت آنلاین امشب حدود 10:15');
+    // 15:30 → 15:45
+    expect(buildOnlineVisitCtaText(at(WED, 15, 30), at(WED, 14))).toBe('شروع ویزیت آنلاین امروز حدود 3:45 عصر');
+  });
+
+  it('a slot already in the past counts from now', () => {
+    // now 14:02 → 14:17 → 14:20: 18 minutes away → «20 دقیقه»
+    expect(buildOnlineVisitCtaText(at(WED, 13, 0), at(WED, 14, 2))).toBe('شروع ویزیت آنلاین حدود 20 دقیقه دیگر');
+  });
+
+  it('never says «شب امشب» or a 24-hour clock', () => {
+    for (let h = 0; h < 24; h++) {
+      for (const nowH of [0, 8, 13, 18, 23]) {
+        const text = buildOnlineVisitCtaText(at(THU, h, 10), at(THU, nowH, 0));
+        expect(text).not.toMatch(/شب امشب|امشب.*شب$/);
+        // 12-hour clock: never 13–23 or 0 after «حدود» («حدود 25 دقیقه دیگر» is minutes, not a clock)
+        expect(text).not.toMatch(/حدود (1[3-9]|2\d|0)(:|\s(?!دقیقه)|$)/);
+      }
+    }
   });
 });
 
@@ -42,65 +114,9 @@ describe('onlineVisitCtaButtonProps', () => {
     expect(onlineVisitCtaButtonProps(null)).toBeUndefined();
   });
 
-  it('overrides the CTA only after a slot time exists', () => {
-    expect(onlineVisitCtaButtonProps(tehranMs(15, 30), tehranMs(14, 0))).toEqual({
-      children2: 'شروع ویزیت آنلاین حدود ساعت 15:45 ظهر امروز',
+  it('overrides the CTA once a slot time exists', () => {
+    expect(onlineVisitCtaButtonProps(at(WED, 15, 30), at(WED, 14))).toEqual({
+      children2: 'شروع ویزیت آنلاین امروز حدود 3:45 عصر',
     });
-  });
-});
-
-describe('buildOnlineVisitCtaText', () => {
-  it('uses شروع ویزیت آنلاین without doctor name', () => {
-    expect(buildOnlineVisitCtaText(null)).toBe('شروع ویزیت آنلاین');
-  });
-
-  it('appends امروز or امشب when the buffered slot is today', () => {
-    expect(buildOnlineVisitCtaText(tehranMs(15, 30), tehranMs(14, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 15:45 ظهر امروز',
-    );
-    expect(buildOnlineVisitCtaText(tehranMs(21, 40), tehranMs(16, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 21:55 امشب',
-    );
-  });
-
-  it('labels every period of day correctly for today slots', () => {
-    expect(buildOnlineVisitCtaText(tehranMs(9, 10), tehranMs(8, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 9:25 صبح امروز',
-    );
-    expect(buildOnlineVisitCtaText(tehranMs(12, 0), tehranMs(10, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 12:15 ظهر امروز',
-    );
-    expect(buildOnlineVisitCtaText(tehranMs(15, 55), tehranMs(14, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 16:10 عصر امروز',
-    );
-    expect(buildOnlineVisitCtaText(tehranMs(19, 50), tehranMs(14, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 20:05 امشب',
-    );
-    expect(buildOnlineVisitCtaText(tehranMs(23, 20), tehranMs(16, 0))).toBe(
-      'شروع ویزیت آنلاین حدود ساعت 23:35 امشب',
-    );
-  });
-
-  it('appends jalali date when the buffered slot is not today', () => {
-    expect(
-      buildOnlineVisitCtaText(
-        Date.parse('2026-09-26T17:10:00+03:30'),
-        Date.parse('2026-08-29T16:00:00+03:30'),
-      ),
-    ).toBe('شروع ویزیت آنلاین حدود ساعت 17:25 عصر 4 مهرماه');
-    expect(
-      buildOnlineVisitCtaText(
-        Date.parse('2026-09-26T22:00:00+03:30'),
-        Date.parse('2026-08-29T16:00:00+03:30'),
-      ),
-    ).toBe('شروع ویزیت آنلاین حدود ساعت 22:15 شب 4 مهرماه');
-  });
-});
-
-describe('applyOnlineVisitPatientDisplayBufferMs via profile CTA', () => {
-  it('matches the shared buffer helper', () => {
-    const ms = tehranMs(20, 14);
-    expect(formatRoundedOnlineVisitClock(ms)).toContain('20:30');
-    expect(applyOnlineVisitPatientDisplayBufferMs(ms)).toBeGreaterThan(ms);
   });
 });

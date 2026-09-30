@@ -4,24 +4,20 @@ import {
 } from '@/common/apis/services/booking/getFirstAvailableBooking';
 import { CENTERS } from '@/common/types/centers';
 import { getFreeturnDisplayText } from '@/modules/booking/utils/getFreeturnDisplayText';
-import { useNewOnlineVisitBoxEnabled } from '@/modules/profile/hooks/useNewOnlineVisitBoxEnabled';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
 interface UseInvoiceNoticeFreeturnParams {
-  slug: string;
   serviceId: string;
   userCenterId?: string;
   isUserCenterLoading: boolean;
 }
 
 export const useInvoiceNoticeFreeturn = ({
-  slug,
   serviceId,
   userCenterId,
   isUserCenterLoading,
 }: UseInvoiceNoticeFreeturnParams) => {
-  const useOnlineVisitDisplayBuffer = useNewOnlineVisitBoxEnabled(slug);
   const hasRequiredParams = Boolean(serviceId && userCenterId);
 
   const firstAvailableQuery = useQuery({
@@ -45,7 +41,7 @@ export const useInvoiceNoticeFreeturn = ({
   const isFreeturnLoading = isUserCenterLoading || (hasRequiredParams && firstAvailableQuery.isLoading);
 
   return {
-    freeturnText: getFreeturnDisplayText(freeturnMs, { enabled: useOnlineVisitDisplayBuffer }),
+    freeturnText: getFreeturnDisplayText(freeturnMs),
     isFreeturnLoading,
   };
 };

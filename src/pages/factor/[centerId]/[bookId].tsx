@@ -25,7 +25,6 @@ import { ReactElement, useEffect, useMemo } from 'react';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
-import { useNewOnlineVisitBoxEnabled } from '@/modules/profile/hooks/useNewOnlineVisitBoxEnabled';
 
 const Factor = () => {
   const {
@@ -77,7 +76,6 @@ const Factor = () => {
     return s && String(s).trim() ? String(s) : undefined;
   }, [bookDetailsData]);
 
-  const useOnlineVisitDisplayBuffer = useNewOnlineVisitBoxEnabled(doctorSlugFromBook);
 
   const { data: doctorSlugForImageResponse, isFetching: isDoctorSlugForImageFetching } = useQuery(
     ['factorDoctorSlugForImage', doctorSlugFromBook],
@@ -105,12 +103,6 @@ const Factor = () => {
   const convertTime = (time: string) => {
     const parsed = moment.from(digitsFaToEn(time), 'fa', 'JYYYY/JMM/JDD HH:mm');
     if (!parsed?.isValid()) return time;
-    if (!useOnlineVisitDisplayBuffer) {
-      return parsed.locale('fa').calendar(undefined, {
-        nextWeek: 'YYYY/MM/DD(dddd) ساعت HH:mm',
-        sameElse: 'YYYY/MM/DD ساعت HH:mm',
-      });
-    }
     const displayMs = applyOnlineVisitPatientDisplayBufferMs(parsed.valueOf());
     return moment(displayMs).locale('fa').calendar(undefined, {
       nextWeek: 'YYYY/MM/DD(dddd) حدود ساعت HH:mm',
