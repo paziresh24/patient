@@ -2,7 +2,7 @@ import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
 import { Center } from '@/common/types/doctorParams';
 import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 
 type Filter = {
@@ -186,19 +186,25 @@ export const useSearch = () => {
     }
   }, [asPath]);
 
+  // Also re-run on asPath: a URL change always starts loading (above), but a URL whose query is
+  // already cached (keep-alive search shown again at `/s/?` vs `/s`, Back to a cached search) hands
+  // back the *same* data object — keyed on [search] alone, loading never ended.
+  // A page > 1 is appended only once per data object, so a re-run can't duplicate it.
+  const appliedSearch = useRef<Search | null>(null);
   useEffect(() => {
-    if (searchRequest.isSuccess) {
-      setIsLoading(false);
-      if (search?.result.length === 0) {
-        return setResult([]);
-      }
-      if (search?.pagination?.page > 1) {
-        setResult(prev => [...prev, ...search.result]);
-      } else {
-        setResult([...search.result]);
-      }
+    if (!searchRequest.isSuccess || searchRequest.isPreviousData) return;
+    setIsLoading(false);
+    const alreadyApplied = appliedSearch.current === search;
+    appliedSearch.current = search;
+    if (search?.result.length === 0) {
+      return setResult([]);
     }
-  }, [search]);
+    if (search?.pagination?.page > 1) {
+      if (!alreadyApplied) setResult(prev => [...prev, ...search.result]);
+    } else {
+      setResult([...search.result]);
+    }
+  }, [search, asPath, searchRequest.isSuccess, searchRequest.isPreviousData]);
 
   const isLanding = useMemo(
     () => (!isLoading ? search.is_landing : params?.length === 1 && query.text === undefined),
