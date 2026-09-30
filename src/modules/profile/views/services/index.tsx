@@ -91,7 +91,7 @@ export const Services = ({
   /**
    * Drawn inside the search → profile navigation preview (ProfileNavigationPreview) from prefetched
    * data: no analytics, no GrowthBook writes, no requests of its own, no Saman refresh. The real
-   * card mounts on the profile and does all of that exactly as before (docs/performance.md §۳.۱۸).
+   * card mounts on the profile and does all of that exactly as before (docs/performance.md §۳.۱۹).
    */
   preview?: boolean;
 }) => {

@@ -2,7 +2,7 @@ import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
 
 /**
  * Search results → doctor profile: start the booking card's requests when the patient pauses on a
- * doctor's card, before the tap (docs/performance.md §۳.۱۷).
+ * doctor's card, before the tap (docs/performance.md §۳.۱۸).
  *
  * A doctor link that stays at least 60% on screen for 1s counts as a pause. Each doctor is
  * prefetched once, at most `DWELL_PREFETCH_CAP` doctors per result set (the caller restarts this

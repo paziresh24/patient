@@ -95,7 +95,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const geoLocation = useSearchStore(state => state.geoLocation);
   const city = useSearchStore(state => state.city);
   const { changeRoute } = useSearchRouting();
-  // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۷).
+  // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۸).
   const resultsRowRef = useRef<HTMLDivElement>(null);
   useBookingDwellPrefetch(resultsRowRef, isMobile && !error, asPath);
   const stat = useStat();

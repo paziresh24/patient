@@ -12,7 +12,7 @@ import { Aside } from '@/modules/profile/views/aside';
  * pause/tap already prefetched (centers, online services, Saman) — the same `assembleProfile` +
  * `Aside` path the profile page uses, so it is the same card at the same size. `Services` runs in
  * `preview` mode: no analytics, no GrowthBook writes, no requests of its own (docs/performance.md
- * §۳.۱۸). Null when any of that data is not in the cache yet: the preview keeps its skeleton then.
+ * §۳.۱۹). Null when any of that data is not in the cache yet: the preview keeps its skeleton then.
  *
  * Loaded lazily with the aside chunks (`preloadProfileAsideCode`), so the search bundle stays as is.
  */
