@@ -20,7 +20,7 @@ import classNames from '@/common/utils/classNames';
 import { openNotificationUrl } from '@/common/utils/openNotificationUrl';
 import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -49,7 +49,8 @@ function SectionLabel({ children }: { children: string }) {
   return <h3 className="bg-slate-50 px-5 py-2 text-xs font-semibold text-slate-500">{children}</h3>;
 }
 
-function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item: InboxItem) => void }) {
+function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item: InboxItem, truncated: boolean) => void }) {
+  const bodyRef = useRef<HTMLSpanElement>(null);
   return (
     <li>
       <button
@@ -58,7 +59,10 @@ function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item:
           'group flex w-full items-start gap-3 px-5 py-4 text-right transition-colors hover:bg-slate-50',
           !item.read && 'bg-primary/[0.03]',
         )}
-        onClick={() => onSelect(item)}
+        onClick={() => {
+          const body = bodyRef.current;
+          onSelect(item, !!body && body.scrollHeight > body.clientHeight + 1);
+        }}
       >
         <span
           className={classNames(
@@ -76,7 +80,7 @@ function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item:
             {item.title}
           </span>
           {item.body ? (
-            <span className={classNames('line-clamp-2 text-xs leading-5', item.read ? 'text-slate-400' : 'text-slate-500')}>
+            <span ref={bodyRef} className={classNames('line-clamp-2 text-xs leading-5', item.read ? 'text-slate-400' : 'text-slate-500')}>
               {item.body}
             </span>
           ) : null}
@@ -94,6 +98,37 @@ function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item:
   );
 }
 
+function NotificationDetail({ item, onBack, onAction }: { item: InboxItem; onBack: () => void; onAction: () => void }) {
+  return (
+    <article className="flex flex-col gap-3 px-5 py-4">
+      <button
+        type="button"
+        className="flex items-center gap-1 self-start rounded-lg py-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-700"
+        onClick={onBack}
+      >
+        <ChevronIcon dir="right" className="h-4 w-4" />
+        بازگشت
+      </button>
+      <h3 className="text-sm font-bold leading-6 text-slate-800">{item.title}</h3>
+      {item.created_at ? (
+        <time dateTime={item.created_at} className="text-[11px] text-slate-400">
+          {formatFullDate(item.created_at)}
+        </time>
+      ) : null}
+      <p className="whitespace-pre-line break-words text-sm leading-7 text-slate-600">{item.body}</p>
+      {item.url ? (
+        <button
+          type="button"
+          className="mt-2 w-full rounded-xl bg-primary py-2.5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+          onClick={onAction}
+        >
+          مشاهده
+        </button>
+      ) : null}
+    </article>
+  );
+}
+
 export default function NotificationBell() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -103,6 +138,8 @@ export default function NotificationBell() {
   const isPartnerSite = !!useCustomize(state => state.customize?.partnerKey);
   const [open, setOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  // A notification whose text was cut off in the list opens here in full.
+  const [detail, setDetail] = useState<InboxItem | null>(null);
 
   const inbox = useQuery(inboxQueryKey, getInbox, {
     enabled: isLogin && !isPartnerSite,
@@ -126,6 +163,7 @@ export default function NotificationBell() {
 
   const openBell = useCallback(() => {
     setShowHistory(false);
+    setDetail(null);
     setOpen(true);
     splunkInstance('dashboard').sendEvent({
       group: 'launcher_statistics',
@@ -139,12 +177,16 @@ export default function NotificationBell() {
   }, [user?.id, user?.is_doctor]);
 
   const handleItem = useCallback(
-    async (item: InboxItem) => {
+    async (item: InboxItem, truncated: boolean) => {
       // Wait for both before navigating so a full page load does not cancel them.
       await Promise.allSettled([
         recordInboxClick(item.id),
         item.read ? Promise.resolve() : markRead.mutateAsync(item.id),
       ]);
+      if (truncated) {
+        setDetail(item);
+        return;
+      }
       setOpen(false);
       if (item.url) openNotificationUrl(item.url, router);
     },
@@ -202,7 +244,16 @@ export default function NotificationBell() {
           </header>
 
           <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-            {inbox.isLoading ? (
+            {detail ? (
+              <NotificationDetail
+                item={detail}
+                onBack={() => setDetail(null)}
+                onAction={() => {
+                  setOpen(false);
+                  if (detail.url) openNotificationUrl(detail.url, router);
+                }}
+              />
+            ) : inbox.isLoading ? (
               <ul aria-busy>
                 {[0, 1, 2].map(key => (
                   <li key={key} className="flex gap-3 px-5 py-4">

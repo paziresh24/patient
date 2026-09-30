@@ -210,4 +210,39 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(mockRecordInboxClick).toHaveBeenCalledWith('b'));
     expect(mockMarkInboxRead).not.toHaveBeenCalled();
   });
+
+  describe('with a cut-off body', () => {
+    beforeEach(() => {
+      jest.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100);
+      jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(40);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('opens the full text instead of navigating, then goes on from «مشاهده»', async () => {
+      renderBell();
+      await screen.findByText('1');
+      fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+      fireEvent.click(screen.getByText('نوبت جدید ثبت شد'));
+
+      expect(await screen.findByRole('button', { name: 'مشاهده' })).toBeInTheDocument();
+      await waitFor(() => expect(mockMarkInboxRead).toHaveBeenCalledWith('a'));
+      expect(mockRecordInboxClick).toHaveBeenCalledTimes(1);
+      expect(mockPush).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'مشاهده' }));
+      expect(mockPush).toHaveBeenCalledWith('/dashboard');
+      expect(mockRecordInboxClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('goes back to the list', async () => {
+      renderBell();
+      await screen.findByText('1');
+      fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+      fireEvent.click(screen.getByText('نوبت جدید ثبت شد'));
+      fireEvent.click(await screen.findByRole('button', { name: 'بازگشت' }));
+
+      expect(screen.queryByRole('button', { name: 'مشاهده' })).not.toBeInTheDocument();
+      expect(screen.getByText('خواندن همه')).toBeInTheDocument();
+    });
+  });
 });
