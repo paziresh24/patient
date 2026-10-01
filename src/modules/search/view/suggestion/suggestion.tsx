@@ -16,6 +16,7 @@ import { Section } from '../../types/suggestion';
 import classNames from '@/common/utils/classNames';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment } from '@/common/fragment';
+import { preloadable } from '@/common/fragment/preloadable';
 import { useSearch } from '../../hooks/useSearch';
 const SuggestionContent = dynamic(() => import('../../components/suggestion/suggestionContent'));
 // DR-11: the conversational layer expands *under* the existing search box. Loaded
@@ -23,7 +24,15 @@ const SuggestionContent = dynamic(() => import('../../components/suggestion/sugg
 // never allowed to render) does not even pay for the bytes.
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import { Fragment2 } from '@/common/fragment/fragment2';
-const PlasmicSearchLazy = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch'));
+// Preloadable so a page can load it before its first render: as a plain dynamic() the box rendered
+// nothing in its first commit and appeared a painted frame later, pushing the whole search page down
+// ~58px on home → /s/… (docs/performance.md §۳.۲۱). The header also imports this file, so nothing
+// here preloads eagerly; the search page calls `preloadSearchBox()`.
+const { Component: PlasmicSearchLazy, preload: preloadSearchBox } = preloadable(
+  dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch')),
+  () => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch').then(m => m.default),
+);
+export { preloadSearchBox };
 
 interface SuggestionProps {
   overlay?: boolean;

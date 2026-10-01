@@ -1,5 +1,6 @@
 import dynamic from 'next/dynamic';
 import { ComponentType } from 'react';
+import { preloadable } from './preloadable';
 import { withAllowedProps } from './withAllowedProps';
 
 // Every Plasmic module here is loaded ONLY through its entry's dynamic() import — including its
@@ -8,7 +9,7 @@ import { withAllowedProps } from './withAllowedProps';
 // page that renders a <Fragment/>: /s/ shipped booking/profile/ravi CSS it never uses.
 // docs/performance.md §۳.۱۰
 
-type FragmentEntry = { Component: ComponentType<any>; id: string; projectId: string };
+type FragmentEntry = { Component: ComponentType<any>; id: string; projectId: string; preload?: () => Promise<void> };
 
 export const Components: Record<string, FragmentEntry> = {
   Claim: {
@@ -95,7 +96,11 @@ export const Components: Record<string, FragmentEntry> = {
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },
   SearchResults: {
-    Component: dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults').then(m => withAllowedProps(m.default, m.PlasmicSearchResults__ArgProps, ['overrides']))),
+    // Preloadable: the search page preloads it so its first list renders with the data, not a frame later (preloadable.tsx).
+    ...preloadable(
+      dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults').then(m => withAllowedProps(m.default, m.PlasmicSearchResults__ArgProps, ['overrides']))),
+      () => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearchResults').then(m => withAllowedProps(m.default, m.PlasmicSearchResults__ArgProps, ['overrides'])),
+    ),
     id: 'XhSI4pxMLR3L',
     projectId: 'sMdpLWyxbzDCruwMRffW2m',
   },

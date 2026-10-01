@@ -9,7 +9,7 @@ import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import random from 'lodash/random';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
@@ -17,8 +17,19 @@ import SearchCard from '../card/card';
 // مسیر /images/* روی www به اپ Next نمی‌رسد (به یک origin قدیمی می‌رود و 404 می‌دهد) — DR-08.
 import doctorGroupImage from './doctor-group.webp';
 
-export const ConsultBanner = () => {
-  const { selectedCategory, selectedSubCategory, isConsult, searchCity } = useSearchUtils();
+/**
+ * `hold`: the results column is still showing its loading skeleton. The banner then keeps what it
+ * showed last — nothing, right after a client navigation — and takes the new search's shape together
+ * with the list; otherwise it grew from the no-category shape by ~75px under the skeleton
+ * (docs/performance.md §۳.۲۱).
+ */
+export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
+  const live = useSearchUtils();
+  const shown = useRef(hold ? null : live);
+  if (!hold) shown.current = live;
+  const { selectedCategory, selectedSubCategory, searchCity } = shown.current ?? live;
+  // Follows the URL at once: tapping the banner itself switches to consult and hides it, as before.
+  const { isConsult } = live;
   const { changeRoute } = useSearchRouting();
   const { handleOpen, handleClose, modalProps } = useModal();
 
@@ -74,7 +85,7 @@ export const ConsultBanner = () => {
     handleClick();
   };
 
-  if (isConsult) return null;
+  if (isConsult || !shown.current) return null;
 
   if (!selectedCategory?.title) {
     return (
