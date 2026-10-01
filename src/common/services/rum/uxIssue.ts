@@ -12,21 +12,30 @@ import type { AxiosInstance } from 'axios';
  *   left_while_waiting  the page was hidden/closed while a booking call was still pending
  *   api_ok              a small sample of fine calls, so a rate has a denominator
  *
- * It stays silent when things are fine. Limits and the on/off switch live in GrowthBook
- * (`rum:ux-issue`), so they change without a release.
+ * It stays silent when things are fine, and outside the booking flow: a call is only
+ * watched while a page has set a `step` with `setUxIssueContext`. Limits and the on/off
+ * switch live in GrowthBook (`rum:ux-issue`), so they change without a release. Without
+ * that feature (or if GrowthBook never loads) the defaults below apply.
  *
- * Privacy: request fields are an allow-list (ids only). Patient name, mobile number,
- * national code, tokens and query strings are never sent.
+ * Privacy: request fields are an allow-list (ids only); `api_url` is cut at the matched
+ * endpoint so ids in the path never leave; `current_url` goes without its query string
+ * (the receipt page carries an access code there). Patient name, mobile number, national
+ * code and tokens are never sent.
  */
 
 export type UxIssueType = 'slow_api' | 'api_failed' | 'left_while_waiting' | 'api_ok';
 export type LeaveReason = 'page_hidden' | 'pagehide';
 
+const BOOKING_ENDPOINTS = 'booking:api-endpoints';
+const SUBUSER_ENDPOINTS = 'subuser:api-endpoints';
+
 export interface TrackedApi {
   /** Logical name sent as `api` — stable even when GrowthBook remaps the address. */
   name: string;
-  /** Key in a GrowthBook `*:api-endpoints` map, when the address can be remapped. */
+  /** Key in the GrowthBook endpoint map `feature`, when the address can be remapped. */
   key?: string;
+  /** GrowthBook feature holding `key`. Defaults to `booking:api-endpoints`. */
+  feature?: string;
   /** Default path. */
   path: string;
   /** The path is a prefix (ids follow it). */
@@ -34,17 +43,31 @@ export interface TrackedApi {
   limitMs: number;
 }
 
+/**
+ * Not covered yet: `/api/addBookToQueue`, `PATCH /v1/book/:id` (finalize),
+ * `callBookingAddonEndpoint` and the profile's availability-status call.
+ */
 export const BOOKING_APIS: TrackedApi[] = [
-  { name: 'getFreeTurn', key: 'first_time_available', path: '/api/getFreeTurn', limitMs: 3000 },
-  { name: 'getFreeDays', key: 'available_days', path: '/api/getFreeDays', limitMs: 3000 },
-  { name: 'getFreeTurns', key: 'available_times', path: '/api/getFreeTurns', limitMs: 3000 },
+  // Slot loading: p95 is ~3.3s on a normal day, so the limit sits above that tail.
+  { name: 'getFreeTurn', key: 'first_time_available', path: '/api/getFreeTurn', limitMs: 5000 },
+  { name: 'getFreeDays', key: 'available_days', path: '/api/getFreeDays', limitMs: 5000 },
+  { name: 'getFreeTurns', key: 'available_times', path: '/api/getFreeTurns', limitMs: 5000 },
   { name: 'suspend', key: 'block_slot', path: '/api/suspend', limitMs: 3000 },
+  { name: 'unsuspend', key: 'unblock_slot', path: '/api/unsuspend', limitMs: 3000 },
   { name: 'bookRequest', key: 'create_new_request_booking', path: '/api/bookRequest', limitMs: 5000 },
   { name: 'book', key: 'create_new_booking', path: '/api/book', limitMs: 5000 },
-  { name: 'listSubUser', key: 'list', path: '/api/listSubUser', limitMs: 3000 },
+  { name: 'listSubUser', key: 'list', feature: SUBUSER_ENDPOINTS, path: '/api/listSubUser', limitMs: 3000 },
+  { name: 'addSubUser', key: 'add', feature: SUBUSER_ENDPOINTS, path: '/api/addSubUser', limitMs: 3000 },
+  {
+    name: 'getUserActiveTurnsCount',
+    key: 'get_user_active_turns_count',
+    path: '/api/getUserActiveTurnsCount',
+    limitMs: 3000,
+  },
   { name: 'consultInvoiceDetails', key: 'consult_invoice_details', path: '/api/consultInvoiceDetails', limitMs: 3000 },
   { name: 'discount_inquiry', path: '/api/discount/v1/inquiry', limitMs: 3000 },
-  { name: 'consult_payment', path: '/consult-payment', limitMs: 4000 },
+  { name: 'discount_inquiry', path: '/v1/discount/inquiry', limitMs: 3000 },
+  { name: 'consult_payment', key: 'consult_payment', path: '/consult-payment', limitMs: 4000 },
   { name: 'center_payment', key: 'center_payment', path: '/center-payment', limitMs: 4000 },
   { name: 'getBooks', key: 'get_books', path: '/api/getBooks', limitMs: 3000 },
   { name: 'user_book', key: 'user_book', path: '/user/v1/book/', prefix: true, limitMs: 3000 },
@@ -61,10 +84,12 @@ export interface UxIssueConfig {
 }
 
 export const UX_ISSUE_FEATURE = 'rum:ux-issue';
-export const ENDPOINT_FEATURES = ['booking:api-endpoints', 'subuser:api-endpoints'];
 const DEFAULT_MIN_WAIT_MS = 3000;
 const DEFAULT_OK_SAMPLE_RATE = 0.02;
 const MESSAGE_MAX = 300;
+/** A request that has not come back after this long is forgotten. */
+const PENDING_MAX_AGE_MS = 120_000;
+const PENDING_MAX = 50;
 
 /** What the page knows and the request layer does not. Set by the booking and invoice pages. */
 export interface UxIssueContext {
@@ -91,6 +116,8 @@ export interface UxIssuePayload extends UxIssueContext {
   event_type: UxIssueType;
   api: string;
   api_url: string | null;
+  /** Page address without its query string. */
+  current_url: string | null;
   http_status: number | null;
   response_status_code: string | number | null;
   response_message_text: string | null;
@@ -100,9 +127,12 @@ export interface UxIssuePayload extends UxIssueContext {
   limit_ms?: number;
   waited_ms?: number;
   leave_reason?: LeaveReason;
+  /** This request was already reported as `left_while_waiting`. */
+  left_reported?: boolean;
   reason?: string;
   sample_rate?: number;
   ms_since_page_load: number;
+  /** Nth time this call was made for the same doctor and service since the page loaded. */
   attempt: number;
   request_code?: string;
   server_id?: string;
@@ -115,27 +145,54 @@ export interface UxIssuePayload extends UxIssueContext {
   user_id: string | number | null;
 }
 
-const pathOf = (url: string) => {
-  const withoutQuery = url.split('?')[0].split('#')[0];
-  const match = withoutQuery.match(/^[a-z][a-z0-9+.-]*:\/\/[^/]+(\/.*)?$/i);
-  return match ? match[1] ?? '/' : withoutQuery;
+type EndpointMapReader = (feature: string) => Record<string, string> | undefined;
+
+const ORIGIN = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]+)(\/[^?#]*)?/i;
+
+const splitUrl = (url: string) => {
+  const match = url.match(ORIGIN);
+  if (match) return { origin: match[1], path: match[2] ?? '/' };
+  return { origin: '', path: url.split('?')[0].split('#')[0] };
 };
 
-const matches = (requestPath: string, target: string, prefix?: boolean) => {
-  const targetPath = pathOf(target);
-  if (!targetPath || targetPath === '/') return false;
-  if (prefix) return requestPath.includes(targetPath);
-  return requestPath === targetPath || requestPath.endsWith(targetPath);
+const lastSegment = (path: string) => path.split('/').filter(Boolean).pop() ?? '';
+
+/** Returns the request path cut at the matched endpoint, or undefined when it does not match. */
+const matchPath = (requestPath: string, target: string, prefix?: boolean): string | undefined => {
+  const targetPath = splitUrl(target).path;
+  if (!targetPath || targetPath === '/') return undefined;
+  if (prefix) {
+    const at = requestPath.indexOf(targetPath);
+    return at === -1 ? undefined : requestPath.slice(0, at + targetPath.length);
+  }
+  return requestPath === targetPath || requestPath.endsWith(targetPath) ? requestPath : undefined;
 };
 
-export function resolveApi(url: string | undefined, endpointMaps: Record<string, string>): TrackedApi | undefined {
+const matchApi = (url: string | undefined, getEndpointMap: EndpointMapReader) => {
   if (!url || typeof url !== 'string') return undefined;
-  const requestPath = pathOf(url);
-  return BOOKING_APIS.find(api => {
-    const remapped = api.key ? endpointMaps?.[api.key] : undefined;
-    if (typeof remapped === 'string' && remapped && matches(requestPath, remapped, api.prefix)) return true;
-    return matches(requestPath, api.path, api.prefix);
-  });
+  const { origin, path } = splitUrl(url);
+  for (const api of BOOKING_APIS) {
+    const remapped = api.key ? getEndpointMap(api.feature ?? BOOKING_ENDPOINTS)?.[api.key] : undefined;
+    const candidates = [api.path];
+    // A remapped prefix must still end in the same segment, so a wider remap cannot pull
+    // unrelated paths (and the ids in them) into this endpoint.
+    if (
+      typeof remapped === 'string' &&
+      remapped &&
+      (!api.prefix || lastSegment(splitUrl(remapped).path) === lastSegment(api.path))
+    ) {
+      candidates.unshift(remapped);
+    }
+    for (const candidate of candidates) {
+      const safePath = matchPath(path, candidate, api.prefix);
+      if (safePath) return { api, safeUrl: `${origin}${safePath}` };
+    }
+  }
+  return undefined;
+};
+
+export function resolveApi(url: string | undefined, getEndpointMap: EndpointMapReader): TrackedApi | undefined {
+  return matchApi(url, getEndpointMap)?.api;
 }
 
 const REQUEST_FIELDS = ['center_id', 'server_id', 'user_center_id', 'service_id', 'request_code', 'book_id', 'payment_method'];
@@ -185,12 +242,11 @@ export function pickRequestFields(config: RequestLike): Record<string, string> {
   return out;
 }
 
-const fullUrl = (config: RequestLike): string | null => {
+const fullUrl = (config: RequestLike): string | undefined => {
   const url = config?.url;
-  if (!url) return null;
-  const absolute = /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
-  const joined = absolute ? url : `${(config.baseURL ?? '').replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
-  return joined.split('?')[0].split('#')[0];
+  if (!url) return undefined;
+  if (ORIGIN.test(url)) return url;
+  return `${(config.baseURL ?? '').replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
 };
 
 interface ResponseLike {
@@ -211,8 +267,10 @@ interface Pending {
   api: TrackedApi;
   startedAt: number;
   attempt: number;
-  apiUrl: string | null;
+  apiUrl: string;
   fields: Record<string, string>;
+  /** The page context when the request started — the answer may arrive on another step. */
+  context: UxIssueContext;
   leftReported: boolean;
 }
 
@@ -220,9 +278,9 @@ export interface UxIssueDeps {
   now: () => number;
   send: (payload: UxIssuePayload) => void;
   getConfig: () => UxIssueConfig | undefined;
-  getEndpointMaps: () => Record<string, string>;
+  getEndpointMap: EndpointMapReader;
   random: () => number;
-  getDevice: () => Pick<UxIssuePayload, 'connection' | 'online' | 'user_agent' | 'build_id' | 'user_id'>;
+  getDevice: () => Pick<UxIssuePayload, 'connection' | 'online' | 'user_agent' | 'build_id' | 'user_id' | 'current_url'>;
 }
 
 const MARK = '__uxIssueId';
@@ -257,14 +315,15 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
     const body = bodyFields(response);
     const payload: UxIssuePayload = {
       event_type: type,
-      ...context,
+      ...entry.context,
       ...entry.fields,
       api: entry.api.name,
       api_url: entry.apiUrl,
       ...body,
-      book_id: body.book_id ?? entry.fields.book_id ?? context.book_id,
+      book_id: body.book_id ?? entry.fields.book_id ?? entry.context.book_id,
       ms_since_page_load: Math.round(deps.now()),
       attempt: entry.attempt,
+      ...(entry.leftReported && type !== 'left_while_waiting' && { left_reported: true }),
       ...deps.getDevice(),
       ...extra,
     };
@@ -279,22 +338,48 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
     return entry;
   };
 
+  /** Requests that never come back (aborted upstream, answer lost) must not pile up. */
+  const prune = () => {
+    const cutoff = deps.now() - PENDING_MAX_AGE_MS;
+    pending.forEach((entry, id) => {
+      if (entry.startedAt < cutoff) pending.delete(id);
+    });
+    while (pending.size >= PENDING_MAX) {
+      const oldest = pending.keys().next().value;
+      if (oldest === undefined) break;
+      pending.delete(oldest);
+    }
+  };
+
   return {
+    pendingCount: () => pending.size,
+
     onRequest<T extends RequestLike>(requestConfig: T): T {
       try {
         if (config().enabled === false) return requestConfig;
-        const url = fullUrl(requestConfig);
-        const api = resolveApi(url ?? undefined, deps.getEndpointMaps() ?? {});
-        if (!api) return requestConfig;
-        const attempt = (attempts.get(api.name) ?? 0) + 1;
-        attempts.set(api.name, attempt);
+        // Outside the booking flow (no page has set a step) nothing is watched.
+        if (!context.step) return requestConfig;
+        const matched = matchApi(fullUrl(requestConfig), deps.getEndpointMap);
+        if (!matched) return requestConfig;
+        prune();
+        const snapshot = { ...context };
+        const fields = pickRequestFields(requestConfig);
+        const attemptKey = [
+          matched.api.name,
+          fields.center_id ?? snapshot.center_id,
+          fields.user_center_id ?? snapshot.user_center_id,
+          fields.service_id ?? snapshot.service_id,
+        ].join('|');
+        const attempt = (attempts.get(attemptKey) ?? 0) + 1;
+        attempts.set(attemptKey, attempt);
         const id = nextId++;
         pending.set(id, {
-          api,
+          api: matched.api,
           startedAt: deps.now(),
           attempt,
-          apiUrl: url,
-          fields: pickRequestFields(requestConfig),
+          apiUrl: matched.safeUrl,
+          fields,
+          context: snapshot,
           leftReported: false,
         });
         (requestConfig as any)[MARK] = id;
@@ -357,8 +442,8 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
           if (entry.leftReported) return;
           const waited = Math.round(deps.now() - entry.startedAt);
           if (waited < minWait) return;
-          entry.leftReported = true;
           emit('left_while_waiting', entry, { waited_ms: waited, leave_reason: leaveReason });
+          entry.leftReported = true;
         });
       } catch {
         // swallow
@@ -382,13 +467,10 @@ export function startUxIssueRum(options: {
     now: () => (typeof performance !== 'undefined' ? performance.now() : Date.now()),
     send: options.send,
     getConfig: () => options.getFeature<UxIssueConfig>(UX_ISSUE_FEATURE, {}),
-    getEndpointMaps: () =>
-      ENDPOINT_FEATURES.reduce<Record<string, string>>(
-        (all, key) => ({ ...all, ...options.getFeature<Record<string, string>>(key, {}) }),
-        {},
-      ),
+    getEndpointMap: feature => options.getFeature<Record<string, string>>(feature, {}),
     random: Math.random,
     getDevice: () => ({
+      current_url: `${window.location.origin}${window.location.pathname}`,
       connection: (navigator as any)?.connection?.effectiveType ?? null,
       online: typeof navigator?.onLine === 'boolean' ? navigator.onLine : null,
       user_agent: navigator?.userAgent ?? null,

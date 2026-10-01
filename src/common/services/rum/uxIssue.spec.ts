@@ -17,9 +17,9 @@ const setup = (overrides: Partial<Parameters<typeof createUxIssueDetector>[0]> =
     now: () => clock,
     send: payload => sent.push(payload),
     getConfig: () => ({}),
-    getEndpointMaps: () => ({}),
+    getEndpointMap: () => ({}),
     random: () => 0.99,
-    getDevice: () => ({ connection: '4g', online: true, user_agent: 'jest', build_id: 'B1', user_id: 77 }),
+    getDevice: () => ({ connection: '4g', online: true, user_agent: 'jest', build_id: 'B1', user_id: 77, current_url: 'https://www.paziresh24.com/booking/x/' }),
     ...overrides,
   });
   return {
@@ -30,6 +30,8 @@ const setup = (overrides: Partial<Parameters<typeof createUxIssueDetector>[0]> =
     },
   };
 };
+
+const noMaps = () => ({});
 
 const bookConfig = () => {
   const data = new FormData();
@@ -47,24 +49,28 @@ const bookConfig = () => {
   };
 };
 
-beforeEach(() => clearUxIssueContext());
+beforeEach(() => {
+  clearUxIssueContext();
+  setUxIssueContext({ step: 'SELECT_USER' });
+});
 
 describe('UX issue detector — which call is it', () => {
   it('names a call by its default path', () => {
-    expect(resolveApi('https://www.paziresh24.com/api/book', {})?.name).toBe('book');
-    expect(resolveApi('/api/getFreeTurn?x=1', {})?.name).toBe('getFreeTurn');
-    expect(resolveApi('/user/v1/book/c1/b1', {})?.name).toBe('user_book');
+    expect(resolveApi('https://www.paziresh24.com/api/book', noMaps)?.name).toBe('book');
+    expect(resolveApi('/api/getFreeTurn?x=1', noMaps)?.name).toBe('getFreeTurn');
+    expect(resolveApi('/user/v1/book/c1/b1', noMaps)?.name).toBe('user_book');
   });
 
   it('names a call by the GrowthBook-remapped address', () => {
-    const maps = { create_new_booking: 'https://apigw.paziresh24.com/booking/v2/book' };
+    const maps = (feature: string): Record<string, string> =>
+      feature === 'booking:api-endpoints' ? { create_new_booking: 'https://apigw.paziresh24.com/booking/v2/book' } : {};
     expect(resolveApi('https://apigw.paziresh24.com/booking/v2/book', maps)?.name).toBe('book');
   });
 
   it('ignores calls outside the booking flow', () => {
-    expect(resolveApi('https://www.paziresh24.com/api/bookmarks', {})).toBeUndefined();
-    expect(resolveApi('/seapi/v1/search', {})).toBeUndefined();
-    expect(resolveApi(undefined, {})).toBeUndefined();
+    expect(resolveApi('https://www.paziresh24.com/api/bookmarks', noMaps)).toBeUndefined();
+    expect(resolveApi('/seapi/v1/search', noMaps)).toBeUndefined();
+    expect(resolveApi(undefined, noMaps)).toBeUndefined();
   });
 
   it('has a limit for every tracked call', () => {
@@ -350,5 +356,160 @@ describe('UX issue detector — wired to a real axios client', () => {
     await expect(client.post('/api/book', {})).rejects.toThrow('Network Error');
     expect(sent.map(e => [e.event_type, e.reason])).toEqual([['api_failed', 'network']]);
     stop();
+  });
+});
+
+describe('UX issue detector — review round 1 (2026-10-01)', () => {
+  it('only reports inside the booking flow: no step, no event', () => {
+    const { detector, sent, advance } = setup();
+    clearUxIssueContext();
+    const config = detector.onRequest({ baseURL: 'https://www.paziresh24.com', url: '/api/getFreeTurn' });
+    advance(20000);
+    detector.onPageHide('page_hidden');
+    detector.onResponse({ config, status: 200, headers: {}, data: {} });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('tags the event with the step the request started in, not the step at answer time', () => {
+    const { detector, sent, advance } = setup();
+    setUxIssueContext({ step: 'SELECT_TIME', doctor_name: 'دکتر الف' });
+    const config = detector.onRequest({ baseURL: 'https://www.paziresh24.com', url: '/api/getFreeTurn' });
+    advance(9000);
+    clearUxIssueContext();
+    setUxIssueContext({ step: 'SELECT_USER', doctor_name: 'دکتر ب' });
+    detector.onResponse({ config, status: 200, headers: {}, data: {} });
+    expect(sent[0]).toMatchObject({ event_type: 'slow_api', step: 'SELECT_TIME', doctor_name: 'دکتر الف' });
+  });
+
+  it('marks the later event of a request that was already reported as left', () => {
+    const { detector, sent, advance } = setup();
+    const config = detector.onRequest(bookConfig());
+    advance(6000);
+    detector.onPageHide('page_hidden');
+    advance(3000);
+    detector.onResponse({ config, status: 200, headers: {}, data: {} });
+    expect(sent.map(e => [e.event_type, e.left_reported ?? false])).toEqual([
+      ['left_while_waiting', false],
+      ['slow_api', true],
+    ]);
+  });
+
+  it('counts attempts per doctor and service, not for the whole visit', () => {
+    const { detector, sent, advance } = setup();
+    for (const userCenter of ['uc-1', 'uc-1', 'uc-2']) {
+      setUxIssueContext({ step: 'SELECT_TIME', user_center_id: userCenter, service_id: 's-1' });
+      const config = detector.onRequest({ baseURL: 'https://www.paziresh24.com', url: '/api/getFreeTurn' });
+      advance(9000);
+      detector.onResponse({ config, status: 200, headers: {}, data: {} });
+    }
+    expect(sent.map(e => e.attempt)).toEqual([1, 2, 1]);
+  });
+
+  it('forgets requests that never come back, so nothing piles up', () => {
+    const { detector, sent, advance } = setup();
+    for (let i = 0; i < 300; i++) {
+      detector.onRequest(bookConfig());
+      advance(1000);
+    }
+    expect(detector.pendingCount()).toBeLessThanOrEqual(50);
+    advance(10 * 60 * 1000);
+    detector.onRequest(bookConfig());
+    expect(detector.pendingCount()).toBe(1);
+    sent.length = 0;
+    advance(5000);
+    detector.onPageHide('pagehide');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('never puts ids or a remapped wider path into api_url', () => {
+    const wide = (feature: string): Record<string, string> => (feature === 'booking:api-endpoints' ? { user_book: '/user/v1/' } : {});
+    expect(resolveApi('/user/v1/centers/5/national-code-confirmation/0012345678', wide)).toBeUndefined();
+
+    const { detector, sent, advance } = setup();
+    const config = detector.onRequest({
+      baseURL: 'https://apigw.paziresh24.com',
+      url: '/user/v1/book/center-1/book-9?pincode=4321',
+    });
+    advance(9000);
+    detector.onResponse({ config, status: 200, headers: {}, data: {} });
+    expect(sent[0]).toMatchObject({ api: 'user_book', api_url: 'https://apigw.paziresh24.com/user/v1/book/' });
+    expect(JSON.stringify(sent[0])).not.toContain('4321');
+    expect(JSON.stringify(sent[0])).not.toContain('book-9');
+  });
+
+  it('reads a remap key only from its own GrowthBook feature', () => {
+    const maps = (feature: string): Record<string, string> => (feature === 'booking:api-endpoints' ? { list: '/api/somethingElse' } : {});
+    expect(resolveApi('/api/somethingElse', maps)).toBeUndefined();
+    const own = (feature: string): Record<string, string> => (feature === 'subuser:api-endpoints' ? { list: '/user/v2/sub-users' } : {});
+    expect(resolveApi('/user/v2/sub-users', own)?.name).toBe('listSubUser');
+  });
+
+  it('gives slot loading a limit above its normal slow tail', () => {
+    for (const name of ['getFreeTurn', 'getFreeDays', 'getFreeTurns']) {
+      expect(BOOKING_APIS.find(api => api.name === name)?.limitMs).toBe(5000);
+    }
+  });
+
+  it('covers the other calls of the patient-selection and invoice steps', () => {
+    expect(resolveApi('/api/unsuspend', noMaps)?.name).toBe('unsuspend');
+    expect(resolveApi('/api/addSubUser', noMaps)?.name).toBe('addSubUser');
+    expect(resolveApi('/api/getUserActiveTurnsCount', noMaps)?.name).toBe('getUserActiveTurnsCount');
+    expect(resolveApi('https://apigw.paziresh24.com/v1/discount/inquiry', noMaps)?.name).toBe('discount_inquiry');
+  });
+});
+
+describe('UX issue detector — page address and restarts', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    jest.useRealTimers();
+    window.history.pushState({}, '', '/');
+  });
+
+  const slow = () =>
+    axios.create({
+      baseURL: 'https://www.paziresh24.com',
+      adapter: config =>
+        new Promise(resolve =>
+          setTimeout(() => resolve({ data: {}, status: 200, statusText: 'OK', headers: {}, config }), 7000),
+        ),
+    });
+  const flush = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+  const start = (client: ReturnType<typeof slow>, sent: UxIssuePayload[]) =>
+    startUxIssueRum({ clients: [client], send: p => sent.push(p), getFeature: (_key, fallback) => fallback });
+
+  it('sends the page address without its query string (the receipt page carries an access code there)', async () => {
+    window.history.pushState({}, '', '/receipt/c1/b1/?pincode=4321');
+    const sent: UxIssuePayload[] = [];
+    const client = slow();
+    const stop = start(client, sent);
+    const call = client.post('/api/book', {});
+    await flush();
+    jest.advanceTimersByTime(7000);
+    await call;
+    stop();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].current_url).toBe(`${window.location.origin}/receipt/c1/b1/`);
+    expect(JSON.stringify(sent[0])).not.toContain('4321');
+  });
+
+  it('passes a real FormData body through untouched and reports once after a stop and restart', async () => {
+    const sent: UxIssuePayload[] = [];
+    const client = slow();
+    start(client, sent)();
+    const stop = start(client, sent);
+    const form = new FormData();
+    form.append('request_code', 'rc-form');
+    form.append('cell', '09120000000');
+    const call = client.post('/api/book', form);
+    await flush();
+    jest.advanceTimersByTime(7000);
+    const response = await call;
+    stop();
+    expect(response.config.data).toBe(form);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ event_type: 'slow_api', request_code: 'rc-form' });
+    expect(JSON.stringify(sent[0])).not.toContain('0912');
   });
 });
