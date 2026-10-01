@@ -3,8 +3,8 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 /**
- * Animated placeholder for the search box: cycles real example queries
- * («متخصص قلب» → «سردرد» → …) like Digikala/SnappFood search bars.
+ * Animated placeholder for the search box: cycles example keywords
+ * («متخصص قلب» → «میگرن» → «ریزش مو دارم» …) like Digikala/SnappFood search bars.
  *
  * Rendered as an overlay inside the input's `position: relative` box; the
  * native placeholder stays in the DOM for screen readers and is only hidden
@@ -14,7 +14,28 @@ import { useEffect, useState } from 'react';
  * App only (installed PWA / Android app shell, or the /apphome page): the website
  * keeps production's placeholder untouched, by product decision 2026-10-01.
  */
-export const SEARCH_HINT_EXAMPLES = ['متخصص قلب', 'سردرد', 'دندانپزشک', 'سونوگرافی', 'پوست و مو', 'متخصص اطفال'];
+/**
+ * Bare keywords, interleaved: specialty → disease → everyday phrase (semantic search
+ * understands those). No doctor or hospital names — that would read as promotion.
+ * Every item is ≤110px at 16px, so it fits the 130px box on 320px phones.
+ */
+export const SEARCH_HINT_EXAMPLES = [
+  'متخصص قلب',
+  'میگرن',
+  'ریزش مو دارم',
+  'زنان و زایمان',
+  'دیابت',
+  'درد قفسه سینه',
+  'چشم‌پزشک',
+  'تیروئید',
+  'سرفه‌های طولانی',
+  'متخصص اطفال',
+  'کمردرد',
+  'تب بچه',
+  'روانپزشک',
+  'آلرژی فصلی',
+  'سردرد مداوم',
+];
 
 const INTERVAL_MS = 2500;
 
@@ -40,13 +61,10 @@ export const RotatingSearchHint = ({ hidden: hiddenProp }: { hidden?: boolean })
       data-search-hint
       className="absolute inset-0 flex items-center overflow-hidden pointer-events-none select-none whitespace-nowrap text-slate-400"
     >
-      {/* dropped on narrow boxes by a container query; the magnifier icon already says «search» */}
-      <span data-search-hint-prefix>جستجوی&nbsp;</span>«
       {/* key re-mounts the word so the slide-up animation replays on every change */}
-      <span key={index} className="inline-block font-medium text-slate-500 animate-search-hint">
+      <span key={index} className="inline-block animate-search-hint">
         {SEARCH_HINT_EXAMPLES[index]}
       </span>
-      »
     </span>
   );
 };
