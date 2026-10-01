@@ -1,4 +1,5 @@
 import useApplication from '@/common/hooks/useApplication';
+import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 /**
@@ -10,8 +11,8 @@ import { useEffect, useState } from 'react';
  * visually (see PlasmicSearchInput.module.css). Hidden while focused (CSS
  * :focus-within) or when the box has text.
  *
- * App only (installed PWA / Android app shell): on the website the plain
- * placeholder stays, by product decision 2026-10-01.
+ * App only (installed PWA / Android app shell, or the /apphome page): the website
+ * keeps production's placeholder untouched, by product decision 2026-10-01.
  */
 export const SEARCH_HINT_EXAMPLES = ['متخصص قلب', 'سردرد', 'دندانپزشک', 'سونوگرافی', 'پوست و مو', 'متخصص اطفال'];
 
@@ -19,7 +20,8 @@ const INTERVAL_MS = 2500;
 
 export const RotatingSearchHint = ({ hidden: hiddenProp }: { hidden?: boolean }) => {
   const isApplication = useApplication();
-  const hidden = hiddenProp || !isApplication;
+  const { pathname } = useRouter() ?? {};
+  const hidden = hiddenProp || !(isApplication || pathname === '/apphome');
   const [index, setIndex] = useState(0);
 
   useEffect(() => {

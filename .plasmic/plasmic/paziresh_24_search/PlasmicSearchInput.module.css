@@ -99,6 +99,9 @@
   outline-style: none;
   box-shadow: 0px 4px 16px 0px transparent;
   min-width: 0;
+}
+/* Only around the app's rotating hint, so the website's search box is untouched */
+.freeBox__mYtRl:has([data-search-hint]) {
   container-type: inline-size;
 }
 /* RotatingSearchHint replaces the visible placeholder; the native one stays for screen readers */
