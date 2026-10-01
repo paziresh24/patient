@@ -33,6 +33,8 @@ type SendEventPayload = {
    * Treated the same as `event` when posting to HEC.
    */
   data?: SplunkEventFields;
+  /** Let the request outlive the page (events sent while the page is closing). */
+  keepalive?: boolean;
 };
 
 type SendBatchEventPayload = {
@@ -60,7 +62,7 @@ const parseJsonSafely = (text: string): unknown => {
   }
 };
 
-const postCollector = async (baseUrl: string, token: string, body: unknown): Promise<unknown> => {
+const postCollector = async (baseUrl: string, token: string, body: unknown, keepalive = false): Promise<unknown> => {
   try {
     const response = await fetch(`${baseUrl}/services/collector`, {
       method: 'POST',
@@ -69,6 +71,7 @@ const postCollector = async (baseUrl: string, token: string, body: unknown): Pro
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
+      ...(keepalive && { keepalive: true }),
     });
     const text = await response.text();
     return parseJsonSafely(text);
@@ -78,17 +81,22 @@ const postCollector = async (baseUrl: string, token: string, body: unknown): Pro
 };
 
 const createSafeSplunk = ({ baseUrl, token, constant = {} }: SplunkOptions): SplunkClient => ({
-  sendEvent: async ({ group, type, event, data }) =>
-    postCollector(baseUrl, token, {
-      sourcetype: '_json',
-      event: {
-        event_group: group,
-        event_type: type,
-        ...constant,
-        ...(event ?? {}),
-        ...(data ?? {}),
+  sendEvent: async ({ group, type, event, data, keepalive }) =>
+    postCollector(
+      baseUrl,
+      token,
+      {
+        sourcetype: '_json',
+        event: {
+          event_group: group,
+          event_type: type,
+          ...constant,
+          ...(event ?? {}),
+          ...(data ?? {}),
+        },
       },
-    }),
+      keepalive,
+    ),
   sendBatchEvent: async ({ group, type, events }) =>
     postCollector(
       baseUrl,

@@ -95,6 +95,7 @@ import useResponsive from '@/common/hooks/useResponsive';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import { useBookingAddon } from '../hooks/useBookingAddon';
 import { BookingAddonModal } from '../components/bookingAddonModal';
+import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -287,6 +288,18 @@ const BookingSteps = (props: BookingStepsProps) => {
     step !== 'SELECT_CENTER' &&
     doctorCenterServicesQuery.isLoading &&
     !doctorCenterServicesQuery.isError;
+
+  // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
+  useEffect(() => {
+    setUxIssueContext({
+      step,
+      doctor_name: profile?.display_name,
+      center_id: center?.id,
+      user_center_id: center?.user_center_id,
+      service_id: service?.id,
+    });
+    return clearUxIssueContext;
+  }, [step, profile?.display_name, center?.id, center?.user_center_id, service?.id]);
 
   useEffect(() => {
     defaultCenterHydratedRef.current = null;

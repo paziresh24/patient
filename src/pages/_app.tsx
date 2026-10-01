@@ -27,6 +27,7 @@ import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGl
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
+import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
@@ -198,6 +199,7 @@ function MyApp(props: AppProps) {
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
+              <BookingUxIssueRum />
               <Head>
                 <meta
                   name="viewport"

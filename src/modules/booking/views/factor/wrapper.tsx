@@ -18,6 +18,7 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import useFirstFreeTime from '../../hooks/selectTime/useFirstFreeTime';
 import useBooking from '../../hooks/booking';
 import { growthbook } from 'src/pages/_app';
+import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { useDiscountInquiry } from '@/common/apis/services/factor/discountInquiry';
 import {
   encodeExtraWalletTopupPaymentMethod,
@@ -72,6 +73,21 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     } catch {}
   };
 
+  // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
+  // Must stay above useInvoice: effects run in this order, and the invoice request is the
+  // first call of this page — it is only watched once the step is set.
+  useEffect(() => {
+    setUxIssueContext({
+      step: 'FACTOR',
+      doctor_name: doctorName,
+      center_id: centerId,
+      service_id: serviceId,
+      user_center_id: userCenterId,
+      book_id: bookId,
+    });
+    return clearUxIssueContext;
+  }, [doctorName, centerId, serviceId, userCenterId, bookId]);
+
   const { isLoading, ...invoice } = useInvoice({
     bookId,
     centerId,
@@ -94,6 +110,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   }, [isLogin, invoice.price, userCenterId, serviceId]);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
   const [extraWalletTopupEnabled, setExtraWalletTopupEnabled] = useState(false);
+
+  useEffect(() => {
+    setUxIssueContext({ has_price: !!invoice.price });
+  }, [invoice.price, doctorName, centerId, serviceId, userCenterId, bookId]);
   // 0 = not set yet → first open uses visit total (with tax); later reopen uses last amount
   const [extraWalletTopupToman, setExtraWalletTopupToman] = useState(0);
 
