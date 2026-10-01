@@ -26,7 +26,7 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
   it('emits a BreadcrumbList Google can parse, from the raw CMS crumb array', () => {
     const { container } = render(<Seo title="t" jsonlds={listingJsonLds(cmsCrumbs)} />);
     const emitted = scripts(container);
-    expect(emitted).toHaveLength(1);
+    expect(emitted).toHaveLength(2); // the BreadcrumbList we add, plus what the page ships today
     const doc = JSON.parse(emitted[0].innerHTML);
     expect(doc['@context']).toBe('https://schema.org');
     expect(doc['@type']).toBe('BreadcrumbList');
@@ -38,23 +38,25 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
     });
   });
 
-  it('never puts a bare {href,name} crumb in the document, for the shape the CMS actually ships', () => {
+  it('adds the BreadcrumbList and still ships what the page ships today', () => {
     const { container } = render(<Seo title="t" jsonlds={listingJsonLds(cmsCrumbs)} />);
-    for (const script of scripts(container)) {
-      expect(JSON.parse(script.innerHTML)['@type']).toBeDefined();
-      expect(script.innerHTML).not.toContain('"href"');
-    }
+    const bodies = scripts(container).map(s => JSON.parse(s.innerHTML));
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]['@type']).toBe('BreadcrumbList');
+    expect(bodies[1]).toEqual(cmsCrumbs);
   });
 
   // The contract, stated rather than implied: an array we do not recognise is passed through exactly
   // as the page ships it today. That leaves the blob in place for a shape never seen on any of ~50
   // sampled live routes — the deliberate price of not misfiling a real document, which is what the
   // three element-by-element versions of this did.
-  it('passes an array it does not recognise through unchanged, blob and all', () => {
+  it('adds nothing to a value it does not recognise, and emits it as one tag like today', () => {
     const faq = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] };
-    const { container } = render(<Seo title="t" jsonlds={listingJsonLds([...cmsCrumbs, faq])} />);
-    const bodies = scripts(container).map(s => JSON.parse(s.innerHTML));
-    expect(bodies).toEqual([...cmsCrumbs, faq]);
+    const input = [...cmsCrumbs, faq];
+    const { container } = render(<Seo title="t" jsonlds={listingJsonLds(input)} />);
+    const tags = scripts(container);
+    expect(tags).toHaveLength(1);
+    expect(JSON.parse(tags[0].innerHTML)).toEqual(input);
   });
 
   it('emits no script at all when there is nothing to say', () => {
@@ -81,7 +83,7 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
   it('still emits the real documents alongside one it had to drop', () => {
     const circular: any = {}; circular.self = circular;
     const { container } = render(<Seo title="t" jsonlds={[circular, ...listingJsonLds(cmsCrumbs)]} />);
-    expect(scripts(container)).toHaveLength(1);
+    expect(scripts(container)).toHaveLength(2); // the circular one is dropped, the other two survive
     expect(JSON.parse(scripts(container)[0].innerHTML)['@type']).toBe('BreadcrumbList');
   });
 

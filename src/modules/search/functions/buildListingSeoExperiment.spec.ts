@@ -157,51 +157,46 @@ describe('buildListingBreadcrumbJsonLd', () => {
 });
 
 describe('listingJsonLds — what the page actually ships', () => {
-  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'پذیرش۲۴', url: 'https://www.paziresh24.com/' };
+  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'پذیرش۲۴' };
+  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Paziresh24' };
+  const minimal = [{ '@type': 'Organization', name: 'پذیرش۲۴' }, { '@type': 'WebPage', name: 'دکتر پوست اصفهان' }];
 
-  it('converts the CMS crumb array', () => {
-    const [doc] = listingJsonLds(crumbs) as any[];
-    expect(doc['@type']).toBe('BreadcrumbList');
-    expect(doc.itemListElement).toHaveLength(3);
-  });
-
-  it('never lets the bare {href,name} array reach the page', () => {
-    for (const doc of listingJsonLds(crumbs) as any[]) {
-      expect(doc['@type']).toBeDefined();
-      expect(doc['@context']).toBeDefined();
-    }
-  });
-
-  it.each([
-    ['@type', { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@type': 'x' }],
-    ['@context', { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@context': 'https://schema.org' }],
-  ])('treats a crumb stamped with %s as a crumb, not as a document', (_label, first) => {
-    const docs = listingJsonLds([first, crumbs[1], crumbs[2]]) as any[];
-    expect(docs).toHaveLength(1);
+  it('prepends a BreadcrumbList and keeps what the page ships today', () => {
+    const docs = listingJsonLds(crumbs) as any[];
+    expect(docs).toHaveLength(2);
     expect(docs[0]['@type']).toBe('BreadcrumbList');
     expect(docs[0].itemListElement).toHaveLength(3);
-    expect(JSON.stringify(docs)).not.toContain('"href"');
+    expect(docs[1]).toBe(crumbs);
   });
 
-  // `name` is on nearly every schema.org type, so a discriminator that reads it as "crumb" misfiles
-  // real documents. Anything not purely crumb-shaped is handed through untouched.
+  // Five earlier versions each misfiled a document. The contract now is that a value it does not
+  // recognise is emitted exactly as today, as ONE element, and nothing is added.
   it.each([
+    ['a homogeneous document array', minimal],
+    ['documents carrying @context', [org, site]],
     ['a document last', [...crumbs, org]],
     ['a document first', [org, ...crumbs]],
-    ['a document in the middle', [crumbs[0], org, crumbs[1], crumbs[2]]],
-    ['a document alone', [org]],
+    ['a single document', [org]],
     ['a document with no @context', [{ '@type': 'FAQPage', mainEntity: [] }]],
     ['a @graph wrapper', [{ '@graph': [{ '@type': 'FAQPage' }] }]],
     ['a nested array element', [[{ '@type': 'FAQPage' }]]],
     ['a string element', ['x', ...crumbs]],
-  ])('hands the array through unchanged when it is not purely crumbs: %s', (_label, input) => {
-    expect(listingJsonLds(input as any)).toEqual(input);
+    ['a bare object, not an array', { '@type': 'MedicalClinic', name: 'c' }],
+    ['crumbs with a relative href', [{ href: '/', name: 'خانه' }, { href: '/s/isfahan/', name: 'اصفهان' }]],
+    ['a one-crumb array', [crumbs[0]]],
+  ])('adds nothing and passes %s through as one element', (_label, input) => {
+    expect(listingJsonLds(input as any)).toEqual([input]);
   });
 
-  it('emits nothing instead of a script tag holding undefined', () => {
+  it('emits nothing at all when there is nothing to pass on', () => {
     expect(listingJsonLds(undefined)).toEqual([]);
-    expect(listingJsonLds([])).toEqual([]);
-    expect(listingJsonLds([{ name: 'تنها یک پله' }])).toEqual([]);
+    expect(listingJsonLds(null)).toEqual([]);
+  });
+
+  it('still recognises a crumb array whose last entry has no href', () => {
+    const docs = listingJsonLds([crumbs[0], crumbs[1], { name: 'پوست و مو' }]) as any[];
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[0].itemListElement).toHaveLength(3);
   });
 });
 

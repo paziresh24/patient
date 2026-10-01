@@ -68,12 +68,16 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
 const crumbName = (name: unknown): string | null =>
   typeof name === 'string' && name.trim() ? name.trim() : null;
 
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+const EDGE_BIDI_MARKS = /^[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+|[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/g;
+
 const absoluteHttpHref = (href: unknown): string | null => {
   if (typeof href !== 'string') return null;
-  // trim() does not remove the bidi marks a Persian CMS can leave on either end, and whitespace
-  // anywhere inside means the emitted `item` is not the URL the rendered breadcrumb links to.
-  const cleaned = href.replace(/[‎‏‪-‮]/g, '').trim();
-  if (/\s/.test(cleaned)) return null;
+  // trim() leaves the bidi marks a Persian CMS can put on either end, so strip those too — but only
+  // at the edges. Removing one from the middle would change the path rather than clean it, so a
+  // mark or any whitespace inside makes the href unusable, like any other value we cannot trust.
+  const cleaned = href.replace(EDGE_BIDI_MARKS, '').trim();
+  if (/\s/.test(cleaned) || BIDI_MARKS.test(cleaned)) return null;
   return /^https?:\/\//i.test(cleaned) ? cleaned : null;
 };
 
@@ -93,34 +97,41 @@ export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): ob
 /**
  * What the listing page hands to <Seo jsonlds>.
  *
- * This converts ONE shape and refuses to guess about any other. If every element is crumb-shaped —
- * an object whose own keys are a subset of {href, name, @type, @context}, carrying at least href or
- * name — the array is the CMS breadcrumb and becomes a BreadcrumbList. Anything else is passed
- * through byte-identical to what the page ships today, so a route that puts real structured data in
- * `seoInfo.jsonld` keeps it exactly as it had it.
+ * ADD, never replace. Whatever `seoInfo.jsonld` is, it goes to <Seo> as a single element, which is
+ * what the page emits today: one <script> whose body is that value. A BreadcrumbList is prepended
+ * only when the value is unmistakably the CMS crumb array. There is no third outcome and nothing is
+ * ever dropped, re-ordered or re-shaped, so a route cannot lose structured data it ships now,
+ * whatever the CMS starts sending.
  *
- * Three earlier versions tried to sort the array element by element — on the absence of `@type`,
- * then the absence of `@context`, then the presence of `href`/`name` — and each one misfiled a
- * legitimate document and destroyed output that used to ship. The last was the worst: `name` is on
- * nearly every schema.org type (this repo's own /center/ page emits a MedicalClinic with one), so a
- * document anywhere but last left the page with no JSON-LD at all. Across ~50 sampled live listing
- * routes every `seoInfo.jsonld` is a bare crumb array and none carries a document, so the sorting
- * was solving a case that has never been observed, and paying for it with real regressions. All of
- * it is gone: one positive test over the whole array, and otherwise hands off.
+ * That constraint is the lesson of five failed versions of this function. Each tried to decide what
+ * every element WAS — on the absence of `@type`, the absence of `@context`, the presence of
+ * `href`/`name`, then a whole-array form of the same — and each misfiled a legitimate document,
+ * twice publishing a breadcrumb hierarchy that did not exist and twice leaving a page with no
+ * JSON-LD at all. The fault was never the predicate; it was that a wrong answer could delete
+ * something. Now a wrong answer can only fail to add.
+ *
+ * Recognition is deliberately narrow — the exact shape seen on every one of ~50 sampled live
+ * listing routes: at least two plain objects, own keys a subset of {href, name}, every `name` a
+ * non-empty string, every `href` an absolute http(s) URL except on the last, where Google does not
+ * require `item`. A `@type` or `@context` key anywhere means it is somebody's document, and we add
+ * nothing rather than guess.
  */
-const CRUMB_KEYS = new Set(['href', 'name', '@type', '@context']);
-
-const isCrumbShaped = (item: unknown): boolean => {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
-  const keys = Object.keys(item as object);
-  return keys.length > 0 && keys.every(key => CRUMB_KEYS.has(key)) && ('href' in item || 'name' in item);
+const isCmsCrumbArray = (value: unknown): value is SeoCrumb[] => {
+  if (!Array.isArray(value) || value.length < 2) return false;
+  return value.every((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+    const keys = Object.keys(item);
+    if (keys.length === 0 || !keys.every(key => key === 'href' || key === 'name')) return false;
+    const crumb = item as SeoCrumb;
+    if (!crumbName(crumb.name)) return false;
+    return absoluteHttpHref(crumb.href) !== null || index === value.length - 1;
+  });
 };
 
 export const listingJsonLds = (jsonld: unknown): object[] => {
-  if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
-  if (!jsonld.every(isCrumbShaped)) return jsonld as object[];
-  const breadcrumb = buildListingBreadcrumbJsonLd(jsonld as SeoCrumb[]);
-  return breadcrumb ? [breadcrumb] : [];
+  const asToday = jsonld == null ? [] : [jsonld as object];
+  const breadcrumb = isCmsCrumbArray(jsonld) ? buildListingBreadcrumbJsonLd(jsonld) : null;
+  return breadcrumb ? [breadcrumb, ...asToday] : asToday;
 };
 
 export const buildListingSeoExperiment = ({
