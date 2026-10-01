@@ -730,6 +730,10 @@
   text-wrap: balance;
   line-height: 1.6;
 }
+/* The bold value ("کمتر از سه ساعت دیگر") is one unit: break before it, never inside */
+.span__mY5Gg b {
+  white-space: nowrap;
+}
 .freeBox__xzb64 {
   display: flex;
   flex-direction: column;
