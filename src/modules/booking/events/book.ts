@@ -8,10 +8,7 @@ export const sendBookEvent = ({ bookInfo, userInfo, doctorInfo }: { bookInfo: an
     event: {
       data: {
         ...doctorInfo,
-        user_name: userInfo.name,
-        user_family: userInfo.family,
-        user_national_code: userInfo.national_code,
-        user_tell: userInfo.cell,
+        user_id: userInfo.id,
         reference_code: bookInfo.reference_code,
         date: bookInfo.from,
         user_agent: window.navigator.userAgent,

@@ -429,7 +429,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             group: 'booking',
             type: 'book-date',
             event: {
-              patient_cell: user.cell,
+              user_id: user.id,
               doctor_name: profile?.display_name,
               date: moment().format('jYYYY/jMM/jDD - HH:mm'),
               preferred_book_date: moment(selectedTime * 1000).format('jYYYY/jMM/jDD - HH:mm'),
