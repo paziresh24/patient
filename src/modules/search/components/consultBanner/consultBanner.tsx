@@ -138,7 +138,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
             </g>
           </svg>
         </div>
-        <Text fontWeight="medium" fontSize="sm">
+        <Text fontWeight="medium" fontSize="sm" className="text-balance">
           همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
         </Text>
       </div>
@@ -196,7 +196,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
             </g>
           </svg>
         </div>
-        <Text fontWeight="medium" fontSize="base">
+        <Text fontWeight="medium" fontSize="base" className="text-balance">
           همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
         </Text>
       </div>

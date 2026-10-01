@@ -73,6 +73,16 @@
   /* Narrow phones: end a long placeholder with "…" instead of cutting a word */
   text-overflow: ellipsis;
 }
+.root {
+  container-type: inline-size;
+}
+/* 320px phones leave ~130px for the box: shrink only the placeholder (the typed text
+   stays 16px so iOS does not zoom on focus) so «پزشک، تخصص، بیماری» fits whole */
+@container (max-width: 160px) {
+  .input::placeholder {
+    font-size: 13px;
+  }
+}
 .inputisDisabled {
   cursor: not-allowed;
 }

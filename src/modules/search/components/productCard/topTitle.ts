@@ -19,6 +19,9 @@ const WORD_NUMBERS: Record<string, string> = {
   ده: '۱۰',
 };
 
+/** Global class (styled in PlasmicProductCard.module.css) for words hidden on narrow columns. */
+export const TOP_TITLE_OPTIONAL_CLASS = 'top-title-optional';
+
 export function compactTopTitle(html: string | null | undefined): string {
   if (!html) return html ?? '';
 
@@ -28,6 +31,8 @@ export function compactTopTitle(html: string | null | undefined): string {
       .replace(/حدود\s+/g, '')
       // «کمتر از سه ساعت دیگر» → «تا ۳ ساعت دیگر»
       .replace(/کمتر از\s+(\S+)\s+(دقیقه|ساعت|روز)\s+دیگر/g, (_, n: string, unit: string) => `تا ${WORD_NUMBERS[n] ?? n} ${unit} دیگر`)
+      // «اولین» is dropped by a container query when the column is too narrow (320px phones)
+      .replace(/اولین\s+نوبت:/g, `<span class="${TOP_TITLE_OPTIONAL_CLASS}">اولین </span>نوبت:`)
   );
 }
 

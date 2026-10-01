@@ -734,6 +734,20 @@
   text-align: center;
   margin-bottom: 2px;
   max-width: 100%;
+  container-type: inline-size;
+}
+/* 320–350px phones: the column is ~130px, too narrow for «اولین نوبت: تا ۳ ساعت دیگر» → «نوبت: …» */
+@container (max-width: 150px) {
+  .span__mY5Gg :global(.top-title-optional) {
+    display: none;
+  }
+}
+/* Below phone widths (split screen, <320px): tighter pill so the line still fits */
+@container (max-width: 124px) {
+  .span__mY5Gg > div {
+    padding: 2px 4px;
+    font-size: 11px;
+  }
 }
 .span__mY5Gg > div {
   display: inline-block;

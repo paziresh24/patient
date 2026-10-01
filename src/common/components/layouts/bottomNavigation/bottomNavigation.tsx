@@ -133,7 +133,7 @@ export const BottomNavigation = () => {
           privateRoute: true,
         }
       : {
-          name: 'نوبت های من',
+          name: 'نوبت‌های من',
           icon: (
             <div className="relative">
               {!!turnsCount.presence && (
@@ -189,7 +189,9 @@ export const BottomNavigation = () => {
         )}
       >
         {fillIcon && active ? fillIcon : icon}
-        <Text fontSize="xs">{name}</Text>
+        <Text fontSize="xs" className="whitespace-nowrap">
+          {name}
+        </Text>
       </div>
     );
   };
