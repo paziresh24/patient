@@ -616,6 +616,8 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 - هنوز پوشش نداره: `/api/addBookToQueue`، `PATCH /v1/book/:id` (finalize)، `callBookingAddonEndpoint`.
 - مثل بقیه‌ی RUM فقط وقتی `IS_PRODUCTION` روشنه. اگه GrowthBook لود نشه، با پیش‌فرض‌های کد روشن می‌مونه (رویداد فقط موقع مشکل فرستاده می‌شه، پس ضرری نداره).
 
+- **تست روی staging (2026-10-01، `patient-next`، build `aC5ebWMHPeOpzAXbWiKDc`):** توی مرورگر واقعی، ۴ بار لود صفحه‌ی نوبت ۴ رویداد `api_failed` توی Splunk نشوند (`getFreeTurn`، `step=SELECT_TIME`، `current_url` بدون query)، و بستن صفحه وسط یه درخواست معطل یه `left_while_waiting` با `leave_reason=pagehide` فرستاد که با `keepalive` رسید. `slow_api` روی staging قابل نشون دادن نیست: gateway نوبت‌دهی origin `patient-next.p24cloud.ir` رو توی CORS راه نمی‌ده، پس اونجا `getFreeTurn` همیشه شکست می‌خوره (و خود همین رو `api_failed` گرفت).
+
 ```spl
 index=booking_events event_group=UxIssue | stats count by event_type api
 ```
