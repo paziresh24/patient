@@ -593,6 +593,35 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 
 ---
 
+## ۳.۲۲ رویداد مشکل داخل فلوی نوبت (`UxIssue`) (2026-10-01)
+
+**سؤال:** `route_transition` رفتن از یه صفحه به صفحه‌ی بعد رو می‌سنجه. ولی کندی‌ای که بیمار **داخل** یه گام نوبت حس می‌کنه (مثلاً ثبت نوبت ۱۵ ثانیه طول می‌کشه، یا وسط انتظار صفحه رو می‌بنده) هیچ‌جا ثبت نمی‌شد. فقط خطاهاش بود (`FactorIssue`).
+
+- کد: `src/common/services/rum/uxIssue.ts`، که کنار RUM جابه‌جایی توی `NavigationPerf.tsx` سوار می‌شه. تشخیص توی لایه‌ی مشترک درخواست‌هاست (interceptor روی `clinicClient`، `apiGatewayClient`، `paziresh24AppClient`)، نه صفحه‌به‌صفحه.
+- وقتی همه‌چی خوبه ساکته. فقط وقتی مشکلی توی مرورگر دیده بشه رویداد می‌فرسته:
+
+| `event_type` | کی |
+|---|---|
+| `slow_api` | فراخوانی تموم شد ولی از حدش بیشتر طول کشید |
+| `api_failed` | خطای شبکه، timeout، یا جواب 5xx |
+| `left_while_waiting` | صفحه مخفی/بسته شد و فراخوانی هنوز منتظر بود (حداقل ۳ ثانیه) |
+| `api_ok` | نمونه‌ی ۲٪ از فراخوانی‌های سالم، برای اینکه نرخ مخرج داشته باشه |
+
+- مقصد: همون HEC و ایندکس `booking_events` که `FactorIssue` می‌ره، با `event_group=UxIssue`. شکل رویداد هم مثل همونه (`center_id`، `user_center_id`، `service_id`، `doctor_name`، `message`) به‌علاوه‌ی `api`، `api_url`، `duration_ms`، `limit_ms`، `http_status`، `response_status_code`، `step`، `attempt`، `request_code`، `request_id`، `connection`، `build_id`.
+- `api` اسم منطقیه (`book`، `getFreeTurn`، ...)، نه URL. آدرس واقعی چندتا از این فراخوانی‌ها با GrowthBook عوض می‌شه (`booking:api-endpoints`).
+- حدها و خاموش/روشن توی GrowthBook: فیچر `rum:ux-issue` با مقدار `{ enabled, limits: { book: 5000 }, min_wait_ms, ok_sample_rate }`. بدون فیچر، پیش‌فرض‌های کد استفاده می‌شه.
+- حریم خصوصی: فیلدهای درخواست allowlist هستن (فقط شناسه‌ها). اسم، موبایل، کد ملی، توکن و query string هیچ‌وقت فرستاده نمی‌شه.
+- مثل بقیه‌ی RUM فقط وقتی `IS_PRODUCTION` روشنه. صفحه‌ی نوبت و فاکتور با `setUxIssueContext` می‌گن الان کدوم گام و کدوم پزشکه.
+
+```spl
+index=booking_events event_group=UxIssue | stats count by event_type api
+```
+
+```spl
+index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_type=left_while_waiting)
+| stats count dc(terminal_id) by user_center_id doctor_name
+```
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
