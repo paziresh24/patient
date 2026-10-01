@@ -108,8 +108,7 @@ export const Appointments = () => {
               type: 'see-local-book',
               event: {
                 data: {
-                  patient_fullname: `${user.name} ${user.family}`,
-                  patient_cell: user.cell,
+                  user_id: user.id,
                   book_type_id: item.book_type_id,
                   book_center_id: item.center_id,
                   book_center_name: item.center.name,

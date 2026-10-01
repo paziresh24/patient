@@ -687,12 +687,11 @@ const Receipt = () => {
                 type: 'delete-turn-reason',
                 event: {
                   terminal_id: getCookie('terminal_id'),
+                  viewer_user_id: user?.id,
+                  book_id: bookId,
                   doctorName: doctorName,
                   expertise: bookDetailsData.doctor?.display_expertise,
-                  phoneNumber: bookDetailsData?.patient?.cell,
-                  nationalCode: bookDetailsData?.patient?.national_code,
                   trackingCode: bookDetailsData?.reference_code,
-                  patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                   reason: reasonDeleteTurn,
                   isVisited: turnStatus.visitedTurn,
                 },
@@ -782,12 +781,11 @@ const Receipt = () => {
               type: 'delete-turn-reason',
               event: {
                 terminal_id: getCookie('terminal_id'),
+                viewer_user_id: user?.id,
+                book_id: bookId,
                 doctorName: doctorName,
                 expertise: bookDetailsData.doctor?.display_expertise,
-                phoneNumber: bookDetailsData?.patient?.cell,
-                nationalCode: bookDetailsData?.patient?.national_code,
                 trackingCode: bookDetailsData?.reference_code,
-                patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                 reason: ONLINE_VISIT_BOOK_IN_PERSON_CANCEL_REASON,
                 isVisited: turnStatus.visitedTurn,
               },
@@ -888,12 +886,9 @@ const Receipt = () => {
         action: 'receipt',
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });
@@ -907,12 +902,9 @@ const Receipt = () => {
       event: {
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });
