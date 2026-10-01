@@ -1,4 +1,5 @@
 import type { DoctorPresenceState } from '@/modules/search/hooks/useDoctorPresence';
+import { formatLastSeenTopTitle } from './topTitle';
 
 /**
  * منطقِ نشستنِ «حضورِ پزشک» روی کارتِ Plasmic — پورتِ بومیِ اسکریپتِ تزریقیِ قدیمی
@@ -33,19 +34,10 @@ export function formatLastSeenHtml(lastSeen: string): string {
     return `<b>${escapeHtml(MESSENGER_ONLINE_TEXT)}</b>`;
   }
 
-  const yesterday = 'دیروز';
-  const yesterdayIndex = raw.indexOf(yesterday);
-  if (yesterdayIndex !== -1) {
-    const before = raw.slice(0, yesterdayIndex);
-    const after = raw.slice(yesterdayIndex + yesterday.length);
-    return `${escapeHtml(before)}<b>${escapeHtml(yesterday)}</b>${escapeHtml(after)}`;
-  }
+  if (!/پیش|دیروز/.test(raw)) return escapeHtml(raw);
 
-  const ago = 'پیش';
-  const agoIndex = raw.indexOf(ago);
-  if (agoIndex === -1) return escapeHtml(raw);
-
-  return `<b>${escapeHtml(raw.slice(0, agoIndex + ago.length))}</b>${escapeHtml(raw.slice(agoIndex + ago.length))}`;
+  // Same one-line «برچسب: <b>مقدار</b>» shape as «اولین نوبت: …» next to it.
+  return formatLastSeenTopTitle(escapeHtml(raw.replace(/\s+/g, ' ').trim()));
 }
 
 export function buildLastSeenBadgeHtml(lastSeen: string): string {

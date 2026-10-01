@@ -726,13 +726,13 @@
   flex-shrink: 1;
   margin-bottom: -6px;
   min-width: 0;
-  /* Two narrow columns: split into even lines, never a lone last word */
-  text-wrap: balance;
   line-height: 1.6;
 }
-/* The bold value ("کمتر از سه ساعت دیگر") is one unit: break before it, never inside */
-.span__mY5Gg b {
+/* Always one line in every card (copy is shortened by compactTopTitle); "…" only as a safety net */
+.span__mY5Gg > div {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .freeBox__xzb64 {
   display: flex;
