@@ -112,6 +112,21 @@ describe('buildListingBreadcrumbJsonLd', () => {
     expect(buildListingBreadcrumbJsonLd(input as any)).toBeNull();
   });
 
+  // Without this, an implementation that returned null for everything would pass the block above.
+  it('still builds the shortest valid trail', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], crumbs[1]]) as any;
+    expect(crumb.itemListElement).toHaveLength(2);
+    expect(crumb.itemListElement[1].item).toBe('https://www.paziresh24.com/s/isfahan/');
+  });
+
+  it('trims an href before judging it, and emits the trimmed value', () => {
+    const crumb = buildListingBreadcrumbJsonLd([
+      { href: '  https://www.paziresh24.com/  ', name: 'پذیرش۲۴' },
+      crumbs[1],
+    ]) as any;
+    expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
+  });
+
   it('validates hrefs instead of rewriting them, so a hostile value cannot be laundered', () => {
     for (const href of ['javascript:alert(1)', 'data:text/html,<script>', '//evil.test/x', '../relative/']) {
       expect(buildListingBreadcrumbJsonLd([{ href, name: 'ریشه' }, crumbs[1]])).toBeNull();
@@ -173,6 +188,36 @@ describe('listingJsonLds — what the page actually ships', () => {
     expect(docs[0]['@type']).toBe('BreadcrumbList');
     expect(docs[1]).toBe(faq);
     expect(JSON.stringify(docs)).not.toContain('"href"');
+  });
+
+  // Two earlier versions split on the ABSENCE of a key (@type, then @context). Each time, the CMS
+  // only had to stamp that key onto its crumbs for the raw blob to ship as a document.
+  it.each([
+    ['@type', { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@type': 'x' }],
+    ['@context', { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@context': 'https://schema.org' }],
+    ['both', { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@type': 'x', '@context': 'https://schema.org' }],
+  ])('treats a crumb stamped with %s as a crumb, not as a document', (_label, first) => {
+    const docs = listingJsonLds([first, crumbs[1], crumbs[2]]) as any[];
+    expect(docs).toHaveLength(1);
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[0].itemListElement).toHaveLength(3);
+    expect(JSON.stringify(docs)).not.toContain('"href"');
+  });
+
+  // A document is not required to carry @context when it is embedded; dropping it lost content.
+  it.each([
+    ['a document with no @context', { '@type': 'FAQPage', mainEntity: [] }],
+    ['a @graph wrapper', { '@graph': [{ '@type': 'FAQPage' }] }],
+  ])('keeps %s, and still builds the breadcrumb beside it', (_label, doc) => {
+    const docs = listingJsonLds([...crumbs, doc]) as any[];
+    expect(docs).toHaveLength(2);
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[1]).toEqual(doc);
+  });
+
+  it('keeps a document even when the crumbs beside it are unusable', () => {
+    const doc = { '@type': 'FAQPage', mainEntity: [] };
+    expect(listingJsonLds([{ name: 'تنها' }, doc])).toEqual([doc]);
   });
 
   it('never returns the caller its own array', () => {

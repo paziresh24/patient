@@ -83,11 +83,15 @@ export const Seo = (props: SeoProps) => {
       <meta name="author" content={brandName} />
       <meta name="application-name" content={brandName} />
       <meta name="apple-mobile-web-app-title" content={brandName} />
-      {/* A nullish entry would serialise to the document `null`, which is valid JSON and invalid
-          structured data — emit no tag at all rather than one Google has to reject. */}
-      {jsonlds?.filter(item => item != null).map((item, index) => (
-        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: serializeJsonLd(item) }} />
-      ))}
+      {/* Filter on the SERIALISED value, not on the input: `false`, `0`, `''`, `{}` and a value
+          JSON.stringify throws on all survive an `item != null` check and then render a tag whose
+          body is valid JSON and invalid structured data, which Google has to fetch and reject. */}
+      {(jsonlds ?? [])
+        .map(item => serializeJsonLd(item))
+        .filter((json): json is string => json !== null)
+        .map((json, index) => (
+          <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: json }} />
+        ))}
       {children}
     </Head>
   );

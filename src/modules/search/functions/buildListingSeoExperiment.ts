@@ -68,8 +68,11 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
 const crumbName = (name: unknown): string | null =>
   typeof name === 'string' && name.trim() ? name.trim() : null;
 
-const absoluteHttpHref = (href: unknown): string | null =>
-  typeof href === 'string' && /^https?:\/\//i.test(href) ? href : null;
+const absoluteHttpHref = (href: unknown): string | null => {
+  if (typeof href !== 'string') return null;
+  const trimmed = href.trim();
+  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+};
 
 export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
   if (!Array.isArray(crumbs) || crumbs.length < 2) return null;
@@ -89,18 +92,24 @@ export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): ob
  * so a route is free to ship real structured data there; that passes through untouched and only the
  * bare crumb array is converted.
  *
- * The split is on `@context`, not `@type`. A standalone JSON-LD document always carries `@context`,
- * while `@type` is also legal on a nested node — so keying off `@type` let a crumb that happened to
- * carry one be waved through as a document and emitted raw, which is the exact blob this function
- * exists to delete, and silently renumbered the trail around it.
+ * Both sides are identified POSITIVELY, by what the object has rather than by what it lacks. Two
+ * earlier versions split on the absence of a key — first `@type`, then `@context` — and each time
+ * the CMS only had to stamp that key onto its crumbs for the raw {href,name} blob to be waved
+ * through as a document, which is the very thing this function exists to delete. A crumb is an
+ * object carrying `href` or `name`; anything else that is an object is somebody's document and is
+ * not ours to interpret. A crumb that also carries `@context` or `@type` is still a crumb.
  */
+const isPlainObject = (item: unknown): item is Record<string, unknown> =>
+  !!item && typeof item === 'object' && !Array.isArray(item);
+
+const isCrumbLike = (item: Record<string, unknown>): boolean => 'href' in item || 'name' in item;
+
 export const listingJsonLds = (jsonld: unknown): object[] => {
   if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
-  const isPlainObject = (item: unknown): item is Record<string, unknown> =>
-    !!item && typeof item === 'object' && !Array.isArray(item);
-  const documents = jsonld.filter(item => isPlainObject(item) && '@context' in item) as object[];
-  const crumbs = jsonld.filter(item => isPlainObject(item) && !('@context' in item)) as SeoCrumb[];
-  const breadcrumb = buildListingBreadcrumbJsonLd(crumbs);
+  const objects = jsonld.filter(isPlainObject);
+  const crumbs = objects.filter(isCrumbLike) as SeoCrumb[];
+  const documents = objects.filter(item => !isCrumbLike(item)) as object[];
+  const breadcrumb = crumbs.length ? buildListingBreadcrumbJsonLd(crumbs) : null;
   return breadcrumb ? [breadcrumb, ...documents] : documents;
 };
 

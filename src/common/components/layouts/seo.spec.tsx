@@ -57,10 +57,22 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
     expect(scripts(container)).toHaveLength(0);
   });
 
-  it('does not take the page down on a value JSON.stringify throws on', () => {
+  it('emits no tag for a value JSON.stringify throws on, and does not take the page down', () => {
     const circular: any = {}; circular.self = circular;
     const { container } = render(<Seo title="t" jsonlds={[circular]} />);
-    expect(scripts(container)[0].innerHTML).toBe('null');
+    expect(scripts(container)).toHaveLength(0);
+  });
+
+  it.each([[false], [0], ['']  , [{}], [[]]])('emits no tag for %p, which is not a document', value => {
+    const { container } = render(<Seo title="t" jsonlds={[value as any]} />);
+    expect(scripts(container)).toHaveLength(0);
+  });
+
+  it('still emits the real documents alongside one it had to drop', () => {
+    const circular: any = {}; circular.self = circular;
+    const { container } = render(<Seo title="t" jsonlds={[circular, ...listingJsonLds(cmsCrumbs)]} />);
+    expect(scripts(container)).toHaveLength(1);
+    expect(JSON.parse(scripts(container)[0].innerHTML)['@type']).toBe('BreadcrumbList');
   });
 
   it('a crumb name cannot close the script tag', () => {
