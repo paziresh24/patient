@@ -73,6 +73,21 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     } catch {}
   };
 
+  // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
+  // Must stay above useInvoice: effects run in this order, and the invoice request is the
+  // first call of this page — it is only watched once the step is set.
+  useEffect(() => {
+    setUxIssueContext({
+      step: 'FACTOR',
+      doctor_name: doctorName,
+      center_id: centerId,
+      service_id: serviceId,
+      user_center_id: userCenterId,
+      book_id: bookId,
+    });
+    return clearUxIssueContext;
+  }, [doctorName, centerId, serviceId, userCenterId, bookId]);
+
   const { isLoading, ...invoice } = useInvoice({
     bookId,
     centerId,
@@ -96,19 +111,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
   const [extraWalletTopupEnabled, setExtraWalletTopupEnabled] = useState(false);
 
-  // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
   useEffect(() => {
-    setUxIssueContext({
-      step: 'FACTOR',
-      doctor_name: doctorName,
-      center_id: centerId,
-      service_id: serviceId,
-      user_center_id: userCenterId,
-      book_id: bookId,
-      has_price: !!invoice.price,
-    });
-    return clearUxIssueContext;
-  }, [doctorName, centerId, serviceId, userCenterId, bookId, invoice.price]);
+    setUxIssueContext({ has_price: !!invoice.price });
+  }, [invoice.price, doctorName, centerId, serviceId, userCenterId, bookId]);
   // 0 = not set yet → first open uses visit total (with tax); later reopen uses last amount
   const [extraWalletTopupToman, setExtraWalletTopupToman] = useState(0);
 

@@ -69,7 +69,7 @@ export const BOOKING_APIS: TrackedApi[] = [
   { name: 'discount_inquiry', path: '/v1/discount/inquiry', limitMs: 3000 },
   { name: 'consult_payment', key: 'consult_payment', path: '/consult-payment', limitMs: 4000 },
   { name: 'center_payment', key: 'center_payment', path: '/center-payment', limitMs: 4000 },
-  { name: 'getBooks', key: 'get_books', path: '/api/getBooks', limitMs: 3000 },
+  { name: 'getBooks', key: 'visits', path: '/V1/patient/visits', limitMs: 3000 },
   { name: 'user_book', key: 'user_book', path: '/user/v1/book/', prefix: true, limitMs: 3000 },
 ];
 

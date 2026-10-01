@@ -1,4 +1,6 @@
 import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
 import {
   BOOKING_APIS,
   clearUxIssueContext,
@@ -511,5 +513,29 @@ describe('UX issue detector — page address and restarts', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ event_type: 'slow_api', request_code: 'rc-form' });
     expect(JSON.stringify(sent[0])).not.toContain('0912');
+  });
+});
+
+describe('UX issue detector — review round 2 (2026-10-01)', () => {
+  it('names the invoice page book-details call by its real address', () => {
+    expect(resolveApi('https://api.paziresh24.com/V1/patient/visits', noMaps)?.name).toBe('getBooks');
+    expect(resolveApi('/api/getBooks', noMaps)).toBeUndefined();
+  });
+
+  it('the invoice page sets its step before the hook that makes its first request', () => {
+    // Effects run in declaration order. If the context effect sits below useInvoice, the
+    // invoice load (the main wait of this page) starts with no step and is never watched.
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/modules/booking/views/factor/wrapper.tsx'), 'utf8');
+    const stepAt = source.indexOf("step: 'FACTOR'");
+    const invoiceAt = source.indexOf('useInvoice({');
+    expect(stepAt).toBeGreaterThan(-1);
+    expect(invoiceAt).toBeGreaterThan(-1);
+    expect(stepAt).toBeLessThan(invoiceAt);
+  });
+
+  it('the receipt page sets its step before the hook that loads the receipt', () => {
+    const source = fs.readFileSync(path.join(process.cwd(), 'src/pages/receipt/[centerId]/[bookId].tsx'), 'utf8');
+    expect(source.indexOf("step: 'RECEIPT'")).toBeGreaterThan(-1);
+    expect(source.indexOf("step: 'RECEIPT'")).toBeLessThan(source.indexOf('useGetReceiptDetails({'));
   });
 });
