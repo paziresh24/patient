@@ -597,7 +597,7 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 
 **سؤال:** `route_transition` رفتن از یه صفحه به صفحه‌ی بعد رو می‌سنجه. ولی کندی‌ای که بیمار **داخل** یه گام نوبت حس می‌کنه (مثلاً ثبت نوبت ۱۵ ثانیه طول می‌کشه، یا وسط انتظار صفحه رو می‌بنده) هیچ‌جا ثبت نمی‌شد. فقط خطاهاش بود (`FactorIssue`).
 
-- کد: `src/common/services/rum/uxIssue.ts`، که کنار RUM جابه‌جایی توی `NavigationPerf.tsx` سوار می‌شه. تشخیص توی لایه‌ی مشترک درخواست‌هاست (interceptor روی `clinicClient`، `apiGatewayClient`، `paziresh24AppClient`)، نه صفحه‌به‌صفحه.
+- کد: `src/common/services/rum/uxIssue.ts`، که با `BookingUxIssueRum.tsx` کنار `NavigationPerf` توی `_app` سوار می‌شه. تشخیص توی لایه‌ی مشترک درخواست‌هاست (interceptor روی `clinicClient`، `apiGatewayClient`، `paziresh24AppClient`)، نه صفحه‌به‌صفحه.
 - وقتی همه‌چی خوبه ساکته. فقط وقتی مشکلی توی مرورگر دیده بشه رویداد می‌فرسته:
 
 | `event_type` | کی |

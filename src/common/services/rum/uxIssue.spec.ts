@@ -539,3 +539,17 @@ describe('UX issue detector — review round 2 (2026-10-01)', () => {
     expect(source.indexOf("step: 'RECEIPT'")).toBeLessThan(source.indexOf('useGetReceiptDetails({'));
   });
 });
+
+describe('UX issue detector — mounted in the app', () => {
+  it('is started from _app through its own component', () => {
+    const app = fs.readFileSync(path.join(process.cwd(), 'src/pages/_app.tsx'), 'utf8');
+    expect(app).toContain('<BookingUxIssueRum />');
+    const mount = fs.readFileSync(
+      path.join(process.cwd(), 'src/common/components/layouts/BookingUxIssueRum.tsx'),
+      'utf8',
+    );
+    expect(mount).toContain('startUxIssueRum(');
+    expect(mount).toContain("group: 'UxIssue'");
+    expect(mount).toContain('keepalive: true');
+  });
+});
