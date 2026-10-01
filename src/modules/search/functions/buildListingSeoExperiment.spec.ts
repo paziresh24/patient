@@ -1,4 +1,8 @@
-import buildListingSeoExperiment, { earliestSlot, listingPath } from './buildListingSeoExperiment';
+import buildListingSeoExperiment, {
+  buildListingBreadcrumbJsonLd,
+  earliestSlot,
+  listingPath,
+} from './buildListingSeoExperiment';
 
 const crumbs = [
   { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴' },
@@ -64,5 +68,38 @@ describe('earliestSlot', () => {
 describe('listingPath', () => {
   it('drops the query and normalises the trailing slash', () => {
     expect(listingPath('/s/isfahan/dermatology?x=1')).toBe('/s/isfahan/dermatology/');
+  });
+});
+
+describe('buildListingBreadcrumbJsonLd', () => {
+  it('turns the CMS {href,name} array into a BreadcrumbList Google can read', () => {
+    const crumb = buildListingBreadcrumbJsonLd(crumbs) as any;
+    expect(crumb['@context']).toBe('https://schema.org');
+    expect(crumb['@type']).toBe('BreadcrumbList');
+    expect(crumb.itemListElement).toHaveLength(3);
+    expect(crumb.itemListElement[0]).toEqual({
+      '@type': 'ListItem',
+      position: 1,
+      name: 'پذیرش۲۴',
+      item: 'https://www.paziresh24.com/',
+    });
+    expect(crumb.itemListElement[2].position).toBe(3);
+  });
+
+  it('emits nothing rather than invalid markup when the crumbs are unusable', () => {
+    expect(buildListingBreadcrumbJsonLd(undefined)).toBeNull();
+    expect(buildListingBreadcrumbJsonLd([])).toBeNull();
+    expect(buildListingBreadcrumbJsonLd([{ name: 'بی‌لینک' }])).toBeNull();
+    expect(buildListingBreadcrumbJsonLd([{ href: 'https://www.paziresh24.com/' }])).toBeNull();
+  });
+
+  it('drops incomplete crumbs but keeps positions contiguous', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], { name: 'بدون لینک' }, crumbs[2]]) as any;
+    expect(crumb.itemListElement.map((i: any) => i.position)).toEqual([1, 2]);
+    expect(crumb.itemListElement[1].name).toBe('پوست و مو');
+  });
+
+  it('refuses anything that is not the CMS crumb array', () => {
+    expect(buildListingBreadcrumbJsonLd({ '@type': 'BreadcrumbList' } as any)).toBeNull();
   });
 });
