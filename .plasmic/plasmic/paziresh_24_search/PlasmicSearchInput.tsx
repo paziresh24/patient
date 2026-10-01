@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: qe20xTbxVmkB
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
 import * as React from "react";
 
 import Head from "next/head";
@@ -430,24 +431,7 @@ function PlasmicSearchInput__RenderFunc(props: {
                   ? (() => {
                       const actionArgs = {
                         customFunction: async () => {
-                          return (() => {
-                            const history = $$.lodash.uniq(
-                              JSON.parse(
-                                localStorage.getItem("history") ?? "[]"
-                              )
-                            );
-                            const newHistory = history.filter(
-                              historyItem =>
-                                historyItem !== $state.textInput.value
-                            );
-                            return localStorage.setItem(
-                              "history",
-                              JSON.stringify([
-                                ...newHistory,
-                                $state.textInput.value
-                              ])
-                            );
-                          })();
+                          return pushSearchHistory($state.textInput.value);
                         }
                       };
                       return (({ customFunction }) => {

@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: dQKny9PQUcJM
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
 import * as React from "react";
 
 import Head from "next/head";
@@ -282,18 +283,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
                 ? (() => {
                     const actionArgs = {
                       customFunction: async () => {
-                        return (() => {
-                          const history = $$.lodash.uniq(
-                            JSON.parse(localStorage.getItem("history") ?? "[]")
-                          );
-                          const newHistory = history.filter(
-                            historyItem => historyItem !== $props.inputValue
-                          );
-                          return localStorage.setItem(
-                            "history",
-                            JSON.stringify([...newHistory, $props.inputValue])
-                          );
-                        })();
+                        return pushSearchHistory($props.inputValue);
                       }
                     };
                     return (({ customFunction }) => {
@@ -386,23 +376,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
                     ? (() => {
                         const actionArgs = {
                           customFunction: async () => {
-                            return (() => {
-                              const history = $$.lodash.uniq(
-                                JSON.parse(
-                                  localStorage.getItem("history") ?? "[]"
-                                )
-                              );
-                              const newHistory = history.filter(
-                                historyItem => historyItem !== $props.inputValue
-                              );
-                              return localStorage.setItem(
-                                "history",
-                                JSON.stringify([
-                                  ...newHistory,
-                                  $props.inputValue
-                                ])
-                              );
-                            })();
+                            return pushSearchHistory($props.inputValue);
                           }
                         };
                         return (({ customFunction }) => {
