@@ -225,18 +225,34 @@
     font-size: 14px;
   }
 }
-/* the city: a pill above the field, aligned to the start (right in RTL) */
+/* the city: blue text link with a chevron above the field (SnappFood/Digikala
+   address-selector style): pin, city name, ⌄ */
 .root:global(.search-app-layout) .freeBox__gfDby {
   order: -1;
   height: auto;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #f1f5f9;
-  font-size: 13px;
+  padding: 2px 0;
+  gap: 4px;
+  color: var(--token-JDvyxAtm9ONK);
+  font-size: 14px;
+  font-weight: 500;
+}
+.root:global(.search-app-layout) .freeBox__gfDby > * {
+  color: inherit;
+  font-weight: inherit;
 }
 .root:global(.search-app-layout) .freeBox__gfDby svg {
+  order: -1;
   width: 16px;
   height: 16px;
+}
+.root:global(.search-app-layout) .freeBox__gfDby::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
 }
 .root:global(.search-app-layout) .freeBox___4GS1M {
   display: none;
