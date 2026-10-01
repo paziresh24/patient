@@ -91,50 +91,41 @@ describe('buildListingBreadcrumbJsonLd', () => {
     expect(crumb.itemListElement[2].position).toBe(3);
   });
 
-  it('emits nothing rather than invalid markup when the crumbs are unusable', () => {
-    expect(buildListingBreadcrumbJsonLd(undefined)).toBeNull();
-    expect(buildListingBreadcrumbJsonLd([])).toBeNull();
-    expect(buildListingBreadcrumbJsonLd([{ name: 'بی‌لینک' }])).toBeNull();
-    expect(buildListingBreadcrumbJsonLd([{ href: 'https://www.paziresh24.com/' }])).toBeNull();
-  });
-
-  it('drops an incomplete MIDDLE crumb but keeps positions contiguous', () => {
-    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], { name: 'بدون لینک' }, crumbs[2]]) as any;
-    expect(crumb.itemListElement.map((i: any) => i.position)).toEqual([1, 2]);
-    expect(crumb.itemListElement[1].name).toBe('پوست و مو');
-  });
-
-  it('keeps a trailing crumb that has no href, because Google does not require item on the last one', () => {
+  it('keeps a trailing crumb with no href, because Google does not require item on the last one', () => {
     const crumb = buildListingBreadcrumbJsonLd([crumbs[0], crumbs[1], { name: 'پوست و مو' }]) as any;
     expect(crumb.itemListElement).toHaveLength(3);
     expect(crumb.itemListElement[2]).toEqual({ '@type': 'ListItem', position: 3, name: 'پوست و مو' });
     expect('item' in crumb.itemListElement[2]).toBe(false);
   });
 
-  it('emits nothing when only the site root survives', () => {
-    expect(buildListingBreadcrumbJsonLd([crumbs[0], { href: 'https://www.paziresh24.com/s/x/' }])).toBeNull();
-  });
-
-  // Keying "is this the last one?" off the input array let one piece of trailing junk delete the
-  // real last crumb, and the <2 rule then threw the whole trail away.
+  // Dropping a crumb renumbers the ones after it, which publishes a hierarchy that does not exist.
+  // Every one of these must yield no breadcrumb rather than a plausible-looking wrong one.
   it.each([
+    ['a middle crumb with no href', [crumbs[0], { name: 'اصفهان' }, crumbs[2]]],
+    ['a middle crumb with no name', [crumbs[0], { href: 'https://www.paziresh24.com/s/isfahan/' }, crumbs[2]]],
+    ['a first crumb with no href', [{ name: 'پذیرش۲۴' }, crumbs[1]]],
+    ['a whitespace-only name', [crumbs[0], { href: 'https://x.test/', name: '   ' }]],
+    ['a non-string name', [crumbs[0], { href: 'https://x.test/', name: { deep: 1 } as any }]],
     ['an empty trailing object', [crumbs[0], { name: 'پوست و مو' }, {}]],
-    ['a trailing crumb with no name', [crumbs[0], { name: 'پوست و مو' }, { href: 'https://x/' }]],
-    ['a null trailing crumb', [crumbs[0], { name: 'پوست و مو' }, null as any]],
-  ])('keeps the real last crumb despite %s', (_label, input) => {
-    const crumb = buildListingBreadcrumbJsonLd(input as any) as any;
-    expect(crumb).not.toBeNull();
-    expect(crumb.itemListElement).toHaveLength(2);
-    expect(crumb.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'پوست و مو' });
+    ['a null crumb', [crumbs[0], null as any, crumbs[2]]],
+  ])('emits nothing rather than a falsified trail: %s', (_label, input) => {
+    expect(buildListingBreadcrumbJsonLd(input as any)).toBeNull();
   });
 
-  it('absolutises a relative href', () => {
-    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], { href: '/s/tehran/', name: 'تهران' }]) as any;
-    expect(crumb.itemListElement[1].item).toBe('https://www.paziresh24.com/s/tehran/');
+  it('validates hrefs instead of rewriting them, so a hostile value cannot be laundered', () => {
+    for (const href of ['javascript:alert(1)', 'data:text/html,<script>', '//evil.test/x', '../relative/']) {
+      expect(buildListingBreadcrumbJsonLd([{ href, name: 'ریشه' }, crumbs[1]])).toBeNull();
+    }
   });
 
   it('refuses anything that is not the CMS crumb array', () => {
+    expect(buildListingBreadcrumbJsonLd(undefined)).toBeNull();
+    expect(buildListingBreadcrumbJsonLd([])).toBeNull();
     expect(buildListingBreadcrumbJsonLd({ '@type': 'BreadcrumbList' } as any)).toBeNull();
+  });
+
+  it('emits nothing when only the site root is left', () => {
+    expect(buildListingBreadcrumbJsonLd([crumbs[0]])).toBeNull();
   });
 });
 
@@ -157,6 +148,20 @@ describe('listingJsonLds — what the page actually ships', () => {
   it('passes real structured data through', () => {
     const faq = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] }];
     expect(listingJsonLds(faq)).toEqual(faq);
+  });
+
+  // Splitting on `@type` let a crumb carrying one be waved through as a document and emitted raw,
+  // and renumbered the trail around it. The split is on `@context`.
+  it('treats a crumb that happens to carry @type as a crumb, not as a document', () => {
+    const docs = listingJsonLds([
+      { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴', '@type': 'x' },
+      crumbs[1],
+      crumbs[2],
+    ]) as any[];
+    expect(docs).toHaveLength(1);
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[0].itemListElement).toHaveLength(3);
+    expect(JSON.stringify(docs)).not.toContain('"href"');
   });
 
   // `some()` here shipped the raw {href,name} blob whenever one real document sat beside the crumbs

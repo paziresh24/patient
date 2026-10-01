@@ -5,14 +5,23 @@
  * JSON escape keeps the document identical after JSON.parse and makes `</script>` impossible to
  * write, in any casing, along with `<!--` and `<![CDATA[`.
  *
- * `?? 'null'` is load-bearing: JSON.stringify returns undefined for undefined, a function or a
- * symbol, and calling .replace on that throws inside render, which Next turns into a 500 for the
- * whole page. The value before this module existed was an empty <script> tag, and a serialiser
- * must not be the thing that takes a page down.
+ * It never throws, and that is load-bearing rather than defensive: this runs inside render, so a
+ * throw is a Next SSR 500 for the whole page. JSON.stringify RETURNS undefined for undefined, a
+ * function or a symbol, and THROWS on a circular structure, a BigInt, or a toJSON that throws —
+ * both paths end at 'null' here. A caller that does not want a `null` document in the page must
+ * filter the value out before serialising; that is the consumer’s job, not this function’s.
  *
- * Scope: this is for `application/ld+json`, which is parsed as data. It does NOT escape U+2028 and
- * U+2029, so do not reuse it to emit executable JavaScript inside a <script> block.
+ * Scope: for `application/ld+json`, which is parsed as data. It does NOT escape U+2028 and U+2029,
+ * so do not reuse it to emit executable JavaScript inside a <script> block.
  */
-export const serializeJsonLd = (value: unknown): string => (JSON.stringify(value) ?? 'null').replace(/</g, '\\u003c');
+export const serializeJsonLd = (value: unknown): string => {
+  let json: string | undefined;
+  try {
+    json = JSON.stringify(value);
+  } catch {
+    return 'null';
+  }
+  return (json ?? 'null').replace(/</g, '\\u003c');
+};
 
 export default serializeJsonLd;

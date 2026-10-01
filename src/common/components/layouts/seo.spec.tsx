@@ -52,8 +52,14 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
     expect(scripts(container)).toHaveLength(0);
   });
 
-  it('does not crash the page when a jsonld entry is undefined', () => {
-    const { container } = render(<Seo title="t" jsonlds={[undefined as any]} />);
+  it('emits no tag for a nullish entry, rather than the document null', () => {
+    const { container } = render(<Seo title="t" jsonlds={[undefined as any, null as any]} />);
+    expect(scripts(container)).toHaveLength(0);
+  });
+
+  it('does not take the page down on a value JSON.stringify throws on', () => {
+    const circular: any = {}; circular.self = circular;
+    const { container } = render(<Seo title="t" jsonlds={[circular]} />);
     expect(scripts(container)[0].innerHTML).toBe('null');
   });
 
@@ -61,8 +67,10 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
     const evil = [cmsCrumbs[0], { href: 'https://www.paziresh24.com/s/x/', name: 'x</script><img src=1 onerror=alert(1)>' }];
     const { container } = render(<Seo title="t" jsonlds={listingJsonLds(evil)} />);
     const html = scripts(container)[0].innerHTML;
+    // jsdom stores script innerHTML verbatim rather than re-parsing it, so an <img> would not
+    // appear here even without the escaping — the string assertion is what actually guards this.
     expect(html).not.toContain('</script>');
-    expect(container.querySelector('img')).toBeNull();
+    expect(html).not.toContain('<');
     expect(JSON.parse(html).itemListElement[1].name).toBe('x</script><img src=1 onerror=alert(1)>');
   });
 });

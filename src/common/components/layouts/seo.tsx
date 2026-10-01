@@ -83,7 +83,9 @@ export const Seo = (props: SeoProps) => {
       <meta name="author" content={brandName} />
       <meta name="application-name" content={brandName} />
       <meta name="apple-mobile-web-app-title" content={brandName} />
-      {jsonlds?.map((item, index) => (
+      {/* A nullish entry would serialise to the document `null`, which is valid JSON and invalid
+          structured data — emit no tag at all rather than one Google has to reject. */}
+      {jsonlds?.filter(item => item != null).map((item, index) => (
         <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: serializeJsonLd(item) }} />
       ))}
       {children}

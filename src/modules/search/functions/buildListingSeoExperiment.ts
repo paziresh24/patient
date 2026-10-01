@@ -53,57 +53,53 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
  * 2026-10-01 the Breadcrumbs report counted 236K valid items against 759K indexed pages and `/s/`
  * drew no rich result at all (ghane DR-51). Same data, wrapped so it can be read.
  *
- * A crumb with no `name` is unusable and goes first. Of what survives, a crumb with no `href` is
- * only usable as the LAST one, where Google explicitly does not require `item` ("If the breadcrumb
- * is the last item in the breadcrumb trail, item is not required") — and the last crumb is the
- * current page, the level Google renders. The two passes must run in that order and the second must
- * index into the SURVIVORS: keying "is this the last one?" off the original array means a single
- * piece of trailing junk ({} or a nameless crumb) silently deletes the real last crumb.
+ * All or nothing, deliberately. Earlier versions of this function dropped the crumbs they could not
+ * use and renumbered the rest, which publishes a hierarchy that does not exist — «پذیرش۲۴ › پوست و
+ * مو» for a page that really sits under «اصفهان». A breadcrumb Google cannot read costs us a rich
+ * result; a breadcrumb that lies costs us the trust the rich result is for. So one unusable crumb
+ * means no breadcrumb, and nothing is invented to fill a gap.
  *
- * Fewer than two items is a product call, not a schema rule — Google accepts a one-item list, but a
- * trail showing only «پذیرش۲۴» tells the searcher nothing, so we emit nothing instead.
+ * Usable means: a non-empty string `name`, and an absolute http(s) `href` — except on the LAST
+ * crumb, where Google explicitly does not require `item` ("If the breadcrumb is the last item in
+ * the breadcrumb trail, item is not required"). The href is validated, never rewritten: resolving
+ * it against our origin would launder `javascript:`, `data:` and `//evil.com/x` into something that
+ * looks like ours.
  */
-export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
-  if (!Array.isArray(crumbs)) return null;
-  const named = crumbs.filter(crumb => crumb?.name);
-  const kept = named.filter((crumb, index) => crumb.href || index === named.length - 1);
-  if (kept.length < 2) return null;
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: kept.map((crumb, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: crumb.name,
-      ...(crumb.href ? { item: absoluteCrumbHref(crumb.href) } : {}),
-    })),
-  };
-};
+const crumbName = (name: unknown): string | null =>
+  typeof name === 'string' && name.trim() ? name.trim() : null;
 
-/** CMS hrefs are absolute today, but `item` must be, so do not rely on that. */
-const absoluteCrumbHref = (href: string): string => {
-  try {
-    return new URL(href, ORIGIN).toString();
-  } catch {
-    return href;
+const absoluteHttpHref = (href: unknown): string | null =>
+  typeof href === 'string' && /^https?:\/\//i.test(href) ? href : null;
+
+export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
+  if (!Array.isArray(crumbs) || crumbs.length < 2) return null;
+  const itemListElement = [];
+  for (let index = 0; index < crumbs.length; index += 1) {
+    const name = crumbName(crumbs[index]?.name);
+    if (!name) return null;
+    const href = absoluteHttpHref(crumbs[index]?.href);
+    if (!href && index !== crumbs.length - 1) return null;
+    itemListElement.push({ '@type': 'ListItem', position: index + 1, name, ...(href ? { item: href } : {}) });
   }
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement };
 };
 
 /**
  * What the listing page hands to <Seo jsonlds>. `seoInfo.jsonld` is typed as an open object array,
- * so a route is free to ship real structured data there. Partition rather than choose: anything
- * carrying `@type` is already a document and passes through untouched, everything else is treated
- * as a crumb. A mixed array must not short-circuit — returning it whole would ship the unreadable
- * {href,name} blob this function exists to remove.
+ * so a route is free to ship real structured data there; that passes through untouched and only the
+ * bare crumb array is converted.
  *
- * Returns [] rather than [undefined], which used to render an empty <script type="application/ld+json">
- * on every page whose seoInfo had no jsonld.
+ * The split is on `@context`, not `@type`. A standalone JSON-LD document always carries `@context`,
+ * while `@type` is also legal on a nested node — so keying off `@type` let a crumb that happened to
+ * carry one be waved through as a document and emitted raw, which is the exact blob this function
+ * exists to delete, and silently renumbered the trail around it.
  */
 export const listingJsonLds = (jsonld: unknown): object[] => {
   if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
-  const isObject = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object';
-  const documents = jsonld.filter(item => isObject(item) && '@type' in item) as object[];
-  const crumbs = jsonld.filter(item => isObject(item) && !('@type' in item)) as SeoCrumb[];
+  const isPlainObject = (item: unknown): item is Record<string, unknown> =>
+    !!item && typeof item === 'object' && !Array.isArray(item);
+  const documents = jsonld.filter(item => isPlainObject(item) && '@context' in item) as object[];
+  const crumbs = jsonld.filter(item => isPlainObject(item) && !('@context' in item)) as SeoCrumb[];
   const breadcrumb = buildListingBreadcrumbJsonLd(crumbs);
   return breadcrumb ? [breadcrumb, ...documents] : documents;
 };
