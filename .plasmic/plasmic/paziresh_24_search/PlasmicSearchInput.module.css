@@ -102,9 +102,9 @@
   container-type: inline-size;
 }
 /* RotatingSearchHint replaces the visible placeholder; the native one stays for screen readers */
-/* (:not(:focus-within) also out-ranks SearchTextInput's `.root .input::placeholder`;
+/* (only when the hint is rendered, i.e. in the app; :not(:focus-within) also out-ranks SearchTextInput's `.root .input::placeholder`;
    once focused the static placeholder comes back and the animation steps aside) */
-.freeBox__mYtRl:not(:focus-within) input::placeholder {
+.freeBox__mYtRl:has([data-search-hint]):not(:focus-within) input::placeholder {
   color: transparent;
 }
 .freeBox__mYtRl:focus-within [data-search-hint] {

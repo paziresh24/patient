@@ -1,3 +1,4 @@
+import useApplication from '@/common/hooks/useApplication';
 import { useEffect, useState } from 'react';
 
 /**
@@ -8,12 +9,17 @@ import { useEffect, useState } from 'react';
  * native placeholder stays in the DOM for screen readers and is only hidden
  * visually (see PlasmicSearchInput.module.css). Hidden while focused (CSS
  * :focus-within) or when the box has text.
+ *
+ * App only (installed PWA / Android app shell): on the website the plain
+ * placeholder stays, by product decision 2026-10-01.
  */
 export const SEARCH_HINT_EXAMPLES = ['متخصص قلب', 'سردرد', 'دندانپزشک', 'سونوگرافی', 'پوست و مو', 'متخصص اطفال'];
 
 const INTERVAL_MS = 2500;
 
-export const RotatingSearchHint = ({ hidden }: { hidden?: boolean }) => {
+export const RotatingSearchHint = ({ hidden: hiddenProp }: { hidden?: boolean }) => {
+  const isApplication = useApplication();
+  const hidden = hiddenProp || !isApplication;
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
