@@ -26,7 +26,10 @@ export const serializeJsonLd = (value: unknown): string | null => {
   } catch {
     return null;
   }
-  if (!json || json === '{}' || json === '[]') return null;
+  // Check what came OUT, not what went in: a toJSON can turn an object into null, a number or a
+  // string, and `<script type="application/ld+json">null</script>` is the invalid document this
+  // function exists to stop emitting.
+  if (!json || json.length <= 2 || !(json.startsWith('{') || json.startsWith('['))) return null;
   return json.replace(/</g, '\\u003c');
 };
 

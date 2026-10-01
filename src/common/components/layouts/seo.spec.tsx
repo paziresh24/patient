@@ -38,13 +38,23 @@ describe('Seo + listingJsonLds, as the document sees it', () => {
     });
   });
 
-  it('never puts a bare {href,name} crumb in the document', () => {
-    const faq = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] };
-    const { container } = render(<Seo title="t" jsonlds={listingJsonLds([...cmsCrumbs, faq])} />);
+  it('never puts a bare {href,name} crumb in the document, for the shape the CMS actually ships', () => {
+    const { container } = render(<Seo title="t" jsonlds={listingJsonLds(cmsCrumbs)} />);
     for (const script of scripts(container)) {
       expect(JSON.parse(script.innerHTML)['@type']).toBeDefined();
       expect(script.innerHTML).not.toContain('"href"');
     }
+  });
+
+  // The contract, stated rather than implied: an array we do not recognise is passed through exactly
+  // as the page ships it today. That leaves the blob in place for a shape never seen on any of ~50
+  // sampled live routes — the deliberate price of not misfiling a real document, which is what the
+  // three element-by-element versions of this did.
+  it('passes an array it does not recognise through unchanged, blob and all', () => {
+    const faq = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] };
+    const { container } = render(<Seo title="t" jsonlds={listingJsonLds([...cmsCrumbs, faq])} />);
+    const bodies = scripts(container).map(s => JSON.parse(s.innerHTML));
+    expect(bodies).toEqual([...cmsCrumbs, faq]);
   });
 
   it('emits no script at all when there is nothing to say', () => {

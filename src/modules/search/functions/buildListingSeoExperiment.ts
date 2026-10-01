@@ -70,8 +70,11 @@ const crumbName = (name: unknown): string | null =>
 
 const absoluteHttpHref = (href: unknown): string | null => {
   if (typeof href !== 'string') return null;
-  const trimmed = href.trim();
-  return /^https?:\/\//i.test(trimmed) ? trimmed : null;
+  // trim() does not remove the bidi marks a Persian CMS can leave on either end, and whitespace
+  // anywhere inside means the emitted `item` is not the URL the rendered breadcrumb links to.
+  const cleaned = href.replace(/[‎‏‪-‮]/g, '').trim();
+  if (/\s/.test(cleaned)) return null;
+  return /^https?:\/\//i.test(cleaned) ? cleaned : null;
 };
 
 export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
@@ -88,29 +91,36 @@ export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): ob
 };
 
 /**
- * What the listing page hands to <Seo jsonlds>. `seoInfo.jsonld` is typed as an open object array,
- * so a route is free to ship real structured data there; that passes through untouched and only the
- * bare crumb array is converted.
+ * What the listing page hands to <Seo jsonlds>.
  *
- * Both sides are identified POSITIVELY, by what the object has rather than by what it lacks. Two
- * earlier versions split on the absence of a key — first `@type`, then `@context` — and each time
- * the CMS only had to stamp that key onto its crumbs for the raw {href,name} blob to be waved
- * through as a document, which is the very thing this function exists to delete. A crumb is an
- * object carrying `href` or `name`; anything else that is an object is somebody's document and is
- * not ours to interpret. A crumb that also carries `@context` or `@type` is still a crumb.
+ * This converts ONE shape and refuses to guess about any other. If every element is crumb-shaped —
+ * an object whose own keys are a subset of {href, name, @type, @context}, carrying at least href or
+ * name — the array is the CMS breadcrumb and becomes a BreadcrumbList. Anything else is passed
+ * through byte-identical to what the page ships today, so a route that puts real structured data in
+ * `seoInfo.jsonld` keeps it exactly as it had it.
+ *
+ * Three earlier versions tried to sort the array element by element — on the absence of `@type`,
+ * then the absence of `@context`, then the presence of `href`/`name` — and each one misfiled a
+ * legitimate document and destroyed output that used to ship. The last was the worst: `name` is on
+ * nearly every schema.org type (this repo's own /center/ page emits a MedicalClinic with one), so a
+ * document anywhere but last left the page with no JSON-LD at all. Across ~50 sampled live listing
+ * routes every `seoInfo.jsonld` is a bare crumb array and none carries a document, so the sorting
+ * was solving a case that has never been observed, and paying for it with real regressions. All of
+ * it is gone: one positive test over the whole array, and otherwise hands off.
  */
-const isPlainObject = (item: unknown): item is Record<string, unknown> =>
-  !!item && typeof item === 'object' && !Array.isArray(item);
+const CRUMB_KEYS = new Set(['href', 'name', '@type', '@context']);
 
-const isCrumbLike = (item: Record<string, unknown>): boolean => 'href' in item || 'name' in item;
+const isCrumbShaped = (item: unknown): boolean => {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+  const keys = Object.keys(item as object);
+  return keys.length > 0 && keys.every(key => CRUMB_KEYS.has(key)) && ('href' in item || 'name' in item);
+};
 
 export const listingJsonLds = (jsonld: unknown): object[] => {
   if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
-  const objects = jsonld.filter(isPlainObject);
-  const crumbs = objects.filter(isCrumbLike) as SeoCrumb[];
-  const documents = objects.filter(item => !isCrumbLike(item)) as object[];
-  const breadcrumb = crumbs.length ? buildListingBreadcrumbJsonLd(crumbs) : null;
-  return breadcrumb ? [breadcrumb, ...documents] : documents;
+  if (!jsonld.every(isCrumbShaped)) return jsonld as object[];
+  const breadcrumb = buildListingBreadcrumbJsonLd(jsonld as SeoCrumb[]);
+  return breadcrumb ? [breadcrumb] : [];
 };
 
 export const buildListingSeoExperiment = ({

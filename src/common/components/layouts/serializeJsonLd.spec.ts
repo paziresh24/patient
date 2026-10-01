@@ -36,6 +36,17 @@ describe('serializeJsonLd', () => {
     expect(serializeJsonLd(value)).toBeNull();
   });
 
+  // A toJSON can turn an object into something that is not a document at all.
+  it.each([
+    ['toJSON returning null', { toJSON() { return null; } }],
+    ['toJSON returning a number', { toJSON() { return 5; } }],
+    ['toJSON returning a string', { toJSON() { return 'hi'; } }],
+    ['a Date', new Date('2026-10-01T00:00:00.000Z')],
+    ['a boxed boolean', new Boolean(false)],
+  ])('declines %s, which serialises to something that is not a document', (_label, value) => {
+    expect(serializeJsonLd(value)).toBeNull();
+  });
+
   it('leaves ordinary structured data byte-identical to JSON.stringify', () => {
     const doc = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ position: 1 }] };
     expect(serializeJsonLd(doc)).toBe(JSON.stringify(doc));
