@@ -728,11 +728,31 @@
   min-width: 0;
   line-height: 1.6;
 }
-/* Always one line in every card (copy is shortened by compactTopTitle); "…" only as a safety net */
+/* Always one line in every card (copy is shortened by compactTopTitle); "…" only as a safety net.
+   Shown as a soft pill centred over its button: muted label, dark value. */
+.span__mY5Gg {
+  text-align: center;
+  margin-bottom: 2px;
+  max-width: 100%;
+}
 .span__mY5Gg > div {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.span__mY5Gg > div:empty {
+  display: none;
+}
+.span__mY5Gg b {
+  color: #1e293b;
+  font-weight: 600;
 }
 .freeBox__xzb64 {
   display: flex;
