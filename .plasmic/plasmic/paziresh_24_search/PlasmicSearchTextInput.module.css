@@ -70,6 +70,8 @@
   min-height: 0;
   padding: 0px;
   border-width: 0px;
+  /* Narrow phones: end a long placeholder with "…" instead of cutting a word */
+  text-overflow: ellipsis;
 }
 .inputisDisabled {
   cursor: not-allowed;

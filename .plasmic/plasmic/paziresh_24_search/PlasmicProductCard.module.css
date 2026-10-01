@@ -726,6 +726,9 @@
   flex-shrink: 1;
   margin-bottom: -6px;
   min-width: 0;
+  /* Two narrow columns: split into even lines, never a lone last word */
+  text-wrap: balance;
+  line-height: 1.6;
 }
 .freeBox__xzb64 {
   display: flex;
