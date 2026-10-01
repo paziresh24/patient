@@ -22,6 +22,7 @@ import { useMemo, useState } from 'react';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import PlasmicOnlineVisit from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit';
 import Logo from '@/common/components/atom/logo';
+import useAppSearchLayout from '@/modules/search/hooks/useAppSearchLayout';
 
 function pickUpcomingAppointment(books: any[] | undefined) {
   if (!Array.isArray(books) || !books.length) return null;
@@ -48,6 +49,7 @@ const ApphomePatientContent = () => {
   const showUpcomingAppointment = useFeatureIsOn('apphome::upcoming-appointment');
   const isLogin = useUserInfoStore(state => state.isLogin);
   const { isMobile } = useResponsive();
+  const appSearchLayout = useAppSearchLayout();
   const booksQuery = useGetBooks(
     { return_type: 'book', page: 1 },
     { enabled: Boolean(showUpcomingAppointment && isLogin) },
@@ -132,7 +134,7 @@ const ApphomePatientContent = () => {
             setDefaultInputValue={setDefaultInputValue}
             className={classNames('!p-0', {
               '[&>div]:border-2 [&>div]:rounded-lg [&>div>div>div]:rounded-lg  [&>div>div>div>div>div>div]:rounded-none [&>div>div>div]:border-0  [&>div]:border-primary':
-                isMobile,
+                isMobile && !appSearchLayout,
             })}
           />
           {showPlasmicRecentSearch && (

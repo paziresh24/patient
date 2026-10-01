@@ -33,10 +33,6 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
-        'search-caret': {
-          '0%, 50%': { opacity: '1' },
-          '51%, 100%': { opacity: '0' },
-        },
         progress: {
           '0%': { right: '-100%' },
           '100%': { right: '100%' },
@@ -100,7 +96,6 @@ module.exports = {
         },
       },
       animation: {
-        'search-caret': 'search-caret 1s step-end infinite',
         'progress': 'progress 2s linear infinite',
         'bounce-slow': 'bounce 3s infinite',
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',

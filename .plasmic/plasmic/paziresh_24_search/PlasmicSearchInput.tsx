@@ -12,6 +12,7 @@
 // Component: qe20xTbxVmkB
 
 import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
+import useAppSearchLayout, { SEARCH_APP_LAYOUT_CLASS } from "@/modules/search/hooks/useAppSearchLayout";
 import * as React from "react";
 
 import Head from "next/head";
@@ -61,7 +62,6 @@ import {
 } from "@plasmicapp/react-web/lib/host";
 
 import SearchTextInput from "../../SearchTextInput"; // plasmic-import: wpkArHt5O9Fa/component
-import RotatingSearchHint from "@/modules/search/components/rotatingSearchHint/rotatingSearchHint";
 import { _useGlobalVariants } from "./plasmic"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectModule
 import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/styleTokensProvider
 
@@ -229,6 +229,7 @@ function PlasmicSearchInput__RenderFunc(props: {
   });
 
   const styleTokensClassNames = _useStyleTokens();
+  const appSearchLayout = useAppSearchLayout();
 
   return (
     <div
@@ -243,7 +244,10 @@ function PlasmicSearchInput__RenderFunc(props: {
         projectcss.plasmic_mixins,
         styleTokensClassNames,
         sty.root,
-        { [sty.rootisFocused]: hasVariant($state, "isFocused", "isFocused") }
+        { [sty.rootisFocused]: hasVariant($state, "isFocused", "isFocused") },
+        appSearchLayout &&
+          !hasVariant($state, "isFocused", "isFocused") &&
+          SEARCH_APP_LAYOUT_CLASS
       )}
     >
       <div
@@ -711,9 +715,6 @@ function PlasmicSearchInput__RenderFunc(props: {
               value={
                 generateStateValueProp($state, ["textInput", "value"]) ?? ""
               }
-            />
-            <RotatingSearchHint
-              hidden={!!generateStateValueProp($state, ["textInput", "value"])}
             />
           </div>
         </div>
