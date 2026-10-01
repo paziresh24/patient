@@ -1,4 +1,5 @@
 import useCustomize from '@/common/hooks/useCustomize';
+import serializeJsonLd from './serializeJsonLd';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ReactNode } from 'react';
@@ -83,7 +84,7 @@ export const Seo = (props: SeoProps) => {
       <meta name="application-name" content={brandName} />
       <meta name="apple-mobile-web-app-title" content={brandName} />
       {jsonlds?.map((item, index) => (
-        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
+        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: serializeJsonLd(item) }} />
       ))}
       {children}
     </Head>

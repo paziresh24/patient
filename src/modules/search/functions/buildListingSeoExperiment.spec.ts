@@ -1,6 +1,9 @@
+import fs from 'fs';
+import path from 'path';
 import buildListingSeoExperiment, {
   buildListingBreadcrumbJsonLd,
   earliestSlot,
+  listingJsonLds,
   listingPath,
 } from './buildListingSeoExperiment';
 
@@ -43,8 +46,10 @@ describe('buildListingSeoExperiment', () => {
   });
 
   it('emits a valid BreadcrumbList and an ItemList of doctors', () => {
-    const [breadcrumb, list] = buildListingSeoExperiment({ asPath: '/s/isfahan/dermatology/', routes, crumbs, total: 167, result })!
+    const jsonlds = buildListingSeoExperiment({ asPath: '/s/isfahan/dermatology/', routes, crumbs, total: 167, result })!
       .jsonlds as any[];
+    const breadcrumb = jsonlds.find(item => item['@type'] === 'BreadcrumbList');
+    const list = jsonlds.find(item => item['@type'] === 'ItemList');
     expect(breadcrumb['@type']).toBe('BreadcrumbList');
     expect(breadcrumb.itemListElement).toHaveLength(3);
     expect(list['@type']).toBe('ItemList');
@@ -93,13 +98,64 @@ describe('buildListingBreadcrumbJsonLd', () => {
     expect(buildListingBreadcrumbJsonLd([{ href: 'https://www.paziresh24.com/' }])).toBeNull();
   });
 
-  it('drops incomplete crumbs but keeps positions contiguous', () => {
+  it('drops an incomplete MIDDLE crumb but keeps positions contiguous', () => {
     const crumb = buildListingBreadcrumbJsonLd([crumbs[0], { name: 'بدون لینک' }, crumbs[2]]) as any;
     expect(crumb.itemListElement.map((i: any) => i.position)).toEqual([1, 2]);
     expect(crumb.itemListElement[1].name).toBe('پوست و مو');
   });
 
+  it('keeps a trailing crumb that has no href, because Google does not require item on the last one', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], crumbs[1], { name: 'پوست و مو' }]) as any;
+    expect(crumb.itemListElement).toHaveLength(3);
+    expect(crumb.itemListElement[2]).toEqual({ '@type': 'ListItem', position: 3, name: 'پوست و مو' });
+    expect('item' in crumb.itemListElement[2]).toBe(false);
+  });
+
+  it('emits nothing when only the site root survives', () => {
+    expect(buildListingBreadcrumbJsonLd([crumbs[0], { href: 'https://www.paziresh24.com/s/x/' }])).toBeNull();
+  });
+
   it('refuses anything that is not the CMS crumb array', () => {
     expect(buildListingBreadcrumbJsonLd({ '@type': 'BreadcrumbList' } as any)).toBeNull();
+  });
+});
+
+describe('listingJsonLds — what the page actually ships', () => {
+  it('converts the CMS crumb array', () => {
+    const [doc] = listingJsonLds(crumbs) as any[];
+    expect(doc['@type']).toBe('BreadcrumbList');
+    expect(doc.itemListElement).toHaveLength(3);
+  });
+
+  it('never lets the bare {href,name} array reach the page', () => {
+    for (const docs of [listingJsonLds(crumbs), listingJsonLds([{ name: 'تنها' }])]) {
+      for (const doc of docs as any[]) {
+        expect(doc['@type']).toBeDefined();
+        expect(doc['@context']).toBeDefined();
+      }
+    }
+  });
+
+  it('passes real structured data through untouched', () => {
+    const faq = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] }];
+    expect(listingJsonLds(faq)).toBe(faq);
+  });
+
+  it('emits nothing instead of a script tag holding undefined', () => {
+    expect(listingJsonLds(undefined)).toEqual([]);
+    expect(listingJsonLds([])).toEqual([]);
+    expect(listingJsonLds([{ name: 'تنها یک پله' }])).toEqual([]);
+  });
+});
+
+describe('the listing page wiring', () => {
+  // The defect DR-51 fixes lives in the page, not in the helper: two open branches still carry
+  // `jsonlds={[seoInfo?.jsonld]}`, and whichever lands second would silently ship the raw array
+  // again with every unit test green. This asserts the page keeps going through listingJsonLds.
+  const page = fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+
+  it('hands <Seo> only JSON-LD built by listingJsonLds', () => {
+    expect(page).toContain('jsonlds={listingJsonLds(');
+    expect(page).not.toMatch(/jsonlds=\{\[\s*seoInfo\??\.?\??\.jsonld/);
   });
 });

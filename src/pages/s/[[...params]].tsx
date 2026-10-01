@@ -27,7 +27,7 @@ import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
-import buildListingSeoExperiment, { buildListingBreadcrumbJsonLd } from '@/modules/search/functions/buildListingSeoExperiment';
+import buildListingSeoExperiment, { listingJsonLds } from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -296,7 +296,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <Seo
           {...seoInfo}
           canonicalUrl={seoInfo?.canonical_link}
-          jsonlds={[buildListingBreadcrumbJsonLd((seoInfo as any)?.jsonld)].filter(Boolean) as object[]}
+          jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
           host={host}
         />
       )}

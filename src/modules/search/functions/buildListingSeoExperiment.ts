@@ -51,21 +51,43 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
  * The CMS ships the listing breadcrumb as a bare [{href,name}] array under the JSON-LD media type,
  * so Google parses it, recognises nothing, and discards it without even logging an error: on
  * 2026-10-01 the Breadcrumbs report counted 236K valid items against 759K indexed pages and `/s/`
- * drew no rich result at all (ghane DR-51). Same data, wrapped so it can be read. Returns null
- * rather than emit markup Google would reject, because an empty BreadcrumbList is worse than none.
+ * drew no rich result at all (ghane DR-51). Same data, wrapped so it can be read.
+ *
+ * A crumb with no `name` is unusable. A crumb with no `href` is only usable as the LAST one, where
+ * Google explicitly does not require `item` ("If the breadcrumb is the last item in the breadcrumb
+ * trail, item is not required") — and the last crumb is the current page, the level Google renders,
+ * so dropping it would be worse than keeping it. Fewer than two crumbs is a trail with nothing to
+ * show, so emit nothing rather than markup Google would reject.
  */
 export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
   if (!Array.isArray(crumbs)) return null;
-  const itemListElement = crumbs
-    .filter(crumb => crumb?.href && crumb?.name)
-    .map((crumb, index) => ({
+  const lastIndex = crumbs.length - 1;
+  const kept = crumbs.filter((crumb, index) => crumb?.name && (crumb.href || index === lastIndex));
+  if (kept.length < 2) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: kept.map((crumb, index) => ({
       '@type': 'ListItem',
       position: index + 1,
       name: crumb.name,
-      item: crumb.href,
-    }));
-  if (itemListElement.length === 0) return null;
-  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement };
+      ...(crumb.href ? { item: crumb.href } : {}),
+    })),
+  };
+};
+
+/**
+ * What the listing page hands to <Seo jsonlds>. `seoInfo.jsonld` is typed as an open object array,
+ * so a route is free to ship real structured data there; that is passed through untouched and only
+ * the bare crumb array is converted. Returns [] rather than [undefined], which used to render an
+ * empty <script type="application/ld+json"></script> on every page whose seoInfo had no jsonld.
+ */
+export const listingJsonLds = (jsonld: unknown): object[] => {
+  if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
+  const alreadyStructured = jsonld.some(item => item && typeof item === 'object' && '@type' in item);
+  if (alreadyStructured) return jsonld as object[];
+  const breadcrumb = buildListingBreadcrumbJsonLd(jsonld as SeoCrumb[]);
+  return breadcrumb ? [breadcrumb] : [];
 };
 
 export const buildListingSeoExperiment = ({
