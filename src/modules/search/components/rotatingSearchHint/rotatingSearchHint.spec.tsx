@@ -1,6 +1,6 @@
 import { act, render } from '@testing-library/react';
 import useApplication from '@/common/hooks/useApplication';
-import { RotatingSearchHint, SEARCH_HINT_EXAMPLES } from './rotatingSearchHint';
+import { ERASE_MS, GAP_MS, HOLD_MS, RotatingSearchHint, SEARCH_HINT_EXAMPLES, TYPE_MS } from './rotatingSearchHint';
 
 jest.mock('next/router', () => ({ useRouter: jest.fn(() => ({ pathname: '/' })) }));
 jest.mock('@/common/hooks/useApplication', () => ({ __esModule: true, default: jest.fn(() => true) }));
@@ -9,11 +9,24 @@ describe('RotatingSearchHint', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('هر چند ثانیه مثال بعدی را نشان می‌دهد', () => {
+  it('کلمه را حرف‌به‌حرف تایپ می‌کند، پاک می‌کند و سراغ بعدی می‌رود', () => {
+    const [first, second] = SEARCH_HINT_EXAMPLES;
     const { container } = render(<RotatingSearchHint />);
-    expect(container.textContent).toContain(SEARCH_HINT_EXAMPLES[0]);
-    act(() => jest.advanceTimersByTime(2500));
-    expect(container.textContent).toContain(SEARCH_HINT_EXAMPLES[1]);
+    const step = (ms: number) => act(() => jest.advanceTimersByTime(ms));
+
+    step(TYPE_MS);
+    expect(container.textContent).toBe(first.slice(0, 1));
+    for (let i = 1; i < first.length; i++) step(TYPE_MS);
+    expect(container.textContent).toBe(first);
+
+    step(TYPE_MS); // reaches end → holding
+    step(HOLD_MS); // → erasing
+    for (let i = 0; i < first.length; i++) step(ERASE_MS);
+    expect(container.textContent).toBe('');
+
+    step(GAP_MS);
+    step(TYPE_MS);
+    expect(container.textContent).toBe(second.slice(0, 1));
   });
 
   it('وقتی کادر متن دارد چیزی نمایش نمی‌دهد', () => {
@@ -32,7 +45,8 @@ describe('RotatingSearchHint', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     require('next/router').useRouter.mockReturnValueOnce({ pathname: '/apphome' });
     const { container } = render(<RotatingSearchHint />);
-    expect(container.textContent).toContain(SEARCH_HINT_EXAMPLES[0]);
+    act(() => jest.advanceTimersByTime(TYPE_MS));
+    expect(container.textContent).toBe(SEARCH_HINT_EXAMPLES[0].slice(0, 1));
   });
 
   it('برای صفحه‌خوان پنهان است', () => {
