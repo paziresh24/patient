@@ -115,6 +115,24 @@ describe('buildListingBreadcrumbJsonLd', () => {
     expect(buildListingBreadcrumbJsonLd([crumbs[0], { href: 'https://www.paziresh24.com/s/x/' }])).toBeNull();
   });
 
+  // Keying "is this the last one?" off the input array let one piece of trailing junk delete the
+  // real last crumb, and the <2 rule then threw the whole trail away.
+  it.each([
+    ['an empty trailing object', [crumbs[0], { name: 'پوست و مو' }, {}]],
+    ['a trailing crumb with no name', [crumbs[0], { name: 'پوست و مو' }, { href: 'https://x/' }]],
+    ['a null trailing crumb', [crumbs[0], { name: 'پوست و مو' }, null as any]],
+  ])('keeps the real last crumb despite %s', (_label, input) => {
+    const crumb = buildListingBreadcrumbJsonLd(input as any) as any;
+    expect(crumb).not.toBeNull();
+    expect(crumb.itemListElement).toHaveLength(2);
+    expect(crumb.itemListElement[1]).toEqual({ '@type': 'ListItem', position: 2, name: 'پوست و مو' });
+  });
+
+  it('absolutises a relative href', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], { href: '/s/tehran/', name: 'تهران' }]) as any;
+    expect(crumb.itemListElement[1].item).toBe('https://www.paziresh24.com/s/tehran/');
+  });
+
   it('refuses anything that is not the CMS crumb array', () => {
     expect(buildListingBreadcrumbJsonLd({ '@type': 'BreadcrumbList' } as any)).toBeNull();
   });
@@ -136,9 +154,25 @@ describe('listingJsonLds — what the page actually ships', () => {
     }
   });
 
-  it('passes real structured data through untouched', () => {
+  it('passes real structured data through', () => {
     const faq = [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] }];
-    expect(listingJsonLds(faq)).toBe(faq);
+    expect(listingJsonLds(faq)).toEqual(faq);
+  });
+
+  // `some()` here shipped the raw {href,name} blob whenever one real document sat beside the crumbs
+  // — the exact defect this whole change exists to remove.
+  it('converts the crumbs AND keeps the document when the array is mixed', () => {
+    const faq = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [] };
+    const docs = listingJsonLds([...crumbs, faq]) as any[];
+    expect(docs).toHaveLength(2);
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[1]).toBe(faq);
+    expect(JSON.stringify(docs)).not.toContain('"href"');
+  });
+
+  it('never returns the caller its own array', () => {
+    const input = [{ '@type': 'FAQPage' }];
+    expect(listingJsonLds(input)).not.toBe(input);
   });
 
   it('emits nothing instead of a script tag holding undefined', () => {
@@ -149,13 +183,20 @@ describe('listingJsonLds — what the page actually ships', () => {
 });
 
 describe('the listing page wiring', () => {
-  // The defect DR-51 fixes lives in the page, not in the helper: two open branches still carry
-  // `jsonlds={[seoInfo?.jsonld]}`, and whichever lands second would silently ship the raw array
-  // again with every unit test green. This asserts the page keeps going through listingJsonLds.
-  const page = fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+  // The defect DR-51 fixes lives in the page, not in the helper: five open branches still carry
+  // `jsonlds={[seoInfo?.jsonld]}`, and whichever lands last would silently ship the raw array again
+  // with every unit test green. The real guard is seo.spec.tsx, which asserts the rendered output;
+  // this one is the cheap backstop that names the line. Read inside the test so a renamed page
+  // fails here by name instead of killing the whole file at collection.
+  const readPage = () => fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
 
-  it('hands <Seo> only JSON-LD built by listingJsonLds', () => {
-    expect(page).toContain('jsonlds={listingJsonLds(');
-    expect(page).not.toMatch(/jsonlds=\{\[\s*seoInfo\??\.?\??\.jsonld/);
+  it('routes every jsonlds prop through listingJsonLds', () => {
+    const page = readPage();
+    const props = page.match(/jsonlds=\{[^}]*\}/g) ?? [];
+    expect(props.length).toBeGreaterThan(0);
+    for (const prop of props) {
+      expect(prop).toMatch(/jsonlds=\{(listingJsonLds\(|experimentSeo\.jsonlds)/);
+      expect(prop).not.toContain('seoInfo?.jsonld]');
+    }
   });
 });

@@ -53,16 +53,20 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
  * 2026-10-01 the Breadcrumbs report counted 236K valid items against 759K indexed pages and `/s/`
  * drew no rich result at all (ghane DR-51). Same data, wrapped so it can be read.
  *
- * A crumb with no `name` is unusable. A crumb with no `href` is only usable as the LAST one, where
- * Google explicitly does not require `item` ("If the breadcrumb is the last item in the breadcrumb
- * trail, item is not required") — and the last crumb is the current page, the level Google renders,
- * so dropping it would be worse than keeping it. Fewer than two crumbs is a trail with nothing to
- * show, so emit nothing rather than markup Google would reject.
+ * A crumb with no `name` is unusable and goes first. Of what survives, a crumb with no `href` is
+ * only usable as the LAST one, where Google explicitly does not require `item` ("If the breadcrumb
+ * is the last item in the breadcrumb trail, item is not required") — and the last crumb is the
+ * current page, the level Google renders. The two passes must run in that order and the second must
+ * index into the SURVIVORS: keying "is this the last one?" off the original array means a single
+ * piece of trailing junk ({} or a nameless crumb) silently deletes the real last crumb.
+ *
+ * Fewer than two items is a product call, not a schema rule — Google accepts a one-item list, but a
+ * trail showing only «پذیرش۲۴» tells the searcher nothing, so we emit nothing instead.
  */
 export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
   if (!Array.isArray(crumbs)) return null;
-  const lastIndex = crumbs.length - 1;
-  const kept = crumbs.filter((crumb, index) => crumb?.name && (crumb.href || index === lastIndex));
+  const named = crumbs.filter(crumb => crumb?.name);
+  const kept = named.filter((crumb, index) => crumb.href || index === named.length - 1);
   if (kept.length < 2) return null;
   return {
     '@context': 'https://schema.org',
@@ -71,23 +75,37 @@ export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): ob
       '@type': 'ListItem',
       position: index + 1,
       name: crumb.name,
-      ...(crumb.href ? { item: crumb.href } : {}),
+      ...(crumb.href ? { item: absoluteCrumbHref(crumb.href) } : {}),
     })),
   };
 };
 
+/** CMS hrefs are absolute today, but `item` must be, so do not rely on that. */
+const absoluteCrumbHref = (href: string): string => {
+  try {
+    return new URL(href, ORIGIN).toString();
+  } catch {
+    return href;
+  }
+};
+
 /**
  * What the listing page hands to <Seo jsonlds>. `seoInfo.jsonld` is typed as an open object array,
- * so a route is free to ship real structured data there; that is passed through untouched and only
- * the bare crumb array is converted. Returns [] rather than [undefined], which used to render an
- * empty <script type="application/ld+json"></script> on every page whose seoInfo had no jsonld.
+ * so a route is free to ship real structured data there. Partition rather than choose: anything
+ * carrying `@type` is already a document and passes through untouched, everything else is treated
+ * as a crumb. A mixed array must not short-circuit — returning it whole would ship the unreadable
+ * {href,name} blob this function exists to remove.
+ *
+ * Returns [] rather than [undefined], which used to render an empty <script type="application/ld+json">
+ * on every page whose seoInfo had no jsonld.
  */
 export const listingJsonLds = (jsonld: unknown): object[] => {
   if (!Array.isArray(jsonld) || jsonld.length === 0) return [];
-  const alreadyStructured = jsonld.some(item => item && typeof item === 'object' && '@type' in item);
-  if (alreadyStructured) return jsonld as object[];
-  const breadcrumb = buildListingBreadcrumbJsonLd(jsonld as SeoCrumb[]);
-  return breadcrumb ? [breadcrumb] : [];
+  const isObject = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object';
+  const documents = jsonld.filter(item => isObject(item) && '@type' in item) as object[];
+  const crumbs = jsonld.filter(item => isObject(item) && !('@type' in item)) as SeoCrumb[];
+  const breadcrumb = buildListingBreadcrumbJsonLd(crumbs);
+  return breadcrumb ? [breadcrumb, ...documents] : documents;
 };
 
 export const buildListingSeoExperiment = ({
