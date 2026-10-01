@@ -195,7 +195,7 @@ export const BottomNavigation = () => {
   };
 
   return (
-    <div className="fixed bottom-0 left-0 z-40 flex items-center justify-between w-full min-h-16 h-16 px-4 bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db]">
+    <div className="fixed bottom-0 left-0 z-40 flex items-center justify-between w-full h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 pb-[env(safe-area-inset-bottom)] bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db]">
       {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
     </div>
   );

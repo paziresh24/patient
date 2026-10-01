@@ -33,7 +33,7 @@ export const LayoutWithHeaderAndFooter = ({
   const isWebView = useWebView();
 
   return (
-    <div className={classNames('min-h-screen w-full flex flex-col', { 'pb-16 md:pb-0': showBottomNavigation }, className)}>
+    <div className={classNames('min-h-screen w-full flex flex-col', { 'pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0': showBottomNavigation }, className)}>
       {customize.showHeader && !isWebView && showHeader && (
         <Header
           showSearchSuggestionButton={showSearchSuggestionButton}

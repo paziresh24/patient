@@ -20,7 +20,7 @@ export const LayoutWithOutFooter = ({
   const customize = useCustomize(state => state.customize);
 
   return (
-    <div className={classNames({ 'pb-16 md:pb-0': showBottomNavigation })}>
+    <div className={classNames({ 'pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0': showBottomNavigation })}>
       {customize.showHeader && showHeader && (
         <Header shouldShowBrand={customize.showBrandLogoInHomePage || shouldShowBrand} shouldShowPromoteApp={shouldShowPromoteApp} />
       )}
