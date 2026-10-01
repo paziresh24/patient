@@ -60,6 +60,7 @@ import {
 } from "@plasmicapp/react-web/lib/host";
 
 import SearchTextInput from "../../SearchTextInput"; // plasmic-import: wpkArHt5O9Fa/component
+import RotatingSearchHint from "@/modules/search/components/rotatingSearchHint/rotatingSearchHint";
 import { _useGlobalVariants } from "./plasmic"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectModule
 import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/styleTokensProvider
 
@@ -726,6 +727,9 @@ function PlasmicSearchInput__RenderFunc(props: {
               value={
                 generateStateValueProp($state, ["textInput", "value"]) ?? ""
               }
+            />
+            <RotatingSearchHint
+              hidden={!!generateStateValueProp($state, ["textInput", "value"])}
             />
           </div>
         </div>

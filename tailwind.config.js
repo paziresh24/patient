@@ -33,6 +33,10 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        'search-hint': {
+          from: { opacity: '0', transform: 'translateY(60%)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
         progress: {
           '0%': { right: '-100%' },
           '100%': { right: '100%' },
@@ -96,6 +100,7 @@ module.exports = {
         },
       },
       animation: {
+        'search-hint': 'search-hint 350ms ease-out',
         'progress': 'progress 2s linear infinite',
         'bounce-slow': 'bounce 3s infinite',
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',

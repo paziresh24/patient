@@ -99,6 +99,22 @@
   outline-style: none;
   box-shadow: 0px 4px 16px 0px transparent;
   min-width: 0;
+  container-type: inline-size;
+}
+/* RotatingSearchHint replaces the visible placeholder; the native one stays for screen readers */
+/* (:not(:focus-within) also out-ranks SearchTextInput's `.root .input::placeholder`;
+   once focused the static placeholder comes back and the animation steps aside) */
+.freeBox__mYtRl:not(:focus-within) input::placeholder {
+  color: transparent;
+}
+.freeBox__mYtRl:focus-within [data-search-hint] {
+  display: none;
+}
+/* «جستجوی «متخصص اطفال»» needs ~185px: narrower boxes (360px phones and below) show only «…» */
+@container (max-width: 180px) {
+  .freeBox__mYtRl [data-search-hint-prefix] {
+    display: none;
+  }
 }
 .textInput:global(.__wab_instance) {
   max-width: 100%;
