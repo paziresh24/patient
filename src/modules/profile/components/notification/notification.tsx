@@ -173,7 +173,7 @@ export const Notification = (props: NotificationProps) => {
           <Text fontWeight="medium" fontSize="sm" className="leading-6">
             به چه شماره موبایلی اطلاع رسانی شود؟
           </Text>
-          <div className="flex items-center justify-between p-3 border border-blue-400 rounded-lg bg-blue-300/10">
+          <div className="patient-field-surface flex items-center justify-between border border-blue-400 rounded-lg bg-blue-300/10">
             <Text fontSize="sm" fontWeight="medium">
               شماره موبایل:
             </Text>
@@ -182,7 +182,7 @@ export const Notification = (props: NotificationProps) => {
                 defaultValue={userInfo.cell}
                 ref={phoneNumberField}
                 dir="ltr"
-                className="w-auto h-5 text-sm text-left bg-transparent outline-none appearance-none"
+                className="patient-field-control patient-field-embedded w-auto text-left bg-transparent outline-none appearance-none"
               />
               <EditIcon className="w-5 h-5 cursor-pointer" onClick={() => phoneNumberField.current?.focus()} />
             </div>

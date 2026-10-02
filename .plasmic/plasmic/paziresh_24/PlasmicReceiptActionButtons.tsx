@@ -1726,7 +1726,7 @@ ${$props?.specialities?.[0]?.speciality?.taggables?.[0]?.tag?.slug}?turn_type=co
                     <textarea
                       data-plasmic-name={'textarea'}
                       data-plasmic-override={overrides.textarea}
-                      className={classNames(projectcss.all, projectcss.textarea, sty.textarea)}
+                      className={classNames('patient-field-control', projectcss.all, projectcss.textarea, sty.textarea)}
                       name={'description'}
                       onChange={async (...eventArgs: any) => {
                         (e => {

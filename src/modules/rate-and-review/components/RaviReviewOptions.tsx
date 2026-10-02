@@ -257,7 +257,7 @@ export const RaviReviewOptions = ({
               value={editText}
               onChange={event => setEditText(event.target.value)}
               rows={5}
-              className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-slate-300"
+              className="patient-field-control w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-slate-300"
               placeholder="متن نظر خود را بنویسید"
             />
             <Button block loading={isSubmitting} onClick={handleEdit}>
@@ -311,7 +311,7 @@ export const RaviReviewOptions = ({
                 value={reportOtherText}
                 onChange={event => setReportOtherText(event.target.value)}
                 rows={3}
-                className="w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-slate-300"
+                className="patient-field-control w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-slate-300"
                 placeholder="توضیح دهید (حداقل ۱۰ کاراکتر)"
               />
             ) : null}

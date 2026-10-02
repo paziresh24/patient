@@ -308,7 +308,7 @@ function PlasmicPaziresh24MultilineTextInput__RenderFunc(props: {
       <textarea
         data-plasmic-name={"textarea"}
         data-plasmic-override={overrides.textarea}
-        className={classNames(
+        className={classNames('patient-field-control',
           projectcss.all,
           projectcss.textarea,
           sty.textarea

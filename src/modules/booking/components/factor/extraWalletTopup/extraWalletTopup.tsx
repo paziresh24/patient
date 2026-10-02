@@ -67,11 +67,11 @@ export const ExtraWalletTopupEditor = (props: ExtraWalletTopupProps) => {
       >
         +
       </button>
-      <div className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+      <div className="patient-field-surface flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5">
         <input
           type="text"
           inputMode="numeric"
-          className="min-w-0 flex-1 bg-transparent text-center text-sm font-medium text-slate-800 outline-none"
+          className="patient-field-control patient-field-embedded min-w-0 flex-1 bg-transparent text-center text-sm font-medium text-slate-800 outline-none"
           value={draft}
           onChange={e => {
             const parsed = parseTomanInput(e.target.value);

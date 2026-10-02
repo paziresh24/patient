@@ -72,6 +72,7 @@ import { prefetchOneApp } from '@/modules/hamdast/utils/prefetchOneApp';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import ChatIcon from '@/common/components/icons/chat';
 import { useQueryClient } from '@tanstack/react-query';
+import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 const { publicRuntimeConfig } = getConfig();
 
 const Receipt = () => {
@@ -82,6 +83,12 @@ const Receipt = () => {
     ...router
   } = useRouter();
   const { appDownloadSource, getRatingAppLink } = usePwa();
+
+  // Lets the request layer report a slow or failed receipt load (see uxIssue.ts).
+  useEffect(() => {
+    setUxIssueContext({ step: 'RECEIPT', center_id: centerId as string, book_id: bookId as string });
+    return clearUxIssueContext;
+  }, [centerId, bookId]);
   const user = useUserInfoStore(state => state.info);
   const customize = useCustomize(state => state.customize);
   const [reasonDeleteTurn, setReasonDeleteTurn] = useState<string | null>(null);
@@ -680,12 +687,11 @@ const Receipt = () => {
                 type: 'delete-turn-reason',
                 event: {
                   terminal_id: getCookie('terminal_id'),
+                  viewer_user_id: user?.id,
+                  book_id: bookId,
                   doctorName: doctorName,
                   expertise: bookDetailsData.doctor?.display_expertise,
-                  phoneNumber: bookDetailsData?.patient?.cell,
-                  nationalCode: bookDetailsData?.patient?.national_code,
                   trackingCode: bookDetailsData?.reference_code,
-                  patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                   reason: reasonDeleteTurn,
                   isVisited: turnStatus.visitedTurn,
                 },
@@ -775,12 +781,11 @@ const Receipt = () => {
               type: 'delete-turn-reason',
               event: {
                 terminal_id: getCookie('terminal_id'),
+                viewer_user_id: user?.id,
+                book_id: bookId,
                 doctorName: doctorName,
                 expertise: bookDetailsData.doctor?.display_expertise,
-                phoneNumber: bookDetailsData?.patient?.cell,
-                nationalCode: bookDetailsData?.patient?.national_code,
                 trackingCode: bookDetailsData?.reference_code,
-                patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                 reason: ONLINE_VISIT_BOOK_IN_PERSON_CANCEL_REASON,
                 isVisited: turnStatus.visitedTurn,
               },
@@ -881,12 +886,9 @@ const Receipt = () => {
         action: 'receipt',
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });
@@ -900,12 +902,9 @@ const Receipt = () => {
       event: {
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });

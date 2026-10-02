@@ -1,6 +1,7 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
+import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
 import useApplication from "@/common/hooks/useApplication";
 import useCustomize from "@/common/hooks/useCustomize";
 import { useNetworkStatus } from "@/common/hooks/useNetworkStatus";
@@ -27,6 +28,7 @@ import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGl
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
+import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
@@ -68,6 +70,9 @@ function MyApp(props: AppProps) {
   const gtmId = "GTM-P5RPLDP";
   const isGtmDisabled =
     String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true";
+  useEffect(() => {
+    void captureFirstTouchAttribution();
+  }, []);
   useEffect(() => {
     if (isEnabledGrowthbook) {
       growthbook.loadFeatures({
@@ -198,6 +203,7 @@ function MyApp(props: AppProps) {
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
+              <BookingUxIssueRum />
               <Head>
                 <meta
                   name="viewport"

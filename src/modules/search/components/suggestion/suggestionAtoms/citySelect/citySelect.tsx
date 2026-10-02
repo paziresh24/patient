@@ -112,7 +112,7 @@ export const CitySelect = (props: CitySelectProps) => {
       <Modal name="city-select" fullScreen bodyClassName="pt-2 md:pt-5" title="انتخاب شهر" {...modalProps}>
         <div className="flex flex-col h-full space-y-3">
           <div className="relative">
-            <SearchIcon className="absolute top-[0.6rem] rtl:right-[0.6rem] ltr:left-[0.6rem] h-5 w-5" />
+            <SearchIcon className="absolute top-1/2 -translate-y-1/2 right-3 z-10 h-5 w-5 pointer-events-none" />
             <TextField
               size="small"
               placeholder={`جستجو در شهرها`}

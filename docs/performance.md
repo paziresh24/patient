@@ -1,5 +1,7 @@
 # پرفورمنس اپ پذیرش۲۴ (patient)
 
+> 2026-10-02: ساختار فیلدهای ورودی در `src/styles/fields.css` مشترک شد؛ مهاجرت فیلدهای قدیمی فقط کلاس CSS اضافه می‌کند و state یا چرخهٔ رندر Plasmic را تغییر نمی‌دهد. شناسهٔ برچسب و راهنمای TextField با `useId` ساخته می‌شود؛ رشد خودکار کادر پیام حفظ شده است. قواعد استفاده: `docs/fields.md`.
+
 > این سند حافظه‌ی تیم (و agentها) درباره‌ی سرعت اپه: چی فهمیدیم، چی ساختیم، قاعده‌ها چیه و بعدش چی.
 > هر کاری روی سرعت کردی، همین‌جا بنویس. عددها رو با تاریخ بنویس، چون کهنه می‌شن.
 
@@ -606,6 +608,40 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 
 ---
 
+## ۳.۲۲ رویداد مشکل داخل فلوی نوبت (`UxIssue`) (2026-10-01)
+
+**سؤال:** `route_transition` رفتن از یه صفحه به صفحه‌ی بعد رو می‌سنجه. ولی کندی‌ای که بیمار **داخل** یه گام نوبت حس می‌کنه (مثلاً ثبت نوبت ۱۵ ثانیه طول می‌کشه، یا وسط انتظار صفحه رو می‌بنده) هیچ‌جا ثبت نمی‌شد. فقط خطاهاش بود (`FactorIssue`).
+
+- کد: `src/common/services/rum/uxIssue.ts`، که با `BookingUxIssueRum.tsx` کنار `NavigationPerf` توی `_app` سوار می‌شه. تشخیص توی لایه‌ی مشترک درخواست‌هاست (interceptor روی `clinicClient`، `apiGatewayClient`، `paziresh24AppClient`)، نه صفحه‌به‌صفحه.
+- وقتی همه‌چی خوبه ساکته. فقط وقتی مشکلی توی مرورگر دیده بشه رویداد می‌فرسته:
+
+| `event_type` | کی |
+|---|---|
+| `slow_api` | فراخوانی تموم شد ولی از حدش بیشتر طول کشید |
+| `api_failed` | خطای شبکه، timeout، یا جواب 5xx |
+| `left_while_waiting` | صفحه مخفی/بسته شد و فراخوانی هنوز منتظر بود (حداقل ۳ ثانیه). اگه همون درخواست بعداً جواب بده، رویداد بعدیش `left_reported: true` داره |
+| `api_ok` | نمونه‌ی ۲٪ از فراخوانی‌های سالم، برای اینکه نرخ مخرج داشته باشه |
+
+- مقصد: همون HEC و ایندکس `booking_events` که `FactorIssue` می‌ره، با `event_group=UxIssue`. شکل رویداد هم مثل همونه (`center_id`، `user_center_id`، `service_id`، `doctor_name`، `message`) به‌علاوه‌ی `api`، `api_url`، `duration_ms`، `limit_ms`، `http_status`، `response_status_code`، `step`، `attempt`، `request_code`، `request_id`، `connection`، `build_id`.
+- `api` اسم منطقیه (`book`، `getFreeTurn`، ...)، نه URL. آدرس واقعی چندتا از این فراخوانی‌ها با GrowthBook عوض می‌شه (`booking:api-endpoints`).
+- حدها و خاموش/روشن توی GrowthBook: فیچر `rum:ux-issue` با مقدار `{ enabled, limits: { book: 5000 }, min_wait_ms, ok_sample_rate }`. بدون فیچر، پیش‌فرض‌های کد استفاده می‌شه.
+- حریم خصوصی: فیلدهای درخواست allowlist هستن (فقط شناسه‌ها). `api_url` تا سر endpoint بریده می‌شه (شناسه‌ی توی path نمی‌ره) و `current_url` بدون query string می‌ره، چون صفحه‌ی رسید `pincode` رو توی query داره. اسم، موبایل، کد ملی و توکن هیچ‌وقت فرستاده نمی‌شه.
+- فقط داخل فلوی نوبت: تا وقتی صفحه‌ای با `setUxIssueContext` گام (`step`) نگفته باشه، هیچ درخواستی دیده نمی‌شه. برای همین `getFreeTurn` پروفایل پزشک رویداد نمی‌سازه. الان صفحه‌ی نوبت، فاکتور و رسید گام رو می‌گن.
+- حد `getFreeTurn`/`getFreeDays`/`getFreeTurns` ‏۵ ثانیه‌ست، نه ۳: p95 عادی‌شون حدود ۳.۳ ثانیه‌ست و حد ۳ ثانیه روزی بیش از ده هزار رویداد می‌ساخت.
+- هنوز پوشش نداره: `/api/addBookToQueue`، `PATCH /v1/book/:id` (finalize)، `callBookingAddonEndpoint`.
+- مثل بقیه‌ی RUM فقط وقتی `IS_PRODUCTION` روشنه. اگه GrowthBook لود نشه، با پیش‌فرض‌های کد روشن می‌مونه (رویداد فقط موقع مشکل فرستاده می‌شه، پس ضرری نداره).
+
+- **تست روی staging (2026-10-01، `patient-next`، build `aC5ebWMHPeOpzAXbWiKDc`):** توی مرورگر واقعی، ۴ بار لود صفحه‌ی نوبت ۴ رویداد `api_failed` توی Splunk نشوند (`getFreeTurn`، `step=SELECT_TIME`، `current_url` بدون query)، و بستن صفحه وسط یه درخواست معطل یه `left_while_waiting` با `leave_reason=pagehide` فرستاد که با `keepalive` رسید. `slow_api` روی staging قابل نشون دادن نیست: gateway نوبت‌دهی origin `patient-next.p24cloud.ir` رو توی CORS راه نمی‌ده، پس اونجا `getFreeTurn` همیشه شکست می‌خوره (و خود همین رو `api_failed` گرفت).
+
+```spl
+index=booking_events event_group=UxIssue | stats count by event_type api
+```
+
+```spl
+index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_type=left_while_waiting)
+| stats count dc(terminal_id) by user_center_id doctor_name
+```
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
@@ -656,5 +692,7 @@ Tailwind حدود ۱۳۴KB و ۲۰۹۴ rule داره، سراسری روی هم�
 | 2026-09-30 | خانه ← سرچ: اولین رندر در جای نهایی، CLS ‏۰.۷۷ ← ۰ (`preloadable`، نگه‌داشتن skeleton تا کد، بنر همراه لیست) (۳.۲۱) | branch `perf/search-first-render-cls` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
 
-### Home search embedding (2026-10-01)
-Home reuses search Result and mobile filters through a scoped router adapter. Search query keys exclude PWA shell flags. Sticky controls remain within the results section; ResizeObserver measures the shared header to avoid overlapping it. Existing /s routes retain their native router.
+
+### یکسان‌سازی لودرها — 2026-10-01
+
+لودرهای مستقل داشبورد، انتقال همدست، انتظار ثبت زمان نوبت و آیکون‌های قدیمی Plasmic به atom مشترک سه‌نقطه‌ای وصل شدند. حرکت نقطه‌ها با CSS و پشتیبانی از prefers-reduced-motion انجام می‌شود؛ اسکلتون‌های جاافتادهٔ کارت جستجو، امتیاز پروفایل و مسیر رشد از skeleton-shimmer موجود استفاده می‌کنند. اندازه و شکل جای‌نگهدارهای محتوا حفظ شده و زمان آغاز/پایان درخواست‌ها یا ناوبری تغییر نکرده است.

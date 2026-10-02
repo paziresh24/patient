@@ -1,0 +1,154 @@
+/* Opt-in field primitives. Color tokens may be overridden by each surface.
+ * Geometry is shared with legacy Plasmic controls; hidden/native choice inputs never opt in. */
+:root {
+  --patient-field-height: 48px;
+  --patient-field-radius: 8px;
+  --patient-field-focus: #3861fb;
+  --patient-field-error: #dc2626;
+}
+.patient-field-label {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+}
+.patient-field .patient-field-label,
+.patient-field .patient-field-label span {
+  font-size: 14px !important;
+  line-height: 20px !important;
+  font-weight: 500;
+}
+.patient-field-help {
+  font-size: 12px;
+  line-height: 20px;
+}
+.patient-field .patient-field-help {
+  font-size: 12px !important;
+  line-height: 20px !important;
+}
+.patient-field.patient-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.patient-field[data-disabled] {
+  opacity: 0.55 !important;
+}
+.patient-field[data-disabled] .patient-field-control {
+  opacity: 1;
+}
+.patient-field-control.patient-field-control {
+  box-sizing: border-box;
+  min-width: 0;
+  font-family: inherit !important;
+  font-size: 16px !important;
+  line-height: 24px !important;
+  border-radius: var(--patient-field-radius) !important;
+  padding-block: 11px !important;
+  padding-inline: 12px;
+  transition: border-color 120ms ease, outline-color 120ms ease;
+}
+input.patient-field-control:not(.patient-field-embedded) {
+  height: var(--patient-field-height) !important;
+}
+textarea.patient-field-control {
+  min-height: var(--patient-field-height);
+  vertical-align: top;
+}
+.patient-field-control[data-field-password] {
+  padding-left: 44px;
+}
+.patient-field-control[data-field-action='left'] {
+  padding-left: 56px;
+}
+textarea.patient-field-control[data-field-size] {
+  min-height: 96px;
+}
+.patient-field-control::placeholder {
+  font-size: inherit !important;
+  line-height: inherit;
+}
+.patient-field-control:focus,
+.patient-field-control[data-focused] {
+  outline: none !important;
+  border-color: var(--patient-field-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--patient-field-focus) !important;
+}
+.patient-field-control[aria-invalid='true'],
+.patient-field-control[data-invalid] {
+  border-color: var(--patient-field-error) !important;
+  --patient-field-focus: var(--patient-field-error);
+}
+.patient-field-control:disabled,
+.patient-field-control[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+/* The enclosing surface supplies the border and focus ring for search/composers/steppers. */
+.patient-field-surface.patient-field-surface {
+  min-height: var(--patient-field-height);
+  border-radius: var(--patient-field-radius) !important;
+  gap: 8px;
+  padding-block: 0 !important;
+  padding-inline: 12px !important;
+}
+.patient-field-surface:focus-within {
+  outline: none !important;
+  border-color: var(--patient-field-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--patient-field-focus) !important;
+}
+.patient-field-surface-bare:focus-within {
+  /* The enclosing search bar already shows focus with its own border. */
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.patient-field-control.patient-field-embedded {
+  border-radius: 0 !important;
+  padding-inline: 0 !important;
+}
+.patient-field-surface .patient-field-embedded:focus,
+.patient-field-surface .patient-field-embedded[data-focused] {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+.patient-field-control.patient-field-embedded[data-field-affix='left'] {
+  padding-left: 32px !important;
+}
+.patient-field-action {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--patient-field-radius);
+}
+.patient-field-action:focus-visible {
+  outline: 2px solid var(--patient-field-focus);
+}
+.patient-field-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.patient-field-code .pincode-input-text {
+  box-sizing: border-box;
+  width: 48px !important;
+  height: 48px !important;
+  font-family: inherit;
+  font-size: 16px !important;
+  border-radius: var(--patient-field-radius) !important;
+  margin: 0 4px !important;
+}
+.patient-field-code .pincode-input-text:focus {
+  outline: none !important;
+  border-color: var(--patient-field-focus) !important;
+  box-shadow: inset 0 0 0 1px var(--patient-field-focus) !important;
+}
+.patient-field-code .pincode-input-text:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: reduce) {
+  .patient-field-control.patient-field-control {
+    transition: none;
+  }
+}

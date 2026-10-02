@@ -146,8 +146,8 @@ export const FeedGrowthPathSection = ({ className }: { className?: string }) => 
               <div className="space-y-4" aria-busy="true" aria-label="در حال بارگذاری مسیر رشد">
                 {[0, 1, 2].map(i => (
                   <div key={i} className="flex gap-3">
-                    <div className="h-6 w-6 shrink-0 animate-pulse rounded-full bg-slate-100" />
-                    <div className="h-11 flex-1 animate-pulse rounded-xl bg-slate-100" />
+                    <div className="h-6 w-6 shrink-0 skeleton-shimmer rounded-full bg-slate-200" />
+                    <div className="h-11 flex-1 skeleton-shimmer rounded-xl bg-slate-200" />
                   </div>
                 ))}
               </div>

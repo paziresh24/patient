@@ -1,3 +1,5 @@
+@import './fields.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -639,8 +641,33 @@ html[dir='rtl'] .PhotoView-Portal .PhotoView-Slider__BannerWrap {
   user-select: none;
 }
 
-.loader {
-  @apply animate-spin;
+/* Legacy icon wrappers also render this atom; never rotate their three dots. */
+.patient-loading {
+  animation: none !important;
+  flex-shrink: 0;
+}
+@keyframes patient-loading-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.patient-loading > circle {
+  animation: patient-loading-dot 2s ease-in-out infinite;
+}
+.patient-loading > circle:nth-of-type(1) {
+  animation-delay: -0.4s;
+}
+.patient-loading > circle:nth-of-type(2) {
+  animation-delay: -0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .patient-loading > circle {
+    animation: none;
+  }
 }
 
 .recharts-layer.recharts-pie,
