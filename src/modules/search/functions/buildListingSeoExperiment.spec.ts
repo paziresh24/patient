@@ -127,6 +127,28 @@ describe('buildListingBreadcrumbJsonLd', () => {
     expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
   });
 
+  // Every rule in absoluteHttpHref gets its own case: the hunk shipped once with no coverage at all,
+  // and the one defect in it was an ordering bug no existing test could see.
+  it.each([
+    ['LRM at both ends', '‎https://www.paziresh24.com/‎'],
+    ['ALM at the start', '؜https://www.paziresh24.com/'],
+    ['an isolate at the end', 'https://www.paziresh24.com/⁦'],
+    ['a mark before trailing whitespace', 'https://www.paziresh24.com/‎ '],
+    ['whitespace before a leading mark', ' ‎https://www.paziresh24.com/'],
+  ])('cleans %s off an href and keeps the URL', (_label, href) => {
+    const crumb = buildListingBreadcrumbJsonLd([{ href, name: 'پذیرش۲۴' }, crumbs[1]]) as any;
+    expect(crumb).not.toBeNull();
+    expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
+  });
+
+  it.each([
+    ['an LRM', 'https://www.paziresh24.com/a‎b/'],
+    ['an ALM', 'https://www.paziresh24.com/a؜b/'],
+    ['an isolate', 'https://www.paziresh24.com/a⁦b/'],
+  ])('refuses %s inside the URL, which would change the path rather than clean it', (_label, href) => {
+    expect(buildListingBreadcrumbJsonLd([{ href, name: 'ریشه' }, crumbs[1]])).toBeNull();
+  });
+
   it('strips bidi marks a Persian CMS leaves on an href', () => {
     const crumb = buildListingBreadcrumbJsonLd([
       { href: '‎https://www.paziresh24.com/‎', name: 'پذیرش۲۴' },

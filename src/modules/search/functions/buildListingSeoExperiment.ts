@@ -76,7 +76,9 @@ const absoluteHttpHref = (href: unknown): string | null => {
   // trim() leaves the bidi marks a Persian CMS can put on either end, so strip those too — but only
   // at the edges. Removing one from the middle would change the path rather than clean it, so a
   // mark or any whitespace inside makes the href unusable, like any other value we cannot trust.
-  const cleaned = href.replace(EDGE_BIDI_MARKS, '').trim();
+  // trim first: a mark sitting BEFORE trailing whitespace is not at the edge yet, so stripping
+  // before trimming would leave it in place and then reject the whole href.
+  const cleaned = href.trim().replace(EDGE_BIDI_MARKS, '').trim();
   if (/\s/.test(cleaned) || BIDI_MARKS.test(cleaned)) return null;
   return /^https?:\/\//i.test(cleaned) ? cleaned : null;
 };
@@ -110,11 +112,12 @@ export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): ob
  * JSON-LD at all. The fault was never the predicate; it was that a wrong answer could delete
  * something. Now a wrong answer can only fail to add.
  *
- * Recognition is deliberately narrow — the exact shape seen on every one of ~50 sampled live
- * listing routes: at least two plain objects, own keys a subset of {href, name}, every `name` a
+ * Recognition is deliberately narrow — the shape seen on every one of ~50 sampled live listing
+ * routes (a list of {name, href} pairs is not uniquely a breadcrumb, so this is the narrowest
+ * recognition that covers production, not a proof of identity): at least two plain objects, own keys a subset of {href, name}, every `name` a
  * non-empty string, every `href` an absolute http(s) URL except on the last, where Google does not
- * require `item`. A `@type` or `@context` key anywhere means it is somebody's document, and we add
- * nothing rather than guess.
+ * require `item`. Any key that is not `href` or `name` — `@type` and `@context` included — means it is
+ * somebody's document, and we add nothing rather than guess.
  */
 const isCmsCrumbArray = (value: unknown): value is SeoCrumb[] => {
   if (!Array.isArray(value) || value.length < 2) return false;
