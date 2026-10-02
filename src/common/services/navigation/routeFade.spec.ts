@@ -1,4 +1,4 @@
-import { markNavigationPreviewShown, ROUTE_FADE_MAX_WAIT_MS, shouldRouteFade, startRouteFade } from './routeFade';
+import { isTabRoot, routeDirection, markNavigationPreviewShown, ROUTE_FADE_MAX_WAIT_MS, shouldRouteFade, startRouteFade } from './routeFade';
 
 describe('shouldRouteFade', () => {
   it('another page fades', () => {
@@ -130,5 +130,18 @@ describe('startRouteFade', () => {
     delete (document as any).startViewTransition;
     startRouteFade(router);
     expect(() => navigate('/dr/x/')).not.toThrow();
+  });
+});
+
+describe('routeDirection', () => {
+  it('crossfades between bottom-nav tabs', () => {
+    expect(routeDirection('/apphome', '/s/tehran', false)).toBe('tab');
+    expect(routeDirection('/s', '/_/chats/', true)).toBe('tab');
+  });
+  it('pushes on drill-in and pops on Back', () => {
+    expect(routeDirection('/apphome', '/s/tehran/cardiovascular/', false)).toBe('forward');
+    expect(routeDirection('/s/tehran/cardiovascular', '/dr/x/', false)).toBe('forward');
+    expect(routeDirection('/dr/x', '/s/tehran/cardiovascular/', true)).toBe('back');
+    expect(isTabRoot('/s/tehran/cardiovascular')).toBe(false);
   });
 });

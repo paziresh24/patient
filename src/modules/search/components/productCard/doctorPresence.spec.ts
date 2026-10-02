@@ -16,12 +16,13 @@ const node = (card: HTMLElement) => card.querySelector<HTMLElement>('.plasmic__w
 const badge = (card: HTMLElement) => card.querySelector('svg')!;
 
 describe('formatLastSeenHtml', () => {
-  it('بخشِ زمانی تا «پیش» را bold می‌کند', () => {
-    expect(formatLastSeenHtml('۳۷ دقیقه پیش آنلاین بوده')).toBe('<b>۳۷ دقیقه پیش</b> آنلاین بوده');
+  it('یک‌خطی و هم‌قالبِ «برچسب: مقدار» می‌شود', () => {
+    expect(formatLastSeenHtml('۳۷ دقیقه پیش آنلاین بوده')).toBe('آنلاین: <b>۳۷ دقیقه پیش</b>');
+    expect(formatLastSeenHtml('حدود ۱۵ ساعت پیش آنلاین بوده')).toBe('آنلاین: <b>۱۵ ساعت پیش</b>');
   });
 
-  it('«دیروز» را bold می‌کند', () => {
-    expect(formatLastSeenHtml('دیروز ساعت ۱۰:۳۰ آنلاین بوده')).toBe('<b>دیروز</b> ساعت ۱۰:۳۰ آنلاین بوده');
+  it('«دیروز» هم همان قالب را دارد', () => {
+    expect(formatLastSeenHtml('دیروز ساعت ۱۰:۳۰ آنلاین بوده')).toBe('آنلاین: <b>دیروز ساعت ۱۰:۳۰</b>');
   });
 
   it('«آنلاین در پیام رسان» کاملاً bold است', () => {
@@ -34,7 +35,7 @@ describe('formatLastSeenHtml', () => {
 
   it('HTMLِ ورودی از سرور را خنثی می‌کند (سابقه‌ی XSS)', () => {
     expect(formatLastSeenHtml('<img src=x onerror=alert(1)> پیش')).toBe(
-      '<b>&lt;img src=x onerror=alert(1)&gt; پیش</b>',
+      'آنلاین: <b>&lt;img src=x onerror=alert(1)&gt; پیش</b>',
     );
     expect(buildLastSeenBadgeHtml('<b>x</b>')).toBe('<span dir="rtl">&lt;b&gt;x&lt;/b&gt;</span>');
   });
@@ -63,7 +64,7 @@ describe('applyDoctorPresence', () => {
   it('متنِ last_seen جای «پاسخ» می‌نشیند', () => {
     const card = makeCard();
     applyDoctorPresence(card, { presence: { slug: 'dr-ali-rezaei', last_seen: '۳۷ دقیقه پیش آنلاین بوده' }, resolved: true });
-    expect(node(card).innerHTML).toBe('<span dir="rtl"><b>۳۷ دقیقه پیش</b> آنلاین بوده</span>');
+    expect(node(card).innerHTML).toBe('<span dir="rtl">آنلاین: <b>۳۷ دقیقه پیش</b></span>');
   });
 
   it('پزشکِ بدونِ سابقه آن خط را اصلاً نمی‌بیند', () => {
@@ -103,7 +104,7 @@ describe('applyDoctorPresence', () => {
     applyDoctorPresence(card, { presence: { slug: 'dr-ali-rezaei', last_seen: null }, resolved: true });
     applyDoctorPresence(card, { presence: { slug: 'dr-ali-rezaei', last_seen: '۲ ساعت پیش آنلاین بوده' }, resolved: true });
     expect(node(card).style.display).toBe('');
-    expect(node(card).textContent).toBe('۲ ساعت پیش آنلاین بوده');
+    expect(node(card).textContent).toBe('آنلاین: ۲ ساعت پیش');
   });
 
   it('کارتِ بدونِ آن گره خراب نمی‌شود', () => {

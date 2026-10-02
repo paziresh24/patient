@@ -47,6 +47,10 @@
   margin-right: 0px;
   column-gap: var(--token-fhaz6q6bl-fW);
   min-width: 0;
+  /* Fade the end edge so a clipped tag reads as "scroll for more", not a cut word */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px);
+  mask-image: linear-gradient(to right, transparent 0, #000 28px);
+  padding-inline-end: 28px;
 }
 @media (min-width: 0px) and (max-width: 768px) {
   .freeBox__tqQBh {

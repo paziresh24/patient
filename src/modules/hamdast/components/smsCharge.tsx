@@ -12,6 +12,7 @@ import axios, { isAxiosError } from 'axios';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import Payment from './payment';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const RASAN_APP_KEY = 'rasan';
 const RASAN_PRICING_URL = 'https://hamdast.paziresh24.com/api/v1/rasan/credit/pricing';
@@ -37,7 +38,7 @@ type Phase = 'select' | 'paying' | 'applying';
 const DEFAULT_MIN_CHARGE_IRR = 10_000;
 
 function formatToman(irr: number) {
-  return `${Math.round(irr / 10).toLocaleString('fa-IR')} تومان`;
+  return <TomanPrice>{Math.round(irr / 10).toLocaleString('fa-IR')}</TomanPrice>;
 }
 
 export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
@@ -387,11 +388,11 @@ export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
                 loading={isSubmitting}
                 disabled={isSubmitting || !canCheckout}
               >
-                {canCheckout ? `پرداخت ${formatToman(amount)}` : 'پرداخت'}
+                {canCheckout ? <>پرداخت {formatToman(amount)}</> : 'پرداخت'}
               </Button>
               {!canCheckout && amount > 0 && amount < minAmountIrr && (
                 <Text as="p" fontSize="xs" className="text-center text-amber-700">
-                  حداقل مبلغ شارژ ۱۰۰۰ تومان است.
+                  حداقل مبلغ شارژ <TomanPrice>۱۰۰۰</TomanPrice> است.
                 </Text>
               )}
               <Button

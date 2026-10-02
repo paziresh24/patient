@@ -4,7 +4,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from '../../../hooks/useSearchRouter';
 import { Fragment, useMemo } from 'react';
 import { useFilterChange } from '../../../hooks/useFilterChange';
 import { freeturnItems } from '../sort';
@@ -16,7 +16,7 @@ export const SelectedFilters = (props: CategoriesProps) => {
   const { isLoading } = props;
   const {
     query: { params },
-  } = useRouter();
+  } = useSearchRouter();
   const { categories, filters, selectedFilters, searchCity } = useSearch();
   const selectedCategory = useMemo(() => categories?.find(item => item.value === selectedFilters?.category), [selectedFilters]);
   const { changeRoute } = useSearchRouting();

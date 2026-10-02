@@ -11,6 +11,7 @@
 // Plasmic Project: 85GFtqPAFvUkDYJxzFDEYS
 // Component: x0UykBoeZWyL
 
+import { TomanPrice, tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
 import Head from "next/head";
@@ -586,15 +587,13 @@ function PlasmicFactor__RenderFunc(props: {
                               <React.Fragment>
                                 {(() => {
                                   try {
-                                    return (
+                                    return <TomanPrice>{
                                       (
                                         $state.priceCalculator.data.result
                                           .payable_cost / 10
                                       )
                                         .toString()
-                                        .replace(/\B(?=(\d{3})+(?!\d))/g, ",") +
-                                      " تومان"
-                                    );
+                                        .replace(/\B(?=(\d{3})+(?!\d))/g, ",") }</TomanPrice>;
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -722,7 +721,7 @@ function PlasmicFactor__RenderFunc(props: {
                                 <React.Fragment>
                                   {(() => {
                                     try {
-                                      return (
+                                      return <TomanPrice>{
                                         (
                                           $state.getWallet.data.data.balance /
                                           10
@@ -731,8 +730,7 @@ function PlasmicFactor__RenderFunc(props: {
                                           .replace(
                                             /\B(?=(\d{3})+(?!\d))/g,
                                             ","
-                                          ) + " تومان"
-                                      );
+                                          ) }</TomanPrice>;
                                     } catch (e) {
                                       if (
                                         e instanceof TypeError ||
@@ -751,7 +749,7 @@ function PlasmicFactor__RenderFunc(props: {
                         </div>
                         {(() => {
                           try {
-                            return $state.discountShow;
+                            return tomanSign($state.discountShow);
                           } catch (e) {
                             if (
                               e instanceof TypeError ||
@@ -795,7 +793,7 @@ function PlasmicFactor__RenderFunc(props: {
                                 <React.Fragment>
                                   {(() => {
                                     try {
-                                      return $state.discount == ""
+                                      return tomanSign($state.discount == ""
                                         ? (
                                             $state.priceCalculator.data.result
                                               .vat / 10
@@ -805,7 +803,7 @@ function PlasmicFactor__RenderFunc(props: {
                                               /\B(?=(\d{3})+(?!\d))/g,
                                               ","
                                             ) + " تومان"
-                                        : $state.discount;
+                                        : $state.discount);
                                     } catch (e) {
                                       if (
                                         e instanceof TypeError ||
@@ -864,7 +862,7 @@ function PlasmicFactor__RenderFunc(props: {
                                           $state.getWallet.data.data.balance >
                                         0
                                       ) {
-                                        return (
+                                        return <TomanPrice>{
                                           (
                                             (payableCost -
                                               $state.getWallet.data.data
@@ -875,10 +873,9 @@ function PlasmicFactor__RenderFunc(props: {
                                             .replace(
                                               /\B(?=(\d{3})+(?!\d))/g,
                                               ","
-                                            ) + " تومان"
-                                        );
+                                            ) }</TomanPrice>;
                                       } else {
-                                        return "0 تومان";
+                                        return <TomanPrice>0</TomanPrice>;
                                       }
                                     })();
                                   } catch (e) {

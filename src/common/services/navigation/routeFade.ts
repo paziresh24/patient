@@ -1,5 +1,7 @@
 /**
- * Soft fade between pages on mobile (owner request, 2026-09-30): docs/performance.md §۳.۲۰.
+ * Page transitions on mobile: docs/performance.md §۳.۲۰ (fade, 2026-09-30) and §۳.۲۲ (direction,
+ * 2026-10-01). iOS-style push/pop, RTL: forward slides the new page in from the left, Back reverses
+ * it; switching between bottom-nav tabs only crossfades. Direction is set on <html data-route-dir>.
  *
  * - Search → doctor profile with the navigation preview (first visit, tapped): the preview itself
  *   fades in over the search page (CSS on `[data-profile-preview]`), then the real profile replaces it.
@@ -39,6 +41,39 @@ export function shouldRouteFade(fromPath: string, toUrl: string): boolean {
   return pathOf(fromPath) !== pathOf(toUrl);
 }
 
+const TAB_ROOTS = new Set([
+  '/',
+  '/apphome',
+  '/patient',
+  '/patient/appointments',
+  '/_',
+  '/_/chats',
+  '/dashboard/appointments',
+  '/dashboard/apps/drapp/appointments',
+]);
+/** A bottom-nav tab root (search: `/s` or `/s/<city>` only; a specialty search is a drill-in). */
+export const isTabRoot = (url: string) => {
+  const path = pathOf(url);
+  return TAB_ROOTS.has(path) || /^\/s(\/[^/]+)?$/.test(path);
+};
+
+export type RouteDir = 'forward' | 'back' | 'tab';
+export function routeDirection(fromPath: string, toUrl: string, back: boolean): RouteDir {
+  if (isTabRoot(fromPath) && isTabRoot(toUrl)) return 'tab';
+  return back ? 'back' : 'forward';
+}
+
+// History position per Next history entry key, so Back/Forward buttons and gestures get a direction.
+const IDX_KEY = 'p24_route_idx';
+const readIdx = (): Record<string, number> => {
+  try {
+    return JSON.parse(sessionStorage.getItem(IDX_KEY) || '{}');
+  } catch {
+    return {};
+  }
+};
+const stateKey = () => (history.state as any)?.key as string | undefined;
+
 let previewShown = false;
 /** ProfileNavigationPreview: this navigation shows the preview, which fades in on its own. */
 export const markNavigationPreviewShown = () => {
@@ -60,17 +95,29 @@ export function startRouteFade(router: RouterLike): () => void {
   let pendingFromPop = false;
   // The page on screen. Not location.pathname: on Back the address already shows the destination.
   let currentPath = location.pathname;
+  let idx = readIdx();
+  let currentKey = stateKey();
+  if (currentKey && !(currentKey in idx)) idx[currentKey] = 0;
+  // Back/Forward: true when the popped entry is behind the current one.
+  let popBack = true;
+  let pendingBack = false;
 
   const onPopState = () => {
     popState = true;
+    const to = stateKey();
+    popBack = !(to && currentKey && to in idx && currentKey in idx && idx[to] > idx[currentKey]);
   };
   const done = () => {
     finish?.();
     finish = null;
   };
+  const clearDir = () => {
+    delete document.documentElement.dataset.routeDir;
+  };
 
   const onStart = () => {
     pendingFromPop = popState;
+    pendingBack = popState && popBack;
     popState = false;
     previewShown = false;
     done();
@@ -87,15 +134,26 @@ export function startRouteFade(router: RouterLike): () => void {
       clearTimeout(timer);
       resolve();
     };
+    document.documentElement.dataset.routeDir = routeDirection(currentPath, as, pendingBack);
     try {
-      (document as any).startViewTransition(() => changed);
+      const vt = (document as any).startViewTransition(() => changed);
+      vt?.finished?.then(clearDir, clearDir);
     } catch {
+      clearDir();
       done();
     }
   };
 
   const onComplete = () => {
     currentPath = location.pathname;
+    const key = stateKey();
+    if (key && !(key in idx)) {
+      idx[key] = currentKey && currentKey in idx ? idx[currentKey] + 1 : 0;
+      try {
+        sessionStorage.setItem(IDX_KEY, JSON.stringify(idx));
+      } catch {}
+    }
+    currentKey = key;
     done();
   };
 

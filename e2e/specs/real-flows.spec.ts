@@ -187,7 +187,7 @@ test.describe('فلوهای واقعی کاربران (Clarity)', () => {
 
   test('۸. اپ اندروید: `/apphome/?application=true` و تب‌های پایین', async ({ page }) => {
     await page.goto('/apphome/?application=true', { waitUntil: 'domcontentloaded' });
-    for (const tab of ['خانه', 'جستجو', 'نوبت های من']) {
+    for (const tab of ['خانه', 'جستجو', /^نوبت[ ‌]های من$/]) {
       await expect(page.getByText(tab, { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     }
     await page.getByText('جستجو', { exact: true }).first().click();

@@ -10,7 +10,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
-import { ReactElement, useEffect, useState } from 'react';
+import { ComponentProps, ReactElement, useEffect, useState } from 'react';
 
 const pageLoading = (
   <div data-doctor-boot-loading className="flex min-h-[50vh] flex-grow items-center justify-center">
@@ -21,15 +21,37 @@ const pageLoading = (
 const ApphomePatientContent = dynamic(() => import('@/modules/home/views/apphomePatientContent'), {
   loading: () => pageLoading,
 });
+const ApphomeLegacyContent = dynamic(() => import('@/modules/home/views/apphomeLegacyContent'), {
+  loading: () => pageLoading,
+});
+
+const NEW_HOME_FEATURE = 'apphome::new-home';
+
+const ApphomeLayout = ({ children, config }: { children: ReactElement; config?: Partial<ComponentProps<typeof LayoutWithHeaderAndFooter>> }) => {
+  const showNewHome = useFeatureIsOn(NEW_HOME_FEATURE);
+  return (
+    <LayoutWithHeaderAndFooter
+      shouldShowBrand={false}
+      shouldShowPromoteApp={false}
+      {...config}
+      {...(showNewHome && { showHeader: false })}
+      showFooter={false}
+    >
+      {children}
+    </LayoutWithHeaderAndFooter>
+  );
+};
 
 const Home = () => {
   const isApplication = useApplication();
   const { query, isReady, ...router } = useRouter();
   const showHealthAssistantsButton = useFeatureIsOn('home-page::health-assistants-button');
+  const showNewHome = useFeatureIsOn(NEW_HOME_FEATURE);
   const [cachedDoctorBoot] = useState(() =>
     typeof window !== 'undefined' ? shouldRedirectCachedDoctorHome() : false,
   );
-  const showBootLoading = cachedDoctorBoot || useDoctorHomeRedirectLoading();
+  const doctorHomeRedirectLoading = useDoctorHomeRedirectLoading();
+  const showBootLoading = cachedDoctorBoot || doctorHomeRedirectLoading;
 
   useEffect(() => {
     if (isReady && isApplication) {
@@ -67,16 +89,14 @@ const Home = () => {
   return (
     <>
       <Seo title="اپلیکیشن پذیرش24" noIndex />
-      <ApphomePatientContent />
+      {showNewHome ? <ApphomePatientContent /> : <ApphomeLegacyContent />}
     </>
   );
 };
 
 Home.getLayout = function getLayout(page: ReactElement) {
   return (
-    <LayoutWithHeaderAndFooter shouldShowBrand={false} shouldShowPromoteApp={false} {...page.props.config} showFooter={false}>
-      {page}
-    </LayoutWithHeaderAndFooter>
+    <ApphomeLayout config={page.props.config}>{page}</ApphomeLayout>
   );
 };
 

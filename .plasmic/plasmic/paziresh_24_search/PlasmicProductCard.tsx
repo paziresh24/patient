@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: ZuA2HO8MLBhh
 
+import { tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
 import Head from "next/head";
@@ -85,6 +86,7 @@ import ClockIcon from "../fragment_icons/icons/PlasmicIcon__Clock"; // plasmic-i
 import InfoIcon from "../fragment_icons/icons/PlasmicIcon__Info"; // plasmic-import: 7Dhq6fgU-utK/icon
 import ChevronRightIcon from "../fragment_icons/icons/PlasmicIcon__ChevronRight"; // plasmic-import: GHdF3hS-oP_3/icon
 import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; // plasmic-import: r9Upp9NbiZkf/icon
+import { compactTopTitle } from "@/modules/search/components/productCard/topTitle";
 
 createPlasmicElementProxy;
 
@@ -111,7 +113,7 @@ export type PlasmicProductCard__ArgsType = {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -187,7 +189,7 @@ export interface DefaultProductCardProps {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -1750,7 +1752,7 @@ function PlasmicProductCard__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return $props.price;
+                  return tomanSign($props.price);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -2663,7 +2665,7 @@ function PlasmicProductCard__RenderFunc(props: {
                               >
                                 {(() => {
                                   try {
-                                    return actionButton.top_title;
+                                    return compactTopTitle(actionButton.top_title);
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -2690,7 +2692,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                       dangerouslySetInnerHTML={{
                                         __html: (() => {
                                           try {
-                                            return actionButton.top_title;
+                                            return compactTopTitle(actionButton.top_title);
                                           } catch (e) {
                                             if (
                                               e instanceof TypeError ||
@@ -2955,7 +2957,7 @@ function PlasmicProductCard__RenderFunc(props: {
                               dangerouslySetInnerHTML={{
                                 __html: (() => {
                                   try {
-                                    return actionButton.top_title;
+                                    return compactTopTitle(actionButton.top_title);
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -3255,7 +3257,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                                   timeDifference
                                                 );
                                               const inPersonTopTitle = `<span>اولین نوبت: <b>${timeText}</b></span>`;
-                                              return inPersonTopTitle;
+                                              return compactTopTitle(inPersonTopTitle);
                                             } else {
                                               return null;
                                             }

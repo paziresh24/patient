@@ -202,7 +202,10 @@ export const Gallery = (props: GalleryProps) => {
                   width={imageWidth}
                   height={imageHeight}
                   alt={`${imageAltPrefix} ${index + 1}`}
-                  className={classNames('cursor-pointer rounded-md', imageClassName)}
+                  // Fixed tile: the global `img { height: auto }` would otherwise give each photo its own
+                  // aspect ratio, so thumbs jumped size on load and pushed the page around.
+                  style={{ width: imageWidth, height: imageHeight }}
+                  className={classNames('shrink-0 cursor-pointer rounded-md bg-slate-100 object-cover', imageClassName)}
                   priority={isEager}
                   loading={isEager ? 'eager' : 'lazy'}
                 />

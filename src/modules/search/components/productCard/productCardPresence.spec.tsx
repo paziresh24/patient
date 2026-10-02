@@ -49,12 +49,12 @@ describe('ProductCard + حضورِ پزشک', () => {
     await waitFor(() => expect(container.querySelector('[data-doctor-slug="dr-ali-rezaei"]')).not.toBeNull());
   });
 
-  it('متنِ «X پیش آنلاین بوده» جای «پاسخ: …» می‌نشیند', async () => {
+  it('متنِ «آنلاین: X پیش» جای «پاسخ: …» می‌نشیند', async () => {
     const fetchMock = mockFetch([{ slug: 'dr-ali-rezaei', online: false, last_seen: '۳۷ دقیقه پیش آنلاین بوده' }]);
 
     const { container } = render(<ProductCard slug="dr-ali-rezaei" title="دکتر علی رضایی" actionButtons={actionButtons} />);
 
-    await waitFor(() => expect(container.textContent).toContain('۳۷ دقیقه پیش آنلاین بوده'));
+    await waitFor(() => expect(container.textContent).toContain('آنلاین: ۳۷ دقیقه پیش'));
     expect(container.textContent).not.toContain('پاسخ:');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -72,7 +72,7 @@ describe('ProductCard + حضورِ پزشک', () => {
       </>,
     );
 
-    await waitFor(() => expect(container.textContent).toContain('۲ ساعت پیش آنلاین بوده'));
+    await waitFor(() => expect(container.textContent).toContain('آنلاین: ۲ ساعت پیش'));
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ slugs: ['a', 'b'] });
   });

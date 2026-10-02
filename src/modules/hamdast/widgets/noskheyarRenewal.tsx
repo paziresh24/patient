@@ -8,6 +8,7 @@ import { prefetchOneApp } from '@/modules/hamdast/utils/prefetchOneApp';
 import ServiceCard from '@/modules/profile/components/serviceCard/serviceCard';
 import { addCommas } from '@persian-tools/persian-tools';
 import { useQueryClient } from '@tanstack/react-query';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 export const NoskheyarRenewal__ArgProps = new Array<any>('profileData', 'data', 'widgetData');
 
@@ -62,7 +63,7 @@ export default function NoskheyarRenewal({
           ...(serviceCostToman != null && {
             hint: (
               <Text fontWeight="bold" fontSize="sm">
-                {addCommas(serviceCostToman)} تومان
+                <TomanPrice>{addCommas(serviceCostToman)}</TomanPrice>
               </Text>
             ),
           }),

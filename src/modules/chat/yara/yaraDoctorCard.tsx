@@ -17,6 +17,7 @@ import type { BadgeProps } from '@/modules/search/components/badge';
 import { useMemo } from 'react';
 import type { ChatCard } from '../chatApi';
 import { inPersonBookingUrl, onlineVisitUrl } from './yaraBooking';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 interface YaraDoctorCardProps {
   card: ChatCard;
@@ -75,7 +76,11 @@ export const YaraDoctorCard = ({ card, onClick, onBook }: YaraDoctorCardProps) =
     // owner (2026-08-07): کارتِ /s قیمت را دارد، کارتِ یارا نداشت. واحد در khesht
     // به تومان تبدیل شده، پس این‌جا فقط قالب‌بندیِ فارسی می‌ماند.
     if (card.online_visit_price)
-      list.push({ title: `ویزیت آنلاین: ${card.online_visit_price.toLocaleString('fa-IR')} تومان`, type: 'info' });
+      list.push({ title: (
+          <>
+            ویزیت آنلاین: <TomanPrice>{card.online_visit_price.toLocaleString('fa-IR')}</TomanPrice>
+          </>
+        ), type: 'info' });
     if (card.online_visit) list.push({ title: 'ویزیت آنلاین', type: 'success' });
     return list;
   }, [card]);

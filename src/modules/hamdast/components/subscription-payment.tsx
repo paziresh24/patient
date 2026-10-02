@@ -14,6 +14,7 @@ import { forwardRef, useImperativeHandle, useEffect, useRef, useState, useCallba
 import toast from 'react-hot-toast';
 import classNames from 'classnames';
 import Payment from './payment';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 interface PlanData {
   id: string;
@@ -413,7 +414,7 @@ export const HamdastSubscriptionPayment = forwardRef<HamdastSubscriptionPaymentR
 
     const formatPrice = (amount: number) => {
       const tomanAmount = amount / 10;
-      return new Intl.NumberFormat('fa-IR').format(tomanAmount) + ' تومان';
+      return <TomanPrice>{new Intl.NumberFormat('fa-IR').format(tomanAmount)}</TomanPrice>;
     };
 
     const handleSelectPlan = (planKeyOrId: string) => {

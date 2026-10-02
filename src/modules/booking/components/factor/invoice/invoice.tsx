@@ -3,6 +3,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import { addCommas } from '@persian-tools/persian-tools';
 import { ExtraWalletTopupEditor, openExtraWalletTopupAmount } from '../extraWalletTopup';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 interface InvoiceProps {
   serviceFeeText?: string;
@@ -109,7 +110,7 @@ export const Invoice = (props: InvoiceProps) => {
                 {priceText}:
               </Text>
               <Text fontWeight="medium" fontSize="sm">
-                {formattedPrice} تومان
+                <TomanPrice>{formattedPrice}</TomanPrice>
               </Text>
             </div>
           )}
@@ -120,7 +121,7 @@ export const Invoice = (props: InvoiceProps) => {
                 مالیات:
               </Text>
               <Text fontWeight="medium" fontSize="sm">
-                {formattedTax} تومان
+                <TomanPrice>{formattedTax}</TomanPrice>
               </Text>
             </div>
           )}
@@ -130,7 +131,7 @@ export const Invoice = (props: InvoiceProps) => {
                 تخفیف:
               </Text>
               <Text fontWeight="medium" fontSize="sm">
-                {formattedDiscount} تومان
+                <TomanPrice>{formattedDiscount}</TomanPrice>
               </Text>
             </div>
           )}
@@ -143,7 +144,7 @@ export const Invoice = (props: InvoiceProps) => {
                 </Text>
                 <div className="flex items-center gap-1.5">
                   <Text fontWeight="medium" fontSize="sm">
-                    {formattedWalletAmount ?? '۰'} تومان
+                    <TomanPrice>{formattedWalletAmount ?? '۰'}</TomanPrice>
                   </Text>
                   {showExtraWalletTopup && onExtraWalletTopupEnabledChange && onExtraWalletTopupTomanChange && (
                     <button
@@ -192,14 +193,14 @@ export const Invoice = (props: InvoiceProps) => {
                     تخفیف:
                   </Text>
                   <Text fontWeight="medium" fontSize="sm">
-                    {formattedDiscount} تومان
+                    <TomanPrice>{formattedDiscount}</TomanPrice>
                   </Text>
                 </div>
               )}
               <div className="flex items-center gap-2">
                 <Text fontWeight="bold">مبلغ قابل پرداخت:</Text>
                 <Text fontWeight="bold" className="text-green-600">
-                  {formattedTotalPrice} تومان
+                  <TomanPrice>{formattedTotalPrice}</TomanPrice>
                 </Text>
               </div>
               <div dangerouslySetInnerHTML={{ __html: payment_description_html || '' }} />

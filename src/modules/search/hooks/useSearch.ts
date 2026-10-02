@@ -1,7 +1,7 @@
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
 import { Center } from '@/common/types/doctorParams';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 
@@ -107,7 +107,7 @@ export const useSearch = () => {
   const {
     query: { params, ...query },
     asPath,
-  } = useRouter();
+  } = useSearchRouter();
   const geoLocation = useSearchStore(state => state.geoLocation);
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });

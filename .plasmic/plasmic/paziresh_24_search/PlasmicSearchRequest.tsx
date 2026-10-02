@@ -71,6 +71,7 @@ import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmi
 import sty from "./PlasmicSearchRequest.module.css"; // plasmic-import: 35vwUOYdUX87/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -369,7 +370,7 @@ function PlasmicSearchRequest__RenderFunc(props: {
                                             /\B(?=(\d{3})+(?!\d))/g,
                                             ","
                                           );
-                                        return `${formattedPrice} تومان`;
+                                        return <TomanPrice>{formattedPrice}</TomanPrice>;
                                       }
                                     }
                                     return null;

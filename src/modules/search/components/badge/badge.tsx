@@ -9,7 +9,7 @@ import { categoryIcons } from '../../constants/suggestion/categoryIcons';
 
 export interface BadgeProps {
   icon?: StaticIcons | ReactNode;
-  title: string;
+  title: ReactNode;
   type: 'info' | 'success' | 'error';
   description?: string;
 }

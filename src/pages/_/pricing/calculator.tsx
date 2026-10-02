@@ -7,6 +7,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { ThemeConfig } from '@/common/hooks/useCustomize';
 import { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { ReactElement, useEffect, useMemo, useState } from 'react';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 type PricingModule = {
   id?: number;
@@ -38,7 +39,7 @@ const getModuleKey = (groupName: string, module: PricingModule) =>
 
 const formatPrice = (price: number) => {
   if (price === 0) return 'رایگان';
-  return `${new Intl.NumberFormat('fa-IR').format(price)} تومان`;
+  return <TomanPrice>{new Intl.NumberFormat('fa-IR').format(price)}</TomanPrice>;
 };
 
 const normalizeApiResponse = (payload: unknown): TurnRange[] => {

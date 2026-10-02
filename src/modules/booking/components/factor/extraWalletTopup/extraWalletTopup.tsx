@@ -5,6 +5,7 @@ import {
   EXTRA_WALLET_TOPUP_MAX_TOMAN,
   EXTRA_WALLET_TOPUP_STEP_TOMAN,
 } from '@/modules/booking/constants/extraWalletTopup';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 interface ExtraWalletTopupProps {
   enabled: boolean;
@@ -85,7 +86,7 @@ export const ExtraWalletTopupEditor = (props: ExtraWalletTopupProps) => {
           }}
           aria-label="مبلغ شارژ اضافه به تومان"
         />
-        <span className="shrink-0 text-xs text-slate-500">تومان</span>
+        <Toman className="text-slate-500" />
       </div>
       <button
         type="button"

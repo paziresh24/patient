@@ -23,6 +23,7 @@ import { addCommas } from '@persian-tools/persian-tools';
 import useTranslation from 'next-translate/useTranslation';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 export const Premium = () => {
   const user = useUserInfoStore(state => state.info);
@@ -114,7 +115,7 @@ export const Premium = () => {
               <div className="fixed bottom-0 right-0 w-full p-4 bg-white border-t-2 md:static border-slate-100">
                 <Button onClick={handlePayment} block icon={<DiamondIcon />} className="space-s-1" loading={payment.isLoading}>
                   <div className="flex justify-between w-full">
-                    <span>خرید اشتراک طلایی</span>|<span>{addCommas(price)} تومان</span>
+                    <span>خرید اشتراک طلایی</span>|<TomanPrice>{addCommas(price)}</TomanPrice>
                   </div>
                 </Button>
               </div>

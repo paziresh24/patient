@@ -38,7 +38,13 @@ function SearchInput_(props: SearchInputProps, ref: HTMLElementRefOf<"div">) {
   // By default, we are just piping all SearchInputProps here, but feel free
   // to do whatever works for you.
 
-  return <PlasmicSearchInput root={{ ref }} {...props} />;
+  // City names come from the API with a plain space («همه شهر ها»); show the
+  // correct Persian form with a zero-width non-joiner («همه شهرها»).
+  const cityName =
+    typeof props.cityName === "string"
+      ? props.cityName.replace(/ ها(?=\s|$)/g, "‌ها")
+      : props.cityName;
+  return <PlasmicSearchInput root={{ ref }} {...props} cityName={cityName} />;
 }
 
 const SearchInput = React.forwardRef(SearchInput_);

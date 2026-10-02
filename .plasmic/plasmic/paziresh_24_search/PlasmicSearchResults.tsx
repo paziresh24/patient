@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: XhSI4pxMLR3L
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
 import * as React from "react";
 
 import Head from "next/head";
@@ -84,6 +85,7 @@ import {
   shouldSendTopSuggestedCardView
 } from "@/common/services/topSuggestedCardView";
 import { uniq as __lib_lodash__uniq } from "lodash";
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -1564,24 +1566,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                       ? (() => {
                           const actionArgs = {
                             customFunction: async () => {
-                              return (() => {
-                                const history = $$.lodash.uniq(
-                                  JSON.parse(
-                                    localStorage.getItem("history") ?? "[]"
-                                  )
-                                );
-                                const newHistory = history.filter(
-                                  historyItem =>
-                                    historyItem !== currentItem?.title ?? ""
-                                );
-                                return localStorage.setItem(
-                                  "history",
-                                  JSON.stringify([
-                                    ...newHistory,
-                                    currentItem?.title ?? ""
-                                  ])
-                                );
-                              })();
+                              return pushSearchHistory(currentItem?.title ?? "");
                             }
                           };
                           return (({ customFunction }) => {
@@ -1693,9 +1678,9 @@ function PlasmicSearchResults__RenderFunc(props: {
                               freePriceRial / 10
                             );
                             return (
-                              "ویزیت آنلاین: " +
-                              freePriceToman.toLocaleString("fa-IR") +
-                              " تومان"
+                              <>
+                                ویزیت آنلاین: <TomanPrice>{freePriceToman.toLocaleString("fa-IR")}</TomanPrice>
+                              </>
                             );
                           }
                           return "";

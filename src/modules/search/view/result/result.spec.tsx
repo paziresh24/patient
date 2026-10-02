@@ -16,6 +16,7 @@ const mockLoadResultsCode = jest.fn(
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: { params: ['tehran', 'cardiovascular'] } }) }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { CDN_BASE_URL: '' } }));
+jest.mock('@/common/hooks/useApplication', () => () => false);
 jest.mock('next/dynamic', () => () => (props: { hold?: boolean }) => <div data-testid="banner" data-hold={String(props.hold)} />);
 jest.mock('../../hooks/useSearch', () => ({
   useSearch: () => ({ ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),

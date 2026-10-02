@@ -1,3 +1,4 @@
+import haptic from '@/common/utils/haptics';
 import isEmpty from 'lodash/isEmpty';
 import { toast } from 'react-hot-toast';
 
@@ -475,6 +476,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             doctorInfo: reformattedDoctorInfoForEvent({ center, service, doctor: profile }),
             userInfo: user,
           });
+          haptic('success');
           router.replace(`/receipt/${center.id}/${data.book_info.id}`);
         },
         onExpire(data) {
@@ -546,6 +548,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       national_code: user?.national_code ?? FakeData.NATIONAL_CODE,
     });
     if (data.status === ClinicStatus.SUCCESS) {
+      haptic('success');
       return router.push(`/receipt/${center.id}/${data.result.book_request_id}`);
     }
     setBookRequestLoading(false);

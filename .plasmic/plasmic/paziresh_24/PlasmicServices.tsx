@@ -72,6 +72,7 @@ import WhatsappSvgIcon from './icons/PlasmicIcon__WhatsappSvg'; // plasmic-impor
 import CheckSvgIcon from './icons/PlasmicIcon__CheckSvg'; // plasmic-import: Zop7nqClMso8/icon
 import Icon6Icon from './icons/PlasmicIcon__Icon6'; // plasmic-import: UYWDQf69XzlE/icon
 import Icon24Icon from './icons/PlasmicIcon__Icon24'; // plasmic-import: bFoMwbPekE8y/icon
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -239,10 +240,10 @@ function PlasmicServices__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return `${($props.service.free_price / 10).toLocaleString()} تومان`;
+                  return <TomanPrice>{($props.service.free_price / 10).toLocaleString()}</TomanPrice>;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
-                    return '-\u062a\u0648\u0645\u0627\u0646';
+                    return <TomanPrice>-</TomanPrice>;
                   }
                   throw e;
                 }

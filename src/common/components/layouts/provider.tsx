@@ -14,6 +14,8 @@ import { Toaster } from 'react-hot-toast';
 import { EntryPoint } from './entryPoint';
 import { DoctorHomeEarlyRedirect } from './doctorHomeEarlyRedirect';
 import Splash from './splash';
+import ToastHaptics from './toastHaptics';
+import PressFeedback from './pressFeedback';
 import GoogleOneTap from '@/modules/login/components/googleOneTapLogin';
 
 const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProps: any }) => {
@@ -72,6 +74,8 @@ const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProp
           </AppBridge>
         </EntryPoint>
       </LoginModalProvider>
+      <ToastHaptics />
+      <PressFeedback />
       <Toaster
         position="top-left"
         toastOptions={{

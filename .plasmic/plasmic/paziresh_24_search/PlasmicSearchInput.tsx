@@ -11,6 +11,10 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: qe20xTbxVmkB
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
+import ChevronDownIcon from "../fragment_icons/icons/PlasmicIcon__ChevronDown";
+import useAppSearchLayout, { SEARCH_APP_LAYOUT_CLASS } from "@/modules/search/hooks/useAppSearchLayout";
+import Logo from "@/common/components/atom/logo";
 import * as React from "react";
 
 import Head from "next/head";
@@ -227,6 +231,7 @@ function PlasmicSearchInput__RenderFunc(props: {
   });
 
   const styleTokensClassNames = _useStyleTokens();
+  const appSearchLayout = useAppSearchLayout();
 
   return (
     <div
@@ -241,7 +246,10 @@ function PlasmicSearchInput__RenderFunc(props: {
         projectcss.plasmic_mixins,
         styleTokensClassNames,
         sty.root,
-        { [sty.rootisFocused]: hasVariant($state, "isFocused", "isFocused") }
+        { [sty.rootisFocused]: hasVariant($state, "isFocused", "isFocused") },
+        appSearchLayout &&
+          !hasVariant($state, "isFocused", "isFocused") &&
+          SEARCH_APP_LAYOUT_CLASS
       )}
     >
       <div
@@ -253,6 +261,11 @@ function PlasmicSearchInput__RenderFunc(props: {
           )
         })}
       >
+        {appSearchLayout && !hasVariant($state, "isFocused", "isFocused") && (
+          <div className="apphome-search-brand">
+            <Logo as="h1" width={32} home className="text-lg" />
+          </div>
+        )}
         <div
           className={classNames(projectcss.all, sty.freeBox__jzSpg, {
             [sty.freeBoxisFocused__jzSpgo9DZj]: hasVariant(
@@ -429,24 +442,7 @@ function PlasmicSearchInput__RenderFunc(props: {
                   ? (() => {
                       const actionArgs = {
                         customFunction: async () => {
-                          return (() => {
-                            const history = $$.lodash.uniq(
-                              JSON.parse(
-                                localStorage.getItem("history") ?? "[]"
-                              )
-                            );
-                            const newHistory = history.filter(
-                              historyItem =>
-                                historyItem !== $state.textInput.value
-                            );
-                            return localStorage.setItem(
-                              "history",
-                              JSON.stringify([
-                                ...newHistory,
-                                $state.textInput.value
-                              ])
-                            );
-                          })();
+                          return pushSearchHistory($state.textInput.value);
                         }
                       };
                       return (({ customFunction }) => {
@@ -864,8 +860,31 @@ function PlasmicSearchInput__RenderFunc(props: {
               throw e;
             }
           })() ? (
-            <Icon44Icon
-              className={classNames(projectcss.all, sty.svg__v0974)}
+            appSearchLayout ? (
+              // App home: a stroke icon from the same (lucide) family as the pin, so
+              // it matches the city link's weight; Icon44 is a thin filled outline.
+              <svg
+                className={classNames(projectcss.all, sty.svg__v0974)}
+                role={"img"}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+              </svg>
+            ) : (
+              <Icon44Icon
+                className={classNames(projectcss.all, sty.svg__v0974)}
+                role={"img"}
+              />
+            )
+          ) : null}
+          {/* App home: the project's own chevron, marking the city line as a picker */}
+          {appSearchLayout && !hasVariant($state, "isFocused", "isFocused") ? (
+            <ChevronDownIcon
+              className={classNames(projectcss.all, "search-city-chevron")}
               role={"img"}
             />
           ) : null}

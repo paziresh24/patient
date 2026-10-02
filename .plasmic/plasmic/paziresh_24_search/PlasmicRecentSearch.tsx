@@ -322,7 +322,11 @@ function PlasmicRecentSearch__RenderFunc(props: {
                     if (typeof window != "undefined") {
                       const history =
                         JSON.parse(localStorage.getItem("history")) || [];
-                      return history?.filter(item => typeof item == "string");
+                      // An empty search (/s/?text=) used to be saved too and showed up as a
+                      // blank grey chip; skip blanks so existing histories heal on read.
+                      return history?.filter(
+                        item => typeof item == "string" && item.trim() !== ""
+                      );
                     } else {
                       return [];
                     }

@@ -1,8 +1,10 @@
+import haptic from '@/common/utils/haptics';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
 import useCustomize from '@/common/hooks/useCustomize';
+import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -29,6 +31,14 @@ export const BottomNavigation = () => {
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
+
+  const isHiddenOnScroll = useHideOnScroll();
+
+  // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-bottom-nav-hidden', isHiddenOnScroll);
+    return () => document.documentElement.removeAttribute('data-bottom-nav-hidden');
+  }, [isHiddenOnScroll]);
 
   const isShowDashboard = !customize.partnerKey;
 
@@ -100,7 +110,8 @@ export const BottomNavigation = () => {
       icon: <HomeIcon />,
       fillIcon: <HomeIcon isSolid />,
       link: isApplication ? '/apphome' : '/',
-      pattern: isApplication ? '/apphome' : '/',
+      // both homes count as «خانه» (/apphome can also be opened outside the app shell)
+      pattern: ['/', '/apphome'],
       privateRoute: false,
       exact: false,
     },
@@ -133,7 +144,7 @@ export const BottomNavigation = () => {
           privateRoute: true,
         }
       : {
-          name: 'نوبت های من',
+          name: 'نوبت‌های من',
           icon: (
             <div className="relative">
               {!!turnsCount.presence && (
@@ -179,9 +190,16 @@ export const BottomNavigation = () => {
     return (
       <div
         key={key}
-        onClick={() => handleChangeRoute(link, privateRoute)}
+        role="link"
+        tabIndex={0}
+        aria-current={active ? 'page' : undefined}
+        onClick={() => {
+          if (!active) haptic('selection');
+          handleChangeRoute(link, privateRoute);
+        }}
+        onKeyDown={e => e.key === 'Enter' && handleChangeRoute(link, privateRoute)}
         className={classNames(
-          'flex cursor-pointer flex-col items-center justify-center space-y-1 font-medium text-slate-700 transition-all scale-95',
+          'press flex cursor-pointer flex-col items-center justify-center space-y-1 font-medium text-slate-700 transition-all scale-95',
           opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]',
           {
             '!text-primary font-bold scale-100': active,
@@ -189,13 +207,23 @@ export const BottomNavigation = () => {
         )}
       >
         {fillIcon && active ? fillIcon : icon}
-        <Text fontSize="xs">{name}</Text>
+        <Text fontSize="xs" className="whitespace-nowrap">
+          {name}
+        </Text>
       </div>
     );
   };
 
   return (
-    <div className="fixed bottom-0 left-0 z-40 flex items-center justify-between w-full h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 pb-[env(safe-area-inset-bottom)] bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db]">
+    <div
+      className={classNames(
+        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 pb-[env(safe-area-inset-bottom)] bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db] transition-transform will-change-transform',
+        // Material motion: exit 175ms accelerate, enter 225ms decelerate.
+        isHiddenOnScroll
+          ? 'translate-y-full duration-[175ms] ease-[cubic-bezier(0.4,0,1,1)]'
+          : 'translate-y-0 duration-[225ms] ease-[cubic-bezier(0,0,0.2,1)]',
+      )}
+    >
       {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
     </div>
   );

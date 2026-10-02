@@ -17,6 +17,7 @@ import { v4 as uuidV4 } from 'uuid';
 import { usePayRequest } from '../apis/pay';
 import sortBy from 'lodash/sortBy';
 import Switch from '@/common/components/atom/switch';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const PAYMENT_STATE_COOKIE = 'payment_state';
 const PAYMENT_STATE_STORAGE_KEY = 'hamdast_payment_state';
@@ -674,7 +675,7 @@ export default forwardRef(
                   </div>
                 </div>
                 <Text fontSize="base" fontWeight="bold" className="min-w-fit max-w-fit w-full">
-                  {new Intl.NumberFormat('fa-IR').format(receiptData?.price / 10)} تومان
+                  <TomanPrice>{new Intl.NumberFormat('fa-IR').format(receiptData?.price / 10)}</TomanPrice>
                 </Text>
               </div>
               <Divider />
@@ -718,7 +719,7 @@ export default forwardRef(
                               موجودی:{' '}
                             </Text>
                             <Text fontSize="sm" fontWeight="medium" className="text-primary">
-                              {new Intl.NumberFormat('fa-IR').format((item.balance ?? 0) / 10)} تومان
+                              <TomanPrice>{new Intl.NumberFormat('fa-IR').format((item.balance ?? 0) / 10)}</TomanPrice>
                             </Text>
                           </div>
                         </div>
