@@ -142,7 +142,7 @@ export const YaraComposer = ({ busy, hasThread, draft, onSend }: YaraComposerPro
         )}
 
         <form
-          className="flex items-end gap-2 rounded-[0.875rem] border border-solid border-[#d0d5dd] bg-white px-3 py-2 transition-colors focus-within:border-primary"
+          className="patient-field-surface flex items-end gap-2 rounded-[0.875rem] border border-solid border-[#d0d5dd] bg-white px-3 py-2 transition-colors focus-within:border-primary"
           onSubmit={e => {
             e.preventDefault();
             submit();
@@ -162,7 +162,7 @@ export const YaraComposer = ({ busy, hasThread, draft, onSend }: YaraComposerPro
           <textarea
             ref={box}
             rows={2}
-            className="max-h-40 min-h-[3.5rem] min-w-0 flex-1 resize-none bg-transparent py-2 text-sm leading-7 text-[#101828] outline-none transition-[height] placeholder:text-[#98a2b3]"
+            className="patient-field-control patient-field-embedded max-h-40 min-h-[3.5rem] min-w-0 flex-1 resize-none bg-transparent py-2 text-sm leading-7 text-[#101828] outline-none transition-[height] placeholder:text-[#98a2b3]"
             placeholder={placeholder}
             // ⚠️ No `key` here. Keying the textarea by the rotating slot swaps the
             // DOM node, which drops focus mid-typing and — caught by the

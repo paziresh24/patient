@@ -146,6 +146,7 @@ function PlasmicPaziresh24AtomsDescription__RenderFunc(props: {
         projectcss.plasmic_default_styles,
         projectcss.plasmic_mixins,
         styleTokensClassNames,
+        "patient-field-help",
         sty.root
       )}
       slot={"description"}
