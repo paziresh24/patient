@@ -187,7 +187,7 @@ export const ConversationalSearch = () => {
         }}
       >
         <input
-          className="flex-1 rounded-xl border px-4 py-3 text-sm"
+          className="patient-field-control flex-1 rounded-xl border px-4 py-3 text-sm"
           placeholder="مشکل‌تان را بنویسید…"
           value={input}
           onChange={(e) => setInput(e.target.value)}

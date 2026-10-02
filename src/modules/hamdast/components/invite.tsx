@@ -1223,10 +1223,10 @@ export const HamdastInvite = ({ app_key }: { app_key: string }) => {
         </button>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex items-center gap-2">
+      <div className="patient-field-surface bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex items-center gap-2">
         <SearchIcon width={16} height={16} className="text-slate-400" />
         <input
-          className="w-full bg-transparent outline-none text-sm placeholder:text-slate-400"
+          className="patient-field-control patient-field-embedded w-full bg-transparent outline-none text-sm placeholder:text-slate-400"
           value={searchTerm}
           placeholder="جستجوی پزشک..."
           onChange={event => setSearchTerm(event.target.value)}

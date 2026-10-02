@@ -182,6 +182,7 @@ function PlasmicPaziresh24AtomsLabel__RenderFunc(props: {
         projectcss.plasmic_default_styles,
         projectcss.plasmic_mixins,
         styleTokensClassNames,
+        "patient-field-label",
         sty.root,
         {
           [sty.rootrequirementIndicator_optional]: hasVariant(

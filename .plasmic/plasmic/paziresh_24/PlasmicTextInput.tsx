@@ -267,7 +267,7 @@ function PlasmicTextInput__RenderFunc(props: {
       data-plasmic-override={overrides.root}
       data-plasmic-root={true}
       data-plasmic-for-node={forNode}
-      className={classNames(
+      className={classNames('patient-field-surface',
         projectcss.all,
         projectcss.root_reset,
         projectcss.plasmic_default_styles,
@@ -339,7 +339,7 @@ function PlasmicTextInput__RenderFunc(props: {
         aria-label={args["aria-label"]}
         aria-labelledby={args["aria-labelledby"]}
         autoFocus={args.autoFocus}
-        className={classNames(projectcss.all, projectcss.input, sty.input, {
+        className={classNames('patient-field-control patient-field-embedded', projectcss.all, projectcss.input, sty.input, {
           [sty.input___focusVisibleWithin]: triggers.focusVisibleWithin_root,
           [sty.inputcolor_dark]: hasVariant($state, "color", "dark"),
           [sty.inputisDisabled]: hasVariant($state, "isDisabled", "isDisabled"),

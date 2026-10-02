@@ -1002,7 +1002,7 @@ function PlasmicReviewCard__RenderFunc(props: {
               <textarea
                 data-plasmic-name={"reportText"}
                 data-plasmic-override={overrides.reportText}
-                className={classNames(
+                className={classNames('patient-field-control',
                   projectcss.all,
                   projectcss.textarea,
                   sty.reportText
@@ -2698,7 +2698,7 @@ function PlasmicReviewCard__RenderFunc(props: {
           <textarea
             data-plasmic-name={"replyText"}
             data-plasmic-override={overrides.replyText}
-            className={classNames(
+            className={classNames('patient-field-control',
               projectcss.all,
               projectcss.textarea,
               sty.replyText

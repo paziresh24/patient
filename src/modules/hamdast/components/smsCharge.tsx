@@ -332,7 +332,7 @@ export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
                   تعداد دلخواه
                 </button>
               ) : (
-                <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-1.5">
+                <div className="patient-field-surface flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 p-1.5">
                   <button
                     type="button"
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-lg font-bold text-slate-700 active:scale-95"
@@ -348,7 +348,7 @@ export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
                     type="number"
                     min={minSmsCount}
                     inputMode="numeric"
-                    className="min-w-0 flex-1 border-0 bg-transparent text-center text-base font-bold text-slate-900 outline-none"
+                    className="patient-field-control patient-field-embedded min-w-0 flex-1 border-0 bg-transparent text-center text-base font-bold text-slate-900 outline-none"
                     value={customDraft}
                     onChange={e => {
                       const raw = e.target.value;

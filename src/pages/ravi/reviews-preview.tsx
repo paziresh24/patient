@@ -37,7 +37,7 @@ export default function RaviReviewsPreviewPage() {
               value={slugInput}
               onChange={event => setSlugInput(event.target.value)}
               placeholder="مثال: dr-mohammad-ali-mirzaei"
-              className="flex-1 rounded-lg border border-slate-200 p-2 text-sm outline-none focus:border-emerald-500"
+              className="patient-field-control flex-1 rounded-lg border border-slate-200 p-2 text-sm outline-none focus:border-emerald-500"
             />
             <button type="submit" className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">
               نمایش

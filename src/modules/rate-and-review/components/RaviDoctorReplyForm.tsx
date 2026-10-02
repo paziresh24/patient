@@ -90,7 +90,7 @@ export const RaviDoctorReplyPanel = ({ state }: RaviDoctorReplyPartsProps) => {
         rows={3}
         autoFocus
         placeholder="پاسخ خود را بنویسید…"
-        className="w-full resize-none rounded-2xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-primary"
+        className="patient-field-control w-full resize-none rounded-2xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-primary"
       />
       <div className="flex gap-2">
         <Button variant="primary" className="flex-1" onClick={handleSubmit} loading={busy}>

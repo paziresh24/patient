@@ -355,7 +355,7 @@ function PlasmicEditAndReport__RenderFunc(props: {
                     <textarea
                       data-plasmic-name={"edditTextBox"}
                       data-plasmic-override={overrides.edditTextBox}
-                      className={classNames(
+                      className={classNames('patient-field-control',
                         projectcss.all,
                         projectcss.textarea,
                         sty.edditTextBox
@@ -1032,7 +1032,7 @@ function PlasmicEditAndReport__RenderFunc(props: {
                   <textarea
                     data-plasmic-name={"reportText2"}
                     data-plasmic-override={overrides.reportText2}
-                    className={classNames(
+                    className={classNames('patient-field-control',
                       projectcss.all,
                       projectcss.textarea,
                       sty.reportText2

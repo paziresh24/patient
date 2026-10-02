@@ -373,7 +373,7 @@ function PlasmicPaziresh24AtomsTextInput__RenderFunc(props: {
       "aria-label": args.ariaLabel,
       autoComplete: args.autoComplete,
       autoFocus: args.autoFocus,
-      className: classNames(
+      className: classNames("patient-field-control",
         "__wab_instance",
         projectcss.root_reset,
         projectcss.plasmic_default_styles,

@@ -42,7 +42,7 @@ export const ResetPassword = (props: ResetPasswordProps) => {
   };
 
   return (
-    <div className="flex flex-col space-y-2">
+    <div className="patient-field-code flex flex-col space-y-2">
       <div className="relative flex flex-col">
         <LoginTitleBar title={t('steps.forgot.title')} description={t('steps.forgot.description', { mobileNumber: mobileNumberValue })} />
       </div>

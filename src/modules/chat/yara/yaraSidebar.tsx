@@ -83,10 +83,10 @@ export const YaraSidebar = ({ activeId, refreshKey, statusDot, onPick, onNewChat
           </span>
           گفت‌وگوی جدید
         </button>
-        <div className="flex h-[2.375rem] items-center gap-2 rounded-[0.5625rem] bg-[#f2f3f5] px-3 text-[#98a2b3]">
+        <div className="patient-field-surface flex h-[2.375rem] items-center gap-2 rounded-[0.5625rem] bg-[#f2f3f5] px-3 text-[#98a2b3]">
           <SearchIcon />
           <input
-            className="min-w-0 flex-1 bg-transparent text-xs text-[#101828] outline-none placeholder:text-[#98a2b3]"
+            className="patient-field-control patient-field-embedded min-w-0 flex-1 bg-transparent text-xs text-[#101828] outline-none placeholder:text-[#98a2b3]"
             placeholder="جست‌وجو در گفت‌وگوها"
             aria-label="جست‌وجو در گفت‌وگوها"
             value={filter}

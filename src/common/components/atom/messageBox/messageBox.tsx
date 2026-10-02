@@ -10,7 +10,7 @@ interface MessageBoxProps extends InputHTMLAttributes<HTMLTextAreaElement> {
 }
 
 export const MessageBox = (props: MessageBoxProps) => {
-  const { height = '2.5rem', submitText, submitHandled, isLoading = false, className, ...inputProps } = props;
+  const { height = '3rem', submitText, submitHandled, isLoading = false, className, ...inputProps } = props;
   const ref = useRef<any>();
 
   const inputHandled = () => {
@@ -24,8 +24,9 @@ export const MessageBox = (props: MessageBoxProps) => {
       <div className="relative flex items-center">
         <textarea
           ref={ref}
+          data-field-action={submitText ? 'left' : undefined}
           style={{ height: height }}
-          className="h-full p-2 pl-14 px-3 no-scroll placeholder:text-sm resize-none bg-transparent placeholder:pt-[0.1rem] text-sm flex w-full focus:outline-primary md:text-base appearance-none border !border-slate-300 items-center rounded-lg"
+          className="patient-field-control h-full pl-14 no-scroll resize-none bg-transparent flex w-full appearance-none border !border-slate-300 items-center"
           {...inputProps}
           onInput={inputHandled}
         />

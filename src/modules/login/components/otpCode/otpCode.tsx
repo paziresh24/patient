@@ -168,7 +168,7 @@ export const OtpCode = (props: OtpCodeProps) => {
           )}
         </button>
       </div>
-      <div ref={containerRef} className="relative flex justify-center">
+      <div ref={containerRef} className="patient-field-code relative flex justify-center">
         {/* Input مخفی برای iOS: autocomplete="one-time-code" سبب پیشنهاد کد پیامک در کیبورد می‌شود */}
         <input
           ref={otpAutofillRef}
