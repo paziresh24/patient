@@ -2097,7 +2097,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox___5XDh0,
-                        "animate-pulse"
+                        "skeleton-shimmer"
                       )}
                     />
 
@@ -2105,7 +2105,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox__sWa1I,
-                        "animate-pulse"
+                        "skeleton-shimmer"
                       )}
                     />
                   </div>

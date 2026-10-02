@@ -676,3 +676,8 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 | 2026-09-30 | محو شدن نرم در جابه‌جایی همه‌ی صفحه‌ها در موبایل: پیش‌نمایش سرچ ← پروفایل fade-in، بقیه View Transition از `beforeHistoryChange` (۳.۲۰) | branch `feat/search-profile-fade` |
 | 2026-09-30 | خانه ← سرچ: اولین رندر در جای نهایی، CLS ‏۰.۷۷ ← ۰ (`preloadable`، نگه‌داشتن skeleton تا کد، بنر همراه لیست) (۳.۲۱) | branch `perf/search-first-render-cls` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
+
+
+### یکسان‌سازی لودرها — 2026-10-01
+
+لودرهای مستقل داشبورد، انتقال همدست، انتظار ثبت زمان نوبت و آیکون‌های قدیمی Plasmic به atom مشترک سه‌نقطه‌ای وصل شدند. حرکت نقطه‌ها با CSS و پشتیبانی از prefers-reduced-motion انجام می‌شود؛ اسکلتون‌های جاافتادهٔ کارت جستجو، امتیاز پروفایل و مسیر رشد از skeleton-shimmer موجود استفاده می‌کنند. اندازه و شکل جای‌نگهدارهای محتوا حفظ شده و زمان آغاز/پایان درخواست‌ها یا ناوبری تغییر نکرده است.

@@ -213,7 +213,7 @@ function PlasmicProfileHead__RenderFunc(props: {
                         return (
                           <span
                             aria-hidden="true"
-                            className="inline-block align-middle w-[27px] h-[18px] rounded-md bg-slate-200 animate-pulse"
+                            className="inline-block align-middle w-[27px] h-[18px] rounded-md bg-slate-200 skeleton-shimmer"
                           />
                         );
                       }

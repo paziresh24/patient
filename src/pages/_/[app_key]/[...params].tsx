@@ -234,28 +234,7 @@ const Page = ({ page, app }: any) => {
             <div className="bg-white rounded-xl shadow-card w-16 h-16 flex justify-center items-center">
               <Logo type="compact" width={40} />
             </div>
-            <svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-primary">
-              <polyline
-                points="60,20 30,50 60,80"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                opacity="0"
-              >
-                <animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite" />
-                <animateTransform
-                  attributeName="transform"
-                  attributeType="XML"
-                  type="translate"
-                  from="0 0"
-                  to="-10 0"
-                  dur="1s"
-                  repeatCount="indefinite"
-                />
-              </polyline>
-            </svg>
+            <Loading className="w-6 h-6 text-primary" />
 
             <div className="bg-white rounded-xl shadow-card w-16 h-16 flex justify-center items-center">
               <img src={app?.icon} className="w-14 h-14 min-w-14 min-h-14 rounded-xl object-cover" />
