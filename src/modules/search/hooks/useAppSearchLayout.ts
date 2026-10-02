@@ -1,3 +1,4 @@
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useRouter } from 'next/router';
 
 /**
@@ -7,12 +8,14 @@ import { useRouter } from 'next/router';
  * Everywhere else — the website, other app pages, and the open suggestion overlay
  * (PlasmicSearchInput's isFocused variant) — keeps production's single row
  * (product decision 2026-10-01).
+ * Only with the new home (`apphome::new-home`); the legacy apphome keeps production's box.
  */
 export const SEARCH_APP_LAYOUT_CLASS = 'search-app-layout';
 
 export const useAppSearchLayout = () => {
   const { pathname } = useRouter() ?? {};
-  return pathname === '/apphome';
+  const newHome = useFeatureIsOn('apphome::new-home');
+  return newHome && pathname === '/apphome';
 };
 
 export default useAppSearchLayout;

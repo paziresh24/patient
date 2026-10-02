@@ -76,7 +76,7 @@ const InsightVisibilityToggle = ({
 export interface DsInsightItem {
   icon: ReactNode;
   title: string;
-  description: string;
+  description: ReactNode;
   value?: string | number | null;
   valueMax?: number;
   valueBarClass?: string;

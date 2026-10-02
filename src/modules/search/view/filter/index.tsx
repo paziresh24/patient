@@ -7,7 +7,7 @@ import { Fragment } from '@/common/fragment';
 import { useFilterChange } from '../../hooks/useFilterChange';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from '../../hooks/useSearchRouter';
 const AdvancedSearch = dynamic(() => import('../../components/filters/advancedSearch'));
 const Categories = dynamic(() => import('../../components/filters/categories'));
 const SelectedFilters = dynamic(() => import('../../components/filters/selectedFilters'));
@@ -24,7 +24,7 @@ export const Filter = (props: FilterProps) => {
   const { changeRoute } = useSearchRouting();
   const {
     query: { params },
-  } = useRouter();
+  } = useSearchRouter();
   const showDesktopFilters = useFeatureIsOn('search::desktop-filters');
   const showDesktopCategories = useFeatureIsOn('search::desktop-categories');
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');

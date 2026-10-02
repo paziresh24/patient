@@ -204,18 +204,25 @@
   box-shadow: none;
 }
 .root:global(.search-app-layout) .freeBox__xcgrP {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  row-gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.root:global(.search-app-layout) :global(.apphome-search-brand) {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
 }
 /* the search field: the same blue-framed box users know from the home page */
 .root:global(.search-app-layout) .freeBox__jzSpg {
-  flex-basis: 100%;
-  min-height: 52px;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-height: 56px;
   padding: 0 12px;
-  background: #ffffff;
-  border: 2px solid var(--token-JDvyxAtm9ONK);
-  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #dbe2ee;
+  border-radius: 16px;
   container-type: inline-size;
 }
 /* 320px phones: field ~232px < 253px of placeholder → shrink only the placeholder
@@ -228,9 +235,11 @@
 /* the city: blue text link with a chevron above the field (SnappFood/Digikala
    address-selector style): pin, city name, ⌄ */
 .root:global(.search-app-layout) .freeBox__gfDby {
-  order: -1;
-  height: auto;
-  padding: 2px 0;
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 44px;
+  max-width: 160px;
+  padding: 8px 0;
   gap: 4px;
   color: var(--token-JDvyxAtm9ONK);
   font-size: 14px;
@@ -240,19 +249,23 @@
   color: inherit;
   font-weight: inherit;
 }
-.root:global(.search-app-layout) .freeBox__gfDby svg {
+.root:global(.search-app-layout) .freeBox__gfDby svg:not(:global(.search-city-chevron)) {
   order: -1;
   width: 16px;
   height: 16px;
+  /* lucide default 1.5 looks hairline next to 500-weight text */
+  stroke-width: 2.25;
 }
-.root:global(.search-app-layout) .freeBox__gfDby::after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  margin: -3px 2px 0;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
+.root:global(.search-app-layout) .freeBox__gfDby :global(.search-city-chevron) {
+  width: 16px;
+  height: 16px;
+}
+/* the project chevron is a filled outline; a same-colour stroke brings it to the
+   pin's 2.25 stroke weight without swapping the icon */
+.root:global(.search-app-layout) .freeBox__gfDby :global(.search-city-chevron) path {
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linejoin: round;
 }
 .root:global(.search-app-layout) .freeBox___4GS1M {
   display: none;

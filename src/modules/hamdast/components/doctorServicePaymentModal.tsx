@@ -12,6 +12,7 @@ import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRe
 import toast from 'react-hot-toast';
 import { v4 as uuidV4 } from 'uuid';
 import { getProfileDoctorInfo, resolveProviderUserId } from '../stores/profileDoctorInfo';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const TAX_RATE = 0.1;
 /** Must match hamdast-payments doctor-service split */
@@ -20,7 +21,7 @@ const PLATFORM_PERCENT = 0.3;
 const DOCTOR_SERVICE_CENTER_ID = '5532';
 
 function formatToman(rial: number) {
-  return `${new Intl.NumberFormat('fa-IR').format(Math.round(rial / 10))} تومان`;
+  return <TomanPrice>{new Intl.NumberFormat('fa-IR').format(Math.round(rial / 10))}</TomanPrice>;
 }
 
 /**
@@ -402,7 +403,7 @@ export default forwardRef(
                       isLoadingBalances ? 'text-slate-400' : hasEnoughBalance ? 'text-slate-600' : 'text-red-500',
                     )}
                   >
-                    {isLoadingBalances ? '...' : `موجودی ${formatToman(walletBalance)}`}
+                    {isLoadingBalances ? '...' : <>موجودی {formatToman(walletBalance)}</>}
                   </Text>
                 </div>
               </div>
@@ -415,7 +416,7 @@ export default forwardRef(
                 onClick={handleCheckPayment}
                 disabled={isLoadingBalances}
               >
-                {`پرداخت ${formatToman(payableAmount)}`}
+                <>پرداخت {formatToman(payableAmount)}</>
               </Button>
             </div>
           )}

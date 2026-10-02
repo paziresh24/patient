@@ -15,7 +15,8 @@ import { useMemo } from 'react';
 import getConfig from 'next/config';
 const { publicRuntimeConfig } = getConfig();
 
-export const OnlineVisitPromote = () => {
+/** `inline`: flow in the page (app home) instead of floating above the bottom nav. */
+export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}) => {
   const { handleOpen, handleClose, modalProps } = useModal();
 
   const searchData = useSearch({
@@ -59,15 +60,29 @@ export const OnlineVisitPromote = () => {
 
   return (
     <>
-      <div className="fixed bottom-[5.5rem] md:flex justify-center w-full px-4 z-10">
+      <div className={inline ? 'w-full' : 'fixed bottom-[5.5rem] md:flex justify-center w-full px-4 z-10'}>
         <Button
           onClick={handleOpenSubstituteDoctorModal}
-          className="rounded-full font-semibold text-[.8rem] bg-[#f9f9f9] border-[#e1e0e0] text-slate-700/80  w-full md:w-auto justify-between"
+          className={
+            inline
+              ? 'h-16 w-full justify-between rounded-2xl border-slate-200 bg-white text-sm font-semibold text-slate-800'
+              : 'rounded-full font-semibold text-[.8rem] bg-[#f9f9f9] border-[#e1e0e0] text-slate-700/80  w-full md:w-auto justify-between'
+          }
           variant="secondary"
         >
-          می‌خواهم همین الان با پزشک گفتگو کنم
+          {inline ? (
+            <span className="flex flex-col items-start gap-0.5">
+              <span>می‌خواهم همین الان با پزشک گفتگو کنم</span>
+              <span className="flex items-center gap-1 text-[11px] font-normal text-slate-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                پزشکان آنلاین همین حالا پاسخ می‌دهند
+              </span>
+            </span>
+          ) : (
+            'می‌خواهم همین الان با پزشک گفتگو کنم'
+          )}
           <div className="flex items-center gap-3">
-            <div className="flex items-center ">
+            <div className={inline ? 'hidden items-center min-[360px]:flex' : 'flex items-center '}>
               {searchData.data?.search?.result?.map((item: any) => (
                 <Avatar
                   key={item?.id}

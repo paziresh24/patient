@@ -85,6 +85,7 @@ import {
   shouldSendTopSuggestedCardView
 } from "@/common/services/topSuggestedCardView";
 import { uniq as __lib_lodash__uniq } from "lodash";
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -1677,9 +1678,9 @@ function PlasmicSearchResults__RenderFunc(props: {
                               freePriceRial / 10
                             );
                             return (
-                              "ویزیت آنلاین: " +
-                              freePriceToman.toLocaleString("fa-IR") +
-                              " تومان"
+                              <>
+                                ویزیت آنلاین: <TomanPrice>{freePriceToman.toLocaleString("fa-IR")}</TomanPrice>
+                              </>
                             );
                           }
                           return "";

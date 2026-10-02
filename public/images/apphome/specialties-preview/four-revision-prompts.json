@@ -1,0 +1,23 @@
+{
+  "date": "2026-10-02",
+  "tool": "Built-in ImageGen",
+  "brief": "Natural-color minimal 3D medical icons readable at 40px. Transparent background, broad simple forms, no tiny texture, output 80x80 WebP.",
+  "subjects": [
+    [
+      "anesthesia-and-intensive-care",
+      "Replace the disconnected mask and bag completely. One simple adult patient's head reclining slightly upward, eyes gently closed, with a LARGE PALE AQUA ANESTHESIA MASK actually covering the nose AND mouth. The mask must have one short broad white hose connector at front. Face in natural peach, no hair detail or wrinkles. It must clearly show a patient RECEIVING ANESTHESIA, not a respirator floating alone, not a surgical cloth mask, not a sleeping face without apparatus. Compact head plus fitted mask, no extra bag or equipment."
+    ],
+    [
+      "orthopedics",
+      "Replace the generic dog-bone completely with an anatomically recognizable HUMAN KNEE JOINT medical model: lower end of femur fitting onto upper end of tibia, small rounded patella at front, very short bone shafts cropped close. Ivory bone and pale aqua cartilage at joint. A distinct asymmetrical articulated HUMAN JOINT silhouette, no long isolated bone, absolutely no dog-bone shape, no animal association. Only 3 broad rounded forms; no ligaments, fine anatomy or textures."
+    ],
+    [
+      "psychiatry",
+      "Replace the brain and capsule entirely with a generic ADULT HUMAN HEAD SIDE PROFILE medical model, natural peach skin, with one LARGE SIMPLE PINK BRAIN visible as an inset within the UPPER HEAD. The brain should occupy most of the upper head area, with only 3 broad smooth folds, clearly visible at 40px. Head silhouette must be recognizably a human head with forehead, nose, chin and short neck. Psychiatric mental health and the human mind. No pills, capsules, crosses, speech bubbles, floating standalone brain, smiley faces, puzzle pieces or decorative objects."
+    ],
+    [
+      "imaging",
+      "Replace the MRI machine entirely with ONE CLEAR CHEST X-RAY FILM: upright rectangular dark navy radiograph with a thick light ivory rim. Show a simplified WHITE HUMAN RIB CAGE with THREE broad curved rib pairs and a short central spine, with two broad muted blue-gray lung silhouettes behind it. Instantly recognizable as a chest radiograph at 40px, not a monitor or MRI scanner. No head, no full body, no text or letters or measurement marks, no tiny ribs. Film fills 85% of canvas, slight subtle three-quarter depth, strong readable white-on-navy contrast."
+    ]
+  ]
+}

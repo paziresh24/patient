@@ -1,4 +1,5 @@
 import classNames from '@/common/utils/classNames';
+import haptic from '@/common/utils/haptics';
 import { ForwardedRef, forwardRef, InputHTMLAttributes, useEffect, useId, useState } from 'react';
 
 export type SwitchProps = InputHTMLAttributes<HTMLInputElement>;
@@ -17,11 +18,12 @@ export const Switch = forwardRef((props: SwitchProps, ref: ForwardedRef<any>) =>
       <input
         onChange={e => {
           setIsChecked(e.target.checked);
+          haptic('selection');
           onChange && onChange(e);
         }}
         type="checkbox"
         ref={ref}
-        className="absolute invisible"
+        className="peer sr-only"
         {...checkBoxProps}
         id={uniqueId}
       ></input>
@@ -29,7 +31,7 @@ export const Switch = forwardRef((props: SwitchProps, ref: ForwardedRef<any>) =>
         htmlFor={uniqueId}
         onClick={() => setIsChecked(prev => !prev)}
         className={classNames(
-          'w-[40px] h-[25px] flex items-center justify-end bg-slate-200 rounded-full p-[4px] duration-300 ease-in-out cursor-pointer',
+          'press peer-focus-visible:outline peer-focus-visible:outline-[3px] peer-focus-visible:outline-[#96c7f2] peer-disabled:opacity-50 peer-disabled:cursor-not-allowed w-[40px] h-[25px] flex items-center justify-end bg-slate-200 rounded-full p-[4px] duration-300 ease-in-out cursor-pointer',
           {
             '!bg-primary': isChecked,
           },

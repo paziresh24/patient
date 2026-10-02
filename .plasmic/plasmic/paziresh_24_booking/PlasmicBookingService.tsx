@@ -76,6 +76,7 @@ import Icon3Icon from "./icons/PlasmicIcon__Icon3"; // plasmic-import: -AY9Va77B
 import Icon4Icon from "./icons/PlasmicIcon__Icon4"; // plasmic-import: GpRXIA-nw2yX/icon
 import ChevronRightIcon from "../fragment_icons/icons/PlasmicIcon__ChevronRight"; // plasmic-import: GHdF3hS-oP_3/icon
 import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; // plasmic-import: r9Upp9NbiZkf/icon
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -323,7 +324,7 @@ function PlasmicBookingService__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return `${new Intl.NumberFormat().format(+$props.price / 10)} تومان`;
+                  return <TomanPrice>{new Intl.NumberFormat().format(+$props.price / 10)}</TomanPrice>;
                 } catch (e) {
                   if (
                     e instanceof TypeError ||

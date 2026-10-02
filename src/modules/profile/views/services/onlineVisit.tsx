@@ -9,6 +9,7 @@ import { useRouter } from 'next/router';
 import { renderToString } from 'react-dom/server';
 import ServiceCard from '../../components/serviceCard';
 import ChannelDetailes, { Messenger } from './channelDetailes';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 interface OnlineVisitProps {
   doctorId: string;
   title: string;
@@ -63,7 +64,7 @@ export const OnlineVisit = (props: OnlineVisitProps) => {
               )}
               <Text as="del" className={isPremium ? 'text-red-500' : 'text-transparent'}>
                 <Text className="text-slate-900" fontWeight="bold">
-                  {addCommas(price / 10)} تومان
+                  <TomanPrice>{addCommas(price / 10)}</TomanPrice>
                 </Text>
               </Text>
             </div>
@@ -93,7 +94,7 @@ export const OnlineVisit = (props: OnlineVisitProps) => {
             loading: loading,
             ...(isPremium && { className: '!shadow-amber-500/20 shadow-lg hover:shadow-xl transition-all ' }),
             ...(isPremium && { icon: <DiamondIcon /> }),
-            ...(price && isPremium && discountPercent && { hint: `${addCommas((price - (price * discountPercent) / 100) / 10)} تومان` }),
+            ...(price && isPremium && discountPercent && { hint: <TomanPrice>{addCommas((price - (price * discountPercent) / 100) / 10)}</TomanPrice> }),
           },
         ],
       }}

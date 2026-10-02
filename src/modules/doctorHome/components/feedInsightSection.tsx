@@ -17,6 +17,7 @@ import { useSheetRoute } from '../hooks/useSheetRoute';
 import { FeedContentSwap } from './feedContentSwap';
 import { PageViewIcon, ReviewsIcon, WalletIcon } from './icons';
 import type { OriginRect } from '../utils/sharedElement';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const MetricDrawerContent = ({
   value,
@@ -25,7 +26,7 @@ const MetricDrawerContent = ({
 }: {
   value: string | number | null;
   label: string;
-  description: string;
+  description: React.ReactNode;
 }) => (
   <div className="flex flex-col items-center gap-4 px-4 pb-10 pt-6">
     {value != null ? (
@@ -110,7 +111,7 @@ export const FeedInsightSection = ({
     {
       icon: <WalletIcon size="sm" />,
       title: 'کیف پول',
-      description: 'تومان',
+      description: <Toman />,
       value: isWalletHydrated
         ? walletBalance != null
           ? Math.trunc(walletBalance / 10).toLocaleString('fa-IR')

@@ -45,10 +45,10 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const buttonStyles = {
   variant: {
-    primary: 'bg-primary border border-primary text-white disabled:bg-slate-200 disabled:border-slate-200 disabled:text-slate-500',
+    primary: 'bg-primary border border-primary text-white hover:bg-[#2f55e6] active:bg-[#2644b5] disabled:bg-slate-200 disabled:border-slate-200 disabled:text-slate-500',
     secondary:
-      'border border-primary/40 text-primary disabled:border-slate-300 disabled:bg-slate-200/20 disabled:text-slate-400 hover:bg-primary/5',
-    text: 'text-primary disabled:text-slate-400 bg-transparent hover:bg-primary/5',
+      'border border-primary/40 text-primary disabled:border-slate-300 disabled:bg-slate-200/20 disabled:text-slate-400 hover:bg-primary/5 active:bg-primary/10',
+    text: 'text-primary disabled:text-slate-400 bg-transparent hover:bg-primary/5 active:bg-primary/10',
   },
   loading: {
     primary: 'fill-slate-500',
@@ -93,7 +93,7 @@ export const Button: React.FC<ButtonProps> = props => {
   return (
     <button
       className={classNames(
-        'flex items-center justify-center rounded-lg font-bold gap-1 transition-all',
+        'press flex items-center justify-center rounded-lg font-bold gap-1 transition-all disabled:cursor-not-allowed',
         buttonStyles.variant[variant],
         buttonStyles.size[size],
         buttonStyles.theme[theme][variant],
@@ -102,6 +102,7 @@ export const Button: React.FC<ButtonProps> = props => {
       )}
       onClick={onClick}
       disabled={loading || disabled}
+      aria-busy={loading || undefined}
       {...rest}
     >
       {!loading && (

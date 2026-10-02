@@ -5,6 +5,7 @@ import { addCommas } from '@persian-tools/persian-tools';
 import 'chart.js/auto';
 import { useEffect, useMemo, useState } from 'react';
 import { Bar } from 'react-chartjs-2';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const BarChart = ({ data, highlight }: any) => {
   const barData = {
@@ -88,7 +89,7 @@ export const SliderFilter = (props: any) => {
         )}
       </Text>
       <Text fontWeight="bold" className="mb-1 opacity-60" fontSize="xs" align="center">
-        میانگین قیمت {addCommas(avarage)} تومان است.
+        میانگین قیمت <TomanPrice>{addCommas(avarage)}</TomanPrice> است.
       </Text>
       <div style={{ direction: 'ltr' }} className="flex flex-col space-y-3">
         <BarChart data={props.data} highlight={selectedRange} />

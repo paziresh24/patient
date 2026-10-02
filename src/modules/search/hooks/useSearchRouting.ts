@@ -1,13 +1,13 @@
 import omit from 'lodash/omit';
 import omitBy from 'lodash/omitBy';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from './useSearchRouter';
 import { ParsedUrlQueryInput } from 'querystring';
 
 export const useSearchRouting = () => {
   const {
     query: { params: defualtParams, ...queries },
     ...router
-  } = useRouter();
+  } = useSearchRouter();
   const slug = defualtParams as string[];
 
   const changeRoute = ({

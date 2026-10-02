@@ -902,3 +902,29 @@
   text-align: left;
   min-width: 0;
 }
+
+/* Installed app only — two actions side by side: the second (booking) is the secondary action, light brand blue. */
+:global([data-infinite-results]) .freeBox__xozVc + .freeBox__xozVc .button__kYXz:global(.__wab_instance) {
+  background: #ebefff !important;
+}
+:global([data-infinite-results]) .freeBox__xozVc + .freeBox__xozVc .button__kYXz:global(.__wab_instance) * {
+  color: #3861fb !important;
+}
+:global([data-infinite-results]) .freeBox__xozVc + .freeBox__xozVc .button__kYXz:global(.__wab_instance):hover {
+  background: #dbe3ff !important;
+}
+:global([data-infinite-results]) .freeBox__xozVc + .freeBox__xozVc .button__kYXz:global(.__wab_instance):active {
+  background: #cdd8ff !important;
+}
+/* Press feedback (state layer + slight scale), skipped while an inner button is pressed. */
+.root {
+  transition: transform 120ms ease-out, filter 120ms ease-out;
+}
+.root:active:not(:has(button:active, [role="button"]:active, .__wab_instance:active)) {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .root:active {
+    transform: none;
+  }
+}

@@ -1,4 +1,5 @@
 import Avatar from '@/common/components/atom/avatar';
+import { tomanSign } from '@/common/components/atom/toman/toman';
 import Button from '@/common/components/atom/button';
 import Card from '@/common/components/atom/card';
 import Divider from '@/common/components/atom/divider';
@@ -42,7 +43,7 @@ interface SearchCardProps {
     address?: {
       text: string;
     };
-    price?: string;
+    price?: React.ReactNode;
     badges?: BadgeProps[];
   };
   actions?: {
@@ -148,7 +149,7 @@ export const SearchCard = (props: SearchCardProps) => {
         <div className="flex items-center space-s-1">
           <MoneyIcon className="w-5 h-5 min-w-[1.25rem]" />
           <Text fontSize="sm" className="line-clamp-1">
-            {details?.price}
+            {tomanSign(details?.price)}
           </Text>
         </div>
       )}

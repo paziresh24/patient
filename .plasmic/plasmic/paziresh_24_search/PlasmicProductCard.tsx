@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: ZuA2HO8MLBhh
 
+import { tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
 import Head from "next/head";
@@ -112,7 +113,7 @@ export type PlasmicProductCard__ArgsType = {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -188,7 +189,7 @@ export interface DefaultProductCardProps {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -1751,7 +1752,7 @@ function PlasmicProductCard__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return $props.price;
+                  return tomanSign($props.price);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||

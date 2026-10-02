@@ -516,7 +516,7 @@ export const Services = ({
         <div
           className={classNames('fixed z-50 w-full p-3 bg-white border-t shadow-card border-slate-100', {
             'bottom-0': isWebView,
-            'bottom-[calc(4rem_+_env(safe-area-inset-bottom))]': !isWebView,
+            'bottom-[calc(4rem_+_env(safe-area-inset-bottom))] follow-bottom-nav': !isWebView,
           })}
         >
           <Button

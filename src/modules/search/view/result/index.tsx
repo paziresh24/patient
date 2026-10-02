@@ -1,4 +1,6 @@
 import Skeleton from '@/common/components/atom/skeleton';
+import { useSearchRouter } from '../../hooks/useSearchRouter';
+import useApplication from '@/common/hooks/useApplication';
 import { useRouter } from 'next/router';
 import { useSearch } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
@@ -32,7 +34,7 @@ const ConsultBanner = dynamic(() => import('@/modules/search/components/consultB
 export const Result = ({ showConsultBanner = false }: { showConsultBanner?: boolean }) => {
   const {
     query: { params, ...query },
-  } = useRouter();
+  } = useSearchRouter();
 
   const { result, isLanding, isLoading, search, responseData, searchConsultResponseData, isError, error, refetch } = useSearch();
   const { changeRoute } = useSearchRouting();
@@ -62,6 +64,31 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
   const skeletonLine = useRef(isLanding);
   if (loadingList) skeletonLine.current = isLanding;
 
+  // Installed app: standard infinite scroll — the next page loads by itself as the end of the list
+  // approaches (one viewport ahead, so the user rarely waits) and the "more results" button is hidden.
+  const isInstalledApp = useApplication();
+  const { query: pageQuery } = useRouter();
+  // The app shell opens pages with ?application=true; treat that like an installed PWA/TWA.
+  const isApplication = isInstalledApp || pageQuery.application === 'true';
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const nextPageRef = useRef<() => void>();
+  const isLoadingRef = useRef(isLoading);
+  isLoadingRef.current = isLoading;
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!isApplication || !sentinel) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const hasMore = resultsRef.current?.querySelector('[class*="SearchResults_paginationMoreButton"]');
+        if (entry.isIntersecting && hasMore && !isLoadingRef.current) nextPageRef.current?.();
+      },
+      { rootMargin: '0px 0px 100% 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [isApplication, result.length]);
+
   const handleNextPage = () => {
     const currentPage = (query?.page as string) ? (query?.page as string) : 1;
     changeRoute({
@@ -71,6 +98,8 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
       scroll: false,
     });
   };
+
+  nextPageRef.current = handleNextPage;
 
   return (
     <>
@@ -105,38 +134,47 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
       )}
       {!holdForCode && (result.length === 0 ? !isLoading : !isError) && (
         <SearchGlobalContextsProvider>
-          <Fragment
-            name="SearchResults"
-            props={{
-              searchResultResponse: {
-                ...responseData,
-                search: {
-                  ...search,
-                  result,
-                },
-              },
-              searchConsultResponse: {
-                ...searchConsultResponseData,
-              },
-              nextPageTrigger: handleNextPage,
-              imageSrcPrefix: publicRuntimeConfig.CDN_BASE_URL,
-              location: {
-                city_name: city?.en_slug,
-                city_id: city?.id,
-                ...city,
-                ...geoLocation,
-              },
-              paginationLoadingStatus: isLoading,
-              overrides: {
-                topSuggestedCard: {
-                  avatarSrc: getImageUrl(
-                    searchConsultResponseData?.search?.result?.[0]?.image,
-                    publicRuntimeConfig.CDN_BASE_URL,
-                  ),
-                },
-              },
-            }}
-          />
+          <>
+            <div ref={resultsRef} data-infinite-results={isApplication || undefined}>
+              {isApplication && (
+                <style>{'[data-infinite-results] [class*="SearchResults_paginationMoreButton"]{display:none!important}'}</style>
+              )}
+              <Fragment
+                name="SearchResults"
+                props={{
+                  searchResultResponse: {
+                    ...responseData,
+                    search: {
+                      ...search,
+                      result,
+                    },
+                  },
+                  searchConsultResponse: {
+                    ...searchConsultResponseData,
+                  },
+                  nextPageTrigger: handleNextPage,
+                  imageSrcPrefix: publicRuntimeConfig.CDN_BASE_URL,
+                  location: {
+                    city_name: city?.en_slug,
+                    city_id: city?.id,
+                    ...city,
+                    ...geoLocation,
+                  },
+                  paginationLoadingStatus: isLoading,
+                  overrides: {
+                    topSuggestedCard: {
+                      avatarSrc: getImageUrl(searchConsultResponseData?.search?.result?.[0]?.image, publicRuntimeConfig.CDN_BASE_URL),
+                    },
+                  },
+                }}
+              />
+            </div>
+            {isApplication && (
+              <div ref={sentinelRef} className="flex h-12 w-full items-center justify-center">
+                {isLoading && result.length > 0 && <LoadingAtom className="h-6 w-6" />}
+              </div>
+            )}
+          </>
         </SearchGlobalContextsProvider>
       )}
     </>
@@ -146,10 +184,10 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
 const CardSkleton = () => (
   <Skeleton w="100%" h={'15rem'} rounded="lg" className="bg-white p-4 gap-3 justify-between flex flex-col">
     <div className="flex items-center gap-3">
-      <Skeleton w="5rem" h="5rem" rounded="full" />
-      <div className="flex flex-col gap-2">
+      <Skeleton w="5rem" h="5rem" rounded="full" className="shrink-0 min-w-[5rem]" />
+      <div className="flex min-w-0 flex-col gap-2">
         <Skeleton w="10rem" h="1rem" rounded="full" />
-        <Skeleton w="15rem" h="1rem" rounded="full" />
+        <Skeleton w="15rem" h="1rem" rounded="full" className="max-w-full" />
         <Skeleton w="2rem" h="0.8rem" rounded="full" />
       </div>
     </div>

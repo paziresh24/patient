@@ -22,7 +22,7 @@ interface ServiceCardProps {
       onClick: () => void;
       loading?: boolean;
       disabled?: boolean;
-      hint?: string;
+      hint?: ReactNode;
       icon?: ReactNode;
       className?: string;
     }[];
