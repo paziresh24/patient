@@ -18,6 +18,7 @@ import {
 } from '@/modules/hami/chatsRouting';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
+import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useEffect, useRef, useState } from 'react';
@@ -144,6 +145,7 @@ export const ChatsPage = (props: any) => {
         >
           {chatIframe}
         </ChatAssistantDrawer>
+        <ChatRecoveryDock chatId={chatId} active={isVardastActive} />
       </div>
     </LayoutWithHeaderAndFooter>
   );
