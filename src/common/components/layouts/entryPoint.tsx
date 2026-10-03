@@ -2,7 +2,7 @@ import { useGetMe } from '@/common/apis/services/auth/me';
 import { getCentersByUserId } from '@/common/apis/services/doctor/centersByUserId';
 import { getDoctorProfile } from '@/common/apis/services/doctor/profile';
 import { useDoctorHomeRedirect, isDoctorUser } from '@/common/hooks/useDoctorHomeRedirect';
-import { clearDoctorDeviceCache, isDoctorDeviceCached, setDoctorDeviceCache } from '@/common/utils/doctorDeviceCache';
+import { clearDoctorDeviceCache, isDoctorDeviceCached, setDoctorDeviceCache, shouldClearStaleDoctorDevice } from '@/common/utils/doctorDeviceCache';
 import { clearDoctorHomeViewSelection } from '@/modules/doctorHome/store/clearDoctorHomeViewSelection';
 import { useSelectedCenterStore } from '@/modules/doctorHome/store/selectedCenter';
 import {
@@ -113,9 +113,13 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
             syncedDoctorCentersUserId.current = null;
             syncedDoctorSlugUserId.current = null;
           }
-        } else if (Array.isArray(centersData) && !updatedInfo.is_doctor && updatedInfo.provider?.job_title !== 'doctor') {
+        } else if (shouldClearStaleDoctorDevice(centersData, updatedInfo)) {
+          // Stale doctor device flag: empty centers OR drprofile says no doctor record (400/404).
+          // Unknown (null — network/5xx) must not demote a real doctor.
           clearDoctorDeviceCache();
           syncedDoctorSlugUserId.current = null;
+          // Allow a later re-sync to re-verify after a definitive demotion.
+          syncedDoctorCentersUserId.current = null;
         } else {
           syncedDoctorCentersUserId.current = null;
           syncedDoctorSlugUserId.current = null;

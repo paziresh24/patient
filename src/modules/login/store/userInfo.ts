@@ -65,7 +65,11 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
   },
   setUserInfo: info => {
     set(() => {
-      const prevProvider = get().info?.provider;
+      // Sticky doctor protection is per-user: a different user id is an account switch
+      // (no logout) and must not inherit the previous user's doctor identity.
+      const prevId = get().info?.id;
+      const isUserSwitch = info?.id != null && prevId != null && String(info.id) !== String(prevId);
+      const prevProvider = isUserSwitch ? undefined : get().info?.provider;
       const incomingProvider = info?.provider;
       const centers = Array.isArray(incomingProvider?.centers) ? incomingProvider.centers : prevProvider?.centers;
       const mergedProvider = {
@@ -78,7 +82,7 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
       const isDoctor =
         hasCenters ||
         info?.is_doctor === true ||
-        get().info?.is_doctor === true ||
+        (!isUserSwitch && get().info?.is_doctor === true) ||
         info?.provider?.job_title === 'doctor' ||
         prevProvider?.job_title === 'doctor';
 
@@ -105,6 +109,10 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
 
       if (isDoctor) {
         setDoctorDeviceCache();
+      } else if (isUserSwitch) {
+        // Warm account switch: the new patient must not inherit the previous
+        // user's device flag before entryPoint's centers sync gets a chance to clear it.
+        clearDoctorDeviceCache();
       }
 
       return {
