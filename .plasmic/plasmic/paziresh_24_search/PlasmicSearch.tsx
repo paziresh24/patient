@@ -82,6 +82,7 @@ import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_
 
 createPlasmicElementProxy;
 import { stripLegacySearchParams } from "@/modules/search/functions/searchBoxUrl";
+import { shouldShowInstantResults } from "@/modules/search/functions/shouldShowInstantResults";
 
 export type PlasmicSearch__VariantMembers = {
   hasOverlay: "hasOverlay";
@@ -901,19 +902,13 @@ function PlasmicSearch__RenderFunc(props: {
 
               {(() => {
                 try {
-                  return (() => {
-                    const isLongEnough = $state.terms?.trim().length >= 3;
-                    const isExplicitlyDisabled =
-                      !!$ctx.Growthbook.isReady &&
-                      !$ctx.Growthbook.features.is_instant_search_enabled;
-                    return isLongEnough && !isExplicitlyDisabled;
-                  })();
+                  return shouldShowInstantResults($state.terms, $ctx.Growthbook);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
                     e?.plasmicType === "PlasmicUndefinedDataError"
                   ) {
-                    return true;
+                    return false;
                   }
                   throw e;
                 }
@@ -2309,21 +2304,13 @@ function PlasmicSearch__RenderFunc(props: {
                     hasVariant(globalVariants, "screen", "mobileOnly")
                       ? (() => {
                           try {
-                            return (() => {
-                              const isLongEnough =
-                                $state.terms?.trim().length >= 3;
-                              const isExplicitlyDisabled =
-                                !!$ctx.Growthbook.isReady &&
-                                !$ctx.Growthbook.features
-                                  .is_instant_search_enabled;
-                              return isLongEnough && !isExplicitlyDisabled;
-                            })();
+                            return shouldShowInstantResults($state.terms, $ctx.Growthbook);
                           } catch (e) {
                             if (
                               e instanceof TypeError ||
                               e?.plasmicType === "PlasmicUndefinedDataError"
                             ) {
-                              return true;
+                              return false;
                             }
                             throw e;
                           }
