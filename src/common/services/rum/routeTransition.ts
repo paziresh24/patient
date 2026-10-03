@@ -1,6 +1,7 @@
 import { getCookie } from 'cookies-next';
 import type { NextRouter } from 'next/router';
 import { WEB_VITALS_TARGETS } from './webVitals';
+import { watchProfileReadiness } from './profileReadiness';
 
 /**
  * RUM for client-side route transitions (tap → new page on screen).
@@ -53,6 +54,7 @@ export interface RouteTransitionPayload {
   connection: string | null;
   is_application: boolean;
   terminal_id: unknown;
+  transition_id: string;
 }
 
 const round = (n: number) => Math.round(n);
@@ -168,18 +170,46 @@ export function startRouteTransitionRum(router: RouterLike): () => void {
     return () => undefined;
   }
 
-  let current: { startedAt: number; from: string; shallow: boolean; targetPath: string } | null = null;
+  let sequence = 0;
+  const sessionId = Math.random().toString(36).slice(2);
+  let current: { startedAt: number; from: string; shallow: boolean; targetPath: string; id: string } | null = null;
+  let readiness: ReturnType<typeof watchProfileReadiness> | undefined;
+  let readinessPath = '';
 
   const onStart = (url: string, opts?: { shallow?: boolean }) => {
-    current = { startedAt: performance.now(), from: router.pathname, shallow: !!opts?.shallow, targetPath: url };
+    readiness?.(); readiness = undefined;
+    current = { startedAt: performance.now(), from: router.pathname, shallow: !!opts?.shallow, targetPath: url, id: `${sessionId}-${++sequence}` };
+    const match = /^\/dr\/([^/?#]+)\/?(?:[?#]|$)/.exec(url);
+    if (match && !opts?.shallow) {
+      try {
+        const started = current;
+        readinessPath = dataPathOf(url);
+        readiness = watchProfileReadiness({ slug: decodeURIComponent(match[1]), startedAt: started.startedAt, transitionId: started.id, fromRoute: started.from }, metric => {
+          void fetch(`${TARGET.baseUrl}/services/collector/event`, {
+            method: 'POST', headers: { Authorization: `Splunk ${TARGET.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sourcetype: 'profile_readiness', event: {
+              event_group: 'profile_readiness', event_type: 'profile_readiness', ...metric,
+              build_id: (window as any).__NEXT_DATA__?.buildId ?? null,
+              device: window.matchMedia('(max-width: 768px)').matches ? 'mobile' : 'desktop',
+              connection: (navigator as any)?.connection?.effectiveType ?? null,
+              is_application: window.matchMedia('(display-mode: standalone)').matches,
+            } }), keepalive: true, mode: 'cors', credentials: 'omit',
+          }).catch(() => undefined);
+        });
+      } catch { /* monitoring must never break navigation */ }
+    }
   };
-  const onError = () => {
+  const onError = (_error: unknown, url?: string) => {
+    if (url && current && dataPathOf(url) !== dataPathOf(current.targetPath)) return;
+    if (!url || dataPathOf(url) === readinessPath) { readiness?.(); readiness = undefined; }
     current = null; // cancelled / superseded navigation — not a real transition
   };
-  const onComplete = () => {
+  const onComplete = (url?: string) => {
     const started = current;
-    current = null;
     if (!started) return;
+    if (url && dataPathOf(url) !== dataPathOf(started.targetPath)) return;
+    current = null;
+    readiness?.routeComplete();
     const completedAt = performance.now();
     const to = router.pathname;
     // rAF never fires in a hidden tab (user switched away right after tapping), so don't
@@ -210,6 +240,7 @@ export function startRouteTransitionRum(router: RouterLike): () => void {
             connection: (navigator as any)?.connection?.effectiveType ?? null,
             is_application: window.matchMedia('(display-mode: standalone)').matches,
             terminal_id: getCookie('terminal_id') ?? null,
+            transition_id: started.id,
           });
         } catch {
           // silent
@@ -228,5 +259,6 @@ export function startRouteTransitionRum(router: RouterLike): () => void {
     router.events.off('routeChangeComplete', onComplete);
     router.events.off('routeChangeError', onError);
     observer?.disconnect();
+    readiness?.();
   };
 }

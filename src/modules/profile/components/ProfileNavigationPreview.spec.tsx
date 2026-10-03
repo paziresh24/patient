@@ -1,17 +1,23 @@
 var mockPreviewBooking: any = null; // eslint-disable-line no-var
+var mockHeadCommit: (() => void) | undefined; // eslint-disable-line no-var
+var mockHeadRender = jest.fn(); // eslint-disable-line no-var
 jest.mock('@/modules/profile/functions/preloadProfileAsideCode', () => ({
   preloadProfileAsideCode: jest.fn(() => Promise.resolve()),
   loadedPreviewBooking: () => mockPreviewBooking,
 }));
 // The real header (Plasmic) is covered by the profile page tests; here only what the preview feeds it.
 jest.mock('@/modules/profile/components/ProfileHead', () => ({
-  ProfileHead: (p: any) => (
+  ProfileHead: (p: any) => {
+    mockHeadRender();
+    jest.requireActual('react').useLayoutEffect(() => { mockHeadCommit?.(); }, []);
+    return (
     <div>
       <span>{p.displayName}</span>
       <span>{(p.serviceList ?? []).map((c: any) => (typeof c === 'string' ? c : c?.title ?? c?.name ?? '')).join(' ')}</span>
       <img src={p.imageUrl} alt="" />
     </div>
-  ),
+    );
+  },
 }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
 var mockPrefetchBookingPieces = jest.fn(); // eslint-disable-line no-var
@@ -21,6 +27,7 @@ jest.mock('@/modules/profile/hooks/useProgressiveProfile', () => ({
 }));
 import { act, render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 
 const handlers: Record<string, ((url: string) => void)[]> = {};
 jest.mock('next/router', () => ({
@@ -53,10 +60,25 @@ const setup = (prep?: (qc: QueryClient) => void) => {
       <ProfileNavigationPreview />
     </QueryClientProvider>,
   );
-  return utils;
+  return { ...utils, qc };
 };
 
 describe('ProfileNavigationPreview', () => {
+  it('a failed code preload keeps the skeleton without retrying on cache updates', async () => {
+    mockPreviewBooking = null;
+    const preload = jest.requireMock('@/modules/profile/functions/preloadProfileAsideCode').preloadProfileAsideCode;
+    preload.mockClear();
+    const { container, getByText, qc } = setup();
+    act(() => getByText('کارت').click());
+    emit('routeChangeStart', encodeURI('/dr/دکتر-الف/'));
+    await act(async () => { await Promise.resolve(); });
+    const calls = preload.mock.calls.length;
+    act(() => qc.setQueryData(['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف'], [{ id: 'new' }]));
+    await act(async () => { await Promise.resolve(); });
+    expect(preload).toHaveBeenCalledTimes(calls);
+    expect(calls).toBeLessThanOrEqual(2);
+    expect(container.querySelector('[data-profile-preview]')).not.toBeNull();
+  });
   it('extracts the slug from a profile URL', () => {
     expect(profileSlugFromUrl('/dr/abc/?x=1')).toBe('abc');
     expect(profileSlugFromUrl('/center/abc')).toBeNull();
@@ -103,6 +125,58 @@ describe('ProfileNavigationPreview', () => {
     };
     afterEach(() => {
       mockPreviewBooking = null;
+      mockHeadCommit = undefined;
+    });
+
+    it('reconciles a last booking response arriving between render and passive subscription', () => {
+      let qc!: QueryClient;
+      mockPreviewBooking = {
+        buildPreviewBookingSection: (client: QueryClient) => client.getQueryData(['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف']) ? { sectionId: 'booking' } : null,
+        PreviewBooking: () => <div data-testid="real-booking" />,
+      };
+      const { container, getByText } = setup(client => { qc = client; });
+      mockHeadCommit = () => qc.setQueryData(['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف'], [{ id: 'c1' }]);
+      tapPreview(container, getByText);
+      expect(container.querySelector('[data-testid="real-booking"]')).not.toBeNull();
+    });
+
+    it('does not rebuild the card for unrelated pieces, partners, or status-only updates', () => {
+      const build = jest.fn(() => ({ sectionId: 'booking' }));
+      mockPreviewBooking = { buildPreviewBookingSection: build, PreviewBooking: () => <div data-testid="real-booking" /> };
+      const { container, getByText, qc } = setup();
+      tapPreview(container, getByText);
+      build.mockClear();
+      act(() => {
+        qc.setQueryData(['profilePiece', 'name', 'دکتر-الف', null, 'دکتر-الف'], { name: 'new' });
+        qc.setQueryData(['profilePiece', 'reviews', 'دکتر-الف', null, 'دکتر-الف'], {});
+        qc.setQueryData(['profilePiece', 'centers', 'دکتر-الف', 'another-partner', 'دکتر-الف'], []);
+        qc.setQueryData(['profilePiece', 'centers', 'دکتر-ب', null, 'دکتر-ب'], []);
+        void qc.invalidateQueries(['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف']);
+      });
+      expect(build).not.toHaveBeenCalled();
+    });
+
+    it('updates for each actual booking assembly input, but not repeated identical data', () => {
+      const build = jest.fn(() => ({ sectionId: 'booking' }));
+      mockPreviewBooking = { buildPreviewBookingSection: build, PreviewBooking: () => <div /> };
+      const { container, getByText, qc } = setup();
+      tapPreview(container, getByText);
+      mockHeadRender.mockClear();
+      for (const key of [
+        ['profilePiece', 'centers', 'دکتر-الف', null, 'دکتر-الف'],
+        ['profilePiece', 'online', 'دکتر-الف', null, 'دکتر-الف'],
+        ['profilePiece', 'waiting', 'دکتر-الف', null, 'دکتر-الف'],
+        [ServerStateKeysEnum.SamanDoctorAvailabilityStatus, 'دکتر-الف'],
+      ]) {
+        build.mockClear();
+        const data = { fresh: true };
+        act(() => qc.setQueryData(key, data));
+        expect(build).toHaveBeenCalledTimes(1);
+        build.mockClear();
+        act(() => qc.setQueryData(key, data));
+        expect(build).not.toHaveBeenCalled();
+      }
+      expect(mockHeadRender).not.toHaveBeenCalled();
     });
 
     it('prefetched data and loaded code: the real card, built for the decoded slug — no skeleton', () => {

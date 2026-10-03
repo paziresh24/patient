@@ -22,6 +22,7 @@ interface ServiceCardProps {
       onClick: () => void;
       loading?: boolean;
       disabled?: boolean;
+      bookingCta?: boolean;
       hint?: ReactNode;
       icon?: ReactNode;
       className?: string;
@@ -67,6 +68,7 @@ export const ServiceCard = (props: ServiceCardProps) => {
               key={index}
               loading={action.loading}
               disabled={action.disabled}
+              data-profile-booking-cta={action.bookingCta ? 'presence' : undefined}
               {...(action.icon && { icon: action.icon })}
               onClick={action.onClick}
               className={action.className ?? ''}

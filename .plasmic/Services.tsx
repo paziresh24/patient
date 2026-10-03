@@ -49,7 +49,7 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
       {...props}
       httpRestApiFetcher={onlineAbsentFetcher}
       waitingTimeInfo={hideConsultWaitingTime(props.waitingTimeInfo)}
-      button={ctaButton}
+      button={{ ...ctaButton, 'data-profile-booking-cta': 'online' } as any}
     />
   );
 }
