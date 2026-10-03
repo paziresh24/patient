@@ -299,6 +299,7 @@ export const Presence = memo((props: PresenceProps) => {
               text: centers.every((center: any) => center.is_book_request) ? 'ثبت درخواست نوبت' : 'دریافت نوبت',
               onClick: handleOnBook,
               disabled: bookingDisabled || isResolvingServices,
+              bookingCta: true,
               loading: isResolvingServices,
             },
           ],

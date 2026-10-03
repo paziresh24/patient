@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router';
-import { useEffect, useReducer, useState } from 'react';
+import { memo, useEffect, useMemo, useReducer, useState } from 'react';
+import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { BookingHintsContext, BookingSkeleton, bookingSkeletonHeight, CentersSkeleton, ProfileHeadSkeleton, type HeadSeed } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { assembleProfile } from '@/modules/profile/functions/assembleProfile';
@@ -21,6 +22,18 @@ export { profileSlugFromUrl };
 const TAP_TO_ROUTE_START_MS = 3000;
 
 type Preview = { slug: string; decoded: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
+
+const PreviewHead = memo(({ preview, showRateAndReviews }: { preview: Preview; showRateAndReviews?: boolean }) =>
+  preview.head ? (
+    <div className="flex flex-col gap-px">
+      <ProfileHead
+        {...(preview.head as any)}
+        rate={!shouldShowProfileHeadRateBox(showRateAndReviews) ? null : preview.head.rate === undefined ? 'pending' : { ...preview.head.rate, rate: showRateAndReviews !== false && preview.head.rate.rate }}
+        reserveRateHeight
+      />
+    </div>
+  ) : <ProfileHeadSkeleton seed={preview.seed} />,
+);
 
 /**
  * Instant first frame for search → profile on mobile.
@@ -44,7 +57,7 @@ export const ProfileNavigationPreview = () => {
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
   // Re-render when the booking data or the preview booking code lands while the preview is up.
-  const [, refresh] = useReducer((n: number) => n + 1, 0);
+  const [bookingRevision, refresh] = useReducer((n: number) => n + 1, 0);
   const customize = useCustomize(state => state.customize);
   const university = customize?.partnerKey || undefined;
 
@@ -76,7 +89,7 @@ export const ProfileNavigationPreview = () => {
       if (slug) {
         try {
           decoded = decodeURIComponent(slug);
-        } catch {}
+        } catch { /* Keep the original slug when it is not valid URI encoding. */ }
         cached = queryClient
           .getQueryCache()
           .findAll(['profilePiece', 'name'])
@@ -87,7 +100,7 @@ export const ProfileNavigationPreview = () => {
       if (decoded && tapped) {
         try {
           prefetchBookingPieces(queryClient, decoded, university);
-          void preloadProfileAsideCode().then(refresh);
+          void preloadProfileAsideCode();
         } catch {
           // Best-effort; never let a prefetch break the navigation.
         }
@@ -119,22 +132,46 @@ export const ProfileNavigationPreview = () => {
     };
   }, [router.events, queryClient, university]);
 
+  const bookingKeys = useMemo(() => preview ? [
+    ...['centers', 'online', 'waiting'].map(piece => ['profilePiece', piece, preview.decoded, university ?? null, preview.decoded]),
+    [ServerStateKeysEnum.SamanDoctorAvailabilityStatus, preview.decoded],
+  ] : [], [preview, university]);
+  const bookingData = useMemo(() => bookingKeys.map(key => queryClient.getQueryData(key)), [bookingKeys, queryClient, bookingRevision]);
   useEffect(() => {
     if (!preview) return;
-    const mine = (key: readonly unknown[]) => key.includes(preview.decoded);
-    return queryClient.getQueryCache().subscribe(event => {
-      if (event?.type === 'updated' && mine(event.query.queryKey)) refresh();
+    // Assembly reads only these pieces. Status changes and the header/review queries must
+    // not rebuild the whole booking tree. Its own child queries subscribe independently.
+    const keys = bookingKeys;
+    let data = bookingData;
+    let live = true;
+    const reconcile = () => {
+      const next = keys.map(key => queryClient.getQueryData(key));
+      if (next.some((value, i) => value !== data[i])) { data = next; refresh(); }
+    };
+    const unsubscribe = queryClient.getQueryCache().subscribe(event => {
+      if (!live || !event || !keys.some(key => key.length === event.query.queryKey.length && key.every((v, i) => v === event.query.queryKey[i]))) return;
+      reconcile();
     });
-  }, [preview, queryClient]);
+    reconcile(); // Cover a response arriving between render and effect subscription.
+    return () => { live = false; unsubscribe(); };
+  }, [preview, queryClient, bookingKeys, bookingData]);
 
-  if (!preview) return null;
+  useEffect(() => {
+    if (!preview || loadedPreviewBooking()) return;
+    let live = true;
+    void preloadProfileAsideCode().then(() => {
+      if (live && loadedPreviewBooking()) refresh();
+    });
+    return () => { live = false; };
+  }, [preview]);
+
   const previewBooking = loadedPreviewBooking();
-  let bookingSection: any = null;
-  try {
-    bookingSection = previewBooking?.buildPreviewBookingSection(queryClient, preview.decoded, customize) ?? null;
-  } catch {
-    bookingSection = null; // the preview must never break the navigation; keep the skeleton
-  }
+  const bookingSection = useMemo(() => {
+    if (!preview) return null;
+    try { return previewBooking?.buildPreviewBookingSection(queryClient, preview.decoded, customize) ?? null; }
+    catch { return null; } // the preview must never break navigation
+  }, [preview, previewBooking, queryClient, customize, bookingRevision]);
+  if (!preview) return null;
   const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
   return (
     <div
@@ -144,23 +181,7 @@ export const ProfileNavigationPreview = () => {
     >
       {preview.headerHtml && <div dangerouslySetInnerHTML={{ __html: preview.headerHtml }} />}
       <div className="flex flex-col gap-3">
-        {preview.head ? (
-          <div className="flex flex-col gap-px">
-            <ProfileHead
-              {...(preview.head as any)}
-              rate={
-                !shouldShowProfileHeadRateBox(customize?.showRateAndReviews)
-                  ? null
-                  : preview.head.rate === undefined
-                    ? 'pending'
-                    : { ...preview.head.rate, rate: customize?.showRateAndReviews !== false && preview.head.rate.rate }
-              }
-              reserveRateHeight
-            />
-          </div>
-        ) : (
-          <ProfileHeadSkeleton seed={preview.seed} />
-        )}
+        <PreviewHead preview={preview} showRateAndReviews={customize?.showRateAndReviews} />
         {bookingSection && previewBooking ? (
           <div className="flex flex-col space-y-3">
             <previewBooking.PreviewBooking section={bookingSection} />
@@ -191,7 +212,7 @@ function buildPreviewHead(queryClient: ReturnType<typeof useQueryClient>, slug: 
   let decoded = slug;
   try {
     decoded = decodeURIComponent(slug);
-  } catch {}
+  } catch { /* Search cache also accepts an already-decoded slug. */ }
   const pieces = seedPiecesFromSearchDoctor(doctor);
   const props: any = assembleProfile({ validatedSlug: decoded, ...pieces } as any, {
     isServer: false,

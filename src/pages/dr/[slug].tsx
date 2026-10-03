@@ -820,6 +820,9 @@ const DoctorProfile = (props: any) => {
             key={isClientShell ? currentSlug : information?.id}
             className="lg:py-10 pwa:pb-24"
             data-progressive={isClientShell ? '' : undefined}
+            data-profile-rum-slug={currentSlug}
+            data-profile-content-ready={!headPending ? 'true' : 'false'}
+            data-profile-interactive={!isPageLoading ? 'true' : 'false'}
           >
             <div
               className="lg:float-right lg:w-[670px] mb-3"
