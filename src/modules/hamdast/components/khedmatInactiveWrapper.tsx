@@ -1,7 +1,6 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useRouter } from 'next/router';
 
 const HamdastKhedmatWidget = dynamic(() => import('.plasmic/HamdastKhedmatWidget'), {
   ssr: false,
@@ -19,13 +18,10 @@ export const HamdastKhedmatInactiveWrapper: React.FC<HamdastKhedmatInactiveWrapp
   userId,
 }) => {
   const userInfo = useUserInfoStore(state => state.info);
-  const router = useRouter();
 
   const targetUserId = userId || profileData?.user_id;
   const isOwnDoctor = Boolean(
-    (userInfo?.id && targetUserId && String(userInfo.id) === String(targetUserId)) ||
-    router?.query?.preview_khedmat === 'true' ||
-    router?.query?.preview_khedmat_doctor === 'true'
+    userInfo?.id && targetUserId && String(userInfo.id) === String(targetUserId)
   );
 
   if (!isOwnDoctor) return null;

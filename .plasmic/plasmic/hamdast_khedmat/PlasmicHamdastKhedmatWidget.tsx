@@ -212,16 +212,17 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
   const currentUserInfo = useUserInfoStore(state => state.info);
   const isOwnDoctor = Boolean(
     (currentUserInfo?.id && $props.profileData?.user_id && String(currentUserInfo.id) === String($props.profileData.user_id)) ||
-    ($ctx.auth?.info?.id && $props.profileData?.user_id && String($ctx.auth.info.id) === String($props.profileData.user_id)) ||
-    (__nextRouter?.query?.preview_khedmat === 'true') ||
-    (__nextRouter?.query?.preview_khedmat_doctor === 'true')
+    ($ctx.auth?.info?.id && $props.profileData?.user_id && String($ctx.auth.info.id) === String($props.profileData.user_id))
   );
 
   const handleActivationClick = async () => {
+    if (typeof window !== "undefined") {
+      window.open("https://www.paziresh24.com/_/khedmat/launcher/?direct=true", "_blank", "noopener,noreferrer");
+    }
     try {
       await $globalActions["Fragment.apiRequest"]?.apply(null, [
         "POST",
-        "https://n8n.hosseinzr.ir/webhook/log-webhook",
+        "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
         undefined,
         {
           event_group: "khedmat_click_activation",
@@ -233,9 +234,6 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
       ]);
     } catch (e) {
       console.error("Failed to log activation click:", e);
-    }
-    if (typeof window !== "undefined") {
-      window.open("https://www.paziresh24.com/_/khedmat/launcher/?direct=true", "_blank");
     }
   };
 
@@ -797,7 +795,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
         }}
         url={(() => {
           try {
-            return `https://n8n.hosseinzr.ir/webhook/servises?center_id=${$props.widgetData?.center_id}&user_id=${$props.profileData.user_id}`;
+            return `https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/servises?center_id=${$props.widgetData?.center_id}&user_id=${$props.profileData.user_id}`;
           } catch (e) {
             if (
               e instanceof TypeError ||
