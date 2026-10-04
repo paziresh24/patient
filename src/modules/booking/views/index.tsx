@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import haptic from '@/common/utils/haptics';
 import isEmpty from 'lodash/isEmpty';
 import { toast } from 'react-hot-toast';
@@ -712,7 +713,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     handleOpenErrorModal();
   };
 
-  const handleClickDcotorCardDoctor = ({ url }: { url: string }) => {
+  const handleClickDcotorCardDoctor = ({ url, doctor }: { url: string; doctor?: any }) => {
     splunkInstance('search').sendEvent({
       group: 'booking-freeturn-error',
       type: 'booking-freeturn-error-click-doctor-card',
@@ -724,7 +725,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         service_id: service?.id,
       },
     });
-    location.assign(url.replace('/dr/', '/booking/') + '?centerId=5532&skipTimeSelectStep=true');
+    location.assign(onlineVisitFactorUrl(doctor ?? { url }));
   };
 
   useEffect(() => {
@@ -1210,7 +1211,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                       <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
                         بدون خروج از منزل، آنلاین ویزیت شوید.
                       </Alert>
-                      <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url })}>
+                      <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
                         {(searchData.isLoading || !substituteDoctor?.url) && (
                           <div className="flex justify-center w-full">
                             <Loading className="w-8 h-8 my-8 " />

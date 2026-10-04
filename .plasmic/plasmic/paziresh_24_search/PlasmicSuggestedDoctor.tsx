@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -321,7 +322,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||
@@ -458,7 +459,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||

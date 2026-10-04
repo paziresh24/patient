@@ -25,6 +25,7 @@ export interface ModalProps {
   noLine?: boolean;
   /** نام شیت در آدرس (`?sheets=<name>`) — دکمهٔ بازگشت مرورگر آن را می‌بندد */
   name?: string;
+  bindHistory?: boolean;
 }
 
 /** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
@@ -78,7 +79,7 @@ const DesktopModal = (props: ModalProps) => {
  */
 export const Modal = (props: ModalProps) => {
   const { isMobile } = useResponsive();
-  useSheetHistory(props.isOpen && isMobile && props.dismissible !== false, props.onClose, props.name ?? 'modal');
+  useSheetHistory(props.isOpen && isMobile && props.dismissible !== false && props.bindHistory !== false, props.onClose, props.name ?? 'modal');
   if (!isMobile) return <DesktopModal {...props} />;
   return <MobileModal {...props} />;
 };
