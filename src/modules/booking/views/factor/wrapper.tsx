@@ -338,6 +338,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   };
 
+  // Nothing left to pay (discount/wallet) → no bank gateway → no VPN hint.
+  const payViaGateway = (params: Parameters<typeof performPaymentAction>[0]) =>
+    payableAmount === 0 ? handlePaymentAction(params) : vpnHint.guard(() => handlePaymentAction(params));
+
   const handlePaymentAction = async (params: Parameters<typeof performPaymentAction>[0]) => {
     if (paymentActionPending) return;
     const doctorCard = document.querySelector('[data-factor-doctor-notice]');
@@ -468,7 +472,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </button>
         <Button
           disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
-          onClick={() => vpnHint.guard(() => {
+          onClick={() => {
             const canProceed = createActionGuard();
             if (!canProceed()) return;
             if (centerId === CENTERS.CONSULT && typeof window !== 'undefined') {
@@ -486,7 +490,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   if (!canProceed()) return;
                   setPostLoginPaymentPending(true);
                   try {
-                    await handlePaymentAction({
+                    await payViaGateway({
                     discountToken: discount.discountToken,
                     bookId: bookId ?? '',
                     paymentMethod: selectedPaymentMethod,
@@ -498,12 +502,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                 },
               });
             }
-            handlePaymentAction({
+            payViaGateway({
               discountToken: discount.discountToken,
               bookId: bookId ?? '',
               paymentMethod: selectedPaymentMethod,
             });
-          })}
+          }}
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
           loading={postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
