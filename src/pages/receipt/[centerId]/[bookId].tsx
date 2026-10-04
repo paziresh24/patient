@@ -201,9 +201,11 @@ const Receipt = () => {
   const userPednding = useUserInfoStore(state => state.pending);
   const { handleOpenLoginModal } = useLoginModalContext();
   const centerType = centerId === '5532' ? CenterType.consult : CenterType.clinic;
+  // Key on data, not isSuccess: v4 keeps the last good data through an errored
+  // refetch, so a transient poll blip must not blank the whole receipt.
   const bookDetailsData = useMemo(
-    () => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data,
-    [getReceiptDetails.status, getReceiptDetails?.data],
+    () => getReceiptDetails.data?.data?.data,
+    [getReceiptDetails?.data],
   );
   const possibilityBeingVisited = bookDetailsData?.book_time
     ? !isAfterPastDaysFromTimestamp({
@@ -1165,7 +1167,7 @@ const Receipt = () => {
           <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
             {!!statusText && (
               <>
-                {getReceiptDetails.isSuccess ? (
+                {getReceiptDetails.data ? (
                   timelineState ? (
                     <OnlineVisitStatusTimeline state={timelineState} />
                   ) : (
@@ -1220,7 +1222,7 @@ const Receipt = () => {
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
-              {getReceiptDetails.isSuccess ? (
+              {getReceiptDetails.data ? (
 
                 <div className="flex flex-col gap-2 p-5">
                   {
@@ -1303,7 +1305,7 @@ const Receipt = () => {
               )}
               {showOptionalButton && (
                 <>
-                  {getReceiptDetails.isSuccess ? (
+                  {getReceiptDetails.data ? (
                     <div className="flex flex-col space-y-3">
                       <div className="flex space-s-3">
                         <Button block variant="secondary" onClick={pdfGenerator} disabled={isPdfGenerating}>
