@@ -13,12 +13,18 @@ export const getChatsUnreadCount = async (): Promise<number> => {
   return Number.isFinite(total) && total > 0 ? total : 0;
 };
 
-/** Badge count for «گفت‌وگوها» in the bottom navigation; 0 when signed out or Hami is unreachable. */
+/**
+ * Badge count for «گفت‌وگوها» in the bottom navigation; 0 when signed out or Hami is unreachable.
+ * Every call costs Hami an auth round-trip, so: one request per minute at most on remount/focus,
+ * a poll every two minutes only while the page is visible, and nothing at all when disabled
+ * (desktop, where the bottom navigation is hidden).
+ */
 export const useChatsUnreadCount = (enabled: boolean) => {
   const query = useQuery(chatsUnreadCountQueryKey, getChatsUnreadCount, {
     enabled,
-    staleTime: 30_000,
-    refetchInterval: 60_000,
+    staleTime: 60_000,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     retry: false,
   });

@@ -5,13 +5,14 @@ import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
 import useCustomize from '@/common/hooks/useCustomize';
+import useResponsive from '@/common/hooks/useResponsive';
 import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useSearchStore } from '@/modules/search/store/search';
 import { useRouter } from 'next/dist/client/router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Text from '../../atom/text/text';
 import CalenderIcon from '../../icons/calender';
 import ChatIcon from '../../icons/chat';
@@ -50,7 +51,10 @@ export const BottomNavigation = () => {
   const isDoctor = hasDoctorIdentity(user, deviceCached);
 
   const isHiddenOnScroll = useHideOnScroll();
-  const chatsUnread = useChatsUnreadCount(isLogin);
+  const { isMobile } = useResponsive();
+  // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
+  const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
+  const wasInChatsRef = useRef(false);
 
   // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
   useEffect(() => {
@@ -74,8 +78,10 @@ export const BottomNavigation = () => {
 
   useEffect(() => {
     isLogin && handleGetTurnsCount();
-    // Reading a chat clears its unread messages; refresh the badge on every navigation.
-    isLogin && chatsUnread.refetch();
+    // Reading chats is what clears the badge: refresh right after leaving them, not on every navigation.
+    const inChats = router.pathname.startsWith('/_/chats');
+    if (wasInChatsRef.current && !inChats && isLogin && isMobile) chatsUnread.refetch();
+    wasInChatsRef.current = inChats;
   }, [router.asPath, isLogin]);
 
   const handleGetTurnsCount = async () => {
