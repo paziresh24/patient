@@ -7,6 +7,7 @@ import isEmpty from 'lodash/isEmpty';
 import { useState, useEffect } from 'react';
 import Discount from '../../components/factor/discount';
 import Invoice from '../../components/factor/invoice';
+import { sendSelectPaymentMethodEvent } from '../../events/selectPaymentMethod';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useGetBalance } from '@/common/apis/services/wallet/getBalance';
 import { useGetPaymentMethods } from '@/common/apis/services/factor/paymentMethods';
@@ -128,6 +129,7 @@ export const Factor = (props: FactorProps) => {
   const handlePaymentMethodSelection = (paymentMethod: string) => {
     setSelectedPaymentMethod(paymentMethod);
     onSelectionChange?.(paymentMethod);
+    sendSelectPaymentMethodEvent({ payment_method: paymentMethod, center_id: centerId, total_price: totalPrice, is_login: isLogin });
   };
 
   const walletBalanceRial = typeof balance?.data?.data?.balance === 'number' ? balance.data.data.balance : 0;
