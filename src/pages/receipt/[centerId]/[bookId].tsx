@@ -50,6 +50,7 @@ import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
+import { getReceiptLiveStatusIntervalMs } from '@/modules/receipt/utils/receiptLiveStatus';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import moment from 'jalali-moment';
@@ -142,11 +143,28 @@ const Receipt = () => {
   const isFetchingRef = useRef(false);
   const lastFetchedKeyRef = useRef<string>('');
   const accessChatRequestedBookIdRef = useRef<string | null>(null);
-  const getReceiptDetails = useGetReceiptDetails({
-    book_id: bookId as string,
-    center_id: centerId as string,
-    pincode: pincode as string,
-  });
+  const serverTime = useGetServerTime();
+  const serverNowMs = serverTime?.data?.data?.data?.timestamp
+    ? serverTime.data.data.data.timestamp * 1000
+    : undefined;
+  const getReceiptDetails = useGetReceiptDetails(
+    {
+      book_id: bookId as string,
+      center_id: centerId as string,
+      pincode: pincode as string,
+    },
+    {
+      // Keep the open receipt live: doctor admission and visit completion must
+      // flip the status stepper and the cancel button without a manual refresh.
+      // Give up on polling only after repeated failures — the error UI's retry
+      // owns recovery from there.
+      refetchInterval: (data, query) =>
+        query.state.errorUpdateCount >= 3
+          ? false
+          : getReceiptLiveStatusIntervalMs(data?.data?.data, serverNowMs ?? Date.now()),
+      refetchIntervalInBackground: false,
+    },
+  );
 
 
 
@@ -175,7 +193,6 @@ const Receipt = () => {
   const share = useShare();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPednding = useUserInfoStore(state => state.pending);
-  const serverTime = useGetServerTime();
   const { handleOpenLoginModal } = useLoginModalContext();
   const centerType = centerId === '5532' ? CenterType.consult : CenterType.clinic;
   const bookDetailsData = useMemo(
@@ -592,19 +609,6 @@ const Receipt = () => {
         to_status: timelineState,
       },
     });
-  }, [timelineState]);
-
-  useEffect(() => {
-    if (timelineState !== 'awaiting') return;
-    const refetchIfVisible = () => {
-      if (document.visibilityState === 'visible') getReceiptDetails.refetch();
-    };
-    const intervalId = setInterval(refetchIfVisible, 30000);
-    window.addEventListener('focus', refetchIfVisible);
-    return () => {
-      clearInterval(intervalId);
-      window.removeEventListener('focus', refetchIfVisible);
-    };
   }, [timelineState]);
 
   const onlineVisitCancelReasons = useMemo(() => {
