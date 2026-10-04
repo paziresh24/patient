@@ -111,6 +111,10 @@ function MyApp(props: AppProps) {
     import("@/firebase/analytics");
   }, []);
   useEffect(() => {
+    // Dynamic so the Faro SDK stays out of the initial chunk.
+    import("@/common/services/rum/faro").then(m => m.initFaro()).catch(() => undefined);
+  }, []);
+  useEffect(() => {
     if (
       isLogin &&
       (isApplication ||
