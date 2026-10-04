@@ -30,6 +30,20 @@ import { growthbook } from 'src/pages/_app';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { useDiscountInquiry } from '@/common/apis/services/factor/discountInquiry';
 import { encodeExtraWalletTopupPaymentMethod, tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
+import {
+  TOPUP_FIRST_FEATURE,
+  TOPUP_RETURN_PARAM,
+  TOPUP_UUID_PARAM,
+  WALLET_PAYMENT_METHOD,
+  buildTopupUrl,
+  clearPendingTopup,
+  computeTopupAmountRial,
+  loadPendingTopup,
+  savePendingTopup,
+  stripTopupParams,
+} from '@/modules/booking/utils/topupFirst';
+import { getBalance } from '@/common/apis/services/wallet/getBalance';
+import { v4 as uuidV4 } from 'uuid';
 
 interface FactorWrapperProps {
   disabled?: boolean;
@@ -62,6 +76,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userCenterId: userCenterId!,
   });
   const { handleBook, isLoading: bookLoading } = useBooking();
+  // Top-up first (online visit, no booking yet): pay charges the wallet; booking runs after the return.
+  const isTopupFirstOn = useFeatureIsOn(TOPUP_FIRST_FEATURE) && centerId === CENTERS.CONSULT && !bookId;
+  const [topupResume, setTopupResume] = useState<'idle' | 'booking' | 'failed'>('idle');
 
   // TEMP: measure how often factor users hit "no price" / booking errors. Remove after analysis.
   const logFactorIssue = (reason: string, extra: Record<string, unknown> = {}) => {
@@ -200,15 +217,65 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     bookId,
     paymentMethod,
     userDataFromLogin = null,
+    discountCode,
+    fromWallet = false,
   }: {
     discountToken?: string;
     bookId?: string;
     paymentMethod?: string;
     userDataFromLogin?: any;
-  }) => {
+    /** Discount code to apply when booking (discount state is lost across the top-up redirect). */
+    discountCode?: string;
+    /** Book and pay from the wallet — used after a successful top-up return. */
+    fromWallet?: boolean;
+  }): Promise<unknown> => {
     const canProceed = createActionGuard();
     if (!canProceed()) return;
-    const gatewayPaymentMethod = resolvePaymentMethodForGateway(paymentMethod);
+    // Paying from the wallet needs no gateway trip — keep the direct book-and-pay flow.
+    const isWalletSelected = String(paymentMethod || selectedPaymentMethod || '')
+      .toLowerCase()
+      .startsWith(WALLET_PAYMENT_METHOD);
+    if (isTopupFirstOn && !bookId && serviceId && !fromWallet && !isWalletSelected) {
+      // Invoice payable: service price + tax − discount — everything on the invoice.
+      const totalRial = Number(discount.totalPrice ?? invoice.totalPrice);
+      if (!Number.isFinite(totalRial) || totalRial <= 0) {
+        logFactorIssue('topup_no_price');
+        return toast.error('مبلغ قابل پرداخت مشخص نیست. لطفاً صفحه را دوباره باز کنید.');
+      }
+      const extraRial = extraWalletTopupEnabled ? tomanToRial(extraWalletTopupToman) : 0;
+      const amountRial = computeTopupAmountRial(totalRial, extraRial);
+      const code = discount?.isValidDiscount ? discount.code : undefined;
+      const uuid = uuidV4();
+      savePendingTopup({
+        uuid,
+        centerId,
+        serviceId,
+        userCenterId: userCenterId!,
+        requiredRial: totalRial,
+        discountCode: code,
+        createdAt: Date.now(),
+      });
+      splunkInstance('booking').sendEvent({
+        group: 'FinancialTransactions',
+        type: 'TopupFirstStarted',
+        event: { center_id: centerId, user_id: userInfo.id, doctor_name: doctorName, amount: amountRial, total: totalRial },
+      });
+      haptic('success');
+      paymentRedirectStarted.current = true;
+      location.assign(
+        buildTopupUrl({
+          amountRial,
+          uuid,
+          pageUrl: stripTopupParams(window.location.href),
+          centerId,
+          paymentMethod: paymentMethod || selectedPaymentMethod,
+          taxRial: Number(discount.tax ?? invoice.tax) || 0,
+          discountRial: Number(discount.discount) || 0,
+        }),
+      );
+      return;
+    }
+    const gatewayPaymentMethod = fromWallet ? WALLET_PAYMENT_METHOD : resolvePaymentMethodForGateway(paymentMethod);
     if (serviceId || bookId) {
       if (!bookId) {
         let reserveId: string | undefined;
@@ -242,13 +309,14 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               if (!canProceed()) return;
               if (data.payment.reqiure_payment === '1') {
                 let discountToken;
-                if (discount?.isValidDiscount && discount?.code) {
+                const bookDiscountCode = discountCode ?? (discount?.isValidDiscount ? discount?.code : undefined);
+                if (bookDiscountCode) {
                   const discountInquiryForToken = await discountInquiry.mutateAsync({
                     book_id: data?.book_info?.id,
                     centerId,
                     serviceId,
                     userCenterId,
-                    code: discount?.code!,
+                    code: bookDiscountCode,
                   });
                   discountToken = discountInquiryForToken?.data.result?.token;
                 }
@@ -372,6 +440,59 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     lastHapticStage.current = stage;
   }, [paymentPending, bookLoading, centerPayment.isLoading, consultPayment.isLoading, discountInquiry.isLoading]);
 
+  // Back from the top-up gateway: book and pay from the wallet.
+  const topupResumeStarted = useRef(false);
+  const topupDiscountCode = useRef<string>();
+  const bookFromWallet = async () => {
+    setTopupResume('booking');
+    paymentRedirectStarted.current = false;
+    await handlePaymentAction({ discountCode: topupDiscountCode.current, fromWallet: true });
+    if (!paymentRedirectStarted.current) setTopupResume('failed');
+  };
+  useEffect(() => {
+    if (!isTopupFirstOn || topupResumeStarted.current || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const status = params.get(TOPUP_RETURN_PARAM);
+    const uuid = params.get(TOPUP_UUID_PARAM);
+    if (!status || !uuid || !isLogin || !serviceId || !userCenterId) return;
+    topupResumeStarted.current = true;
+    window.history.replaceState(window.history.state, '', stripTopupParams(window.location.href));
+    const pending = loadPendingTopup(uuid);
+    splunkInstance('booking').sendEvent({
+      group: 'FinancialTransactions',
+      type: 'TopupFirstReturned',
+      event: { center_id: centerId, user_id: userInfo.id, doctor_name: doctorName, status, has_pending: !!pending },
+    });
+    if (status !== 'success') {
+      clearPendingTopup();
+      toast.error('پرداخت انجام نشد.');
+      return;
+    }
+    // Missing/used pending (reload, other tab): never book twice — the money stays in the wallet.
+    if (!pending || pending.bookingStarted || pending.serviceId !== serviceId) {
+      clearPendingTopup();
+      setTopupResume('failed');
+      return;
+    }
+    savePendingTopup({ ...pending, bookingStarted: true });
+    topupDiscountCode.current = pending.discountCode;
+    setTopupResume('booking');
+    void (async () => {
+      try {
+        // The top-up can reach the balance a moment after the gateway returns.
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const { data } = await getBalance();
+          if ((Number(data?.data?.balance) || 0) >= pending.requiredRial) break;
+          await new Promise(resolve => setTimeout(resolve, 1500));
+        }
+      } catch {
+        // Booking below reports its own error.
+      }
+      await bookFromWallet();
+      clearPendingTopup();
+    })();
+  }, [isTopupFirstOn, isLogin, serviceId, userCenterId]);
+
   const getRules = () => {
     if (centerId === CENTERS.CONSULT) return [];
     return [
@@ -420,6 +541,16 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         rules={getRules()?.filter(Boolean) as string[]}
       />
       </fieldset>
+      {topupResume === 'failed' && (
+        <Alert severity="warning" className="p-4 flex flex-col gap-3">
+          <Text fontSize="sm" fontWeight="medium" className="text-amber-800">
+            پرداخت شما انجام شد و مبلغ در کیف پول‌تان محفوظ است، اما ثبت نوبت کامل نشد.
+          </Text>
+          <Button size="sm" variant="secondary" onClick={() => void bookFromWallet()} loading={paymentPending}>
+            تلاش دوباره برای ثبت نوبت
+          </Button>
+        </Alert>
+      )}
       {isApplyPremiumDiscount && (
         <Alert severity="warning" className="p-4">
           <div className="flex items-center space-s-2 text-amber-700">
@@ -431,7 +562,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </Alert>
       )}
       <Modal
-        isOpen={paymentPending && isMobile && centerId === CENTERS.CONSULT}
+        isOpen={(paymentPending && isMobile && centerId === CENTERS.CONSULT && !(isTopupFirstOn && !String(selectedPaymentMethod || '').toLowerCase().startsWith(WALLET_PAYMENT_METHOD))) || topupResume === 'booking'}
         onClose={() => undefined}
         name="factor-payment-progress"
         dismissible={false}
@@ -441,7 +572,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       >
         <div className="flex flex-col items-center justify-center gap-4 px-5 md:!h-[320px]" style={{ height: paymentSheetHeight }} role="status" aria-live="polite" aria-busy="true">
           <PaymentProgress stage={bookLoading ? 'reserving' : centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading ? 'payment' : 'checking'} />
-          <p className="text-sm font-semibold text-slate-900">{paymentStage}</p>
+          <p className="text-sm font-semibold text-slate-900">{topupResume === 'booking' ? 'پرداخت موفق بود؛ در حال ثبت نوبت…' : paymentStage}</p>
         </div>
       </Modal>
       <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
