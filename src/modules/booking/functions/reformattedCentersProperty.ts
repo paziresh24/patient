@@ -10,6 +10,11 @@ export const reformattedCentersProperty = ({ centers, displayName }: { centers: 
         const services = Array.isArray(center.services) ? center.services : [];
         const hasFutureAvailabilityWindow =
           typeof freeturnsInfo?.available_time === 'number' && freeturnsInfo.available_time > nowUnix;
+        const isDisable = !center.is_active && !hasFutureAvailabilityWindow;
+        // is_active here is doctor-at-center availability (Saman), not the center's own booking
+        // toggle. When the center itself is still bookable, the disabled card must blame the
+        // doctor, not the center (bug-ticket: booking-center-disable-copy-attributes-doctor-state).
+        const centerBookingDisabled = center.active_booking === false || center.status === 2;
 
         return {
           ...center,
@@ -19,7 +24,8 @@ export const reformattedCentersProperty = ({ centers, displayName }: { centers: 
           type: center.id === '5532' ? 'consult' : center.center_type === 1 ? 'office' : 'hospital',
           phoneNumbers: center.display_number_array,
           // Future open-window must not look like permanently disabled booking.
-          isDisable: !center.is_active && !hasFutureAvailabilityWindow,
+          isDisable,
+          disableReason: isDisable ? (centerBookingDisabled ? 'center' : 'doctor') : undefined,
           isAvailable:
             services.length === 1 && !!freeturnsInfo
               ? freeturnsInfo.available_time <= nowUnix

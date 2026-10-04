@@ -15,7 +15,7 @@ interface CenterCardProps extends Center {
 
 export const CenterCard = (props: CenterCardProps) => {
   const { onClick, ...center } = props;
-  const { id, isDisable, name, type, address, freeturn, phoneNumbers, availableTime, isAvailable = true, waitingTimeInfo } = center;
+  const { id, isDisable, disableReason, name, type, address, freeturn, phoneNumbers, availableTime, isAvailable = true, waitingTimeInfo } = center;
   const isClickable = !isDisable && isAvailable;
   const service = center.services?.[0];
 
@@ -80,7 +80,9 @@ export const CenterCard = (props: CenterCardProps) => {
             <Divider />
             <div className="w-full p-3">
               <Text fontSize="sm" align="center" fontWeight="bold" className="block">
-                نوبت دهی اینترنتی در این {type === 'office' ? 'مطب' : 'مرکز'} غیر فعال است.
+                {disableReason === 'center'
+                  ? `نوبت دهی اینترنتی در این ${type === 'office' ? 'مطب' : 'مرکز'} غیر فعال است.`
+                  : 'در حال حاضر نوبت‌دهی این پزشک غیرفعال است.'}
               </Text>
               <PhoneNumberList phoneNumbers={phoneNumbers} type={type} />
             </div>
