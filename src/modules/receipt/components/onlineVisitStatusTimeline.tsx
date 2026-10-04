@@ -4,6 +4,9 @@ import { OnlineVisitTimelineState } from '../utils/onlineVisitTimeline';
 
 const STEPS = ['ثبت نوبت', 'در انتظار پذیرش', 'در حال ویزیت', 'ویزیت شد'];
 
+/** Step 2 label flips once the doctor accepts (approved mockup v2). */
+const ACCEPTED_LABEL = 'پذیرش شد';
+
 /** Current step index per state: awaiting → step 2, in_visit → step 3, visited → all done. */
 const CURRENT_STEP: Record<OnlineVisitTimelineState, number> = {
   awaiting: 1,
@@ -11,61 +14,54 @@ const CURRENT_STEP: Record<OnlineVisitTimelineState, number> = {
   visited: 4,
 };
 
-const CheckIcon = () => (
-  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-    <path d="M20 6L9 17l-5-5" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 type OnlineVisitStatusTimelineProps = {
   state: OnlineVisitTimelineState;
 };
 
+/**
+ * Minimal 4-step status timeline (v2): all steps share the same 18px dot
+ * geometry and the state is expressed only through color —
+ * done = soft green halo + small green core, current = blue ring + blue core,
+ * upcoming = light gray ring. No numbers, no check glyphs.
+ */
 export const OnlineVisitStatusTimeline = ({ state }: OnlineVisitStatusTimelineProps) => {
   const currentStep = CURRENT_STEP[state];
 
   return (
-    <ol aria-label="وضعیت نوبت" className="relative grid grid-cols-4 pt-1 pb-1 px-1" data-testid="online-visit-status-timeline">
+    <ol aria-label="وضعیت نوبت" className="relative grid grid-cols-4 py-1 px-1" data-testid="online-visit-status-timeline">
+      <span aria-hidden className="absolute top-[9px] h-[1.5px] rounded bg-[#eef0f3]" style={{ right: '12.5%', left: '12.5%' }} />
       <span
         aria-hidden
-        className="absolute top-[11px] h-0.5 rounded bg-[#eef0f3]"
-        style={{ right: '12.5%', left: '12.5%' }}
-      />
-      <span
-        aria-hidden
-        className="absolute top-[11px] h-0.5 rounded bg-green-600 transition-all duration-500"
+        className="absolute top-[9px] h-[1.5px] rounded bg-green-600/35 transition-all duration-500"
         style={{ right: '12.5%', width: `${currentStep * 25}%` }}
       />
       {STEPS.map((label, index) => {
         const isDone = index < currentStep;
         const isCurrent = index === currentStep;
+        const stepLabel = index === 1 && state !== 'awaiting' ? ACCEPTED_LABEL : label;
         return (
-          <li key={label} className="relative z-[1] flex flex-col items-center gap-[7px]">
+          <li key={label} className="relative z-[1] flex flex-col items-center gap-2">
             <span
               className={classNames(
-                'flex h-6 w-6 items-center justify-center rounded-full border-2 bg-white text-xs',
-                isDone && 'border-green-600 bg-green-600 text-white',
-                isCurrent && 'border-primary bg-primary',
-                !isDone && !isCurrent && 'border-[#eef0f3] text-gray-400',
+                'flex h-[18px] w-[18px] items-center justify-center rounded-full',
+                isDone && 'bg-green-600/10',
+                isCurrent && 'border-[1.5px] border-primary bg-white',
+                !isDone && !isCurrent && 'border-[1.5px] border-[#e5e7eb] bg-white',
               )}
             >
-              {isDone ? (
-                <CheckIcon />
-              ) : isCurrent ? (
-                <span className="h-2 w-2 rounded-full bg-white" />
-              ) : (
-                index + 1
+              {(isDone || isCurrent) && (
+                <span className={classNames('h-2 w-2 rounded-full', isDone ? 'bg-green-600' : 'bg-primary')} />
               )}
             </span>
             <span
               className={classNames(
-                'whitespace-nowrap text-[10.5px] leading-none',
+                'whitespace-nowrap text-[11px] leading-none',
                 isDone && 'text-gray-500',
-                isCurrent && 'font-bold text-primary',
+                isCurrent && 'font-semibold text-primary',
                 !isDone && !isCurrent && 'text-gray-400',
               )}
             >
-              {label}
+              {stepLabel}
             </span>
           </li>
         );
