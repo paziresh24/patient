@@ -144,9 +144,13 @@ const Receipt = () => {
   const lastFetchedKeyRef = useRef<string>('');
   const accessChatRequestedBookIdRef = useRef<string | null>(null);
   const serverTime = useGetServerTime();
+  const serverClockOffsetRef = useRef(0);
   const serverNowMs = serverTime?.data?.data?.data?.timestamp
     ? serverTime.data.data.data.timestamp * 1000
     : undefined;
+  useEffect(() => {
+    if (serverNowMs !== undefined) serverClockOffsetRef.current = serverNowMs - Date.now();
+  }, [serverNowMs]);
   const getReceiptDetails = useGetReceiptDetails(
     {
       book_id: bookId as string,
@@ -156,12 +160,14 @@ const Receipt = () => {
     {
       // Keep the open receipt live: doctor admission and visit completion must
       // flip the status stepper and the cancel button without a manual refresh.
-      // Give up on polling only after repeated failures — the error UI's retry
-      // owns recovery from there.
+      // The clock is anchored to server time (fetched once) and advanced by the
+      // client tick, so device skew cannot stall the visit-window math.
+      // errorUpdateCount is a per-query-lifetime counter: after 3 errored
+      // fetches polling stops and the error UI's retry owns recovery.
       refetchInterval: (data, query) =>
         query.state.errorUpdateCount >= 3
           ? false
-          : getReceiptLiveStatusIntervalMs(data?.data?.data, serverNowMs ?? Date.now()),
+          : getReceiptLiveStatusIntervalMs(data?.data?.data, Date.now() + serverClockOffsetRef.current),
       refetchIntervalInBackground: false,
     },
   );
@@ -1115,8 +1121,9 @@ const Receipt = () => {
     }
   }, [action, bookDetailsData, widgetApp]);
 
-  // Show error component if there's an error
-  if (getReceiptDetails.isError) {
+  // Show error component if there's an error — but keep the last good receipt
+  // on screen while live polling recovers from a transient blip.
+  if (getReceiptDetails.isError && !getReceiptDetails.data) {
     const errorStatusCode = getErrorStatusCode();
     return (
       <>
