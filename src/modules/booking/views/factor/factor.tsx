@@ -35,7 +35,8 @@ interface FactorProps {
   onSubmitDiscount: (code: string) => void;
   onPayment: ({ discountToken, bookId, paymentMethod }: { discountToken?: string; bookId: string; paymentMethod?: string }) => void;
   selectedPaymentMethod?: string;
-  onSelectionChange?: (paymentMethod: string) => void;
+  /** byUser=false when the system picked the method (default / fallback). */
+  onSelectionChange?: (paymentMethod: string, byUser?: boolean) => void;
   extraWalletTopupEnabled?: boolean;
   extraWalletTopupToman?: number;
   onExtraWalletTopupEnabledChange?: (enabled: boolean) => void;
@@ -127,7 +128,7 @@ export const Factor = (props: FactorProps) => {
 
   const handlePaymentMethodSelection = (paymentMethod: string) => {
     setSelectedPaymentMethod(paymentMethod);
-    onSelectionChange?.(paymentMethod);
+    onSelectionChange?.(paymentMethod, true);
   };
 
   const walletBalanceRial = typeof balance?.data?.data?.balance === 'number' ? balance.data.data.balance : 0;
@@ -157,7 +158,7 @@ export const Factor = (props: FactorProps) => {
     const next = paymentMethods.find(m => !isSnappPaymentMethod(m.payment_method));
     if (!next?.payment_method) return;
     setSelectedPaymentMethod(next.payment_method);
-    onSelectionChange?.(next.payment_method);
+    onSelectionChange?.(next.payment_method, false);
   }, [snappDisabledByExtraTopup, selectedPaymentMethod, paymentMethods, onSelectionChange]);
 
   useEffect(() => {
@@ -166,7 +167,7 @@ export const Factor = (props: FactorProps) => {
         paymentMethods.find(m => !(snappDisabledByExtraTopup && isSnappPaymentMethod(m.payment_method))) || paymentMethods[0];
       const firstPaymentMethod = firstSelectable.payment_method;
       setSelectedPaymentMethod(firstPaymentMethod);
-      onSelectionChange?.(firstPaymentMethod);
+      onSelectionChange?.(firstPaymentMethod, false);
     }
   }, [paymentMethods, selectedPaymentMethod, onSelectionChange, snappDisabledByExtraTopup, paymentMethodsFetching]);
 

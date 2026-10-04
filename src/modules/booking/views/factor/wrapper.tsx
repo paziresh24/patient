@@ -1,5 +1,6 @@
 import useResponsive from '@/common/hooks/useResponsive';
 import haptic from '@/common/utils/haptics';
+import { OPEN_INVOICE_EVENT } from '@/modules/booking/components/factor/invoice/invoice';
 import PaymentProgress from '@/modules/booking/components/factor/paymentProgress';
 import Modal from '@/common/components/atom/modal';
 import { Toman } from '@/common/components/atom/toman/toman';
@@ -164,8 +165,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   };
 
-  const handlePaymentMethodSelection = (paymentMethod: string) => {
+  const [paymentMethodSelectedByUser, setPaymentMethodSelectedByUser] = useState(false);
+  const handlePaymentMethodSelection = (paymentMethod: string, byUser = false) => {
     setSelectedPaymentMethod(paymentMethod);
+    setPaymentMethodSelectedByUser(byUser);
   };
 
   useEffect(() => {
@@ -266,6 +269,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                       user_id: userInfo.id,
                       doctor_name: doctorName,
                       group_expertise: groupExpertise,
+                      payment_method: paymentMethod || selectedPaymentMethod,
+                      is_default_payment_method: !paymentMethodSelectedByUser,
                     },
                   });
                   haptic('success');
@@ -316,6 +321,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             user_id: userInfo.id,
             doctor_name: doctorName,
             group_expertise: groupExpertise,
+            payment_method: paymentMethod || selectedPaymentMethod,
+            is_default_payment_method: !paymentMethodSelectedByUser,
           },
         });
         haptic('success');
@@ -438,7 +445,14 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </div>
       </Modal>
       <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
-        <div className={`flex shrink-0 flex-col gap-1 lg:hidden ${disabled ? 'invisible' : ''}`} aria-live="polite" aria-atomic="true">
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event(OPEN_INVOICE_EVENT))}
+          aria-label="نمایش جزئیات پرداخت"
+          className={`flex shrink-0 flex-col items-start gap-1 text-start lg:hidden ${disabled ? 'invisible' : ''}`}
+          aria-live="polite"
+          aria-atomic="true"
+        >
           <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
           {isLoading || discount.discountLoading || payableAmount === undefined ? (
             <Skeleton w="6rem" h="1.5rem" rounded="sm" />
@@ -448,7 +462,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               <Toman className="text-xs" />
             </span>
           )}
-        </div>
+        </button>
         <Button
           disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
           onClick={() => {

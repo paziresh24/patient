@@ -1,5 +1,10 @@
 import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import clsx from 'clsx';
+import ChevronIcon from '@/common/components/icons/chevron';
+
+/** Fired by the mobile pay bar's payable amount to reveal and scroll to the details. */
+export const OPEN_INVOICE_EVENT = 'factor:open-invoice';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import { addCommas } from '@persian-tools/persian-tools';
@@ -80,9 +85,33 @@ export const Invoice = (props: InvoiceProps) => {
     onPayableAmountChange?.(!loading && Number.isFinite(payableRial) ? payableRial : undefined);
   }, [loading, payableRial, onPayableAmountChange]);
 
+  // Mobile: collapsed by default; desktop always shows the details.
+  const [open, setOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const reveal = () => {
+      setOpen(true);
+      // Scroll after the expanded content has rendered, so the target position is final.
+      setTimeout(() => sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    };
+    window.addEventListener(OPEN_INVOICE_EVENT, reveal);
+    return () => window.removeEventListener(OPEN_INVOICE_EVENT, reveal);
+  }, []);
+
   return (
-    <section aria-label="جزئیات پرداخت" className="bg-white">
-      <h2 className="mb-3 text-sm font-bold text-slate-900">جزئیات پرداخت</h2>
+    <section ref={sectionRef} aria-label="جزئیات پرداخت" className="bg-white scroll-mt-20">
+      <h2 className="text-sm font-bold text-slate-900">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(value => !value)}
+          className="flex w-full items-center justify-between md:pointer-events-none md:cursor-default"
+        >
+          جزئیات پرداخت
+          <ChevronIcon dir={open ? 'top' : 'bottom'} className="md:hidden text-slate-500" />
+        </button>
+      </h2>
+      <div className={clsx('mt-3 md:block', !open && 'hidden')}>
       <div className="flex flex-col gap-2.5 text-xs text-slate-600">
         {loading && [serviceFeeText, priceText, 'مالیات', ...(showWalletRow ? ['موجودی کیف پول'] : [])].filter(Boolean).map((label, index) => (
           <div key={index} className="flex h-5 items-center justify-between gap-4">
@@ -192,6 +221,7 @@ export const Invoice = (props: InvoiceProps) => {
       {!loading && payment_description_html && (
         <div className="mt-3 text-sm text-slate-500 [&>p]:m-0" dangerouslySetInnerHTML={{ __html: payment_description_html }} />
       )}
+      </div>
     </section>
   );
 };
