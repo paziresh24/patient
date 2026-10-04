@@ -28,7 +28,7 @@ export const OnlineVisitStatusTimeline = ({ state }: OnlineVisitStatusTimelinePr
   const currentStep = CURRENT_STEP[state];
 
   return (
-    <ol aria-label="وضعیت نوبت" className="relative grid grid-cols-4 py-1 px-1" data-testid="online-visit-status-timeline">
+    <ol aria-label="وضعیت نوبت" className="relative grid grid-cols-4 my-1" data-testid="online-visit-status-timeline">
       <span aria-hidden className="absolute top-[9px] h-[1.5px] rounded bg-[#eef0f3]" style={{ right: '12.5%', left: '12.5%' }} />
       <span
         aria-hidden
