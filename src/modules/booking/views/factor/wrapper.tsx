@@ -165,8 +165,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   };
 
-  const handlePaymentMethodSelection = (paymentMethod: string) => {
+  const [paymentMethodSelectedByUser, setPaymentMethodSelectedByUser] = useState(false);
+  const handlePaymentMethodSelection = (paymentMethod: string, byUser = false) => {
     setSelectedPaymentMethod(paymentMethod);
+    setPaymentMethodSelectedByUser(byUser);
   };
 
   useEffect(() => {
@@ -267,6 +269,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                       user_id: userInfo.id,
                       doctor_name: doctorName,
                       group_expertise: groupExpertise,
+                      payment_method: paymentMethod || selectedPaymentMethod,
+                      is_default_payment_method: !paymentMethodSelectedByUser,
                     },
                   });
                   haptic('success');
@@ -317,6 +321,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             user_id: userInfo.id,
             doctor_name: doctorName,
             group_expertise: groupExpertise,
+            payment_method: paymentMethod || selectedPaymentMethod,
+            is_default_payment_method: !paymentMethodSelectedByUser,
           },
         });
         haptic('success');
