@@ -1,10 +1,10 @@
+import { normalizeMobileNumber, mobileNumberError } from './normalizeMobileNumber';
 import { useRegister } from '@/common/apis/services/auth/register';
 import { useResetPassword } from '@/common/apis/services/auth/resetPassword';
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
 import TextField from '@/common/components/atom/textField';
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
-import { phoneNumberValidator } from '@/common/utils/phoneNumberValidator';
 import { getErrorMessage } from '@/common/utils/errorHandler';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { sanitizeRedirectUrl } from '@/common/utils/sanitizeRedirectUrl';
@@ -37,7 +37,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
   const { t } = useTranslation('login');
   const register = useRegister();
   const resetPassword = useResetPassword();
-  const [isFieldError, setIsFieldError] = useState(false);
+  const [fieldError, setFieldError] = useState('');
   const [googleOauthLoading, setGoogleOauthLoading] = useState(false);
   const [oidcOauthLoading, setOidcOauthLoading] = useState(false);
   const showGoogleLogin = useFeatureIsOn('aaa:google-login-button');
@@ -45,22 +45,14 @@ export const MobileNumber = (props: MobileNumberProps) => {
   const university = useCustomize(state => state.customize?.partnerKey);
   const router = useRouter();
 
-  const toNationalNumber = (value: string) => {
-    const trimmed = value.trim();
-    return trimmed.startsWith('+98') ? `0${trimmed.slice(3)}` : trimmed;
-  };
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
-    const normalized = toNationalNumber(normalizeDigitInput(mobileNumberValue));
-    if (!normalized) {
-      toast.error('لطفا شماره موبایل را وارد کنید.');
-      return;
-    }
-    if (!phoneNumberValidator(normalized)) {
-      setIsFieldError(true);
-      return;
-    }
+    const normalized = normalizeMobileNumber(mobileNumberValue);
+    const error = mobileNumberError(mobileNumberValue);
+    setFieldError(error);
+    if (error) return;
+    setMobileNumberValue(normalized);
 
     try {
       splunkInstance('gozargah').sendEvent({
@@ -104,16 +96,17 @@ export const MobileNumber = (props: MobileNumberProps) => {
       <TextField
         label={t('steps.mobileNumber.phoneNumberFieldLable')}
         onChange={e => {
-          const raw = normalizeDigitInput(e.target.value.trim());
-          const withZero = raw.startsWith('+98') ? `0${raw.slice(3)}` : raw.startsWith('9') && raw.length >= 3 ? `0${raw}` : raw;
-          setMobileNumberValue(withZero);
+          const raw = e.target.value.replace(/[٠-٩]/g, char => String(char.charCodeAt(0) - 0x660));
+          const digits = normalizeDigitInput(raw);
+          const international = digits.startsWith('0098') || digits.startsWith('98');
+          setMobileNumberValue(international ? '0' + digits.slice(digits.startsWith('0098') ? 4 : 2).replace(/^0/, '') : digits.startsWith('9') && digits.length > 1 ? `0${digits}` : digits);
+          setFieldError('');
         }}
         value={mobileNumberValue}
         style={{ direction: 'ltr' }}
         placeholder="09"
-        helperText={t('steps.mobileNumber.exampleHint')}
-        onFocus={() => setIsFieldError(false)}
-        error={isFieldError}
+        helperText={fieldError}
+        error={!!fieldError}
         autoFocus
         type="tel"
         inputMode="numeric"

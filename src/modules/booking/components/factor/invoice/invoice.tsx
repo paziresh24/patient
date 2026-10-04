@@ -1,9 +1,9 @@
-import Accordion from '@/common/components/atom/accordion';
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
+import { useEffect } from 'react';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import { addCommas } from '@persian-tools/persian-tools';
 import { ExtraWalletTopupEditor, openExtraWalletTopupAmount } from '../extraWalletTopup';
-import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 interface InvoiceProps {
   serviceFeeText?: string;
@@ -23,6 +23,7 @@ interface InvoiceProps {
   onExtraWalletTopupTomanChange?: (toman: number) => void;
   loading: boolean;
   payment_description_html?: string;
+  onPayableAmountChange?: (amount?: number) => void;
 }
 export const Invoice = (props: InvoiceProps) => {
   const {
@@ -42,6 +43,7 @@ export const Invoice = (props: InvoiceProps) => {
     onExtraWalletTopupTomanChange,
     loading = false,
     payment_description_html,
+    onPayableAmountChange,
   } = props;
   const rialFromField = (value?: string) => {
     if (value == null || value === '') return NaN;
@@ -64,8 +66,8 @@ export const Invoice = (props: InvoiceProps) => {
     ? extraWalletTopupEnabled || extraRial > 0
       ? Math.max(0, totalPriceRial) + extraRial
       : walletRial > 0 && walletRial < totalPriceRial
-        ? Math.max(0, totalPriceRial - walletRial)
-        : Math.max(0, totalPriceRial)
+      ? Math.max(0, totalPriceRial - walletRial)
+      : Math.max(0, totalPriceRial)
     : NaN;
   const formattedTotalPrice = Number.isFinite(payableRial) ? addCommas(Math.round(payableRial / 10)) : null;
   const formattedWalletAmount =
@@ -74,141 +76,123 @@ export const Invoice = (props: InvoiceProps) => {
   const formattedDiscount = Number.isFinite(discountRial) && discountRial > 0 ? addCommas(Math.round(discountRial / 10)) : null;
   const showWalletRow = !!formattedWalletAmount || showExtraWalletTopup;
   const visitTotalToman = Number.isFinite(totalPriceRial) ? Math.round(totalPriceRial / 10) : 0;
-  const shouldOpenPaymentDetails = !!(walletAmount && walletAmount > 0) || !!formattedDiscount;
+  useEffect(() => {
+    onPayableAmountChange?.(!loading && Number.isFinite(payableRial) ? payableRial : undefined);
+  }, [loading, payableRial, onPayableAmountChange]);
 
   return (
-    <div className="border border-solid rounded-lg border-slate-200">
-      <Accordion title="اطلاعات پرداخت" className="bg-white p-0" isOpen={shouldOpenPaymentDetails}>
-        <div className="flex flex-col space-y-3">
-          {loading && (
-            <div className="flex justify-between">
-              <Skeleton w="10rem" h="1.25rem" rounded="full" />
-              <Skeleton w="5rem" h="1.25rem" rounded="full" />
-            </div>
-          )}
-          {loading && (
-            <div className="flex justify-between">
-              <Skeleton w="7rem" h="1.25rem" rounded="full" />
-              <Skeleton w="5rem" h="1.25rem" rounded="full" />
-            </div>
-          )}
+    <section aria-label="جزئیات پرداخت" className="bg-white">
+      <h2 className="mb-3 text-sm font-bold text-slate-900">جزئیات پرداخت</h2>
+      <div className="flex flex-col gap-2.5 text-xs text-slate-600">
+        {loading && [serviceFeeText, priceText, 'مالیات', ...(showWalletRow ? ['موجودی کیف پول'] : [])].filter(Boolean).map((label, index) => (
+          <div key={index} className="flex h-5 items-center justify-between gap-4">
+            <Skeleton w={index === 0 ? '9rem' : '5rem'} h="14px" rounded="sm" />
+            <Skeleton w="5rem" h="14px" rounded="sm" />
+          </div>
+        ))}
+        {!loading && !!serviceFeeText && (
+          <div className="flex items-center justify-between gap-4">
+            <Text fontWeight="medium" fontSize="xs">
+              {serviceFeeText}
+            </Text>
+            <Text fontWeight="medium" fontSize="xs">
+              {serviceFee}
+            </Text>
+          </div>
+        )}
 
-          {!loading && !!serviceFeeText && (
-            <div className="flex justify-between">
-              <Text fontWeight="medium" fontSize="sm">
-                {serviceFeeText}:
-              </Text>
-              <Text fontWeight="medium" fontSize="sm">
-                {serviceFee}
-              </Text>
-            </div>
-          )}
-
-          {!loading && (
-            <div className="flex justify-between">
-              <Text fontWeight="medium" fontSize="sm">
-                {priceText}:
-              </Text>
-              <Text fontWeight="medium" fontSize="sm">
-                <TomanPrice>{formattedPrice}</TomanPrice>
-              </Text>
-            </div>
-          )}
-
-          {!loading && !!formattedTax && Number.isFinite(rialFromField(tax)) && rialFromField(tax) > 0 && (
-            <div className="flex justify-between">
-              <Text fontWeight="medium" fontSize="sm">
-                مالیات:
-              </Text>
-              <Text fontWeight="medium" fontSize="sm">
-                <TomanPrice>{formattedTax}</TomanPrice>
-              </Text>
-            </div>
-          )}
-          {!!formattedDiscount && (
-            <div className="flex justify-between text-red-500">
-              <Text fontWeight="medium" fontSize="sm">
-                تخفیف:
-              </Text>
-              <Text fontWeight="medium" fontSize="sm">
-                <TomanPrice>{formattedDiscount}</TomanPrice>
-              </Text>
-            </div>
-          )}
-
-          {!loading && showWalletRow && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <Text fontWeight="medium" fontSize="sm">
-                  موجودی کیف پول:
-                </Text>
-                <div className="flex items-center gap-1.5">
-                  <Text fontWeight="medium" fontSize="sm">
-                    <TomanPrice>{formattedWalletAmount ?? '۰'}</TomanPrice>
-                  </Text>
-                  {showExtraWalletTopup && onExtraWalletTopupEnabledChange && onExtraWalletTopupTomanChange && (
-                    <button
-                      type="button"
-                      aria-label={extraWalletTopupEnabled ? 'بستن شارژ اضافه' : 'افزودن شارژ به کیف پول'}
-                      title={extraWalletTopupEnabled ? 'بستن شارژ اضافه' : 'افزودن شارژ به کیف پول'}
-                      onClick={() => {
-                        if (extraWalletTopupEnabled) {
-                          // Keep last amount so reopen restores it
-                          onExtraWalletTopupEnabledChange(false);
-                          return;
-                        }
-                        onExtraWalletTopupTomanChange(
-                          openExtraWalletTopupAmount(extraWalletTopupToman, visitTotalToman),
-                        );
-                        onExtraWalletTopupEnabledChange(true);
-                      }}
-                      className="shrink-0 px-0.5 text-lg font-bold leading-none text-primary hover:opacity-80"
-                    >
-                      {extraWalletTopupEnabled ? '−' : '+'}
-                    </button>
-                  )}
-                </div>
-              </div>
-              {showExtraWalletTopup && onExtraWalletTopupEnabledChange && onExtraWalletTopupTomanChange && (
-                <ExtraWalletTopupEditor
-                  enabled={extraWalletTopupEnabled}
-                  selectedToman={extraWalletTopupToman}
-                  onEnabledChange={onExtraWalletTopupEnabledChange}
-                  onSelectedTomanChange={onExtraWalletTopupTomanChange}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      </Accordion>
-
-      <div className="flex justify-center p-5 border-t border-dashed border-slate-200 space-s-2">
-        {loading && <Skeleton w="8rem" h="1.5rem" rounded="full" />}
         {!loading && (
-          <>
-            <div className="flex flex-col items-center justify-center gap-2">
-              {!!formattedDiscount && (
-                <div className="flex items-center gap-2 text-red-500">
-                  <Text fontWeight="medium" fontSize="sm">
-                    تخفیف:
-                  </Text>
-                  <Text fontWeight="medium" fontSize="sm">
-                    <TomanPrice>{formattedDiscount}</TomanPrice>
-                  </Text>
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <Text fontWeight="bold">مبلغ قابل پرداخت:</Text>
-                <Text fontWeight="bold" className="text-green-600">
-                  <TomanPrice>{formattedTotalPrice}</TomanPrice>
+          <div className="flex items-center justify-between gap-4">
+            <Text fontWeight="medium" fontSize="xs">
+              {priceText}
+            </Text>
+            <Text fontWeight="medium" fontSize="xs">
+              <TomanPrice>{formattedPrice}</TomanPrice>
+            </Text>
+          </div>
+        )}
+
+        {!loading && !!formattedTax && Number.isFinite(rialFromField(tax)) && rialFromField(tax) > 0 && (
+          <div className="flex items-center justify-between gap-4">
+            <Text fontWeight="medium" fontSize="xs">
+              مالیات
+            </Text>
+            <Text fontWeight="medium" fontSize="xs">
+              <TomanPrice>{formattedTax}</TomanPrice>
+            </Text>
+          </div>
+        )}
+        {!loading && !!formattedDiscount && (
+          <div className="flex items-center justify-between gap-4 text-green-700">
+            <Text fontWeight="medium" fontSize="xs">
+              جمع تخفیف‌ها
+            </Text>
+            <Text fontWeight="medium" fontSize="xs">
+              <TomanPrice>{formattedDiscount}</TomanPrice>
+            </Text>
+          </div>
+        )}
+
+        {!loading && showWalletRow && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <Text fontWeight="medium" fontSize="xs">
+                موجودی کیف پول
+              </Text>
+              <div className="flex items-center gap-1.5">
+                <Text fontWeight="medium" fontSize="xs">
+                  <TomanPrice>{formattedWalletAmount ?? '۰'}</TomanPrice>
                 </Text>
+                {showExtraWalletTopup && onExtraWalletTopupEnabledChange && onExtraWalletTopupTomanChange && (
+                  <button
+                    type="button"
+                    aria-label={extraWalletTopupEnabled ? 'بستن شارژ اضافه' : 'افزودن شارژ به کیف پول'}
+                    title={extraWalletTopupEnabled ? 'بستن شارژ اضافه' : 'افزودن شارژ به کیف پول'}
+                    onClick={() => {
+                      if (extraWalletTopupEnabled) {
+                        // Keep last amount so reopen restores it
+                        onExtraWalletTopupEnabledChange(false);
+                        return;
+                      }
+                      onExtraWalletTopupTomanChange(openExtraWalletTopupAmount(extraWalletTopupToman, visitTotalToman));
+                      onExtraWalletTopupEnabledChange(true);
+                    }}
+                    className="shrink-0 px-0.5 text-lg font-bold leading-none text-primary hover:opacity-80"
+                  >
+                    {extraWalletTopupEnabled ? '−' : '+'}
+                  </button>
+                )}
               </div>
-              <div dangerouslySetInnerHTML={{ __html: payment_description_html || '' }} />
             </div>
-          </>
+            {showExtraWalletTopup && onExtraWalletTopupEnabledChange && onExtraWalletTopupTomanChange && (
+              <ExtraWalletTopupEditor
+                enabled={extraWalletTopupEnabled}
+                selectedToman={extraWalletTopupToman}
+                onEnabledChange={onExtraWalletTopupEnabledChange}
+                onSelectedTomanChange={onExtraWalletTopupTomanChange}
+              />
+            )}
+          </div>
         )}
       </div>
-    </div>
+
+      <div className="mt-2.5 flex items-center justify-between gap-4 border-t border-slate-100 pt-2.5">
+        <Text fontWeight="semiBold" fontSize="xs" className="text-slate-900">
+          مبلغ قابل پرداخت
+        </Text>
+        {loading ? (
+          <Skeleton w="8rem" h="1.5rem" rounded="full" />
+        ) : (
+          <span className="inline-flex items-center gap-1 text-slate-900">
+            <strong className="text-sm font-semibold tabular-nums">{formattedTotalPrice ?? '—'}</strong>
+            <Toman className="text-xs" />
+          </span>
+        )}
+      </div>
+      {!loading && payment_description_html && (
+        <div className="mt-3 text-sm text-slate-500 [&>p]:m-0" dangerouslySetInnerHTML={{ __html: payment_description_html }} />
+      )}
+    </section>
   );
 };
 export default Invoice;

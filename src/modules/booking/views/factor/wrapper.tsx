@@ -1,14 +1,21 @@
+import useResponsive from '@/common/hooks/useResponsive';
+import haptic from '@/common/utils/haptics';
+import PaymentProgress from '@/modules/booking/components/factor/paymentProgress';
+import Modal from '@/common/components/atom/modal';
+import { Toman } from '@/common/components/atom/toman/toman';
 import { useCenterPayment } from '@/common/apis/services/factor/centerPayment';
 import { useConsultPayment } from '@/common/apis/services/factor/consultPayment';
 import Alert from '@/common/components/atom/alert/alert';
 import Button from '@/common/components/atom/button/button';
 import Text from '@/common/components/atom/text/text';
+import Skeleton from '@/common/components/atom/skeleton';
+import { addCommas } from '@persian-tools/persian-tools';
 import DiamondIcon from '@/common/components/icons/diamond';
 import { CENTERS } from '@/common/types/centers';
 import { checkPremiumUser } from '@/modules/bamdad/utils/checkPremiumUser';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
@@ -20,10 +27,7 @@ import useBooking from '../../hooks/booking';
 import { growthbook } from 'src/pages/_app';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { useDiscountInquiry } from '@/common/apis/services/factor/discountInquiry';
-import {
-  encodeExtraWalletTopupPaymentMethod,
-  tomanToRial,
-} from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
+import { encodeExtraWalletTopupPaymentMethod, tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 
 interface FactorWrapperProps {
   bookId?: string;
@@ -36,6 +40,7 @@ interface FactorWrapperProps {
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
+  const { isMobile } = useResponsive();
   const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise } = props;
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -70,7 +75,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           ...extra,
         },
       });
-    } catch {}
+    } catch {
+      // Diagnostics must not interrupt payment.
+    }
   };
 
   // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
@@ -108,6 +115,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     const timer = setTimeout(() => logFactorIssue('price_not_loaded', { has_user_center_id: !!userCenterId }), 10_000);
     return () => clearTimeout(timer);
   }, [isLogin, invoice.price, userCenterId, serviceId]);
+  const [payableAmount, setPayableAmount] = useState<number>();
+  const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
+  const [paymentActionPending, setPaymentActionPending] = useState(false);
+  const paymentRedirectStarted = useRef(false);
+  const lastHapticStage = useRef<string>();
+  const [paymentSheetHeight, setPaymentSheetHeight] = useState(420);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('');
   const [extraWalletTopupEnabled, setExtraWalletTopupEnabled] = useState(false);
 
@@ -176,7 +189,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   }, [isApplyPremiumDiscount]);
 
-  const handlePaymentAction = async ({
+  const performPaymentAction = async ({
     discountToken,
     bookId,
     paymentMethod,
@@ -246,6 +259,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                       group_expertise: groupExpertise,
                     },
                   });
+                  haptic('success');
+        paymentRedirectStarted.current = true;
                   location.assign(appendPaymentMethodToUrl(paymentData.url, gatewayPaymentMethod));
                   //location.assign(paymentData.url);
                   return;
@@ -293,6 +308,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             group_expertise: groupExpertise,
           },
         });
+        haptic('success');
+        paymentRedirectStarted.current = true;
         location.assign(appendPaymentMethodToUrl(data.url, gatewayPaymentMethod));
         //location.assign(data.url);
         return;
@@ -301,6 +318,42 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       toast.error(data?.message ?? 'یک خطای غیرمنتظره رخ داد.');
     }
   };
+
+  const handlePaymentAction = async (params: Parameters<typeof performPaymentAction>[0]) => {
+    if (paymentActionPending) return;
+    const doctorCard = document.querySelector('[data-factor-doctor-notice]');
+    const cardBottom = doctorCard?.getBoundingClientRect().bottom ?? 180;
+    setPaymentSheetHeight(Math.max(240, window.innerHeight - Math.max(16, cardBottom) - 24));
+    paymentRedirectStarted.current = false;
+    haptic('impact');
+    lastHapticStage.current = 'checking';
+    setPaymentActionPending(true);
+    try {
+      return await performPaymentAction(params);
+    } catch (error) {
+      paymentRedirectStarted.current = false;
+      const message = (error as any)?.response?.data?.message ?? (error as any)?.message;
+      toast.error(message || 'خطا در آماده‌سازی پرداخت. لطفاً دوباره تلاش کنید.');
+    } finally {
+      if (!paymentRedirectStarted.current) setPaymentActionPending(false);
+    }
+  };
+  const paymentPending = paymentActionPending || postLoginPaymentPending || bookLoading || getFirstFreeTime.loading || centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading;
+  const paymentStage = getFirstFreeTime.loading
+    ? 'در حال بررسی نوبت…'
+    : bookLoading
+      ? 'در حال رزرو نوبت…'
+      : 'در حال آماده‌سازی پرداخت…';
+
+  useEffect(() => {
+    if (!paymentPending) {
+      lastHapticStage.current = undefined;
+      return;
+    }
+    const stage = bookLoading ? 'reserving' : centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading ? 'payment' : 'checking';
+    if (stage !== lastHapticStage.current && stage !== 'checking') haptic('selection');
+    lastHapticStage.current = stage;
+  }, [paymentPending, bookLoading, centerPayment.isLoading, consultPayment.isLoading, discountInquiry.isLoading]);
 
   const getRules = () => {
     if (centerId === CENTERS.CONSULT) return [];
@@ -333,6 +386,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           handleDiscountSubmit(code);
         }}
         onPayment={handlePaymentAction}
+        onPayableAmountChange={setPayableAmount}
         selectedPaymentMethod={selectedPaymentMethod}
         onSelectionChange={handlePaymentMethodSelection}
         extraWalletTopupEnabled={extraWalletTopupEnabled}
@@ -355,8 +409,34 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           </div>
         </Alert>
       )}
-      <div className="fixed bottom-0 right-0 flex flex-col w-full p-4 bg-white md:p-0 md:static md:w-auto md:bg-transparent shadow-card md:shadow-none">
+      <Modal
+        isOpen={paymentPending && isMobile && centerId === CENTERS.CONSULT}
+        onClose={() => undefined}
+        name="factor-payment-progress"
+        dismissible={false}
+        noHeader
+        noLine
+        bodyClassName="!p-0"
+      >
+        <div className="flex flex-col items-center justify-center gap-4 px-5 md:!h-[320px]" style={{ height: paymentSheetHeight }} role="status" aria-live="polite" aria-busy="true">
+          <PaymentProgress stage={bookLoading ? 'reserving' : centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading ? 'payment' : 'checking'} />
+          <p className="text-sm font-semibold text-slate-900">{paymentStage}</p>
+        </div>
+      </Modal>
+      <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
+        <div className="flex shrink-0 flex-col gap-1 lg:hidden" aria-live="polite" aria-atomic="true">
+          <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
+          {isLoading || discount.discountLoading || payableAmount === undefined ? (
+            <Skeleton w="6rem" h="1.5rem" rounded="sm" />
+          ) : (
+            <span className="inline-flex items-center gap-1 text-slate-900">
+              <strong className="text-base sm:text-lg font-bold tabular-nums">{addCommas(Math.round(payableAmount / 10))}</strong>
+              <Toman className="text-xs" />
+            </span>
+          )}
+        </div>
         <Button
+          disabled={isLogin && (isLoading || discount.discountLoading || payableAmount === undefined)}
           onClick={() => {
             if (centerId === CENTERS.CONSULT && typeof window !== 'undefined') {
               window.pishani?.sendEvent?.('CLICK', {
@@ -369,13 +449,19 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             if (!isLogin) {
               return loginModal.handleOpenLoginModal({
                 state: true,
-                postLogin: userInfo =>
-                  handlePaymentAction({
+                postLogin: async userInfo => {
+                  setPostLoginPaymentPending(true);
+                  try {
+                    await handlePaymentAction({
                     discountToken: discount.discountToken,
                     bookId: bookId ?? '',
                     paymentMethod: selectedPaymentMethod,
                     userDataFromLogin: userInfo,
-                  }),
+                    });
+                  } finally {
+                    setPostLoginPaymentPending(false);
+                  }
+                },
               });
             }
             handlePaymentAction({
@@ -384,8 +470,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               paymentMethod: selectedPaymentMethod,
             });
           }}
-          className="self-end w-full md:w-auto"
-          loading={centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading}
+          className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
+          loading={postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
           {centerId === CENTERS.CONSULT ? 'پرداخت و آغاز گفتگو' : 'پرداخت و ثبت نوبت'}
         </Button>
@@ -395,3 +481,4 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 };
 
 export default FactorWrapper;
+

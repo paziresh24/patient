@@ -1,0 +1,23 @@
+.scene { position: relative; width: 160px; height: 128px; }
+.ticket { position: absolute; top: 8px; left: 24px; width: 112px; height: 108px; border: 1px solid #dce1ec; border-radius: 10px; background: white; box-shadow: 0 4px 14px rgba(15,23,42,.06); transition: transform 240ms cubic-bezier(.23,1,.32,1); }
+.heading { display: flex; align-items: center; gap: 6px; padding: 13px 12px 10px; }
+.heading span:first-child { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 3px; }
+.heading span:last-child { width: 40px; height: 4px; background: #dce1ec; border-radius: 2px; }
+.slots { position: relative; display: flex; gap: 5px; margin: 0 12px; direction: ltr; }
+.slot { display: flex; width: 25px; height: 20px; align-items: center; justify-content: center; border: 1px solid #e8ecf2; border-radius: 4px; }
+.slot span { width: 13px; height: 2px; border-radius: 2px; background: #cbd5e1; }
+.selection { position: absolute; left: 0; top: 0; width: 25px; height: 20px; border: 1.5px solid currentColor; border-radius: 4px; background: rgba(63,95,255,.06); transform: translateX(30px); transition: transform 240ms cubic-bezier(.23,1,.32,1); }
+.scene[data-stage='checking'] .selection { animation: search 1.8s cubic-bezier(.77,0,.175,1) infinite; }
+.divider { margin-top: 13px; border-top: 1px dashed #dce1ec; }
+.details { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; }
+.details span { width: 40px; height: 3px; border-radius: 2px; background: #e2e8f0; }
+.details span:last-child { width: 26px; }
+.confirmation { position: absolute; bottom: 9px; left: 12px; opacity: 0; transform: scale(.9); transition: opacity 200ms, transform 200ms cubic-bezier(.23,1,.32,1); }
+.scene[data-stage='payment'] .confirmation { opacity: 1; transform: scale(1); }
+.scene[data-stage='reserving'] .selection { animation: pending 1.2s linear infinite; }
+.card { position: absolute; bottom: 0; right: 4px; display: flex; width: 52px; height: 40px; align-items: center; justify-content: center; border: 1px solid #dce1ec; border-radius: 7px; background: white; box-shadow: 0 3px 10px rgba(15,23,42,.05); opacity: 0; transform: translateY(8px) rotate(-6deg); transition: opacity 240ms, transform 240ms cubic-bezier(.23,1,.32,1); }
+.scene[data-stage='payment'] .card { opacity: 1; transform: translateY(0) rotate(-6deg); }
+.scene[data-stage='payment'] .ticket { transform: translate(-8px,-4px) rotate(3deg); }
+@keyframes search { 0%,15%,100% { transform: translateX(0); } 35%,50% { transform: translateX(30px); } 70%,85% { transform: translateX(60px); } }
+@keyframes pending { 0%,100% { opacity: .4; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .selection { animation: none !important; } .ticket, .selection, .confirmation, .card { transition: none; } }

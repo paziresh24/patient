@@ -12,6 +12,7 @@ const Transition = dynamic(() => import('../transition'));
 const MODAL_LEVEL = 5;
 
 export interface ModalProps {
+  dismissible?: boolean;
   isOpen: boolean;
   onClose: (_?: any) => void;
   children: React.ReactNode;
@@ -37,7 +38,7 @@ const DesktopModal = (props: ModalProps) => {
         animation="fade"
         duration={180}
         className="fixed top-0 bottom-0 left-0 right-0 flex items-end md:pb-14 z-infinity pointer-events-auto overscroll-none md:pt-20 md:justify-center md:items-start bg-slate-900 bg-opacity-60"
-        onClick={onClose}
+        onClick={props.dismissible === false ? undefined : onClose}
         id="modal"
       >
         <Transition
@@ -59,7 +60,7 @@ const DesktopModal = (props: ModalProps) => {
           {!noHeader && (
             <div className="flex items-center justify-between p-4 border-b border-slate-100">
               <span className="font-bold line-clamp-1">{title}</span>
-              <CloseIcon onClick={onClose} className="cursor-pointer" />
+              <CloseIcon onClick={props.dismissible === false ? undefined : onClose} className="cursor-pointer" />
             </div>
           )}
           <div className={classNames('p-5 flex-grow overflow-auto no-scroll', bodyClassName, { 'overflow-visible': noScroll })}>
@@ -77,7 +78,7 @@ const DesktopModal = (props: ModalProps) => {
  */
 export const Modal = (props: ModalProps) => {
   const { isMobile } = useResponsive();
-  useSheetHistory(props.isOpen && isMobile, props.onClose, props.name ?? 'modal');
+  useSheetHistory(props.isOpen && isMobile && props.dismissible !== false, props.onClose, props.name ?? 'modal');
   if (!isMobile) return <DesktopModal {...props} />;
   return <MobileModal {...props} />;
 };
@@ -87,6 +88,7 @@ const MobileModal = (props: ModalProps) => {
 
   return (
     <DsDrawer
+      dismissible={props.dismissible}
       open={isOpen}
       onOpenChange={next => !next && onClose()}
       title={typeof title === 'string' ? title : undefined}
@@ -102,7 +104,7 @@ const MobileModal = (props: ModalProps) => {
           </Drawer.Title>
           <button
             type="button"
-            onClick={onClose}
+            onClick={props.dismissible === false ? undefined : onClose}
             aria-label="بستن"
             className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
           >
