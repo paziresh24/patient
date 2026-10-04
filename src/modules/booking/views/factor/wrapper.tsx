@@ -17,6 +17,7 @@ import { checkPremiumUser } from '@/modules/bamdad/utils/checkPremiumUser';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
@@ -42,7 +43,9 @@ import {
   savePendingTopup,
   stripTopupParams,
 } from '@/modules/booking/utils/topupFirst';
-import { getBalance } from '@/common/apis/services/wallet/getBalance';
+import { useDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
+import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
+import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 
 interface FactorWrapperProps {
@@ -54,11 +57,13 @@ interface FactorWrapperProps {
   respiteToRefundAfterDelete?: string;
   doctorName?: string;
   groupExpertise?: string;
+  /** Doctor slug — top-up-first needs the doctor's online channels to book for the chosen patient. */
+  doctorSlug?: string;
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, disabled = false } = props;
+  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, disabled = false } = props;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -78,7 +83,20 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const { handleBook, isLoading: bookLoading } = useBooking();
   // Top-up first (online visit, no booking yet): pay charges the wallet; booking runs after the return.
   const isTopupFirstOn = useFeatureIsOn(TOPUP_FIRST_FEATURE) && centerId === CENTERS.CONSULT && !bookId;
-  const [topupResume, setTopupResume] = useState<'idle' | 'booking' | 'failed'>('idle');
+  const doctorOnlineChannels = useDoctorOnlineChannels(doctorSlug, { enabled: isTopupFirstOn && !!doctorSlug });
+  const [topupResume, setTopupResume] = useState<'idle' | 'select-user' | 'booking' | 'failed'>('idle');
+  // Back from a successful top-up: hide the invoice before first paint so it never flashes.
+  // Read from the router so the server-rendered HTML is hidden too (no flash before hydration).
+  const { query: routerQuery } = useRouter();
+  const [topupReturning, setTopupReturning] = useState(routerQuery[TOPUP_RETURN_PARAM] === 'success');
+  useEffect(() => {
+    if (!topupReturning) return;
+    const fallback = setTimeout(() => setTopupReturning(false), 15_000);
+    return () => clearTimeout(fallback);
+  }, []);
+  // Paid already — the invoice must not come back (patient choice, booking, retry). The return
+  // params stay in the URL until booking succeeds, so a reload lands here again.
+  const hideInvoice = topupResume !== 'idle' || topupReturning;
 
   // TEMP: measure how often factor users hit "no price" / booking errors. Remove after analysis.
   const logFactorIssue = (reason: string, extra: Record<string, unknown> = {}) => {
@@ -219,6 +237,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userDataFromLogin = null,
     discountCode,
     fromWallet = false,
+    patient,
   }: {
     discountToken?: string;
     bookId?: string;
@@ -228,6 +247,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     discountCode?: string;
     /** Book and pay from the wallet — used after a successful top-up return. */
     fromWallet?: boolean;
+    /** Patient picked after the top-up return — books directly for them (no finalize step). */
+    patient?: any;
   }): Promise<unknown> => {
     const canProceed = createActionGuard();
     if (!canProceed()) return;
@@ -296,12 +317,14 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               server_id: '1',
             },
             timeId: reserveId as string,
-            user: {
-              name: '',
-              family: '',
-              cell: userDataFromLogin?.cell ?? userInfo?.cell,
-              messengerType: 'skip_select_user',
-            },
+            user: patient
+              ? { ...patient, messengerType: (doctorOnlineChannels.data ?? []).includes('whatsapp') ? 'hami' : 'eitaa' }
+              : {
+                  name: '',
+                  family: '',
+                  cell: userDataFromLogin?.cell ?? userInfo?.cell,
+                  messengerType: 'skip_select_user',
+                },
             paymentMethod: gatewayPaymentMethod,
           },
           {
@@ -404,6 +427,19 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   };
 
+  // Back from the gateway restores this page from the bfcache with the payment sheet still open —
+  // the redirect never finished from this page's point of view, so reset the pending state.
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted || !paymentRedirectStarted.current) return;
+      paymentRedirectStarted.current = false;
+      setPaymentActionPending(false);
+      setPostLoginPaymentPending(false);
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, []);
+
   const handlePaymentAction = async (params: Parameters<typeof performPaymentAction>[0]) => {
     if (paymentActionPending) return;
     const doctorCard = document.querySelector('[data-factor-doctor-notice]');
@@ -443,10 +479,17 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // Back from the top-up gateway: book and pay from the wallet.
   const topupResumeStarted = useRef(false);
   const topupDiscountCode = useRef<string>();
-  const bookFromWallet = async () => {
+  const topupPendingUuid = useRef<string>();
+  const topupPatient = useRef<any>();
+  const bookFromWallet = async (patient?: any) => {
+    if (patient) topupPatient.current = patient;
+    if (!topupPatient.current) return setTopupResume('select-user');
+    const pending = topupPendingUuid.current ? loadPendingTopup(topupPendingUuid.current) : null;
+    if (pending) savePendingTopup({ ...pending, bookingStarted: true });
     setTopupResume('booking');
     paymentRedirectStarted.current = false;
-    await handlePaymentAction({ discountCode: topupDiscountCode.current, fromWallet: true });
+    await handlePaymentAction({ discountCode: topupDiscountCode.current, fromWallet: true, patient: topupPatient.current });
+    clearPendingTopup();
     if (!paymentRedirectStarted.current) setTopupResume('failed');
   };
   useEffect(() => {
@@ -456,7 +499,6 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     const uuid = params.get(TOPUP_UUID_PARAM);
     if (!status || !uuid || !isLogin || !serviceId || !userCenterId) return;
     topupResumeStarted.current = true;
-    window.history.replaceState(window.history.state, '', stripTopupParams(window.location.href));
     const pending = loadPendingTopup(uuid);
     splunkInstance('booking').sendEvent({
       group: 'FinancialTransactions',
@@ -464,6 +506,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       event: { center_id: centerId, user_id: userInfo.id, doctor_name: doctorName, status, has_pending: !!pending },
     });
     if (status !== 'success') {
+      window.history.replaceState(window.history.state, '', stripTopupParams(window.location.href));
+      setTopupReturning(false);
       clearPendingTopup();
       toast.error('پرداخت انجام نشد.');
       return;
@@ -474,23 +518,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       setTopupResume('failed');
       return;
     }
-    savePendingTopup({ ...pending, bookingStarted: true });
     topupDiscountCode.current = pending.discountCode;
-    setTopupResume('booking');
-    void (async () => {
-      try {
-        // The top-up can reach the balance a moment after the gateway returns.
-        for (let attempt = 0; attempt < 5; attempt++) {
-          const { data } = await getBalance();
-          if ((Number(data?.data?.balance) || 0) >= pending.requiredRial) break;
-          await new Promise(resolve => setTimeout(resolve, 1500));
-        }
-      } catch {
-        // Booking below reports its own error.
-      }
-      await bookFromWallet();
-      clearPendingTopup();
-    })();
+    topupPendingUuid.current = uuid;
+    // Booking waits for the patient choice; the slow services run after it.
+    setTopupResume('select-user');
   }, [isTopupFirstOn, isLogin, serviceId, userCenterId]);
 
   const getRules = () => {
@@ -508,7 +539,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 
   return (
     <div className="flex flex-col w-full space-y-6">
-      <fieldset disabled={disabled} className="min-w-0 w-full">
+      <fieldset disabled={disabled} className={`min-w-0 w-full ${hideInvoice ? 'hidden' : ''}`}>
       <Factor
         {...invoice}
         {...discount}
@@ -541,6 +572,23 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         rules={getRules()?.filter(Boolean) as string[]}
       />
       </fieldset>
+      {topupReturning && topupResume === 'idle' && (
+        <div className="flex justify-center p-10" role="status" aria-live="polite">
+          <Loading />
+        </div>
+      )}
+      {topupResume === 'select-user' && (
+        <div className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card">
+          <Text fontWeight="bold">لطفا بیمار را انتخاب کنید</Text>
+          <SelectUserWrapper
+            loading={doctorOnlineChannels.isLoading}
+            onSubmit={(patient: any) => void bookFromWallet(patient)}
+            shouldShowMessengers={false}
+            submitButtonText="ثبت نوبت و آغاز گفتگو"
+            showTermsAndConditions={false}
+          />
+        </div>
+      )}
       {topupResume === 'failed' && (
         <Alert severity="warning" className="p-4 flex flex-col gap-3">
           <Text fontSize="sm" fontWeight="medium" className="text-amber-800">
@@ -571,11 +619,11 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         bodyClassName="!p-0"
       >
         <div className="flex flex-col items-center justify-center gap-4 px-5 md:!h-[320px]" style={{ height: paymentSheetHeight }} role="status" aria-live="polite" aria-busy="true">
-          <PaymentProgress stage={bookLoading ? 'reserving' : centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading ? 'payment' : 'checking'} />
-          <p className="text-sm font-semibold text-slate-900">{topupResume === 'booking' ? 'پرداخت موفق بود؛ در حال ثبت نوبت…' : paymentStage}</p>
+          <PaymentProgress stage={topupResume === 'booking' ? 'checking' : bookLoading ? 'reserving' : centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading ? 'payment' : 'checking'} />
+          <p className="text-sm font-semibold text-slate-900">{topupResume === 'booking' ? 'در حال ثبت نوبت…' : paymentStage}</p>
         </div>
       </Modal>
-      <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
+      <div className={`fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none ${hideInvoice ? 'hidden' : ''}`}>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_INVOICE_EVENT))}
@@ -633,7 +681,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             });
           }}
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
-          loading={postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
+          loading={(isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
           {centerId === CENTERS.CONSULT ? 'پرداخت و آغاز گفتگو' : 'پرداخت و ثبت نوبت'}
         </Button>
