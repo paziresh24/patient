@@ -1,3 +1,4 @@
+import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { getDoctorCenters } from '@/common/apis/services/doctor/getDoctorCenters';
 import {
@@ -6,9 +7,6 @@ import {
 } from '@/common/apis/services/doctor/validateDoctorSlug';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
-import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
-import { useDoctorFullName } from '@/common/hooks/useDoctorFullName';
-import { useDoctorImage } from '@/common/hooks/useDoctorImage';
 import { CENTERS } from '@/common/types/centers';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import { getImageUrl } from '@/common/utils/getImageUrl';
@@ -29,9 +27,7 @@ export const DoctorInvoiceNotice = ({
   serviceId: string;
   userCenterId?: string;
 }) => {
-  const { data: fullName, isLoading: isFullNameLoading } = useDoctorFullName(slug);
-  const { data: expertises, isLoading: isExpertiseLoading } = useDoctorExpertise(slug);
-  const { data: doctorImage } = useDoctorImage(slug);
+  const { fullName: { data: fullName, isLoading: isFullNameLoading }, expertises: { data: expertises, isLoading: isExpertiseLoading }, image: { data: doctorImage } } = useFactorDoctorData(slug);
   const centersQuery = useQuery([ServerStateKeysEnum.DoctorCenters, slug], () => getDoctorCenters(slug), {
     enabled: !!slug && !userCenterIdProp,
     staleTime: 60_000,
@@ -41,7 +37,7 @@ export const DoctorInvoiceNotice = ({
     ['doctorSlugForFactorImage', slug],
     () => validateDoctorSlug(slug),
     {
-      enabled: !!slug,
+      enabled: !!slug && !doctorImage?.image,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       staleTime: 5 * 60 * 1000,
@@ -77,7 +73,8 @@ export const DoctorInvoiceNotice = ({
     : '';
 
   return (
-    <div className="w-full p-3 mb-2 space-y-3 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
+    <div data-factor-doctor-notice className="w-full p-3 mb-2 space-y-3 bg-white md:rounded-lg shadow-card md:mb-0 lg:sticky lg:top-6 lg:p-4 ">
+      <div data-factor-doctor-card>
       <DoctorInfo
         className="p-4 rounded-lg bg-slate-100"
         avatar={doctorAvatar}
@@ -85,21 +82,20 @@ export const DoctorInvoiceNotice = ({
         expertise={expertiseLabel}
         isLoading={isLoading}
       />
-      {isLoading && <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />}
-      {!isLoading && (
-        <div className="flex flex-col p-2 space-y-1  border-r-2 border-slate-200">
+      </div>
+      {(isLoading || isFreeturnLoading) && (
+        <div aria-busy="true" aria-label="در حال دریافت پیام پزشک" className="relative mr-auto ml-2 h-[104px] w-[92%] animate-pulse rounded-2xl rounded-tl-sm bg-slate-100 motion-reduce:animate-none before:absolute before:-left-2 before:top-0 before:h-3 before:w-3 before:bg-slate-100 before:[clip-path:polygon(0_0,100%_0,100%_100%)]" />
+      )}
+      {!isLoading && !isFreeturnLoading && (
+        <div className="relative mr-auto ml-2 flex w-fit max-w-[92%] lg:max-w-full flex-col gap-1.5 rounded-2xl rounded-tl-sm bg-slate-100 px-4 py-3 text-right before:absolute before:-left-2 before:top-0 before:h-3 before:w-3 before:bg-slate-100 before:[clip-path:polygon(0_0,100%_0,100%_100%)]">
           <Text fontSize="sm" as="p">
             سلام. من {doctorName} هستم.
           </Text>
           <Text as="p" fontSize="sm" align="justify" className="leading-6">
             پس از نهایی شدن نوبت،{' '}
-            {isFreeturnLoading ? (
-              <Skeleton w="8rem" h="1rem" className="inline-block align-middle" rounded="sm" />
-            ) : (
-              <Text className="text-primary" fontWeight="semiBold">
-                {freeturnText}
-              </Text>
-            )}{' '}
+            <Text className="text-primary" fontWeight="semiBold">
+              {freeturnText}
+            </Text>{' '}
             شما را آنلاین ویزیت خواهم کرد.
           </Text>
         </div>

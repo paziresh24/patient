@@ -20,6 +20,7 @@ const DESKTOP_EXIT_MS = 200;
 const MOBILE_CLICK_SHIELD_MS = 900;
 
 interface DsDrawerProps {
+  dismissible?: boolean;
   trigger?: ReactNode;
   title?: string;
   description?: string;
@@ -170,6 +171,7 @@ const DesktopDrawerPanel = ({
 };
 
 const MobileDrawerPanel = ({
+  dismissible,
   title,
   description,
   children,
@@ -183,6 +185,7 @@ const MobileDrawerPanel = ({
   onAnimationEnd,
   hasVisibleTitle,
 }: {
+  dismissible?: boolean;
   hasVisibleTitle?: boolean;
   title?: string;
   description?: string;
@@ -202,6 +205,7 @@ const MobileDrawerPanel = ({
 
   return (
     <Root
+      dismissible={dismissible}
       open={mobileOpen}
       onOpenChange={onMobileOpenChange}
       onAnimationEnd={onAnimationEnd}
@@ -225,7 +229,7 @@ const MobileDrawerPanel = ({
           dir="rtl"
         >
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
-            <Drawer.Handle className="!h-1 !w-10 !rounded-full !bg-slate-200 transition-transform duration-200 active:scale-95" />
+            <Drawer.Handle disabled={!dismissible} className="!h-1 !w-10 !rounded-full !bg-slate-200 transition-transform duration-200 active:scale-95" />
           </div>
           <div
             className={classNames(
@@ -247,6 +251,7 @@ const MobileDrawerPanel = ({
 };
 
 export const DsDrawer = ({
+  dismissible = true,
   trigger,
   title,
   description,
@@ -470,6 +475,7 @@ export const DsDrawer = ({
     <>
       <ClientOnlyPortal selector="body">
         <MobileDrawerPanel
+          dismissible={dismissible}
           title={title}
           description={description}
           className={className}
