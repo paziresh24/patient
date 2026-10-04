@@ -33,7 +33,7 @@ export const OnlineVisitStatusTimeline = ({ state }: OnlineVisitStatusTimelinePr
       <span
         aria-hidden
         className="absolute top-[9px] h-[1.5px] rounded bg-green-600/35 transition-all duration-500"
-        style={{ right: '12.5%', width: `${currentStep * 25}%` }}
+        style={{ right: '12.5%', width: `${Math.min(currentStep, 3) * 25}%` }}
       />
       {STEPS.map((label, index) => {
         const isDone = index < currentStep;
