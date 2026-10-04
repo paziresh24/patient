@@ -22,6 +22,7 @@ import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
 import { useFactorActionGuard } from '../../hooks/factor/useFactorActionGuard';
 import Factor from './factor';
+import { useVpnPaymentHint } from '../../components/factor/vpnHint/vpnHint';
 import { splunkInstance } from '@/common/services/splunk';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import useFirstFreeTime from '../../hooks/selectTime/useFirstFreeTime';
@@ -112,6 +113,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userCenterId: userCenterId,
   });
   const discountInquiry = useDiscountInquiry();
+  const vpnHint = useVpnPaymentHint();
 
   // TEMP: price still missing 10s after login → invoice never loaded.
   useEffect(() => {
@@ -444,6 +446,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           <p className="text-sm font-semibold text-slate-900">{paymentStage}</p>
         </div>
       </Modal>
+      {vpnHint.sheet}
       <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
         <button
           type="button"
@@ -465,7 +468,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </button>
         <Button
           disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
-          onClick={() => {
+          onClick={() => vpnHint.guard(() => {
             const canProceed = createActionGuard();
             if (!canProceed()) return;
             if (centerId === CENTERS.CONSULT && typeof window !== 'undefined') {
@@ -500,7 +503,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               bookId: bookId ?? '',
               paymentMethod: selectedPaymentMethod,
             });
-          }}
+          })}
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
           loading={postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
