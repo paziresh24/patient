@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { useSearch } from '@/common/apis/services/search/search';
 import Alert from '@/common/components/atom/alert';
 import Button from '@/common/components/atom/button';
@@ -65,7 +66,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     handleOpen();
   };
 
-  const handleClickDcotorCardDoctor = ({ url }: { url: string }) => {
+  const handleClickDcotorCardDoctor = ({ url, doctor }: { url: string; doctor?: any }) => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-click-doctor-card',
@@ -73,7 +74,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         slug: url.replace('/dr/', ''),
       },
     });
-    location.assign(url.replace('/dr/', '/booking/') + '?centerId=5532&skipTimeSelectStep=true');
+    location.assign(onlineVisitFactorUrl(doctor ?? { url }));
   };
 
   const handleClickMoreDoctors = () => {
@@ -237,7 +238,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
             <Alert severity="success" className="p-3 text-green-700 text-sm font-medium">
               بدون خروج از منزل، آنلاین ویزیت شوید.
             </Alert>
-            <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url })}>
+            <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
               <SearchCard
                 avatarSize="lg"
                 baseInfo={{

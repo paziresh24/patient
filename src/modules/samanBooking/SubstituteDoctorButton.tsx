@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { useSearch } from '@/common/apis/services/search/search';
 import Button from '@/common/components/atom/button';
 import Loading from '@/common/components/atom/loading';
@@ -84,7 +85,8 @@ const SubstituteDoctorButton = ({
     handleOpen();
   };
 
-  const handleClickDoctorCard = ({ url, element }: { url: string; element: any }) => {
+  const handleClickDoctorCard = ({ doctor, element }: { doctor: any; element: any }) => {
+    const url: string = doctor.url ?? '';
     splunkInstance('search').sendEvent({
       group: 'profile_visit_online_doctor_recommendation',
       type: 'profile_visit_online_doctor_recommendation-click-doctor-card',
@@ -93,10 +95,7 @@ const SubstituteDoctorButton = ({
         variant: 'online-first',
       },
     });
-    if (element == 'button') {
-      return location.assign(url.replace('/dr/', '/booking/') + '?centerId=5532&skipTimeSelectStep=true');
-    }
-    return location.assign(url + '?centerTarget=5532');
+    return location.assign(onlineVisitFactorUrl(doctor));
   };
 
   const handleClickInPersonLine = () => {
@@ -139,7 +138,7 @@ const SubstituteDoctorButton = ({
   };
 
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
-  const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
+
 
   // The auto-open fires ~6s after the substitute arrives, and it reports which popup the visitor
   // saw. Two things it must not do (both seen 2026-09-20):
@@ -182,35 +181,7 @@ const SubstituteDoctorButton = ({
             <div className="flex bg-slate-50 border-slate-200 text-slate-900 items-center p-3 space-s-2 rounded-md border">
               <Text className="text-sm font-medium">{displayName} نوبت اینترنتی ندارد.</Text>
             </div>
-            <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
-              <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
-              <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
-            </div>
-            <div onClick={() => handleClickDoctorCard({ url: substituteDoctor.url, element: 'card' })}>
-              <SearchCard
-                avatarSize="lg"
-                baseInfo={{
-                  displayName: substituteDoctor.title,
-                  expertise: substituteDoctor.display_expertise,
-                  isVerify: true,
-                  avatar: substituteDoctor.image,
-                  rate: raviRate,
-                  isOnline: true,
-                }}
-                type="doctor"
-                className="shadow-none !py-0 lg:!py-0 cursor-pointer"
-                actions={[
-                  {
-                    text: `ویزیت آنلاین با دکتر ${substituteDoctor.title}`,
-                    outline: false,
-                    description: '',
-                    action() {
-                      handleClickDoctorCard({ url: substituteDoctor.url, element: 'button' });
-                    },
-                  },
-                ]}
-              />
-            </div>
+            <SubstituteDoctorSuggestion doctor={substituteDoctor} groupName={groupName} onSelect={element => handleClickDoctorCard({ doctor: substituteDoctor, element })} />
           </div>
         )}
         {inPersonLine && (
@@ -227,4 +198,39 @@ const SubstituteDoctorButton = ({
   );
 };
 
+
+export const SubstituteDoctorSuggestion = ({ doctor, groupName, onSelect, hideBanner = false }: { doctor: any; groupName?: string; onSelect: (element: 'card' | 'button') => void; hideBanner?: boolean }) => {
+  const raviRate = useRaviCardRate(doctorSlugFromSearchHit(doctor));
+  return <div className="flex flex-col mb-2 space-y-2">
+            {!hideBanner && <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
+              <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
+              <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
+            </div>}
+            <div onClick={event => { if (!(event.target as HTMLElement).closest('button')) onSelect('card'); }}>
+              <SearchCard
+                avatarSize="lg"
+                baseInfo={{
+                  displayName: doctor.title,
+                  expertise: doctor.display_expertise,
+                  isVerify: true,
+                  avatar: doctor.image,
+                  rate: raviRate,
+                  isOnline: true,
+                }}
+                type="doctor"
+                className="shadow-none !py-0 lg:!py-0 cursor-pointer"
+                actions={[
+                  {
+                    text: `ویزیت آنلاین با دکتر ${doctor.title}`,
+                    outline: false,
+                    description: '',
+                    action() {
+                      onSelect('button');
+                    },
+                  },
+                ]}
+              />
+            </div>
+  </div>;
+};
 export default SubstituteDoctorButton;

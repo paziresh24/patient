@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
+import { useFactorActionGuard } from '../../hooks/factor/useFactorActionGuard';
 import Factor from './factor';
 import { splunkInstance } from '@/common/services/splunk';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
@@ -30,6 +31,7 @@ import { useDiscountInquiry } from '@/common/apis/services/factor/discountInquir
 import { encodeExtraWalletTopupPaymentMethod, tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 
 interface FactorWrapperProps {
+  disabled?: boolean;
   bookId?: string;
   userCenterId?: string;
   serviceId?: string;
@@ -41,7 +43,8 @@ interface FactorWrapperProps {
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise } = props;
+  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, disabled = false } = props;
+  const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
   const userInfo = useUserInfoStore(state => state.info);
@@ -111,10 +114,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 
   // TEMP: price still missing 10s after login → invoice never loaded.
   useEffect(() => {
-    if (!isLogin || invoice.price) return;
+    if (disabled || !isLogin || invoice.price) return;
     const timer = setTimeout(() => logFactorIssue('price_not_loaded', { has_user_center_id: !!userCenterId }), 10_000);
     return () => clearTimeout(timer);
-  }, [isLogin, invoice.price, userCenterId, serviceId]);
+  }, [disabled, isLogin, invoice.price, userCenterId, serviceId]);
   const [payableAmount, setPayableAmount] = useState<number>();
   const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
   const [paymentActionPending, setPaymentActionPending] = useState(false);
@@ -184,10 +187,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   );
 
   useEffect(() => {
-    if (isApplyPremiumDiscount) {
+    if (!disabled && isApplyPremiumDiscount) {
       handleDiscountSubmit(premiumOnlineVistDiscountCode);
     }
-  }, [isApplyPremiumDiscount]);
+  }, [disabled, isApplyPremiumDiscount]);
 
   const performPaymentAction = async ({
     discountToken,
@@ -200,12 +203,15 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     paymentMethod?: string;
     userDataFromLogin?: any;
   }) => {
+    const canProceed = createActionGuard();
+    if (!canProceed()) return;
     const gatewayPaymentMethod = resolvePaymentMethodForGateway(paymentMethod);
     if (serviceId || bookId) {
       if (!bookId) {
         let reserveId: string | undefined;
 
         const freeturnData = await getFirstFreeTime.getFirstFreeTime();
+        if (!canProceed()) return;
         if (!freeturnData.timeId) {
           logFactorIssue('free_turn_error', { message: freeturnData?.message, has_price: !!invoice.price });
           return toast.error(freeturnData?.message ?? 'خطا در دریافت نوبت خالی پزشک.');
@@ -230,6 +236,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           },
           {
             async onSuccess(data) {
+              if (!canProceed()) return;
               if (data.payment.reqiure_payment === '1') {
                 let discountToken;
                 if (discount?.isValidDiscount && discount?.code) {
@@ -242,11 +249,13 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   });
                   discountToken = discountInquiryForToken?.data.result?.token;
                 }
+                if (!canProceed()) return;
                 const { data: paymentData } = await [centerId === CENTERS.CONSULT ? consultPayment : centerPayment][0].mutateAsync({
                   book_id: data?.book_info?.id as string,
                   ...(discountToken && { discount_token: discountToken }),
                   ...(gatewayPaymentMethod && { payment_method: gatewayPaymentMethod }),
                 });
+                if (!canProceed()) return;
                 if (paymentData.status) {
                   splunkInstance('booking').sendEvent({
                     group: 'FinancialTransactions',
@@ -296,6 +305,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         ...(discountToken && { discount_token: discountToken }),
         ...(gatewayPaymentMethod && { payment_method: gatewayPaymentMethod }),
       });
+      if (!canProceed()) return;
       if (data.status) {
         splunkInstance('booking').sendEvent({
           group: 'FinancialTransactions',
@@ -370,6 +380,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 
   return (
     <div className="flex flex-col w-full space-y-6">
+      <fieldset disabled={disabled} className="min-w-0 w-full">
       <Factor
         {...invoice}
         {...discount}
@@ -377,10 +388,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         bookId={bookId ?? ''}
         loading={isLoading || !invoice.price}
         onSubmitDiscount={(code: string) => {
+          const canProceed = createActionGuard();
+          if (!canProceed()) return;
           if (!isLogin) {
             return loginModal.handleOpenLoginModal({
               state: true,
-              postLogin: userInfo => handleDiscountSubmit(code),
+              postLogin: userInfo => { if (canProceed()) void handleDiscountSubmit(code); },
             });
           }
           handleDiscountSubmit(code);
@@ -399,6 +412,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         }
         rules={getRules()?.filter(Boolean) as string[]}
       />
+      </fieldset>
       {isApplyPremiumDiscount && (
         <Alert severity="warning" className="p-4">
           <div className="flex items-center space-s-2 text-amber-700">
@@ -424,7 +438,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </div>
       </Modal>
       <div className="fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none">
-        <div className="flex shrink-0 flex-col gap-1 lg:hidden" aria-live="polite" aria-atomic="true">
+        <div className={`flex shrink-0 flex-col gap-1 lg:hidden ${disabled ? 'invisible' : ''}`} aria-live="polite" aria-atomic="true">
           <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
           {isLoading || discount.discountLoading || payableAmount === undefined ? (
             <Skeleton w="6rem" h="1.5rem" rounded="sm" />
@@ -436,8 +450,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           )}
         </div>
         <Button
-          disabled={isLogin && (isLoading || discount.discountLoading || payableAmount === undefined)}
+          disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
           onClick={() => {
+            const canProceed = createActionGuard();
+            if (!canProceed()) return;
             if (centerId === CENTERS.CONSULT && typeof window !== 'undefined') {
               window.pishani?.sendEvent?.('CLICK', {
                 action: 'consult_payment_start_chat',
@@ -450,6 +466,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               return loginModal.handleOpenLoginModal({
                 state: true,
                 postLogin: async userInfo => {
+                  if (!canProceed()) return;
                   setPostLoginPaymentPending(true);
                   try {
                     await handlePaymentAction({
