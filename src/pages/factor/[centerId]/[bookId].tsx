@@ -1,5 +1,5 @@
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
-import { useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
+import { getBooksTelemetry, useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
 import Badge from '@/common/components/atom/badge/badge';
 import Divider from '@/common/components/atom/divider/divider';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
@@ -22,10 +22,11 @@ import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
-import { ReactElement, useEffect, useMemo } from 'react';
+import { ReactElement, useEffect, useMemo, useRef } from 'react';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
+import { splunkInstance } from '@/common/services/splunk';
 
 const Factor = () => {
   const {
@@ -33,6 +34,7 @@ const Factor = () => {
   } = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPending = useUserInfoStore(state => state.pending);
+  const userInfo = useUserInfoStore(state => state.info);
   const { handleOpenLoginModal } = useLoginModalContext();
   // Shared, deduped fetch of the book row — useInvoice reads the price from the same cache
   // entry, so POST /api/getBooks fires once (was: page effect + invoice effect, twice).
@@ -61,6 +63,34 @@ const Factor = () => {
   const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
   // getBooks settled with an empty result — the factor does not exist (bad/expired link).
   const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData;
+  // The not-found state unmounts the factor UI, so the terminal-state collector must live
+  // here (the wrapper's own collector only covers states that keep it mounted).
+  const sentNotFoundRef = useRef<string>();
+  useEffect(() => {
+    if (!isFactorNotFound || !bookId || !isLogin) return;
+    const key = `factor_not_found:${bookId}`;
+    if (sentNotFoundRef.current === key) return;
+    sentNotFoundRef.current = key;
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'FactorIssue',
+        type: 'factor_not_found',
+        event: {
+          center_id: centerId,
+          book_id: bookId,
+          user_id: userInfo?.id,
+          get_books_status: bookDetailsQuery.status,
+          get_books_http_status: getBooksTelemetry.httpStatus,
+          get_books_error: getBooksTelemetry.error,
+          get_books_duration_ms: getBooksTelemetry.durationMs,
+          get_books_attempts: getBooksTelemetry.attempts,
+          get_books_has_row: false,
+        },
+      });
+    } catch {
+      // Diagnostics must not break the not-found page.
+    }
+  }, [isFactorNotFound, bookId, isLogin, centerId, bookDetailsQuery.status]);
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -134,7 +164,6 @@ const Factor = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10 mb-[5rem]">
         <div className="w-full md:basis-4/6">
           <FactorWrapper
-            isNotFound={isFactorNotFound}
             isBookDeleted={isBookDeleted}
             bookId={bookId as string}
             centerId={centerId as string}
