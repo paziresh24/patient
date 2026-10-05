@@ -26,6 +26,6 @@ export function getOnlineVisitTimelineState(book: TimelineBookDetails | undefine
     if (book.paziresh_status === 1) return 'in_visit';
     return 'visited';
   }
-  if (book.book_status === 'not_visited') return 'in_visit';
+  // patient-API 'not_visited' means the doctor has NOT accepted yet (raw book_status=1)
   return 'awaiting';
 }
