@@ -14,9 +14,12 @@ describe('getOnlineVisitTimelineState', () => {
     expect(getOnlineVisitTimelineState({ book_status: 'visited' })).toBe('visited');
   });
 
-  it('returns null for deleted, expired and requested books to keep the legacy header', () => {
+  it('treats an expired online visit as still awaiting (3-day window, no expiry)', () => {
+    expect(getOnlineVisitTimelineState({ book_status: 'expired' })).toBe('awaiting');
+  });
+
+  it('returns null for deleted and requested books to keep the legacy header', () => {
     expect(getOnlineVisitTimelineState({ is_deleted: true })).toBeNull();
-    expect(getOnlineVisitTimelineState({ book_status: 'expired' })).toBeNull();
     expect(getOnlineVisitTimelineState({ is_book_request: true })).toBeNull();
   });
 

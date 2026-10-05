@@ -1152,7 +1152,7 @@ const Receipt = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10">
         <div className="w-full bg-white md:basis-4/6 md:rounded-lg shadow-card">
           <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
-            {!!statusText && (
+            {(!!statusText || !!timelineState) && (
               <>
                 {getReceiptDetails.isSuccess ? (
                   timelineState ? (
