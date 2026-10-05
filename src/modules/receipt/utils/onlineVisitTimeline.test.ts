@@ -27,3 +27,17 @@ describe('getOnlineVisitTimelineState', () => {
     expect(getOnlineVisitTimelineState(undefined)).toBeNull();
   });
 });
+
+describe('paziresh_status disambiguation (API visited-izes by time)', () => {
+  it('paziresh_status=1 + visited → in_visit (came pressed, visit not closed)', () => {
+    expect(getOnlineVisitTimelineState({ book_status: 'visited', paziresh_status: 1 })).toBe('in_visit');
+  });
+
+  it('paziresh_status=2 + visited → visited (real finished visit)', () => {
+    expect(getOnlineVisitTimelineState({ book_status: 'visited', paziresh_status: 2 })).toBe('visited');
+  });
+
+  it('visited without the new field keeps the legacy behaviour (visited)', () => {
+    expect(getOnlineVisitTimelineState({ book_status: 'visited' })).toBe('visited');
+  });
+});
