@@ -59,11 +59,13 @@ interface FactorWrapperProps {
   groupExpertise?: string;
   /** Doctor slug — top-up-first needs the doctor's online channels to book for the chosen patient. */
   doctorSlug?: string;
+  /** The book row came back deleted (book_delete=1) — show the expired banner, no payment UI. */
+  isBookDeleted?: boolean;
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, disabled = false } = props;
+  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false } = props;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -96,7 +98,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   }, []);
   // Paid already — the invoice must not come back (patient choice, booking, retry). The return
   // params stay in the URL until booking succeeds, so a reload lands here again.
-  const hideInvoice = topupResume !== 'idle' || topupReturning;
+  const hideInvoice = topupResume !== 'idle' || topupReturning || isBookDeleted;
 
   // TEMP: measure how often factor users hit "no price" / booking errors. Remove after analysis.
   const logFactorIssue = (reason: string, extra: Record<string, unknown> = {}) => {
@@ -547,6 +549,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 
   return (
     <div className="flex flex-col w-full space-y-6">
+      {isBookDeleted && (
+        <Alert severity="warning" className="p-4 flex flex-col gap-1">
+          <Text fontWeight="bold">این فاکتور منقضی شده است.</Text>
+          <Text fontSize="sm">نوبت موردنظر حذف شده و امکان پرداخت آن وجود ندارد.</Text>
+        </Alert>
+      )}
       <fieldset disabled={disabled} className={`min-w-0 w-full ${hideInvoice ? 'hidden' : ''}`}>
       <Factor
         {...invoice}

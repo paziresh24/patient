@@ -57,6 +57,7 @@ const Factor = () => {
   }, [bookDetailsQuery.isSuccess, bookDetailsQuery.data?.data?.result?.[0]]);
 
   const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
+  const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -116,6 +117,7 @@ const Factor = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10 mb-[5rem]">
         <div className="w-full md:basis-4/6">
           <FactorWrapper
+            isBookDeleted={isBookDeleted}
             bookId={bookId as string}
             centerId={centerId as string}
             respiteToRefundAfterDelete={bookDetailsData?.settings?.delay_to_delete_book_refund ?? '5'}
