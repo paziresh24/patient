@@ -61,6 +61,7 @@ const Factor = () => {
             userCenterId={available ? validated?.userCenterId : undefined}
             doctorName={doctorName}
             groupExpertise={groupExpertise}
+            doctorSlug={doctorSlug}
           />
         </div>
         <DoctorInvoiceNotice slug={doctorSlug} serviceId={available ? validated?.serviceId ?? '' : ''} userCenterId={available ? validated?.userCenterId : undefined} />

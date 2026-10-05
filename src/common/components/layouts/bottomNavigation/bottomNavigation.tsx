@@ -1,22 +1,40 @@
 import haptic from '@/common/utils/haptics';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
+import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
 import useCustomize from '@/common/hooks/useCustomize';
+import useResponsive from '@/common/hooks/useResponsive';
 import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useSearchStore } from '@/modules/search/store/search';
 import { useRouter } from 'next/dist/client/router';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Text from '../../atom/text/text';
 import CalenderIcon from '../../icons/calender';
 import ChatIcon from '../../icons/chat';
 import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
+
+const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
+
+const ChatIconWithBadge = ({ count }: { count: number }) => (
+  <div className="relative">
+    {count > 0 && (
+      <span
+        aria-label={`${count} پیام خوانده‌نشده`}
+        className="absolute -top-1 -left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium leading-none text-white"
+      >
+        {unreadBadgeLabel(count)}
+      </span>
+    )}
+    <ChatIcon />
+  </div>
+);
 
 export const BottomNavigation = () => {
   const router = useRouter();
@@ -33,6 +51,10 @@ export const BottomNavigation = () => {
   const isDoctor = hasDoctorIdentity(user, deviceCached);
 
   const isHiddenOnScroll = useHideOnScroll();
+  const { isMobile } = useResponsive();
+  // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
+  const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
+  const wasInChatsRef = useRef(false);
 
   // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
   useEffect(() => {
@@ -56,6 +78,10 @@ export const BottomNavigation = () => {
 
   useEffect(() => {
     isLogin && handleGetTurnsCount();
+    // Reading chats is what clears the badge: refresh right after leaving them, not on every navigation.
+    const inChats = router.pathname.startsWith('/_/chats');
+    if (wasInChatsRef.current && !inChats && isLogin && isMobile) chatsUnread.refetch();
+    wasInChatsRef.current = inChats;
   }, [router.asPath, isLogin]);
 
   const handleGetTurnsCount = async () => {
@@ -95,8 +121,8 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIcon />,
-      fillIcon: <ChatIcon />,
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
@@ -126,8 +152,8 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIcon />,
-      fillIcon: <ChatIcon />,
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,

@@ -48,6 +48,8 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
+import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
+import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import moment from 'jalali-moment';
@@ -547,6 +549,64 @@ const Receipt = () => {
     notVisitedTurn: bookDetailsData?.book_status === 'not_visited',
     visitedTurn: bookDetailsData?.book_status === 'visited',
   };
+
+  const acceptanceTimelineEnabled = useFeatureIsOn('receipt:online-visit-acceptance-status|enabled');
+  const timelineState = useMemo(
+    () =>
+      acceptanceTimelineEnabled && centerType === CenterType.consult
+        ? getOnlineVisitTimelineState(bookDetailsData)
+        : null,
+    [acceptanceTimelineEnabled, centerType, bookDetailsData],
+  );
+  const timelineViewSentRef = useRef(false);
+  const prevTimelineStateRef = useRef<OnlineVisitTimelineState | null>(null);
+
+  useEffect(() => {
+    if (!timelineState || timelineViewSentRef.current) return;
+    timelineViewSentRef.current = true;
+    splunkInstance('booking').sendEvent({
+      group: 'receipt_online_visit',
+      type: 'acceptance_timeline_view',
+      event: {
+        book_id: bookDetailsData?.book_id,
+        center_id: centerId,
+        slug: resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+        status: timelineState,
+        flag: 'receipt:online-visit-acceptance-status',
+      },
+    });
+  }, [timelineState]);
+
+  useEffect(() => {
+    const prev = prevTimelineStateRef.current;
+    prevTimelineStateRef.current = timelineState;
+    if (!timelineState || !prev || prev === timelineState) return;
+    splunkInstance('booking').sendEvent({
+      group: 'receipt_online_visit',
+      type: 'acceptance_timeline_status_change',
+      event: {
+        book_id: bookDetailsData?.book_id,
+        center_id: centerId,
+        slug: resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+        from_status: prev,
+        to_status: timelineState,
+      },
+    });
+  }, [timelineState]);
+
+  useEffect(() => {
+    if (timelineState !== 'awaiting') return;
+    const refetchIfVisible = () => {
+      if (document.visibilityState === 'visible') getReceiptDetails.refetch();
+    };
+    const intervalId = setInterval(refetchIfVisible, 30000);
+    window.addEventListener('focus', refetchIfVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refetchIfVisible);
+    };
+  }, [timelineState]);
+
   const onlineVisitCancelReasons = useMemo(() => {
     if (turnStatus.notVisitedTurn) return [...ONLINE_VISIT_CANCEL_REASONS_BEFORE_VISIT];
     if (turnStatus.expiredTurn) return getExpiredOnlineVisitCancelReasons(deleteTurnQuestionAffterVisit);
@@ -1095,21 +1155,25 @@ const Receipt = () => {
             {!!statusText && (
               <>
                 {getReceiptDetails.isSuccess ? (
-                  <div className="flex flex-col items-center justify-center space-y-3">
-                    {turnStatus.deletedTurn || turnStatus.expiredTurn ? (
-                      <ErrorIcon className="text-red-500" />
-                    ) : (
-                      <SuccessIcon className="text-green-600" />
-                    )}
-                    <Text
-                      fontWeight="bold"
-                      className={classNames('text-green-600', {
-                        'text-red-500': turnStatus.deletedTurn || turnStatus.expiredTurn,
-                      })}
-                    >
-                      {statusText}
-                    </Text>
-                  </div>
+                  timelineState ? (
+                    <OnlineVisitStatusTimeline state={timelineState} />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center space-y-3">
+                      {turnStatus.deletedTurn || turnStatus.expiredTurn ? (
+                        <ErrorIcon className="text-red-500" />
+                      ) : (
+                        <SuccessIcon className="text-green-600" />
+                      )}
+                      <Text
+                        fontWeight="bold"
+                        className={classNames('text-green-600', {
+                          'text-red-500': turnStatus.deletedTurn || turnStatus.expiredTurn,
+                        })}
+                      >
+                        {statusText}
+                      </Text>
+                    </div>
+                  )
                 ) : (
                   <>
                     <div className="flex flex-col items-center w-full">

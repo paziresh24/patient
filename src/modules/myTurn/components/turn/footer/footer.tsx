@@ -173,6 +173,11 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
       router.push(`/booking/${slug}?centerId=${centerId}`);
       return;
     }
+    // Online visit: straight to the online-visit factor (same as the profile's online visit entry).
+    if (centerId === CENTERS.CONSULT && slug && serviceId) {
+      router.push(`/factor/v2/${slug}/${serviceId}/`);
+      return;
+    }
     router.push(`/booking/${slug}?centerId=${centerId}&serviceId=${serviceId} `);
   };
 
