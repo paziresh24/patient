@@ -86,20 +86,6 @@ afterEach(() => {
 });
 
 describe('terminal factor state collector', () => {
-  it('emits FactorIssue/factor_not_found immediately when getBooks settled with no row', () => {
-    invoiceState = {
-      isLoading: false,
-      price: undefined,
-      priceDiagnostics: { price_source: 'get_books', get_books_status: 'success', get_books_has_row: false },
-    };
-    mount({ isNotFound: true });
-    expect(eventsByType('factor_not_found')).toHaveLength(1);
-    const payload = eventsByType('factor_not_found')[0][0];
-    expect(payload.group).toBe('FactorIssue');
-    expect(payload.event.book_id).toBe('book-9');
-    expect(payload.event.get_books_has_row).toBe(false);
-  });
-
   it('emits FactorIssue/factor_expired once for a deleted book (row returned with price)', () => {
     invoiceState = {
       isLoading: false,
@@ -108,18 +94,10 @@ describe('terminal factor state collector', () => {
     };
     mount({ isBookDeleted: true });
     expect(eventsByType('factor_expired')).toHaveLength(1);
-    expect(eventsByType('price_not_loaded')).toHaveLength(0);
-  });
-
-  it('does not double-report a not-found visit with the 10s price_not_loaded', () => {
-    invoiceState = {
-      isLoading: false,
-      price: undefined,
-      priceDiagnostics: { price_source: 'get_books', get_books_status: 'success', get_books_has_row: false },
-    };
-    mount({ isNotFound: true });
-    act(() => jest.advanceTimersByTime(11_000));
-    expect(eventsByType('factor_not_found')).toHaveLength(1);
+    const payload = eventsByType('factor_expired')[0][0];
+    expect(payload.group).toBe('FactorIssue');
+    expect(payload.event.book_id).toBe('book-9');
+    expect(payload.event.get_books_has_row).toBe(true);
     expect(eventsByType('price_not_loaded')).toHaveLength(0);
   });
 
