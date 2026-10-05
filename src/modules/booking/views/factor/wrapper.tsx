@@ -61,11 +61,13 @@ interface FactorWrapperProps {
   doctorSlug?: string;
   /** The book row came back deleted (book_delete=1) — show the expired banner, no payment UI. */
   isBookDeleted?: boolean;
+  /** getBooks settled with no row — the factor does not exist. */
+  isNotFound?: boolean;
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false } = props;
+  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, isNotFound = false, disabled = false } = props;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -150,10 +152,28 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   });
   const discountInquiry = useDiscountInquiry();
 
+  // Terminal factor states are collected explicitly and immediately (once per book):
+  // no row = the factor does not exist; deleted book = expired factor. The generic 10s
+  // price_not_loaded stays for the "stuck waiting" cases and is skipped for not-found,
+  // which would otherwise double-report the same visit.
+  const collectedTerminalBookRef = useRef<string>();
+  useEffect(() => {
+    if (!isLogin) return;
+    const terminalType = isNotFound ? 'factor_not_found' : isBookDeleted ? 'factor_expired' : undefined;
+    if (!terminalType || !bookId) return;
+    const key = `${terminalType}:${bookId}`;
+    if (collectedTerminalBookRef.current === key) return;
+    collectedTerminalBookRef.current = key;
+    logFactorIssue(terminalType, {
+      has_user_center_id: !!userCenterId,
+      ...invoice.priceDiagnostics,
+    });
+  }, [isLogin, isNotFound, isBookDeleted, bookId, invoice.priceDiagnostics]);
+
   // TEMP: price still missing 10s after login → invoice never loaded. The payload carries
   // the price-source diagnostics (which leg failed/slowed) so the alert is attributable.
   useEffect(() => {
-    if (disabled || !isLogin || invoice.price) return;
+    if (disabled || !isLogin || invoice.price || isNotFound) return;
     const timer = setTimeout(
       () =>
         logFactorIssue('price_not_loaded', {
@@ -163,7 +183,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       10_000,
     );
     return () => clearTimeout(timer);
-  }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics]);
+  }, [disabled, isLogin, invoice.price, isNotFound, userCenterId, serviceId, invoice.priceDiagnostics]);
   const [payableAmount, setPayableAmount] = useState<number>();
   const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
   const [paymentActionPending, setPaymentActionPending] = useState(false);
