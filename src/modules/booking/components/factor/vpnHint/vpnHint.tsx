@@ -1,6 +1,7 @@
 import Button from '@/common/components/atom/button/button';
 import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text/text';
+import WifiIcon from '@/common/components/icons/wifi';
 import { useEffect, useRef, useState } from 'react';
 
 const fetchIsIran = async (): Promise<boolean | null> => {
@@ -55,12 +56,42 @@ export const useVpnPaymentHint = () => {
   };
 
   const sheet = (
-    <Modal name="vpn-hint" bindHistory={false} isOpen={open} onClose={() => settle(false)} title="فیلترشکن خود را خاموش کنید" bodyClassName="!p-5">
-      <div className="flex flex-col gap-5">
-        <Text className="text-slate-600">
-          به نظر می‌رسد فیلترشکن (VPN) شما روشن است. درگاه‌های بانکی با فیلترشکن باز نمی‌شوند؛ لطفاً قبل از پرداخت آن را خاموش کنید.
-        </Text>
-        <Button onClick={() => settle(true)}>خاموش کردم، ادامهٔ پرداخت</Button>
+    <Modal
+      name="vpn-hint"
+      bindHistory={false}
+      isOpen={open}
+      onClose={() => settle(false)}
+      title="فیلترشکن خود را خاموش کنید"
+      noHeader
+      bodyClassName="!px-5 !pt-6 !pb-5"
+    >
+      <div className="flex flex-col items-center gap-5 text-center">
+        <span className="flex items-center justify-center rounded-full w-16 h-16 bg-amber-50 text-amber-600">
+          <WifiIcon width={32} height={32} />
+        </span>
+        <div className="flex flex-col gap-2">
+          <Text fontWeight="bold" className="text-lg text-slate-900">
+            فیلترشکن روشن است
+          </Text>
+          <Text fontSize="sm" className="text-slate-500">
+            درگاه‌های بانکی با فیلترشکن باز نمی‌شوند.
+          </Text>
+        </div>
+        <ol className="flex flex-col gap-3 w-full p-4 rounded-lg bg-slate-50 text-start">
+          {['فیلترشکن را خاموش کنید', 'روی «ادامهٔ پرداخت» بزنید'].map((step, i) => (
+            <li key={step} className="flex items-center gap-3">
+              <span className="flex shrink-0 items-center justify-center w-6 h-6 rounded-full bg-primary text-white text-xs font-bold">
+                {(i + 1).toLocaleString('fa-IR')}
+              </span>
+              <Text fontSize="sm" className="text-slate-700">
+                {step}
+              </Text>
+            </li>
+          ))}
+        </ol>
+        <Button block onClick={() => settle(true)}>
+          خاموش کردم، ادامهٔ پرداخت
+        </Button>
       </div>
     </Modal>
   );
