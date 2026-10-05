@@ -8,8 +8,10 @@ const REGION_WAIT_MS = 1500;
 
 const fetchIsIran = async (): Promise<boolean | null> => {
   try {
-    const res = await fetch('/api/network/region/', { cache: 'no-store' });
-    return (await res.json())?.isIran ?? null;
+    // Called from the browser so the gateway sees the user's own (VPN) IP.
+    const res = await fetch('https://apigw.paziresh24.com/ipwho/', { cache: 'no-store' });
+    const data = await res.json();
+    return data?.success && data?.country_code ? data.country_code === 'IR' : null;
   } catch {
     return null;
   }
@@ -18,7 +20,7 @@ const fetchIsIran = async (): Promise<boolean | null> => {
 /**
  * Bank gateways reject non-Iranian IPs, so a foreign IP at checkout means the VPN is
  * almost certainly on. Right before going to the gateway, show a one-time hint asking
- * to turn it off. Unknown region (IPv6, errors, slow lookup) never blocks payment.
+ * to turn it off. Unknown region (lookup failed or slow) never blocks payment.
  *
  * `guard(proceed)` resolves after `proceed` ran, or without running it when the user
  * dismissed the sheet (so callers' pending/loading state can always be cleared).

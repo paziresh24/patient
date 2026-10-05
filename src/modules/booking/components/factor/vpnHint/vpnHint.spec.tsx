@@ -24,7 +24,7 @@ const Harness = ({ onPay, onSettled }: { onPay: () => void; onSettled?: () => vo
 
 const mockRegion = (isIran: boolean | null, delayMs = 0) => {
   (global as any).fetch = jest.fn(
-    () => new Promise(r => setTimeout(() => r({ json: () => Promise.resolve({ isIran }) }), delayMs)),
+    () => new Promise(r => setTimeout(() => r({ json: () => Promise.resolve(isIran === null ? { success: false } : { success: true, country_code: isIran ? "IR" : "DE" }) }), delayMs)),
   );
 };
 
