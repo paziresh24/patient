@@ -10,9 +10,12 @@ interface Params {
 
 type Response = {
   result: {
-    payable_cost: string;
-    discount_price: string;
-    token: string;
+    book_price?: string;
+    service_price?: string;
+    vat?: string;
+    payable_cost?: string;
+    discount_price?: string;
+    token?: string;
   };
   status: number;
   message: string;

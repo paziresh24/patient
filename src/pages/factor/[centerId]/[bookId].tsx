@@ -1,9 +1,10 @@
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
-import { useGetBookDetails } from '@/common/apis/services/booking/getBookDetails';
+import { useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
 import Badge from '@/common/components/atom/badge/badge';
 import Divider from '@/common/components/atom/divider/divider';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
+import Alert from '@/common/components/atom/alert/alert';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
@@ -33,33 +34,33 @@ const Factor = () => {
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPending = useUserInfoStore(state => state.pending);
   const { handleOpenLoginModal } = useLoginModalContext();
-  const getBookDetails = useGetBookDetails();
+  // Shared, deduped fetch of the book row — useInvoice reads the price from the same cache
+  // entry, so POST /api/getBooks fires once (was: page effect + invoice effect, twice).
+  const bookDetailsQuery = useBookDetailsQuery({ bookId: bookId as string | undefined, enabled: isLogin && !userPending });
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
 
   useEffect(() => {
     if (!isLogin && !userPending) {
       handleOpenLoginModal({ state: true });
     }
-    if (bookId && isLogin && !userPending)
-      getBookDetails.mutate({
-        book_id: bookId.toString(),
-        type: 'factor',
-      });
-  }, [bookId, isLogin, userPending]);
+  }, [isLogin, userPending]);
 
   useEffect(() => {
-    if (getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0]) {
+    if (bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0]) {
       growthbook.setAttributes({
         ...growthbook.getAttributes(),
         center_id: centerId,
         book_id: bookId,
-        service_id: getBookDetails.data?.data?.result?.[0]?.services?.[0]?.service_id,
-        user_center_id: getBookDetails.data?.data?.result?.[0]?.user_center_id,
+        service_id: bookDetailsQuery.data?.data?.result?.[0]?.services?.[0]?.service_id,
+        user_center_id: bookDetailsQuery.data?.data?.result?.[0]?.user_center_id,
       });
     }
-  }, [getBookDetails.isSuccess, getBookDetails.data?.data?.result?.[0]]);
+  }, [bookDetailsQuery.isSuccess, bookDetailsQuery.data?.data?.result?.[0]]);
 
-  const bookDetailsData = useMemo(() => getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0], [getBookDetails.status]);
+  const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
+  const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
+  // getBooks settled with an empty result — the factor does not exist (bad/expired link).
+  const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData;
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -112,6 +113,20 @@ const Factor = () => {
     });
   };
 
+  if (isFactorNotFound) {
+    return (
+      <>
+        <Seo title="فاکتور نوبت" noIndex />
+        <div className="max-w-screen-lg mx-auto md:py-10 mb-[5rem] px-4">
+          <Alert severity="warning" className="p-4 flex flex-col gap-1">
+            <Text fontWeight="bold">فاکتور پیدا نشد.</Text>
+            <Text fontSize="sm">این فاکتور در دسترس نیست؛ اگر لینک را از پیامک یا نوبت‌های من باز کرده‌اید، فاکتور ممکن است حذف یا منقضی شده باشد.</Text>
+          </Alert>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <Seo title="فاکتور نوبت" noIndex />
@@ -119,6 +134,8 @@ const Factor = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10 mb-[5rem]">
         <div className="w-full md:basis-4/6">
           <FactorWrapper
+            isNotFound={isFactorNotFound}
+            isBookDeleted={isBookDeleted}
             bookId={bookId as string}
             centerId={centerId as string}
             respiteToRefundAfterDelete={bookDetailsData?.settings?.delay_to_delete_book_refund ?? '5'}
@@ -141,8 +158,6 @@ const Factor = () => {
               expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
             })}
             isLoading={
-              getBookDetails.isLoading ||
-              getBookDetails.isIdle ||
               !bookDetailsData ||
               (!doctorUserIdFromBook &&
                 !!doctorSlugFromBook &&
@@ -150,7 +165,7 @@ const Factor = () => {
                 doctorSlugForImageResponse === undefined)
             }
           />
-          {centerId === CENTERS.CONSULT && (getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+          {centerId === CENTERS.CONSULT && !bookDetailsData && (
             <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />
           )}
           {isOnlineVisitTurn && (
@@ -181,10 +196,10 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   مرکز
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {bookDetailsData?.center_name}
                   </Text>
@@ -194,10 +209,10 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   {centerId === CENTERS.CONSULT ? 'زمان گفتگو با شما' : 'زمان نوبت'}
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {`${moment
                       .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
