@@ -23,6 +23,7 @@ import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
 import { useFactorActionGuard } from '../../hooks/factor/useFactorActionGuard';
 import Factor from './factor';
+import { useVpnPaymentHint } from '../../components/factor/vpnHint/vpnHint';
 import { splunkInstance } from '@/common/services/splunk';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import useFirstFreeTime from '../../hooks/selectTime/useFirstFreeTime';
@@ -147,6 +148,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userCenterId: userCenterId,
   });
   const discountInquiry = useDiscountInquiry();
+  const vpnHint = useVpnPaymentHint();
 
   // TEMP: price still missing 10s after login → invoice never loaded.
   useEffect(() => {
@@ -427,6 +429,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   };
 
+  // Nothing left to pay (discount/wallet) → no bank gateway → no VPN hint.
+  const payViaGateway = (params: Parameters<typeof performPaymentAction>[0]) =>
+    payableAmount === 0 ? handlePaymentAction(params) : vpnHint.guard(() => handlePaymentAction(params));
+
   // Back from the gateway restores this page from the bfcache with the payment sheet still open —
   // the redirect never finished from this page's point of view, so reset the pending state.
   useEffect(() => {
@@ -623,6 +629,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           <p className="text-sm font-semibold text-slate-900">{topupResume === 'booking' ? 'در حال ثبت نوبت…' : paymentStage}</p>
         </div>
       </Modal>
+      {vpnHint.sheet}
       <div className={`fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none ${hideInvoice ? 'hidden' : ''}`}>
         <button
           type="button"
@@ -662,7 +669,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   if (!canProceed()) return;
                   setPostLoginPaymentPending(true);
                   try {
-                    await handlePaymentAction({
+                    await payViaGateway({
                     discountToken: discount.discountToken,
                     bookId: bookId ?? '',
                     paymentMethod: selectedPaymentMethod,
@@ -674,7 +681,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                 },
               });
             }
-            handlePaymentAction({
+            payViaGateway({
               discountToken: discount.discountToken,
               bookId: bookId ?? '',
               paymentMethod: selectedPaymentMethod,
