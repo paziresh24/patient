@@ -1,5 +1,5 @@
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
-import { useGetBookDetails } from '@/common/apis/services/booking/getBookDetails';
+import { useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
 import Badge from '@/common/components/atom/badge/badge';
 import Divider from '@/common/components/atom/divider/divider';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
@@ -33,33 +33,30 @@ const Factor = () => {
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPending = useUserInfoStore(state => state.pending);
   const { handleOpenLoginModal } = useLoginModalContext();
-  const getBookDetails = useGetBookDetails();
+  // Shared, deduped fetch of the book row — useInvoice reads the price from the same cache
+  // entry, so POST /api/getBooks fires once (was: page effect + invoice effect, twice).
+  const bookDetailsQuery = useBookDetailsQuery({ bookId: bookId as string | undefined, enabled: isLogin && !userPending });
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
 
   useEffect(() => {
     if (!isLogin && !userPending) {
       handleOpenLoginModal({ state: true });
     }
-    if (bookId && isLogin && !userPending)
-      getBookDetails.mutate({
-        book_id: bookId.toString(),
-        type: 'factor',
-      });
-  }, [bookId, isLogin, userPending]);
+  }, [isLogin, userPending]);
 
   useEffect(() => {
-    if (getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0]) {
+    if (bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0]) {
       growthbook.setAttributes({
         ...growthbook.getAttributes(),
         center_id: centerId,
         book_id: bookId,
-        service_id: getBookDetails.data?.data?.result?.[0]?.services?.[0]?.service_id,
-        user_center_id: getBookDetails.data?.data?.result?.[0]?.user_center_id,
+        service_id: bookDetailsQuery.data?.data?.result?.[0]?.services?.[0]?.service_id,
+        user_center_id: bookDetailsQuery.data?.data?.result?.[0]?.user_center_id,
       });
     }
-  }, [getBookDetails.isSuccess, getBookDetails.data?.data?.result?.[0]]);
+  }, [bookDetailsQuery.isSuccess, bookDetailsQuery.data?.data?.result?.[0]]);
 
-  const bookDetailsData = useMemo(() => getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0], [getBookDetails.status]);
+  const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -141,8 +138,6 @@ const Factor = () => {
               expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
             })}
             isLoading={
-              getBookDetails.isLoading ||
-              getBookDetails.isIdle ||
               !bookDetailsData ||
               (!doctorUserIdFromBook &&
                 !!doctorSlugFromBook &&
@@ -150,7 +145,7 @@ const Factor = () => {
                 doctorSlugForImageResponse === undefined)
             }
           />
-          {centerId === CENTERS.CONSULT && (getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+          {centerId === CENTERS.CONSULT && !bookDetailsData && (
             <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />
           )}
           {isOnlineVisitTurn && (
@@ -181,10 +176,10 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   مرکز
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {bookDetailsData?.center_name}
                   </Text>
@@ -194,10 +189,10 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   {centerId === CENTERS.CONSULT ? 'زمان گفتگو با شما' : 'زمان نوبت'}
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {`${moment
                       .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
