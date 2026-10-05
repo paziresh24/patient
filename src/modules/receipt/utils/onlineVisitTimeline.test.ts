@@ -6,8 +6,8 @@ describe('getOnlineVisitTimelineState', () => {
     expect(getOnlineVisitTimelineState({})).toBe('awaiting');
   });
 
-  it('returns in_visit when the doctor marked came (not_visited)', () => {
-    expect(getOnlineVisitTimelineState({ book_status: 'not_visited' })).toBe('in_visit');
+  it('patient-API not_visited means NOT accepted yet → awaiting', () => {
+    expect(getOnlineVisitTimelineState({ book_status: 'not_visited', paziresh_status: 1 })).toBe('awaiting');
   });
 
   it('returns visited for a visited book', () => {
