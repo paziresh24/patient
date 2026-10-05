@@ -63,14 +63,14 @@ describe('useVpnPaymentHint', () => {
     expect(onPay).not.toHaveBeenCalled();
   });
 
-  it('waits for a slow region lookup before deciding', async () => {
+  it('never delays payment while the region lookup is still pending', async () => {
     mockRegion(false, 300);
     const onPay = jest.fn();
     render(<Harness onPay={onPay} />);
 
     fireEvent.click(screen.getByText('pay'));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(onPay).not.toHaveBeenCalled();
+    expect(onPay).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each([true, null])('pays directly when isIran is %p', async isIran => {

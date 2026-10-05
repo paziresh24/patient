@@ -3,9 +3,6 @@ import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text/text';
 import { useEffect, useRef, useState } from 'react';
 
-// Max wait for the region lookup when the user clicks before it resolves.
-const REGION_WAIT_MS = 1500;
-
 const fetchIsIran = async (): Promise<boolean | null> => {
   try {
     // Called from the browser so the gateway sees the user's own (VPN) IP.
@@ -27,19 +24,17 @@ const fetchIsIran = async (): Promise<boolean | null> => {
  */
 export const useVpnPaymentHint = () => {
   const [open, setOpen] = useState(false);
-  const region = useRef<Promise<boolean | null>>();
+  const isIran = useRef<boolean | null>(null);
   const shown = useRef(false);
   const pending = useRef<{ proceed: () => unknown; resolve: () => void } | null>(null);
 
   useEffect(() => {
-    region.current = fetchIsIran();
+    fetchIsIran().then(v => (isIran.current = v));
   }, []);
 
+  // Never waits on the lookup: if it hasn't answered yet, the click proceeds immediately.
   const guard = async (proceed: () => unknown) => {
-    if (shown.current) return void (await proceed());
-    const timeout = new Promise<null>(r => setTimeout(() => r(null), REGION_WAIT_MS));
-    const isIran = await Promise.race([region.current ?? Promise.resolve(null), timeout]);
-    if (isIran !== false || shown.current) return void (await proceed());
+    if (isIran.current !== false || shown.current) return void (await proceed());
     shown.current = true;
     return new Promise<void>(resolve => {
       pending.current = { proceed, resolve };
