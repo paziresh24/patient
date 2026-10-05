@@ -4,6 +4,7 @@ import Badge from '@/common/components/atom/badge/badge';
 import Divider from '@/common/components/atom/divider/divider';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
+import Alert from '@/common/components/atom/alert/alert';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
@@ -58,6 +59,8 @@ const Factor = () => {
 
   const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
   const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
+  // getBooks settled with an empty result — the factor does not exist (bad/expired link).
+  const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData;
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -109,6 +112,20 @@ const Factor = () => {
       nextDay: 'فردا حدود ساعت HH:mm',
     });
   };
+
+  if (isFactorNotFound) {
+    return (
+      <>
+        <Seo title="فاکتور نوبت" noIndex />
+        <div className="max-w-screen-lg mx-auto md:py-10 mb-[5rem] px-4">
+          <Alert severity="warning" className="p-4 flex flex-col gap-1">
+            <Text fontWeight="bold">فاکتور پیدا نشد.</Text>
+            <Text fontSize="sm">این فاکتور در دسترس نیست؛ اگر لینک را از پیامک یا نوبت‌های من باز کرده‌اید، فاکتور ممکن است حذف یا منقضی شده باشد.</Text>
+          </Alert>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
