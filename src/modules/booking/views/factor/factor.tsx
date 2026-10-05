@@ -107,22 +107,9 @@ export const Factor = (props: FactorProps) => {
   const apiPaymentMethods = paymentMethodsData?.data?.data?.payment_methods || [];
   const guestPaymentMethods = [
     { payment_method: 'saman', title: 'درگاه پرداخت سامان', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/sep.svg', html_content: '', display_amount: '' },
-    { payment_method: 'snapp', title: 'اسنپ‌پی', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/snapppay.svg', html_content: '', display_amount: '' },
-    ...(Number(totalPrice) > 1_500_000
-      ? [
-          { payment_method: 'mellat', title: 'درگاه پرداخت ملت', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/behpardakht.png', html_content: '', display_amount: '' },
-          { payment_method: 'blue', title: 'بلو بانک', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/blue.svg', html_content: '<p>پرداخت سریع با اپلیکیشن بلو</p>', display_amount: '' },
-        ]
-      : []),
   ];
-  const availablePaymentMethods = !paymentMethodsData
-    ? guestPaymentMethods
-    : !isLogin
-      ? [...apiPaymentMethods, ...guestPaymentMethods.filter(method => !apiPaymentMethods.some(existing => String(existing.payment_method).toLowerCase().replace(/_topups(?:\\+\\d+)?$/, '') === method.payment_method))]
-      : apiPaymentMethods;
-  const paymentMethods = (!isLogin || !paymentMethodsData) && centerId !== CENTERS.CONSULT
-    ? availablePaymentMethods.filter(method => !isSnappPaymentMethod(method.payment_method))
-    : availablePaymentMethods;
+  // Guests get exactly what the payment-methods API returns; the local list is only a fallback until it responds.
+  const paymentMethods = !paymentMethodsData ? guestPaymentMethods : apiPaymentMethods;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
 
