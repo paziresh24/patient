@@ -164,6 +164,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
               user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
+              ...(responseData?.personalization && { personalization: responseData.personalization }),
               url: {
                 href: window.location.href,
                 qurey: { ...queries },
