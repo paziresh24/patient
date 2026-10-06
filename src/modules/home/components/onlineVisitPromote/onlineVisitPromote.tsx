@@ -17,7 +17,7 @@ const { publicRuntimeConfig } = getConfig();
 
 /** `inline`: flow in the page (app home) instead of floating above the bottom nav. */
 export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}) => {
-  const { handleOpen, handleClose, modalProps } = useModal();
+  const { handleOpen, modalProps } = useModal();
 
   const searchData = useSearch({
     route: decodeURIComponent(`ir/general-practitioner`),
@@ -54,7 +54,7 @@ export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}
       group: 'home_visit_online_doctor_recommendation',
       type: 'home_visit_online_doctor_recommendation-click-more-doctors',
     });
-    handleClose();
+    // Don't close the sheet first: its history.back() would cancel this navigation on mobile.
     location.assign('/consult?from_recommend_section=1');
   };
 
