@@ -1,3 +1,4 @@
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
 /**
  * The doctor card inside a Yara answer — the /s listing card, reused.
  *
@@ -70,6 +71,7 @@ export const YaraDoctorList = ({ children }: { children: React.ReactNode }) => (
 );
 
 export const YaraDoctorCard = ({ card, onClick, onBook }: YaraDoctorCardProps) => {
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('yara');
   const badges = useMemo(() => {
     const list: BadgeProps[] = [];
     if (card.waiting_time) list.push({ title: `زمان انتظار: ${card.waiting_time}`, icon: 'clock-icon', type: 'info' });
@@ -78,12 +80,12 @@ export const YaraDoctorCard = ({ card, onClick, onBook }: YaraDoctorCardProps) =
     if (card.online_visit_price)
       list.push({ title: (
           <>
-            ویزیت آنلاین: <TomanPrice>{card.online_visit_price.toLocaleString('fa-IR')}</TomanPrice>
+            ویزیت آنلاین: <TomanPrice>{withOnlineVisitVat(card.online_visit_price, onlinePriceWithVat).toLocaleString('fa-IR')}</TomanPrice>
           </>
         ), type: 'info' });
     if (card.online_visit) list.push({ title: 'ویزیت آنلاین', type: 'success' });
     return list;
-  }, [card]);
+  }, [card, onlinePriceWithVat]);
 
   const actions = useMemo(() => {
     const go = (url: string, kind: 'online_visit' | 'in_person' | 'profile') => () => {
