@@ -59,6 +59,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
         group: 'legacy-login-steps',
         type: 'submit-mobile-number',
       });
+      window?.clarity?.('event', 'login_mobile_submitted');
 
       const { data: registerRes } = await register.mutateAsync({
         cell: +normalized,

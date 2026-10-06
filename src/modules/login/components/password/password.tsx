@@ -34,6 +34,7 @@ export const Password = (props: PasswordProps) => {
         group: 'legacy-login-steps',
         type: 'login-with-static-password',
       });
+      window?.clarity?.('event', 'login_done');
       postLogin && postLogin(data);
     } catch (error) {
       toast.error((error as any)?.message || 'خطایی پیش آمده است. لطفاً دوباره تلاش کنید.');

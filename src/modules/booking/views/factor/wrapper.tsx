@@ -393,6 +393,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   });
                   haptic('success');
         paymentRedirectStarted.current = true;
+                  window?.clarity?.('event', 'factor_gateway_redirect');
                   location.assign(appendPaymentMethodToUrl(paymentData.url, gatewayPaymentMethod));
                   //location.assign(paymentData.url);
                   return;
@@ -445,6 +446,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         });
         haptic('success');
         paymentRedirectStarted.current = true;
+        window?.clarity?.('event', 'factor_gateway_redirect');
         location.assign(appendPaymentMethodToUrl(data.url, gatewayPaymentMethod));
         //location.assign(data.url);
         return;
