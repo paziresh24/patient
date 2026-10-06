@@ -1,3 +1,4 @@
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat, withOnlineVisitVatText } from '@/common/utils/onlineVisitPriceWithVat';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -186,6 +187,8 @@ function PlasmicSearchResults__RenderFunc(props: {
   overrides: PlasmicSearchResults__OverridesType;
   forNode?: string;
 }) {
+  // A/B: online-visit price shown with the invoice's 3% VAT for half the patients.
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('search');
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
@@ -751,7 +754,7 @@ function PlasmicSearchResults__RenderFunc(props: {
               })()}
               price={(() => {
                 try {
-                  return $props.searchConsultResponse.search.result[0]?.price;
+                  return withOnlineVisitVatText($props.searchConsultResponse.search.result[0]?.price, onlinePriceWithVat);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -1660,7 +1663,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                         function formatPrice(currentItem, ctx) {
                           const explicitPrice = currentItem?.price;
                           if (explicitPrice) {
-                            return "ویزیت آنلاین: " + explicitPrice;
+                            return "ویزیت آنلاین: " + withOnlineVisitVatText(String(explicitPrice), onlinePriceWithVat);
                           }
                           const href = globalThis.window.location.href;
                           const showOnlineVisitPrice =
@@ -1674,12 +1677,9 @@ function PlasmicSearchResults__RenderFunc(props: {
                             currentItem?.consult_services?.[0]?.free_price;
                           if (showOnlineVisitPrice && freePriceRaw) {
                             const freePriceRial = parseInt(freePriceRaw, 10);
-                            const freePriceToman = Math.floor(
-                              freePriceRial / 10
-                            );
                             return (
                               <>
-                                ویزیت آنلاین: <TomanPrice>{freePriceToman.toLocaleString("fa-IR")}</TomanPrice>
+                                ویزیت آنلاین: <TomanPrice>{Math.floor(withOnlineVisitVat(freePriceRial, onlinePriceWithVat) / 10).toLocaleString("fa-IR")}</TomanPrice>
                               </>
                             );
                           }

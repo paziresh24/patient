@@ -1,3 +1,4 @@
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -144,6 +145,8 @@ function PlasmicServices__RenderFunc(props: {
   overrides: PlasmicServices__OverridesType;
   forNode?: string;
 }) {
+  // A/B: online-visit price shown with the invoice's 3% VAT for half the patients.
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('profile');
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
@@ -240,7 +243,7 @@ function PlasmicServices__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return <TomanPrice>{($props.service.free_price / 10).toLocaleString()}</TomanPrice>;
+                  return <TomanPrice>{(withOnlineVisitVat($props.service.free_price, onlinePriceWithVat) / 10).toLocaleString()}</TomanPrice>;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
                     return <TomanPrice>-</TomanPrice>;
