@@ -308,7 +308,7 @@ function PlasmicConsultBanner__RenderFunc(props: {
               <React.Fragment>
                 {(() => {
                   try {
-                    return `همین الان با پزشک متخصص ${!!$props.categoryTitle ? $props.categoryTitle + " " : ""}گفتگو کنید`;
+                    return `همین الان با پزشک متخصص ${!!$props.categoryTitle ? $props.categoryTitle + " " : ""}گفت‌وگو کنید`;
                   } catch (e) {
                     if (
                       e instanceof TypeError ||

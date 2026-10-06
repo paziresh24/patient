@@ -456,7 +456,7 @@ export const Services = ({
           !(needsOnlineServices && onlineServicesQuery.isFetching) &&
           onlineVisitServices.map((service: any, index: number) => {
             // Feature on (non-21/47): hide Plasmic hardcoded 3-day line while we render Hami hours ourselves.
-            // Expertise 21/47 keep legacy "مدت زمان گفتگو" from service.duration — do not touch.
+            // Expertise 21/47 keep legacy "مدت زمان گفت‌وگو" from service.duration — do not touch.
             const expertiseGroupId = expertises?.group_expertises?.[0]?.id;
             const isDurationRowExpertise = expertiseGroupId === 21 || expertiseGroupId === 47;
             const showLifecycleAskDoctorCopy = useChatLifecycleDuration && !isDurationRowExpertise;

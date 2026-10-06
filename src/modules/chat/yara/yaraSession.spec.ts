@@ -17,7 +17,7 @@ it('یک thread ذخیره و همان بازیابی می‌شود', () => {
   expect(back?.scrollTop).toBe(120);
 });
 
-it('بعد از TTL دیگر بازیابی نمی‌شود — گفتگوی دیروز نباید امروز روی صفحه بیاید', () => {
+it('بعد از TTL دیگر بازیابی نمی‌شود — گفت‌وگوی دیروز نباید امروز روی صفحه بیاید', () => {
   writeSnapshot({ conversationId: 'c-1', turns, scrollTop: 0 }, 1000);
   expect(readSnapshot(1000 + SNAPSHOT_TTL_MS + 1)).toBeNull();
 });
@@ -33,11 +33,11 @@ it('محتوای خراب ⇒ «از نو شروع کن»، نه throw روی mo
   expect(readSnapshot()).toBeNull();
 });
 
-it('snapshotِ یک گفتگوی دیگر برای URLِ مشخص بازیابی نمی‌شود', () => {
+it('snapshotِ یک گفت‌وگوی دیگر برای URLِ مشخص بازیابی نمی‌شود', () => {
   const snap = { conversationId: 'c-1', turns, scrollTop: 0, savedAt: 1 };
   expect(snapshotMatches(snap, 'c-2')).toBe(false);
   expect(snapshotMatches(snap, 'c-1')).toBe(true);
-  // URLِ بدونِ ?c= یعنی «همان گفتگویی که داشتم» — مسیرِ بازگشت از پروفایلِ پزشک
+  // URLِ بدونِ ?c= یعنی «همان گفت‌وگویی که داشتم» — مسیرِ بازگشت از پروفایلِ پزشک
   expect(snapshotMatches(snap, '')).toBe(true);
   expect(snapshotMatches(null, '')).toBe(false);
 });

@@ -789,7 +789,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       )}
       {step === 'SELECT_TIME' && (
         <Wrapper
-          title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفتگو' : 'انتخاب زمان نوبت'}
+          title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفت‌وگو' : 'انتخاب زمان نوبت'}
           Component={SelectTimeWrapper}
           TopComponent={
             <>
@@ -1233,7 +1233,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                             type="doctor"
                             actions={[
                               {
-                                text: `گفتگو با ${substituteDoctor.title}`,
+                                text: `گفت‌وگو با ${substituteDoctor.title}`,
                                 outline: false,
                                 description: '',
                               },

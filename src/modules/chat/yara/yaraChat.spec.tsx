@@ -77,7 +77,7 @@ const cards = (n: number): ChatCard[] =>
 beforeEach(() => {
   jest.clearAllMocks();
   // یارا thread را در sessionStorage نگه می‌دارد (بازگشت از پروفایلِ پزشک)؛ بدونِ
-  // پاک‌کردنش، گفتگوی یک تست داخلِ تستِ بعدی restore می‌شود.
+  // پاک‌کردنش، گفت‌وگوی یک تست داخلِ تستِ بعدی restore می‌شود.
   window.sessionStorage.clear();
 });
 
@@ -221,7 +221,7 @@ describe('پزشکِ نام‌برده ⇒ مستقیم صفحهٔ همان پز
     expect(sendYaraEvent).toHaveBeenCalledWith('provider_redirect', expect.anything());
   });
 
-  it('برای همان پزشک در همان گفتگو فقط یک‌بار', async () => {
+  it('برای همان پزشک در همان گفت‌وگو فقط یک‌بار', async () => {
     const prov = { name: 'x', url: '/dr/x/', centers: [], actions: [], insurances: [] } as unknown as TurnResponse['provider'];
     mockPostTurn.mockResolvedValue(answer({ provider: prov }));
     render(<YaraChat />);
@@ -483,7 +483,7 @@ describe('👍/👎 — حالا جایی برای رفتن دارند', () => {
 });
 
 describe('placeholder — راهنما وقتی لازم است، سکوت وقتی نیست', () => {
-  it('قبل از شروع یکی از نمونه‌های چرخشی است؛ بعد از شروعِ گفتگو دیگر نیست', async () => {
+  it('قبل از شروع یکی از نمونه‌های چرخشی است؛ بعد از شروعِ گفت‌وگو دیگر نیست', async () => {
     const { ROTATING_PLACEHOLDERS, FOLLOW_UP_PLACEHOLDER } = require('./yaraTurn');
     mockPostTurn.mockResolvedValue(answer());
     render(<YaraChat />);

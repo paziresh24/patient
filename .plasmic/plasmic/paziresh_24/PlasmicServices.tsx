@@ -460,7 +460,7 @@ function PlasmicServices__RenderFunc(props: {
                         } else {
                           humanizedDuration = `${+hours} ساعت و ${+minutes} دقیقه`;
                         }
-                        return `مدت زمان گفتگو: <b>${humanizedDuration}</b>`;
+                        return `مدت زمان گفت‌وگو: <b>${humanizedDuration}</b>`;
                       })();
                     } catch (e) {
                       if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {

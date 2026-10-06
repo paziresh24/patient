@@ -77,7 +77,7 @@ export const OnlineVisit = (props: OnlineVisitProps) => {
             ? renderToString(<ChannelDetailes messengers={channelDetailes} title="ویزیت آنلاین در پیام رسان:" />)
             : '',
           safeCallModuleInfo?.doctors_id?.includes(doctorId) && safeCallModuleInfo?.description,
-          duration && `مدت زمان گفتگو: <strong>${duration}</strong>`,
+          duration && `مدت زمان گفت‌وگو: <strong>${duration}</strong>`,
           !duration && 'تا <strong>۳ روز</strong> می‌توانید هر سوالی دارید از پزشک بپرسید',
           !isEmpty(waitingTime) && `طبق نظر بیماران قبلی، میانگین زمان انتظار ویزیت: <b>${waitingTime?.waiting_time_title} </b>`,
         ].filter(Boolean),

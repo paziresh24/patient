@@ -37,7 +37,7 @@ describe('گروهِ دعوت', () => {
     wait();
     const bar = screen.getByTestId('yara-symptom-invite');
     expect(bar).toHaveTextContent('بگویید چه حسی دارید');
-    const link = screen.getByRole('link', { name: /گفتگو با یارا/ });
+    const link = screen.getByRole('link', { name: /گفت‌وگو با یارا/ });
     expect(link.getAttribute('href')).toBe(`/yara?q=${encodeURIComponent('معده درد')}&from=symptom_search`);
     expect(mockSend).toHaveBeenCalledWith('eligible', 'invite', 'معده درد');
     expect(mockSend).toHaveBeenCalledWith('view', 'invite', 'معده درد');
@@ -46,7 +46,7 @@ describe('گروهِ دعوت', () => {
   it('کلیک روی دعوت ثبت می‌شود', () => {
     render(<YaraSymptomInvite text="معده درد" />);
     wait();
-    fireEvent.click(screen.getByRole('link', { name: /گفتگو با یارا/ }));
+    fireEvent.click(screen.getByRole('link', { name: /گفت‌وگو با یارا/ }));
     expect(mockSend).toHaveBeenCalledWith('click', 'invite', 'معده درد');
   });
 

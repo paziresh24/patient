@@ -120,7 +120,7 @@ export const STANDING_DISCLAIMER = 'یارا تشخیص پزشکی نمی‌ده
  * be answered right now is our problem, not theirs, and «سقفِ هزینه تمام شد» on a
  * health page reads as «شما به‌اندازه‌ی کافی مهم نبودید».
  */
-export const FAILURE_TEXT = 'الان نمی‌توانم گفتگو کنم؛ عذر می‌خواهم.';
+export const FAILURE_TEXT = 'الان نمی‌توانم گفت‌وگو کنم؛ عذر می‌خواهم.';
 export const FAILURE_CTA = 'همین متن را در جستجو ببین';
 export const RETRY_CTA = 'دوباره تلاش کن';
 
@@ -341,7 +341,7 @@ export function archivedTurnResponse(payload: unknown): TurnResponse | null {
     query_id: '',
     turn_index: 0,
     ...p,
-    // یک گفتگوی بازیابی‌شده هرگز نباید دوباره جریانِ لغو را مسلح کند — همان
+    // یک گفت‌وگوی بازیابی‌شده هرگز نباید دوباره جریانِ لغو را مسلح کند — همان
     // قاعده‌ای که سمتِ سرور هم client_action را از payload بیرون گذاشته است.
     client_action: undefined,
   } as TurnResponse;
@@ -405,7 +405,7 @@ export function stripTranscriptArtifacts(text: string): string {
   return String(text ?? '')
     .split('\n')
     // ⚠️ no \b here: JS word boundaries are ASCII-only and never match after «بعد».
-    .filter(line => !/^\s*\[(?:گامِ? بعد|راهنما|اقدام در گفتگو)/.test(line))
+    .filter(line => !/^\s*\[(?:گامِ? بعد|راهنما|اقدام در (?:گفتگو|گفت‌وگو))/.test(line))
     .map(line => line.replace(/\s*\((\/[^\s)]*)\)\s*$/u, ''))
     .join('\n')
     .trim();

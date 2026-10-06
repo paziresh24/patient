@@ -639,7 +639,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
                 selectedConsultationItem.description
               ) : (
                 <p className="text-slate-500 text-sm">
-                  توضیحات تکمیلی برای این خدمت ثبت نشده است. در صورت نیاز به راهنمایی بیشتر می‌توانید با پزشک گفتگو کنید یا نوبت خود را دریافت نمایید.
+                  توضیحات تکمیلی برای این خدمت ثبت نشده است. در صورت نیاز به راهنمایی بیشتر می‌توانید با پزشک گفت‌وگو کنید یا نوبت خود را دریافت نمایید.
                 </p>
               )}
             </div>
@@ -647,7 +647,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
             <div className="flex items-start gap-2 bg-blue-50/80 border border-blue-100 rounded-xl p-3 text-xs text-blue-900 leading-5">
               <span className="text-base leading-none">💡</span>
               <span>
-                چنانچه پس از مطالعه توضیحات سوالی دارید، می‌توانید از طریق دکمه «پرسیدن سوال از دکتر» با پزشک گفتگو کنید یا جهت ثبت نوبت حضوری اقدام فرمایید.
+                چنانچه پس از مطالعه توضیحات سوالی دارید، می‌توانید از طریق دکمه «پرسیدن سوال از دکتر» با پزشک گفت‌وگو کنید یا جهت ثبت نوبت حضوری اقدام فرمایید.
               </span>
             </div>
 

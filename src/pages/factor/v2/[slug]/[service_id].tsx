@@ -1,3 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { priorDoctorData } from '@/modules/booking/hooks/factor/priorDoctorData';
+import { CENTERS } from '@/common/types/centers';
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -25,6 +28,12 @@ const Factor = () => {
   const requestedServiceId = typeof service_id === 'string' ? service_id : '';
   const availability = useFactorOnlineAvailability(doctorSlug, requestedServiceId);
   const available = availability.state === 'available' && availability.data?.status === 'available';
+  // Consult center already cached from the profile/search: lets the price start before the check ends.
+  const queryClient = useQueryClient();
+  const cachedConsultUserCenterIdRaw = (priorDoctorData(queryClient, doctorSlug, 'centers') as any[] | undefined)?.find?.(
+    (center: any) => String(center?.id) === CENTERS.CONSULT,
+  )?.user_center_id;
+  const cachedConsultUserCenterId = cachedConsultUserCenterIdRaw != null ? String(cachedConsultUserCenterIdRaw) : undefined;
   const validated = availability.data?.status === 'available' ? availability.data : undefined;
   const {
     fullName: { data: fullName },
@@ -58,7 +67,7 @@ const Factor = () => {
           onRetryCategory={() => void refetchExpertise()}
         />
       )}
-      <div className="flex flex-col-reverse items-start w-full max-w-[1080px] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:px-6 lg:py-8 mb-[5rem] lg:mb-0">
+      <div className="flex flex-col-reverse items-start w-full max-w-[1080px] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:px-6 lg:py-8 mb-[calc(6.25rem_+_env(safe-area-inset-bottom))] lg:mb-0">
         <div className="w-full min-w-0 z-10">
           <FactorWrapper
             key={`${doctorSlug}/${requestedServiceId}`}
@@ -69,9 +78,11 @@ const Factor = () => {
             doctorName={doctorName}
             groupExpertise={groupExpertise}
             doctorSlug={doctorSlug}
+            earlyServiceId={availability.state === 'checking' ? requestedServiceId : undefined}
+            earlyUserCenterId={availability.state === 'checking' ? cachedConsultUserCenterId : undefined}
           />
         </div>
-        <DoctorInvoiceNotice slug={doctorSlug} serviceId={available ? validated?.serviceId ?? '' : ''} userCenterId={available ? validated?.userCenterId : undefined} />
+        <DoctorInvoiceNotice slug={doctorSlug} serviceId={available ? validated?.serviceId ?? '' : ''} requestedServiceId={availability.state === 'checking' ? requestedServiceId : undefined} userCenterId={available ? validated?.userCenterId : undefined} />
       </div>
     </LayoutWithHeaderAndFooter>
   );

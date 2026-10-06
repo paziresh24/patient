@@ -1215,7 +1215,7 @@ const Receipt = () => {
                   {
                     Date.now() <= (bookDetailsData?.book_time + 3 * 24 * 60 * 60) * 1000 && (
                       <Button block onClick={handleStartChatClick} icon={<ChatIcon />} loading={isAccessChatLoading}>
-                        شروع گفتگو با پزشک
+                        شروع گفت‌وگو با پزشک
                       </Button>
                     )
                   }

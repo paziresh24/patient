@@ -1,3 +1,5 @@
+import ChevronIcon from '@/common/components/icons/chevron';
+import { isSnappPaymentMethod } from '@/modules/booking/constants/extraWalletTopup';
 import useResponsive from '@/common/hooks/useResponsive';
 import haptic from '@/common/utils/haptics';
 import { OPEN_INVOICE_EVENT } from '@/modules/booking/components/factor/invoice/invoice';
@@ -62,11 +64,17 @@ interface FactorWrapperProps {
   doctorSlug?: string;
   /** The book row came back deleted (book_delete=1) — show the expired banner, no payment UI. */
   isBookDeleted?: boolean;
+  /**
+   * Ids known before the page's availability check (URL service id + the consult center cached from the
+   * profile/search). Only used to start the price request early; actions use the confirmed ids.
+   */
+  earlyServiceId?: string;
+  earlyUserCenterId?: string;
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false } = props;
+  const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false, earlyServiceId, earlyUserCenterId } = props;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -140,8 +148,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const { isLoading, ...invoice } = useInvoice({
     bookId,
     centerId,
-    serviceId,
-    userCenterId: userCenterId,
+    serviceId: serviceId ?? earlyServiceId,
+    userCenterId: userCenterId ?? earlyUserCenterId,
   });
   const { handleDiscountSubmit, ...discount } = useDiscount({
     bookId: bookId ?? '',
@@ -623,7 +631,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             loading={doctorOnlineChannels.isLoading}
             onSubmit={(patient: any) => void bookFromWallet(patient)}
             shouldShowMessengers={false}
-            submitButtonText="ثبت نوبت و آغاز گفتگو"
+            submitButtonText="ثبت نوبت و آغاز گفت‌وگو"
             showTermsAndConditions={false}
           />
         </div>
@@ -723,7 +731,14 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
           loading={(isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
-          {centerId === CENTERS.CONSULT ? 'پرداخت و آغاز گفتگو' : 'پرداخت و ثبت نوبت'}
+          {centerId === CENTERS.CONSULT
+            ? // Snapp Pay is "visit now, pay later" — nothing is paid at this tap.
+              selectedPaymentMethod && isSnappPaymentMethod(selectedPaymentMethod)
+              ? 'شروع ویزیت'
+              : 'پرداخت و شروع ویزیت'
+            : 'پرداخت و ثبت نوبت'}
+          {/* Forward chevron (points left in RTL), like the profile's «شروع ویزیت آنلاین» button. */}
+          <ChevronIcon dir="left" className="ms-2" aria-hidden="true" />
         </Button>
       </div>
     </div>

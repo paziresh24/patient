@@ -387,7 +387,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
             <SecureCallButton bookId={id} extraAction={() => handleSafeCallAction()} />
           )} */}
           <Button className="w-full" onClick={() => location.assign(`/receipt/${centerId}/${id}`)}>
-            مشاهده قبض نوبت و گفتگو با پزشک
+            مشاهده قبض نوبت و گفت‌وگو با پزشک
           </Button>
         </div>
       )}

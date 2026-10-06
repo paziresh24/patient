@@ -2195,7 +2195,7 @@ function PlasmicFactor__RenderFunc(props: {
                                                 ]
                                               },
                                               operation: 0,
-                                              value: "آغاز گفتگو با پزشک"
+                                              value: "آغاز گفت‌وگو با پزشک"
                                             };
                                             return (({
                                               variable,

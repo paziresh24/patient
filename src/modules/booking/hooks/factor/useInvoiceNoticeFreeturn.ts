@@ -3,7 +3,8 @@ import {
   mapFirstAvailableFreeturnMs,
 } from '@/common/apis/services/booking/getFirstAvailableBooking';
 import { CENTERS } from '@/common/types/centers';
-import { getFreeturnDisplayText } from '@/modules/booking/utils/getFreeturnDisplayText';
+import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
+import { describeOnlineVisitStartFa } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
@@ -40,8 +41,16 @@ export const useInvoiceNoticeFreeturn = ({
 
   const isFreeturnLoading = isUserCenterLoading || (hasRequiredParams && firstAvailableQuery.isLoading);
 
+  // Same wording as the profile's «شروع ویزیت آنلاین …» button the patient just tapped:
+  // «حدود 20 دقیقه دیگر», «امروز حدود 3:30 عصر», «فردا حدود 9 صبح».
+  const nowMs = Date.now();
+  const freeturnText =
+    freeturnMs == null
+      ? 'در اسرع وقت'
+      : describeOnlineVisitStartFa(applyOnlineVisitPatientDisplayBufferMs(Math.max(freeturnMs, nowMs)), nowMs);
+
   return {
-    freeturnText: getFreeturnDisplayText(freeturnMs),
+    freeturnText,
     isFreeturnLoading,
   };
 };

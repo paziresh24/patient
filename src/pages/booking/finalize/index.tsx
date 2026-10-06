@@ -136,7 +136,7 @@ const Booking = () => {
                     });
                   }}
                   shouldShowMessengers={false}
-                  submitButtonText="نهایی سازی و آغاز گفتگو"
+                  submitButtonText="نهایی سازی و آغاز گفت‌وگو"
                   showTermsAndConditions={false}
                 />
               </div>

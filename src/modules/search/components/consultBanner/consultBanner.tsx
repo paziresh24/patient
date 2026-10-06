@@ -140,7 +140,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           </svg>
         </div>
         <Text fontWeight="medium" fontSize="sm" className="text-balance">
-          همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
+          همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
         </Text>
       </div>
     );
@@ -198,7 +198,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           </svg>
         </div>
         <Text fontWeight="medium" fontSize="base" className="text-balance">
-          همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
+          همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
         </Text>
       </div>
       <div className="flex items-end justify-between w-full">
@@ -222,7 +222,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           decoding="async"
         />
         <Button size="sm" className="w-32 justify-between items-center">
-          <Text>گفتگو با پزشک</Text>
+          <Text>گفت‌وگو با پزشک</Text>
           <ChevronIcon dir="left" />
         </Button>
       </div>
@@ -254,7 +254,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
                 className="shadow-none !py-0 lg:!py-0 cursor-pointer"
                 actions={[
                   {
-                    text: `گفتگو با ${substituteDoctor.title}`,
+                    text: `گفت‌وگو با ${substituteDoctor.title}`,
                     outline: false,
                     description: '',
                   },
