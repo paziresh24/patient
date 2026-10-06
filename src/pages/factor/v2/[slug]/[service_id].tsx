@@ -8,13 +8,20 @@ import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoc
 import { useFactorOnlineAvailability } from '@/modules/booking/hooks/factor/useFactorOnlineAvailability';
 import FactorWrapper from '@/modules/booking/views/factor/wrapper';
 import { useRouter } from 'next/router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 const Factor = () => {
   const {
     query: { slug, service_id },
   } = useRouter();
   const doctorSlug = typeof slug === 'string' ? slug : '';
+
+  // Record the whole online-visit invoice visit (not only from the login modal on) so
+  // drop-offs before/at login can be reviewed in Clarity.
+  useEffect(() => {
+    window?.clarity?.('upgrade', 'FactorV2');
+    window?.clarity?.('event', 'factor_v2_open');
+  }, []);
   const requestedServiceId = typeof service_id === 'string' ? service_id : '';
   const availability = useFactorOnlineAvailability(doctorSlug, requestedServiceId);
   const available = availability.state === 'available' && availability.data?.status === 'available';

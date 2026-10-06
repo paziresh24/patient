@@ -109,6 +109,7 @@ export const OtpCode = (props: OtpCodeProps) => {
         group: 'legacy-login-steps',
         type: 'login-with-otp-code',
       });
+      window?.clarity?.('event', 'login_done');
 
       postLogin && postLogin(data);
     } catch (error) {
