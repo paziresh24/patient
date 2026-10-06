@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiGatewayClient } from '@/common/apis/client';
+import { factorServicePriceKey, fetchFactorServicePrice } from './factorServicePrice';
 import { getBooksTelemetry, useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
 import { useConsultInvoice } from '@/common/apis/services/factor/consultInvoice';
 import { CENTERS } from '@/common/types/centers';
@@ -32,13 +32,8 @@ export const useInvoice = ({
   }>({});
 
   const serviceInvoice = useQuery(
-    ['factorServicePrice', centerId, serviceId, userCenterId, isLogin],
-    async () => {
-      const { data } = await apiGatewayClient('/v1/service-price', {
-        params: { center_id: centerId, service_id: serviceId, user_center_id: userCenterId },
-      });
-      return { totalPrice: data?.result?.payable_cost, price: data?.result?.service_price, tax: data?.result?.vat };
-    },
+    factorServicePriceKey(centerId, serviceId, userCenterId, isLogin),
+    () => fetchFactorServicePrice(centerId, serviceId!, userCenterId!),
     { enabled: !bookId && !!serviceId && !!userCenterId, staleTime: 30_000, refetchOnWindowFocus: false },
   );
 

@@ -73,7 +73,7 @@ describe('welcomeText — شخصی‌سازیِ فقط-کلاینت (§۱۳.۸)'
 
 /* ============== restore: structured payload first, stripped transcript as legacy ============== */
 
-// اسکرین‌شاتِ روزِ لانچ (2026-08-06): بازیابیِ گفتگو transcriptِ خامِ audit را در یک
+// اسکرین‌شاتِ روزِ لانچ (2026-08-06): بازیابیِ گفت‌وگو transcriptِ خامِ audit را در یک
 // حباب ریخت — لیستِ شماره‌دار، مسیرهای /dr/ و «[گامِ بعد: …]». این دو helper همان باگ‌اند.
 
 import { archivedTurnResponse, stripTranscriptArtifacts } from './yaraTurn';

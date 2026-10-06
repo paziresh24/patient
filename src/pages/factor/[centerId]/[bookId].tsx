@@ -236,7 +236,7 @@ const Factor = () => {
               </div>
               <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
                 <Text fontSize="xs" className="opacity-70">
-                  {centerId === CENTERS.CONSULT ? 'زمان گفتگو با شما' : 'زمان نوبت'}
+                  {centerId === CENTERS.CONSULT ? 'زمان گفت‌وگو با شما' : 'زمان نوبت'}
                 </Text>
                 {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />

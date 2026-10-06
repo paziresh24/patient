@@ -103,7 +103,7 @@ export const YaraSymptomInvite = ({ text }: { text: string }) => {
         className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-white"
         onClick={() => sendSymptomInviteEvent('click', 'invite', q)}
       >
-        گفتگو با یارا
+        گفت‌وگو با یارا
       </Link>
       <button
         type="button"

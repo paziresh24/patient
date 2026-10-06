@@ -437,7 +437,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                   <React.Fragment>
                     {(() => {
                       try {
-                        return `گفتگو با ${currentItem.display_name}`;
+                        return `گفت‌وگو با ${currentItem.display_name}`;
                       } catch (e) {
                         if (
                           e instanceof TypeError ||

@@ -25,10 +25,12 @@ interface DoctorInfoProps {
    * Doctor slug for fetching doctor info via API
    */
   slug?: string;
+  /** Extra line under the expertise (e.g. the rate on the online-visit invoice). */
+  extra?: React.ReactNode;
 }
 
 export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
-  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug } = props;
+  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra } = props;
 
   // Fetch doctor data in parallel - name, image, and expertise
   const shouldFetchDoctorData = !!slug && (!fullName || !avatar || !expertise);
@@ -97,6 +99,7 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
                 {finalDoctorExpertise}
               </Text>
             )}
+            {extra}
           </div>
         </>
       )}

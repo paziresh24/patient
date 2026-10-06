@@ -186,14 +186,14 @@ export const HistoryDrawer = ({
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-solid border-slate-200 bg-slate-50 p-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-slate-700">گفتگوهای من</span>
+        <span className="text-xs font-bold text-slate-700">گفت‌وگوهای من</span>
         <button type="button" className="text-xs text-slate-500 underline" onClick={onClose}>
           بستن
         </button>
       </div>
       {items === null && <p className="text-xs text-slate-400">در حال بارگذاری…</p>}
       {items?.length === 0 && (
-        <p className="text-xs leading-6 text-slate-500">هنوز گفتگوی ذخیره‌شده‌ای ندارید.</p>
+        <p className="text-xs leading-6 text-slate-500">هنوز گفت‌وگوی ذخیره‌شده‌ای ندارید.</p>
       )}
       <ul className="flex flex-col gap-1">
         {items?.map(c => (

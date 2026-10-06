@@ -1,3 +1,4 @@
+import { getDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -16,6 +17,7 @@ import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { CENTERS } from '@/common/types/centers';
 import { filterBookableMappedCenterServices, mapDoctorCenterServices } from '@/modules/booking/functions/mapDoctorCenterServices';
 import { onlineVisitFirstAvailableQuery } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
+import { prefetchFactorPayment } from '@/modules/booking/hooks/factor/prefetchFactorPayment';
 import { chatLifecycleSlugKey, fetchChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
 import { growthbook } from '@/common/growthbook/client';
 import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
@@ -111,6 +113,8 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
   void prefetch(key('waiting', slug), nn(() => P.fetchWaitingTime(slug)), opts);
   const consultPieces = () => {
     const onlineDone = prefetch(key('online', slug), () => fetchOnlineServicesPiece(qc, slug), opts);
+    // The invoice's phone-call line (doctor's own channels): without it the bubbles grew after showing.
+    void prefetch([ServerStateKeysEnum.DoctorOnlineChannels, slug], () => getDoctorOnlineChannels(slug), { staleTime: 60_000, retry: 0 });
     // The online-visit card's "تا N روز پس از ویزیت" line (Hami chat lifecycle), when that flag is on for
     // this doctor: it arrived after the card was on screen and moved it. By slug (no user id yet), the
     // key the profile then seeds its user-id key from (`fallbackSlug`): one request.
@@ -132,6 +136,8 @@ export function prefetchBookingPieces(qc: QueryClient, slug: string, university:
         if (service?.id == null || service?.user_center_id == null) return;
         const q = onlineVisitFirstAvailableQuery(String(service.id), String(service.user_center_id));
         void prefetch(q.queryKey, q.queryFn, { staleTime: q.staleTime, retry: 0 });
+        // The invoice's payable amount and payment methods (katibe takes 1–2s): ready before the tap on «ویزیت آنلاین».
+        void prefetchFactorPayment(qc, String(service.id), String(service.user_center_id));
       });
     });
   };

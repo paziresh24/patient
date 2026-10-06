@@ -33,6 +33,15 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        // Online-visit invoice: the doctor's chat bubbles arrive from the left, out of a blur.
+        'chat-bubble-in': {
+          from: { opacity: '0', filter: 'blur(6px)', transform: 'translateX(-14px) scale(0.92)' },
+          to: { opacity: '1', filter: 'blur(0)', transform: 'translateX(0) scale(1)' },
+        },
+        'typing-dot': {
+          '0%, 60%, 100%': { opacity: '0.35', transform: 'translateY(0)' },
+          '30%': { opacity: '1', transform: 'translateY(-3px)' },
+        },
         progress: {
           '0%': { right: '-100%' },
           '100%': { right: '100%' },
@@ -96,6 +105,8 @@ module.exports = {
         },
       },
       animation: {
+        'chat-bubble-in': 'chat-bubble-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'typing-dot': 'typing-dot 1s ease-in-out infinite',
         'progress': 'progress 2s linear infinite',
         'bounce-slow': 'bounce 3s infinite',
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',

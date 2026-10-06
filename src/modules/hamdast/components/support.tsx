@@ -151,7 +151,7 @@ export const HamdastSupport = forwardRef<HamdastSupportRef, HamdastSupportProps>
               }}
               disabled={isSubmitting}
             >
-              مشاهده گفتگوهای قبلی
+              مشاهده گفت‌وگوهای قبلی
             </Button>
           )}
           <Button variant="secondary" block onClick={handleClose} disabled={isSubmitting}>

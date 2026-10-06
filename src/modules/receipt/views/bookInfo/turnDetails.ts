@@ -31,7 +31,7 @@ interface TurnDetailsDataParam {
     durationConversation?: string;
     durationConversationUnit?: 'days' | 'hours';
     durationConversationLoading?: boolean;
-    /** When true, label is «مدت همراهی پزشک» instead of «مدت زمان گفتگو». */
+    /** When true, label is «مدت همراهی پزشک» instead of «مدت زمان گفت‌وگو». */
     useDoctorAccompanimentLabel?: boolean;
     centerName: string;
     receiptLink?: string;
@@ -238,7 +238,7 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
     },
     {
       id: 3,
-      name: useDoctorAccompanimentLabel ? 'مدت همراهی پزشک' : 'مدت زمان گفتگو',
+      name: useDoctorAccompanimentLabel ? 'مدت همراهی پزشک' : 'مدت زمان گفت‌وگو',
       value: durationConversationLoading
         ? createElement(Skeleton, { w: '4.5rem', h: '1rem', rounded: 'full' })
         : `تا ${durationConversation} ${durationConversationUnit === 'hours' ? 'ساعت' : 'روز'}`,

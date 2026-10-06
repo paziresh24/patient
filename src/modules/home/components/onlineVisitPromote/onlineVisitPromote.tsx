@@ -72,14 +72,14 @@ export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}
         >
           {inline ? (
             <span className="flex flex-col items-start gap-0.5">
-              <span>می‌خواهم همین الان با پزشک گفتگو کنم</span>
+              <span>می‌خواهم همین الان با پزشک گفت‌وگو کنم</span>
               <span className="flex items-center gap-1 text-[11px] font-normal text-slate-500">
                 <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
                 پزشکان آنلاین همین حالا پاسخ می‌دهند
               </span>
             </span>
           ) : (
-            'می‌خواهم همین الان با پزشک گفتگو کنم'
+            'می‌خواهم همین الان با پزشک گفت‌وگو کنم'
           )}
           <div className="flex items-center gap-3">
             <div className={inline ? 'hidden items-center min-[360px]:flex' : 'flex items-center '}>
@@ -125,7 +125,7 @@ export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}
                 className="shadow-none !py-0 lg:!py-0 cursor-pointer"
                 actions={[
                   {
-                    text: `گفتگو با ${substituteDoctor.title}`,
+                    text: `گفت‌وگو با ${substituteDoctor.title}`,
                     outline: false,
                     description: '',
                   },

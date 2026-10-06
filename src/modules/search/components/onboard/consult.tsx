@@ -13,7 +13,7 @@ const consult = [
     icon: <CalenderIcon />,
   },
   {
-    title: 'گفتگو تلفنی با پزشک',
+    title: 'گفت‌وگو تلفنی با پزشک',
     description: 'در زمان مقرر نوبت،از سمت مرکز به جهت برقراری مشاوره تلفنی با شما تماس گرفته خواهدشد.',
     icon: (
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

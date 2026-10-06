@@ -39,7 +39,7 @@ const gate = (reason: ReturnType<typeof useChatGate>['reason']) =>
 beforeEach(() => jest.clearAllMocks());
 
 describe('مهمان (لاگین‌نکرده)', () => {
-  it('خودِ گفتگو را می‌بیند، نه دیوارِ ورود', () => {
+  it('خودِ گفت‌وگو را می‌بیند، نه دیوارِ ورود', () => {
     gate(null);
     render(<YaraPage />);
     expect(screen.getByLabelText('پیام شما به یارا')).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe('گیتِ بسته', () => {
 });
 
 describe('گیتِ باز', () => {
-  it('کاربرِ مجاز خودِ گفتگو را می‌بیند', () => {
+  it('کاربرِ مجاز خودِ گفت‌وگو را می‌بیند', () => {
     gate(null);
     render(<YaraPage />);
     expect(screen.getByLabelText('پیام شما به یارا')).toBeInTheDocument();

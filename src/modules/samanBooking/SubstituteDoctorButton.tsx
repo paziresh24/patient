@@ -204,7 +204,7 @@ export const SubstituteDoctorSuggestion = ({ doctor, groupName, onSelect, hideBa
   return <div className="flex flex-col mb-2 space-y-2">
             {!hideBanner && <div className="p-3 bg-green-600 border-green-700 text-white rounded-md border flex flex-col space-y-1">
               <Text className="text-sm font-medium">همین امروز با {groupName ? `متخصص ${groupName}` : 'پزشک'} آنلاین مشورت کنید</Text>
-              <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفتگو</Text>
+              <Text className="text-xs">بدون رفت‌وآمد و صف · پیگیری در همان گفت‌وگو</Text>
             </div>}
             <div onClick={event => { if (!(event.target as HTMLElement).closest('button')) onSelect('card'); }}>
               <SearchCard

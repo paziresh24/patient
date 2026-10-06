@@ -145,7 +145,7 @@ export const OnlineVisitWrapper = (props: OnlineVisitWrapperProps) => {
         buttonText={`شروع ویزیت با ${fullName}`}
       />
       <Modal name="online-visit-wrapper-1"
-        title="انتخاب کاربر برای گفتگو"
+        title="انتخاب کاربر برای گفت‌وگو"
         {...bookingModalProps}
         onClose={() => {
           unSuspend.mutate({ center_id: CENTERS.CONSULT, server_id: '1', request_code: timeId });

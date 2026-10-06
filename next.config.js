@@ -36,6 +36,9 @@ const nextConfig = {
   },
   productionBrowserSourceMaps: true,
   experimental: {
+    // Local builds on a 16GB dev box run out of memory with Next's parallel build workers.
+    // NEXT_LOW_MEM_BUILD=1 (set by automation/scripts/build-patient.sh) builds with one worker; CI is unaffected.
+    ...(process.env.NEXT_LOW_MEM_BUILD === '1' ? { cpus: 1, workerThreads: false } : {}),
     instrumentationHook: true,
     // INP was missing here, so `reportWebVitals` delivered INP with no attribution at all and the RUM
     // pipeline (docs/dev-requests/dr-08-listing-pagespeed.md §۱۷) stored `attribution: null` for it —
