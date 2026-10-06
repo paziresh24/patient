@@ -1,3 +1,4 @@
+import { useFactorTrustUiGroup } from '@/modules/booking/hooks/factor/useFactorTrustUiGroup';
 import { useQueryClient } from '@tanstack/react-query';
 import { priorDoctorData } from '@/modules/booking/hooks/factor/priorDoctorData';
 import { CENTERS } from '@/common/types/centers';
@@ -28,6 +29,8 @@ const Factor = () => {
   const requestedServiceId = typeof service_id === 'string' ? service_id : '';
   const availability = useFactorOnlineAvailability(doctorSlug, requestedServiceId);
   const available = availability.state === 'available' && availability.data?.status === 'available';
+  // A/B trust UI: one decision per invoice view, shared by the notice and the pay button.
+  const abTest = useFactorTrustUiGroup();
   // Consult center already cached from the profile/search: lets the price start before the check ends.
   const queryClient = useQueryClient();
   const cachedConsultUserCenterIdRaw = (priorDoctorData(queryClient, doctorSlug, 'centers') as any[] | undefined)?.find?.(
@@ -80,9 +83,10 @@ const Factor = () => {
             doctorSlug={doctorSlug}
             earlyServiceId={availability.state === 'checking' ? requestedServiceId : undefined}
             earlyUserCenterId={availability.state === 'checking' ? cachedConsultUserCenterId : undefined}
+            isTrustUi={abTest.isTrustUi}
           />
         </div>
-        <DoctorInvoiceNotice slug={doctorSlug} serviceId={available ? validated?.serviceId ?? '' : ''} requestedServiceId={availability.state === 'checking' ? requestedServiceId : undefined} userCenterId={available ? validated?.userCenterId : undefined} />
+        <DoctorInvoiceNotice slug={doctorSlug} serviceId={available ? validated?.serviceId ?? '' : ''} requestedServiceId={availability.state === 'checking' ? requestedServiceId : undefined} userCenterId={available ? validated?.userCenterId : undefined} abTest={abTest} />
       </div>
     </LayoutWithHeaderAndFooter>
   );

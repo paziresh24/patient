@@ -70,11 +70,15 @@ interface FactorWrapperProps {
    */
   earlyServiceId?: string;
   earlyUserCenterId?: string;
+  /** A/B trust UI group (online-visit invoice only). */
+  isTrustUi?: boolean;
 }
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
   const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false, earlyServiceId, earlyUserCenterId } = props;
+  // A/B (decided once by the page, see useFactorTrustUiGroup): the trust UI's CTA only for its half.
+  const isTrustUi = !!props.isTrustUi;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
   const centerPayment = useCenterPayment();
   const consultPayment = useConsultPayment();
@@ -731,14 +735,16 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
           loading={(isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
-          {centerId === CENTERS.CONSULT
-            ? // Snapp Pay is "visit now, pay later" — nothing is paid at this tap.
-              selectedPaymentMethod && isSnappPaymentMethod(selectedPaymentMethod)
-              ? 'شروع ویزیت'
-              : 'پرداخت و شروع ویزیت'
-            : 'پرداخت و ثبت نوبت'}
+          {centerId !== CENTERS.CONSULT
+            ? 'پرداخت و ثبت نوبت'
+            : !isTrustUi
+              ? 'پرداخت و آغاز گفت‌وگو'
+              : // Snapp Pay is "visit now, pay later" — nothing is paid at this tap.
+                selectedPaymentMethod && isSnappPaymentMethod(selectedPaymentMethod)
+                ? 'شروع ویزیت'
+                : 'پرداخت و شروع ویزیت'}
           {/* Forward chevron (points left in RTL), like the profile's «شروع ویزیت آنلاین» button. */}
-          <ChevronIcon dir="left" className="ms-2" aria-hidden="true" />
+          {isTrustUi && <ChevronIcon dir="left" className="ms-2" aria-hidden="true" />}
         </Button>
       </div>
     </div>

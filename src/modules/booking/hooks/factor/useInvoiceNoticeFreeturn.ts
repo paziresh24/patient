@@ -3,6 +3,7 @@ import {
   mapFirstAvailableFreeturnMs,
 } from '@/common/apis/services/booking/getFirstAvailableBooking';
 import { CENTERS } from '@/common/types/centers';
+import { getFreeturnDisplayText } from '@/modules/booking/utils/getFreeturnDisplayText';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { describeOnlineVisitStartFa } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { useQuery } from '@tanstack/react-query';
@@ -51,6 +52,8 @@ export const useInvoiceNoticeFreeturn = ({
 
   return {
     freeturnText,
+    /** Current live wording («امروز حدود ساعت 14:15») — the A/B control group keeps it. */
+    legacyFreeturnText: getFreeturnDisplayText(freeturnMs),
     isFreeturnLoading,
   };
 };

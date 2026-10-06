@@ -1,3 +1,5 @@
+import type { FactorTrustUiGroup } from '@/modules/booking/hooks/factor/useFactorTrustUiGroup';
+import { splunkInstance } from '@/common/services/splunk';
 import { useEffect, useState } from 'react';
 import type React from 'react';
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
@@ -30,12 +32,14 @@ export const DoctorInvoiceNotice = ({
   serviceId,
   requestedServiceId,
   userCenterId: userCenterIdProp,
+  abTest = { isTrustUi: false, abGroup: null },
 }: {
   slug: string;
   serviceId: string;
   /** The URL's service id: usable before the page's availability check confirms `serviceId`. */
   requestedServiceId?: string;
   userCenterId?: string;
+  abTest?: FactorTrustUiGroup;
 }) => {
   const queryClient = useQueryClient();
   const { fullName: { data: fullName, isLoading: isFullNameLoading }, expertises: { data: expertises, isLoading: isExpertiseLoading }, image: { data: doctorImage } } = useFactorDoctorData(slug);
@@ -89,7 +93,22 @@ export const DoctorInvoiceNotice = ({
     centersQuery.data?.find(center => String(center.id) === String(CENTERS.CONSULT))?.user_center_id;
   const isUserCenterLoading = !consultUserCenterId && !!slug && !userCenterIdProp && centersQuery.isLoading;
 
-  const { freeturnText, isFreeturnLoading } = useInvoiceNoticeFreeturn({
+  // A/B group (decided once by the page): trust UI for half the patients; the rest keep the live invoice.
+  const { isTrustUi, abGroup } = abTest;
+  useEffect(() => {
+    if (!slug || !abGroup) return;
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'factor_trust_ab',
+        type: 'exposure',
+        event: { slug, ab_group: abGroup },
+      });
+    } catch {
+      // analytics must never break the invoice
+    }
+  }, [slug, abGroup]);
+
+  const { freeturnText, legacyFreeturnText, isFreeturnLoading } = useInvoiceNoticeFreeturn({
     serviceId: serviceId || requestedServiceId || '',
     userCenterId: consultUserCenterId,
     isUserCenterLoading,
@@ -105,7 +124,7 @@ export const DoctorInvoiceNotice = ({
   const expertiseGroupId = Number((primaryExpertise as any)?.groups?.[0]?.id);
   const isDurationRowExpertise = expertiseGroupId === 21 || expertiseGroupId === 47;
   const visitDays = isDurationRowExpertise || chatLifecycleHours == null ? null : chatLifecycleHoursToDisplayDays(chatLifecycleHours);
-  const bubblesLoading = isLoading || isFreeturnLoading || isChatLifecycleLoading || isChannelsLoading;
+  const bubblesLoading = isLoading || isFreeturnLoading || (isTrustUi && (isChatLifecycleLoading || isChannelsLoading));
   const messages: { key: string; node: React.ReactNode }[] = [
     { key: 'hello', node: <>سلام، {doctorName} هستم.</> },
     {
@@ -152,7 +171,7 @@ export const DoctorInvoiceNotice = ({
         expertise={expertiseLabel}
         isLoading={isLoading}
         extra={
-          rate && (
+          isTrustUi && rate && (
             <div className="flex items-center gap-1 mt-2 text-xs">
               <span className="h-5 px-2 rounded-full bg-green-600 text-slate-50 font-medium flex items-center">{rate.text}</span>
               <span className="text-slate-600">رضایت ({rate.count.toLocaleString('fa-IR')} نظر)</span>
@@ -161,14 +180,32 @@ export const DoctorInvoiceNotice = ({
         }
       />
       </div>
-      {bubblesLoading && (
+      {isTrustUi && bubblesLoading && (
         <div aria-busy="true" aria-label="در حال دریافت پیام پزشک" className="flex flex-col gap-1.5">
           <BubbleSkeleton first className="h-11 w-3/5" />
           <BubbleSkeleton className="h-[72px] w-[88%]" />
           <BubbleSkeleton className="h-11 w-4/5" />
         </div>
       )}
-      {!bubblesLoading && <DoctorMessages messages={messages} />}
+      {isTrustUi && !bubblesLoading && <DoctorMessages messages={messages} />}
+      {/* Control group: the live invoice's single bubble, unchanged. */}
+      {!isTrustUi && bubblesLoading && (
+        <div aria-busy="true" aria-label="در حال دریافت پیام پزشک" className={`relative mr-auto ml-2 h-[104px] w-[92%] animate-pulse rounded-2xl bg-slate-100 motion-reduce:animate-none ${TAIL}`} />
+      )}
+      {!isTrustUi && !bubblesLoading && (
+        <div className={`relative mr-auto ml-2 flex w-fit max-w-[92%] lg:max-w-full flex-col gap-1.5 rounded-2xl bg-slate-100 px-4 py-3 text-right ${TAIL}`}>
+          <Text fontSize="sm" as="p">
+            سلام. من {doctorName} هستم.
+          </Text>
+          <Text as="p" fontSize="sm" align="justify" className="leading-6">
+            پس از نهایی شدن نوبت،{' '}
+            <Text className="text-primary" fontWeight="semiBold">
+              {legacyFreeturnText}
+            </Text>{' '}
+            شما را آنلاین ویزیت خواهم کرد.
+          </Text>
+        </div>
+      )}
     </div>
   );
 };
