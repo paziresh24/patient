@@ -8,7 +8,7 @@ import { useState, useEffect } from 'react';
 import Discount from '../../components/factor/discount';
 import Invoice from '../../components/factor/invoice';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
-import { useGetBalance } from '@/common/apis/services/wallet/getBalance';
+import { FACTOR_BALANCE_SOURCE, useGetBalance } from '@/common/apis/services/wallet/getBalance';
 import { useGetPaymentMethods } from '@/common/apis/services/factor/paymentMethods';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import PaymentMethods from '../../components/factor/paymentMethods';
@@ -86,6 +86,7 @@ export const Factor = (props: FactorProps) => {
     isSuccess: balanceSuccess,
   } = useGetBalance({
     enabled: walletBalanceQueryEnabled,
+    source: FACTOR_BALANCE_SOURCE,
   });
 
   const balanceForPaymentMethods =
