@@ -15,6 +15,10 @@ it('does not fetch for guests and reuses the logged-in balance across pages', as
   mockUser.isLogin = true;
   warmup.rerender();
   await waitFor(() => expect(warmup.result.current.isSuccess).toBe(true));
+  expect(apiGatewayClient.get).toHaveBeenCalledWith('/katibe/v1/transactions/balance/p24', {
+    withCredentials: true,
+    params: undefined,
+  });
   const factor = renderHook(() => useGetBalance(), { wrapper });
   expect(factor.result.current.data.data.data.balance).toBe(1404000);
   expect(apiGatewayClient.get).toHaveBeenCalledTimes(1);
@@ -23,5 +27,20 @@ it('does not fetch for guests and reuses the logged-in balance across pages', as
   expect(factor.result.current.data).toBeUndefined();
   factor.unmount();
   warmup.unmount();
+  client.clear();
+});
+
+it('factor v2 hits the snapshot path without source', async () => {
+  (apiGatewayClient.get as jest.Mock).mockResolvedValue({ data: { data: { balance: 1404000 } } });
+  mockUser = { isLogin: true, info: { id: 'user-a' } };
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: any) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const factor = renderHook(() => useGetBalance({ version: 'v2' }), { wrapper });
+  await waitFor(() => expect(factor.result.current.isSuccess).toBe(true));
+  expect(apiGatewayClient.get).toHaveBeenCalledWith('/katibe/v2/transactions/balance/p24', {
+    withCredentials: true,
+    params: undefined,
+  });
+  factor.unmount();
   client.clear();
 });
