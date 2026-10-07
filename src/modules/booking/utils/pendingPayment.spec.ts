@@ -40,6 +40,12 @@ describe('pendingPayment', () => {
     expect(shouldOpenPendingPaymentSheet(readPendingPayment(t0)!, '/receipt/5532/b1')).toBe(false);
   });
 
+  it('never opens for an in-person (prepaid clinic) booking — the sheet is online-visit only', () => {
+    savePendingPayment({ bookId: 'b2', centerId: '9aa4df9c-ad8c-4676-8840-29d9c4b86aab', factorPath }, t0);
+    expect(shouldOpenPendingPaymentSheet(readPendingPayment(t0)!, factorPath)).toBe(false);
+    expect(shouldOpenPendingPaymentSheet(readPendingPayment(t0)!, '/s/tehran/')).toBe(false);
+  });
+
   it('survives broken storage without throwing', () => {
     sessionStorage.setItem('factor_pending_payment', '{not json');
     expect(readPendingPayment(t0)).toBeUndefined();

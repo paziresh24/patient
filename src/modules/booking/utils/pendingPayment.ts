@@ -53,7 +53,11 @@ export const clearPendingPayment = () => {
   } catch {}
 };
 
+/** Online visit only: its reasons and offers (other online doctors, response time) are wrong for a clinic turn. */
+export const ONLINE_VISIT_CENTER_ID = '5532';
+
 export const shouldOpenPendingPaymentSheet = (data: PendingPayment, path: string) => {
+  if (String(data.centerId) !== ONLINE_VISIT_CENTER_ID) return false;
   if (path.startsWith('/receipt/')) return false;
   if (path === data.factorPath) return true;
   return !data.shownElsewhere;

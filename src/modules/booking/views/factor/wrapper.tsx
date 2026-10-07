@@ -203,7 +203,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const [pendingPayment, setPendingPayment] = useState<PendingPayment>();
   const pendingPaymentUsed = useRef(false);
   const rememberGatewayTrip = (tripBookId?: string, method?: string) => {
-    if (tripBookId) savePendingPayment({ bookId: tripBookId, centerId, paymentMethod: method, factorPath: window.location.pathname, priceToman: payableAmount ? payableAmount / 10 : undefined });
+    // Online visit only (see shouldOpenPendingPaymentSheet): an in-person prepaid book keeps the old behaviour.
+    if (tripBookId && centerId === CENTERS.CONSULT) savePendingPayment({ bookId: tripBookId, centerId, paymentMethod: method, factorPath: window.location.pathname, priceToman: payableAmount ? payableAmount / 10 : undefined });
   };
   const paymentRedirectStarted = useRef(false);
   const lastHapticStage = useRef<string>();
