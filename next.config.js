@@ -223,6 +223,9 @@ const nextConfig = {
     // In-cluster clinic for SSR only. Browser keeps publicRuntimeConfig.CLINIC_BASE_URL
     // (www) so cookies/CORS stay same-origin. Unset → clinicClient falls back to public.
     CLINIC_BASE_URL: process.env.CLINIC_SSR_BASE_URL || undefined,
+    // DR-02: 'true' ⇒ the server render of www/s/* sends the visitor's login cookies to search.
+    // Keep unset until the CDN rule for /s/* keys on those cookies (the HTML is shared today).
+    SEARCH_SSR_FORWARD_LOGIN_COOKIES: process.env.SEARCH_SSR_FORWARD_LOGIN_COOKIES,
   },
   publicRuntimeConfig: {
     IS_PRODUCTION: isProduction,
