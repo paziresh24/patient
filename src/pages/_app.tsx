@@ -1,4 +1,5 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
+import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
 import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
@@ -225,6 +226,7 @@ function MyApp(props: AppProps) {
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
               <BookingUxIssueRum />
+              <PendingPaymentSheet />
               <Head>
                 <meta
                   name="viewport"

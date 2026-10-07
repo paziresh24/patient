@@ -3,7 +3,10 @@ import { isSnappPaymentMethod } from '@/modules/booking/constants/extraWalletTop
 import useResponsive from '@/common/hooks/useResponsive';
 import haptic from '@/common/utils/haptics';
 import { OPEN_INVOICE_EVENT } from '@/modules/booking/components/factor/invoice/invoice';
+import { resolveRetryPaymentMethod } from '@/modules/booking/utils/retryPaymentMethod';
+import { PENDING_PAYMENT_CHANGED_EVENT } from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
 import PaymentProgress from '@/modules/booking/components/factor/paymentProgress';
+import { clearPendingPayment, PendingPayment, readPendingPayment, savePendingPayment } from '@/modules/booking/utils/pendingPayment';
 import Modal from '@/common/components/atom/modal';
 import { Toman } from '@/common/components/atom/toman/toman';
 import { useCenterPayment } from '@/common/apis/services/factor/centerPayment';
@@ -196,6 +199,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const [payableAmount, setPayableAmount] = useState<number>();
   const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
   const [paymentActionPending, setPaymentActionPending] = useState(false);
+  // Back from the gateway without paying: the reserved book is still held — continue on it.
+  const [pendingPayment, setPendingPayment] = useState<PendingPayment>();
+  const pendingPaymentUsed = useRef(false);
+  const rememberGatewayTrip = (tripBookId?: string, method?: string) => {
+    if (tripBookId) savePendingPayment({ bookId: tripBookId, centerId, paymentMethod: method, factorPath: window.location.pathname, priceToman: payableAmount ? payableAmount / 10 : undefined });
+  };
   const paymentRedirectStarted = useRef(false);
   const lastHapticStage = useRef<string>();
   const [paymentSheetHeight, setPaymentSheetHeight] = useState(420);
@@ -406,6 +415,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   haptic('success');
         paymentRedirectStarted.current = true;
                   window?.clarity?.('event', 'factor_gateway_redirect');
+                  rememberGatewayTrip(data?.book_info?.id as string, gatewayPaymentMethod);
                   location.assign(appendPaymentMethodToUrl(paymentData.url, gatewayPaymentMethod));
                   //location.assign(paymentData.url);
                   return;
@@ -459,6 +469,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         haptic('success');
         paymentRedirectStarted.current = true;
         window?.clarity?.('event', 'factor_gateway_redirect');
+        rememberGatewayTrip(bookId, gatewayPaymentMethod);
         location.assign(appendPaymentMethodToUrl(data.url, gatewayPaymentMethod));
         //location.assign(data.url);
         return;
@@ -475,18 +486,36 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // Back from the gateway restores this page from the bfcache with the payment sheet still open —
   // the redirect never finished from this page's point of view, so reset the pending state.
   useEffect(() => {
+    // The global sheet tells the patient; here the pay button just continues on the held book.
+    const checkPendingPayment = () => {
+      const pending = readPendingPayment();
+      setPendingPayment(pending?.factorPath === window.location.pathname ? pending : undefined);
+    };
+    checkPendingPayment();
     const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) checkPendingPayment();
       if (!event.persisted || !paymentRedirectStarted.current) return;
       paymentRedirectStarted.current = false;
       setPaymentActionPending(false);
       setPostLoginPaymentPending(false);
     };
     window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    window.addEventListener(PENDING_PAYMENT_CHANGED_EVENT, checkPendingPayment);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener(PENDING_PAYMENT_CHANGED_EVENT, checkPendingPayment);
+    };
   }, []);
 
   const handlePaymentAction = async (params: Parameters<typeof performPaymentAction>[0]) => {
     if (paymentActionPending) return;
+    if (!params.bookId && pendingPayment) {
+      // Same bank failed a moment ago — continue on another bank when one is offered.
+      const retryMethod =
+        params.paymentMethod === pendingPayment.paymentMethod ? await resolveRetryPaymentMethod(params.paymentMethod, centerId, payableAmount) : params.paymentMethod;
+      params = { ...params, bookId: pendingPayment.bookId, paymentMethod: retryMethod };
+      pendingPaymentUsed.current = true;
+    }
     const doctorCard = document.querySelector('[data-factor-doctor-notice]');
     const cardBottom = doctorCard?.getBoundingClientRect().bottom ?? 180;
     setPaymentSheetHeight(Math.max(240, window.innerHeight - Math.max(16, cardBottom) - 24));
@@ -501,7 +530,15 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       const message = (error as any)?.response?.data?.message ?? (error as any)?.message;
       toast.error(message || 'خطا در آماده‌سازی پرداخت. لطفاً دوباره تلاش کنید.');
     } finally {
-      if (!paymentRedirectStarted.current) setPaymentActionPending(false);
+      if (!paymentRedirectStarted.current) {
+        setPaymentActionPending(false);
+        // The held book could not be paid (expired, already settled…) — next tap starts fresh.
+        if (pendingPaymentUsed.current) {
+          clearPendingPayment();
+          setPendingPayment(undefined);
+        }
+      }
+      pendingPaymentUsed.current = false;
     }
   };
   const paymentPending = paymentActionPending || postLoginPaymentPending || bookLoading || getFirstFreeTime.loading || centerPayment.isLoading || consultPayment.isLoading || discountInquiry.isLoading;
@@ -735,7 +772,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
           loading={(isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
-          {centerId !== CENTERS.CONSULT
+          {pendingPayment
+            ? 'ادامهٔ پرداخت'
+            : centerId !== CENTERS.CONSULT
             ? 'پرداخت و ثبت نوبت'
             : !isTrustUi
               ? 'پرداخت و آغاز گفت‌وگو'
