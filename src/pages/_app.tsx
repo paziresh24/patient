@@ -111,8 +111,25 @@ function MyApp(props: AppProps) {
     import("@/firebase/analytics");
   }, []);
   useEffect(() => {
-    // Dynamic so the Faro SDK stays out of the initial chunk.
-    import("@/common/services/rum/faro").then(m => m.initFaro()).catch(() => undefined);
+    let off: (() => void) | undefined;
+    // Dynamic so the Elastic RUM SDK stays out of the initial chunk.
+    import("@/common/services/rum/elastic")
+      .then(rum => {
+        if (!rum.initElasticRum(router.pathname)) return;
+        const onStart = () => rum.startRouteChange();
+        const onDone = () => rum.endRouteChange(router.pathname);
+        const onError = () => rum.endRouteChange(router.pathname, true);
+        router.events.on("routeChangeStart", onStart);
+        router.events.on("routeChangeComplete", onDone);
+        router.events.on("routeChangeError", onError);
+        off = () => {
+          router.events.off("routeChangeStart", onStart);
+          router.events.off("routeChangeComplete", onDone);
+          router.events.off("routeChangeError", onError);
+        };
+      })
+      .catch(() => undefined);
+    return () => off?.();
   }, []);
   useEffect(() => {
     if (
