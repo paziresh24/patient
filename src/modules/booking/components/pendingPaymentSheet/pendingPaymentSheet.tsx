@@ -25,6 +25,7 @@ import DoctorIcon from '@/common/components/icons/doctor';
 import EditIcon from '@/common/components/icons/edit';
 import MoneyIcon from '@/common/components/icons/money';
 import OfficeIcon from '@/common/components/icons/office';
+import RefreshIcon from '@/common/components/icons/refresh';
 import ErrorIcon from '@/common/components/icons/error';
 import SecuritySafeIcon from '@/common/components/icons/securitySafe';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
@@ -45,6 +46,7 @@ const { publicRuntimeConfig } = getConfig();
 
 const REASON_ICONS: Record<CancelReason, React.ComponentType<{ className?: string }>> = {
   inPerson: OfficeIcon,
+  changeTime: RefreshIcon,
   price: MoneyIcon,
   slow: CalenderIcon,
   otherDoctor: DoctorIcon,
@@ -235,6 +237,7 @@ export const PendingPaymentSheet = () => {
             <PendingPaymentFollowUp
               reason={reason}
               slug={factorSlug}
+              serviceId={pending.factorPath.startsWith('/factor/v2/') ? pending.factorPath.split('/')[4] : undefined}
               expertises={factorExpertises}
               doctorName={doctorName}
               bookTime={bookTime}
