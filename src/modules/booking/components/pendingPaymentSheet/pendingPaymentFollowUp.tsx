@@ -12,7 +12,7 @@ import { CENTERS } from '@/common/types/centers';
 import buildSubstituteDoctorSearch from '@/common/utils/buildSubstituteDoctorSearch';
 import classNames from '@/common/utils/classNames';
 import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
-import { ALTERNATIVE_SORT, AlternativeMode, pickAlternativeDoctors } from '@/modules/booking/utils/pickAlternativeDoctors';
+import { ALTERNATIVE_SORT, AlternativeMode, parseTomanText, pickAlternativeDoctors } from '@/modules/booking/utils/pickAlternativeDoctors';
 import { getRateDetailsData, mapRateDetailsToCardRate } from '@/modules/profile/functions/getRateDetailsData';
 import { paymentMethodsQuery } from '@/modules/booking/utils/retryPaymentMethod';
 import { useQuery } from '@tanstack/react-query';
@@ -63,7 +63,19 @@ export interface FollowUpProps {
   onContinue: (paymentMethod?: string) => void;
   /** Release the held book (with the written reason). */
   onCancel: () => void;
+  /** Record exactly what this reason's page offered (once, when its data is in) — offers are judged by it. */
+  onOffer: (offer: Record<string, string | number | boolean | undefined>) => void;
 }
+
+/** Fire `onOffer` once, the first time `ready` is true. */
+const useOfferOnce = (ready: boolean, onOffer: FollowUpProps['onOffer'], build: () => Parameters<FollowUpProps['onOffer']>[0]) => {
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!ready || sent.current) return;
+    sent.current = true;
+    onOffer(build());
+  }, [ready]);
+};
 
 /** Same shape as the doctor card that replaces it, so nothing jumps when results land. */
 const DoctorCardsSkeleton = () => (
@@ -128,7 +140,7 @@ const Caption = ({ children }: { children: React.ReactNode }) => (
 );
 
 /** Same specialty, online visit, ranked for what the patient said was wrong. Shown with the search card. */
-const DoctorAlternatives = ({ mode, slug, expertises, doctorName, priceToman, turnAt, busy, onLeaveTo, onCancel, onContinue }: { mode: AlternativeMode } & FollowUpProps) => {
+const DoctorAlternatives = ({ mode, slug, expertises, doctorName, priceToman, turnAt, busy, onLeaveTo, onContinue, onOffer }: { mode: AlternativeMode } & FollowUpProps) => {
   // The specialty page (/s/ir/<group>/), like the substitute popup's in-person line: the profile
   // title (alias_title) is often a long marketing sentence and searching it returns unrelated doctors.
   const group = expertises?.[0]?.groups?.[0];
@@ -153,6 +165,17 @@ const DoctorAlternatives = ({ mode, slug, expertises, doctorName, priceToman, tu
   const listingUrl = group?.en_slug ? `/s/ir/${group.en_slug}/?turn_type=consult${sortBy ? `&sortBy=${sortBy}` : ''}` : undefined;
   // Never a dead end: with no better doctor, keeping this one is the main path; the whole
   // specialty (same order) and a plain cancel stay available either way.
+  // slug|price|satisfaction|reviews|first online turn (epoch s), in the order shown.
+  useOfferOnce(!expertises?.length || (!search.isFetching && !!search.data), onOffer, () => ({
+    variant: doctors.length ? 'doctors' : 'no_better',
+    mode,
+    offered_count: doctors.length,
+    offered: doctors.map(d => [d.slug, parseTomanText(d.price), d.satisfaction, d.rates_count, d.consult_freeturn].join('|')).join(','),
+    current_price: priceToman,
+    current_turn_at: turnAt ? Math.round(turnAt / 1000) : undefined,
+    pool: search.data?.search?.result?.length ?? 0,
+    listing: !!listingUrl,
+  }));
   const listingLabel = { cheaper: 'مشاهدهٔ پزشکان ارزان‌تر', faster: 'مشاهدهٔ پزشکان با نوبت زودتر', other: 'مشاهدهٔ پزشکان بیشتر' }[mode];
   const moreActions = (found: boolean) => (
     <div className="flex flex-col gap-2">
@@ -220,7 +243,7 @@ const usePatientCity = () => {
   }
 };
 
-const InPersonFollowUp = ({ slug, doctorName, expertises, bookTime, busy, onContinue, onLeaveTo }: FollowUpProps) => {
+const InPersonFollowUp = ({ slug, doctorName, expertises, bookTime, busy, onContinue, onLeaveTo, onOffer }: FollowUpProps) => {
   const centers = useQuery(['pendingPaymentCenters', slug], () => getDoctorCenters(slug), { enabled: !!slug, retry: 1 });
   const clinic = centers.data?.find(center => center.id !== CENTERS.CONSULT && center.active_booking !== false);
   // getDoctorCenters already keeps only bookable centers (its onlyBookable default).
@@ -254,6 +277,22 @@ const InPersonFollowUp = ({ slug, doctorName, expertises, bookTime, busy, onCont
   );
   const localLine = buildInPersonLine(localSearch.data?.search?.result, doctorName);
 
+  const inPersonVariant = !clinic ? 'no_clinic' : sameCity ? 'same_city' : patientCity ? 'other_city' : 'unknown_city';
+  useOfferOnce(
+    centers.isSuccess && (!clinic ? !rate.isLoading && !reviews.isLoading : sameCity || !localSearch.isFetching),
+    onOffer,
+    () => ({
+      variant: inPersonVariant,
+      clinic_city: clinicCity?.slug,
+      patient_city: patientCity?.en_slug,
+      local_count: localLine?.count ?? 0,
+      local_earliest: localLine?.earliest,
+      rate: cardRate?.text,
+      rate_count: cardRate?.count,
+      reviews_shown: goodReviews.length,
+      response_time_shown: !!bookTime,
+    }),
+  );
   if (sameCity) return <LeavingNotice text="در حال رفتن به نوبت‌گیری حضوری…" />;
   if (clinic)
     return (
@@ -330,11 +369,12 @@ const InPersonFollowUp = ({ slug, doctorName, expertises, bookTime, busy, onCont
 };
 
 /** Bank trouble: the other methods this center offers, and what went wrong. */
-const BankFollowUp = ({ priceToman, previousPaymentMethod, paymentMethod, onPaymentMethodChange, note, onNoteChange, busy, onContinue }: FollowUpProps) => {
+const BankFollowUp = ({ priceToman, previousPaymentMethod, paymentMethod, onPaymentMethodChange, note, onNoteChange, busy, onContinue, onOffer }: FollowUpProps) => {
   const methods = useQuery(['pendingPaymentMethods', priceToman], () => getPaymentMethods(paymentMethodsQuery(CENTERS.CONSULT, priceToman ? priceToman * 10 : undefined)), {
     retry: 1,
   });
   const options = (methods.data?.data?.data?.payment_methods ?? []).filter(m => m.payment_method !== previousPaymentMethod);
+  useOfferOnce(!methods.isLoading, onOffer, () => ({ variant: options.length ? 'methods' : 'no_methods', offered: options.map(m => m.payment_method).join(','), offered_count: options.length }));
   return (
     <div className="flex flex-col gap-3">
       {methods.isLoading ? (
@@ -386,20 +426,25 @@ const BankFollowUp = ({ priceToman, previousPaymentMethod, paymentMethod, onPaym
   );
 };
 
-const OtherFollowUp = ({ note, onNoteChange, busy, onCancel }: FollowUpProps) => (
+const OtherFollowUp = ({ note, onNoteChange, busy, onCancel, onOffer }: FollowUpProps) => {
+  useOfferOnce(true, onOffer, () => ({ variant: 'free_text' }));
+  return (
   <div className="flex flex-col gap-3">
     <TextField multiLine label="دلیلتان را بنویسید" value={note} onChange={e => onNoteChange(e.target.value)} />
     <Button block variant="secondary" onClick={onCancel} disabled={!note.trim()} loading={busy}>
       ثبت و لغو نوبت
     </Button>
   </div>
-);
+  );
+};
 
 const ALTERNATIVE_MODES: Partial<Record<CancelReason, AlternativeMode>> = { price: 'cheaper', slow: 'faster', otherDoctor: 'other' };
 
 /** What the sheet offers under the reason chips, for the reason the patient picked. */
 /** Same doctor, another time: the online-visit booking flow with its time step (first real patient note, 2026-10-07). */
-const ChangeTimeFollowUp = ({ slug, serviceId, doctorName, bookTime, busy, onLeaveTo }: FollowUpProps) => (
+const ChangeTimeFollowUp = ({ slug, serviceId, doctorName, bookTime, busy, onLeaveTo, onOffer }: FollowUpProps) => {
+  useOfferOnce(true, onOffer, () => ({ variant: 'change_time', service_id: serviceId, current_turn: bookTime }));
+  return (
   <div className="flex flex-col gap-4">
     <Text fontSize="sm" className="text-slate-700 leading-6">
       نوبت فعلی {bookTime ? `(${bookTime}) ` : ''}آزاد می‌شود و می‌توانید زمان دیگری از {doctorName ?? 'همین پزشک'} انتخاب کنید.
@@ -412,7 +457,8 @@ const ChangeTimeFollowUp = ({ slug, serviceId, doctorName, bookTime, busy, onLea
       انتخاب زمان دیگر
     </Button>
   </div>
-);
+  );
+};
 
 export const PendingPaymentFollowUp = (props: FollowUpProps) => {
   const mode = ALTERNATIVE_MODES[props.reason];
