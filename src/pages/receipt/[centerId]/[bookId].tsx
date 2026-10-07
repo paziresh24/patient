@@ -31,6 +31,7 @@ import classNames from '@/common/utils/classNames';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { isPWA } from '@/common/utils/isPwa';
 import { sendBookEvent } from '@/modules/booking/events/book';
+import { clearPendingPayment } from '@/modules/booking/utils/pendingPayment';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
@@ -78,6 +79,8 @@ import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/ux
 const { publicRuntimeConfig } = getConfig();
 
 const Receipt = () => {
+  // Reaching the receipt means the gateway trip succeeded — a factor page reopened with Back must not say it failed.
+  useEffect(() => clearPendingPayment(), []);
   const queryClient = useQueryClient();
   const shouldUsePlasmicActionButtons = useFeatureIsOn('plasmic:receipt-action-buttons|enabled');
   const {
