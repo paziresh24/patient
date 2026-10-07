@@ -1,5 +1,4 @@
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
-import { search as searchApi } from '@/common/apis/services/search/search';
 import { useStat } from '@/common/apis/services/search/stat';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text';
@@ -45,12 +44,17 @@ const Sort = dynamic(() => import('@/modules/search/components/filters/sort'), {
   loading: () => <Skeleton w="100%" h="3rem" />,
   ssr: false,
 });
-const { publicRuntimeConfig } = getConfig();
+const { publicRuntimeConfig, serverRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
+import {
+  buildSsrLoginCookieHeaders,
+  isSsrLoginCookieForwardingEnabled,
+  searchForSsr,
+} from '@/modules/search/functions/ssrLoginCookies';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
 import { ProfileNavigationPreview } from '@/modules/profile/components/ProfileNavigationPreview';
@@ -497,6 +501,17 @@ export const getServerSideProps: GetServerSideProps = withCSR(
 
       const university = themeConfing?.partnerKey;
 
+      // DR-02: with the flag on, a logged-in visitor of www gets their own list in the first paint.
+      // ⚠️ Order matters: the HTML of www/s/* is shared by the CDN, so the flag may only be turned on
+      // AFTER the CDN rule for /s/* keys on the login cookies — otherwise one visitor's list is served
+      // to others. Off (the default) ⇒ null ⇒ the call below is the same anonymous call as before.
+      const loginCookieHeaders = buildSsrLoginCookieHeaders({
+        enabled: isSsrLoginCookieForwardingEnabled(serverRuntimeConfig?.SEARCH_SSR_FORWARD_LOGIN_COOKIES),
+        host: context.req.headers.host,
+        brandHost: context.req.headers['x-brand-identity'],
+        cookieHeader: context.req.headers.cookie,
+      });
+
       const searchData = await queryClient.fetchQuery(
         [
           ServerStateKeysEnum.Search,
@@ -509,13 +524,16 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           },
         ],
         () =>
-          searchApi({
-            route: (params as string[])?.join('/') ?? '',
-            query: {
-              ...query,
-              ...(university && { university }),
+          searchForSsr(
+            {
+              route: (params as string[])?.join('/') ?? '',
+              query: {
+                ...query,
+                ...(university && { university }),
+              },
             },
-          }),
+            loginCookieHeaders,
+          ),
       );
 
       // No search backend answered: still render for people, but answer crawlers/CDN with 503.
