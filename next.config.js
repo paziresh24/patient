@@ -304,6 +304,18 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // patient.p24cloud.ir is internal: send direct visitors to the canonical site.
+      // Partner domains reach the origin with this Host too, but carry their real
+      // domain in x-brand-identity, so they must not match. /api stays (probes).
+      ...[
+        { has: [{ type: 'host', value: 'patient\\.p24cloud\\.ir' }], missing: [{ type: 'header', key: 'x-brand-identity' }] },
+        { has: [{ type: 'header', key: 'x-brand-identity', value: 'patient\\.p24cloud\\.ir' }] },
+      ].map(condition => ({
+        source: '/:path((?!api(?:/|$)).*)',
+        destination: 'https://www.paziresh24.com/:path',
+        statusCode: 301,
+        ...condition,
+      })),
       {
         source: '/receipt/:id/',
         destination: '/receipt/5532/:id/',
