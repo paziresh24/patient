@@ -43,6 +43,7 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
+import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
 import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -207,6 +208,26 @@ const BookingSteps = (props: BookingStepsProps) => {
   const birthDateInputValue = useRef<any>(null);
   const [insuranceName, setInsuranceName] = useState('');
   const [firstFreeTimeErrorText, setFirstFreeTimeErrorText] = useState('');
+  /** Clinic freeturn-error support — only دکتر-عبدالمجید-طاهری-0, never consult/online. */
+  const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  const mmdpClinicSupportLink = showMmdpClinicSupport ? (
+    <a
+      href={MMDP24_BALE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      dir="rtl"
+      className="block w-full py-1 text-center text-xs leading-relaxed no-underline text-slate-500"
+    >
+      پشتیبانی در بله و تلگرام:{' '}
+      <span
+        dir="ltr"
+        className="inline-block font-semibold text-sky-600"
+        style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }}
+      >
+        @MMDP24
+      </span>
+    </a>
+  ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
   const getNationalCodeConfirmation = useGetNationalCodeConfirmation();
   const inquiryIdentityInformation = useInquiryIdentityInformation();
@@ -1189,9 +1210,12 @@ const BookingSteps = (props: BookingStepsProps) => {
       >
         <div className="flex flex-col space-y-5">
           {!shouldShowOnlineVistRecommendModal && (
-            <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
-              {firstFreeTimeErrorText}
-            </Text>
+            <>
+              <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
+                {firstFreeTimeErrorText}
+              </Text>
+              {mmdpClinicSupportLink}
+            </>
           )}
           {!customize?.partnerKey && (
             <div className="flex flex-col space-y-3">
@@ -1208,6 +1232,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                       <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
                         <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
                       </Alert>
+                      {mmdpClinicSupportLink}
                       <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
                         بدون خروج از منزل، آنلاین ویزیت شوید.
                       </Alert>
