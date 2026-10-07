@@ -252,6 +252,7 @@ export const PendingPaymentSheet = () => {
               busy={paying || removeBook.isLoading}
               onContinue={method => pay(method, note || undefined)}
               onCancel={() => cancel(note || undefined)}
+              onOffer={offer => track('offer', pending, { reason, slug: factorSlug, ...offer })}
             />
           ) : (
             <div className="flex flex-col divide-y divide-slate-100 rounded-2xl border border-slate-200 overflow-hidden">
