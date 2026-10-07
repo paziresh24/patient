@@ -1,4 +1,5 @@
 import { Params, search } from '@/common/apis/services/search/search';
+import { logger } from '@/common/utils/logger';
 
 /**
  * DR-02 — let the server render of the search page ask search AS the visitor, so a logged-in
@@ -85,9 +86,15 @@ export const searchForSsr = async (params: Params, personalHeaders: SsrLoginCook
   if (!personalHeaders) return search(params);
   try {
     return await search({ ...params, headers: personalHeaders, timeout: SSR_LOGIN_COOKIE_SEARCH_TIMEOUT_MS });
-  } catch {
-    // Dropped on purpose, not logged or rethrown: the error object carries the request headers, i.e.
-    // the visitor's login cookie. The search client's own logger has already counted the failure.
+  } catch (error) {
+    // The error object is never logged or rethrown: it carries the request headers, i.e. the visitor's
+    // login cookie. Only its code and status are — without them a personal call that keeps failing
+    // looks exactly like an anonymous page for a visitor without history.
+    const failure = error as { code?: unknown; response?: { status?: unknown } } | null;
+    logger.warn('SearchSSR', 'personal search failed, anonymous fallback', {
+      code: typeof failure?.code === 'string' ? failure.code : undefined,
+      status: typeof failure?.response?.status === 'number' ? failure.response.status : undefined,
+    });
     return search(params);
   }
 };

@@ -197,6 +197,19 @@ describe('searchForSsr', () => {
     const printed = JSON.stringify(consoleSpy.map(spy => spy.mock.calls));
     expect(printed).not.toContain(secret);
   });
+
+  it('says that it fell back — with the error code and status only, so a failing personal call can be seen', async () => {
+    const secret = 'S3CRET-token-value';
+    const headers = { Cookie: `token=${secret}`, Origin: ORIGIN };
+    const error = Object.assign(new Error(`timeout near ${secret}`), { code: 'ECONNABORTED', response: { status: 504 }, config: { headers } });
+    mockSearch.mockRejectedValueOnce(error).mockResolvedValueOnce({ ok: true });
+    await searchForSsr(params, headers);
+    const printed = JSON.stringify(consoleSpy.map(spy => spy.mock.calls));
+    expect(printed).toContain('anonymous fallback');
+    expect(printed).toContain('ECONNABORTED');
+    expect(printed).toContain('504');
+    expect(printed).not.toContain(secret);
+  });
 });
 
 describe('client navigation (/_next/data) never reaches the forwarding code', () => {
