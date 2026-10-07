@@ -29,6 +29,7 @@ import ProductCard from '.plasmic/ProductCard';
 
 export const CANCEL_REASONS = {
   inPerson: 'می‌خواهم حضوری مراجعه کنم',
+  changeTime: 'می‌خواهم زمان دیگری بگیرم',
   price: 'هزینهٔ ویزیت زیاد است',
   slow: 'زمان پاسخ‌گویی دیر است',
   otherDoctor: 'پزشک دیگری می‌خواهم',
@@ -40,6 +41,8 @@ export type CancelReason = keyof typeof CANCEL_REASONS;
 export interface FollowUpProps {
   reason: CancelReason;
   slug: string;
+  /** Online-visit service of the held turn (factor path), for re-picking its time. */
+  serviceId?: string;
   /** Factor page expertises (getDoctorExpertise rows) — the alternatives search is built from them. */
   expertises?: any[];
   doctorName?: string;
@@ -395,8 +398,25 @@ const OtherFollowUp = ({ note, onNoteChange, busy, onCancel }: FollowUpProps) =>
 const ALTERNATIVE_MODES: Partial<Record<CancelReason, AlternativeMode>> = { price: 'cheaper', slow: 'faster', otherDoctor: 'other' };
 
 /** What the sheet offers under the reason chips, for the reason the patient picked. */
+/** Same doctor, another time: the online-visit booking flow with its time step (first real patient note, 2026-10-07). */
+const ChangeTimeFollowUp = ({ slug, serviceId, doctorName, bookTime, busy, onLeaveTo }: FollowUpProps) => (
+  <div className="flex flex-col gap-4">
+    <Text fontSize="sm" className="text-slate-700 leading-6">
+      نوبت فعلی {bookTime ? `(${bookTime}) ` : ''}آزاد می‌شود و می‌توانید زمان دیگری از {doctorName ?? 'همین پزشک'} انتخاب کنید.
+    </Text>
+    <Button
+      block
+      loading={busy}
+      onClick={() => onLeaveTo(`/booking/${slug}/?centerId=${CENTERS.CONSULT}${serviceId ? `&serviceId=${serviceId}` : ''}`, 'change_time')}
+    >
+      انتخاب زمان دیگر
+    </Button>
+  </div>
+);
+
 export const PendingPaymentFollowUp = (props: FollowUpProps) => {
   const mode = ALTERNATIVE_MODES[props.reason];
+  if (props.reason === 'changeTime') return <ChangeTimeFollowUp {...props} />;
   if (mode) return <DoctorAlternatives mode={mode} {...props} />;
   if (props.reason === 'inPerson') return <InPersonFollowUp {...props} />;
   if (props.reason === 'bank') return <BankFollowUp {...props} />;
