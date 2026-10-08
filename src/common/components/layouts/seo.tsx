@@ -1,4 +1,5 @@
 import useCustomize from '@/common/hooks/useCustomize';
+import { stringifyJsonLd } from '@/common/utils/stringifyJsonLd';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ReactNode } from 'react';
@@ -82,9 +83,11 @@ export const Seo = (props: SeoProps) => {
       <meta name="author" content={brandName} />
       <meta name="application-name" content={brandName} />
       <meta name="apple-mobile-web-app-title" content={brandName} />
-      {jsonlds?.map((item, index) => (
-        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
-      ))}
+      {jsonlds?.map((item, index) =>
+        item == null ? null : (
+          <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: stringifyJsonLd(item) }} />
+        ),
+      )}
       {children}
     </Head>
   );
