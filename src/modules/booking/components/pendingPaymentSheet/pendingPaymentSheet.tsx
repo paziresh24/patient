@@ -31,7 +31,7 @@ import SecuritySafeIcon from '@/common/components/icons/securitySafe';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import {
   clearPendingPayment,
-  markPendingPaymentShown,
+  PAID_BOOKS_STORAGE_KEY,
   PENDING_PAYMENT_TTL_MS,
   PendingPayment,
   readPendingPayment,
@@ -103,19 +103,30 @@ export const PendingPaymentSheet = () => {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
+    // Back on the factor page the gateway trip started from, within the hold time, with no receipt
+    // seen in any tab (owner, 2026-10-08: no API call).
     const check = () => {
       const data = readPendingPayment();
-      const path = window.location.pathname;
-      if (!data || !shouldOpenPendingPaymentSheet(data, path)) return;
-      if (path !== data.factorPath) markPendingPaymentShown();
+      if (!data || !shouldOpenPendingPaymentSheet(data, window.location.pathname)) return;
       setPending(data);
       setIsOpen(true);
       track('shown', data);
     };
     check();
     const onPageShow = (event: PageTransitionEvent) => event.persisted && check();
+    // Paid in another tab (receipt opened there): close this tab's sheet right away.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== PAID_BOOKS_STORAGE_KEY || readPendingPayment()) return;
+      setIsOpen(false);
+      setPending(undefined);
+      window.dispatchEvent(new Event(PENDING_PAYMENT_CHANGED_EVENT));
+    };
     window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   // /factor/v2/<slug>/<service>/ — the factor page's own doctor data (cached when coming from it).

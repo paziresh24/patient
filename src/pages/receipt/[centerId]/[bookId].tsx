@@ -31,7 +31,7 @@ import classNames from '@/common/utils/classNames';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { isPWA } from '@/common/utils/isPwa';
 import { sendBookEvent } from '@/modules/booking/events/book';
-import { clearPendingPayment } from '@/modules/booking/utils/pendingPayment';
+import { clearPendingPayment, markBookPaid } from '@/modules/booking/utils/pendingPayment';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
@@ -80,13 +80,18 @@ const { publicRuntimeConfig } = getConfig();
 
 const Receipt = () => {
   // Reaching the receipt means the gateway trip succeeded — a factor page reopened with Back must not say it failed.
-  useEffect(() => clearPendingPayment(), []);
   const queryClient = useQueryClient();
   const shouldUsePlasmicActionButtons = useFeatureIsOn('plasmic:receipt-action-buttons|enabled');
   const {
     query: { bookId, centerId, pincode, action },
     ...router
   } = useRouter();
+  // Reaching the receipt means the gateway trip succeeded — clear this tab's pending trip and tell every
+  // other tab (some gateways open the receipt in a new one) that this book is paid.
+  useEffect(() => {
+    clearPendingPayment();
+    if (typeof bookId === 'string') markBookPaid(bookId);
+  }, [bookId]);
   const { appDownloadSource, getRatingAppLink } = usePwa();
 
   // Lets the request layer report a slow or failed receipt load (see uxIssue.ts).
