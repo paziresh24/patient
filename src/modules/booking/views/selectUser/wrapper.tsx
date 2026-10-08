@@ -13,15 +13,22 @@ interface SelectTimeWrapperProps {
   showTermsAndConditions?: boolean;
   shouldShowMessengers: boolean;
   buttonSticky?: boolean;
+  onTrack?: (type: string, event?: Record<string, unknown>) => void;
 }
 
 export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
-  const { onSubmit, loading, submitButtonText, className, showTermsAndConditions = true, shouldShowMessengers, buttonSticky } = props;
+  const { onSubmit, loading, submitButtonText, className, showTermsAndConditions = true, shouldShowMessengers, buttonSticky, onTrack } = props;
   const [userSelected, setUserSelected] = useState<UserInfo>({});
 
   const handleSubmit = (info: UserInfo) => {
-    if (!info?.id) return toast.error('لطفا بیمار مورد نظر خود را انتخاب کنید');
-    if (!info?.name) return toast.error('لطفا اطلاعات خود را تکمیل کنید.');
+    if (!info?.id) {
+      onTrack?.('submit_blocked', { reason: 'no_user' });
+      return toast.error('لطفا بیمار مورد نظر خود را انتخاب کنید');
+    }
+    if (!info?.name) {
+      onTrack?.('submit_blocked', { reason: 'incomplete_info' });
+      return toast.error('لطفا اطلاعات خود را تکمیل کنید.');
+    }
 
     onSubmit(info);
   };
@@ -33,7 +40,13 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
 
   return (
     <div className="flex flex-col space-y-3">
-      <SelectUser loading={loading} shouldShowMessengers={shouldShowMessengers} className={className} onSelect={handleSelect} />
+      <SelectUser
+        loading={loading}
+        shouldShowMessengers={shouldShowMessengers}
+        className={className}
+        onSelect={handleSelect}
+        onTrack={onTrack}
+      />
       <div
         className={classNames(
           'fixed bottom-0 right-0 flex flex-col w-full p-4 space-y-3 bg-white border-t border-slate-100 md:space-y-0 md:items-center md:justify-between md:flex-row md:p-0 md:static md:w-auto md:bg-transparent shadow-card',

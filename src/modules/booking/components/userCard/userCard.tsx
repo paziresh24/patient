@@ -32,6 +32,8 @@ interface UserCardProps {
   shouldShowMessengers: boolean;
   loading?: boolean;
   editable?: boolean;
+  /** Optional analytics hook (finalize page); no personal data is passed. */
+  onTrack?: (type: string, event?: Record<string, unknown>) => void;
 }
 
 const LoadingWrapper = ({ children }: { children: ReactNode }) => {
@@ -60,6 +62,7 @@ export const UserCard = (props: UserCardProps) => {
     loading,
     editable,
     cell,
+    onTrack,
   } = props;
 
   const editSubuser = useEditSubuser();
@@ -93,6 +96,7 @@ export const UserCard = (props: UserCardProps) => {
 
   useEffect(() => {
     if (!name) {
+      onTrack?.('user_edit_open', { user_type: type, auto: true });
       handleOpen();
     }
   }, []);
@@ -108,6 +112,7 @@ export const UserCard = (props: UserCardProps) => {
         });
 
         handleClose();
+        onTrack?.('user_edit_submit', { user_type: type, result: 'success' });
         return setUserInfo({
           ...userInfo,
           ...data,
@@ -115,6 +120,7 @@ export const UserCard = (props: UserCardProps) => {
           cell: userInfo?.cell,
         });
       } catch (error) {
+        onTrack?.('user_edit_submit', { user_type: type, result: 'error' });
         if (axios.isAxiosError(error)) {
           toast.error(error.response?.data?.message);
         }
@@ -128,6 +134,10 @@ export const UserCard = (props: UserCardProps) => {
       is_foreigner_web: data.is_foreigner,
       id: userId,
     });
+    onTrack?.('user_edit_submit', {
+      user_type: type,
+      result: res.data.status === ClinicStatus.SUCCESS ? 'success' : res.data.status === ClinicStatus.FORM_VALIDATION ? 'validation' : 'error',
+    });
     if (res.data.status === ClinicStatus.SUCCESS) {
       refetchData && refetchData();
       return;
@@ -136,6 +146,7 @@ export const UserCard = (props: UserCardProps) => {
   };
 
   const handleSelect = (messengerType?: string) => {
+    onTrack?.('user_select', { user_type: type });
     onSelect(userId, {
       ...(messengerType && { messengerType: messengerType }),
     });
@@ -150,6 +161,7 @@ export const UserCard = (props: UserCardProps) => {
       actionText={editable ? 'ویرایش' : undefined}
       actionIcon={<EditIcon width={18} height={18} />}
       action={() => {
+        onTrack?.('user_edit_open', { user_type: type, auto: false });
         handleOpen();
         editSubuser.reset();
         patchUser.reset();
