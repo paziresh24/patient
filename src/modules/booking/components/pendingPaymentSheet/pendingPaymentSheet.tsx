@@ -32,6 +32,7 @@ import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/
 import {
   clearPendingPayment,
   markPendingPaymentShown,
+  PAID_BOOKS_STORAGE_KEY,
   PENDING_PAYMENT_TTL_MS,
   PendingPayment,
   readPendingPayment,
@@ -114,8 +115,19 @@ export const PendingPaymentSheet = () => {
     };
     check();
     const onPageShow = (event: PageTransitionEvent) => event.persisted && check();
+    // Paid in another tab (receipt opened there): close this tab's sheet right away.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== PAID_BOOKS_STORAGE_KEY || readPendingPayment()) return;
+      setIsOpen(false);
+      setPending(undefined);
+      window.dispatchEvent(new Event(PENDING_PAYMENT_CHANGED_EVENT));
+    };
     window.addEventListener('pageshow', onPageShow);
-    return () => window.removeEventListener('pageshow', onPageShow);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('storage', onStorage);
+    };
   }, []);
 
   // /factor/v2/<slug>/<service>/ — the factor page's own doctor data (cached when coming from it).
