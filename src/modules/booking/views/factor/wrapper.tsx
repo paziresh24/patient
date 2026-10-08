@@ -53,6 +53,7 @@ import { useDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctor
 import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
 import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
+import { setRumBook } from '@/common/services/rum/elastic/ids';
 
 interface FactorWrapperProps {
   disabled?: boolean;
@@ -203,6 +204,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const [pendingPayment, setPendingPayment] = useState<PendingPayment>();
   const pendingPaymentUsed = useRef(false);
   const rememberGatewayTrip = (tripBookId?: string, method?: string) => {
+    // RUM: the rest of this tab's events carry labels.book_id.
+    setRumBook(tripBookId);
     // Online visit only (see shouldOpenPendingPaymentSheet): an in-person prepaid book keeps the old behaviour.
     if (tripBookId && centerId === CENTERS.CONSULT) savePendingPayment({ bookId: tripBookId, centerId, paymentMethod: method, factorPath: window.location.pathname, priceToman: payableAmount ? payableAmount / 10 : undefined });
   };

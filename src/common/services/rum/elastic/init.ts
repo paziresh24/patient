@@ -1,12 +1,18 @@
-import { init, type ApmBase } from '@elastic/apm-rum';
+import { init, type AgentConfigOptions, type ApmBase } from '@elastic/apm-rum';
 import getConfig from 'next/config';
 import { scrubPayload } from './filters';
+import { setRumAgent } from './registry';
 
 // The APM server only accepts these origins (CORS); elsewhere (p24cloud.ir,
 // white-label, localhost, e2e) the agent must not start at all.
 const ALLOWED_HOST = /^(www\.)?paziresh24\.com$/;
 
 let apm: ApmBase | undefined;
+
+const readCookie = (name: string) => {
+  const hit = document.cookie.split('; ').find(c => c.startsWith(`${name}=`));
+  return hit ? decodeURIComponent(hit.slice(name.length + 1)) : undefined;
+};
 
 export function initElasticRum(initialRouteName: string): ApmBase | undefined {
   if (apm || typeof window === 'undefined') return apm;
@@ -26,8 +32,14 @@ export function initElasticRum(initialRouteName: string): ApmBase | undefined {
     disableInstrumentations: ['history'],
     centralConfig: false,
     logLevel: 'warn',
-  });
+    // session.id + session.sequence on every transaction: one visit, in order.
+    session: true,
+  } as AgentConfigOptions);
   apm.addFilter(scrubPayload);
+  // Same device id Splunk's booking_events carry: the bridge from a Splunk user to RUM.
+  const terminalId = readCookie('terminal_id');
+  if (terminalId) apm.addLabels({ terminal_id: terminalId });
+  setRumAgent(apm);
   return apm;
 }
 

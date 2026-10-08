@@ -35,6 +35,7 @@ import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScri
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
 import { sendWebVital } from "@/common/services/rum/webVitals";
+import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
 import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
 
@@ -132,6 +133,10 @@ function MyApp(props: AppProps) {
       .catch(() => undefined);
     return () => off?.();
   }, []);
+  useEffect(() => {
+    // user.id on RUM events (APM is behind SSO + IP allowlist); queued until the agent starts.
+    setRumUser(isLogin ? user?.id : undefined);
+  }, [isLogin, user?.id]);
   useEffect(() => {
     if (
       isLogin &&

@@ -32,6 +32,7 @@ import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTime
 import { isPWA } from '@/common/utils/isPwa';
 import { sendBookEvent } from '@/modules/booking/events/book';
 import { clearPendingPayment, markBookPaid } from '@/modules/booking/utils/pendingPayment';
+import { setRumBook } from '@/common/services/rum/elastic/ids';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
@@ -91,6 +92,8 @@ const Receipt = () => {
   useEffect(() => {
     clearPendingPayment();
     if (typeof bookId === 'string') markBookPaid(bookId);
+    // RUM: the receipt's events carry labels.book_id.
+    if (typeof bookId === 'string') setRumBook(bookId);
   }, [bookId]);
   const { appDownloadSource, getRatingAppLink } = usePwa();
 

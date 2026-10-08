@@ -1,4 +1,5 @@
-const mockInit = jest.fn(() => ({ addFilter: jest.fn() }));
+const mockAgent = { addFilter: jest.fn(), addLabels: jest.fn() };
+const mockInit = jest.fn(() => mockAgent);
 let mockConfig: Record<string, string> = {};
 
 jest.mock('@elastic/apm-rum', () => ({ init: mockInit }));
@@ -19,8 +20,23 @@ const load = () => {
 describe('initElasticRum', () => {
   beforeEach(() => {
     mockInit.mockClear();
+    mockAgent.addLabels.mockClear();
     mockConfig = { ELASTIC_APM_RUM_SERVER_URL: 'https://rum-apm.paziresh24.com', ELASTIC_APM_RUM_SAMPLE_RATE: '0.02' };
     setHost('www.paziresh24.com');
+    document.cookie = 'terminal_id=; max-age=0';
+  });
+
+  it('turns sessions on', () => {
+    load().initElasticRum('/');
+    expect(mockInit).toHaveBeenCalledWith(expect.objectContaining({ session: true }));
+  });
+
+  it('labels events with the terminal_id cookie (the Splunk bridge), and nothing without it', () => {
+    load().initElasticRum('/');
+    expect(mockAgent.addLabels).not.toHaveBeenCalled();
+    document.cookie = 'terminal_id=t-abc';
+    load().initElasticRum('/');
+    expect(mockAgent.addLabels).toHaveBeenCalledWith({ terminal_id: 't-abc' });
   });
 
   it('does not init with an empty server url', () => {

@@ -41,6 +41,7 @@ import { digitsFaToEn } from '@persian-tools/persian-tools';
 import moment from 'jalali-moment';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { setRumBook } from '@/common/services/rum/elastic/ids';
 
 const { publicRuntimeConfig } = getConfig();
 
@@ -108,6 +109,8 @@ export const PendingPaymentSheet = () => {
     const check = () => {
       const data = readPendingPayment();
       if (!data || !shouldOpenPendingPaymentSheet(data, window.location.pathname)) return;
+      // RUM: back from the gateway without paying — this page's events carry labels.book_id.
+      setRumBook(data.bookId);
       setPending(data);
       setIsOpen(true);
       track('shown', data);
