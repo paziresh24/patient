@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { useSearch } from '@/common/apis/services/search/search';
 import Alert from '@/common/components/atom/alert';
 import Button from '@/common/components/atom/button';
@@ -7,14 +8,29 @@ import Text from '@/common/components/atom/text';
 import ChevronIcon from '@/common/components/icons/chevron';
 import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
+import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import random from 'lodash/random';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
+// import استاتیک (مثل marker.png در atom/map) تا زیر /_next/static/media سرو شود؛
+// مسیر /images/* روی www به اپ Next نمی‌رسد (به یک origin قدیمی می‌رود و 404 می‌دهد) — DR-08.
+import doctorGroupImage from './doctor-group.webp';
 
-export const ConsultBanner = () => {
-  const { selectedCategory, selectedSubCategory, isConsult, searchCity } = useSearchUtils();
+/**
+ * `hold`: the results column is still showing its loading skeleton. The banner then keeps what it
+ * showed last — nothing, right after a client navigation — and takes the new search's shape together
+ * with the list; otherwise it grew from the no-category shape by ~75px under the skeleton
+ * (docs/performance.md §۳.۲۱).
+ */
+export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
+  const live = useSearchUtils();
+  const shown = useRef(hold ? null : live);
+  if (!hold) shown.current = live;
+  const { selectedCategory, selectedSubCategory, searchCity } = shown.current ?? live;
+  // Follows the URL at once: tapping the banner itself switches to consult and hides it, as before.
+  const { isConsult } = live;
   const { changeRoute } = useSearchRouting();
   const { handleOpen, handleClose, modalProps } = useModal();
 
@@ -32,6 +48,7 @@ export const ConsultBanner = () => {
     },
   );
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
+  const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
 
   const handleClick = () => {
     changeRoute({
@@ -49,7 +66,7 @@ export const ConsultBanner = () => {
     handleOpen();
   };
 
-  const handleClickDcotorCardDoctor = ({ url }: { url: string }) => {
+  const handleClickDcotorCardDoctor = ({ url, doctor }: { url: string; doctor?: any }) => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-click-doctor-card',
@@ -57,7 +74,7 @@ export const ConsultBanner = () => {
         slug: url.replace('/dr/', ''),
       },
     });
-    location.assign(url.replace('/dr/', '/booking/') + '?centerId=5532&skipTimeSelectStep=true');
+    location.assign(onlineVisitFactorUrl(doctor ?? { url }));
   };
 
   const handleClickMoreDoctors = () => {
@@ -69,7 +86,7 @@ export const ConsultBanner = () => {
     handleClick();
   };
 
-  if (isConsult) return null;
+  if (isConsult || !shown.current) return null;
 
   if (!selectedCategory?.title) {
     return (
@@ -122,8 +139,8 @@ export const ConsultBanner = () => {
             </g>
           </svg>
         </div>
-        <Text fontWeight="medium" fontSize="sm">
-          همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
+        <Text fontWeight="medium" fontSize="sm" className="text-balance">
+          همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
         </Text>
       </div>
     );
@@ -180,19 +197,37 @@ export const ConsultBanner = () => {
             </g>
           </svg>
         </div>
-        <Text fontWeight="medium" fontSize="base">
-          همین الان با پزشک متخصص {selectedCategory?.title} گفتگو کنید
+        <Text fontWeight="medium" fontSize="base" className="text-balance">
+          همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
         </Text>
       </div>
       <div className="flex items-end justify-between w-full">
-        <img src="https://www.paziresh24.com/cp/img/doctor-group.svg" alt="ویزیت آنلاین" height={44} width={144} />
+        {/*
+          DR-08 §۱۹: this used to point at /cp/img/doctor-group.svg — a **1.6MB** SVG (1197KB over
+          the wire) whose entire payload is four base64-embedded full-resolution photographs, drawn
+          into a 144×44 box. Measured on production it started downloading at ~600ms, i.e. it sat in
+          the critical path competing with the render-blocking CSS and the webfont; on a 1.6Mbps
+          connection 1.2MB alone is several seconds of the user's bandwidth.
+          Replaced by a 3x raster of the exact same artwork (432×132 WebP, 21KB — 98% smaller).
+          ⚠️ NOT in public/: requests to /images/* on www never reach this Next app (an Arvan/legacy
+          static origin answers them with a 404), so the file is bundled via static import and served
+          from /_next/static/media/… which provably routes to the app and is edge-cached.
+          `decoding="async"` keeps the decode off the main thread, which already has ~9s of work.
+        */}
+        <img
+          src={doctorGroupImage.src}
+          alt="ویزیت آنلاین"
+          height={44}
+          width={144}
+          decoding="async"
+        />
         <Button size="sm" className="w-32 justify-between items-center">
-          <Text>گفتگو با پزشک</Text>
+          <Text>گفت‌وگو با پزشک</Text>
           <ChevronIcon dir="left" />
         </Button>
       </div>
 
-      <Modal bodyClassName="p-3" title="" {...modalProps}>
+      <Modal name="consult-banner" bodyClassName="p-3" title="" {...modalProps}>
         {(searchData.isLoading || !substituteDoctor?.url) && (
           <div className="flex justify-center w-full">
             <Loading className="w-8 h-8 my-8 " />
@@ -203,7 +238,7 @@ export const ConsultBanner = () => {
             <Alert severity="success" className="p-3 text-green-700 text-sm font-medium">
               بدون خروج از منزل، آنلاین ویزیت شوید.
             </Alert>
-            <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url })}>
+            <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
               <SearchCard
                 avatarSize="lg"
                 baseInfo={{
@@ -212,26 +247,14 @@ export const ConsultBanner = () => {
                   experience: substituteDoctor.experience,
                   isVerify: true,
                   avatar: substituteDoctor.image,
-                  rate: {
-                    count: substituteDoctor.rates_count,
-                    satisfaction: substituteDoctor.satisfaction,
-                  },
+                  rate: raviRate,
                   isOnline: true,
                 }}
                 type="doctor"
-                details={{
-                  badges: [
-                    {
-                      title: 'تضمین بازپرداخت مبلغ ویزیت در صورت نارضایتی',
-                      icon: 'shield-icon',
-                      type: 'error',
-                    },
-                  ],
-                }}
                 className="shadow-none !py-0 lg:!py-0 cursor-pointer"
                 actions={[
                   {
-                    text: `گفتگو با ${substituteDoctor.title}`,
+                    text: `گفت‌وگو با ${substituteDoctor.title}`,
                     outline: false,
                     description: '',
                   },

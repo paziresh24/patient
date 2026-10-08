@@ -158,7 +158,7 @@ export const UserCard = (props: UserCardProps) => {
       {select && shouldShowMessengers && (
         <>
           <Text fontWeight="medium" fontSize="sm">
-            از کدام پیام رسان برای گفتگو استفاده می کنید؟
+            از کدام پیام رسان برای گفت‌وگو استفاده می کنید؟
           </Text>
           <div className="flex items-center mt-3 select-none space-s-3">
             {doctorMessenger.map((messenger: any) => (
@@ -188,7 +188,7 @@ export const UserCard = (props: UserCardProps) => {
   return (
     <>
       {loading ? <LoadingWrapper>{selectUser}</LoadingWrapper> : selectUser}
-      <Modal title="ویرایش کاربر" {...modalProps}>
+      <Modal name="user-card" title="ویرایش کاربر" {...modalProps}>
         <PatinetProfileForm
           fields={fields as FormFields}
           defaultValues={{

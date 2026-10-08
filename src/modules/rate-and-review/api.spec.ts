@@ -1,10 +1,13 @@
 import { apiGatewayClient, raviApisClient } from '@/common/apis/client';
+import { fetchDoctorRate } from '@/common/apis/services/reviews/rateDoctor';
 import {
   deleteFeedback,
   editFeedback,
   fetchFeedbackReply,
+  fetchMyFeedbacks,
   fetchRateSummary,
   fetchReviewPage,
+  fetchShareCommentUrl,
   reportFeedback,
   submitLikeRate,
 } from './api';
@@ -19,6 +22,10 @@ jest.mock('@/common/apis/client', () => ({
   },
 }));
 
+jest.mock('@/common/apis/services/reviews/rateDoctor', () => ({
+  fetchDoctorRate: jest.fn(),
+}));
+
 jest.mock('@/common/utils/formatRelativeFeedbackTime', () => ({
   enrichReviewResponseWithRelativeTime: (list: unknown[]) => list,
 }));
@@ -27,6 +34,7 @@ const mockedGet = raviApisClient.get as jest.Mock;
 const mockedPost = raviApisClient.post as jest.Mock;
 const mockedPatch = raviApisClient.patch as jest.Mock;
 const mockedDelete = raviApisClient.delete as jest.Mock;
+const mockedFetchDoctorRate = fetchDoctorRate as jest.Mock;
 
 const mockedGatewayGet = apiGatewayClient.get as jest.Mock;
 const mockedGatewayPost = apiGatewayClient.post as jest.Mock;
@@ -37,38 +45,49 @@ describe('rate-and-review api', () => {
   });
 
   it('fetchRateSummary maps doctor rate response', async () => {
-    mockedGet.mockResolvedValueOnce({
-      data: {
-        hide_rates: true,
-        comments_count: 12,
-        doctor_encounter: 4.1,
-        explanation_of_issue: 4.3,
-        quality_of_treatment: 4.5,
-      },
+    mockedFetchDoctorRate.mockResolvedValueOnce({
+      hide_rates: true,
+      count_rates: 502,
+      comments_count: 485,
+      doctor_encounter: 4.1,
+      explanation_of_issue: 4.3,
+      quality_of_treatment: 4.5,
     });
 
     await expect(fetchRateSummary('dr-test')).resolves.toEqual({
       hideRates: true,
-      count: 12,
+      count: 502,
       items: [
         { label: 'برخورد مناسب', value: 4.1 },
         { label: 'توضیح در هنگام ویزیت', value: 4.3 },
-        { label: 'مهارت و تخصص', value: 4.5 },
+        { label: 'رسیدگی پزشک و مشخص بودن مسیر درمان', value: 4.5 },
       ],
     });
 
-    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/rate/doctor/dr-test', { timeout: 12_000 });
+    expect(mockedFetchDoctorRate).toHaveBeenCalledWith('dr-test');
+  });
+
+  it('fetchRateSummary uses count_rates not comments_count', async () => {
+    mockedFetchDoctorRate.mockResolvedValueOnce({
+      count_rates: 502,
+      comments_count: 485,
+      doctor_encounter: 4.9,
+      explanation_of_issue: 4.9,
+      quality_of_treatment: 4.9,
+    });
+
+    await expect(fetchRateSummary('دکتر-زهرا-رجبلی')).resolves.toMatchObject({
+      count: 502,
+    });
   });
 
   it('fetchRateSummary maps hide field when hide_rates is absent', async () => {
-    mockedGet.mockResolvedValueOnce({
-      data: {
-        hide: 1,
-        comments_count: 3,
-        doctor_encounter: 4,
-        explanation_of_issue: 4,
-        quality_of_treatment: 4,
-      },
+    mockedFetchDoctorRate.mockResolvedValueOnce({
+      hide: 1,
+      count_rates: 3,
+      doctor_encounter: 4,
+      explanation_of_issue: 4,
+      quality_of_treatment: 4,
     });
 
     await expect(fetchRateSummary('dr-hide')).resolves.toMatchObject({
@@ -78,7 +97,7 @@ describe('rate-and-review api', () => {
   });
 
   it('fetchRateSummary returns null when doctor rate summary is not found', async () => {
-    mockedGet.mockRejectedValueOnce({
+    mockedFetchDoctorRate.mockRejectedValueOnce({
       isAxiosError: true,
       response: { data: { error: { code: 'RATE_NOT_FOUND', message: 'doctor rate summary not found' } } },
     });
@@ -124,11 +143,11 @@ describe('rate-and-review api', () => {
     );
   });
 
-  it('editFeedback patches description', async () => {
+  it('editFeedback patches description on feedbacks webservice', async () => {
     mockedPatch.mockResolvedValueOnce({ data: {} });
     await editFeedback({ feedbackId: 'fb-1', description: 'updated' });
     expect(mockedPatch).toHaveBeenCalledWith(
-      '/ravi/v2/feedbacks?id=fb-1',
+      '/ravi/v1/feedbacks/fb-1/description',
       { description: 'updated' },
       { withCredentials: true },
     );
@@ -138,6 +157,31 @@ describe('rate-and-review api', () => {
     mockedDelete.mockResolvedValueOnce({ data: {} });
     await deleteFeedback('fb-2');
     expect(mockedDelete).toHaveBeenCalledWith('/ravi/v1/feedbacks/fb-2', { withCredentials: true });
+  });
+
+  it('fetchMyFeedbacks requests patients/me with pagination', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 1, book_id: 'book-1', doctor_slug: 'dr-test', description: 'متن', replies: [] }],
+        meta: {
+          userId: 2123019,
+          count: 1,
+          limit: 20,
+          offset: 0,
+          total: 1,
+          hasNext: false,
+          nextOffset: null,
+        },
+      },
+    });
+
+    const page = await fetchMyFeedbacks({ limit: 20, offset: 0 });
+    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/patients/me', {
+      params: { limit: 20, offset: 0 },
+      withCredentials: true,
+    });
+    expect(page.data).toHaveLength(1);
+    expect(page.meta.total).toBe(1);
   });
 
   it('reportFeedback posts to ravi v3 report endpoint', async () => {
@@ -188,10 +232,19 @@ describe('rate-and-review api', () => {
     );
   });
 
-  it('fetchFeedbackReply requests ravi_get_reply with plasmic where filters', async () => {
-    mockedGatewayGet.mockResolvedValueOnce({
+  it('fetchFeedbackReply requests ravi-apis replies for that feedback id', async () => {
+    mockedGet.mockResolvedValueOnce({
       data: {
-        list: [{ Id: 'reply-1', description: 'پاسخ پزشک', user_id: 'doc-9' }],
+        data: [
+          {
+            id: 'reply-1',
+            description: 'پاسخ پزشک',
+            user_id: 'doc-9',
+            delete: 0,
+            reply_to_feedback_id: 'fb-10',
+            doctor_slug: 'dr-test',
+          },
+        ],
       },
     });
 
@@ -201,19 +254,105 @@ describe('rate-and-review api', () => {
       userId: 'doc-9',
     });
 
-    expect(mockedGatewayGet).toHaveBeenCalledWith('/ravi/v1/ravi_get_reply', {
-      params: {
-        where:
-          '(doctor_slug,eq,dr-test)~and(reply_to_feedback_id,eq,fb-10)~and(show,eq,1)~and(delete,eq,0)~and(description,isnot,null)',
-        limit: 1,
-        offset: 0,
-        sort: '-created_at',
-      },
+    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/fb-10/replies', {
+      params: { limit: 50, offset: 0 },
     });
+    expect(mockedGatewayGet).not.toHaveBeenCalled();
   });
 
   it('fetchFeedbackReply returns null when reply has no description', async () => {
-    mockedGatewayGet.mockResolvedValueOnce({ data: { list: [{ Id: 'reply-2' }] } });
+    mockedGet.mockResolvedValueOnce({ data: { data: [{ id: 'reply-2', delete: 0 }] } });
     await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
+
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 'reply-ws', description: '   ', delete: 0, reply_to_feedback_id: 'fb-11', doctor_slug: 'dr-test' }],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();
+  });
+
+  it('fetchFeedbackReply returns null for another doctor or parent', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'reply-3',
+            description: 'متن',
+            delete: 0,
+            reply_to_feedback_id: 'fb-10',
+            doctor_slug: 'other-doc',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'reply-4',
+            description: 'متن',
+            delete: 0,
+            reply_to_feedback_id: 'other-fb',
+            doctor_slug: 'dr-test',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+  });
+
+  it('fetchFeedbackReply skips empty drafts and keeps the newest own reply', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          { id: 'old-empty', delete: 0, reply_to_feedback_id: '5547595', doctor_slug: 'دکتر-بنیامین-رحیمی' },
+          {
+            id: 'old-text',
+            description: 'قدیمی',
+            delete: 0,
+            reply_to_feedback_id: '5547595',
+            doctor_slug: 'دکتر-بنیامین-رحیمی',
+          },
+          {
+            id: 'new-text',
+            description: 'جدید',
+            user_id: '9',
+            delete: 0,
+            reply_to_feedback_id: '5547595',
+            doctor_slug: 'دکتر-بنیامین-رحیمی',
+          },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('دکتر-بنیامین-رحیمی', '5547595')).resolves.toEqual({
+      id: 'new-text',
+      description: 'جدید',
+      userId: '9',
+    });
+  });
+
+  it('fetchFeedbackReply returns null for deleted replies', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [{ id: 'reply-5', description: 'متن', delete: 1, reply_to_feedback_id: 'fb-10', doctor_slug: 'dr-test' }],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10')).resolves.toBeNull();
+  });
+
+  it('fetchShareCommentUrl requests ravi-apis share doctors endpoint', async () => {
+    mockedGet.mockResolvedValueOnce({ data: { url: 'https://l.p4z.ir/wTAEYT' } });
+
+    await expect(fetchShareCommentUrl('dr-mdehghani', '5693691')).resolves.toBe('https://l.p4z.ir/wTAEYT');
+
+    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/share/doctors/dr-mdehghani/5693691');
+  });
+
+  it('fetchShareCommentUrl returns null when url is missing', async () => {
+    mockedGet.mockResolvedValueOnce({ data: {} });
+    await expect(fetchShareCommentUrl('dr-test', '123')).resolves.toBeNull();
   });
 });

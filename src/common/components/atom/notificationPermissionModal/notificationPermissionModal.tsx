@@ -20,7 +20,7 @@ export const NotificationPermissionModal = ({ isOpen, onClose, onSuccess }: Noti
 
   return (
     <>
-      <Modal isOpen={isOpen} onClose={onClose} noHeader>
+      <Modal name="notification-permission-modal" isOpen={isOpen} onClose={onClose} noHeader>
         <div className="flex flex-col items-center gap-4">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center flex-shrink-0">
@@ -34,9 +34,9 @@ export const NotificationPermissionModal = ({ isOpen, onClose, onSuccess }: Noti
               </svg>
             </div>
             <div className="flex flex-col gap-1 items-start">
-              <h3 className="font-bold text-slate-800">اعلان‌ها را فعال کنید</h3>
+              <h3 className="font-bold text-slate-800">یادآور نوبت را فعال کنید</h3>
               <p className="text-slate-600 text-sm">
-                برای اطلاع فوری از نوبت‌ها، پیام‌ها و تسویه‌حساب‌ها، اعلان‌ها را روشن کنید.              </p>
+                یادآور شب قبل، تغییر یا لغو، و تأخیر پزشک — بدون تبلیغ              </p>
             </div>
           </div>
 

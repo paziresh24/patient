@@ -49,12 +49,13 @@ export const RaviFilters = ({
         <RaviComboSelect value={filterValue} options={filterOptions} onChange={onFilter} />
       </div>
 
-      <div className={fieldShell}>
+      <div className={["patient-field-surface", fieldShell].filter(Boolean).join(' ')}>
         <input
+          data-field-affix="left"
           value={search}
           onChange={event => onSearch(event.target.value)}
           placeholder="جستجو در نظرات بیماران"
-          className="w-full border-0 bg-transparent py-0 pl-8 pr-0 text-right text-sm text-slate-800 outline-none placeholder:text-[#706f6c]"
+          className="patient-field-control patient-field-embedded w-full border-0 bg-transparent py-0 pl-8 pr-0 text-right text-sm text-slate-800 outline-none placeholder:text-[#706f6c]"
         />
         <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-[#90908c]" />
       </div>

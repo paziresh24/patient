@@ -1,12 +1,13 @@
+import { normalizeMobileNumber, mobileNumberError } from './normalizeMobileNumber';
 import { useRegister } from '@/common/apis/services/auth/register';
 import { useResetPassword } from '@/common/apis/services/auth/resetPassword';
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
 import TextField from '@/common/components/atom/textField';
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
-import { phoneNumberValidator } from '@/common/utils/phoneNumberValidator';
 import { getErrorMessage } from '@/common/utils/errorHandler';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
+import { sanitizeRedirectUrl } from '@/common/utils/sanitizeRedirectUrl';
 import Trans from 'next-translate/Trans';
 import useTranslation from 'next-translate/useTranslation';
 import config from 'next/config';
@@ -36,7 +37,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
   const { t } = useTranslation('login');
   const register = useRegister();
   const resetPassword = useResetPassword();
-  const [isFieldError, setIsFieldError] = useState(false);
+  const [fieldError, setFieldError] = useState('');
   const [googleOauthLoading, setGoogleOauthLoading] = useState(false);
   const [oidcOauthLoading, setOidcOauthLoading] = useState(false);
   const showGoogleLogin = useFeatureIsOn('aaa:google-login-button');
@@ -44,28 +45,21 @@ export const MobileNumber = (props: MobileNumberProps) => {
   const university = useCustomize(state => state.customize?.partnerKey);
   const router = useRouter();
 
-  const toNationalNumber = (value: string) => {
-    const trimmed = value.trim();
-    return trimmed.startsWith('+98') ? `0${trimmed.slice(3)}` : trimmed;
-  };
 
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault();
-    const normalized = toNationalNumber(normalizeDigitInput(mobileNumberValue));
-    if (!normalized) {
-      toast.error('لطفا شماره موبایل را وارد کنید.');
-      return;
-    }
-    if (!phoneNumberValidator(normalized)) {
-      setIsFieldError(true);
-      return;
-    }
+    const normalized = normalizeMobileNumber(mobileNumberValue);
+    const error = mobileNumberError(mobileNumberValue);
+    setFieldError(error);
+    if (error) return;
+    setMobileNumberValue(normalized);
 
     try {
       splunkInstance('gozargah').sendEvent({
         group: 'legacy-login-steps',
         type: 'submit-mobile-number',
       });
+      window?.clarity?.('event', 'login_mobile_submitted');
 
       const { data: registerRes } = await register.mutateAsync({
         cell: +normalized,
@@ -103,16 +97,17 @@ export const MobileNumber = (props: MobileNumberProps) => {
       <TextField
         label={t('steps.mobileNumber.phoneNumberFieldLable')}
         onChange={e => {
-          const raw = normalizeDigitInput(e.target.value.trim());
-          const withZero = raw.startsWith('+98') ? `0${raw.slice(3)}` : raw.startsWith('9') && raw.length >= 3 ? `0${raw}` : raw;
-          setMobileNumberValue(withZero);
+          const raw = e.target.value.replace(/[٠-٩]/g, char => String(char.charCodeAt(0) - 0x660));
+          const digits = normalizeDigitInput(raw);
+          const international = digits.startsWith('0098') || digits.startsWith('98');
+          setMobileNumberValue(international ? '0' + digits.slice(digits.startsWith('0098') ? 4 : 2).replace(/^0/, '') : digits.startsWith('9') && digits.length > 1 ? `0${digits}` : digits);
+          setFieldError('');
         }}
         value={mobileNumberValue}
         style={{ direction: 'ltr' }}
         placeholder="09"
-        helperText={t('steps.mobileNumber.exampleHint')}
-        onFocus={() => setIsFieldError(false)}
-        error={isFieldError}
+        helperText={fieldError}
+        error={!!fieldError}
         autoFocus
         type="tel"
         inputMode="numeric"
@@ -143,18 +138,17 @@ export const MobileNumber = (props: MobileNumberProps) => {
                   type: 'login-with-oidc',
                 });
                 setOidcOauthLoading(true);
-                location.assign(
-                  `https://user.paziresh24.com/realms/paziresh24/protocol/openid-connect/auth?client_id=p24&redirect_uri=https://users.paziresh24.com/webhook/shahrah${
-                    university ? '?university=true' : ''
-                  }&response_type=code&scope=openid&kc_idp_hint=oidc&state=` +
-                    encodeURI(
-                      `${window.location?.origin}/login?redirect_url=${
-                        router.query?.redirect_url
-                          ? encodeURI(router.query?.redirect_url as string)
-                          : encodeURI(`${window.location.pathname}${window.location.search}`)
-                      }`,
-                    ),
-                );
+
+                const origin = window.location.origin;
+                const redirectUrl =
+                  sanitizeRedirectUrl(router.query?.redirect_url) ??
+                  `${window.location.pathname}${window.location.search}`;
+
+                const authServiceUrl = `https://user.paziresh24.com/auth/gov?origin=${encodeURIComponent(
+                  origin,
+                )}&redirect_url=${encodeURIComponent(redirectUrl)}`;
+
+                location.assign(authServiceUrl);
               }}
             >
               ورود از طریق دولت من
@@ -176,9 +170,9 @@ export const MobileNumber = (props: MobileNumberProps) => {
 
                 // ۱. مشخص کردن آدرسی که کاربر الان توش هست و آدرسی که باید بعدا برگرده
                 const origin = window.location.origin; // مثلاً https://www.paziresh24.com
-                const redirectUrl = router.query?.redirect_url
-                  ? (router.query?.redirect_url as string)
-                  : `${window.location.pathname}${window.location.search}`;
+                const redirectUrl =
+                  sanitizeRedirectUrl(router.query?.redirect_url) ??
+                  `${window.location.pathname}${window.location.search}`;
 
                 // ۲. ریدایرکت مستقیم به وب‌سرویس خودت (بک‌اِند کرسر امنیت و ریدایرکت به گوگل را هندل می‌کند)
                 const authServiceUrl = `https://user.paziresh24.com/auth/google?origin=${encodeURIComponent(

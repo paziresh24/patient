@@ -119,7 +119,7 @@ export const HamdastSupport = forwardRef<HamdastSupportRef, HamdastSupportProps>
   );
 
   return (
-    <Modal {...modalProps} title={'پشتیبانی ابزارک ' + app_name}>
+    <Modal name="support" {...modalProps} title={'پشتیبانی ابزارک ' + app_name}>
       <div className="flex flex-col gap-2">
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">مشکل یا درخواست خود را شرح دهید:</span>
@@ -151,7 +151,7 @@ export const HamdastSupport = forwardRef<HamdastSupportRef, HamdastSupportProps>
               }}
               disabled={isSubmitting}
             >
-              مشاهده گفتگوهای قبلی
+              مشاهده گفت‌وگوهای قبلی
             </Button>
           )}
           <Button variant="secondary" block onClick={handleClose} disabled={isSubmitting}>

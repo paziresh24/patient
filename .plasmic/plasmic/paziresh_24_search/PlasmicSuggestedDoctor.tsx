@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -68,7 +69,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSuggestedDoctor.module.css"; // plasmic-import: 4XueZ64JE9vm/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
@@ -321,7 +322,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||
@@ -436,7 +437,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                   <React.Fragment>
                     {(() => {
                       try {
-                        return `گفتگو با ${currentItem.display_name}`;
+                        return `گفت‌وگو با ${currentItem.display_name}`;
                       } catch (e) {
                         if (
                           e instanceof TypeError ||
@@ -458,7 +459,7 @@ function PlasmicSuggestedDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||

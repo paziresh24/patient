@@ -1,14 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import axios from 'axios';
+import { markInboxRead } from '@/common/apis/services/notifications/inbox';
+import { useMutation } from '@tanstack/react-query';
 
 export interface Params {
   id: string;
 }
 
-export const markAsRead = (params: Params) => {
-  return axios.patch(`https://apigw.paziresh24.com/v1/hamdast/notifications/mark-as-read/${params.id}`, undefined, {
-    withCredentials: true,
-  });
-};
+export const markAsRead = (params: Params) => markInboxRead(params.id);
 
 export const useMarkAsRead = () => useMutation(markAsRead);

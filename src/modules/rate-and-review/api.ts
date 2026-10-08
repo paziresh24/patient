@@ -1,4 +1,5 @@
 import { apiGatewayClient, raviApisClient } from '@/common/apis/client';
+import { fetchDoctorRate } from '@/common/apis/services/reviews/rateDoctor';
 import { enrichReviewResponseWithRelativeTime } from '@/common/utils/formatRelativeFeedbackTime';
 import axios from 'axios';
 import { RaviFeedbackReply, RaviRateSummary, RaviReviewPage, RaviReviewQuery } from './types';
@@ -23,18 +24,15 @@ interface RaviFeedbacksResponse {
 
 export const fetchRateSummary = async (doctorSlug: string): Promise<RaviRateSummary | null> => {
   try {
-    const { data } = await raviApisClient.get<Record<string, unknown>>(
-      `/ravi/v1/rate/doctor/${encodeURIComponent(doctorSlug)}`,
-      { timeout: 12_000 },
-    );
+    const data = await fetchDoctorRate(doctorSlug);
 
     return {
       hideRates: Boolean(data?.hide_rates ?? data?.hide),
-      count: Number(data?.comments_count ?? data?.count_rates ?? 0),
+      count: Number(data?.count_rates ?? 0),
       items: [
         { label: 'برخورد مناسب', value: Number(data?.doctor_encounter) || 0 },
         { label: 'توضیح در هنگام ویزیت', value: Number(data?.explanation_of_issue) || 0 },
-        { label: 'مهارت و تخصص', value: Number(data?.quality_of_treatment) || 0 },
+        { label: 'رسیدگی پزشک و مشخص بودن مسیر درمان', value: Number(data?.quality_of_treatment) || 0 },
       ],
     };
   } catch (error) {
@@ -93,26 +91,35 @@ export const fetchReviewerInfo = async (
   };
 };
 
-/**
- * GET /ravi/v1/ravi_get_reply — پاسخ پزشک به یک نظر (مطابق ReviewCard2 در Plasmic / Apidog).
- * where: doctor_slug + reply_to_feedback_id + show=1 + delete=0 + description is not null
- */
+interface FeedbackRepliesResponse {
+  data?: Array<Record<string, unknown>>;
+}
+
+const replyText = (item: Record<string, unknown>) =>
+  typeof item.description === 'string' ? item.description.trim() : '';
+
+const isOwnUndeletedReply = (item: Record<string, unknown>, doctorSlug: string, feedbackId: string) => {
+  if (!replyText(item) || Number(item.delete) === 1) return false;
+  if (item.reply_to_feedback_id != null && String(item.reply_to_feedback_id) !== String(feedbackId)) return false;
+  if (item.doctor_slug != null && String(item.doctor_slug) !== doctorSlug) return false;
+  return true;
+};
+
+/** GET /ravi/v1/feedbacks/:id/replies — newest undeleted reply owned by this doctor+comment. */
 export const fetchFeedbackReply = async (
   doctorSlug: string,
   feedbackId: string,
 ): Promise<RaviFeedbackReply | null> => {
-  const where =
-    `(doctor_slug,eq,${doctorSlug})` +
-    `~and(reply_to_feedback_id,eq,${feedbackId})` +
-    `~and(show,eq,1)~and(delete,eq,0)~and(description,isnot,null)`;
-  const { data } = await apiGatewayClient.get('/ravi/v1/ravi_get_reply', {
-    params: { where, limit: 1, offset: 0, sort: '-created_at' },
-  });
-  const item = (data?.list as Array<Record<string, unknown>> | undefined)?.[0];
-  if (!item?.description) return null;
+  const { data } = await raviApisClient.get<FeedbackRepliesResponse>(
+    `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/replies`,
+    { params: { limit: 50, offset: 0 } },
+  );
+  const owned = (data?.data ?? []).filter(item => isOwnUndeletedReply(item, doctorSlug, feedbackId));
+  const item = owned.at(-1);
+  if (!item) return null;
   return {
-    id: String(item.Id ?? item.id ?? ''),
-    description: String(item.description),
+    id: String(item.id ?? item.Id ?? ''),
+    description: replyText(item),
     userId: item.user_id != null ? String(item.user_id) : undefined,
   };
 };
@@ -133,10 +140,71 @@ export const submitLikeRate = async ({
   );
 
 export const editFeedback = async ({ feedbackId, description }: { feedbackId: string; description: string }) =>
-  raviApisClient.patch(`/ravi/v2/feedbacks?id=${encodeURIComponent(feedbackId)}`, { description }, { withCredentials: true });
+  raviApisClient.patch(
+    `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/description`,
+    { description },
+    { withCredentials: true },
+  );
 
 export const deleteFeedback = async (feedbackId: string) =>
   raviApisClient.delete(`/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}`, { withCredentials: true });
+
+export interface MyFeedbackReply {
+  id: number | string;
+  description?: string;
+  user_id?: number | string;
+  user_display_name?: string | null;
+  created_at?: string | null;
+}
+
+export interface MyFeedbackItem {
+  id: number | string;
+  book_id?: number | string | null;
+  doctor_slug?: string;
+  description?: string;
+  center_name?: string | null;
+  center_id?: number | string | null;
+  avg_rate_value?: number | null;
+  created_at?: string | null;
+  show?: number | null;
+  delete?: number | null;
+  replies?: MyFeedbackReply[];
+}
+
+export interface MyFeedbacksPage {
+  data: MyFeedbackItem[];
+  meta: {
+    userId: number;
+    count: number;
+    limit: number;
+    offset: number;
+    total: number;
+    hasNext: boolean;
+    nextOffset: number | null;
+  };
+}
+
+export const fetchMyFeedbacks = async (params: { limit?: number; offset?: number } = {}): Promise<MyFeedbacksPage> => {
+  const { data } = await raviApisClient.get<MyFeedbacksPage>('/ravi/v1/feedbacks/patients/me', {
+    params: {
+      limit: params.limit ?? 20,
+      offset: params.offset ?? 0,
+    },
+    withCredentials: true,
+  });
+  return {
+    data: data?.data ?? [],
+    meta: data?.meta ?? {
+      userId: 0,
+      count: 0,
+      limit: params.limit ?? 20,
+      offset: params.offset ?? 0,
+      total: 0,
+      hasNext: false,
+      nextOffset: null,
+    },
+  };
+};
 
 export const reportFeedback = async ({
   feedbackId,
@@ -195,3 +263,12 @@ export const editFeedbackReply = async ({ replyId, description }: { replyId: str
 
 export const deleteFeedbackReply = async (replyId: string) =>
   apiGatewayClient.delete(`/ravi/v1/feedbacks/${replyId}`, { withCredentials: true });
+
+/** GET /ravi/v1/share/doctors/{slug}/{commentId} → { url } */
+export const fetchShareCommentUrl = async (doctorSlug: string, commentId: string): Promise<string | null> => {
+  const { data } = await raviApisClient.get(
+    `/ravi/v1/share/doctors/${encodeURIComponent(doctorSlug)}/${encodeURIComponent(commentId)}`,
+  );
+  const url = (data?.url ?? data?.data?.url ?? data?.link) as string | undefined;
+  return typeof url === 'string' && url ? url : null;
+};

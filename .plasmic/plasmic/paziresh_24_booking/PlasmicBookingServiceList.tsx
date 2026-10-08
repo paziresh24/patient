@@ -70,7 +70,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
 import sty from "./PlasmicBookingServiceList.module.css"; // plasmic-import: fpdRSzutXHoq/css
 
 import Icon15Icon from "./icons/PlasmicIcon__Icon15"; // plasmic-import: elhCY5BOnBh-/icon
@@ -294,7 +294,7 @@ function PlasmicBookingServiceList__RenderFunc(props: {
         }}
         url={(() => {
           try {
-            return `https://api.paziresh24.com/doctor/v1/full-profile/${$props.slug}`;
+            return `https://drprofile.paziresh24.com/api/full-profile/${$props.slug}/`;
           } catch (e) {
             if (
               e instanceof TypeError ||

@@ -1,3 +1,4 @@
+import { formatOnlineVisitPatientBookTime } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import { Translate } from 'next-translate';
@@ -38,7 +39,10 @@ export const turnDetailsData = ({
         centerType === CenterType.consult
           ? translate('patient/appointments:turnDetails.timeForConsult')
           : translate('patient/appointments:turnDetails.time'),
-      value: bookTime,
+      value:
+        centerType === CenterType.consult
+          ? formatOnlineVisitPatientBookTime(String(bookTime ?? ''))
+          : bookTime,
       shouldShow:
         status !== BookStatus.requested && ([BookStatus.visited, BookStatus.notVisited, BookStatus.expired].includes(status) || isDelete),
     },

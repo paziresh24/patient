@@ -5,7 +5,7 @@ import useVirtualBack from '@/common/hooks/useVirtualBack';
 import { getCookie } from 'cookies-next';
 import debounce from 'lodash/debounce';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from '../../hooks/useSearchRouter';
 import { ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useClickAway, useDebounce } from 'react-use';
 import SearchBar from '../../components/suggestion/searchBar';
@@ -16,11 +16,23 @@ import { Section } from '../../types/suggestion';
 import classNames from '@/common/utils/classNames';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment } from '@/common/fragment';
+import { preloadable } from '@/common/fragment/preloadable';
 import { useSearch } from '../../hooks/useSearch';
 const SuggestionContent = dynamic(() => import('../../components/suggestion/suggestionContent'));
+// DR-11: the conversational layer expands *under* the existing search box. Loaded
+// lazily and client-only so a search box on a partner/university host (where it is
+// never allowed to render) does not even pay for the bytes.
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import { Fragment2 } from '@/common/fragment/fragment2';
-const PlasmicSearchLazy = dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch'));
+// Preloadable so a page can load it before its first render: as a plain dynamic() the box rendered
+// nothing in its first commit and appeared a painted frame later, pushing the whole search page down
+// ~58px on home → /s/… (docs/performance.md §۳.۲۱). The header also imports this file, so nothing
+// here preloads eagerly; the search page calls `preloadSearchBox()`.
+const { Component: PlasmicSearchLazy, preload: preloadSearchBox } = preloadable(
+  dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch')),
+  () => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch').then(m => m.default),
+);
+export { preloadSearchBox };
 
 interface SuggestionProps {
   overlay?: boolean;
@@ -45,8 +57,8 @@ export const Suggestion = (props: SuggestionProps) => {
     className,
   } = props;
   const PlasmicSearch = plasmicSearchComponent ?? PlasmicSearchLazy;
-  const router = useRouter();
-  const { selectedFilters } = useSearch();
+  const router = useSearchRouter();
+  const { selectedFilters, searchCity } = useSearch();
   const isOpenSuggestion = useSearchStore(state => state.isOpenSuggestion);
   const setIsOpenSuggestion = useSearchStore(state => state.setIsOpenSuggestion);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
@@ -103,7 +115,7 @@ export const Suggestion = (props: SuggestionProps) => {
   };
 
   useEffect(() => {
-    if (!router.pathname.startsWith('/s')) return;
+    if (!router.pathname.startsWith('/s') && router.pathname !== '/apphome') return;
     const text = typeof router.query.text === 'string' ? router.query.text : '';
     if (text !== userSearchValue) setUserSearchValue(text);
   }, [router.pathname, router.query.text]);
@@ -174,6 +186,13 @@ export const Suggestion = (props: SuggestionProps) => {
     }
   }, [searchSuggestion.data, isOpenSuggestion]);
 
+  useEffect(() => {
+    if (router.pathname !== '/apphome' || !searchCity || !router.query.params?.length) return;
+    if (searchCity.en_slug === router.query.params[0] && searchCity.en_slug !== city.en_slug) {
+      setCity({ ...searchCity, is_aroundme: false });
+    }
+  }, [router.pathname, router.query.params?.[0], searchCity, setCity]);
+
   const onChangeCity = (city: any) => {
     setCity({
       ...city,
@@ -182,7 +201,7 @@ export const Suggestion = (props: SuggestionProps) => {
       navigator.geolocation.getCurrentPosition(position => {
         let lat = position.coords.latitude;
         let long = position.coords.longitude;
-        router.pathname.startsWith('/s/') &&
+        (router.pathname.startsWith('/s/') || router.pathname === '/apphome') &&
           changeRoute({
             params: { city: city.en_slug },
             query: {
@@ -196,7 +215,7 @@ export const Suggestion = (props: SuggestionProps) => {
       return;
     }
     setGeoLocation(undefined);
-    router.pathname.startsWith('/s/') &&
+    (router.pathname.startsWith('/s/') || router.pathname === '/apphome') &&
       changeRoute({
         params: { city: city.en_slug },
         query: {

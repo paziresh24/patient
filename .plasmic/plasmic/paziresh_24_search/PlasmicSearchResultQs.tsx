@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: 4t5SBkIXsA5h
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
 import * as React from "react";
 
 import Head from "next/head";
@@ -67,12 +68,13 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSearchResultQs.module.css"; // plasmic-import: 4t5SBkIXsA5h/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
 
 import { uniq as __lib_lodash__uniq } from "lodash";
+import { SEARCH_BOX_QS_REF, buildSearchBoxUrl } from "@/modules/search/functions/searchBoxUrl";
 
 createPlasmicElementProxy;
 
@@ -294,18 +296,7 @@ function PlasmicSearchResultQs__RenderFunc(props: {
               ? (() => {
                   const actionArgs = {
                     customFunction: async () => {
-                      return (() => {
-                        const history = $$.lodash.uniq(
-                          JSON.parse(localStorage.getItem("history") ?? "[]")
-                        );
-                        const newHistory = history.filter(
-                          historyItem => historyItem !== value
-                        );
-                        return localStorage.setItem(
-                          "history",
-                          JSON.stringify([...newHistory, value])
-                        );
-                      })();
+                      return pushSearchHistory(value);
                     }
                   };
                   return (({ customFunction }) => {
@@ -326,7 +317,11 @@ function PlasmicSearchResultQs__RenderFunc(props: {
                   const actionArgs = {
                     destination: (() => {
                       try {
-                        return `/s/${$props.citySlug ? $props.citySlug + "/" : ""}?text=${value}&ref=search_suggestion_box_qs&semantic_search=${$ctx.Growthbook && $ctx.Growthbook.isReady && $ctx.Growthbook.features["search-semantic-search"] ? "true" : "false"}`;
+                        return buildSearchBoxUrl({
+                          text: value,
+                          ref: SEARCH_BOX_QS_REF,
+                          citySlug: $props.citySlug
+                        });
                       } catch (e) {
                         if (
                           e instanceof TypeError ||

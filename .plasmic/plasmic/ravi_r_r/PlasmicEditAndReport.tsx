@@ -67,7 +67,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
 import sty from "./PlasmicEditAndReport.module.css"; // plasmic-import: 48DkFQMlhcuA/css
 
 import MenuIcon from "../fragment_icons/icons/PlasmicIcon__Menu"; // plasmic-import: dmfb3Ga2IoVt/icon
@@ -355,7 +355,7 @@ function PlasmicEditAndReport__RenderFunc(props: {
                     <textarea
                       data-plasmic-name={"edditTextBox"}
                       data-plasmic-override={overrides.edditTextBox}
-                      className={classNames(
+                      className={classNames('patient-field-control',
                         projectcss.all,
                         projectcss.textarea,
                         sty.edditTextBox
@@ -1032,7 +1032,7 @@ function PlasmicEditAndReport__RenderFunc(props: {
                   <textarea
                     data-plasmic-name={"reportText2"}
                     data-plasmic-override={overrides.reportText2}
-                    className={classNames(
+                    className={classNames('patient-field-control',
                       projectcss.all,
                       projectcss.textarea,
                       sty.reportText2

@@ -10,6 +10,7 @@ import Loading from '@/common/components/atom/loading';
 import { useGetCenters } from '@/common/apis/services/profile/centers';
 import classNames from '@/common/utils/classNames';
 import CheckIcon from '@/common/components/icons/check';
+import { useOpenDoctorPublicProfile } from '@/common/utils/doctorPublicProfile';
 
 export const HamdastWidget = ({
   app_id,
@@ -35,6 +36,7 @@ export const HamdastWidget = ({
   });
   const { handleClose: handlePreviewWidgetClose, handleOpen: handlePreviewWidgetOpen, modalProps: previewWidgetModalProps } = useModal();
   const { isLogin, info } = useUserInfoStore();
+  const { openPublicProfile, isOpening: isOpeningPublicProfile } = useOpenDoctorPublicProfile();
   const hashId = useRef();
   const [isLoading, setIsLoading] = useState(false);
   const [isCancelLoading, setIsCancelLoading] = useState(false);
@@ -215,7 +217,7 @@ export const HamdastWidget = ({
 
   return (
     <div>
-      <Modal noHeader {...modalProps} bodyClassName="gap-2 flex flex-col">
+      <Modal name="widget-1" noHeader {...modalProps} bodyClassName="gap-2 flex flex-col">
         {(widgetInfo.isLoading || widgetInfo?.error) && (
           <div className="flex justify-center items-center py-7">
             <Loading className="w-10" />
@@ -278,12 +280,12 @@ export const HamdastWidget = ({
         )}
       </Modal>
 
-      <Modal noHeader {...previewWidgetModalProps} bodyClassName="gap-2 items-center text-center flex flex-col">
+      <Modal name="widget-2" noHeader {...previewWidgetModalProps} bodyClassName="gap-2 items-center text-center flex flex-col">
         <img className="w-96" src={widgetInfo.data?.data?.successful_popup?.image} />
         <span className="font-bold">{widgetInfo.data?.data?.successful_popup?.title}</span>
         <span className="text-sm">{widgetInfo.data?.data?.successful_popup?.description} </span>
         <div className="flex gap-3 w-full">
-          <Button className="w-full" onClick={() => window.open(`/dr/${info.provider?.slug}`)}>
+          <Button className="w-full" loading={isOpeningPublicProfile} onClick={() => void openPublicProfile()}>
             مشاهده پروفایل من
           </Button>
           <Button variant="secondary" className="w-full" onClick={handlePreviewWidgetClose}>

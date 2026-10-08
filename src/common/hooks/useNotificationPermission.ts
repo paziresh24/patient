@@ -88,7 +88,7 @@ export const useNotificationPermission = (
     try {
       setIsLoading(true);
       if (!isSupported()) {
-        toast.error('نوتیفیکشن در مرورگر شما پشتیبانی نمی‌شود');
+        toast.error('اعلان در مرورگر شما پشتیبانی نمی‌شود');
         return;
       }
       if (isDenied()) {
@@ -110,7 +110,7 @@ export const useNotificationPermission = (
         if (hadPermission) {
           clearDismissedTime(); // Clear dismissed time when permission is granted
         }
-        toast.success(hadPermission ? 'نوتیفیکشن فعال است' : 'دسترسی نوتیفیکشن با موفقیت فعال شد');
+        toast.success(hadPermission ? 'اعلان فعال است' : 'دسترسی اعلان با موفقیت فعال شد');
         onSuccess?.();
         setShowModal(false);
       } else {
@@ -118,11 +118,11 @@ export const useNotificationPermission = (
           setShowModal(false);
           setShowDeniedModal(true);
         } else {
-          toast.error('دسترسی نوتیفیکشن رد شد');
+          toast.error('دسترسی اعلان رد شد');
         }
       }
     } catch {
-      toast.error('خطا در فعال‌سازی نوتیفیکشن');
+      toast.error('خطا در فعال‌سازی اعلان');
     } finally {
       setIsLoading(false);
     }
@@ -163,9 +163,9 @@ export const useNotificationPermission = (
   }, [hasPermissionState, autoSubscribe, autoSubscribeIfGranted]);
 
   const openModal = useCallback(() => {
-    // if (shouldShowModal()) {
-    //   setShowModal(true);
-    // }
+    if (shouldShowModal()) {
+      setShowModal(true);
+    }
   }, []);
 
   const closeModal = useCallback(() => {

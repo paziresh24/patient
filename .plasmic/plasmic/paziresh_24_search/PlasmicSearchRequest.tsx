@@ -67,10 +67,11 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSearchRequest.module.css"; // plasmic-import: 35vwUOYdUX87/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -224,12 +225,6 @@ function PlasmicSearchRequest__RenderFunc(props: {
                   from: 0,
                   size: 5,
                   query: $props.searchQuery,
-                  semantic_search:
-                    $ctx.Growthbook &&
-                    $ctx.Growthbook.isReady &&
-                    $ctx.Growthbook.features["search-semantic-search"]
-                      ? "true"
-                      : "false",
                   ...(Object.values(
                     $props.searchOptionalFilters
                       ? $props.searchOptionalFilters
@@ -375,7 +370,7 @@ function PlasmicSearchRequest__RenderFunc(props: {
                                             /\B(?=(\d{3})+(?!\d))/g,
                                             ","
                                           );
-                                        return `${formattedPrice} تومان`;
+                                        return <TomanPrice>{formattedPrice}</TomanPrice>;
                                       }
                                     }
                                     return null;
@@ -1216,7 +1211,7 @@ function PlasmicSearchRequest__RenderFunc(props: {
                 $props.cityEnSlug +
                 "/?text=" +
                 $props.searchQuery +
-                "&forceAiQueryCodingCacheOnly=true&ref=search_suggestion_box&semantic_search=true&limit=5" +
+                "&forceAiQueryCodingCacheOnly=true&ref=search_suggestion_box&limit=5" +
                 ($props.suggestionExecutionSource
                   ? "&suggestionExecutionSource=true"
                   : "")

@@ -1,29 +1,15 @@
-import "../../.plasmic/plasmic/fragment_design_system/plasmic.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
-import "../../.plasmic/plasmic/paziresh_24_design_system/plasmic.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
-import "../../.plasmic/plasmic/ravi_design_system/plasmic.css"; // plasmic-import: pkMLinFwM9pzwv5S5KpiAu/projectcss
-import "../../.plasmic/plasmic/paziresh_24_search/plasmic.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
-import "../../.plasmic/plasmic/paziresh_24_booking/plasmic.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
-import "../../.plasmic/plasmic/launcher/plasmic.css"; // plasmic-import: grxNYctbMek6PL66cujx3u/projectcss
-import "../../.plasmic/plasmic/hamdast_cywoc_24/plasmic.css"; // plasmic-import: fc2TT88raN5pz7nywm4q4q/projectcss
-import "../../.plasmic/plasmic/paziresh_24_profile/plasmic.css"; // plasmic-import: 7r312uiqyadpVPdnRoAggk/projectcss
-import "../../.plasmic/plasmic/ravi_r_r/plasmic.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
-import "../../.plasmic/plasmic/hamdast_bimehnama/plasmic.css"; // plasmic-import: k6ZwKcaHfkxemp7yqC1vbY/projectcss
-import "../../.plasmic/plasmic/paziresh_24/plasmic.css"; // plasmic-import: iDYgiKJB9Yi7CUB81stQBK/projectcss
-import "../../.plasmic/plasmic/hamdast_risman/plasmic.css"; // plasmic-import: bN5uNsAhTefwW3S14VjvMG/projectcss
-import "../../.plasmic/plasmic/paziresh_24_factor/plasmic.css"; // plasmic-import: 85GFtqPAFvUkDYJxzFDEYS/projectcss
-import "../../.plasmic/plasmic/hamdast_hamyar/plasmic.css"; // plasmic-import: g8Bqu3xcbG5xgWev5sVtns/projectcss
-import "../../.plasmic/plasmic/hamdast_cheragh/plasmic.css"; // plasmic-import: 4fjEYDyHsDvAphaYRHZchB/projectcss
-import "../../.plasmic/plasmic/hamdast_rahnama/plasmic.css"; // plasmic-import: 5MMYVxpXKV5JuJRaJPvqek/projectcss
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
+import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
+import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
+import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
 import useApplication from "@/common/hooks/useApplication";
 import useCustomize from "@/common/hooks/useCustomize";
 import { useNetworkStatus } from "@/common/hooks/useNetworkStatus";
 import useServerQuery from "@/common/hooks/useServerQuery";
 import { splunkInstance } from "@/common/services/splunk";
 import Provider from "@/components/layouts/provider";
-import "@/firebase/analytics";
-import { GrowthBook, GrowthBookProvider, configureCache } from "@growthbook/growthbook-react";
+import { GrowthBookProvider } from "@growthbook/growthbook-react";
 import { PlasmicRootProvider } from "@plasmicapp/react-web";
 import { Hydrate } from "@tanstack/react-query";
 import { getCookie } from "cookies-next";
@@ -36,32 +22,26 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 import "react-photo-view/dist/react-photo-view.css";
 import "../styles/globals.css";
-import "../styles/nprogress.css";
+// The per-project plasmic.css files are not imported: components use the identical
+// plasmic.module.css; these are the only unhashed classes they reference. docs/performance.md §۳.۱۱
+import "../styles/plasmic-project-globals.css";
 import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
-import RouteProgress from "@/common/components/layouts/RouteProgress";
+import NavigationPerf from "@/common/components/layouts/NavigationPerf";
+import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
+import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
+import { sendWebVital } from "@/common/services/rum/webVitals";
+import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
+import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
+
+/** Re-export leaf singleton — prefer `@/common/growthbook/client` for SSG-safe imports. */
+export { growthbook };
+
 const { publicRuntimeConfig } = getConfig();
-const isEnabledGrowthbook =
-  !!publicRuntimeConfig.GROWTHBOOK_API_HOST &&
-  !!publicRuntimeConfig.GROWTHBOOK_CLIENT_KEY;
-
-if (isEnabledGrowthbook) {
-  configureCache({
-    staleTTL: 30 * 1000,
-  });
-}
-
-export const growthbook = new GrowthBook({
-  enabled: isEnabledGrowthbook,
-  apiHost: publicRuntimeConfig.GROWTHBOOK_API_HOST,
-  clientKey: publicRuntimeConfig.GROWTHBOOK_CLIENT_KEY,
-  backgroundSync: true,
-  realtimeInterval: 10000
-});
 function updateGrowthBookURL() {
   growthbook.setURL(window.location.href);
 }
@@ -92,6 +72,9 @@ function MyApp(props: AppProps) {
   const isGtmDisabled =
     String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true";
   useEffect(() => {
+    void captureFirstTouchAttribution();
+  }, []);
+  useEffect(() => {
     if (isEnabledGrowthbook) {
       growthbook.loadFeatures({
         autoRefresh: true,
@@ -121,6 +104,35 @@ function MyApp(props: AppProps) {
     useServerQuery.getState().setQueries(pageProps?.query);
   }, [pageProps?.query, pageProps?.themeConfing]);
   useEffect(() => {
+    // PERF (DR-08 §۱۱): این side-effect-only import قبلاً بالای فایل و استاتیک بود، یعنی همیشه در
+    // شاخه‌ی مشترکِ webpack هر صفحه bundle/execute می‌شد — حتی برای بازدیدهای غیر-PWA که
+    // src/firebase/analytics.ts هیچ‌وقت واقعاً از آن استفاده نمی‌کند. دینامیک+deferred کردنش (بعد از
+    // mount، نه در مسیرِ رندرِ بحرانی) هزینه‌ی main-thread را از مسیرِ بارگذاریِ اولیه‌ی هر صفحه حذف
+    // می‌کند؛ گیتِ داخلیِ isPWA()/IS_FIREBASE_ENABLE در خودِ ماژول حفظ شده (رفتار عوض نشده).
+    import("@/firebase/analytics");
+  }, []);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    // Dynamic so the Elastic RUM SDK stays out of the initial chunk.
+    import("@/common/services/rum/elastic")
+      .then(rum => {
+        if (!rum.initElasticRum(router.pathname)) return;
+        const onStart = () => rum.startRouteChange();
+        const onDone = () => rum.endRouteChange(router.pathname);
+        const onError = () => rum.endRouteChange(router.pathname, true);
+        router.events.on("routeChangeStart", onStart);
+        router.events.on("routeChangeComplete", onDone);
+        router.events.on("routeChangeError", onError);
+        off = () => {
+          router.events.off("routeChangeStart", onStart);
+          router.events.off("routeChangeComplete", onDone);
+          router.events.off("routeChangeError", onError);
+        };
+      })
+      .catch(() => undefined);
+    return () => off?.();
+  }, []);
+  useEffect(() => {
     if (
       isLogin &&
       (isApplication ||
@@ -142,6 +154,13 @@ function MyApp(props: AppProps) {
   useNotificationPermission({
     autoSubscribe: isLogin // فقط وقتی login است auto-subscribe کند
   });
+
+  // Silent gozargah_token RS256 refresh for sessions that still only have legacy cookies.
+  useEffect(() => {
+    if (!isLogin) return;
+    scheduleGozargahTokenUpgrade();
+  }, [isLogin]);
+
   useEffect(() => {
     if (isGtmDisabled || gtmEnabledRef.current) return;
     const isDoctorPage =
@@ -162,7 +181,6 @@ function MyApp(props: AppProps) {
       window.removeEventListener("keydown", onInteract);
       window.removeEventListener("touchstart", onInteract);
       window.removeEventListener("scroll", onInteract);
-      window.removeEventListener("mousemove", onInteract);
     };
     if (isDoctorPage) {
       window.addEventListener("pointerdown", onInteract, {
@@ -178,10 +196,6 @@ function MyApp(props: AppProps) {
         once: true
       });
       window.addEventListener("scroll", onInteract, {
-        passive: true,
-        once: true
-      });
-      window.addEventListener("mousemove", onInteract, {
         passive: true,
         once: true
       });
@@ -210,12 +224,9 @@ function MyApp(props: AppProps) {
         <Provider pageProps={pageProps}>
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
-              <RouteProgress
-                height={2}
-                color="#3861fb"
-                showSpinner={false}
-                minimum={0.3}
-              />
+              <NavigationPerf />
+              <BookingUxIssueRum />
+              <PendingPaymentSheet />
               <Head>
                 <meta
                   name="viewport"
@@ -223,7 +234,11 @@ function MyApp(props: AppProps) {
                 />
               </Head>
               <Hydrate state={pageProps.dehydratedState}>
-                {getLayout(<Component {...pageProps} />, router)}
+                <KeepAlivePages
+                  router={router}
+                  pageInputs={[Component, pageProps]}
+                  renderPage={() => getLayout(<Component {...pageProps} />, router)}
+                />
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
                 <Script
@@ -236,6 +251,7 @@ function MyApp(props: AppProps) {
               )}
               <RismanSurveyScript />
               <RoutedExternalScripts />
+              <PlusHostBootstrap />
             </PlasmicRootProvider>
           </GlobalContextsProvider>
         </Provider>
@@ -245,5 +261,8 @@ function MyApp(props: AppProps) {
 }
 export function reportWebVitals(metric: NextWebVitalsMetric) {
   if (metric.label === "custom" || !publicRuntimeConfig.IS_PRODUCTION) return;
+  // DR-08 §۱۷ — تا امروز این تابع خالی بود و متریک‌های CWVِ کاربرانِ واقعی دور ریخته می‌شد.
+  // مقصد و صفحاتِ مجاز در `webVitals.ts` تعریف شده (فعلاً فقط صفحاتِ جستجو).
+  sendWebVital(metric);
 }
 export default MyApp;

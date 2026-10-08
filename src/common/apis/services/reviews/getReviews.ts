@@ -1,4 +1,4 @@
-import { raviApiClient } from '@/common/apis/client';
+import { raviApiClient, raviApisClient } from '@/common/apis/client';
 import { buildNocoDbDateTimeRangeClauses } from '@/common/utils/nocodbDateFilter';
 import { useQuery } from '@tanstack/react-query';
 import { ServerStateKeysEnum } from '../../serverStateKeysEnum';
@@ -19,7 +19,37 @@ export interface ReviewParams {
   limit?: number;
 }
 
+const nocoOnlyReviewFilters = (params: ReviewParams) =>
+  Boolean(
+    params.search ||
+      params.user_id ||
+      params.not_recommended ||
+      params.visited ||
+      params.book_id ||
+      params.createdAtFrom ||
+      params.createdAtTo ||
+      params.sort === 'count_like',
+  );
+
+export const reviewFilterForRaviApis = (sort?: ReviewParams['sort']) => (sort === 'created_at' ? 'newest' : 'default');
+
+/** Profile SSR and doctor-home infinite/week-delta: no NocoDB-only filters. */
+export const usesRaviApisDoctorFeedbacks = (params: ReviewParams) => Boolean(params.slug) && !nocoOnlyReviewFilters(params);
+
 export const getReviews = async (params: ReviewParams) => {
+  if (usesRaviApisDoctorFeedbacks(params) && params.slug) {
+    const { data } = await raviApisClient.get(`/ravi/v1/feedbacks/doctors/${encodeURIComponent(params.slug)}`, {
+      params: {
+        filter: reviewFilterForRaviApis(params.sort),
+        limit: params.limit ?? 10,
+        offset: params.offset ?? 0,
+        center_id: params.center_id,
+      },
+      withCredentials: false,
+    });
+    return data;
+  }
+
   const { data } = await raviApiClient.get(`/ravi/v1/feedbacks`, {
     params: {
       where: [
@@ -38,7 +68,7 @@ export const getReviews = async (params: ReviewParams) => {
       offset: params?.offset ?? 0,
       ...(params.sort && { sort: `-${params.sort}` }),
     },
-    withCredentials: false
+    withCredentials: false,
   });
   return data;
 };

@@ -1,10 +1,11 @@
+import dynamic from 'next/dynamic';
 import classNames from '@/common/utils/classNames';
 import Text from '@/components/atom/text';
 import { useRouter } from 'next/router';
 import { HTMLAttributes, ReactNode } from 'react';
 import Skeleton from '../atom/skeleton';
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
-import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
+// Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
+const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
@@ -13,10 +14,19 @@ interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   onBackClick?: () => void;
   titleLoading?: Boolean;
   actionButton?: ReactNode;
-  notification?: boolean
+  notification?: boolean;
 }
 
-export const AppBar = ({ title, backButton, notification = true, onBackClick, titleLoading = false, className, actionButton, ...rest }: AppBarProps) => {
+export const AppBar = ({
+  title,
+  backButton,
+  notification = true,
+  onBackClick,
+  titleLoading = false,
+  className,
+  actionButton,
+  ...rest
+}: AppBarProps) => {
   const router = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const handleBack = onBackClick ?? (() => router.back());
@@ -54,13 +64,7 @@ export const AppBar = ({ title, backButton, notification = true, onBackClick, ti
 
       {actionButton && (
         <div className="cursor-pointer left-5 absolute flex gap-3 items-center">
-          {isLogin && notification && (
-            <div className="[&>div>div>svg]:w-5 [&>div>div>svg]:h-5 [&>div>div>div]:top-[6px] ![&>div>div>div]:right-[7px]">
-              <GlobalContextsProvider>
-                <LauncherBlockNotifications />
-              </GlobalContextsProvider>
-            </div>
-          )}
+          {isLogin && notification && <LauncherBlockNotifications />}
           {actionButton}
         </div>
       )}

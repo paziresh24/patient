@@ -11,7 +11,7 @@ export const NotificationPermissionDeniedModal = ({ isOpen, onClose }: Notificat
   const guide = BROWSER_GUIDES[browser];
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} noHeader noLine className="!max-w-md">
+    <Modal name="notification-permission-denied-modal" isOpen={isOpen} onClose={onClose} noHeader noLine className="!max-w-md">
       <div className="flex flex-col items-center text-center space-y-6 py-4">
         <div className="w-20 h-20 bg-amber-100 rounded-full flex items-center justify-center">
           <svg
@@ -30,7 +30,7 @@ export const NotificationPermissionDeniedModal = ({ isOpen, onClose }: Notificat
           </svg>
         </div>
 
-        <h3 className="text-xl font-bold text-slate-800">دسترسی نوتیفیکشن مسدود شده</h3>
+        <h3 className="text-xl font-bold text-slate-800">دسترسی اعلان مسدود شده</h3>
 
         <p className="text-slate-600 leading-7 text-sm">
           قبلاً دسترسی اعلان‌ها را رد کرده‌اید. برای فعال‌سازی، طبق مراحل زیر در تنظیمات{' '}

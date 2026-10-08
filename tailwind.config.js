@@ -33,6 +33,15 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        // Online-visit invoice: the doctor's chat bubbles arrive from the left, out of a blur.
+        'chat-bubble-in': {
+          from: { opacity: '0', filter: 'blur(6px)', transform: 'translateX(-14px) scale(0.92)' },
+          to: { opacity: '1', filter: 'blur(0)', transform: 'translateX(0) scale(1)' },
+        },
+        'typing-dot': {
+          '0%, 60%, 100%': { opacity: '0.35', transform: 'translateY(0)' },
+          '30%': { opacity: '1', transform: 'translateY(-3px)' },
+        },
         progress: {
           '0%': { right: '-100%' },
           '100%': { right: '100%' },
@@ -48,6 +57,14 @@ module.exports = {
         'doctor-sheet-in': {
           from: { opacity: '0', transform: 'scale(0.97) translateY(8px)' },
           to: { opacity: '1', transform: 'scale(1) translateY(0)' },
+        },
+        'doctor-origin-in': {
+          from: { opacity: '0', transform: 'scale(0.92)' },
+          to: { opacity: '1', transform: 'scale(1)' },
+        },
+        'doctor-origin-out': {
+          from: { opacity: '1', transform: 'scale(1)' },
+          to: { opacity: '0', transform: 'scale(0.96)' },
         },
         'doctor-backdrop-in': {
           from: { opacity: '0' },
@@ -88,11 +105,15 @@ module.exports = {
         },
       },
       animation: {
+        'chat-bubble-in': 'chat-bubble-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'typing-dot': 'typing-dot 1s ease-in-out infinite',
         'progress': 'progress 2s linear infinite',
         'bounce-slow': 'bounce 3s infinite',
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',
         'doctor-fade-up': 'doctor-fade-up 0.42s ease-out forwards',
         'doctor-sheet-in': 'doctor-sheet-in 0.24s ease-out forwards',
+        'doctor-origin-in': 'doctor-origin-in 0.28s cubic-bezier(0.32,0.72,0,1) forwards',
+        'doctor-origin-out': 'doctor-origin-out 0.2s ease-in forwards',
         'doctor-backdrop-in': 'doctor-backdrop-in 0.2s ease-out forwards',
         'doctor-scale-in': 'doctor-scale-in 0.28s ease-out forwards',
         'doctor-content-in': 'doctor-content-in 0.28s cubic-bezier(0.32,0.72,0,1) forwards',

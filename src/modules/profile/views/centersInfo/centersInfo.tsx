@@ -1,4 +1,4 @@
-import PlasmicBookingSchedules from '.plasmic/plasmic/paziresh_24_booking/PlasmicBookingSchedules';
+import PlasmicBookingSchedules from '.plasmic/BookingSchedules';
 import Button from '@/common/components/atom/button/button';
 import Text from '@/common/components/atom/text/text';
 import LocationIcon from '@/common/components/icons/location';
@@ -8,7 +8,6 @@ import { Fragment2 } from '@/common/fragment/fragment2';
 import classNames from '@/common/utils/classNames';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
 import { openGoogleMap } from '@/common/utils/openGoogleMap';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import isEmpty from 'lodash/isEmpty';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -23,10 +22,10 @@ interface CentersInfoProps {
     phoneNumbers: string | string[];
     address: string;
     city: string;
-    location: {
+    location?: {
       lat: number;
       lon: number;
-    };
+    } | null;
     description?: string;
     slug: string;
   }[];
@@ -37,7 +36,6 @@ interface CentersInfoProps {
 
 export const CentersInfo = memo((props: CentersInfoProps) => {
   const { centers, className, onEventPhoneNumber, onEventAddress } = props;
-  const showSchedules = useFeatureIsOn('booking:schedules-section');
 
   const DescriptionWrapper = ({ children, length }: { children: ReactNode; length: number }) => {
     if (length >= 140) {
@@ -89,7 +87,7 @@ export const CentersInfo = memo((props: CentersInfoProps) => {
             </DescriptionWrapper>
           )}
           <div className="flex flex-col space-y-2">
-            {showSchedules && center?.userCenterId && (
+            {center?.userCenterId && (
               <Fragment2
                 name="Schedules"
                 Component={PlasmicBookingSchedules}
@@ -100,7 +98,7 @@ export const CentersInfo = memo((props: CentersInfoProps) => {
                 }}
               />
             )}
-            {(center.location.lat || !isEmpty(center.phoneNumbers)) && (
+            {((center.location?.lat != null && center.location?.lon != null) || !isEmpty(center.phoneNumbers)) && (
               <>
                 {typeof center.phoneNumbers === 'string' && (
                   <Button
@@ -128,13 +126,13 @@ export const CentersInfo = memo((props: CentersInfoProps) => {
                       {phoneNumber}
                     </Button>
                   ))}
-                {center.location.lat && (
+                {center.location?.lat != null && center.location?.lon != null && (
                   <Button
                     variant="secondary"
                     icon={<LocationIcon width={20} height={20} />}
                     onClick={() => {
                       onEventAddress?.(center.id);
-                      openGoogleMap(center.location);
+                      openGoogleMap({ lat: center.location!.lat, lon: center.location!.lon });
                     }}
                   >
                     مشاهده در نقشه و مسیریابی

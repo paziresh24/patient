@@ -1,8 +1,17 @@
+import {
+  inboxQueryKey,
+  markInboxRead,
+  notificationsApiConfigured,
+  recordInboxClick,
+} from '@/common/apis/services/notifications/inbox';
 import classNames from '@/common/utils/classNames';
 
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
-import { useEffect, useState } from 'react';
+import { openNotificationUrl } from '@/common/utils/openNotificationUrl';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'next/router';
+import { useEffect, useRef, useState } from 'react';
 
 import { DsCard, DsSectionHeader, ds } from '../designSystem';
 
@@ -34,7 +43,7 @@ import { DsDrawer } from './DsDrawer';
 import { dsFocusRing } from '../utils/a11y';
 
 import { FeedStaggerItem } from './feedContentSwap';
-import { BellIcon } from './icons';
+import { BellIcon, RowChevronIcon } from './icons';
 
 
 
@@ -53,6 +62,8 @@ interface NotificationsSectionProps {
 export const NotificationsSection = ({ items, className, widgetShell = false }: NotificationsSectionProps) => {
 
   const userId = useUserInfoStore(state => state.info?.id);
+  const queryClient = useQueryClient();
+  const router = useRouter();
 
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
 
@@ -65,44 +76,56 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
 
 
+  // Mark read when the sheet closes: marking on open drops the item from the
+  // unread-only list and would unmount this section (and its sheet) mid-read.
+  const sheetWasOpen = useRef(false);
   useEffect(() => {
+    const wasOpen = sheetWasOpen.current;
+    sheetWasOpen.current = notificationSheet.open;
+    if (notificationSheet.open || !wasOpen || !selectedNotification) return;
+    const id = selectedNotification.id;
+    setSelectedNotification(null);
+    if (notificationsApiConfigured() && id != null) {
+      void markInboxRead(String(id)).then(() => {
+        void queryClient.invalidateQueries(inboxQueryKey);
+      });
+    }
+  }, [notificationSheet.open, selectedNotification, queryClient]);
 
-    if (!notificationSheet.open) {
 
-      setSelectedNotification(null);
 
+  if (!items.length && !selectedNotification) return null;
+
+
+
+  const openNotification = async (notification: DoctorHomeFeedAlert, index: number) => {
+    sendDoctorHomeEvent(userId, 'notification_click', {
+      title: getNotificationHeadline(notification),
+      index,
+      count: items.length,
+      selected_date: selectedDate,
+      has_url: !!notification.url,
+    });
+
+    const trackable = notificationsApiConfigured() && notification.id != null;
+
+    // Linked notifications go straight to their target, like the header bell.
+    if (notification.url) {
+      if (trackable) {
+        // Wait for both before navigating so a full page load does not cancel them.
+        await Promise.allSettled([recordInboxClick(String(notification.id)), markInboxRead(String(notification.id))]);
+        void queryClient.invalidateQueries(inboxQueryKey);
+      }
+      openNotificationUrl(notification.url, router);
+      return;
     }
 
-  }, [notificationSheet.open]);
-
-
-
-  if (!items.length) return null;
-
-
-
-  const openNotification = (notification: DoctorHomeFeedAlert, index: number) => {
+    if (trackable) void recordInboxClick(String(notification.id));
 
     setSelectedNotification(notification);
-
     notificationSheet.openSheet({
-
       notification_id: String(notification.id ?? index),
-
     });
-
-    sendDoctorHomeEvent(userId, 'notification_click', {
-
-      title: getNotificationHeadline(notification),
-
-      index,
-
-      count: items.length,
-
-      selected_date: selectedDate,
-
-    });
-
   };
 
 
@@ -147,9 +170,11 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
 
                   type="button"
 
-                  onClick={() => openNotification(notification, index)}
+                  onClick={() => {
+                    void openNotification(notification, index);
+                  }}
 
-                  aria-label={`${headline}، مشاهده کامل`}
+                  aria-label={notification.url ? `${headline}، باز کردن` : `${headline}، مشاهده کامل`}
 
                   className={classNames(
 
@@ -186,6 +211,7 @@ export const NotificationsSection = ({ items, className, widgetShell = false }: 
                     ) : null}
 
                   </div>
+                  {notification.url ? <RowChevronIcon size="sm" className="mt-2 shrink-0" /> : null}
 
                 </button>
                 </FeedStaggerItem>

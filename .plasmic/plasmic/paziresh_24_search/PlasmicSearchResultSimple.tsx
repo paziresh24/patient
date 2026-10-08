@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: dQKny9PQUcJM
 
+import { pushSearchHistory } from "@/modules/search/functions/searchHistory";
 import * as React from "react";
 
 import Head from "next/head";
@@ -66,13 +67,14 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSearchResultSimple.module.css"; // plasmic-import: dQKny9PQUcJM/css
 
 import Icon32Icon from "./icons/PlasmicIcon__Icon32"; // plasmic-import: Gz4YUaFhVw-g/icon
 import Icon48Icon from "./icons/PlasmicIcon__Icon48"; // plasmic-import: xyErzd5gLY8W/icon
 
 import { uniq as __lib_lodash__uniq } from "lodash";
+import { SEARCH_BOX_REF, buildSearchBoxUrl } from "@/modules/search/functions/searchBoxUrl";
 
 createPlasmicElementProxy;
 
@@ -262,13 +264,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
             href={(() => {
               try {
                 return (() => {
-                  const semanticSearchParam =
-                    $ctx.Growthbook &&
-                    $ctx.Growthbook?.isReady &&
-                    $ctx.Growthbook?.features?.["search-semantic-search"]
-                      ? "true"
-                      : "false";
-                  return `/s/?text=${$props.inputValue}&ref=search_suggestion_box&semantic_search=${semanticSearchParam}`;
+                  return buildSearchBoxUrl({ text: $props.inputValue, ref: SEARCH_BOX_REF });
                 })();
               } catch (e) {
                 if (
@@ -287,18 +283,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
                 ? (() => {
                     const actionArgs = {
                       customFunction: async () => {
-                        return (() => {
-                          const history = $$.lodash.uniq(
-                            JSON.parse(localStorage.getItem("history") ?? "[]")
-                          );
-                          const newHistory = history.filter(
-                            historyItem => historyItem !== $props.inputValue
-                          );
-                          return localStorage.setItem(
-                            "history",
-                            JSON.stringify([...newHistory, $props.inputValue])
-                          );
-                        })();
+                        return pushSearchHistory($props.inputValue);
                       }
                     };
                     return (({ customFunction }) => {
@@ -372,8 +357,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
                 href={(() => {
                   try {
                     return (() => {
-                      const semanticSearchParam = "true";
-                      return `/s/?text=${$props.inputValue}&ref=search_suggestion_box&semantic_search=${semanticSearchParam}`;
+                      return buildSearchBoxUrl({ text: $props.inputValue, ref: SEARCH_BOX_REF });
                     })();
                   } catch (e) {
                     if (
@@ -392,23 +376,7 @@ function PlasmicSearchResultSimple__RenderFunc(props: {
                     ? (() => {
                         const actionArgs = {
                           customFunction: async () => {
-                            return (() => {
-                              const history = $$.lodash.uniq(
-                                JSON.parse(
-                                  localStorage.getItem("history") ?? "[]"
-                                )
-                              );
-                              const newHistory = history.filter(
-                                historyItem => historyItem !== $props.inputValue
-                              );
-                              return localStorage.setItem(
-                                "history",
-                                JSON.stringify([
-                                  ...newHistory,
-                                  $props.inputValue
-                                ])
-                              );
-                            })();
+                            return pushSearchHistory($props.inputValue);
                           }
                         };
                         return (({ customFunction }) => {

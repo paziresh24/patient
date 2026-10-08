@@ -47,7 +47,7 @@ export const NotificationPermissionBanner = ({ onDismiss, className = '' }: Noti
           <div className="flex-1 min-w-0">
             <h4 className="font-bold text-slate-800 mb-1">از نوبت‌های خود با خبر شوید</h4>
             <p className="text-sm text-slate-600 leading-relaxed">
-              با فعال‌سازی نوتیفیکشن، یادآوری نوبت‌ها و اطلاع از تغییرات را دریافت کنید.
+              با فعال‌سازی اعلان، یادآوری نوبت‌ها و اطلاع از تغییرات را دریافت کنید.
             </p>
           </div>
 

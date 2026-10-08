@@ -65,7 +65,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicRecentSearch.module.css"; // plasmic-import: ARWFU9130hug/css
 
 import { reverse as __lib_lodash__reverse } from "lodash";
@@ -322,7 +322,11 @@ function PlasmicRecentSearch__RenderFunc(props: {
                     if (typeof window != "undefined") {
                       const history =
                         JSON.parse(localStorage.getItem("history")) || [];
-                      return history?.filter(item => typeof item == "string");
+                      // An empty search (/s/?text=) used to be saved too and showed up as a
+                      // blank grey chip; skip blanks so existing histories heal on read.
+                      return history?.filter(
+                        item => typeof item == "string" && item.trim() !== ""
+                      );
                     } else {
                       return [];
                     }

@@ -109,6 +109,7 @@ export const OtpCode = (props: OtpCodeProps) => {
         group: 'legacy-login-steps',
         type: 'login-with-otp-code',
       });
+      window?.clarity?.('event', 'login_done');
 
       postLogin && postLogin(data);
     } catch (error) {
@@ -168,7 +169,7 @@ export const OtpCode = (props: OtpCodeProps) => {
           )}
         </button>
       </div>
-      <div ref={containerRef} className="relative flex justify-center">
+      <div ref={containerRef} className="patient-field-code relative flex justify-center">
         {/* Input مخفی برای iOS: autocomplete="one-time-code" سبب پیشنهاد کد پیامک در کیبورد می‌شود */}
         <input
           ref={otpAutofillRef}

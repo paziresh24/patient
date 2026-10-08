@@ -65,7 +65,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
+import projectcss from "../launcher/plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
 import sty from "./PlasmicPaziresh24AtomsLabel.module.css"; // plasmic-import: pOApINRkmgnb/css
 
 createPlasmicElementProxy;
@@ -182,6 +182,7 @@ function PlasmicPaziresh24AtomsLabel__RenderFunc(props: {
         projectcss.plasmic_default_styles,
         projectcss.plasmic_mixins,
         styleTokensClassNames,
+        "patient-field-label",
         sty.root,
         {
           [sty.rootrequirementIndicator_optional]: hasVariant(

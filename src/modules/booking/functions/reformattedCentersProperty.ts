@@ -1,10 +1,21 @@
 import { CENTERS } from '@/common/types/centers';
 
 export const reformattedCentersProperty = ({ centers, displayName }: { centers: any[]; displayName: string }) => {
+  const nowUnix = Math.floor(new Date().getTime() / 1000);
+
   return (
     centers
       ?.map((center: any) => {
         const freeturnsInfo = center.freeturns_info?.[0];
+        const services = Array.isArray(center.services) ? center.services : [];
+        const hasFutureAvailabilityWindow =
+          typeof freeturnsInfo?.available_time === 'number' && freeturnsInfo.available_time > nowUnix;
+        const isDisable = !center.is_active && !hasFutureAvailabilityWindow;
+        // is_active here is doctor-at-center availability (Saman), not the center's own booking
+        // toggle. When the center itself is still bookable, the disabled card must blame the
+        // doctor, not the center (bug-ticket: booking-center-disable-copy-attributes-doctor-state).
+        const centerBookingDisabled = center.active_booking === false || center.status === 2;
+
         return {
           ...center,
           name: center.id === CENTERS.CONSULT ? 'ویزیت آنلاین' : center.center_type === 1 ? `مطب ${displayName}` : center.name,
@@ -12,13 +23,15 @@ export const reformattedCentersProperty = ({ centers, displayName }: { centers: 
           freeturn: center.freeturn_text,
           type: center.id === '5532' ? 'consult' : center.center_type === 1 ? 'office' : 'hospital',
           phoneNumbers: center.display_number_array,
-          isDisable: !center.is_active,
+          // Future open-window must not look like permanently disabled booking.
+          isDisable,
+          disableReason: isDisable ? (centerBookingDisabled ? 'center' : 'doctor') : undefined,
           isAvailable:
-            center.services.length === 1 && !!freeturnsInfo
-              ? freeturnsInfo?.available_time <= Math.floor(new Date().getTime() / 1000)
-              : true,
+            services.length === 1 && !!freeturnsInfo
+              ? freeturnsInfo.available_time <= nowUnix
+              : !hasFutureAvailabilityWindow,
           availableTime: freeturnsInfo?.availalbe_time_text,
-          services: center.services,
+          services,
           waitingTimeInfo: center?.waiting_time_info,
         };
       })

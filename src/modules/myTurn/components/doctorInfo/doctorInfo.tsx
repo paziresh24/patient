@@ -7,6 +7,7 @@ import { useDoctorImage } from '@/common/hooks/useDoctorImage';
 import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import getConfig from 'next/config';
+import { getImageUrl } from '@/common/utils/getImageUrl';
 const { publicRuntimeConfig } = getConfig();
 
 interface DoctorInfoProps {
@@ -24,10 +25,12 @@ interface DoctorInfoProps {
    * Doctor slug for fetching doctor info via API
    */
   slug?: string;
+  /** Extra line under the expertise (e.g. the rate on the online-visit invoice). */
+  extra?: React.ReactNode;
 }
 
 export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
-  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug } = props;
+  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra } = props;
 
   // Fetch doctor data in parallel - name, image, and expertise
   const shouldFetchDoctorData = !!slug && (!fullName || !avatar || !expertise);
@@ -60,7 +63,7 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
   // Determine the final doctor image
   const finalDoctorImage = React.useMemo(() => {
     if (avatar) return avatar;
-    if (doctorImageData?.image) return publicRuntimeConfig.CDN_BASE_URL + doctorImageData.image;
+    if (doctorImageData?.image) return getImageUrl(doctorImageData.image, publicRuntimeConfig.CDN_BASE_URL);
     return '';
   }, [avatar, doctorImageData]);
 
@@ -96,6 +99,7 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
                 {finalDoctorExpertise}
               </Text>
             )}
+            {extra}
           </div>
         </>
       )}

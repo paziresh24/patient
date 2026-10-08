@@ -6,7 +6,7 @@ import { useClickAway } from 'react-use';
 import { MenuItem } from './menuItem';
 import SidebarItem from './sidebarItem';
 
-const SidebarNav = ({ menu }: { menu: MenuItem }) => {
+const SidebarNav = ({ menu, closeSidebar }: { menu: MenuItem; closeSidebar: () => void }) => {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useClickAway(
@@ -28,6 +28,9 @@ const SidebarNav = ({ menu }: { menu: MenuItem }) => {
           href={fristItem.link ?? '#'}
           className="flex items-center justify-between py-3 text-sm cursor-pointer"
           title={fristItem.title}
+          target={fristItem.newTab ? '_blank' : undefined}
+          rel={fristItem.newTab ? 'noopener noreferrer' : undefined}
+          onClick={closeSidebar}
         >
           {fristItem.title}
         </Link>
@@ -45,7 +48,16 @@ const SidebarNav = ({ menu }: { menu: MenuItem }) => {
       {menu?.sub_menu && open && (
         <ul className={classNames('font-normal overflow-auto max-h-64')}>
           {menu.sub_menu.map((item, index) => {
-            return <SidebarItem key={index} title={item.title} link={item.link} sub_menu={item?.sub_menu} />;
+            return (
+              <SidebarItem
+                key={index}
+                title={item.title}
+                link={item.link}
+                newTab={item.newTab}
+                sub_menu={item?.sub_menu}
+                closeSidebar={closeSidebar}
+              />
+            );
           })}
         </ul>
       )}

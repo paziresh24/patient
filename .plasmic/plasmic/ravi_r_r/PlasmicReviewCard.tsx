@@ -75,7 +75,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
 import sty from "./PlasmicReviewCard.module.css"; // plasmic-import: hjUuvN6lhrZV/css
 
 import SmileIcon from "../fragment_icons/icons/PlasmicIcon__Smile"; // plasmic-import: J8ozh55UiWsA/icon
@@ -1002,7 +1002,7 @@ function PlasmicReviewCard__RenderFunc(props: {
               <textarea
                 data-plasmic-name={"reportText"}
                 data-plasmic-override={overrides.reportText}
-                className={classNames(
+                className={classNames('patient-field-control',
                   projectcss.all,
                   projectcss.textarea,
                   sty.reportText
@@ -2698,7 +2698,7 @@ function PlasmicReviewCard__RenderFunc(props: {
           <textarea
             data-plasmic-name={"replyText"}
             data-plasmic-override={overrides.replyText}
-            className={classNames(
+            className={classNames('patient-field-control',
               projectcss.all,
               projectcss.textarea,
               sty.replyText

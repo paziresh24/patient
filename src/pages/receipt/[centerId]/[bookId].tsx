@@ -22,6 +22,8 @@ import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
 import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
+import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
+import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
 import { Fragment } from '@/common/fragment';
 import { splunkInstance } from '@/common/services/splunk';
 import { CENTERS } from '@/common/types/centers';
@@ -29,8 +31,10 @@ import classNames from '@/common/utils/classNames';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { isPWA } from '@/common/utils/isPwa';
 import { sendBookEvent } from '@/modules/booking/events/book';
+import { clearPendingPayment, markBookPaid } from '@/modules/booking/utils/pendingPayment';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
@@ -45,6 +49,8 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
+import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
+import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import moment from 'jalali-moment';
@@ -54,7 +60,7 @@ import getConfig from 'next/config';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
-import { ReactElement, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ReactElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { growthbook } from 'src/pages/_app';
 import axios from 'axios';
@@ -69,16 +75,30 @@ import { prefetchOneApp } from '@/modules/hamdast/utils/prefetchOneApp';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import ChatIcon from '@/common/components/icons/chat';
 import { useQueryClient } from '@tanstack/react-query';
+import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 const { publicRuntimeConfig } = getConfig();
 
 const Receipt = () => {
+  // Reaching the receipt means the gateway trip succeeded — a factor page reopened with Back must not say it failed.
   const queryClient = useQueryClient();
   const shouldUsePlasmicActionButtons = useFeatureIsOn('plasmic:receipt-action-buttons|enabled');
   const {
     query: { bookId, centerId, pincode, action },
     ...router
   } = useRouter();
+  // Reaching the receipt means the gateway trip succeeded — clear this tab's pending trip and tell every
+  // other tab (some gateways open the receipt in a new one) that this book is paid.
+  useEffect(() => {
+    clearPendingPayment();
+    if (typeof bookId === 'string') markBookPaid(bookId);
+  }, [bookId]);
   const { appDownloadSource, getRatingAppLink } = usePwa();
+
+  // Lets the request layer report a slow or failed receipt load (see uxIssue.ts).
+  useEffect(() => {
+    setUxIssueContext({ step: 'RECEIPT', center_id: centerId as string, book_id: bookId as string });
+    return clearUxIssueContext;
+  }, [centerId, bookId]);
   const user = useUserInfoStore(state => state.info);
   const customize = useCustomize(state => state.customize);
   const [reasonDeleteTurn, setReasonDeleteTurn] = useState<string | null>(null);
@@ -91,6 +111,14 @@ const Receipt = () => {
     onClose: () => setReasonDeleteTurn(null),
   });
   const { handleOpen: handleOpenRateAppModal, handleClose: handleCloseRateAppModal, modalProps: rateAppModal } = useModal();
+  const {
+    isSupported: notifSupported,
+    hasPermission: notifHasPermission,
+    showModal: notifShowModal,
+    openModal: openNotifModal,
+    closeModal: closeNotifModal,
+  } = useNotificationPermission();
+  const notifPrepromptShownRef = useRef(false);
   const { handleOpen: handleOpenWrongDoctorSuccess, modalProps: wrongDoctorSuccessModalProps } = useModal();
   const deleteTurnQuestionAffterVisit = useMemo(() => shuffle(deleteTurnQuestion.affter_visit), [deleteTurnQuestion]);
   const {
@@ -111,6 +139,7 @@ const Receipt = () => {
   const [widgetApp, setWidgetApp] = useState<string | null>(null);
   const [doctorUserId, setDoctorUserId] = useState<number | string | null>(null);
   const [resolvedDoctorSlug, setResolvedDoctorSlug] = useState<string | null>(null);
+  const [doctorProfileResolved, setDoctorProfileResolved] = useState(false);
   const [doctorFullName, setDoctorFullName] = useState<{ name: string; family: string }>({ name: '', family: '' });
   const [isAccessChatLoading, setIsAccessChatLoading] = useState(true);
   const [isAccessChatReady, setIsAccessChatReady] = useState(false);
@@ -184,6 +213,12 @@ const Receipt = () => {
     },
   );
 
+  const widgetDoctorUserId = useMemo(() => {
+    const uid = receiptAppointmentDoctorForPic?.user_id;
+    if (uid === undefined || uid === null || uid === '') return null;
+    return uid;
+  }, [receiptAppointmentDoctorForPic?.user_id]);
+
   const receiptDoctorAvatar = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object' || !bookDetailsData.doctor) return undefined;
     const uid = receiptAppointmentDoctorForPic?.user_id;
@@ -203,38 +238,46 @@ const Receipt = () => {
     if (!doctorSlug) {
       setDoctorUserId(null);
       setResolvedDoctorSlug(null);
+      setDoctorProfileResolved(true);
       setDoctorFullName({ name: '', family: '' });
       return;
     }
 
-    const fetchDoctorUserId = async () => {
-      const visitedSlugs = new Set<string>();
-      let currentSlug: string | null = doctorSlug;
+    setDoctorProfileResolved(false);
 
-      const getSlugFromRedirectRoute = (route: string) => {
-        try {
-          const path = route.startsWith('http') ? new URL(route).pathname : route;
-          const match = path.match(/^\/dr\/([^/?#]+)\/?$/);
-          return match?.[1] ?? null;
-        } catch {
-          return null;
-        }
-      };
+    const hasDoctorUserId = (value: unknown) => value !== undefined && value !== null && value !== '';
+    const looksLikeUuid = (value: unknown) =>
+      typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
-      const getRedirectRouteFromData = (data: unknown) => {
-        if (!data || typeof data !== 'object') {
-          return null;
-        }
+    const getSlugFromRedirectRoute = (route: string) => {
+      try {
+        const path = route.startsWith('http') ? new URL(route).pathname : route;
+        const match = path.match(/^\/dr\/([^/?#]+)\/?$/);
+        return match?.[1] ?? null;
+      } catch {
+        return null;
+      }
+    };
 
-        const redirect = (data as { redirect?: { route?: unknown } }).redirect;
-        return typeof redirect?.route === 'string' ? redirect.route : null;
-      };
+    const getRedirectRouteFromData = (data: unknown) => {
+      if (!data || typeof data !== 'object') {
+        return null;
+      }
+
+      const redirect = (data as { redirect?: { route?: unknown } }).redirect;
+      return typeof redirect?.route === 'string' ? redirect.route : null;
+    };
+
+    type DoctorProfileHit = { slug: string; user_id?: number | string | null };
+
+    const fetchProfileBySlug = async (slug: string, visitedSlugs: Set<string>): Promise<DoctorProfileHit | null> => {
+      let currentSlug: string | null = slug;
 
       while (currentSlug && !visitedSlugs.has(currentSlug)) {
         visitedSlugs.add(currentSlug);
 
         try {
-          const doctorProfileResponse = await drProfileClient.get(`/api/doctors/${currentSlug}`);
+          const doctorProfileResponse = await drProfileClient.get(`/api/doctors/${encodeURIComponent(currentSlug)}`);
           const redirectRoute = getRedirectRouteFromData(doctorProfileResponse.data);
           const redirectedSlug = redirectRoute ? getSlugFromRedirectRoute(redirectRoute) : null;
 
@@ -243,24 +286,10 @@ const Receipt = () => {
             continue;
           }
 
-          setDoctorUserId(doctorProfileResponse.data?.user_id ?? null);
-          setResolvedDoctorSlug(currentSlug);
-
-          try {
-            const encodedSlug = encodeURIComponent(currentSlug);
-            const { data: doctorFullNameResponse } = await drProfileClient.get(`/api/doctors/${encodedSlug}/fullname`, {
-              timeout: 5000,
-            });
-
-            setDoctorFullName({
-              name: doctorFullNameResponse?.name ?? '',
-              family: doctorFullNameResponse?.family ?? '',
-            });
-          } catch {
-            setDoctorFullName({ name: '', family: '' });
-          }
-
-          return;
+          return {
+            slug: currentSlug,
+            user_id: doctorProfileResponse.data?.user_id ?? null,
+          };
         } catch (error) {
           const redirectRoute = axios.isAxiosError(error) ? getRedirectRouteFromData(error.response?.data) : null;
           const redirectedSlug = redirectRoute ? getSlugFromRedirectRoute(redirectRoute) : null;
@@ -270,28 +299,98 @@ const Receipt = () => {
             continue;
           }
 
+          return null;
+        }
+      }
+
+      return null;
+    };
+
+    const fetchDoctorUserId = async () => {
+      try {
+        const visitedSlugs = new Set<string>();
+        let hit = await fetchProfileBySlug(doctorSlug, visitedSlugs);
+
+        // Book/receipt often store a short slug (e.g. دکتر-سیامک-رحمانی) that has no user_id and is
+        // not the canonical GB-targeted slug (…-3). Resolve via owner id or numbered suffix.
+        if (!hit || !hasDoctorUserId(hit.user_id)) {
+          const doctorId = bookDetailsData?.doctor?.id;
+          const serverId = bookDetailsData?.doctor?.server_id;
+
+          if (doctorId != null && serverId != null) {
+            try {
+              const { data } = await drProfileClient.get(`/api/doctors/${encodeURIComponent(String(doctorId))}/${serverId}/`, {
+                timeout: 4000,
+              });
+              if (data?.slug && hasDoctorUserId(data?.user_id)) {
+                hit = { slug: data.slug, user_id: data.user_id };
+              }
+            } catch {
+              // ignore — try UUID /1/ or suffix probe below
+            }
+          }
+
+          if ((!hit || !hasDoctorUserId(hit.user_id)) && looksLikeUuid(doctorId)) {
+            try {
+              const { data } = await drProfileClient.get(`/api/doctors/${encodeURIComponent(String(doctorId))}/1/`, {
+                timeout: 4000,
+              });
+              if (data?.slug && hasDoctorUserId(data?.user_id)) {
+                hit = { slug: data.slug, user_id: data.user_id };
+              }
+            } catch {
+              // ignore
+            }
+          }
+        }
+
+        if ((!hit || !hasDoctorUserId(hit.user_id)) && !/-\d+$/.test(doctorSlug)) {
+          for (let n = 0; n <= 9; n += 1) {
+            const candidate = `${doctorSlug}-${n}`;
+            const candidateHit = await fetchProfileBySlug(candidate, visitedSlugs);
+            if (candidateHit && hasDoctorUserId(candidateHit.user_id)) {
+              hit = candidateHit;
+              break;
+            }
+          }
+        }
+
+        if (!hit) {
           setDoctorUserId(null);
           setResolvedDoctorSlug(null);
           setDoctorFullName({ name: '', family: '' });
           return;
         }
-      }
 
-      setDoctorUserId(null);
-      setResolvedDoctorSlug(null);
-      setDoctorFullName({ name: '', family: '' });
+        setDoctorUserId(hit.user_id ?? null);
+        setResolvedDoctorSlug(hit.slug);
+
+        try {
+          const encodedSlug = encodeURIComponent(hit.slug);
+          const { data: doctorFullNameResponse } = await drProfileClient.get(`/api/doctors/${encodedSlug}/fullname`, {
+            timeout: 5000,
+          });
+
+          setDoctorFullName({
+            name: doctorFullNameResponse?.name ?? '',
+            family: doctorFullNameResponse?.family ?? '',
+          });
+        } catch {
+          setDoctorFullName({ name: '', family: '' });
+        }
+      } finally {
+        setDoctorProfileResolved(true);
+      }
     };
 
     fetchDoctorUserId();
-  }, [bookDetailsData?.doctor?.slug]);
+  }, [bookDetailsData?.doctor?.slug, bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id]);
 
   const fetchWidgetAndCheckAddons = useCallback(async () => {
     if (
       !centerId ||
       !bookId ||
-      !bookDetailsData?.doctor?.id ||
-      !bookDetailsData?.doctor?.server_id ||
-      !doctorUserId ||
+      !widgetDoctorUserId ||
       hasFetchedWidgetRef.current ||
       isFetchingRef.current ||
       widgetModalProps.isOpen
@@ -305,7 +404,7 @@ const Receipt = () => {
       setIsHamdastReceiptLoading(true);
       try {
         const widgetsResponse = await hamdastClient.get(`/api/v1/widgets/`, {
-          params: { user_id: doctorUserId },
+          params: { user_id: widgetDoctorUserId },
         });
 
         const widgets = widgetsResponse.data || [];
@@ -321,7 +420,7 @@ const Receipt = () => {
               viewer_user_id: user?.id,
               appointment_id: bookId,
               center_id: centerId,
-              doctor_user_id: doctorUserId,
+              doctor_user_id: widgetDoctorUserId,
               widget_app: targetWidget.app,
             },
           });
@@ -332,13 +431,12 @@ const Receipt = () => {
           return;
         }
 
-        void prefetchOneApp(queryClient, { appKey: targetWidget.app, pageKey: 'flows' }, 1);
+        void prefetchOneApp(queryClient, { appKey: targetWidget.app, pageKey: 'flows' }, ['ONLINE_VISIT_CHANNEL_BUTTON']);
 
         const addonsResponse = await apiGatewayClient.get('/v1/hamdast/addons/receipt', {
           params: {
             medical_center_id: centerId,
             appointment_id: bookId,
-            doctor_id: bookDetailsData.doctor.id,
           },
         });
 
@@ -349,7 +447,7 @@ const Receipt = () => {
             viewer_user_id: user?.id,
             appointment_id: bookId,
             center_id: centerId,
-            doctor_user_id: doctorUserId,
+            doctor_user_id: widgetDoctorUserId,
             addon_apps: addonsResponse.data?.apps,
             data: addonsResponse.data
           },
@@ -374,13 +472,22 @@ const Receipt = () => {
   }, [
     centerId,
     bookId,
-    bookDetailsData?.doctor?.id,
-    bookDetailsData?.doctor?.server_id,
-    doctorUserId,
+    widgetDoctorUserId,
     handleOpenWidgetModal,
     widgetModalProps.isOpen,
     user?.id,
+    queryClient,
   ]);
+
+
+  useEffect(() => {
+    if (notifPrepromptShownRef.current) return;
+    if (!getReceiptDetails.isSuccess || !bookDetailsData) return;
+    if (hasDoctorIdentity(user)) return;
+    if (!notifSupported || notifHasPermission) return;
+    notifPrepromptShownRef.current = true;
+    openNotifModal();
+  }, [getReceiptDetails.isSuccess, bookDetailsData, user, notifSupported, notifHasPermission, openNotifModal]);
 
   useEffect(() => {
     if (getReceiptDetails.isSuccess) {
@@ -450,6 +557,64 @@ const Receipt = () => {
     notVisitedTurn: bookDetailsData?.book_status === 'not_visited',
     visitedTurn: bookDetailsData?.book_status === 'visited',
   };
+
+  const acceptanceTimelineEnabled = useFeatureIsOn('receipt:online-visit-acceptance-status|enabled');
+  const timelineState = useMemo(
+    () =>
+      acceptanceTimelineEnabled && centerType === CenterType.consult
+        ? getOnlineVisitTimelineState(bookDetailsData)
+        : null,
+    [acceptanceTimelineEnabled, centerType, bookDetailsData],
+  );
+  const timelineViewSentRef = useRef(false);
+  const prevTimelineStateRef = useRef<OnlineVisitTimelineState | null>(null);
+
+  useEffect(() => {
+    if (!timelineState || timelineViewSentRef.current) return;
+    timelineViewSentRef.current = true;
+    splunkInstance('booking').sendEvent({
+      group: 'receipt_online_visit',
+      type: 'acceptance_timeline_view',
+      event: {
+        book_id: bookDetailsData?.book_id,
+        center_id: centerId,
+        slug: resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+        status: timelineState,
+        flag: 'receipt:online-visit-acceptance-status',
+      },
+    });
+  }, [timelineState]);
+
+  useEffect(() => {
+    const prev = prevTimelineStateRef.current;
+    prevTimelineStateRef.current = timelineState;
+    if (!timelineState || !prev || prev === timelineState) return;
+    splunkInstance('booking').sendEvent({
+      group: 'receipt_online_visit',
+      type: 'acceptance_timeline_status_change',
+      event: {
+        book_id: bookDetailsData?.book_id,
+        center_id: centerId,
+        slug: resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+        from_status: prev,
+        to_status: timelineState,
+      },
+    });
+  }, [timelineState]);
+
+  useEffect(() => {
+    if (timelineState !== 'awaiting') return;
+    const refetchIfVisible = () => {
+      if (document.visibilityState === 'visible') getReceiptDetails.refetch();
+    };
+    const intervalId = setInterval(refetchIfVisible, 30000);
+    window.addEventListener('focus', refetchIfVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refetchIfVisible);
+    };
+  }, [timelineState]);
+
   const onlineVisitCancelReasons = useMemo(() => {
     if (turnStatus.notVisitedTurn) return [...ONLINE_VISIT_CANCEL_REASONS_BEFORE_VISIT];
     if (turnStatus.expiredTurn) return getExpiredOnlineVisitCancelReasons(deleteTurnQuestionAffterVisit);
@@ -459,8 +624,8 @@ const Receipt = () => {
     !!bookDetailsData && !turnStatus.deletedTurn && !turnStatus.visitedTurn && !turnStatus.expiredTurn && possibilityBeingVisited;
 
   useEffect(() => {
-    if (centerId && bookId && bookDetailsData?.doctor?.id && bookDetailsData?.doctor?.server_id && doctorUserId) {
-      const fetchKey = `${centerId}-${bookId}-${bookDetailsData.doctor.id}-${bookDetailsData.doctor.server_id}`;
+    if (centerId && bookId && widgetDoctorUserId) {
+      const fetchKey = `${centerId}-${bookId}-${widgetDoctorUserId}`;
 
       if (lastFetchedKeyRef.current !== fetchKey) {
         hasFetchedWidgetRef.current = false;
@@ -472,7 +637,7 @@ const Receipt = () => {
         fetchWidgetAndCheckAddons();
       }
     }
-  }, [centerId, bookId, bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, doctorUserId]);
+  }, [centerId, bookId, widgetDoctorUserId, fetchWidgetAndCheckAddons]);
 
   useEffect(() => {
     const serviceTypeId = bookDetailsData?.services?.[0]?.service_type_id;
@@ -564,6 +729,11 @@ const Receipt = () => {
     !!bookDetailsData && !turnStatus.deletedTurn && !turnStatus.visitedTurn && possibilityBeingVisited;
   const canShowBookInPersonBanner = turnStatus.notVisitedTurn || turnStatus.expiredTurn;
   const showOptionalButton = centerType === 'clinic' && !turnStatus.deletedTurn && !turnStatus.expiredTurn && !turnStatus.requestedTurn && bookDetailsData?.services?.[0]?.service_type_id !== 9;
+  const showConsultSupportFallback =
+    centerType === 'consult' &&
+    bookDetailsData?.services?.[0]?.service_type_id !== 9 &&
+    !turnStatus?.deletedTurn;
+  const showSecondaryReceiptActions = showConsultSupportFallback || showOptionalButton || turnStatus.requestedTurn;
 
   const handleRemoveBookTurn = () => {
     removeBookApi.mutate(
@@ -585,12 +755,11 @@ const Receipt = () => {
                 type: 'delete-turn-reason',
                 event: {
                   terminal_id: getCookie('terminal_id'),
+                  viewer_user_id: user?.id,
+                  book_id: bookId,
                   doctorName: doctorName,
                   expertise: bookDetailsData.doctor?.display_expertise,
-                  phoneNumber: bookDetailsData?.patient?.cell,
-                  nationalCode: bookDetailsData?.patient?.national_code,
                   trackingCode: bookDetailsData?.reference_code,
-                  patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                   reason: reasonDeleteTurn,
                   isVisited: turnStatus.visitedTurn,
                 },
@@ -680,12 +849,11 @@ const Receipt = () => {
               type: 'delete-turn-reason',
               event: {
                 terminal_id: getCookie('terminal_id'),
+                viewer_user_id: user?.id,
+                book_id: bookId,
                 doctorName: doctorName,
                 expertise: bookDetailsData.doctor?.display_expertise,
-                phoneNumber: bookDetailsData?.patient?.cell,
-                nationalCode: bookDetailsData?.patient?.national_code,
                 trackingCode: bookDetailsData?.reference_code,
-                patientName: `${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
                 reason: ONLINE_VISIT_BOOK_IN_PERSON_CANCEL_REASON,
                 isVisited: turnStatus.visitedTurn,
               },
@@ -760,6 +928,24 @@ const Receipt = () => {
     window.open(`https://messaging-back.paziresh24.com/api/external/conversations/${bookId}`);
   };
 
+  const handleOnlineVisitSupportClick = () => {
+    if (!bookDetailsData) return;
+    splunkInstance('booking').sendEvent({
+      group: 'support-receipt',
+      type: 'click-support',
+      event: {
+        doctor_id: bookDetailsData?.doctor?.id,
+        slug: bookDetailsData?.doctor?.slug,
+        server_id: bookDetailsData?.doctor?.server_id,
+        doctor_name: doctorName,
+        book_id: bookDetailsData.book_id,
+        reference_code: bookDetailsData.reference_code,
+        book_date: bookDetailsData.book_time_strings,
+      },
+    });
+    window.open('https://support.paziresh24.com/chats/new?department=3', '_blank', 'noopener,noreferrer');
+  };
+
   const handleSafeCallAction = () => {
     splunkInstance('booking').sendEvent({
       group: 'safe-call',
@@ -768,12 +954,9 @@ const Receipt = () => {
         action: 'receipt',
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });
@@ -787,12 +970,9 @@ const Receipt = () => {
       event: {
         data: {
           referenceCode: bookDetailsData.reference_code,
+          book_id: bookId,
+          viewer_user_id: user?.id,
           doctor: { centerId: bookDetailsData.center_id, name: bookDetailsData?.doctor?.doctor_name },
-          patient: {
-            cell: bookDetailsData.patient.cell,
-            name: `${bookDetailsData.patient.name} ${bookDetailsData.patient.family}`,
-            nationalCode: bookDetailsData.national_code,
-          },
         },
       },
     });
@@ -862,39 +1042,23 @@ const Receipt = () => {
     }
   }, [bookDetailsData?.book_time]);
 
-  useEffect(() => {
-    if (bookDetailsData?.book_id) {
-      {
-        growthbook.loadFeatures({ skipCache: true });
-        growthbook.setAttributes({
-          ...growthbook.getAttributes(),
-          slug: bookDetailsData?.doctor?.slug,
-          book_id: bookId,
-          center_id: centerId,
-          is_book_request: bookDetailsData?.is_book_request,
-          doctor_city: bookDetailsData?.center?.city?.en_slug,
-        });
+  // Prefer canonical resolved slug for GB targeting (book slug can omit suffix like `-3`).
+  useLayoutEffect(() => {
+    const slugForGrowthbook = resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug;
 
-        if (bookDetailsData?.doctor?.id) {
-          splunkInstance('booking').sendEvent({
-            group: 'view-receipt-page',
-            type: 'view-receipt-page',
-            event: {
-              doctor_id: bookDetailsData?.doctor?.id,
-              slug: bookDetailsData?.doctor?.slug,
-              server_id: bookDetailsData?.doctor?.server_id,
-              doctor_name: doctorName,
-              book_id: bookDetailsData.book_id,
-              reference_code: bookDetailsData.reference_code,
-              book_date: bookDetailsData.book_time_strings,
-              center_id: centerId,
-              user_id: user?.id,
-              is_doctor: user?.provider?.job_title === 'doctor',
-            },
-          });
-        }
-      }
+    if (!bookDetailsData?.book_id || !slugForGrowthbook) {
+      return;
     }
+
+    growthbook.loadFeatures({ skipCache: true });
+    growthbook.setAttributes({
+      ...growthbook.getAttributes(),
+      slug: slugForGrowthbook,
+      book_id: bookId,
+      center_id: centerId,
+      is_book_request: bookDetailsData?.is_book_request,
+      doctor_city: bookDetailsData?.center?.city?.en_slug,
+    });
 
     return () => {
       growthbook.setAttributes({
@@ -902,7 +1066,36 @@ const Receipt = () => {
         slug: undefined,
       });
     };
-  }, [bookDetailsData?.book_id]);
+  }, [
+    bookDetailsData?.book_id,
+    bookDetailsData?.doctor?.slug,
+    bookDetailsData?.is_book_request,
+    bookDetailsData?.center?.city?.en_slug,
+    resolvedDoctorSlug,
+    bookId,
+    centerId,
+  ]);
+
+  useEffect(() => {
+    if (bookDetailsData?.book_id && bookDetailsData?.doctor?.id) {
+      splunkInstance('booking').sendEvent({
+        group: 'view-receipt-page',
+        type: 'view-receipt-page',
+        event: {
+          doctor_id: bookDetailsData?.doctor?.id,
+          slug: resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+          server_id: bookDetailsData?.doctor?.server_id,
+          doctor_name: doctorName,
+          book_id: bookDetailsData.book_id,
+          reference_code: bookDetailsData.reference_code,
+          book_date: bookDetailsData.book_time_strings,
+          center_id: centerId,
+          user_id: user?.id,
+          is_doctor: hasDoctorIdentity(user),
+        },
+      });
+    }
+  }, [bookDetailsData?.book_id, bookDetailsData?.doctor?.id]);
 
   useEffect(() => {
     if (action && getReceiptDetails?.data) {
@@ -967,24 +1160,28 @@ const Receipt = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10">
         <div className="w-full bg-white md:basis-4/6 md:rounded-lg shadow-card">
           <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
-            {!!statusText && (
+            {(!!statusText || !!timelineState) && (
               <>
                 {getReceiptDetails.isSuccess ? (
-                  <div className="flex flex-col items-center justify-center space-y-3">
-                    {turnStatus.deletedTurn || turnStatus.expiredTurn ? (
-                      <ErrorIcon className="text-red-500" />
-                    ) : (
-                      <SuccessIcon className="text-green-600" />
-                    )}
-                    <Text
-                      fontWeight="bold"
-                      className={classNames('text-green-600', {
-                        'text-red-500': turnStatus.deletedTurn || turnStatus.expiredTurn,
-                      })}
-                    >
-                      {statusText}
-                    </Text>
-                  </div>
+                  timelineState ? (
+                    <OnlineVisitStatusTimeline state={timelineState} />
+                  ) : (
+                    <div className="flex flex-col items-center justify-center space-y-3">
+                      {turnStatus.deletedTurn || turnStatus.expiredTurn ? (
+                        <ErrorIcon className="text-red-500" />
+                      ) : (
+                        <SuccessIcon className="text-green-600" />
+                      )}
+                      <Text
+                        fontWeight="bold"
+                        className={classNames('text-green-600', {
+                          'text-red-500': turnStatus.deletedTurn || turnStatus.expiredTurn,
+                        })}
+                      >
+                        {statusText}
+                      </Text>
+                    </div>
+                  )
                 ) : (
                   <>
                     <div className="flex flex-col items-center w-full">
@@ -1014,6 +1211,8 @@ const Receipt = () => {
               possibilityBeingVisited={possibilityBeingVisited}
               centerId={centerId?.toString()!}
               bookId={bookId as string}
+              doctorUserId={doctorUserId ?? widgetDoctorUserId}
+              doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
             />
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
@@ -1024,45 +1223,80 @@ const Receipt = () => {
                   {
                     Date.now() <= (bookDetailsData?.book_time + 3 * 24 * 60 * 60) * 1000 && (
                       <Button block onClick={handleStartChatClick} icon={<ChatIcon />} loading={isAccessChatLoading}>
-                        شروع گفتگو با پزشک
+                        شروع گفت‌وگو با پزشک
                       </Button>
                     )
                   }
                   <Button block variant="secondary" theme="error" icon={<TrashIcon />} onClick={handleRemoveBookClick}>
                     لغو نوبت
                   </Button>
+                  {centerType === 'consult' && bookDetailsData.book_id && growthbook.ready && !userPednding && (
+                    <>
+                      <Fragment
+                        name="ReceiptActionButtons"
+                        props={{
+                          bookDetailsData: {
+                            ...bookDetailsData,
+                            doctor: { ...bookDetailsData.doctor, display_name: doctorName },
+                            selected_online_visit_channel: {
+                              ...bookDetailsData?.selected_online_visit_channel,
+                              channel_link: decodeURIComponent(
+                                bookDetailsData?.selected_online_visit_channel?.channel_link.replace(
+                                  'https://www.paziresh24.com/send-event-handler?openInBrowser=1&url=',
+                                  '',
+                                ),
+                              ),
+                            },
+                          },
+                          specialities: [],
+                          currentUserId: user.id,
+                        }}
+                        variants={{
+                          type: 'visitOnline',
+                        }}
+                      />
+                      <Button block size="sm" variant="secondary" onClick={handleOnlineVisitSupportClick}>
+                        پشتیبانی
+                      </Button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <ReceiptButtonLoading />
               )}
             </>
           )}
-          {bookDetailsData.book_id && growthbook.ready && !userPednding && (
+          {bookDetailsData.book_id && growthbook.ready && !userPednding && showSecondaryReceiptActions && (
             <div className="p-5">
-              {centerType === 'consult' && (
-                <Fragment
-                  name="ReceiptActionButtons"
-                  props={{
-                    bookDetailsData: {
-                      ...bookDetailsData,
-                      doctor: { ...bookDetailsData.doctor, display_name: doctorName },
-                      selected_online_visit_channel: {
-                        ...bookDetailsData?.selected_online_visit_channel,
-                        channel_link: decodeURIComponent(
-                          bookDetailsData?.selected_online_visit_channel?.channel_link.replace(
-                            'https://www.paziresh24.com/send-event-handler?openInBrowser=1&url=',
-                            '',
+              {showConsultSupportFallback && (
+                <div className="flex flex-col gap-2">
+                  <Fragment
+                    name="ReceiptActionButtons"
+                    props={{
+                      bookDetailsData: {
+                        ...bookDetailsData,
+                        doctor: { ...bookDetailsData.doctor, display_name: doctorName },
+                        selected_online_visit_channel: {
+                          ...bookDetailsData?.selected_online_visit_channel,
+                          channel_link: decodeURIComponent(
+                            bookDetailsData?.selected_online_visit_channel?.channel_link.replace(
+                              'https://www.paziresh24.com/send-event-handler?openInBrowser=1&url=',
+                              '',
+                            ),
                           ),
-                        ),
+                        },
                       },
-                    },
-                    specialities: [],
-                    currentUserId: user.id,
-                  }}
-                  variants={{
-                    type: centerType === 'consult' ? 'visitOnline' : turnStatus.requestedTurn ? 'request' : 'inPerson',
-                  }}
-                />
+                      specialities: [],
+                      currentUserId: user.id,
+                    }}
+                    variants={{
+                      type: 'visitOnline',
+                    }}
+                  />
+                  <Button block size="sm" variant="secondary" onClick={handleOnlineVisitSupportClick}>
+                    پشتیبانی
+                  </Button>
+                </div>
               )}
               {showOptionalButton && (
                 <>
@@ -1250,7 +1484,7 @@ const Receipt = () => {
             )}
           </OnlineVisitCancelModal>
         ) : (
-          <Modal
+          <Modal name="receipt-1"
             title={turnStatus.requestedTurn ? 'آیا از لغو درخواست اطمینان دارید؟' : 'آیا از لغو نوبت اطمینان دارید؟'}
             {...removeModalProps}
           >
@@ -1284,7 +1518,7 @@ const Receipt = () => {
           doctorSlug={bookDetailsData?.doctor?.slug ?? resolvedDoctorSlug ?? ''}
           expertiseName={bookDetailsData?.doctor?.display_expertise}
         />
-        <Modal title="احتمال معطلی بیش از یک ساعت!" {...waitingTimeModalProps}>
+        <Modal name="receipt-2" title="احتمال معطلی بیش از یک ساعت!" {...waitingTimeModalProps}>
           <div className="flex flex-col space-y-3">
             <Text fontWeight="medium">نوبت شما ثبت شد ولی با توجه به گزارش کاربران، احتمال معطلی بیش از یک ساعت در مرکز وجود دارد.</Text>
             <Button block onClick={() => handleCloseWaitingTimeModal()}>
@@ -1292,7 +1526,7 @@ const Receipt = () => {
             </Button>
           </div>
         </Modal>
-        <Modal {...waitingTimeFollowUpModalProps} title="پیگیری تاخیر پزشک">
+        <Modal name="receipt-3" {...waitingTimeFollowUpModalProps} title="پیگیری تاخیر پزشک">
           <form
             method="post"
             onSubmit={() => {
@@ -1328,7 +1562,7 @@ const Receipt = () => {
             </Button>
           </form>
         </Modal>
-        <Modal title={rateAppModalInfo?.modal_title} {...rateAppModal}>
+        <Modal name="receipt-4" title={rateAppModalInfo?.modal_title} {...rateAppModal}>
           <div className="flex flex-col items-center space-y-3">
             <SuccessIcon className="text-green-600" />
             <Text fontWeight="bold" className="text-green-600">
@@ -1345,6 +1579,7 @@ const Receipt = () => {
             </Button>
           </div>
         </Modal>
+      <NotificationPermissionModal isOpen={notifShowModal} onClose={closeNotifModal} />
         {widgetApp && (
           <>
             <HamdastAppModal
@@ -1357,7 +1592,7 @@ const Receipt = () => {
                 dontShowNotification
                 appKey={widgetApp}
                 params={['flows', 'ONLINE_VISIT_CHANNEL_BUTTON']}
-                queries={{ medical_center_id: centerId, appointment_id: bookId, doctor_id: bookDetailsData.doctor.id, doctor_user_id: doctorUserId }}
+                queries={{ medical_center_id: centerId, appointment_id: bookId, doctor_user_id: widgetDoctorUserId }}
                 reportOpenSignal={reportOpenSignal}
                 onReportSubmit={() => {
                   handleCloseClosePromptWidgetModal();
@@ -1366,7 +1601,7 @@ const Receipt = () => {
                 onHamdastClose={handleCloseWidgetModal}
               />
             </HamdastAppModal>
-            <Modal {...closePromptWidgetModalProps} noHeader>
+            <Modal name="receipt-5" {...closePromptWidgetModalProps} noHeader>
               <div className='flex flex-col gap-3'>
                 <span>
                   من دستیار پزشک هستم؛

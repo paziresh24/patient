@@ -11,7 +11,10 @@ export const LoginTitleBar = ({ title, description }: LoginTitleBarProps) => {
       <Text fontWeight="black" fontSize="lg">
         {title}
       </Text>
-      <Text fontSize="sm">{description}</Text>
+      {/* Descriptions can contain the mobile number; keep it out of Clarity recordings. */}
+      <div data-clarity-mask="true">
+        <Text fontSize="sm">{description}</Text>
+      </div>
     </div>
   );
 };

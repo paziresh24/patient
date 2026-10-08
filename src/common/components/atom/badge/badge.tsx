@@ -43,7 +43,7 @@ export const Badge = (props: BadgeProps) => {
           </Text>
         </div>
       )}
-      <Modal noHeader {...modalProps}>
+      <Modal name="badge" noHeader {...modalProps}>
         <Text dangerouslySetInnerHTML={{ __html: hint ?? '' }} />
       </Modal>
     </div>

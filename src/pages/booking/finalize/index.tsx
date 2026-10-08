@@ -11,6 +11,7 @@ import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWit
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
+import { getErrorMessage } from '@/common/utils/errorHandler';
 import { CENTERS } from '@/common/types/centers';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
@@ -23,13 +24,13 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { useFeatureValue } from '@growthbook/growthbook-react';
-import axios from 'axios';
 import moment from 'jalali-moment';
 import getConfig from 'next/config';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { getImageUrl } from '@/common/utils/getImageUrl';
 const { publicRuntimeConfig } = getConfig();
 
 const Booking = () => {
@@ -68,7 +69,7 @@ const Booking = () => {
       return picUserImageUrl(raw);
     }
     const img = (bookDetailsData as { doctor_image?: string }).doctor_image;
-    return img ? publicRuntimeConfig.CDN_BASE_URL + img : undefined;
+    return img ? getImageUrl(img, publicRuntimeConfig.CDN_BASE_URL) : undefined;
   }, [bookDetailsData]);
 
   const isLoading = getBookDetails.isLoading || getBookDetails?.isIdle || onlineChannelLoading;
@@ -103,9 +104,7 @@ const Booking = () => {
 
       location.replace(callback_url as string);
     } catch (error) {
-      if (axios.isAxiosError(error)) {
-        toast.error(error.response?.data?.message);
-      }
+      toast.error(getErrorMessage(error));
       setUpdateBookDetailsLoading(false);
     }
   };
@@ -137,7 +136,7 @@ const Booking = () => {
                     });
                   }}
                   shouldShowMessengers={false}
-                  submitButtonText="نهایی سازی و آغاز گفتگو"
+                  submitButtonText="نهایی سازی و آغاز گفت‌وگو"
                   showTermsAndConditions={false}
                 />
               </div>

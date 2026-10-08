@@ -64,7 +64,7 @@ import CenterListCard from "../../CenterListCard"; // plasmic-import: nIhB-6JCIk
 import "@plasmicapp/react-web/lib/plasmic.css";
 
 import plasmic_fragment_design_system_css from "../fragment_design_system/plasmic.module.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
-import projectcss from "./plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: 8NbkXymcLwvMUC2yXeRrWk/projectcss
 import sty from "./PlasmicCenterList.module.css"; // plasmic-import: 4Y4p7schjdHw/css
 
 createPlasmicElementProxy;

@@ -141,7 +141,7 @@ export default function AppCard({ item, deactive, notifications = [], myAppSendE
           </div>
         </div>
       )}
-      <Modal {...modalProps} title="اعلان‌های خوانده نشده" noHeader>
+      <Modal name="app-card" {...modalProps} title="اعلان‌های خوانده نشده" noHeader>
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-2">
             {notifications?.map((notification: any) => (

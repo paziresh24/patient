@@ -73,7 +73,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSearch.module.css"; // plasmic-import: d_qMEJ14UZf0/css
 
 import ChevronRightIcon from "../fragment_icons/icons/PlasmicIcon__ChevronRight"; // plasmic-import: GHdF3hS-oP_3/icon
@@ -81,6 +81,8 @@ import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
 
 createPlasmicElementProxy;
+import { stripLegacySearchParams } from "@/modules/search/functions/searchBoxUrl";
+import { shouldShowInstantResults } from "@/modules/search/functions/shouldShowInstantResults";
 
 export type PlasmicSearch__VariantMembers = {
   hasOverlay: "hasOverlay";
@@ -606,19 +608,7 @@ function PlasmicSearch__RenderFunc(props: {
                                     $props.selectedCity.en_slug != "ir"
                                       ? $props.selectedCity.en_slug + "/"
                                       : "";
-                                  const semanticSearchParam =
-                                    $ctx.Growthbook &&
-                                    $ctx.Growthbook.isReady &&
-                                    $ctx.Growthbook.features[
-                                      "search-semantic-search"
-                                    ]
-                                      ? "true"
-                                      : "false";
-                                  params.delete("semantic_search");
-                                  params.append(
-                                    "semantic_search",
-                                    semanticSearchParam
-                                  );
+                                  stripLegacySearchParams(params);
                                   params.delete("page");
                                   return `/s/${citySlug}?${params.toString()}`;
                                 }
@@ -912,19 +902,13 @@ function PlasmicSearch__RenderFunc(props: {
 
               {(() => {
                 try {
-                  return (() => {
-                    const isLongEnough = $state.terms?.trim().length >= 3;
-                    const isExplicitlyDisabled =
-                      !!$ctx.Growthbook.isReady &&
-                      !$ctx.Growthbook.features.is_instant_search_enabled;
-                    return isLongEnough && !isExplicitlyDisabled;
-                  })();
+                  return shouldShowInstantResults($state.terms, $ctx.Growthbook);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
                     e?.plasmicType === "PlasmicUndefinedDataError"
                   ) {
-                    return true;
+                    return false;
                   }
                   throw e;
                 }
@@ -2320,21 +2304,13 @@ function PlasmicSearch__RenderFunc(props: {
                     hasVariant(globalVariants, "screen", "mobileOnly")
                       ? (() => {
                           try {
-                            return (() => {
-                              const isLongEnough =
-                                $state.terms?.trim().length >= 3;
-                              const isExplicitlyDisabled =
-                                !!$ctx.Growthbook.isReady &&
-                                !$ctx.Growthbook.features
-                                  .is_instant_search_enabled;
-                              return isLongEnough && !isExplicitlyDisabled;
-                            })();
+                            return shouldShowInstantResults($state.terms, $ctx.Growthbook);
                           } catch (e) {
                             if (
                               e instanceof TypeError ||
                               e?.plasmicType === "PlasmicUndefinedDataError"
                             ) {
-                              return true;
+                              return false;
                             }
                             throw e;
                           }

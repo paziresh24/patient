@@ -1,9 +1,10 @@
 import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
-import { useGetBookDetails } from '@/common/apis/services/booking/getBookDetails';
+import { getBooksTelemetry, useBookDetailsQuery } from '@/common/apis/services/booking/getBookDetails';
 import Badge from '@/common/components/atom/badge/badge';
 import Divider from '@/common/components/atom/divider/divider';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
+import Alert from '@/common/components/atom/alert/alert';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
@@ -21,9 +22,11 @@ import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
-import { ReactElement, useEffect, useMemo } from 'react';
+import { ReactElement, useEffect, useMemo, useRef } from 'react';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
+import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
+import { splunkInstance } from '@/common/services/splunk';
 
 const Factor = () => {
   const {
@@ -31,34 +34,63 @@ const Factor = () => {
   } = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPending = useUserInfoStore(state => state.pending);
+  const userInfo = useUserInfoStore(state => state.info);
   const { handleOpenLoginModal } = useLoginModalContext();
-  const getBookDetails = useGetBookDetails();
+  // Shared, deduped fetch of the book row — useInvoice reads the price from the same cache
+  // entry, so POST /api/getBooks fires once (was: page effect + invoice effect, twice).
+  const bookDetailsQuery = useBookDetailsQuery({ bookId: bookId as string | undefined, enabled: isLogin && !userPending });
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
 
   useEffect(() => {
     if (!isLogin && !userPending) {
       handleOpenLoginModal({ state: true });
     }
-    if (bookId && isLogin && !userPending)
-      getBookDetails.mutate({
-        book_id: bookId.toString(),
-        type: 'factor',
-      });
-  }, [bookId, isLogin, userPending]);
+  }, [isLogin, userPending]);
 
   useEffect(() => {
-    if (getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0]) {
+    if (bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0]) {
       growthbook.setAttributes({
         ...growthbook.getAttributes(),
         center_id: centerId,
         book_id: bookId,
-        service_id: getBookDetails.data?.data?.result?.[0]?.services?.[0]?.service_id,
-        user_center_id: getBookDetails.data?.data?.result?.[0]?.user_center_id,
+        service_id: bookDetailsQuery.data?.data?.result?.[0]?.services?.[0]?.service_id,
+        user_center_id: bookDetailsQuery.data?.data?.result?.[0]?.user_center_id,
       });
     }
-  }, [getBookDetails.isSuccess, getBookDetails.data?.data?.result?.[0]]);
+  }, [bookDetailsQuery.isSuccess, bookDetailsQuery.data?.data?.result?.[0]]);
 
-  const bookDetailsData = useMemo(() => getBookDetails.isSuccess && getBookDetails.data?.data?.result?.[0], [getBookDetails.status]);
+  const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
+  const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
+  // getBooks settled with an empty result — the factor does not exist (bad/expired link).
+  const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData;
+  // The not-found state unmounts the factor UI, so the terminal-state collector must live
+  // here (the wrapper's own collector only covers states that keep it mounted).
+  const sentNotFoundRef = useRef<string>();
+  useEffect(() => {
+    if (!isFactorNotFound || !bookId || !isLogin) return;
+    const key = `factor_not_found:${bookId}`;
+    if (sentNotFoundRef.current === key) return;
+    sentNotFoundRef.current = key;
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'FactorIssue',
+        type: 'factor_not_found',
+        event: {
+          center_id: centerId,
+          book_id: bookId,
+          user_id: userInfo?.id,
+          get_books_status: bookDetailsQuery.status,
+          get_books_http_status: getBooksTelemetry.httpStatus,
+          get_books_error: getBooksTelemetry.error,
+          get_books_duration_ms: getBooksTelemetry.durationMs,
+          get_books_attempts: getBooksTelemetry.attempts,
+          get_books_has_row: false,
+        },
+      });
+    } catch {
+      // Diagnostics must not break the not-found page.
+    }
+  }, [isFactorNotFound, bookId, isLogin, centerId, bookDetailsQuery.status]);
   const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
@@ -70,9 +102,11 @@ const Factor = () => {
 
   const doctorSlugFromBook = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
-    const s = (bookDetailsData as { doctor_slug?: string }).doctor_slug;
+    const row = bookDetailsData as { doctor_slug?: string; doctor?: { slug?: string }; slug?: string };
+    const s = row.doctor_slug || row.doctor?.slug || row.slug;
     return s && String(s).trim() ? String(s) : undefined;
   }, [bookDetailsData]);
+
 
   const { data: doctorSlugForImageResponse, isFetching: isDoctorSlugForImageFetching } = useQuery(
     ['factorDoctorSlugForImage', doctorSlugFromBook],
@@ -98,11 +132,30 @@ const Factor = () => {
 
   const isOnlineVisitTurn = !!bookDetailsData?.book_params?.online_channel;
   const convertTime = (time: string) => {
-    return moment.from(digitsFaToEn(time), 'fa', 'JYYYY/JMM/JDD HH:mm')?.locale('fa')?.calendar(undefined, {
-      nextWeek: 'YYYY/MM/DD(dddd) ساعت HH:mm',
-      sameElse: 'YYYY/MM/DD ساعت HH:mm',
+    const parsed = moment.from(digitsFaToEn(time), 'fa', 'JYYYY/JMM/JDD HH:mm');
+    if (!parsed?.isValid()) return time;
+    const displayMs = applyOnlineVisitPatientDisplayBufferMs(parsed.valueOf());
+    return moment(displayMs).locale('fa').calendar(undefined, {
+      nextWeek: 'YYYY/MM/DD(dddd) حدود ساعت HH:mm',
+      sameElse: 'YYYY/MM/DD حدود ساعت HH:mm',
+      sameDay: 'امروز حدود ساعت HH:mm',
+      nextDay: 'فردا حدود ساعت HH:mm',
     });
   };
+
+  if (isFactorNotFound) {
+    return (
+      <>
+        <Seo title="فاکتور نوبت" noIndex />
+        <div className="max-w-screen-lg mx-auto md:py-10 mb-[5rem] px-4">
+          <Alert severity="warning" className="p-4 flex flex-col gap-1">
+            <Text fontWeight="bold">فاکتور پیدا نشد.</Text>
+            <Text fontSize="sm">این فاکتور در دسترس نیست؛ اگر لینک را از پیامک یا نوبت‌های من باز کرده‌اید، فاکتور ممکن است حذف یا منقضی شده باشد.</Text>
+          </Alert>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -111,6 +164,7 @@ const Factor = () => {
       <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10 mb-[5rem]">
         <div className="w-full md:basis-4/6">
           <FactorWrapper
+            isBookDeleted={isBookDeleted}
             bookId={bookId as string}
             centerId={centerId as string}
             respiteToRefundAfterDelete={bookDetailsData?.settings?.delay_to_delete_book_refund ?? '5'}
@@ -133,8 +187,6 @@ const Factor = () => {
               expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
             })}
             isLoading={
-              getBookDetails.isLoading ||
-              getBookDetails.isIdle ||
               !bookDetailsData ||
               (!doctorUserIdFromBook &&
                 !!doctorSlugFromBook &&
@@ -142,7 +194,7 @@ const Factor = () => {
                 doctorSlugForImageResponse === undefined)
             }
           />
-          {centerId === CENTERS.CONSULT && (getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+          {centerId === CENTERS.CONSULT && !bookDetailsData && (
             <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />
           )}
           {isOnlineVisitTurn && (
@@ -173,10 +225,10 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   مرکز
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {bookDetailsData?.center_name}
                   </Text>
@@ -184,12 +236,12 @@ const Factor = () => {
               </div>
               <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
                 <Text fontSize="xs" className="opacity-70">
-                  {centerId === CENTERS.CONSULT ? 'زمان گفتگو با شما' : 'زمان نوبت'}
+                  {centerId === CENTERS.CONSULT ? 'زمان گفت‌وگو با شما' : 'زمان نوبت'}
                 </Text>
-                {(getBookDetails.isLoading || getBookDetails.isIdle || !bookDetailsData) && (
+                {!bookDetailsData && (
                   <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />
                 )}
-                {getBookDetails.isSuccess && bookDetailsData && (
+                {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
                     {`${moment
                       .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')

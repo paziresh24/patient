@@ -25,6 +25,18 @@ const Sidebar = ({ menus, closeSidebar, isOpen }: SidebarProps) => {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOnLinkClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest?.('[data-mobile-sidebar]')) return;
+      if (!target.closest('a')) return;
+      closeSidebar();
+    };
+    document.addEventListener('click', closeOnLinkClick, true);
+    return () => document.removeEventListener('click', closeOnLinkClick, true);
+  }, [isOpen, closeSidebar]);
+
   return (
     <>
       <Transition match={isOpen} animation="fade" className="absolute">
@@ -36,6 +48,7 @@ const Sidebar = ({ menus, closeSidebar, isOpen }: SidebarProps) => {
         duration={300}
         animation="left"
         delay={300}
+        data-mobile-sidebar=""
         className="fixed top-0 left-[20%] right-0 bottom-0 flex flex-col bg-white text-slate-700 text-sm font-medium z-infinity p-6"
       >
         <div className="w-full border-b border-slate-200">
@@ -48,7 +61,7 @@ const Sidebar = ({ menus, closeSidebar, isOpen }: SidebarProps) => {
         </div>
         <ul>
           {menus.map(menu => (
-            <SidebarNav key={menu.id} menu={menu} />
+            <SidebarNav key={menu.id} menu={menu} closeSidebar={closeSidebar} />
           ))}
         </ul>
         <div className="absolute bottom-0 right-0 z-50 flex items-center justify-center w-full h-24 bg-white">

@@ -66,7 +66,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
+import projectcss from "../launcher/plasmic.module.css"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectcss
 import sty from "./PlasmicPaziresh24AtomsTextInput.module.css"; // plasmic-import: PTeLKP71vIWx/css
 
 createPlasmicElementProxy;
@@ -373,7 +373,7 @@ function PlasmicPaziresh24AtomsTextInput__RenderFunc(props: {
       "aria-label": args.ariaLabel,
       autoComplete: args.autoComplete,
       autoFocus: args.autoFocus,
-      className: classNames(
+      className: classNames("patient-field-control",
         "__wab_instance",
         projectcss.root_reset,
         projectcss.plasmic_default_styles,

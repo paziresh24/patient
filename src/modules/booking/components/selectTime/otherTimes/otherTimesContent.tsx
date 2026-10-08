@@ -59,7 +59,7 @@ export const SelectOtherTurnTime = (props: SelectOtherTurnTimeProps) => {
 
   return (
     <div className="flex flex-col space-y-2 md:flex-row md:space-y-0 md:space-s-1">
-      <div className="flex w-full pb-2 overflow-auto md:flex-col space-s-2 md:space-s-0 md:w-36 md:h-80 md:space-y-2 md:pb-0 md:pl-1">
+      <div className="flex w-full pb-2 overflow-auto [scrollbar-width:none] md:[scrollbar-width:auto] pe-7 md:pe-1 [mask-image:linear-gradient(to_right,transparent,#000_28px)] md:[mask-image:none] md:flex-col space-s-2 md:space-s-0 md:w-36 md:h-80 md:space-y-2 md:pb-0">
         {isEmpty(days) && <FreeDaysLoading />}
         {days?.map((turn: number, index: number) => (
           <div

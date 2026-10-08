@@ -1,5 +1,4 @@
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
-import { search as searchApi } from '@/common/apis/services/search/search';
 import { useStat } from '@/common/apis/services/search/stat';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text';
@@ -12,6 +11,7 @@ import useResponsive from '@/common/hooks/useResponsive';
 import { splunkInstance } from '@/common/services/splunk';
 
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import MobileToolbar from '@/modules/search/components/filters/mobileToolbar';
 import MobileRowFilter from '@/modules/search/components/filters/rowFilter';
@@ -23,6 +23,10 @@ import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import Suggestion from '@/modules/search/view/suggestion';
+import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
+import { loadResultsCode } from '@/modules/search/functions/resultsCode';
+import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
+import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -30,41 +34,61 @@ import axios from 'axios';
 import { GetServerSideProps, GetServerSidePropsContext, NextApiRequest } from 'next';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
-import { ReactElement, useEffect, useState, useMemo, useCallback } from 'react';
+import { ReactElement, useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { growthbook } from '../_app';
 import { Fragment } from '@/common/fragment';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import classNames from '@/common/utils/classNames';
 import getConfig from 'next/config';
-import { shouldShowTopSuggestedConsult } from '@/modules/search/functions/shouldShowTopSuggestedConsult';
 const Sort = dynamic(() => import('@/modules/search/components/filters/sort'), {
   loading: () => <Skeleton w="100%" h="3rem" />,
   ssr: false,
 });
-const ConsultBanner = dynamic(() => import('@/modules/search/components/consultBanner'), {
-  loading: () => <Skeleton w="100%" h="4rem" />,
-  ssr: false,
-});
-const { publicRuntimeConfig } = getConfig();
+const { publicRuntimeConfig, serverRuntimeConfig } = getConfig();
 import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
+import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
+// Yara is offered only under symptom searches (owner 2026-09-27); client-only.
+const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
+import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
+import {
+  buildSsrLoginCookieHeaders,
+  isSsrLoginCookieForwardingEnabled,
+  searchForSsr,
+} from '@/modules/search/functions/ssrLoginCookies';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import Loading from '@/common/components/atom/loading';
+import { ProfileNavigationPreview } from '@/modules/profile/components/ProfileNavigationPreview';
+import { useBookingDwellPrefetch } from '@/modules/profile/hooks/useBookingDwellPrefetch';
 import useLockScroll from '@/common/hooks/useLockScroll';
+import { useSlowNavigationOverlay } from '@/common/hooks/useSlowNavigationOverlay';
+import { useKeepAliveShown } from '@/common/hooks/useKeepAliveShown';
 import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
 
-const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
+// Start loading the lazy parts of the first render as soon as this page's code runs (on a client
+// navigation: before its first render), so the search box and the results list render in their
+// first commit instead of a painted frame later. Same chunks this page renders anyway.
+// docs/performance.md §۳.۲۱
+if (typeof window !== 'undefined') {
+  preloadSearchBox().catch(() => {});
+  loadResultsCode();
+}
+
+const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes }: any) => {
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
   const shouldUseSearchViewEventRoutesList = useFeatureValue<{ routes: Array<string | null> }>('search:use-front-end-search-view-event', {
     routes: [],
   });
+  // City × specialty SEO experiment: only routes listed in this flag are treated (empty = off everywhere).
+  const listingSeoExperiment = useFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] });
 
   const {
     asPath,
     query: { params, lat, lon, ...queries },
   } = useRouter();
+  const yaraSearchText = typeof queries.text === 'string' ? queries.text.trim() : '';
 
   const { handleChange, filters } = useFilterChange();
   const { isLanding, isLoading, total, seoInfo, selectedFilters, result, search, orderItems, selectedCategory, isConsult, responseData } =
@@ -74,6 +98,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
   const geoLocation = useSearchStore(state => state.geoLocation);
   const city = useSearchStore(state => state.city);
   const { changeRoute } = useSearchRouting();
+  // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۸).
+  const resultsRowRef = useRef<HTMLDivElement>(null);
+  useBookingDwellPrefetch(resultsRowRef, isMobile && !error, asPath);
   const stat = useStat();
   const customize = useCustomize(state => state.customize);
   const showDesktopFiltersRow = useFeatureIsOn('search::desktop-filters-row');
@@ -81,35 +108,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
   const showPlasmicConsultBanner = useFeatureIsOn('search_plasmic_consult_banner');
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
-  const showPlasmicSuggestion = useFeatureIsOn('search_plasmic_suggestion');
-  const { lockScroll, openScroll } = useLockScroll();
+  const showPlasmicSuggestion = useShowPlasmicSuggestion();
 
-  const router = useRouter();
-  const [isPageLoading, setIsPageLoading] = useState(false);
-
-  useEffect(() => {
-    const handleRouteChangeStart = (url: string) => {
-      if (url.startsWith('/dr') || url.startsWith('/center')) {
-        setIsPageLoading(true);
-        lockScroll();
-      }
-    };
-
-    const handleRouteChangeComplete = () => {
-      setIsPageLoading(false);
-      openScroll();
-    };
-
-    router.events.on('routeChangeStart', handleRouteChangeStart);
-    router.events.on('routeChangeComplete', handleRouteChangeComplete);
-    router.events.on('routeChangeError', handleRouteChangeComplete);
-
-    return () => {
-      router.events.off('routeChangeStart', handleRouteChangeStart);
-      router.events.off('routeChangeComplete', handleRouteChangeComplete);
-      router.events.off('routeChangeError', handleRouteChangeComplete);
-    };
-  }, []);
 
   useEffect(() => {
     if (typeof queries?.text === 'string') setUserSearchValue(queries.text);
@@ -127,7 +127,21 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
     }
   }, [params, city, isLoading]);
 
-  useEffect(() => {
+  // ctr-false-drop-after-dr07 (ghane docs/bug-tickets): on SSR-hydrated loads this effect fires
+  // twice for ONE search — commit 641616a0 changed useSearch's initial isLoading to
+  // `searchRequest.isLoading` (false when the query is hydrated), so the mount flush passes the
+  // guard and emits once with the initial `result`, then useSearch's own [asPath]/[search] effects
+  // replace `result`'s identity ([] → [...search.result]) and re-fire the effect for a second,
+  // byte-identical emission with the SAME query_id. It is race-conditional on `growthbook.ready`
+  // being true at mount, which is why live traffic inflated ~11-17% (not +100%) and a 2-load
+  // browser probe saw single emissions. Dedupe on (query_id + result_count): a genuinely new
+  // search always has a fresh query_id, and pagination grows result.length, so both still emit.
+  const lastSearchViewEmitKey = useRef<string | null>(null);
+
+  // search_view / search_card_view / stat — must behave exactly as before keep-alive
+  // (owner rule: analytics events never change). The body is unchanged; it is a named
+  // function only so it can also run when the kept page is shown again (see below).
+  const emitSearchView = () => {
     if (growthbook.ready && !userPending && !isLoading) {
       // Check if this is a listing page (e.g., /s/city/doctor/)
       const isListingPage = (params as string[])?.length === 2 && (params as string[])?.[1] === 'doctor';
@@ -136,6 +150,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
         shouldUseSearchViewEventRoutesList.routes?.some(route => !!route && asPath.includes(route)) ||
         shouldUseSearchViewEventRoutesList.routes?.includes('*')
       ) {
+        const emitKey = `${search.query_id}:${result.length}`;
+        if (lastSearchViewEmitKey.current === emitKey) return;
+        lastSearchViewEmitKey.current = emitKey;
         if (!fragmentComponents?.showPlasmicResult || showPlasmicResult) {
           splunkInstance('search').sendEvent({
             group: 'search_metrics',
@@ -148,9 +165,10 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
               city_id: city.id,
               query_id: search.query_id,
               user_id: userInfo?.id ?? null,
-              user_type: userInfo.provider?.job_title ?? 'normal-user',
+              user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
+              ...(responseData?.personalization && { personalization: responseData.personalization }),
               url: {
                 href: window.location.href,
                 qurey: { ...queries },
@@ -187,7 +205,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
               city_id: city.id,
               query_id: search.query_id,
               user_id: userInfo?.id ?? null,
-              user_type: userInfo.provider?.job_title ?? 'normal-user',
+              user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               url: {
                 href: window.location.href,
                 qurey: { ...queries },
@@ -207,7 +225,21 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
         ...(!isLanding && { centerTypeFilterPresence: 1 }),
       });
     }
+  };
+
+  useEffect(() => {
+    emitSearchView();
+    // Same trigger as before; emitSearchView reads this render's values like the old inline body.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, userPending, isLoading, growthbook.ready]);
+
+  // Keep-alive: Back no longer remounts this page, but before keep-alive every Back remounted
+  // it — resetting the dedupe ref and emitting search_view / search_card_view / stat again.
+  // Reproduce exactly that. docs/performance.md §۳.۵
+  useKeepAliveShown(() => {
+    lastSearchViewEmitKey.current = null;
+    emitSearchView();
+  });
 
   const handleNextPage = useCallback(() => {
     const currentPage = (queries?.page as string) ? (queries?.page as string) : 1;
@@ -228,6 +260,20 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
     [handleChange],
   );
 
+  const experimentSeo = useMemo(
+    () =>
+      buildListingSeoExperiment({
+        asPath,
+        // SSR reads the list from getServerSideProps: the client GrowthBook singleton is not loaded
+        // on the server, so the hook alone only changed the head after hydration (invisible to crawlers).
+        routes: listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
+        crumbs: (seoInfo as any)?.jsonld,
+        total,
+        result: result as any,
+      }),
+    [asPath, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
+  );
+
   if (error) {
     return (
       <div className="flex flex-col justify-center items-center min-h-[60vh] space-y-4 p-5">
@@ -242,13 +288,41 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
   return (
     <>
       <Fragment name="LocationSelectionScript" />
-      <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
+      {experimentSeo ? (
+        <Seo
+          {...seoInfo}
+          title={experimentSeo.title}
+          description={experimentSeo.description}
+          canonicalUrl={seoInfo?.canonical_link}
+          jsonlds={experimentSeo.jsonlds}
+          host={host}
+        />
+      ) : (
+        <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
+      )}
       <div className={`flex flex-col items-center justify-center bg-white ${isMobile ? 'sticky top-0 z-20' : ''}`}>
-        <Suggestion showPlasmicSuggestion={!customize.partnerKey} key={asPath.toString()} overlay />
+        {/* Remount only when the text or the city changes — the box reads its text as a default value at mount.
+            Keyed on the whole path it was rebuilt (a full Plasmic mount, ~0.8s at CPU x4) on every filter,
+            category and page change (docs/performance.md §۳.۱۴). */}
+        <Suggestion
+          showPlasmicSuggestion={showPlasmicSuggestion}
+          key={`${typeof queries.text === 'string' ? queries.text : ''}|${city?.id}`}
+          overlay
+        />
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
-        <div className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}>
+        {/* A click on a card, button or link in the results — either renderer —
+            means the patient is acting on plain search, so the Yara offer must not
+            appear. Captured on the row itself (a wrapper would break `space-s-5`);
+            the filter column opts out with `data-yara-ignore`. */}
+        <div
+          ref={resultsRowRef}
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          onClickCapture={e => {
+            if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
+          }}
+        >
           {!isLanding && <Filter isLoading={isLoading} />}
           {fragmentComponents?.showPlasmicResult || showPlasmicResult ? (
             <SearchGlobalContextsProvider>
@@ -318,22 +392,24 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
                   )}
                 </div>
               )}
-              {customize.showConsultServices &&
-                (showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner ? (
-                  <div className="mb-3 md:hidden">
-                    <Fragment
-                      name="ConsultBanner"
-                      props={{
-                        categoryValue: selectedCategory?.value,
-                        categoryTitle: selectedCategory?.title,
-                        isHide: isConsult,
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <ConsultBanner />
-                ))}
-              <Result />
+              {customize.showConsultServices && (showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner) && (
+                <div className="mb-3 md:hidden">
+                  <Fragment
+                    name="ConsultBanner"
+                    props={{
+                      categoryValue: selectedCategory?.value,
+                      categoryTitle: selectedCategory?.title,
+                      isHide: isConsult,
+                    }}
+                  />
+                </div>
+              )}
+              {/* The non-Plasmic consult banner is rendered by Result (same place in the DOM) so it can
+                  appear together with the list instead of reshaping above the loading skeleton
+                  (docs/performance.md §۳.۲۱). It is server-rendered (DR-08 §۱۸), no reserved min-height. */}
+              <Result
+                showConsultBanner={customize.showConsultServices && !(showPlasmicConsultBanner || fragmentComponents?.showPlasmicConsultBanner)}
+              />
             </div>
           )}
         </div>
@@ -342,12 +418,36 @@ const Search = ({ host, fragmentComponents, isMainSite, error }: any) => {
         </div>
       </div>
       <UnknownCity />
-      {isPageLoading && (
-        <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
-          <Loading width={50} />
-        </div>
-      )}
+      {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
+      <ProfileNavigationOverlay />
+      <ProfileNavigationPreview />
     </>
+  );
+};
+
+/**
+ * Full-screen loader while leaving search for a doctor/center page — only when the navigation
+ * is slow (useSlowNavigationOverlay); fast ones show just the top progress bar. On mobile a tap on
+ * a doctor shows ProfileNavigationPreview instead (the profile's own first frame), so there the
+ * loader is desktop-only for /dr. Owns its own state on
+ * purpose: this state used to live at the page root, so every route start/complete
+ * re-rendered the entire search tree — and with keep-alive (docs/performance.md §۳.۵) the
+ * page stays mounted, so that meant two full re-renders of a hidden page per navigation.
+ */
+const isProfileUrl = (url: string) => url.startsWith('/dr') || url.startsWith('/center');
+
+/** Mobile taps on a doctor get ProfileNavigationPreview; the loader stays for centers and desktop. */
+const overlayForUrl = (url: string) =>
+  isProfileUrl(url) && !(url.startsWith('/dr') && typeof window !== 'undefined' && !window.matchMedia?.('(min-width: 1024px)').matches);
+
+const ProfileNavigationOverlay = () => {
+  const isPageLoading = useSlowNavigationOverlay(overlayForUrl);
+
+  if (!isPageLoading) return null;
+  return (
+    <div className="fixed top-0 left-0 w-full h-full bg-white bg-opacity-80 flex justify-center items-center z-50">
+      <Loading width={50} />
+    </div>
   );
 };
 
@@ -375,7 +475,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let showPlasmicResult: boolean = false;
     let showPlasmicSort: boolean = false;
     let showPlasmicConsultBanner: boolean = false;
-    let showSuggestedDoctor: any = {};
+    let listingSeoRoutes: Array<string | null> = [];
 
     const host = getHost(context.req.headers as unknown as HeaderBag);
     const path = context.resolvedUrl;
@@ -391,7 +491,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicResult = growthbook.isOn('search_plasmic_result');
       showPlasmicSort = growthbook.isOn('search_plasmic_sort');
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
-      showSuggestedDoctor = growthbook.getFeatureValue('fragment::top-suggested-card-feature', { enable: true });
+      listingSeoRoutes = growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
     } catch (error) {
       console.error(error);
     }
@@ -400,6 +500,17 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       const queryClient = new QueryClient();
 
       const university = themeConfing?.partnerKey;
+
+      // DR-02: with the flag on, a logged-in visitor of www gets their own list in the first paint.
+      // ⚠️ Order matters: the HTML of www/s/* is shared by the CDN, so the flag may only be turned on
+      // AFTER the CDN rule for /s/* keys on the login cookies — otherwise one visitor's list is served
+      // to others. Off (the default) ⇒ null ⇒ the call below is the same anonymous call as before.
+      const loginCookieHeaders = buildSsrLoginCookieHeaders({
+        enabled: isSsrLoginCookieForwardingEnabled(serverRuntimeConfig?.SEARCH_SSR_FORWARD_LOGIN_COOKIES),
+        host: context.req.headers.host,
+        brandHost: context.req.headers['x-brand-identity'],
+        cookieHeader: context.req.headers.cookie,
+      });
 
       const searchData = await queryClient.fetchQuery(
         [
@@ -413,58 +524,27 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           },
         ],
         () =>
-          searchApi({
-            route: (params as string[])?.join('/') ?? '',
-            query: {
-              ...query,
-              ...(university && { university }),
+          searchForSsr(
+            {
+              route: (params as string[])?.join('/') ?? '',
+              query: {
+                ...query,
+                ...(university && { university }),
+              },
             },
-          }),
+            loginCookieHeaders,
+          ),
       );
 
-      const resultType = searchData?.selected_filters?.result_type;
-      const resultTypeValue = Array.isArray(resultType) ? resultType[0] : resultType;
-      const isResultTypeExcluded =
-        !resultTypeValue ||
-        (resultTypeValue !== 'فقط کلینیک‌ها و بیمارستان‌ها' && resultTypeValue !== 'ابزارک‌های سلامتی');
-      const canShowTopSuggestedConsult = shouldShowTopSuggestedConsult(searchData?.query_attributes);
-
-      if (
-        !searchData.search.result[0]?.actions?.find?.((action: any) => action.top_title.includes('آنلاین و آماده مشاوره')) === true &&
-        (!searchData?.selected_filters?.turn_type || searchData?.selected_filters?.turn_type !== 'consult') &&
-        isResultTypeExcluded &&
-        (!searchData.search.pagination?.page || searchData?.search?.pagination?.page === 1) &&
-        !searchData?.search?.is_landing &&
-        canShowTopSuggestedConsult &&
-        showSuggestedDoctor?.enable
-      ) {
-        try {
-          await queryClient.fetchQuery(
-            [
-              ServerStateKeysEnum.SearchConsult,
-              {
-                route: ['ir', (params as string[])?.[1] ?? '']?.join('/') ?? '',
-                query: {
-                  ...query,
-                  turn_type: 'consult',
-                  limit: 2,
-                },
-              },
-            ],
-            () =>
-              searchApi({
-                route: ['ir', (params as string[])?.[1] ?? '']?.join('/') ?? '',
-                query: {
-                  ...query,
-                  turn_type: 'consult',
-                  limit: 2,
-                },
-              }),
-          );
-        } catch (error) {
-          console.error(error);
-        }
+      // No search backend answered: still render for people, but answer crawlers/CDN with 503.
+      if (isSearchDegraded(searchData)) {
+        applySearchUnavailableStatus(context.res);
       }
+
+      // DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13 condition 1):
+      // the "should we suggest an online-visit doctor" decision + the second consult search that used
+      // to live here are now made entirely server-side (search-service) and arrive as the
+      // `promoted_online_visit` sibling key inside `searchData` itself — no second SSR fetch needed.
 
       return {
         props: {
@@ -477,6 +557,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             url,
           },
           isMainSite,
+          listingSeoRoutes,
         },
       };
     } catch (error) {
@@ -487,6 +568,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             notFound: true,
           };
         if (error.response?.status === 429) {
+          // The page shows a "too many requests" message; without this it went out as a 200 page.
+          applySearchUnavailableStatus(context.res);
           return {
             props: {
               error: {

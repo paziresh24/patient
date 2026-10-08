@@ -1,5 +1,6 @@
 import { useSuspend } from '@/common/apis/services/booking/suspend';
 import { useUnsuspend } from '@/common/apis/services/booking/unsuspend';
+import Loading from '@/common/components/atom/loading';
 import { CENTERS } from '@/common/types/centers';
 import classNames from '@/common/utils/classNames';
 import { useEffect, useState } from 'react';
@@ -112,8 +113,9 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
 
   return (
     <div
-      className={classNames('flex flex-col space-y-3', {
-        'animate-pulse opacity-75 pointer-events-none': suspend.isLoading,
+      aria-busy={suspend.isLoading}
+      className={classNames('relative flex flex-col space-y-3', {
+        'opacity-75 pointer-events-none': suspend.isLoading,
       })}
     >
       <FreeTurn
@@ -140,6 +142,11 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
             handleSelectTime({ timeId: data.request_code, timeStamp: from, timeText: '' }, 'forceClick');
           }}
         />
+      )}
+      {suspend.isLoading && (
+        <div className="absolute inset-0 z-10 !m-0 flex items-center justify-center">
+          <Loading />
+        </div>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 // @ts-nocheck
 /* eslint-disable */
 /* tslint:disable */
@@ -68,7 +69,7 @@ import "@plasmicapp/react-web/lib/plasmic.css";
 
 import plasmic_fragment_design_system_css from "../fragment_design_system/plasmic.module.css"; // plasmic-import: h9Dbk9ygddw7UVEq1NNhKi/projectcss
 import plasmic_antd_5_hostless_css from "../antd_5_hostless/plasmic.module.css"; // plasmic-import: ohDidvG9XsCeFumugENU3J/projectcss
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicSubstituteDoctor.module.css"; // plasmic-import: 4XueZ64JE9vm/css
 
 import Icon14Icon from "./icons/PlasmicIcon__Icon14"; // plasmic-import: eKLBqU_Fr5SV/icon
@@ -304,7 +305,7 @@ function PlasmicSubstituteDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||
@@ -419,7 +420,7 @@ function PlasmicSubstituteDoctor__RenderFunc(props: {
                   <React.Fragment>
                     {(() => {
                       try {
-                        return `گفتگو با ${currentItem.display_name}`;
+                        return `گفت‌وگو با ${currentItem.display_name}`;
                       } catch (e) {
                         if (
                           e instanceof TypeError ||
@@ -441,7 +442,7 @@ function PlasmicSubstituteDoctor__RenderFunc(props: {
                         const actionArgs = {
                           destination: (() => {
                             try {
-                              return `/booking/${currentItem.slug}/?centerId=5532&skipTimeSelectStep=true`;
+                              return onlineVisitFactorUrl(currentItem);
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||

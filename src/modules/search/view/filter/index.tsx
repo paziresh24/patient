@@ -7,7 +7,7 @@ import { Fragment } from '@/common/fragment';
 import { useFilterChange } from '../../hooks/useFilterChange';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
-import { useRouter } from 'next/router';
+import { useSearchRouter } from '../../hooks/useSearchRouter';
 const AdvancedSearch = dynamic(() => import('../../components/filters/advancedSearch'));
 const Categories = dynamic(() => import('../../components/filters/categories'));
 const SelectedFilters = dynamic(() => import('../../components/filters/selectedFilters'));
@@ -24,7 +24,7 @@ export const Filter = (props: FilterProps) => {
   const { changeRoute } = useSearchRouting();
   const {
     query: { params },
-  } = useRouter();
+  } = useSearchRouter();
   const showDesktopFilters = useFeatureIsOn('search::desktop-filters');
   const showDesktopCategories = useFeatureIsOn('search::desktop-categories');
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
@@ -50,7 +50,8 @@ export const Filter = (props: FilterProps) => {
   };
 
   return (
-    <div className="md:w-[23rem] md:min-w-[23rem] flex flex-col space-y-3">
+    // Clicks here are filters, not results — see isResultClick (Yara symptom offer).
+    <div data-yara-ignore className="md:w-[23rem] md:min-w-[23rem] flex flex-col space-y-3">
       {(!isEmpty(selectedFilters) || isLoading) && !isMobile && showDesktopSelectedFilters ? (
         <Fragment
           name="FilterSelectedView"

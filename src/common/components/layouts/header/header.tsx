@@ -20,12 +20,17 @@ const MegaMenuContent = dynamic(() => import('./components/megaMenu/megaMenuCont
 const SubMenu = dynamic(() => import('./components/subMenu'));
 const UserProfile = dynamic(() => import('./components/userProfile'));
 const PromoteAppBanner = dynamic(() => import('../promoteAppBanner'));
-import LauncherDesktopApps from '.plasmic/LauncherDesktopApps';
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
+// Doctor-only (see render below); static imports put the launcher's CSS/JS on every page.
+const LauncherDesktopApps = dynamic(() => import('.plasmic/LauncherDesktopApps'));
+const GlobalContextsProvider = dynamic(() => import('.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider'));
+import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
+// Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
+const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useRouter } from 'next/router';
 import HamiBanner from './hamiBanner';
+import DoctorChatsHeaderLink from './components/doctorChatsHeaderLink';
 
 enum MegaMenuItem {
   CONSULT = 'consult',
@@ -50,6 +55,7 @@ const Header = (props: HeaderProps) => {
   const customize = useCustomize(state => state.customize);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const user = useUserInfoStore(state => state.info);
+  const isDoctor = hasDoctorIdentity(user, useDoctorDeviceCached());
   const router = useRouter();
   const doctorViewHeader = useDoctorViewHeaderSurface();
 
@@ -70,7 +76,9 @@ const Header = (props: HeaderProps) => {
       <header
         className={classNames(
           'z-50 flex items-center min-h-14 h-14 px-3 text-lg border-b border-solid print:hidden text-slate-700 md:px-4 md:min-h-20 md:h-20',
-          doctorViewHeader ? classNames(DOCTOR_HOME_SURFACE_CLASS, 'border-slate-200/50 shadow-none') : 'bg-white border-slate-100 shadow-sm',
+          doctorViewHeader
+            ? classNames(DOCTOR_HOME_SURFACE_CLASS, 'border-slate-200/50 shadow-none')
+            : 'bg-white border-slate-100 shadow-sm',
         )}
       >
         <div className="max-w-screen-xl relative items-center justify-between hidden w-full h-full mx-auto md:flex">
@@ -127,22 +135,25 @@ const Header = (props: HeaderProps) => {
                     <div className="flex flex-col flex-shrink-0 pl-4 border-l border-slate-200 w-44">
                       <a
                         onMouseOver={() => setMenu(MegaMenuItem.CONSULT)}
-                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${menu === MegaMenuItem.CONSULT ? 'bg-slate-100' : 'bg-white'
-                          } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
+                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${
+                          menu === MegaMenuItem.CONSULT ? 'bg-slate-100' : 'bg-white'
+                        } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
                       >
                         مشاوره آنلاین پزشکی
                       </a>
                       <a
                         onMouseOver={() => setMenu(MegaMenuItem.SPECIALTY)}
-                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${menu === MegaMenuItem.SPECIALTY ? 'bg-slate-100' : 'bg-white'
-                          } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
+                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${
+                          menu === MegaMenuItem.SPECIALTY ? 'bg-slate-100' : 'bg-white'
+                        } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
                       >
                         تخصص ها
                       </a>
                       <a
                         onMouseOver={() => setMenu(MegaMenuItem.ARTICLE)}
-                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${menu === MegaMenuItem.ARTICLE ? 'bg-slate-100' : 'bg-white'
-                          } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
+                        className={`text-sm mb-2 cursor-pointer font-medium flex items-center  ${
+                          menu === MegaMenuItem.ARTICLE ? 'bg-slate-100' : 'bg-white'
+                        } border-0 rounded text-slate-700 h-8 outline-none py-1 px-2 text-center`}
                       >
                         مجله سلامتی
                       </a>
@@ -162,16 +173,15 @@ const Header = (props: HeaderProps) => {
           <div className="flex items-center space-s-4">
             <SupportButtonBamdad />
             {showSearchSuggestionButton && <ButtonSuggestion />}
-            {isLogin && user.provider?.job_title === 'doctor' && (
+            {isLogin && isDoctor && (
               <GlobalContextsProvider>
                 <LauncherDesktopApps />
               </GlobalContextsProvider>
             )}
+            {isLogin && isDoctor ? <DoctorChatsHeaderLink /> : null}
             {isLogin && (
               <div>
-                <GlobalContextsProvider>
-                  <LauncherBlockNotifications />
-                </GlobalContextsProvider>
+                <LauncherBlockNotifications />
               </div>
             )}
             {customize.showUserProfile && <UserProfile />}

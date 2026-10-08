@@ -3,28 +3,51 @@ import Text from '@/common/components/atom/text/text';
 import AddIcon from '@/common/components/icons/add';
 import { CENTERS } from '@/common/types/centers';
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
+import { hasBioCredentials } from '@/common/apis/services/profile-microservice/normalizeBioCredentials';
 import pick from 'lodash/pick';
 import config from 'next/config';
 import dynamic from 'next/dynamic';
-import { FragmentRateReview } from './rateReview/fragmentRateReview';
-import ProfileGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_profile/PlasmicGlobalContextsProvider';
 import classNames from '@/common/utils/classNames';
-import Hamdast from '@/modules/hamdast/render';
 import { Fragment2 } from '@/common/fragment/fragment2';
-import ProfileFallback from '@/modules/hamdast/profileFallback';
-import { getProfileSeoSectionData } from '@/modules/profile/functions/buildProfileSeoAboutHtml';
+import ProfileSeoSection from './profileSeoSection';
+import SimilarDoctorsLinks from './serverLinks/similarDoctorsLinks';
+import { getImageUrl } from '@/common/utils/getImageUrl';
+import { ensureIframeTitle } from '@/modules/profile/utils/ensureIframeTitle';
+import {
+  BIMEHNAMA_WIDGET_ID,
+  hasBikoInsuranceDisplayData,
+  withoutHamdastBimehnamaWidgets,
+} from '@/modules/profile/utils/bikoInsuranceProfile';
+import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import { ProfileAboutSection } from '@/modules/profile/views/profileAboutSection';
+import {
+  resolveCouncilMedicalCode,
+  stripCouncilMedicalCodeFromBiography,
+} from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
+import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const { publicRuntimeConfig } = config();
 
-const EditButton = dynamic(() => import('../components/viewAs/editButton'));
-const Biography = dynamic(() => import('./biography'), {
-  loading(loadingProps) {
-    return <Skeleton w="100%" h="16rem" rounded="lg" />;
+const FragmentRateReview = dynamic(
+  () => import('./rateReview/fragmentRateReview').then(m => ({ default: m.FragmentRateReview })),
+  {
+    loading() {
+      return <Skeleton w="100%" h="30rem" rounded="lg" />;
+    },
+  },
+);
+const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ default: m.Hamdast })), {
+  loading() {
+    return <Skeleton w="100%" h="4rem" rounded="lg" />;
   },
 });
-const PlasmicProfileAbout = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileAbout'));
-const PlasmicProfileSeo = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileSeo'));
-const PlasmicProfileGallery = dynamic(() => import('.plasmic/plasmic/paziresh_24_profile/PlasmicProfileGallery'));
+const EditButton = dynamic(() => import('../components/viewAs/editButton'));
+const Credentials = dynamic(() => import('./credentials'), {
+  loading() {
+    return <Skeleton w="100%" h="12rem" rounded="lg" />;
+  },
+});
+const PlasmicProfileGallery = dynamic(() => import('.plasmic/ProfileGallery'));
 const PlasmicClaim = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicClaim'));
 const WaitingTimeStatistics = dynamic(() => import('./waitingTimeStatistics'), {
   loading(loadingProps) {
@@ -41,8 +64,6 @@ const RateReview = dynamic(() => import('./rateReview'), {
     return <Skeleton w="100%" h="30rem" rounded="lg" />;
   },
 });
-const ProfileSeoBox = dynamic(() => import('./seoBox'));
-
 export const sections = (data: any) => {
   const {
     information,
@@ -53,6 +74,7 @@ export const sections = (data: any) => {
     history,
     symptomes,
     similarLinks,
+    similarDoctors,
     customize,
     editable,
     handleViewAs,
@@ -61,8 +83,17 @@ export const sections = (data: any) => {
     fragmentComponents,
     hamdastWidgetsData,
     hamdastWidgets,
+    bikoInsurance,
     user_id,
+    profile_backend,
+    slug,
   } = data;
+
+  const credentials = information?.credentials;
+  // MS path is allowlist-driven (GrowthBook / PROFILE_API_SOURCE_SLUGS) — not a Sajedi hardcode.
+  const showMsCredentials = profile_backend === 'microservice' && hasBioCredentials(credentials);
+  const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
+  const showBikoBimehnama = hasBikoInsuranceDisplayData(bikoInsurance);
 
   const profileData = pick(data, [
     'information',
@@ -77,19 +108,22 @@ export const sections = (data: any) => {
     'user_id',
   ]);
 
+  const councilMedicalCode = resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id);
+  const aboutBiography = stripCouncilMedicalCodeFromBiography(information?.biography);
+  const hasAboutContent = Boolean(councilMedicalCode || aboutBiography);
+
   return [
     // About
     {
+      sectionId: 'about' as SectionId,
       noWrapper: true,
-      ActionButton: editable && information.biography && <EditButton onClick={() => handleViewAs('biography')} />,
-      isShow: information.biography,
-      isShowFallback: !information.biography && editable,
-      children: (props: any) => (
-        <ProfileGlobalContextsProvider>
-          <div className="[&_*]:text-sm [&_*]:tracking-normal [&_*]:leading-normal [&_h1]:font-bold [&_h2]:font-bold [&_p]:font-normal ">
-            <Fragment2 name="ProfileAbout" Component={PlasmicProfileAbout} args={{ ...profileData }} />
-          </div>
-        </ProfileGlobalContextsProvider>
+      ActionButton: editable && aboutBiography && <EditButton onClick={() => handleViewAs('biography')} />,
+      isShow: hasAboutContent,
+      isShowFallback: !hasAboutContent && editable,
+      children: () => (
+        <div className="text-sm tracking-normal leading-normal">
+          <ProfileAboutSection biography={aboutBiography} medicalCode={councilMedicalCode} />
+        </div>
       ),
       fallback: (props: any) => (
         <div
@@ -101,11 +135,25 @@ export const sections = (data: any) => {
         </div>
       ),
     },
+    // Credentials / honors / experience — new profile backend (allowlist)
     {
+      sectionId: 'credentials' as SectionId,
+      title: 'سوابق و افتخارات',
+      isShow: showMsCredentials,
+      children: () => (
+        <Credentials
+          degrees={credentials?.degrees ?? []}
+          honors={credentials?.honors ?? []}
+          experiences={credentials?.experiences ?? []}
+        />
+      ),
+    },
+    {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_one'))
           ?.map((widget: any) => (
             <Hamdast
@@ -123,24 +171,38 @@ export const sections = (data: any) => {
     },
     // Video
     {
+      sectionId: 'gallery' as SectionId,
       isShow: media?.aparat && media?.aparat !== '0',
-      children: (props: any) => <div className="overflow-hidden md:rounded-lg" dangerouslySetInnerHTML={{ __html: media?.aparat }} />,
+      children: () => (
+        <div
+          className="overflow-hidden md:rounded-lg"
+          dangerouslySetInnerHTML={{
+            __html: ensureIframeTitle(
+              media?.aparat,
+              `ویدیو معرفی ${information?.display_name ?? 'پزشک'}`,
+            ),
+          }}
+        />
+      ),
     },
     // Gallery
     {
+      sectionId: 'gallery' as SectionId,
       ActionButton: editable && media?.gallery?.length > 0 && <EditButton onClick={() => handleViewAs('gallery')} />,
       isShow: customize.showGalleryProfile && media?.gallery?.length > 0,
       isShowFallback: editable,
       function: () => {
         const items = media?.gallery;
-        const reformattedItems = items?.map((item: any) => publicRuntimeConfig.CDN_BASE_URL + item.image) ?? [];
+        const reformattedItems = items?.map((item: any) => getImageUrl(item.image, publicRuntimeConfig.CDN_BASE_URL)) ?? [];
         return {
           items: reformattedItems,
         };
       },
       children: (props: any) => {
         const items = media?.gallery;
-        const reformattedItems = items?.map((item: any) => publicRuntimeConfig.CDN_BASE_URL + item.image) ?? [];
+        const reformattedItems = items?.map((item: any) => getImageUrl(item.image, publicRuntimeConfig.CDN_BASE_URL)) ?? [];
+        const doctorName = information?.display_name?.trim();
+        const imageAltPrefix = doctorName ? `تصویر گالری ${doctorName}` : 'تصویر گالری پزشک';
 
         return (
           <Fragment2
@@ -148,6 +210,7 @@ export const sections = (data: any) => {
             Component={PlasmicProfileGallery}
             args={{
               gallery: reformattedItems,
+              imageAltPrefix,
             }}
           />
         );
@@ -164,6 +227,7 @@ export const sections = (data: any) => {
     },
     // Waiting Time Statistics
     {
+      sectionId: 'waiting' as SectionId,
       title: 'نمودار زمان انتظار بیماران ویزیت آنلاین',
       isShow:
         customize.showWaitingTimeStatistics &&
@@ -178,16 +242,30 @@ export const sections = (data: any) => {
     },
     // Own Page
     {
+      sectionId: 'centers' as SectionId,
       isShow: !customize?.partnerKey && centers?.length > 0,
       noWrapper: true,
       children: () => <Fragment2 name="Claim" Component={PlasmicClaim} args={{ ...profileData }} />,
     },
     {
+      sectionId: 'insurance' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
       (<>
-        {hamdastWidgets
+        {showBikoBimehnama && (
+          <Hamdast
+            id={BIMEHNAMA_WIDGET_ID}
+            app=""
+            backendData={bikoInsurance}
+            profileData={profileData}
+            widgetData={{
+              placement: ['section_two'],
+              placement_metadata: {},
+            }}
+          />
+        )}
+        {profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_two'))
           ?.map((widget: any) => (
             <Hamdast
@@ -202,15 +280,15 @@ export const sections = (data: any) => {
               }}
             />
           ))}
-
-
-        <ProfileFallback isInstall={hamdastWidgets?.some((widget: any) => widget.app == 'bimehnama')} app='bimehnama' title='بیمه‌های طرف قرارداد' editLabel="ویرایش بیمه‌های طرف قرارداد" addLabel='افزودن بیمه‌های طرف قرارداد' profileData={profileData} />
       </>)
     },
     // Reviews
     {
+      sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews,
+      // Hidden on mobile when the aside copy is shown instead.
+      pendingSkeleton: !fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div
           className={classNames('flex flex-col gap-y-3', {
@@ -222,10 +300,11 @@ export const sections = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('section_three'))
           ?.map((widget: any) => (
             <Hamdast
@@ -243,58 +322,27 @@ export const sections = (data: any) => {
     },
     // Seo Box
     {
+      sectionId: 'seo' as SectionId,
       isShow: customize.showSeoBoxs,
-      function: () => {
-        const countOfPageView = convertLongToCompactNumber(history?.count_of_page_view);
-        const seoSectionData = getProfileSeoSectionData({
-          information,
-          centers,
-          expertises,
-          feedbacks,
-          history,
-          similarLinks,
-          seo,
-          countOfPageView,
-        });
-
-        return {
-          similarLinks: seoSectionData.similarLinks,
-          about: seoSectionData.about,
-          breadcrumbs: seoSectionData.breadcrumbs,
-        };
-      },
-      children: () => {
-        const countOfPageView = convertLongToCompactNumber(history?.count_of_page_view);
-        const seoSectionData = getProfileSeoSectionData({
-          information,
-          centers,
-          expertises,
-          feedbacks,
-          history,
-          similarLinks,
-          seo,
-          countOfPageView,
-        });
-
-        return (
-          <Fragment2
-            name="ProfileSeo"
-            Component={PlasmicProfileSeo}
-            args={{
-              information,
-              feedbacks,
-              center: seoSectionData.center,
-              isOnlineVisitCenter: seoSectionData.isOnlineVisitCenter,
-              doctorExpertise: seoSectionData.doctorExpertise,
-              countOfPageView,
-              bredcrumbs: seo.breadcrumbs,
-              similarLinks,
-              expertises,
-              about: seoSectionData.about,
-            }}
-          />
-        );
-      },
+      children: () => (
+        <ProfileSeoSection
+          slug={slug}
+          information={information}
+          centers={centers}
+          expertises={expertises}
+          feedbacks={feedbacks}
+          history={history}
+          similarLinks={similarLinks}
+          seo={seo}
+        />
+      ),
+    },
+    // Same specialty, same city — server-rendered links (SEO internal linking).
+    // Named doctors only when should_recommend_other_doctors allows it (decided in getSimilarDoctorsInCity).
+    {
+      sectionId: 'seo' as SectionId,
+      isShow: customize.showSeoBoxs && !!similarDoctors?.listUrl,
+      children: () => <SimilarDoctorsLinks data={similarDoctors} />,
     },
   ] as const;
 };

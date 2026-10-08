@@ -23,6 +23,7 @@ export const LoginForm = ({ title, description, postLogin }: LoginFormProps) => 
       type: 'load',
     });
     window?.clarity?.('upgrade', 'LoginModal');
+    window?.clarity?.('event', 'login_opened');
   }, []);
 
   return (

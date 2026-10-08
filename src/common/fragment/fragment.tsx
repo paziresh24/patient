@@ -2,7 +2,6 @@ import { growthbook } from 'src/pages/_app';
 import ErrorBoundary from '../components/layouts/errorBoundary';
 import { Components } from './components';
 import { getFeatures } from './features';
-import pick from 'lodash/pick';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface FragmentProps {
@@ -17,18 +16,23 @@ export const Fragment = ({ name, variants, props }: FragmentProps) => {
   if (!name) return null;
   const features = getFeatures({ provider: growthbook });
 
-  const { Component, id, projectId, propsAllowed } = (Components as any)?.[name] ?? {
-    Component: () => <p>Error</p>,
-    id: '',
-    propsAllowed: [],
-  };
+  const entry = Components[name];
+  if (!entry) {
+    return (
+      <ErrorBoundary>
+        <p>Error</p>
+      </ErrorBoundary>
+    );
+  }
+  const { Component, id, projectId } = entry;
+  // The allowed-props filter runs inside the lazy chunk (withAllowedProps), see components.tsx.
   return (
     <ErrorBoundary>
       <Component
         data-fragment-component-id={id}
         data-fragment-project-id={projectId}
         data-fragment-component={name}
-        {...{ ...pick({ ...props, ...features }, propsAllowed ?? []), ...variants }}
+        fragmentInput={{ props: { ...props, ...features }, variants }}
       />
     </ErrorBoundary>
   );

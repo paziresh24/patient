@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: ZuA2HO8MLBhh
 
+import { tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
 import Head from "next/head";
@@ -62,7 +63,6 @@ import {
 import Avatar from "../../Avatar"; // plasmic-import: 3i84rYjQRrs4/component
 import Chip from "../../Chip"; // plasmic-import: 1bFBcAoH0lNN/component
 import LineClamp from "../../LineClamp"; // plasmic-import: fa_t7ELXcm5k/component
-import MoreOptionsMenu from "../../MoreOptionsMenu"; // plasmic-import: v0iNnwZxOTSN/component
 import TagsRow from "../../TagsRow"; // plasmic-import: QiKny2-oAX-B/component
 import Dialog from "../../Dialog"; // plasmic-import: FJiI2-N1is_F/component
 import { ApiRequest } from "@/common/fragment/components/api-request"; // plasmic-import: vW4UBuHCFshJ/codeComponent
@@ -72,7 +72,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicProductCard.module.css"; // plasmic-import: ZuA2HO8MLBhh/css
 
 import Icon41Icon from "./icons/PlasmicIcon__Icon41"; // plasmic-import: l0_vYhehuk4T/icon
@@ -86,6 +86,7 @@ import ClockIcon from "../fragment_icons/icons/PlasmicIcon__Clock"; // plasmic-i
 import InfoIcon from "../fragment_icons/icons/PlasmicIcon__Info"; // plasmic-import: 7Dhq6fgU-utK/icon
 import ChevronRightIcon from "../fragment_icons/icons/PlasmicIcon__ChevronRight"; // plasmic-import: GHdF3hS-oP_3/icon
 import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; // plasmic-import: r9Upp9NbiZkf/icon
+import { compactTopTitle } from "@/modules/search/components/productCard/topTitle";
 
 createPlasmicElementProxy;
 
@@ -112,7 +113,7 @@ export type PlasmicProductCard__ArgsType = {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -166,7 +167,6 @@ export type PlasmicProductCard__OverridesType = {
   classificationTitle?: Flex__<"span">;
   badgesChip2?: Flex__<typeof Chip>;
   cardTitle?: Flex__<"h2">;
-  moreOptionsMenu?: Flex__<typeof MoreOptionsMenu>;
   linkSubtitle?: Flex__<"a"> & Partial<LinkProps>;
   cardSubtitle?: Flex__<"span">;
   linkTagsOfExpertise?: Flex__<"a"> & Partial<LinkProps>;
@@ -189,7 +189,7 @@ export interface DefaultProductCardProps {
   title?: string;
   subTitle?: string;
   address?: string;
-  price?: string;
+  price?: React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -952,47 +952,6 @@ function PlasmicProductCard__RenderFunc(props: {
                   role={"img"}
                 />
               </PlasmicLink__>
-            ) : null}
-            {(() => {
-              try {
-                return $props.url.destination.includes("/dr/");
-              } catch (e) {
-                if (
-                  e instanceof TypeError ||
-                  e?.plasmicType === "PlasmicUndefinedDataError"
-                ) {
-                  return true;
-                }
-                throw e;
-              }
-            })() ? (
-              <MoreOptionsMenu
-                data-plasmic-name={"moreOptionsMenu"}
-                data-plasmic-override={overrides.moreOptionsMenu}
-                className={classNames("__wab_instance", sty.moreOptionsMenu)}
-                destinationPageUrl={(() => {
-                  try {
-                    return (
-                      globalThis.location.protocol +
-                      "//" +
-                      globalThis.location.host +
-                      ($props.url?.destination.startsWith("/center/https")
-                        ? $props.url?.destination.slice(8, -1)
-                        : $props.url?.destination)
-                    );
-                  } catch (e) {
-                    if (
-                      e instanceof TypeError ||
-                      e?.plasmicType === "PlasmicUndefinedDataError"
-                    ) {
-                      return undefined;
-                    }
-                    throw e;
-                  }
-                })()}
-                searchCardId={args.searchCardId}
-                title={args.title}
-              />
             ) : null}
           </div>
           {(() => {
@@ -1793,7 +1752,7 @@ function PlasmicProductCard__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return $props.price;
+                  return tomanSign($props.price);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -2140,7 +2099,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox___5XDh0,
-                        "animate-pulse"
+                        "skeleton-shimmer"
                       )}
                     />
 
@@ -2148,7 +2107,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox__sWa1I,
-                        "animate-pulse"
+                        "skeleton-shimmer"
                       )}
                     />
                   </div>
@@ -2706,7 +2665,7 @@ function PlasmicProductCard__RenderFunc(props: {
                               >
                                 {(() => {
                                   try {
-                                    return actionButton.top_title;
+                                    return compactTopTitle(actionButton.top_title);
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -2733,7 +2692,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                       dangerouslySetInnerHTML={{
                                         __html: (() => {
                                           try {
-                                            return actionButton.top_title;
+                                            return compactTopTitle(actionButton.top_title);
                                           } catch (e) {
                                             if (
                                               e instanceof TypeError ||
@@ -2998,7 +2957,7 @@ function PlasmicProductCard__RenderFunc(props: {
                               dangerouslySetInnerHTML={{
                                 __html: (() => {
                                   try {
-                                    return actionButton.top_title;
+                                    return compactTopTitle(actionButton.top_title);
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -3298,7 +3257,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                                   timeDifference
                                                 );
                                               const inPersonTopTitle = `<span>اولین نوبت: <b>${timeText}</b></span>`;
-                                              return inPersonTopTitle;
+                                              return compactTopTitle(inPersonTopTitle);
                                             } else {
                                               return null;
                                             }
@@ -3590,7 +3549,6 @@ const PlasmicDescendants = {
     "classificationTitle",
     "badgesChip2",
     "cardTitle",
-    "moreOptionsMenu",
     "linkSubtitle",
     "cardSubtitle",
     "linkTagsOfExpertise",
@@ -3610,7 +3568,6 @@ const PlasmicDescendants = {
   classificationTitle: ["classificationTitle", "badgesChip2"],
   badgesChip2: ["badgesChip2"],
   cardTitle: ["cardTitle"],
-  moreOptionsMenu: ["moreOptionsMenu"],
   linkSubtitle: ["linkSubtitle", "cardSubtitle"],
   cardSubtitle: ["cardSubtitle"],
   linkTagsOfExpertise: ["linkTagsOfExpertise"],
@@ -3649,7 +3606,6 @@ type NodeDefaultElementType = {
   classificationTitle: "span";
   badgesChip2: typeof Chip;
   cardTitle: "h2";
-  moreOptionsMenu: typeof MoreOptionsMenu;
   linkSubtitle: "a";
   cardSubtitle: "span";
   linkTagsOfExpertise: "a";
@@ -3732,7 +3688,6 @@ export const PlasmicProductCard = Object.assign(
     classificationTitle: makeNodeComponent("classificationTitle"),
     badgesChip2: makeNodeComponent("badgesChip2"),
     cardTitle: makeNodeComponent("cardTitle"),
-    moreOptionsMenu: makeNodeComponent("moreOptionsMenu"),
     linkSubtitle: makeNodeComponent("linkSubtitle"),
     cardSubtitle: makeNodeComponent("cardSubtitle"),
     linkTagsOfExpertise: makeNodeComponent("linkTagsOfExpertise"),

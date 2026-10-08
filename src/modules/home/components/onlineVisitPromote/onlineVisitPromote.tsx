@@ -8,14 +8,16 @@ import ChevronIcon from '@/common/components/icons/chevron';
 import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import SearchCard from '@/modules/search/components/card/card';
 import random from 'lodash/random';
 import { useMemo } from 'react';
 import getConfig from 'next/config';
 const { publicRuntimeConfig } = getConfig();
 
-export const OnlineVisitPromote = () => {
-  const { handleOpen, handleClose, modalProps } = useModal();
+/** `inline`: flow in the page (app home) instead of floating above the bottom nav. */
+export const OnlineVisitPromote = ({ inline = false }: { inline?: boolean } = {}) => {
+  const { handleOpen, modalProps } = useModal();
 
   const searchData = useSearch({
     route: decodeURIComponent(`ir/general-practitioner`),
@@ -26,6 +28,7 @@ export const OnlineVisitPromote = () => {
   });
 
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
+  const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
 
   const handleOpenSubstituteDoctorModal = () => {
     splunkInstance('search').sendEvent({
@@ -51,21 +54,35 @@ export const OnlineVisitPromote = () => {
       group: 'home_visit_online_doctor_recommendation',
       type: 'home_visit_online_doctor_recommendation-click-more-doctors',
     });
-    handleClose();
+    // Don't close the sheet first: its history.back() would cancel this navigation on mobile.
     location.assign('/consult?from_recommend_section=1');
   };
 
   return (
     <>
-      <div className="fixed bottom-[5.5rem] md:flex justify-center w-full px-4 z-10">
+      <div className={inline ? 'w-full' : 'fixed bottom-[5.5rem] md:flex justify-center w-full px-4 z-10'}>
         <Button
           onClick={handleOpenSubstituteDoctorModal}
-          className="rounded-full font-semibold text-[.8rem] bg-[#f9f9f9] border-[#e1e0e0] text-slate-700/80  w-full md:w-auto justify-between"
+          className={
+            inline
+              ? 'h-16 w-full justify-between rounded-2xl border-slate-200 bg-white text-sm font-semibold text-slate-800'
+              : 'rounded-full font-semibold text-[.8rem] bg-[#f9f9f9] border-[#e1e0e0] text-slate-700/80  w-full md:w-auto justify-between'
+          }
           variant="secondary"
         >
-          می‌خواهم همین الان با پزشک گفتگو کنم
+          {inline ? (
+            <span className="flex flex-col items-start gap-0.5">
+              <span>می‌خواهم همین الان با پزشک گفت‌وگو کنم</span>
+              <span className="flex items-center gap-1 text-[11px] font-normal text-slate-500">
+                <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
+                پزشکان آنلاین همین حالا پاسخ می‌دهند
+              </span>
+            </span>
+          ) : (
+            'می‌خواهم همین الان با پزشک گفت‌وگو کنم'
+          )}
           <div className="flex items-center gap-3">
-            <div className="flex items-center ">
+            <div className={inline ? 'hidden items-center min-[360px]:flex' : 'flex items-center '}>
               {searchData.data?.search?.result?.map((item: any) => (
                 <Avatar
                   key={item?.id}
@@ -81,7 +98,7 @@ export const OnlineVisitPromote = () => {
         </Button>
       </div>
 
-      <Modal bodyClassName="p-3" title="" {...modalProps}>
+      <Modal name="online-visit-promote" bodyClassName="p-3" title="" {...modalProps}>
         {(searchData.isLoading || !substituteDoctor?.actions?.[0]?.url) && (
           <div className="flex justify-center w-full">
             <Loading className="w-8 h-8 my-8 " />
@@ -101,26 +118,14 @@ export const OnlineVisitPromote = () => {
                   experience: substituteDoctor.experience,
                   isVerify: true,
                   avatar: substituteDoctor.image,
-                  rate: {
-                    count: substituteDoctor.rates_count,
-                    satisfaction: substituteDoctor.satisfaction,
-                  },
+                  rate: raviRate,
                   isOnline: true,
                 }}
                 type="doctor"
-                details={{
-                  badges: [
-                    {
-                      title: 'تضمین بازپرداخت مبلغ ویزیت در صورت نارضایتی',
-                      icon: 'shield-icon',
-                      type: 'error',
-                    },
-                  ],
-                }}
                 className="shadow-none !py-0 lg:!py-0 cursor-pointer"
                 actions={[
                   {
-                    text: `گفتگو با ${substituteDoctor.title}`,
+                    text: `گفت‌وگو با ${substituteDoctor.title}`,
                     outline: false,
                     description: '',
                   },

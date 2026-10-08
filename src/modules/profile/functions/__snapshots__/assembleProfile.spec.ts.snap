@@ -1,0 +1,174 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`assembleProfile with every piece equals the aggregator snapshot (client) 1`] = `
+{
+  "props": {
+    "bikoInsurance": null,
+    "breadcrumbs": [
+      {
+        "href": "/",
+        "text": "پذیرش۲۴",
+      },
+      {
+        "href": "/dr/دکتر-تست-نمونه-0",
+        "text": "تست نمونه",
+      },
+    ],
+    "centerFacilities": {},
+    "centers": [
+      {
+        "center_type": null,
+        "city": "تهران",
+        "city_en_slug": "tehran",
+        "display_number_array": undefined,
+        "id": "5532",
+        "map": null,
+        "name": "ویزیت آنلاین",
+        "province": null,
+        "services": [
+          {
+            "alias_title": "ویزیت آنلاین",
+            "can_booking": 1,
+            "can_request": 0,
+            "center_service_id": "s1",
+            "description": "",
+            "duration": 15,
+            "free_price": 4000000,
+            "hours_of_work": [],
+            "id": "svc-1",
+            "request_description": "",
+            "server_id": 1,
+            "service_type_id": 1,
+            "terms_and_conditions": "",
+            "user_center_id": "uc-consult",
+          },
+        ],
+        "tell_array": undefined,
+        "user_center_id": "uc-consult",
+      },
+      {
+        "center_type": null,
+        "city": "تهران",
+        "city_en_slug": "tehran",
+        "display_number_array": undefined,
+        "id": "c-1",
+        "map": null,
+        "name": "مطب",
+        "province": null,
+        "services": [],
+        "tell_array": undefined,
+        "user_center_id": "uc-1",
+      },
+    ],
+    "description": "نوبت دهی اینترنتی تست نمونه، آدرس مطب، شماره تلفن و اطلاعات تماس با امکان رزرو وقت و نوبت دهی آنلاین در اپلیکیشن و سایت پذیرش۲۴",
+    "expertiseChipsLikeSearchEnabled": false,
+    "expertises": {
+      "expertises": [
+        {
+          "alias_title": "متخصص داخلی",
+          "degree_id": undefined,
+          "degree_name": "متخصص",
+          "expertise_id": undefined,
+          "expertise_name": "بیماریهای داخلی",
+        },
+      ],
+      "group_expertises": [
+        {
+          "en_slug": "internal",
+          "icon": null,
+          "id": 5,
+          "name": "داخلی",
+        },
+      ],
+    },
+    "feedbacks": {
+      "details": {
+        "average_rates": {
+          "average_doctor_encounter": undefined,
+          "average_explanation_of_issue": undefined,
+          "average_quality_of_treatment": undefined,
+        },
+        "count_of_feedbacks": 12,
+        "hide_rates": false,
+        "like": null,
+        "satisfaction": null,
+        "satisfaction_percent": null,
+      },
+      "feedbacks": {
+        "result": [
+          {
+            "description": "خوب",
+            "id": "r1",
+          },
+        ],
+        "total": 1,
+      },
+      "statistics": null,
+    },
+    "fragmentComponents": {
+      "raviComponentTopOrderProfile": false,
+      "risman": null,
+    },
+    "hamdastWidgets": [],
+    "hamdastWidgetsData": {},
+    "history": {
+      "count_of_consult_books": null,
+      "count_of_page_view": "15238",
+      "insert_at_age": null,
+    },
+    "information": {
+      "biography": "بیوگرافی",
+      "city_en_slug": null,
+      "councilMedicalCode": "123456",
+      "display_name": "تست نمونه",
+      "employee_id": undefined,
+      "experience": "15",
+      "family": "نمونه",
+      "gender": null,
+      "id": "owner-1",
+      "image": "https://pic.paziresh24.com/api/image/1",
+      "name": "تست",
+      "prefix": "",
+      "server_id": 1,
+      "should_recommend_other_doctors": null,
+      "user_id": 777,
+    },
+    "isBulk": false,
+    "keywordTags": [],
+    "media": {
+      "aparat": null,
+      "gallery": [
+        {
+          "id": "g1",
+          "image": "https://pic.paziresh24.com/api/image/2",
+        },
+      ],
+    },
+    "onlineVisit": {
+      "channels": [
+        "chat",
+      ],
+      "enabled": true,
+    },
+    "profile_backend": "legacy",
+    "shouldFetchOnClient": false,
+    "similarLinks": [
+      {
+        "caption": "متخصص داخلی تهران",
+        "link": "/s/tehran/internal/",
+      },
+    ],
+    "slug": "دکتر-تست-نمونه-0",
+    "symptomes": [],
+    "title": "تست نمونه، متخصص داخلی تهران، نوبت دهی آنلاین و شماره تلفن",
+    "useSamanAvailabilityStatus": true,
+    "user_id": 777,
+    "waitingTimeInfo": [
+      {
+        "center_id": "5532",
+        "waiting_time_title": "کمتر از نیم ساعت",
+      },
+    ],
+  },
+}
+`;

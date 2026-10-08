@@ -68,7 +68,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectcss
 import sty from "./PlasmicConsultBanner.module.css"; // plasmic-import: KmDr0VPQLI2_/css
 
 import Icon38Icon from "./icons/PlasmicIcon__Icon38"; // plasmic-import: __Q2-_MsbqBL/icon
@@ -308,7 +308,7 @@ function PlasmicConsultBanner__RenderFunc(props: {
               <React.Fragment>
                 {(() => {
                   try {
-                    return `همین الان با پزشک متخصص ${!!$props.categoryTitle ? $props.categoryTitle + " " : ""}گفتگو کنید`;
+                    return `همین الان با پزشک متخصص ${!!$props.categoryTitle ? $props.categoryTitle + " " : ""}گفت‌وگو کنید`;
                   } catch (e) {
                     if (
                       e instanceof TypeError ||

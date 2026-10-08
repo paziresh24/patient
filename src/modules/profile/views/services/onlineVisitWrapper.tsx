@@ -144,8 +144,8 @@ export const OnlineVisitWrapper = (props: OnlineVisitWrapperProps) => {
         isPremium={isLogin && checkPremiumUser(userInfo.vip)}
         buttonText={`شروع ویزیت با ${fullName}`}
       />
-      <Modal
-        title="انتخاب کاربر برای گفتگو"
+      <Modal name="online-visit-wrapper-1"
+        title="انتخاب کاربر برای گفت‌وگو"
         {...bookingModalProps}
         onClose={() => {
           unSuspend.mutate({ center_id: CENTERS.CONSULT, server_id: '1', request_code: timeId });
@@ -165,7 +165,7 @@ export const OnlineVisitWrapper = (props: OnlineVisitWrapperProps) => {
           />
         </div>
       </Modal>
-      <Modal noHeader {...recommendModalProps} bodyClassName="bg-slate-100" className="bg-slate-100">
+      <Modal name="online-visit-wrapper-2" noHeader {...recommendModalProps} bodyClassName="bg-slate-100" className="bg-slate-100">
         <div className="flex flex-col space-y-5">
           <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
             {freeTurn.data?.data?.message}

@@ -6,15 +6,14 @@ import Seo from '@/common/components/layouts/seo';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { ThemeConfig } from '@/common/hooks/useCustomize';
 import classNames from '@/common/utils/classNames';
-import { oneApp } from '@/modules/dashboard/apis/one-app';
 import { HamdastAuth } from '@/modules/hamdast/components/auth';
+import { HamdastDoctorServicePayment } from '@/modules/hamdast/components/doctorServicePayment';
 import { HamdastFlow } from '@/modules/hamdast/components/flow';
 import { HamdastPayment } from '@/modules/hamdast/components/paymentModal';
 import { Report } from '@/modules/hamdast/components/report';
 import { HamdastWidget } from '@/modules/hamdast/components/widget';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import isEmpty from 'lodash/isEmpty';
 import { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,34 +27,15 @@ import Permissions from '@/modules/hamdast/components/permissions';
 import { HamdastSubscriptionPayment, HamdastSubscriptionPaymentRef } from '@/modules/hamdast/components/subscription-payment';
 import { HamdastSupport, HamdastSupportRef } from '@/modules/hamdast/components/support';
 import { HamdastInvite } from '@/modules/hamdast/components/invite';
+import { HamdastRasanActivate } from '@/modules/hamdast/components/smsActivate';
+import { HamdastRasanCharge } from '@/modules/hamdast/components/smsCharge';
 import Button from '@/common/components/atom/button';
 import Link from 'next/link';
+import { loadHamdastAppPageProps } from '@/modules/hamdast/utils/loadHamdastAppPageProps';
 
-export function replaceKeysInString(template: string, keys: string[], values: string[]) {
-  const regex = /{{(.*?)}}/g;
-
-  return template.replace(regex, (match, key) => {
-    const index = keys.indexOf(key);
-
-    return index !== -1 ? values[index] : match;
-  });
-}
-export function constructUrlWithQuery(template: string, queryParams: any) {
-  const [_, queryPart] = template.split('?');
-
-  if (isEmpty(queryParams)) return template;
-
-  const queryString = new URLSearchParams(queryParams).toString();
-  if (queryPart) {
-    const existingQueryParams = new URLSearchParams(queryPart);
-    for (const [key, value] of Object.entries<string>(queryParams)) {
-      existingQueryParams.set(key, value);
-    }
-    return `${_}?${existingQueryParams.toString()}`;
-  }
-
-  return queryString ? `${_}?${queryString}` : template;
-}
+// Lives in a module: appFrame used to import these from this page file, which dragged the page's
+// launcher imports (and their CSS) into the shared layout of every page.
+import { constructUrlWithQuery, replaceKeysInString } from '@/modules/hamdast/utils/appUrl';
 const Page = ({ page, app }: any) => {
   const {
     asPath,
@@ -77,7 +57,7 @@ const Page = ({ page, app }: any) => {
   const [showSupportButton, setShowSupportButton] = useState(false);
 
   const embedSrc = useMemo(() => {
-    const replaceParameters = page?.embed_src ? replaceKeysInString(page?.embed_src, page?.parameters, params?.slice(1) as string[]) : '';
+    const replaceParameters = page?.embed_src ? replaceKeysInString(page.embed_src, page.parameters ?? [], params?.slice(1) ?? []) : '';
     return page?.embed_src ? constructUrlWithQuery(replaceParameters, { ...queries, user_id: user.id, hamdast_embedded: true }) : null;
   }, [page, params, queries, user.id]);
 
@@ -149,9 +129,14 @@ const Page = ({ page, app }: any) => {
   useEffect(() => {
     if (app?.key && page?.key && !userPending) {
       splunkInstance('dashboard').sendEvent({
+        // `data` was never a field the Splunk client read — neither the old @paziresh24/splunk-event
+        // package nor the hand-written client that replaced it in !118 looks at anything but `event`,
+        // so app_key/page_key/user_id have been silently dropped on every one of these events. The
+        // old package was untyped JS, which is why nothing ever complained; !118 added types and
+        // turned the latent data loss into a build error on main.
         group: 'hamdast-insight',
         type: 'pages',
-        data: {
+        event: {
           app_key: app?.key,
           page_key: page?.key,
           user_id: user.id,
@@ -197,7 +182,6 @@ const Page = ({ page, app }: any) => {
     }
   }, [app_key, isLogin, userPending, params?.[0]]);
 
-
   return (
     <LayoutWithHeaderAndFooter
       showSearchSuggestionButton={false}
@@ -220,8 +204,7 @@ const Page = ({ page, app }: any) => {
               return;
             }
             const hasHistory = window.history.length > 1;
-            const referrerSameOrigin =
-              document.referrer && document.referrer.startsWith(window.location.origin);
+            const referrerSameOrigin = document.referrer && document.referrer.startsWith(window.location.origin);
             if (!hasHistory || !referrerSameOrigin) {
               router.push('/_/');
             } else {
@@ -239,7 +222,7 @@ const Page = ({ page, app }: any) => {
                 پشتیبانی ابزارک
               </Button>
             ) : (
-              <Report app_key={app_key as string} page_key={page?.key} />
+              <Report app_key={app_key as string} page_key={page?.key ?? ''} />
             )
           }
         />
@@ -251,28 +234,7 @@ const Page = ({ page, app }: any) => {
             <div className="bg-white rounded-xl shadow-card w-16 h-16 flex justify-center items-center">
               <Logo type="compact" width={40} />
             </div>
-            <svg width="100" height="100" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-primary">
-              <polyline
-                points="60,20 30,50 60,80"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                opacity="0"
-              >
-                <animate attributeName="opacity" values="0;1;0" dur="1s" repeatCount="indefinite" />
-                <animateTransform
-                  attributeName="transform"
-                  attributeType="XML"
-                  type="translate"
-                  from="0 0"
-                  to="-10 0"
-                  dur="1s"
-                  repeatCount="indefinite"
-                />
-              </polyline>
-            </svg>
+            <Loading className="w-6 h-6 text-primary" />
 
             <div className="bg-white rounded-xl shadow-card w-16 h-16 flex justify-center items-center">
               <img src={app?.icon} className="w-14 h-14 min-w-14 min-h-14 rounded-xl object-cover" />
@@ -295,14 +257,24 @@ const Page = ({ page, app }: any) => {
                   setShowTranslation(true);
                 }
               }}
+              onSubscribeOnly={planKey => subscriptionPaymentRef.current?.open(planKey) ?? Promise.resolve({ success: false })}
             />
           </GlobalContextsProvider>
         </div>
       )}
       <HamdastPayment app_key={app?.key} app_name={app?.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
+      <HamdastDoctorServicePayment app_key={app?.key} app_name={app?.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
       <HamdastAuth app_key={app?.key} iframeRef={iframeRef} />
       <HamdastWidget app_name={app.display_name?.fa} app_id={app?.id} iframeRef={iframeRef} />
-      <HamdastSubscriptionPayment ref={subscriptionPaymentRef} app_key={app?.key} app_name={app.display_name?.fa} icon={app?.icon} iframeRef={iframeRef} />
+      <HamdastSubscriptionPayment
+        ref={subscriptionPaymentRef}
+        app_key={app?.key}
+        app_name={app.display_name?.fa}
+        icon={app?.icon}
+        iframeRef={iframeRef}
+      />
+      <HamdastRasanActivate app_name={app.display_name?.fa} iframeRef={iframeRef} />
+      <HamdastRasanCharge iframeRef={iframeRef} />
       <HamdastSupport app_name={app.display_name?.fa} ref={supportRef} app_key={app?.key} iframeRef={iframeRef} />
       <HamdastInvite app_key={app?.key} />
       <HamdastFlow iframeRef={iframeRef} />
@@ -343,21 +315,8 @@ const Page = ({ page, app }: any) => {
 
 export const getServerSideProps: GetServerSideProps = withServerUtils(
   async (context: GetServerSidePropsContext, themeConfing: ThemeConfig) => {
-    const { app_key, params, ...query } = context.query;
-
-    const getOneApp = await oneApp({ appKey: app_key as string, pageKey: params?.[0] as string });
-
-    const app = getOneApp?.data;
-    const page = app?.fragments
-      ?.find((item: any) => item.type === 'pages')
-      ?.options?.find((item: any) => item.key == params?.[0] && (item.parameters?.length ?? 0) == (params?.length ?? 1) - 1);
-
-    return {
-      props: {
-        app,
-        page,
-      },
-    };
+    const { app_key, params } = context.query;
+    return loadHamdastAppPageProps(app_key, params);
   },
 );
 

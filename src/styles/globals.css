@@ -1,3 +1,5 @@
+@import './fields.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -5,7 +7,11 @@
 @supports (font-variation-settings: normal) {
   @font-face {
     font-family: 'IRANSansXV';
-    src: url('../../public/fonts/IRANSansXV.woff2') format('woff2-variations'), url('../../public/fonts/IRANSansXV.woff2') format('woff2');
+    /* Served straight from public/ rather than imported through webpack, so this URL is identical
+       to the <link rel="preload"> in _document.tsx. A webpack-hashed URL cannot be preloaded from
+       _document (the hash is not known there), and a preload whose URL differs by even one
+       character is not a preload — it is a second download. See DR-08 §۱۹. */
+    src: url('/fonts/IRANSansXV.woff2') format('woff2-variations'), url('/fonts/IRANSansXV.woff2') format('woff2');
     font-weight: 100 900;
     font-display: swap;
   }
@@ -139,6 +145,45 @@ body {
   color: #2b2f33;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+}
+
+/* Interaction feedback — Material 3 state layer + iOS press. Ring = Plasmic button focus ring. */
+:where(a, button, summary, input, select, textarea, [role='button'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio'], [role='link'], [tabindex]):focus-visible {
+  outline: 3px solid #96c7f2;
+  outline-offset: 1px;
+}
+
+:where(button, [role='button']):disabled,
+:where([aria-disabled='true']) {
+  cursor: not-allowed;
+}
+
+/* Catch-all press feedback (set by PressFeedback): iOS-style shrink, no color change. */
+[data-press-ready] {
+  transition: transform 140ms ease-out;
+}
+[data-pressed] {
+  transform: scale(var(--press-scale, 0.97));
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pressed] {
+    transform: none;
+  }
+}
+
+.press {
+  transition: transform 120ms ease-out, filter 120ms ease-out;
+}
+.press:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.97);
+}
+.press-soft:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .press:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 .dont-fa-number-font * {
@@ -554,12 +599,75 @@ input[type='range']::-webkit-slider-thumb {
   @apply w-5 h-5 bg-white border-[6px] border-solid rounded-full appearance-none pointer-events-auto border-primary cursor-pointer;
 }
 
+/*
+ * PhotoView slide/swipe math assumes LTR on the portal.
+ * Keep the engine LTR; flip only banner chrome (counter + close) in RTL.
+ * Widget phone-strip lightbox reverses the image list so “next” slides from the left;
+ * do not swap arrow sides here — that would invert navigation against that list.
+ */
 .PhotoView-Portal {
   direction: ltr;
 }
 
-.loader {
-  @apply animate-spin;
+/* Banner flex: counter on the right, close/toolbar on the left in RTL pages. */
+html[dir='rtl'] .PhotoView-Portal .PhotoView-Slider__BannerWrap {
+  direction: rtl;
+}
+
+/* Counter numerals stay LTR even when the banner is RTL. */
+.PhotoView-Portal .PhotoView-Slider__Counter {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Widget RTL lightbox: hide engine counter (reverse-list index); toolbar shows API order. */
+.PhotoView-Portal.PhotoView--widget-rtl .PhotoView-Slider__BannerWrap > .PhotoView-Slider__Counter {
+  display: none;
+}
+
+.PhotoView-Portal.PhotoView--widget-rtl .PhotoView-widget-rtl-counter {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  left: auto;
+  transform: translateY(-50%);
+  direction: ltr;
+  unicode-bidi: isolate;
+  margin: 0;
+  opacity: 0.75;
+  font-size: 14px;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Legacy icon wrappers also render this atom; never rotate their three dots. */
+.patient-loading {
+  animation: none !important;
+  flex-shrink: 0;
+}
+@keyframes patient-loading-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.patient-loading > circle {
+  animation: patient-loading-dot 2s ease-in-out infinite;
+}
+.patient-loading > circle:nth-of-type(1) {
+  animation-delay: -0.4s;
+}
+.patient-loading > circle:nth-of-type(2) {
+  animation-delay: -0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .patient-loading > circle {
+    animation: none;
+  }
 }
 
 .recharts-layer.recharts-pie,
@@ -569,4 +677,231 @@ input[type='range']::-webkit-slider-thumb {
 
 [data-radix-popper-content-wrapper] {
   z-index: 9999 !important;
+}
+
+/*
+ * اجرای تقریباً تمام‌صفحهٔ ابزارک در دسکتاپ (پرچم layout.fullscreen پورتال).
+ * کارت ۳۰remِ کامپوننت Plasmic (LauncherComponentsApp → freeBox__vjSbm) وقتی
+ * AppFrameِ داخلش در حالت اجرا و fullscreen است پهن می‌شود؛ پدینگ ۳۰pxِ مودالِ
+ * Plasmic لبه‌ها را از پشت نگه می‌دارد. پروفایل لانچر (بدون پرچم) همان ۳۰rem می‌ماند.
+ */
+@media (min-width: 768px) {
+  [class*="LauncherComponentsApp_freeBox__vjSbm"]:has(
+      [data-hamdast-run-fullscreen='true']
+    ) {
+    width: calc(100vw - 8rem) !important;
+    max-width: calc(100vw - 8rem) !important;
+  }
+  /* دکمهٔ بستن (freeBox__ojupf, پیش‌فرض right:-55px) بیرونِ لبهٔ راستِ کارت شناور است؛
+     در حالت تمام‌صفحه داخلِ حاشیهٔ امن نگهش می‌داریم تا به گوشهٔ صفحه نچسبد. */
+  [class*="LauncherComponentsApp_freeBox__h9WDu"]:has(
+      [data-hamdast-run-fullscreen='true']
+    )
+    [class*="LauncherComponentsApp_freeBox__ojupf"] {
+    right: -48px !important;
+    top: 4px !important;
+  }
+}
+
+/* Doctor device boot: hide SSR splash/patient nav before React applies identity (set by inline script). */
+html[data-doctor-device="1"] [data-doctor-boot-loading] {
+  display: none !important;
+}
+
+html[data-doctor-device="1"] [data-boot-patient-nav] {
+  visibility: hidden;
+}
+
+/* Avoid white flash before client paints; match doctor home surface on marked devices. */
+html[data-doctor-device="1"] body {
+  background-color: #F6F7F9;
+}
+
+/* Keep-alive (src/common/components/layouts/KeepAlivePages.tsx, docs/performance.md §۳.۵).
+   Hidden pages use `content-visibility: hidden`, NOT `display: none`: the browser skips
+   painting them but keeps their style/layout, so showing the page again does not re-run
+   style + layout for the whole tree (with `display: none` that forced layout cost ~3s at
+   CPU x4 inside Next's scroll restoration). Size containment makes the hidden page 0px tall. */
+[data-keep-alive] {
+  display: block;
+}
+[data-keep-alive='hidden'] {
+  display: none;
+}
+@supports (content-visibility: hidden) {
+  [data-keep-alive='hidden'] {
+    display: block;
+    content-visibility: hidden;
+  }
+}
+
+/*
+ * Online-visit card (PlasmicServices): the absent-score fetcher renders nothing while loading and an
+ * empty wrapper once loaded (no penalty to show). That empty wrapper still took a flex gap, pushing
+ * the CTA button down 12px after the card was already on screen — a layout shift on every profile
+ * with online visit. Scoped to the progressive client shell and its navigation preview (SSR profiles
+ * unchanged), so the preview's card has the same height. Hide it while empty; a real penalty notice
+ * still renders as before.
+ */
+[data-progressive] [class*='PlasmicServices_httpRestApiFetcher']:empty,
+[data-profile-preview] [class*='PlasmicServices_httpRestApiFetcher']:empty {
+  display: none;
+}
+
+/*
+ * Progressive profile header: the avatar URL is not known yet (no search seed). The <img> gets a
+ * transparent pixel and the circle shimmers like the other skeletons, instead of the "noimage" man.
+ */
+[data-avatar-pending] img[alt^='دکتر'] {
+  background-color: rgb(226 232 240);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/*
+ * Skeleton shimmer — one light band sweeping right→left (RTL reading direction) over every
+ * skeleton block (Skeleton atom + profile placeholders). Falls back to a static block when the
+ * user prefers reduced motion.
+ *
+ * The band is a pseudo-element moved with `transform`, which the compositor animates off the main
+ * thread. It used to be the block's own background animated via `background-position`, which
+ * repaints every skeleton on the main thread every frame — measured ~2s of Paint (vs ~1.2s without
+ * the animation) between a search-card tap and the profile's first commit at CPU x4, exactly while
+ * the page is being built (docs/performance.md). Same geometry as before: a band half the block's
+ * width, travelling from -150% to 250% of its own width (= background-position -150% → 250% with
+ * background-size 50%).
+ */
+@keyframes skeleton-shimmer {
+  from {
+    transform: translateX(-150%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.skeleton-shimmer {
+  overflow: hidden;
+}
+/* Only as the band's containing block; never override a positioned skeleton. */
+.skeleton-shimmer:not(.absolute):not(.fixed):not(.sticky) {
+  position: relative;
+}
+.skeleton-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0; /* physical, in RTL too: the geometry above is in physical pixels */
+  width: 50%;
+  background-image: linear-gradient(
+    270deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+[dir='rtl'] .skeleton-shimmer::after {
+  animation-direction: reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer::after {
+    content: none;
+    animation: none;
+  }
+}
+
+/*
+ * Page-change fade on mobile (routeFade.ts, docs/performance.md §۳.۲۰): the search → profile
+ * navigation preview fades in over the search page; every other page change crossfades through a View
+ * Transition, shortened from the browser's 250ms default. Opacity only: no layout change.
+ */
+@keyframes p24-route-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* iOS push/pop, RTL (§۳.۲۲): forward enters from the left, the old page drifts 30% right and dims. */
+@keyframes p24-push-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@keyframes p24-push-out {
+  to {
+    transform: translateX(30%);
+    filter: brightness(0.85);
+  }
+}
+@keyframes p24-pop-in {
+  from {
+    transform: translateX(30%);
+    filter: brightness(0.85);
+  }
+}
+@keyframes p24-pop-out {
+  to {
+    transform: translateX(-100%);
+  }
+}
+[data-profile-preview] {
+  animation: p24-push-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.15);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+  animation-timing-function: ease-out;
+}
+:root[data-route-dir='forward']::view-transition-old(root),
+:root[data-route-dir='forward']::view-transition-new(root),
+:root[data-route-dir='back']::view-transition-old(root),
+:root[data-route-dir='back']::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  mix-blend-mode: normal;
+}
+:root[data-route-dir='forward']::view-transition-old(root) {
+  animation-name: p24-push-out;
+}
+:root[data-route-dir='forward']::view-transition-new(root) {
+  animation-name: p24-push-in;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.15);
+}
+:root[data-route-dir='back']::view-transition-old(root) {
+  animation-name: p24-pop-out;
+  z-index: 1;
+  box-shadow: 0 0 24px rgb(0 0 0 / 0.15);
+}
+:root[data-route-dir='back']::view-transition-new(root) {
+  animation-name: p24-pop-in;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-profile-preview] {
+    animation: none;
+  }
+}
+
+/* Fixed bars docked above the bottom navigation follow it when it hides on scroll (same Material motion). */
+.follow-bottom-nav {
+  transition: transform 225ms cubic-bezier(0, 0, 0.2, 1);
+}
+html[data-bottom-nav-hidden] .follow-bottom-nav {
+  transform: translateY(4rem);
+  transition: transform 175ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Toman currency sign (<Toman />): one shared glyph, painted with the text color. */
+.toman-sign {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
+  background-color: currentColor;
+  -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.057 1.742L3.821 1l.78.75-.776.741-.768-.749zm3.23 2.48c0 .622-.16 1.111-.478 1.467-.201.221-.462.39-.783.505a3.251 3.251 0 01-1.083.163h-.555c-.421 0-.801-.074-1.139-.223a2.045 2.045 0 01-.9-.738A2.238 2.238 0 011 4.148c0-.059.001-.117.004-.176.03-.55.204-1.158.525-1.827l1.095.484c-.257.532-.397 1-.419 1.403-.002.04-.004.08-.004.12 0 .252.055.458.166.618a.887.887 0 00.5.354c.085.028.178.048.278.06.079.01.16.014.243.014h.555c.458 0 .769-.081.933-.244.14-.139.21-.383.21-.731V2.02h1.2v2.202zm5.433 3.184l-.72-.7.709-.706.735.707-.724.7zm-2.856.308c.542 0 .973.19 1.293.569.297.346.445.777.445 1.293v.364h.18v-.004h.41c.221 0 .377-.028.467-.084.093-.055.14-.14.14-.258v-.069c.004-.243.017-1.044 0-1.115L13 8.05v1.574a1.4 1.4 0 01-.287.863c-.306.405-.804.607-1.495.607h-.627c-.061.733-.434 1.257-1.117 1.573-.267.122-.58.21-.937.265a5.845 5.845 0 01-.914.067v-1.159c.612 0 1.072-.082 1.38-.247.25-.132.376-.298.376-.499h-.515c-.436 0-.807-.113-1.113-.339-.367-.273-.55-.667-.55-1.18 0-.488.122-.901.367-1.24.296-.415.728-.622 1.296-.622zm.533 2.226v-.364c0-.217-.048-.389-.143-.516a.464.464 0 00-.39-.187.478.478 0 00-.396.187.705.705 0 00-.136.449.65.65 0 00.003.067c.008.125.066.22.177.283.093.054.21.08.352.08h.533zM9.5 6.707l.72.7.724-.7L10.209 6l-.709.707zm-6.694 4.888h.03c.433-.01.745-.106.937-.29.024.012.065.035.12.068l.074.039.081.042c.135.073.261.133.379.18.345.146.67.22.977.22a1.216 1.216 0 00.87-.34c.3-.285.449-.714.449-1.286a2.19 2.19 0 00-.335-1.145c-.299-.457-.732-.685-1.3-.685-.502 0-.916.192-1.242.575-.113.132-.21.284-.294.456-.032.062-.06.125-.084.191a.504.504 0 00-.03.078 1.67 1.67 0 00-.022.06c-.103.309-.171.485-.205.53-.072.09-.214.14-.427.147-.123-.005-.209-.03-.256-.076-.057-.054-.085-.153-.085-.297V7l-1.201-.5v3.562c0 .261.048.496.143.703.071.158.168.296.29.413.123.118.266.211.43.28.198.084.42.13.665.136v.001h.036zm2.752-1.014a.778.778 0 00.044-.353.868.868 0 00-.165-.47c-.1-.134-.217-.201-.35-.201-.18 0-.33.103-.447.31-.042.071-.08.158-.114.262a2.434 2.434 0 00-.04.12l-.015.053-.015.046c.142.118.323.216.544.293.18.062.325.092.433.092.044 0 .086-.05.125-.152z"/></svg>') center / contain no-repeat;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.057 1.742L3.821 1l.78.75-.776.741-.768-.749zm3.23 2.48c0 .622-.16 1.111-.478 1.467-.201.221-.462.39-.783.505a3.251 3.251 0 01-1.083.163h-.555c-.421 0-.801-.074-1.139-.223a2.045 2.045 0 01-.9-.738A2.238 2.238 0 011 4.148c0-.059.001-.117.004-.176.03-.55.204-1.158.525-1.827l1.095.484c-.257.532-.397 1-.419 1.403-.002.04-.004.08-.004.12 0 .252.055.458.166.618a.887.887 0 00.5.354c.085.028.178.048.278.06.079.01.16.014.243.014h.555c.458 0 .769-.081.933-.244.14-.139.21-.383.21-.731V2.02h1.2v2.202zm5.433 3.184l-.72-.7.709-.706.735.707-.724.7zm-2.856.308c.542 0 .973.19 1.293.569.297.346.445.777.445 1.293v.364h.18v-.004h.41c.221 0 .377-.028.467-.084.093-.055.14-.14.14-.258v-.069c.004-.243.017-1.044 0-1.115L13 8.05v1.574a1.4 1.4 0 01-.287.863c-.306.405-.804.607-1.495.607h-.627c-.061.733-.434 1.257-1.117 1.573-.267.122-.58.21-.937.265a5.845 5.845 0 01-.914.067v-1.159c.612 0 1.072-.082 1.38-.247.25-.132.376-.298.376-.499h-.515c-.436 0-.807-.113-1.113-.339-.367-.273-.55-.667-.55-1.18 0-.488.122-.901.367-1.24.296-.415.728-.622 1.296-.622zm.533 2.226v-.364c0-.217-.048-.389-.143-.516a.464.464 0 00-.39-.187.478.478 0 00-.396.187.705.705 0 00-.136.449.65.65 0 00.003.067c.008.125.066.22.177.283.093.054.21.08.352.08h.533zM9.5 6.707l.72.7.724-.7L10.209 6l-.709.707zm-6.694 4.888h.03c.433-.01.745-.106.937-.29.024.012.065.035.12.068l.074.039.081.042c.135.073.261.133.379.18.345.146.67.22.977.22a1.216 1.216 0 00.87-.34c.3-.285.449-.714.449-1.286a2.19 2.19 0 00-.335-1.145c-.299-.457-.732-.685-1.3-.685-.502 0-.916.192-1.242.575-.113.132-.21.284-.294.456-.032.062-.06.125-.084.191a.504.504 0 00-.03.078 1.67 1.67 0 00-.022.06c-.103.309-.171.485-.205.53-.072.09-.214.14-.427.147-.123-.005-.209-.03-.256-.076-.057-.054-.085-.153-.085-.297V7l-1.201-.5v3.562c0 .261.048.496.143.703.071.158.168.296.29.413.123.118.266.211.43.28.198.084.42.13.665.136v.001h.036zm2.752-1.014a.778.778 0 00.044-.353.868.868 0 00-.165-.47c-.1-.134-.217-.201-.35-.201-.18 0-.33.103-.447.31-.042.071-.08.158-.114.262a2.434 2.434 0 00-.04.12l-.015.053-.015.046c.142.118.323.216.544.293.18.062.325.092.433.092.044 0 .086-.05.125-.152z"/></svg>') center / contain no-repeat;
 }

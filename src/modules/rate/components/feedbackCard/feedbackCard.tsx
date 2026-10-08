@@ -108,7 +108,7 @@ export const FeedbackCard = (props: FeedbackParams) => {
         }}
       />
 
-      <Modal {...externalInfoModalProps} noHeader>
+      <Modal name="feedback-card-1" {...externalInfoModalProps} noHeader>
         <Text as="p" fontSize="sm" className="mb-1 leading-6">
           پذیرش24 تلاش میکند تا علاوه بر نظراتی که مستقیما از بیماران پزشک دریافت میکند، سایر نظرات کاربران که آنلاین در سراسر وب ثبت کرده
           اند را برای انتخاب آگاهانه تر بهترین درمانگر در اختیار شما قرار دهد.
@@ -118,7 +118,7 @@ export const FeedbackCard = (props: FeedbackParams) => {
         </Text>
       </Modal>
 
-      <Modal title={feedback.replyModal?.title} {...replyModalProps} fullScreen bodyClassName="!px-0 !pb-16">
+      <Modal name="feedback-card-2" title={feedback.replyModal?.title} {...replyModalProps} fullScreen bodyClassName="!px-0 !pb-16">
         <Feedback
           firstReply={false}
           {...feedback}

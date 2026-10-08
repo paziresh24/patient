@@ -213,10 +213,30 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
   const currentUserInfo = useUserInfoStore(state => state.info);
   const isOwnDoctor = Boolean(
     (currentUserInfo?.id && $props.profileData?.user_id && String(currentUserInfo.id) === String($props.profileData.user_id)) ||
-    ($ctx.auth?.info?.id && $props.profileData?.user_id && String($ctx.auth.info.id) === String($props.profileData.user_id)) ||
-    (__nextRouter?.query?.preview_khedmat === 'true') ||
-    (__nextRouter?.query?.preview_khedmat_doctor === 'true')
+    ($ctx.auth?.info?.id && $props.profileData?.user_id && String($ctx.auth.info.id) === String($props.profileData.user_id))
   );
+
+  const handleActivationClick = async () => {
+    if (typeof window !== "undefined") {
+      window.open("https://www.paziresh24.com/_/khedmat/launcher/?direct=true", "_blank", "noopener,noreferrer");
+    }
+    try {
+      await $globalActions["Fragment.apiRequest"]?.apply(null, [
+        "POST",
+        "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
+        undefined,
+        {
+          event_group: "khedmat_click_activation",
+          doctor_user_id: $props.profileData?.user_id,
+          doctor_slug: $props.profileData?.seo?.slug,
+          user_id: $ctx.auth?.info?.id || currentUserInfo?.id,
+          terminal_id: getCookie("terminal_id")
+        }
+      ]);
+    } catch (e) {
+      console.error("Failed to log activation click:", e);
+    }
+  };
 
   const isInactive = Boolean(
     $props.isInactiveView ||

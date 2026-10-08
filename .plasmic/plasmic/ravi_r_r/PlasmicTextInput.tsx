@@ -66,7 +66,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
 import sty from "./PlasmicTextInput.module.css"; // plasmic-import: iKLtt-X_YZoa/css
 
 import SearchSvgIcon from "./icons/PlasmicIcon__SearchSvg"; // plasmic-import: W3TLlIDrGJdy/icon
@@ -267,7 +267,7 @@ function PlasmicTextInput__RenderFunc(props: {
       data-plasmic-override={overrides.root}
       data-plasmic-root={true}
       data-plasmic-for-node={forNode}
-      className={classNames(
+      className={classNames('patient-field-surface',
         projectcss.all,
         projectcss.root_reset,
         projectcss.plasmic_default_styles,
@@ -339,7 +339,7 @@ function PlasmicTextInput__RenderFunc(props: {
         aria-label={args["aria-label"]}
         aria-labelledby={args["aria-labelledby"]}
         autoFocus={args.autoFocus}
-        className={classNames(projectcss.all, projectcss.input, sty.input, {
+        className={classNames('patient-field-control patient-field-embedded', projectcss.all, projectcss.input, sty.input, {
           [sty.input___focusVisibleWithin]: triggers.focusVisibleWithin_root,
           [sty.inputcolor_dark]: hasVariant($state, "color", "dark"),
           [sty.inputisDisabled]: hasVariant($state, "isDisabled", "isDisabled"),

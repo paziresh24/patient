@@ -15,8 +15,6 @@ export type DoctorHomeFeedItemType =
   | 'empty';
 
 export interface DoctorHomeFeedStats {
-  performanceScore: number | null;
-  isPerformanceLoading: boolean;
   satisfactionRating: number | null;
   satisfactionReviewCount: number | null;
   isSatisfactionLoading: boolean;
@@ -33,6 +31,8 @@ export interface DoctorHomeFeedAlert {
   description?: string;
   sender?: string;
   created_at?: string;
+  /** Where the notification leads; rows without one open the detail sheet. */
+  url?: string | null;
 }
 
 export interface DoctorHomeFeedReview {

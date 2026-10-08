@@ -13,7 +13,7 @@ export const Chips: React.FC<ChipsProps> = props => {
   const { children, className, handleRemove, icon, ...rest } = props;
   return (
     <div
-      className={`rounded-full bg-[#c8d6e240] text-[#8394a3] px-3 py-1 font-semibold inline-block whitespace-nowrap text-xs ${className}`}
+      className={`${rest.onClick ? 'press cursor-pointer ' : ''}rounded-full bg-[#c8d6e240] text-[#8394a3] px-3 py-1 font-semibold inline-block whitespace-nowrap text-xs ${className}`}
       {...rest}
     >
       <div className="flex items-center justify-center space-s-1">

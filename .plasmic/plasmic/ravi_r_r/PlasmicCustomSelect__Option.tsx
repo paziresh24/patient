@@ -66,7 +66,7 @@ import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-impor
 
 import "@plasmicapp/react-web/lib/plasmic.css";
 
-import projectcss from "./plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
+import projectcss from "../fragment_design_system/plasmic.module.css"; // plasmic-import: qQzsBf58SqzNJX45iggq96/projectcss
 import sty from "./PlasmicCustomSelect__Option.module.css"; // plasmic-import: sV_mee6VG9G8/css
 
 import SUPER__PlasmicCustomSelect from "./PlasmicCustomSelect"; // plasmic-import: zIWWWwAA3-2B/render

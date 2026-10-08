@@ -19,13 +19,13 @@ const extractJalaliDateKey = (text: string): string | null => {
 };
 
 export const getNotificationDateKey = (notification: DoctorHomeFeedAlert): string => {
-  const fromText = extractJalaliDateKey(`${notification.title ?? ''} ${notification.description ?? ''}`);
-  if (fromText) return fromText;
-
   if (notification.created_at) {
     const parsed = moment(notification.created_at);
     if (parsed.isValid()) return parsed.format('jYYYY/jM/jD');
   }
+
+  const fromText = extractJalaliDateKey(`${notification.title ?? ''} ${notification.description ?? ''}`);
+  if (fromText) return fromText;
 
   return 'unknown';
 };

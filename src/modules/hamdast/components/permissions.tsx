@@ -16,7 +16,7 @@ export default function Permissions({ onClose }: { onClose?: () => void }) {
   }, [isError]);
 
   return (
-    <Modal {...modalProps} title="دسترسی مناسب نیست">
+    <Modal name="permissions" {...modalProps} title="دسترسی مناسب نیست">
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">{(error as any)?.response?.data?.reason}</span>
         <Button

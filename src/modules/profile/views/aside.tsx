@@ -2,21 +2,73 @@ import { splunkInstance } from '@/common/services/splunk';
 import { CENTERS } from '@/common/types/centers';
 import { getCookie } from 'cookies-next';
 import dynamic from 'next/dynamic';
+import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Services from './services';
 import pick from 'lodash/pick';
 import BookingGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_booking/PlasmicGlobalContextsProvider';
-import { FragmentRateReview } from './rateReview/fragmentRateReview';
-import Hamdast from '@/modules/hamdast/render';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
-import { SamanBooking } from '@/modules/samanBooking';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
+import RismanAsideSection from './rismanAside';
 import { HamdastKhedmatInactiveWrapper } from '@/modules/hamdast/components/khedmatInactiveWrapper';
+import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
+import {
+  hasCheraghFacilitiesDisplayData,
+  withoutHamdastCheraghWidgets,
+  type CenterFacilitiesMap,
+} from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const RecommendWrapper = dynamic(() => import('./recommend'));
 const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
 const PlasmicBookingAddressesCard = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'));
-const PlasmicRisman = dynamic(() => import('.plasmic/plasmic/risman/PlasmicRisman'));
+const FragmentRateReview = dynamic(
+  () => import('./rateReview/fragmentRateReview').then(m => ({ default: m.FragmentRateReview })),
+  {
+    loading() {
+      return <Skeleton w="100%" h="30rem" rounded="lg" />;
+    },
+  },
+);
+const Hamdast = dynamic(() => import('@/modules/hamdast/render').then(m => ({ default: m.Hamdast })), {
+  loading() {
+    return <Skeleton w="100%" h="4rem" rounded="lg" />;
+  },
+});
+const OfficeFacilitiesWidget = dynamic(
+  () =>
+    import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget').then(m => ({
+      default: m.OfficeFacilitiesWidget,
+    })),
+  {
+    loading() {
+      return <Skeleton w="100%" h="4rem" rounded="lg" />;
+    },
+  },
+);
+
+/**
+ * Progressive profile: load the aside's lazy chunks before its sections are revealed. A `dynamic()`
+ * component renders nothing (or its loading box) on first mount and grows when the chunk lands —
+ * after the section is already on screen, shifting everything below it (CLS). Once these chunks
+ * are loaded, the component mounts at its real size before the frame is painted.
+ */
+let asideChunksLoaded = false;
+/** True once the chunks were loaded in this page session (a revisit must not flash skeletons). */
+export const areAsideChunksLoaded = () => asideChunksLoaded;
+
+export const preloadAsideChunks = () =>
+  // next/dynamic's `preload` is not reachable on the forwardRef it returns, and the dynamic() calls
+  // must keep their inline `import()` (Next's loadable transform registers them for SSR hydration),
+  // so the same modules are imported here; the dynamic components then resolve from webpack's cache.
+  Promise.all([
+    import('./recommend'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'),
+    import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesCard'),
+    import('./rateReview/fragmentRateReview'),
+    import('@/modules/profile/components/officeFacilities/officeFacilitiesWidget'),
+  ]).then(() => {
+    asideChunksLoaded = true;
+  });
 
 export const Aside = (data: any) => {
   const {
@@ -40,9 +92,13 @@ export const Aside = (data: any) => {
     hamdastWidgetsData,
     hamdastWidgets,
     user_id,
+    centerFacilities,
+    progressivePending,
   } = data;
 
-  const isSamanBookingEnabled = useFeatureIsOn('saman-booking');
+  const profileHamdastWidgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(hamdastWidgets));
+  const facilitiesByCenter: CenterFacilitiesMap =
+    centerFacilities && typeof centerFacilities === 'object' ? centerFacilities : {};
 
   const profileData = pick(data, [
     'information',
@@ -60,19 +116,9 @@ export const Aside = (data: any) => {
 
   return [
     {
-      id: 'saman-booking',
-      isShow: isSamanBookingEnabled,
-      function: () => {
-        return {
-          expertises,
-          doctorCity: information.city_en_slug,
-        };
-      },
-      children: (props: any) => <SamanBooking {...props} slug={seo.slug} displayName={information.display_name} {...props} />,
-    },
-    {
+      sectionId: 'booking' as SectionId,
       id: 'book-me',
-      isShow: centers?.length > 0 && !isSamanBookingEnabled,
+      isShow: centers?.length > 0,
       function: () => {
         return {
           id: information.id,
@@ -84,29 +130,42 @@ export const Aside = (data: any) => {
           slug: seo.slug,
           profileData,
           isBulk,
+          progressivePending,
+          preview: data.bookingPreview,
         };
       },
-      children: (props: any) => <Services {...props} enabledWidgets={hamdastWidgets} dontShowDeactiveBox={!!fragmentComponents?.risman} />,
-    },
-    {
-      id: 'risman',
-      isShow: !customize.partnerKey && !!fragmentComponents?.risman && isBulk,
       children: (props: any) => (
-        <Fragment2
-          name="Risman"
-          Component={PlasmicRisman}
-          args={{
-            data: fragmentComponents?.risman,
-            slug: seo.slug,
-          }}
+        <Services
+          {...props}
+          enabledWidgets={profileHamdastWidgets}
+          hamdastWidgetsData={hamdastWidgetsData}
+          dontShowDeactiveBox={!!fragmentComponents?.risman}
         />
       ),
     },
     {
+      sectionId: 'risman' as SectionId,
+      id: 'risman',
+      isShow: !customize.partnerKey && !!fragmentComponents?.risman,
+      children: () => (
+        <RismanAsideSection
+          risman={fragmentComponents?.risman}
+          slug={seo.slug}
+          centers={centers ?? []}
+          partnerKey={customize?.partnerKey}
+        />
+      ),
+    },
+    {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
-      children: () =>
-        hamdastWidgets
+      children: () => {
+        // When book-me/Services is shown, services-placement widgets render there (after online visit).
+        const servicesOwnsWidgets = centers?.length > 0;
+        if (servicesOwnsWidgets) return null;
+
+        return profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('services'))
           ?.map((widget: any) => (
             <Hamdast
@@ -120,11 +179,13 @@ export const Aside = (data: any) => {
                 placement_metadata: widget.placements_metadata,
               }}
             />
-          )),
+          ));
+      },
     },
-    // Rcommend
+    // Recommend
     {
-      isShow: information?.should_recommend_other_doctors && centers[0] && expertises?.expertises?.[0],
+      sectionId: 'recommend' as SectionId,
+      isShow: information?.should_recommend_other_doctors && centers?.[0] && expertises?.expertises?.[0],
       function: () => {
         return {
           doctorId: information.id,
@@ -159,8 +220,11 @@ export const Aside = (data: any) => {
     },
     // Reviews
     {
+      sectionId: 'reviews' as SectionId,
       id: 'reviews',
       isShow: customize.showRateAndReviews && fragmentComponents?.raviComponentTopOrderProfile,
+      // Mobile-only copy; off unless the top-order flag is on — no skeleton for it while pending.
+      pendingSkeleton: !!fragmentComponents?.raviComponentTopOrderProfile,
       children: (props: any) => (
         <div className="md:hidden flex flex-col gap-y-3">
           <FragmentRateReview profileData={profileData} />
@@ -169,6 +233,7 @@ export const Aside = (data: any) => {
     },
     // Centers Info
     {
+      sectionId: 'centers' as SectionId,
       id: 'phone-and-address',
       isShow: centers?.some?.((center: any) => center.id !== CENTERS.CONSULT),
       function: () => {
@@ -198,7 +263,7 @@ export const Aside = (data: any) => {
                     server_id: information.server_id,
                     slug: seo.slug,
                     id: information.id,
-                    expertise: expertises.expertises[0].alias_title,
+                    expertise: expertises?.expertises?.[0]?.alias_title,
                     group_expertise: expertises.group_expertises[0].name,
                   },
                   center: {
@@ -226,7 +291,7 @@ export const Aside = (data: any) => {
                     server_id: information.server_id,
                     slug: seo.slug,
                     id: information.id,
-                    expertise: expertises.expertises[0].alias_title,
+                    expertise: expertises?.expertises?.[0]?.alias_title,
                     group_expertise: expertises.group_expertises[0].name,
                   },
                   center: {
@@ -274,46 +339,52 @@ export const Aside = (data: any) => {
                       description: removeHtmlTagInString(center.description ?? '').trim(),
                       userCenterId: center.user_center_id,
                       centerName: center.name,
-                      children: (
-                        <div className="flex flex-col w-full gap-2">
-                          {hamdastWidgets.some(
-                            (widget: any) =>
-                              widget?.placement?.includes?.('center_info') &&
-                              widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
-                          ) &&
-                            hamdastWidgets
-                              ?.filter(
-                                (widget: any) =>
-                                  widget?.placement?.includes?.('center_info') &&
-                                  widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
-                              )
-                              ?.map((widget: any) => (
-                                <Hamdast
-                                  key={widget.id}
-                                  id={widget.id}
-                                  app={widget?.app}
-                                  backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
-                                  profileData={profileData}
-                                  widgetData={{
-                                    placement: widget?.placement,
-                                    placement_metadata: widget.placements_metadata,
-                                    center_id: center.id,
-                                  }}
-                                />
-                              ))}
-                          {!hamdastWidgets?.some(
-                            (widget: any) =>
-                              (widget?.app === 'khedmat' || widget?.id === 'rrr3pbcc8ixyi8p') &&
-                              widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
-                          ) && (
-                            <HamdastKhedmatInactiveWrapper
-                              profileData={profileData}
-                              centerId={center.id}
-                              userId={user_id}
-                            />
-                          )}
-                        </div>
-                      ),
+                      children: (() => {
+                        const centerFacilityData = facilitiesByCenter[String(center.id)];
+                        const showBikoCheragh = hasCheraghFacilitiesDisplayData(centerFacilityData);
+                        const centerWidgets = profileHamdastWidgets.filter(
+                          (widget: any) =>
+                            widget?.placement?.includes?.('center_info') &&
+                            widget.placements_metadata?.center_info?.center_ids?.includes?.(center.id),
+                        );
+                        const hasKhedmat = centerWidgets.some(
+                          (widget: any) => widget?.app === 'khedmat' || widget?.id === 'rrr3pbcc8ixyi8p',
+                        );
+                        return (
+                          <div className="flex flex-col w-full gap-2">
+                            {showBikoCheragh && centerFacilityData && (
+                              <OfficeFacilitiesWidget
+                                key={`biko-cheragh-${center.id}`}
+                                data={centerFacilityData}
+                                centerId={center.id}
+                                doctorName={`${information?.name ?? ''} ${information?.family ?? ''}`.trim()}
+                                profileSlug={seo?.slug}
+                              />
+                            )}
+                            {centerWidgets.map((widget: any) => (
+                              <Hamdast
+                                key={widget.id}
+                                id={widget.id}
+                                app={widget?.app}
+                                backendData={hamdastWidgetsData?.[widget.id] ?? undefined}
+                                profileData={profileData}
+                                widgetData={{
+                                  placement: widget?.placement,
+                                  placement_metadata: widget.placements_metadata,
+                                  center_id: center.id,
+                                }}
+                              />
+                            ))}
+                            {!hasKhedmat && (
+                              <HamdastKhedmatInactiveWrapper
+                                profileData={profileData}
+                                centerId={center.id}
+                                userId={user_id}
+                              />
+                            )}
+                          </div>
+                        );
+                      })(),
                     }}
                   />
                 )),
@@ -323,10 +394,11 @@ export const Aside = (data: any) => {
       ),
     },
     {
+      sectionId: 'widgets' as SectionId,
       isShow: !customize?.partnerKey,
       noWrapper: true,
       children: () =>
-        hamdastWidgets
+        profileHamdastWidgets
           ?.filter((widget: any) => widget?.placement?.includes?.('sidebar'))
           ?.map((widget: any) => (
             <Hamdast

@@ -1,3 +1,4 @@
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -72,6 +73,7 @@ import WhatsappSvgIcon from './icons/PlasmicIcon__WhatsappSvg'; // plasmic-impor
 import CheckSvgIcon from './icons/PlasmicIcon__CheckSvg'; // plasmic-import: Zop7nqClMso8/icon
 import Icon6Icon from './icons/PlasmicIcon__Icon6'; // plasmic-import: UYWDQf69XzlE/icon
 import Icon24Icon from './icons/PlasmicIcon__Icon24'; // plasmic-import: bFoMwbPekE8y/icon
+import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -143,6 +145,8 @@ function PlasmicServices__RenderFunc(props: {
   overrides: PlasmicServices__OverridesType;
   forNode?: string;
 }) {
+  // A/B: online-visit price shown with the invoice's 3% VAT for half the patients.
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('profile');
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
@@ -239,10 +243,10 @@ function PlasmicServices__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return `${($props.service.free_price / 10).toLocaleString()} تومان`;
+                  return <TomanPrice>{(withOnlineVisitVat($props.service.free_price, onlinePriceWithVat) / 10).toLocaleString()}</TomanPrice>;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
-                    return '-\u062a\u0648\u0645\u0627\u0646';
+                    return <TomanPrice>-</TomanPrice>;
                   }
                   throw e;
                 }
@@ -288,7 +292,7 @@ function PlasmicServices__RenderFunc(props: {
                     [sty.freeBoxtype_onlineVisit__lnM17QAlK]: hasVariant($state, 'type', 'onlineVisit'),
                   })}
                 >
-                  <img src="https://hami.paziresh24.com/hami-logo.svg" className="w-6 h-6" />
+                  <img src="https://hami.paziresh24.com/hami-logo.svg" alt="پیام‌رسان پذیرش۲۴" className="w-6 h-6" />
 
                   <div
                     className={classNames(projectcss.all, projectcss.__wab_text, sty.text__jNh3G, {
@@ -302,7 +306,6 @@ function PlasmicServices__RenderFunc(props: {
               {(
                 hasVariant($state, 'type', 'onlineVisit')
                   ? (() => {
-                    console.log($props.onlineVisit.channels);
                     try {
                       return !$props.onlineVisit.channels.includes('whatsapp');
                     } catch (e) {
@@ -324,6 +327,7 @@ function PlasmicServices__RenderFunc(props: {
                       [sty.svgtype_onlineVisit__lpwaK7QAlK]: hasVariant($state, 'type', 'onlineVisit'),
                     })}
                     role={'img'}
+                    aria-label={'ایتا'}
                   />
 
                   <div
@@ -337,32 +341,6 @@ function PlasmicServices__RenderFunc(props: {
               ) : null}
             </div>
           </div>
-          {(
-            hasVariant($state, 'type', 'onlineVisit') && hasVariant(globalVariants, 'screen', 'mobileOnly')
-              ? (() => {
-                try {
-                  return !$props.seo.slug.includes('دکتر-رسول-اسماعیلی-0');
-                } catch (e) {
-                  if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
-                    return true;
-                  }
-                  throw e;
-                }
-              })()
-              : hasVariant($state, 'type', 'onlineVisit')
-                ? true
-                : false
-          ) ? (
-            <div
-              className={classNames(projectcss.all, projectcss.__wab_text, sty.text__orRx, {
-                [sty.texttype_onlineVisit__orRx7QAlK]: hasVariant($state, 'type', 'onlineVisit'),
-              })}
-            >
-              {hasVariant($state, 'type', 'onlineVisit')
-                ? '\u062a\u0636\u0645\u06cc\u0646 \u0628\u0627\u0632\u067e\u0631\u062f\u0627\u062e\u062a \u0645\u0628\u0644\u063a \u0648\u06cc\u0632\u06cc\u062a \u062f\u0631 \u0635\u0648\u0631\u062a \u0646\u0627\u0631\u0636\u0627\u06cc\u062a\u06cc'
-                : '\u0627\u0645\u06a9\u0627\u0646 \u062f\u0631\u06cc\u0627\u0641\u062a \u0632\u0648\u062f\u062a\u0631\u06cc\u0646 \u0646\u0648\u0628\u062a'}
-            </div>
-          ) : null}
           {(() => {
             try {
               return $props.onlineVisit.channels.includes('secure_call');
@@ -387,6 +365,14 @@ function PlasmicServices__RenderFunc(props: {
             hasVariant($state, 'type', 'onlineVisit')
               ? (() => {
                 try {
+                  // When chat-lifecycle days are provided, always show that line (replaces hardcoded 3-day copy).
+                  if ($props.service?.chat_lifecycle_auto_close_days != null) {
+                    return true;
+                  }
+                  // While lifecycle is loading, hide the legacy 3-day sentence to avoid a misleading flash.
+                  if ($props.service?.chat_lifecycle_loading) {
+                    return false;
+                  }
                   return $props.expertises.group_expertises[0].id !== 21 && $props.expertises.group_expertises[0].id !== 47;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
@@ -402,17 +388,43 @@ function PlasmicServices__RenderFunc(props: {
                 [sty.texttype_onlineVisit___7Hl7X7QAlK]: hasVariant($state, 'type', 'onlineVisit'),
               })}
             >
-              <React.Fragment>
-                <React.Fragment>{'\u062a\u0627 '}</React.Fragment>
-                <span className={'plasmic_default__all plasmic_default__span'} style={{ fontWeight: 700 }}>
-                  {'\u06f3 \u0631\u0648\u0632'}
-                </span>
-                <React.Fragment>
-                  {
-                    ' \u0645\u06cc\u200c\u062a\u0648\u0627\u0646\u06cc\u062f \u0647\u0631 \u0633\u0648\u0627\u0644\u06cc \u062f\u0627\u0631\u06cc\u062f \u0627\u0632 \u067e\u0632\u0634\u06a9 \u0628\u067e\u0631\u0633\u06cc\u062f'
+              {(() => {
+                try {
+                  const lifecycleDays = $props.service?.chat_lifecycle_auto_close_days;
+                  if (lifecycleDays != null) {
+                    return (
+                      <React.Fragment>
+                        <React.Fragment>{'\u062a\u0627 '}</React.Fragment>
+                        <span className={'plasmic_default__all plasmic_default__span'} style={{ fontWeight: 700 }}>
+                          {`${lifecycleDays} \u0631\u0648\u0632`}
+                        </span>
+                        <React.Fragment>
+                          {
+                            ' \u067e\u0633 \u0627\u0632 \u0648\u06cc\u0632\u06cc\u062a\u060c \u067e\u0632\u0634\u06a9 \u0634\u0645\u0627 \u0631\u0627 \u0647\u0645\u0631\u0627\u0647\u06cc \u062e\u0648\u0627\u0647\u062f \u06a9\u0631\u062f'
+                          }
+                        </React.Fragment>
+                      </React.Fragment>
+                    );
                   }
-                </React.Fragment>
-              </React.Fragment>
+                } catch (e) {
+                  if (!(e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError')) {
+                    throw e;
+                  }
+                }
+                return (
+                  <React.Fragment>
+                    <React.Fragment>{'\u062a\u0627 '}</React.Fragment>
+                    <span className={'plasmic_default__all plasmic_default__span'} style={{ fontWeight: 700 }}>
+                      {'\u06f3 \u0631\u0648\u0632'}
+                    </span>
+                    <React.Fragment>
+                      {
+                        ' \u0645\u06cc\u200c\u062a\u0648\u0627\u0646\u06cc\u062f \u0647\u0631 \u0633\u0648\u0627\u0644\u06cc \u062f\u0627\u0631\u06cc\u062f \u0627\u0632 \u067e\u0632\u0634\u06a9 \u0628\u067e\u0631\u0633\u06cc\u062f'
+                      }
+                    </React.Fragment>
+                  </React.Fragment>
+                );
+              })()}
             </div>
           ) : null}
           {(
@@ -451,7 +463,7 @@ function PlasmicServices__RenderFunc(props: {
                         } else {
                           humanizedDuration = `${+hours} ساعت و ${+minutes} دقیقه`;
                         }
-                        return `مدت زمان گفتگو: <b>${humanizedDuration}</b>`;
+                        return `مدت زمان گفت‌وگو: <b>${humanizedDuration}</b>`;
                       })();
                     } catch (e) {
                       if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
@@ -527,7 +539,7 @@ function PlasmicServices__RenderFunc(props: {
             hasVariant($state, 'type', 'onlineVisit')
               ? (() => {
                 try {
-                  return `https://apigw.paziresh24.com/ravi/v1/online_visit_absent_score?where=(slug,eq,${$props.seo.slug})`;
+                  return `https://ravi-apis.paziresh24.com/ravi/v1/online-visit-absent-score/doctors/${encodeURIComponent($props.seo.slug)}`;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
                     return undefined;

@@ -185,11 +185,6 @@
   color: var(--token--OFi8MN_ymYh);
   height: 1em;
 }
-.moreOptionsMenu:global(.__wab_instance) {
-  position: relative;
-  width: auto;
-  min-width: var(--token-W6cMLA0AZVBO);
-}
 .linkSubtitle {
   display: flex;
   position: relative;
@@ -731,6 +726,47 @@
   flex-shrink: 1;
   margin-bottom: -6px;
   min-width: 0;
+  line-height: 1.6;
+}
+/* Always one line in every card (copy is shortened by compactTopTitle); "…" only as a safety net.
+   Shown as a soft pill centred over its button: muted label, dark value. */
+.span__mY5Gg {
+  text-align: center;
+  margin-bottom: 2px;
+  max-width: 100%;
+  container-type: inline-size;
+}
+/* 320–350px phones: the column is ~130px, too narrow for «اولین نوبت: تا ۳ ساعت دیگر» → «نوبت: …» */
+@container (max-width: 150px) {
+  .span__mY5Gg :global(.top-title-optional) {
+    display: none;
+  }
+}
+/* Below phone widths (split screen, <320px): tighter pill so the line still fits */
+@container (max-width: 124px) {
+  .span__mY5Gg > div {
+    padding: 2px 4px;
+    font-size: 11px;
+  }
+}
+.span__mY5Gg > div {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+}
+.span__mY5Gg > div:empty {
+  display: none;
+}
+.span__mY5Gg b {
+  color: #1e293b;
+  font-weight: 600;
 }
 .freeBox__xzb64 {
   display: flex;
@@ -865,4 +901,17 @@
   max-width: 100%;
   text-align: left;
   min-width: 0;
+}
+
+/* Press feedback (state layer + slight scale), skipped while an inner button is pressed. */
+.root {
+  transition: transform 120ms ease-out, filter 120ms ease-out;
+}
+.root:active:not(:has(button:active, [role="button"]:active, .__wab_instance:active)) {
+  transform: scale(0.985);
+}
+@media (prefers-reduced-motion: reduce) {
+  .root:active {
+    transform: none;
+  }
 }

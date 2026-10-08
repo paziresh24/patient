@@ -1,11 +1,9 @@
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
-import { useConsultSearch, useSearch as useSearchRequest } from '@/common/apis/services/search/search';
+import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
 import { Center } from '@/common/types/doctorParams';
-import { useRouter } from 'next/router';
-import { useEffect, useMemo, useState } from 'react';
+import { useSearchRouter } from './useSearchRouter';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
-import { useFeatureValue } from '@growthbook/growthbook-react';
-import { shouldShowTopSuggestedConsult } from '../functions/shouldShowTopSuggestedConsult';
 
 type Filter = {
   items: {
@@ -74,6 +72,16 @@ export type Badge = {
   description?: string;
 };
 
+// DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13): backend-computed
+// sibling key next to `search` — absent entirely when there is no suggestion (Q-1/Q-3/M-5). `banner`
+// and `card` are shaped exactly like `search.result[]` items (SearchV1Resource::shapePromotedOnlineVisit).
+export type PromotedOnlineVisit = {
+  banner: Result;
+  card?: Result;
+  display_index: number;
+  is_promoted: boolean;
+};
+
 type SeoInfo = {
   title: string;
   heading: string;
@@ -99,9 +107,8 @@ export const useSearch = () => {
   const {
     query: { params, ...query },
     asPath,
-  } = useRouter();
+  } = useSearchRouter();
   const geoLocation = useSearchStore(state => state.geoLocation);
-  const showSuggestedDoctor = useFeatureValue('fragment::top-suggested-card-feature', { enable: true });
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
   const searchRequest = useSearchRequest({
@@ -114,39 +121,6 @@ export const useSearch = () => {
     },
   });
 
-  const resultType = searchRequest?.data?.selected_filters?.result_type;
-  const resultTypeValue = Array.isArray(resultType) ? resultType[0] : resultType;
-  const isResultTypeExcluded =
-    !resultTypeValue ||
-    (resultTypeValue !== 'فقط کلینیک‌ها و بیمارستان‌ها' && resultTypeValue !== 'ابزارک‌های سلامتی');
-  const canShowTopSuggestedConsult = shouldShowTopSuggestedConsult(searchRequest?.data?.query_attributes);
-
-  const searchConsultEnabled =
-    !!searchRequest?.data &&
-    !searchRequest?.data?.search.result[0]?.actions?.find((action: any) => action.top_title.includes('آنلاین و آماده مشاوره')) === true &&
-    (!searchRequest?.data?.selected_filters?.turn_type || searchRequest?.data?.selected_filters?.turn_type !== 'consult') &&
-    isResultTypeExcluded &&
-    (!searchRequest?.data?.search?.pagination?.page || searchRequest?.data?.search?.pagination?.page === 1) &&
-    !searchRequest?.data?.search.is_landing &&
-    canShowTopSuggestedConsult &&
-    (params?.length !== 1 || Object.keys(query).length > 0) &&
-    showSuggestedDoctor?.enable;
-
-  const searchConsultRequest = useConsultSearch(
-    {
-      route: ['ir', (params as string[])?.[1] ?? '']?.join('/') ?? '',
-      query: {
-        ...query,
-        turn_type: 'consult',
-        limit: 2,
-      },
-      timeout: 700,
-    },
-    {
-      enabled: searchConsultEnabled,
-    },
-  );
-
   const {
     search = { result: [], is_landing: false, pagination: { limit: 20, page: 1 }, total: 0, query_id: '' },
     filters = [],
@@ -155,6 +129,7 @@ export const useSearch = () => {
     selected_filters: selectedFilters = {},
     seo_info: seoInfo = undefined,
     footers = undefined,
+    promoted_online_visit: promotedOnlineVisit = undefined,
   }: {
     search: Search | undefined;
     filters: Filter[];
@@ -163,33 +138,73 @@ export const useSearch = () => {
     selected_filters: Record<string, string | string[]>;
     seo_info: SeoInfo | undefined;
     footers: Footers | undefined;
+    promoted_online_visit?: PromotedOnlineVisit;
   } = useMemo(() => {
     return searchRequest.data ?? {};
   }, [searchRequest.data]);
 
+  // DR-07 §13 condition 2: derived synchronously from the same `searchRequest.data` object that
+  // `search` above comes from (plain useMemo, no useState/useEffect of its own) — so it lands in the
+  // exact same render as `search`/`result` and never lags a tick behind them. `banner`/`card` are
+  // mapped onto the old `.search.result[0]`/`.search.result[1]` positions so the untouched Plasmic
+  // markup (which still reads `searchConsultResponse.search.result[...]`) keeps rendering byte-identical
+  // output. `is_promoted` is stamped onto the card item itself so the generic result-card repeater can
+  // branch its click analytics off `currentItem.is_promoted` without any new prop plumbing.
+  const searchConsultResponseData = useMemo(() => {
+    if (!promotedOnlineVisit) return {};
+    const items = [
+      promotedOnlineVisit.banner,
+      promotedOnlineVisit.card ? { ...promotedOnlineVisit.card, is_promoted: promotedOnlineVisit.is_promoted } : undefined,
+    ].filter(Boolean);
+    return {
+      search: { result: items },
+      display_index: promotedOnlineVisit.display_index,
+    };
+  }, [promotedOnlineVisit]);
+
   const [result, setResult] = useState(search?.result ?? []);
-  const [isLoading, setIsLoading] = useState(searchRequest.isLoading || searchConsultRequest.isLoading);
+  const [isLoading, setIsLoading] = useState(searchRequest.isLoading);
+
+  // A new URL means new results are coming. This used to be an effect only, so the first commit for the
+  // new path still rendered the PREVIOUS list (a whole extra render of every card — about half of the
+  // page's render work on a mid-range phone, docs/performance.md §۳.۱۴) and only then flipped to
+  // "loading + empty". Adjusting state while rendering (React's documented pattern) makes that first
+  // commit already show loading + empty. The commits after it — and so every effect that depends on
+  // `result`/`isLoading` — are the same as before, so analytics events do not change.
+  const [seenPath, setSeenPath] = useState(asPath);
+  if (seenPath !== asPath) {
+    setSeenPath(asPath);
+    setIsLoading(true);
+    if (!query.page) setResult([]);
+  }
 
   useEffect(() => {
     setIsLoading(true);
     if (!query.page) {
-      setResult([]);
+      // Already emptied while rendering; keep the identity so this does not schedule another render.
+      setResult(prev => (prev.length === 0 ? prev : []));
     }
   }, [asPath]);
 
+  // Also re-run on asPath: a URL change always starts loading (above), but a URL whose query is
+  // already cached (keep-alive search shown again at `/s/?` vs `/s`, Back to a cached search) hands
+  // back the *same* data object — keyed on [search] alone, loading never ended.
+  // A page > 1 is appended only once per data object, so a re-run can't duplicate it.
+  const appliedSearch = useRef<Search | null>(null);
   useEffect(() => {
-    if (searchRequest.isSuccess) {
-      setIsLoading(false);
-      if (search?.result.length === 0) {
-        return setResult([]);
-      }
-      if (search?.pagination?.page > 1) {
-        setResult(prev => [...prev, ...search.result]);
-      } else {
-        setResult([...search.result]);
-      }
+    if (!searchRequest.isSuccess || searchRequest.isPreviousData) return;
+    setIsLoading(false);
+    const alreadyApplied = appliedSearch.current === search;
+    appliedSearch.current = search;
+    if (search?.result.length === 0) {
+      return setResult([]);
     }
-  }, [search]);
+    if (search?.pagination?.page > 1) {
+      if (!alreadyApplied) setResult(prev => [...prev, ...search.result]);
+    } else {
+      setResult([...search.result]);
+    }
+  }, [search, asPath, searchRequest.isSuccess, searchRequest.isPreviousData]);
 
   const isLanding = useMemo(
     () => (!isLoading ? search.is_landing : params?.length === 1 && query.text === undefined),
@@ -235,7 +250,6 @@ export const useSearch = () => {
     isConsult,
     search,
     responseData: searchRequest?.data ?? {},
-    searchConsultResponseData:
-      searchConsultEnabled && !searchConsultRequest?.data?.search?.is_landing ? searchConsultRequest?.data ?? {} : {},
+    searchConsultResponseData,
   };
 };

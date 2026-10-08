@@ -6,6 +6,7 @@ import {
   DefaultProfileSeoSimilarLinksProps
 } from "./plasmic/paziresh_24_profile/PlasmicProfileSeoSimilarLinks";
 import { HTMLElementRefOf } from "@plasmicapp/react-web";
+import Link from "next/link";
 
 // Your component props start with props for variants and slots you defined
 // in Plasmic, but you can add more here, like event handlers that you can
@@ -42,7 +43,25 @@ function ProfileSeoSimilarLinks_(
   // By default, we are just piping all ProfileSeoSimilarLinksProps here, but feel free
   // to do whatever works for you.
 
-  return <PlasmicProfileSeoSimilarLinks root={{ ref }} {...props} />;
+  // SEO: the generated item is a <div onClick> (router.push) — invisible to crawlers.
+  // Render the clickable box as a real <a href> (next/link: client navigation, and the link is in
+  // the server HTML). The generated onClick is dropped so navigation happens once.
+  const { url } = props;
+  return (
+    <PlasmicProfileSeoSimilarLinks
+      root={{ ref }}
+      {...props}
+      freeBox={
+        url
+          ? {
+              render: ({ onClick, ...boxProps }: any) => (
+                <Link href={url} prefetch={false} {...boxProps} />
+              ),
+            }
+          : undefined
+      }
+    />
+  );
 }
 
 const ProfileSeoSimilarLinks = React.forwardRef(ProfileSeoSimilarLinks_);

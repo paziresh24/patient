@@ -33,7 +33,7 @@ export const LayoutWithHeaderAndFooter = ({
   const isWebView = useWebView();
 
   return (
-    <div className={classNames('min-h-screen w-full flex flex-col', { 'pb-16 md:pb-0': showBottomNavigation }, className)}>
+    <div className={classNames('min-h-screen w-full flex flex-col', { 'pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0': showBottomNavigation }, className)}>
       {customize.showHeader && !isWebView && showHeader && (
         <Header
           showSearchSuggestionButton={showSearchSuggestionButton}
@@ -41,7 +41,7 @@ export const LayoutWithHeaderAndFooter = ({
           shouldShowPromoteApp={shouldShowPromoteApp}
         />
       )}
-      <div className="flex flex-col flex-grow w-full">{children}</div>
+      <div className="flex min-h-0 w-full flex-grow flex-col">{children}</div>
       {customize.showFooter &&
         !isWebView &&
         showFooter &&

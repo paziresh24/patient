@@ -1,21 +1,40 @@
+import haptic from '@/common/utils/haptics';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
+import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
+import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
 import useCustomize from '@/common/hooks/useCustomize';
+import useResponsive from '@/common/hooks/useResponsive';
+import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useSearchStore } from '@/modules/search/store/search';
-import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { useRouter } from 'next/dist/client/router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useRef } from 'react';
 import Text from '../../atom/text/text';
 import CalenderIcon from '../../icons/calender';
-import ElementIcon from '../../icons/element';
+import ChatIcon from '../../icons/chat';
 import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
-import useResponsive from '@/common/hooks/useResponsive';
-import ChatIcon from '../../icons/chat';
+
+const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
+
+const ChatIconWithBadge = ({ count }: { count: number }) => (
+  <div className="relative">
+    {count > 0 && (
+      <span
+        aria-label={`${count} پیام خوانده‌نشده`}
+        className="absolute -top-1 -left-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium leading-none text-white"
+      >
+        {unreadBadgeLabel(count)}
+      </span>
+    )}
+    <ChatIcon />
+  </div>
+);
 
 export const BottomNavigation = () => {
   const router = useRouter();
@@ -28,44 +47,41 @@ export const BottomNavigation = () => {
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
   const customize = useCustomize(state => state.customize);
+  const deviceCached = useDoctorDeviceCached();
+  const isDoctor = hasDoctorIdentity(user, deviceCached);
+
+  const isHiddenOnScroll = useHideOnScroll();
   const { isMobile } = useResponsive();
+  // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
+  const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
+  const wasInChatsRef = useRef(false);
 
-  const dashboardDoctorList = useFeatureValue('dashboard:doctor-list', { ids: [''] });
-  const isEnabledDashboard = useFeatureIsOn('dashboard:enable');
-  const isEnabledLauncher = useFeatureIsOn('launcher-flag');
-  const launcherAsMainHome = useFeatureIsOn('launcher-as-main-home');
-  const showMyappsMenu = useFeatureIsOn('hamdast:show_myapps_menu');
+  // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-bottom-nav-hidden', isHiddenOnScroll);
+    return () => document.documentElement.removeAttribute('data-bottom-nav-hidden');
+  }, [isHiddenOnScroll]);
 
-  const isShowDashboard =
-    !customize.partnerKey &&
-    (isEnabledDashboard || dashboardDoctorList.ids.includes(user?.id?.toString() ?? '') || dashboardDoctorList.ids.includes('*'));
+  const isShowDashboard = !customize.partnerKey;
 
-  const servicesMenu = useMemo(() => {
-    if (user.provider?.job_title === 'doctor' && !customize.partnerKey) {
-      return {
-        name: user.provider?.job_title === 'doctor' ? 'داشبورد' : 'پروفایل',
-        icon: <ElementIcon />,
-        fillIcon: <ElementIcon isSolid />,
-        link: '/_/',
-        pattern: '/_',
-        privateRoute: true,
-        exact: false,
-      };
-    }
+  const isDoctorShell = isDoctor && !customize.partnerKey;
 
-    return {
-      name: 'پروفایل',
-      icon: <UserCircle />,
-      fillIcon: <UserCircle />,
-      link: '/patient',
-      pattern: '/patient',
-      privateRoute: false,
-      exact: false,
-    };
-  }, [isShowDashboard, isEnabledLauncher, isEnabledDashboard, customize.partnerKey, user?.id]);
+  const servicesMenu = {
+    name: 'پروفایل',
+    icon: <UserCircle />,
+    fillIcon: <UserCircle />,
+    link: '/patient',
+    pattern: '/patient',
+    privateRoute: false,
+    exact: false,
+  };
 
   useEffect(() => {
     isLogin && handleGetTurnsCount();
+    // Reading chats is what clears the badge: refresh right after leaving them, not on every navigation.
+    const inChats = router.pathname.startsWith('/_/chats');
+    if (wasInChatsRef.current && !inChats && isLogin && isMobile) chatsUnread.refetch();
+    wasInChatsRef.current = inChats;
   }, [router.asPath, isLogin]);
 
   const handleGetTurnsCount = async () => {
@@ -95,16 +111,6 @@ export const BottomNavigation = () => {
       privateRoute: true,
     },
     {
-      name: 'ابزارک‌های من',
-      icon: <ElementIcon />,
-      fillIcon: <ElementIcon isSolid />,
-      link: '/_/myapps/',
-      exact: true,
-      pattern: '',
-      privateRoute: true,
-      hide: !showMyappsMenu,
-    },
-    {
       name: 'جستجو',
       icon: <SearchIcon />,
       fillIcon: <SearchIcon />,
@@ -115,8 +121,8 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIcon />,
-      fillIcon: <ChatIcon />,
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
@@ -130,7 +136,8 @@ export const BottomNavigation = () => {
       icon: <HomeIcon />,
       fillIcon: <HomeIcon isSolid />,
       link: isApplication ? '/apphome' : '/',
-      pattern: isApplication ? '/apphome' : '/',
+      // both homes count as «خانه» (/apphome can also be opened outside the app shell)
+      pattern: ['/', '/apphome'],
       privateRoute: false,
       exact: false,
     },
@@ -145,14 +152,14 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIcon />,
-      fillIcon: <ChatIcon />,
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
       exact: false,
     },
-    user.provider?.job_title === 'doctor' && isShowDashboard
+    isDoctor
       ? {
           name: 'مراجعین من',
           icon: <CalenderIcon />,
@@ -163,7 +170,7 @@ export const BottomNavigation = () => {
           privateRoute: true,
         }
       : {
-          name: 'نوبت های من',
+          name: 'نوبت‌های من',
           icon: (
             <div className="relative">
               {!!turnsCount.presence && (
@@ -195,31 +202,55 @@ export const BottomNavigation = () => {
     router.push(link);
   };
 
-  return (
-    <div className="fixed bottom-0 left-0 z-40 flex items-center justify-between w-full min-h-16 h-16 px-4 bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db]">
-      {(user.provider?.job_title === 'doctor' && launcherAsMainHome ? doctorMenu.filter(item => !item?.hide) : menus).map(
-        ({ icon, fillIcon, name, link, privateRoute, pattern, exact }, index) => (
-          <div
-            key={index}
-            onClick={() => handleChangeRoute(link, privateRoute)}
-            className={classNames(
-              'flex cursor-pointer flex-col items-center space-y-1 w-[70px] font-medium text-slate-700 transition-all scale-95',
-              {
-                '!text-primary font-bold scale-100': exact
-                  ? router.asPath === link
-                  : router.pathname === pattern || (Array.isArray(pattern) && pattern.includes(router.pathname)),
-              },
-            )}
-          >
-            {fillIcon &&
-            (exact ? router.asPath === link : router.pathname === pattern || (Array.isArray(pattern) && pattern.includes(router.pathname)))
-              ? fillIcon
-              : icon}
+  const navItems = isDoctorShell ? doctorMenu : menus;
 
-            <Text fontSize="xs">{name}</Text>
-          </div>
-        ),
+  const renderNavItem = (
+    { icon, fillIcon, name, link, privateRoute, pattern, exact }: (typeof navItems)[number],
+    key: string,
+    opts?: { flex?: boolean },
+  ) => {
+    const active = exact
+      ? router.asPath === link
+      : router.pathname === pattern || (Array.isArray(pattern) && pattern.includes(router.pathname));
+
+    return (
+      <div
+        key={key}
+        role="link"
+        tabIndex={0}
+        aria-current={active ? 'page' : undefined}
+        onClick={() => {
+          if (!active) haptic('selection');
+          handleChangeRoute(link, privateRoute);
+        }}
+        onKeyDown={e => e.key === 'Enter' && handleChangeRoute(link, privateRoute)}
+        className={classNames(
+          'press flex cursor-pointer flex-col items-center justify-center space-y-1 font-medium text-slate-700 transition-all scale-95',
+          opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]',
+          {
+            '!text-primary font-bold scale-100': active,
+          },
+        )}
+      >
+        {fillIcon && active ? fillIcon : icon}
+        <Text fontSize="xs" className="whitespace-nowrap">
+          {name}
+        </Text>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className={classNames(
+        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 pb-[env(safe-area-inset-bottom)] bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db] transition-transform will-change-transform',
+        // Material motion: exit 175ms accelerate, enter 225ms decelerate.
+        isHiddenOnScroll
+          ? 'translate-y-full duration-[175ms] ease-[cubic-bezier(0.4,0,1,1)]'
+          : 'translate-y-0 duration-[225ms] ease-[cubic-bezier(0,0,0.2,1)]',
       )}
+    >
+      {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
     </div>
   );
 };

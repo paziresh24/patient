@@ -1,81 +1,85 @@
-
+/* Shared base for Plasmic projects: fragment_design_system, paziresh_24_booking, paziresh_24_search, ravi_r_r (identical reset rules, merged tokens). */
 .plasmic_tokens {
   --token-JDvyxAtm9ONK: #3861fb;
-  --plasmic-token-primary: var(--token-JDvyxAtm9ONK);
   --token-8itld8j2DCdr: #2b2f33;
-  --plasmic-token-dark: var(--token-8itld8j2DCdr);
   --token-N7E-iBLBGvbe: #3f4079;
-  --plasmic-token-brand: var(--token-N7E-iBLBGvbe);
   --token-n7oRIobFxMYD: #2b4dcc;
-  --plasmic-token-primary-dark: var(--token-n7oRIobFxMYD);
   --token-BU1JCAY6hntB: #f1f5f9;
-  --plasmic-token-slate-100: var(--token-BU1JCAY6hntB);
   --token-Y3HOiwZmAcAF: #e2e8f0;
-  --plasmic-token-slate-200: var(--token-Y3HOiwZmAcAF);
   --token-fhaz6q6bl-fW: 0.25rem;
-  --plasmic-token-1: var(--token-fhaz6q6bl-fW);
   --token-_c276Gs_1FIE: 0.5rem;
-  --plasmic-token-2: var(--token-_c276Gs_1FIE);
   --token-vMUQwr5Jto1d: 0.75rem;
-  --plasmic-token-3: var(--token-vMUQwr5Jto1d);
   --token-Fv8-L_kN-2Ma: 1rem;
-  --plasmic-token-4: var(--token-Fv8-L_kN-2Ma);
   --token-W6cMLA0AZVBO: 1.25rem;
-  --plasmic-token-5: var(--token-W6cMLA0AZVBO);
   --token-tM2Vh4zTir7U: 1rem;
-  --plasmic-token-base: var(--token-tM2Vh4zTir7U);
   --token-RxWJli6xyBzp: 1.125rem;
-  --plasmic-token-large: var(--token-RxWJli6xyBzp);
   --token-6NbVMeD6zQwn: 0.875rem;
-  --plasmic-token-small: var(--token-6NbVMeD6zQwn);
   --token-y5gXq2Mgh7sV: 1.25rem;
-  --plasmic-token-x-large: var(--token-y5gXq2Mgh7sV);
   --token-VrIY9r5RDQZ_: 0.75rem;
-  --plasmic-token-x-small: var(--token-VrIY9r5RDQZ_);
   --token-u3OudfMChOo3: #2b2f33;
-  --plasmic-token-base-text: var(--token-u3OudfMChOo3);
   --token-VeLONbiJQakl: #cbd5e1;
-  --plasmic-token-slate-300: var(--token-VeLONbiJQakl);
   --token-zGjeYJZOhQzx: #94a3b8;
-  --plasmic-token-slate-400: var(--token-zGjeYJZOhQzx);
   --token-sMH6_tUwTYlv: #64748b;
-  --plasmic-token-slate-500: var(--token-sMH6_tUwTYlv);
   --token-rjAIDXsTjJqJ: #475569;
-  --plasmic-token-slate-600: var(--token-rjAIDXsTjJqJ);
   --token-h60EUZH0cVA6: #334155;
-  --plasmic-token-slate-700: var(--token-h60EUZH0cVA6);
   --token-6sli1sYB-Ose: #1e293b;
-  --plasmic-token-slate-800: var(--token-6sli1sYB-Ose);
   --token-LPwJqXnrei6F: #0f172a;
-  --plasmic-token-slate-900: var(--token-LPwJqXnrei6F);
   --token-1jTXKEDkeRHC: #ef4444;
-  --plasmic-token-red-500: var(--token-1jTXKEDkeRHC);
   --token-lw4xv_KKpd4e: #22c55e;
-  --plasmic-token-green-500: var(--token-lw4xv_KKpd4e);
   --token-It8BufY6ejOY: #f8fafc;
-  --plasmic-token-slate-50: var(--token-It8BufY6ejOY);
   --token-QcxRWQfhgyJI: 2.5rem;
-  --plasmic-token-10: var(--token-QcxRWQfhgyJI);
   --token-TDHofVgu3_mN: 2.25rem;
-  --plasmic-token-9: var(--token-TDHofVgu3_mN);
   --token-BCWljTOyDNmw: 2rem;
-  --plasmic-token-8: var(--token-BCWljTOyDNmw);
   --token-m74yTzJEHMEw: 1.75rem;
-  --plasmic-token-7: var(--token-m74yTzJEHMEw);
   --token-UIMkdd_bvvx_: 1.5rem;
-  --plasmic-token-6: var(--token-UIMkdd_bvvx_);
   --token-kpM4b4mG4f2d: #16a34a;
-  --plasmic-token-green-600: var(--token-kpM4b4mG4f2d);
-}
-
-.plasmic_tokens {
   --plsmc-standard-width: 800px;
   --plsmc-wide-width: 1280px;
   --plsmc-viewport-gap: 16px;
-  --plsmc-wide-chunk: calc(
-    ((var(--plsmc-wide-width) - var(--plsmc-standard-width)) / 2) -
-      var(--plsmc-viewport-gap)
-  );
+  --plsmc-wide-chunk: calc( ((var(--plsmc-wide-width) - var(--plsmc-standard-width)) / 2) - var(--plsmc-viewport-gap) );
+  --token-tKyCk2cmS2CI: 0.875rem;
+  --token-CAyzeJd_-oh4: 0.375rem;
+  --token-O6pDaOQ0VqQn: #ea7525;
+  --token-oBgwYVJk3n4Z: #ea7525;
+  --token-yv-HUbLsd0eb: #3861fb33;
+  --token-lyYwjohGAMqC: #fffbeb;
+  --token-MRsRFvvpLrv_: #22c55e33;
+  --token-xfy4-a3dA6R1: var(--token-E7pe0JlQT263);
+  --token-E7pe0JlQT263: #22c55e33;
+  --token-1Ycj6LtmzBSK: #ffb700;
+  --token-5x7axv4RdCvL: var(--antd-colorBgSpotlight);
+  --token-LDegABTF5Rf8: var(--antd-colorBgElevated);
+  --token-3MEZLoGo8fz7: 100%;
+  --token-9Cwse874ebqD: 0.25rem;
+  --token-e9vbXyHeme5W: 0.375rem;
+  --token-JTP_I64kPmN_: 0.625rem;
+  --token-FIignfVQS_Gu: #d1d5db;
+  --token-yJJXpq_dQ2jl: 0.125rem;
+  --token-Dq2PAJ8wUkNl: #2563eb;
+  --token-1nDNJIYJ8foS: 1rem;
+  --token-9evef4D4tD-c: 1.25;
+  --token--OFi8MN_ymYh: #6b7280;
+  --token-6C7jV1KCwFTZ: 1rem;
+  --token-LXnAFDUkrIJT: #030712;
+  --token-uXLnbRD-R6zJ: Inter;
+  --token-DYylOebVmAtQ: 0.75rem;
+  --token-K5NK9JOoz7qD: 1;
+  --token-vW2Zw7kwUlhj: 1.25rem;
+  --token-BysUmio9hB-d: 1.4;
+  --token-zUx4MrVvJIED: #dc2626;
+  --token-cG0xlY_dm1ko: #ffffff;
+  --token-dxs2gGegj6PX: #e5e7eb;
+  --token-0CrE9F96BTf4: #f3f4f6;
+  --token-xCc3TN264G6q: #dbeafe;
+  --token--8CCgm4ivqmI: 0.5rem;
+  --token-OIZRJqOjTrh5: 1.25rem;
+  --token-a_njNq7L_hpJ: #9ca3af;
+  --token-mlpFD9INNnro: var(--antd-colorTextSecondary);
+  --token-V4a2MgMr6yQJ: 1px;
+  --token-REI58znBN2-8: #f3fb03;
+  --token-Mmnz0y3wovI8: #22c55e;
+  --token-wrnGBuDxfQLW: #e0ffec;
+  --token-zyg0uQyLV35p: 16px;
 }
 
 .plasmic_default_styles {
@@ -201,6 +205,10 @@
   --mixin-K_c0T9Gqixac_white-space: pre-wrap;
 }
 
+.plasmic_mixins {
+  --mixin--8R5EwgX0_iH_white-space: pre-wrap;
+}
+
 :where(.all) {
   display: block;
   white-space: inherit;
@@ -218,6 +226,7 @@
   margin: 0;
   border-width: 0px;
 }
+
 :where(.__wab_expr_html_text *) {
   white-space: inherit;
   grid-row: auto;
@@ -236,6 +245,7 @@
 :where(.img) {
   display: inline-block;
 }
+
 :where(.__wab_expr_html_text img) {
   white-space: inherit;
 }
@@ -243,6 +253,7 @@
 :where(.li) {
   display: list-item;
 }
+
 :where(.__wab_expr_html_text li) {
   white-space: inherit;
 }
@@ -258,6 +269,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text span) {
   white-space: inherit;
   font-family: inherit;
@@ -281,6 +293,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text input) {
   white-space: inherit;
   font-family: inherit;
@@ -306,6 +319,7 @@
   padding: 2px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text textarea) {
   white-space: inherit;
   font-family: inherit;
@@ -333,6 +347,7 @@
   padding: 2px 6px;
   border: 1px solid lightgray;
 }
+
 :where(.__wab_expr_html_text button) {
   white-space: inherit;
   font-family: inherit;
@@ -353,6 +368,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text code) {
   white-space: inherit;
   font-family: inherit;
@@ -363,6 +379,7 @@
   font-family: inherit;
   line-height: inherit;
 }
+
 :where(.__wab_expr_html_text pre) {
   white-space: inherit;
   font-family: inherit;
@@ -378,6 +395,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text p) {
   white-space: inherit;
   font-family: inherit;
@@ -397,6 +415,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text i) {
   white-space: inherit;
   font-family: inherit;
@@ -415,6 +434,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text em) {
   white-space: inherit;
   font-family: inherit;
@@ -432,6 +452,7 @@
   color: inherit;
   text-transform: inherit;
 }
+
 :where(.__wab_expr_html_text strong) {
   white-space: inherit;
   font-family: inherit;
@@ -445,6 +466,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h1) {
   white-space: inherit;
   font-size: inherit;
@@ -455,6 +477,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h2) {
   white-space: inherit;
   font-size: inherit;
@@ -465,6 +488,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h3) {
   white-space: inherit;
   font-size: inherit;
@@ -475,6 +499,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h4) {
   white-space: inherit;
   font-size: inherit;
@@ -485,6 +510,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h5) {
   white-space: inherit;
   font-size: inherit;
@@ -495,6 +521,7 @@
   font-size: inherit;
   font-weight: inherit;
 }
+
 :where(.__wab_expr_html_text h6) {
   white-space: inherit;
   font-size: inherit;
@@ -504,6 +531,7 @@
 :where(.address) {
   font-style: inherit;
 }
+
 :where(.__wab_expr_html_text address) {
   white-space: inherit;
   font-style: inherit;
@@ -512,6 +540,7 @@
 :where(.a) {
   color: inherit;
 }
+
 :where(.__wab_expr_html_text a) {
   white-space: inherit;
   color: inherit;
@@ -521,6 +550,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ol) {
   white-space: inherit;
   list-style-type: none;
@@ -531,6 +561,7 @@
   list-style-type: none;
   padding: 0;
 }
+
 :where(.__wab_expr_html_text ul) {
   white-space: inherit;
   list-style-type: none;
@@ -540,6 +571,7 @@
 :where(.select) {
   padding: 2px 6px;
 }
+
 :where(.__wab_expr_html_text select) {
   white-space: inherit;
   padding: 2px 6px;
@@ -548,9 +580,11 @@
 .plasmic_default__component_wrapper {
   display: grid;
 }
+
 .plasmic_default__inline {
   display: inline;
 }
+
 .plasmic_page_wrapper {
   display: flex;
   width: 100%;
@@ -558,12 +592,15 @@
   align-items: stretch;
   align-self: start;
 }
+
 .plasmic_page_wrapper > * {
   height: auto !important;
 }
+
 .__wab_expr_html_text {
   white-space: normal;
 }
+
 :where(.root_reset) {
   font-size: var(--mixin-aIBG0l1RZ9PA_font-size);
   font-weight: var(--mixin-aIBG0l1RZ9PA_font-weight);
@@ -576,11 +613,7 @@
   white-space: var(--mixin-aIBG0l1RZ9PA_white-space);
 }
 
-:where(.root_reset) h1:where(.h1),
-h1:where(.root_reset.h1),
-:where(.root_reset .__wab_expr_html_text) h1,
-:where(.root_reset_tags) h1,
-h1:where(.root_reset_tags) {
+:where(.root_reset) h1:where(.h1), h1:where(.root_reset.h1), :where(.root_reset .__wab_expr_html_text) h1, :where(.root_reset_tags) h1, h1:where(.root_reset_tags) {
   color: var(--mixin-OsmSvHpbwoPT_color);
   font-weight: var(--mixin-OsmSvHpbwoPT_font-weight);
   font-size: var(--mixin-OsmSvHpbwoPT_font-size);
@@ -588,11 +621,7 @@ h1:where(.root_reset_tags) {
   letter-spacing: var(--mixin-OsmSvHpbwoPT_letter-spacing);
 }
 
-:where(.root_reset) h2:where(.h2),
-h2:where(.root_reset.h2),
-:where(.root_reset .__wab_expr_html_text) h2,
-:where(.root_reset_tags) h2,
-h2:where(.root_reset_tags) {
+:where(.root_reset) h2:where(.h2), h2:where(.root_reset.h2), :where(.root_reset .__wab_expr_html_text) h2, :where(.root_reset_tags) h2, h2:where(.root_reset_tags) {
   color: var(--mixin-1jilmQk-E704_color);
   font-size: var(--mixin-1jilmQk-E704_font-size);
   font-weight: var(--mixin-1jilmQk-E704_font-weight);
@@ -600,111 +629,53 @@ h2:where(.root_reset_tags) {
   line-height: var(--mixin-1jilmQk-E704_line-height);
 }
 
-:where(.root_reset) a:where(.a),
-a:where(.root_reset.a),
-:where(.root_reset .__wab_expr_html_text) a,
-:where(.root_reset_tags) a,
-a:where(.root_reset_tags) {
+:where(.root_reset) a:where(.a), a:where(.root_reset.a), :where(.root_reset .__wab_expr_html_text) a, :where(.root_reset_tags) a, a:where(.root_reset_tags) {
   color: var(--mixin-8ly_y18a7WkV_color);
 }
 
-:where(.root_reset) h3:where(.h3),
-h3:where(.root_reset.h3),
-:where(.root_reset .__wab_expr_html_text) h3,
-:where(.root_reset_tags) h3,
-h3:where(.root_reset_tags) {
+:where(.root_reset) h3:where(.h3), h3:where(.root_reset.h3), :where(.root_reset .__wab_expr_html_text) h3, :where(.root_reset_tags) h3, h3:where(.root_reset_tags) {
   color: var(--mixin-urR6IdVU_-ic_color);
   font-size: var(--mixin-urR6IdVU_-ic_font-size);
   font-weight: var(--mixin-urR6IdVU_-ic_font-weight);
   line-height: var(--mixin-urR6IdVU_-ic_line-height);
 }
 
-:where(.root_reset) h4:where(.h4),
-h4:where(.root_reset.h4),
-:where(.root_reset .__wab_expr_html_text) h4,
-:where(.root_reset_tags) h4,
-h4:where(.root_reset_tags) {
+:where(.root_reset) h4:where(.h4), h4:where(.root_reset.h4), :where(.root_reset .__wab_expr_html_text) h4, :where(.root_reset_tags) h4, h4:where(.root_reset_tags) {
   color: var(--mixin-B161-R8itkhb_color);
   font-size: var(--mixin-B161-R8itkhb_font-size);
   font-weight: var(--mixin-B161-R8itkhb_font-weight);
   line-height: var(--mixin-B161-R8itkhb_line-height);
 }
 
-:where(.root_reset) code:where(.code),
-code:where(.root_reset.code),
-:where(.root_reset .__wab_expr_html_text) code,
-:where(.root_reset_tags) code,
-code:where(.root_reset_tags) {
+:where(.root_reset) code:where(.code), code:where(.root_reset.code), :where(.root_reset .__wab_expr_html_text) code, :where(.root_reset_tags) code, code:where(.root_reset_tags) {
   background: #f8f8f8;
   font-family: var(--mixin-iTVMJpwJpOmd_font-family);
-  border-radius: var(--mixin-iTVMJpwJpOmd_border-top-left-radius)
-    var(--mixin-iTVMJpwJpOmd_border-top-right-radius)
-    var(--mixin-iTVMJpwJpOmd_border-bottom-right-radius)
-    var(--mixin-iTVMJpwJpOmd_border-bottom-left-radius);
-  padding: var(--mixin-iTVMJpwJpOmd_padding-top)
-    var(--mixin-iTVMJpwJpOmd_padding-right)
-    var(--mixin-iTVMJpwJpOmd_padding-bottom)
-    var(--mixin-iTVMJpwJpOmd_padding-left);
-  border-top: var(--mixin-iTVMJpwJpOmd_border-top-width)
-    var(--mixin-iTVMJpwJpOmd_border-top-style)
-    var(--mixin-iTVMJpwJpOmd_border-top-color);
-  border-right: var(--mixin-iTVMJpwJpOmd_border-right-width)
-    var(--mixin-iTVMJpwJpOmd_border-right-style)
-    var(--mixin-iTVMJpwJpOmd_border-right-color);
-  border-bottom: var(--mixin-iTVMJpwJpOmd_border-bottom-width)
-    var(--mixin-iTVMJpwJpOmd_border-bottom-style)
-    var(--mixin-iTVMJpwJpOmd_border-bottom-color);
-  border-left: var(--mixin-iTVMJpwJpOmd_border-left-width)
-    var(--mixin-iTVMJpwJpOmd_border-left-style)
-    var(--mixin-iTVMJpwJpOmd_border-left-color);
+  border-radius: var(--mixin-iTVMJpwJpOmd_border-top-left-radius) var(--mixin-iTVMJpwJpOmd_border-top-right-radius) var(--mixin-iTVMJpwJpOmd_border-bottom-right-radius) var(--mixin-iTVMJpwJpOmd_border-bottom-left-radius);
+  padding: var(--mixin-iTVMJpwJpOmd_padding-top) var(--mixin-iTVMJpwJpOmd_padding-right) var(--mixin-iTVMJpwJpOmd_padding-bottom) var(--mixin-iTVMJpwJpOmd_padding-left);
+  border-top: var(--mixin-iTVMJpwJpOmd_border-top-width) var(--mixin-iTVMJpwJpOmd_border-top-style) var(--mixin-iTVMJpwJpOmd_border-top-color);
+  border-right: var(--mixin-iTVMJpwJpOmd_border-right-width) var(--mixin-iTVMJpwJpOmd_border-right-style) var(--mixin-iTVMJpwJpOmd_border-right-color);
+  border-bottom: var(--mixin-iTVMJpwJpOmd_border-bottom-width) var(--mixin-iTVMJpwJpOmd_border-bottom-style) var(--mixin-iTVMJpwJpOmd_border-bottom-color);
+  border-left: var(--mixin-iTVMJpwJpOmd_border-left-width) var(--mixin-iTVMJpwJpOmd_border-left-style) var(--mixin-iTVMJpwJpOmd_border-left-color);
 }
 
-:where(.root_reset) blockquote:where(.blockquote),
-blockquote:where(.root_reset.blockquote),
-:where(.root_reset .__wab_expr_html_text) blockquote,
-:where(.root_reset_tags) blockquote,
-blockquote:where(.root_reset_tags) {
+:where(.root_reset) blockquote:where(.blockquote), blockquote:where(.root_reset.blockquote), :where(.root_reset .__wab_expr_html_text) blockquote, :where(.root_reset_tags) blockquote, blockquote:where(.root_reset_tags) {
   color: var(--mixin-0FVvSZLFddMH_color);
   padding-left: var(--mixin-0FVvSZLFddMH_padding-left);
-  border-left: var(--mixin-0FVvSZLFddMH_border-left-width)
-    var(--mixin-0FVvSZLFddMH_border-left-style)
-    var(--mixin-0FVvSZLFddMH_border-left-color);
+  border-left: var(--mixin-0FVvSZLFddMH_border-left-width) var(--mixin-0FVvSZLFddMH_border-left-style) var(--mixin-0FVvSZLFddMH_border-left-color);
 }
 
-:where(.root_reset) pre:where(.pre),
-pre:where(.root_reset.pre),
-:where(.root_reset .__wab_expr_html_text) pre,
-:where(.root_reset_tags) pre,
-pre:where(.root_reset_tags) {
+:where(.root_reset) pre:where(.pre), pre:where(.root_reset.pre), :where(.root_reset .__wab_expr_html_text) pre, :where(.root_reset_tags) pre, pre:where(.root_reset_tags) {
   background: #f8f8f8;
   font-family: var(--mixin-SRZZdEPNowv2_font-family);
-  border-radius: var(--mixin-SRZZdEPNowv2_border-top-left-radius)
-    var(--mixin-SRZZdEPNowv2_border-top-right-radius)
-    var(--mixin-SRZZdEPNowv2_border-bottom-right-radius)
-    var(--mixin-SRZZdEPNowv2_border-bottom-left-radius);
-  padding: var(--mixin-SRZZdEPNowv2_padding-top)
-    var(--mixin-SRZZdEPNowv2_padding-right)
-    var(--mixin-SRZZdEPNowv2_padding-bottom)
-    var(--mixin-SRZZdEPNowv2_padding-left);
-  border-top: var(--mixin-SRZZdEPNowv2_border-top-width)
-    var(--mixin-SRZZdEPNowv2_border-top-style)
-    var(--mixin-SRZZdEPNowv2_border-top-color);
-  border-right: var(--mixin-SRZZdEPNowv2_border-right-width)
-    var(--mixin-SRZZdEPNowv2_border-right-style)
-    var(--mixin-SRZZdEPNowv2_border-right-color);
-  border-bottom: var(--mixin-SRZZdEPNowv2_border-bottom-width)
-    var(--mixin-SRZZdEPNowv2_border-bottom-style)
-    var(--mixin-SRZZdEPNowv2_border-bottom-color);
-  border-left: var(--mixin-SRZZdEPNowv2_border-left-width)
-    var(--mixin-SRZZdEPNowv2_border-left-style)
-    var(--mixin-SRZZdEPNowv2_border-left-color);
+  border-radius: var(--mixin-SRZZdEPNowv2_border-top-left-radius) var(--mixin-SRZZdEPNowv2_border-top-right-radius) var(--mixin-SRZZdEPNowv2_border-bottom-right-radius) var(--mixin-SRZZdEPNowv2_border-bottom-left-radius);
+  padding: var(--mixin-SRZZdEPNowv2_padding-top) var(--mixin-SRZZdEPNowv2_padding-right) var(--mixin-SRZZdEPNowv2_padding-bottom) var(--mixin-SRZZdEPNowv2_padding-left);
+  border-top: var(--mixin-SRZZdEPNowv2_border-top-width) var(--mixin-SRZZdEPNowv2_border-top-style) var(--mixin-SRZZdEPNowv2_border-top-color);
+  border-right: var(--mixin-SRZZdEPNowv2_border-right-width) var(--mixin-SRZZdEPNowv2_border-right-style) var(--mixin-SRZZdEPNowv2_border-right-color);
+  border-bottom: var(--mixin-SRZZdEPNowv2_border-bottom-width) var(--mixin-SRZZdEPNowv2_border-bottom-style) var(--mixin-SRZZdEPNowv2_border-bottom-color);
+  border-left: var(--mixin-SRZZdEPNowv2_border-left-width) var(--mixin-SRZZdEPNowv2_border-left-style) var(--mixin-SRZZdEPNowv2_border-left-color);
 }
 
-:where(.root_reset) ul:where(.ul),
-ul:where(.root_reset.ul),
-:where(.root_reset .__wab_expr_html_text) ul,
-:where(.root_reset_tags) ul,
-ul:where(.root_reset_tags) {
+:where(.root_reset) ul:where(.ul), ul:where(.root_reset.ul), :where(.root_reset .__wab_expr_html_text) ul, :where(.root_reset_tags) ul, ul:where(.root_reset_tags) {
   display: var(--mixin-TiAtu9HyDGK__display);
   flex-direction: var(--mixin-TiAtu9HyDGK__flex-direction);
   align-items: var(--mixin-TiAtu9HyDGK__align-items);
@@ -716,11 +687,7 @@ ul:where(.root_reset_tags) {
   column-gap: var(--mixin-TiAtu9HyDGK__column-gap);
 }
 
-:where(.root_reset) ol:where(.ol),
-ol:where(.root_reset.ol),
-:where(.root_reset .__wab_expr_html_text) ol,
-:where(.root_reset_tags) ol,
-ol:where(.root_reset_tags) {
+:where(.root_reset) ol:where(.ol), ol:where(.root_reset.ol), :where(.root_reset .__wab_expr_html_text) ol, :where(.root_reset_tags) ol, ol:where(.root_reset_tags) {
   display: var(--mixin-3KdbzamYzTn__display);
   flex-direction: var(--mixin-3KdbzamYzTn__flex-direction);
   align-items: var(--mixin-3KdbzamYzTn__align-items);
@@ -732,46 +699,28 @@ ol:where(.root_reset_tags) {
   column-gap: var(--mixin-3KdbzamYzTn__column-gap);
 }
 
-:where(.root_reset) h5:where(.h5),
-h5:where(.root_reset.h5),
-:where(.root_reset .__wab_expr_html_text) h5,
-:where(.root_reset_tags) h5,
-h5:where(.root_reset_tags) {
+:where(.root_reset) h5:where(.h5), h5:where(.root_reset.h5), :where(.root_reset .__wab_expr_html_text) h5, :where(.root_reset_tags) h5, h5:where(.root_reset_tags) {
   color: var(--mixin-H2vjdoWBJuLO_color);
   font-size: var(--mixin-H2vjdoWBJuLO_font-size);
   font-weight: var(--mixin-H2vjdoWBJuLO_font-weight);
   line-height: var(--mixin-H2vjdoWBJuLO_line-height);
 }
 
-:where(.root_reset) h6:where(.h6),
-h6:where(.root_reset.h6),
-:where(.root_reset .__wab_expr_html_text) h6,
-:where(.root_reset_tags) h6,
-h6:where(.root_reset_tags) {
+:where(.root_reset) h6:where(.h6), h6:where(.root_reset.h6), :where(.root_reset .__wab_expr_html_text) h6, :where(.root_reset_tags) h6, h6:where(.root_reset_tags) {
   color: var(--mixin-2PM7uZJNG3wz_color);
   font-size: var(--mixin-2PM7uZJNG3wz_font-size);
   font-weight: var(--mixin-2PM7uZJNG3wz_font-weight);
   line-height: var(--mixin-2PM7uZJNG3wz_line-height);
 }
 
-:where(.root_reset) a:where(.a):hover,
-a:where(.root_reset.a):hover,
-:where(.root_reset .__wab_expr_html_text) a:hover,
-:where(.root_reset_tags) a:hover,
-a:where(.root_reset_tags):hover {
+:where(.root_reset) a:where(.a):hover, a:where(.root_reset.a):hover, :where(.root_reset .__wab_expr_html_text) a:hover, :where(.root_reset_tags) a:hover, a:where(.root_reset_tags):hover {
   color: var(--mixin-n02NJlJgHt0q_color);
 }
 
-:where(.root_reset) li:where(.li),
-li:where(.root_reset.li),
-:where(.root_reset .__wab_expr_html_text) li,
-:where(.root_reset_tags) li,
-li:where(.root_reset_tags) {
+:where(.root_reset) li:where(.li), li:where(.root_reset.li), :where(.root_reset .__wab_expr_html_text) li, :where(.root_reset_tags) li, li:where(.root_reset_tags) {
+
 }
 
-:where(.root_reset) p:where(.p),
-p:where(.root_reset.p),
-:where(.root_reset .__wab_expr_html_text) p,
-:where(.root_reset_tags) p,
-p:where(.root_reset_tags) {
+:where(.root_reset) p:where(.p), p:where(.root_reset.p), :where(.root_reset .__wab_expr_html_text) p, :where(.root_reset_tags) p, p:where(.root_reset_tags) {
+
 }

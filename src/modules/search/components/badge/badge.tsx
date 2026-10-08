@@ -9,7 +9,7 @@ import { categoryIcons } from '../../constants/suggestion/categoryIcons';
 
 export interface BadgeProps {
   icon?: StaticIcons | ReactNode;
-  title: string;
+  title: ReactNode;
   type: 'info' | 'success' | 'error';
   description?: string;
 }
@@ -46,7 +46,7 @@ export const Badge = (props: BadgeProps) => {
           {description && <InfoIcon className="w-5 h-5 mr-1" />}
         </div>
       </Chips>
-      <Modal {...modalProps} noHeader>
+      <Modal name="badge" {...modalProps} noHeader>
         <Text fontSize="sm" fontWeight="medium">
           {description}
         </Text>

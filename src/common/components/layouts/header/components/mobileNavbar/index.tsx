@@ -6,14 +6,15 @@ import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
 import ButtonSuggestion from '@/modules/search/view/suggestion/button';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoctorMenu, withUserMenu } from '../../data/links';
 import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
-import GlobalContextsProvider from '.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider';
-import LauncherBlockNotifications from '.plasmic/LauncherBlockNotifications';
+// Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
+const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface MobileNavbarProps {
@@ -26,6 +27,7 @@ const MobileNavbar = (props: MobileNavbarProps) => {
   const [open, setOpen] = useState(false);
   const [expertiseItems, setExpertiseItems] = useState([]);
   const ref = useRef(null);
+  const router = useRouter();
   const menuItemExpertise = useGetMegaMenu();
   const customize = useCustomize(state => state.customize);
 
@@ -81,6 +83,13 @@ const MobileNavbar = (props: MobileNavbarProps) => {
     setOpen(false);
   });
   useEffect(() => {
+    const closeSidebar = () => setOpen(false);
+    router.events.on('routeChangeStart', closeSidebar);
+    return () => {
+      router.events.off('routeChangeStart', closeSidebar);
+    };
+  }, [router.events]);
+  useEffect(() => {
     if (menuItemExpertise.isSuccess) {
       setExpertiseItems(menuItemExpertise.data.data.result);
     }
@@ -129,10 +138,8 @@ const MobileNavbar = (props: MobileNavbarProps) => {
           <SupportButtonBamdad />
           {showSearchSuggestionButton && <ButtonSuggestion />}
           {isLogin && (
-            <div className="[&>div>div>svg]:w-5 [&>div>div>svg]:h-5 [&>div>div>div]:top-[6px] ![&>div>div>div]:right-[7px]">
-              <GlobalContextsProvider>
-                <LauncherBlockNotifications />
-              </GlobalContextsProvider>
+            <div>
+              <LauncherBlockNotifications />
             </div>
           )}
           {customize.showUserProfile && <UserProfile />}

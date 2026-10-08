@@ -29,7 +29,7 @@ export const PromoteAppBanner = () => {
   return (
     <div
       className={classNames(
-        'fixed right-0 z-50 flex pwa:hidden items-center justify-between w-full p-3 px-5 bg-white border-t border-b border-solid md:hidden bottom-16 border-slate-200',
+        'fixed right-0 z-50 flex pwa:hidden items-center justify-between w-full p-3 px-5 bg-white border-t border-b border-solid md:hidden bottom-[calc(4rem_+_env(safe-area-inset-bottom))] follow-bottom-nav border-slate-200',
         { 'top-28 !absolute bottom-auto': router.pathname == '/' },
       )}
     >

@@ -1,9 +1,16 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { DataProvider, GlobalActionsProvider } from '@plasmicapp/host';
-import { isDoctorUser } from '@/common/hooks/useDoctorHomeRedirect';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
+import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { getCookie } from 'cookies-next';
+import getConfig from 'next/config';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
+
+const { publicRuntimeConfig } = getConfig();
+const isEnabledGrowthbook =
+  !!publicRuntimeConfig.GROWTHBOOK_API_HOST &&
+  !!publicRuntimeConfig.GROWTHBOOK_CLIENT_KEY;
 
 interface GrowthbookGlobalContextProps {
   previewAttributes?: Record<string, string>;
@@ -19,8 +26,7 @@ export const GrowthbookGlobalContext = ({
   const [featuresVersion, setFeaturesVersion] = useState(0);
   const [attr, setAttr] = useState({});
   const user = useUserInfoStore(state => state.info);
-
-  const isDoctor = isDoctorUser(user);
+  const isDoctor = hasDoctorIdentity(user, useDoctorDeviceCached());
 
   const getDoctorSpecialties = useMemo(() => {
     if (!isDoctor) return [];
@@ -34,8 +40,9 @@ export const GrowthbookGlobalContext = ({
   }, [isDoctor, user]);
 
   const syncAttributes = (extra: Record<string, unknown> = {}) => {
+    const currentAttributes = growthbook.getAttributes();
     growthbook.setAttributes({
-      ...growthbook.getAttributes(),
+      ...currentAttributes,
       ...attr,
       ...previewAttributes,
       ...extra,
@@ -52,13 +59,15 @@ export const GrowthbookGlobalContext = ({
 
   useEffect(() => {
     syncAttributes();
-    if (growthbook.ready) {
+    if (isEnabledGrowthbook && growthbook.ready) {
       growthbook.refreshFeatures?.();
     }
     setFeaturesVersion(version => version + 1);
   }, [user, isDoctor, getDoctorSpecialties, previewAttributes, attr]);
 
   useEffect(() => {
+    if (!isEnabledGrowthbook) return;
+
     setIsReady(growthbook.ready);
 
     const unsubscribe = growthbook.subscribe(() => {
@@ -78,13 +87,13 @@ export const GrowthbookGlobalContext = ({
       setAttributes: (attributes: Record<string, any>) => {
         setAttr(attributes);
         syncAttributes(attributes);
-        growthbook.refreshFeatures?.();
+        if (isEnabledGrowthbook) growthbook.refreshFeatures?.();
         setFeaturesVersion(version => version + 1);
       },
       setAttributeOverrides: (attributes: Record<string, any>) => {
         setAttr(prev => ({ ...prev, ...attributes }));
         syncAttributes(attributes);
-        growthbook.refreshFeatures?.();
+        if (isEnabledGrowthbook) growthbook.refreshFeatures?.();
         setFeaturesVersion(version => version + 1);
       },
     }),
@@ -94,15 +103,16 @@ export const GrowthbookGlobalContext = ({
   const features = useMemo(() => {
     if (!growthbook.ready) return undefined;
 
-    return Object.keys(growthbook.getFeatures()).reduce((previous, name) => {
-      const feature = growthbook.getFeatures()[name];
-      const isBoolean = typeof feature?.defaultValue === 'boolean';
-
-      return {
-        ...previous,
-        [name]: isBoolean ? growthbook.isOn(name) : growthbook.getFeatureValue(name, undefined),
-      };
-    }, {});
+    // Plain loop, not reduce+spread: spreading the accumulator per feature was O(n²) and showed
+    // up as the hottest JS function of a search → search transition (docs/performance.md §۳.۷).
+    // Same isOn/getFeatureValue calls in the same order — they can fire experiment tracking.
+    const all = growthbook.getFeatures();
+    const result: Record<string, unknown> = {};
+    for (const name of Object.keys(all)) {
+      const isBoolean = typeof all[name]?.defaultValue === 'boolean';
+      result[name] = isBoolean ? growthbook.isOn(name) : growthbook.getFeatureValue(name, undefined);
+    }
+    return result;
   }, [isReady, featuresVersion, user?.id, isDoctor]);
 
   return (

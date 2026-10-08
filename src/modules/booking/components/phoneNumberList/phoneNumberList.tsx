@@ -19,7 +19,7 @@ export const PhoneNumberList = (props: PhoneNumberListProps) => {
       <Button block size="sm" onClick={handleOpen} className="!bg-white !border-[#5c8afe] !text-[#3861FB] mt-3 pointer-events-auto">
         {phoneTitle}
       </Button>
-      <Modal title={phoneTitle} {...modalProps}>
+      <Modal name="phone-number-list" title={phoneTitle} {...modalProps}>
         <div className="flex flex-col space-y-2">
           {phoneNumbers?.map((cell, index) => (
             <Button
