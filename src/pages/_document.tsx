@@ -12,6 +12,16 @@ const CustomDocument: NextComponentType = (props: any) => {
   return (
     <Html lang="fa-IR" dir={dir} className="scroll-smooth">
       <Head>
+        {/*
+          Clarity is loaded late by GTM (~1s after hydration), so `window.clarity?.(...)` calls made
+          on mount (factor_v2_open, upgrade, …) were silently dropped on hard loads. This is Clarity's
+          own queue stub: calls queue up and the GTM-loaded tag replays them.
+        */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: 'window.clarity=window.clarity||function(){(window.clarity.q=window.clarity.q||[]).push(arguments)};',
+          }}
+        />
         <script dangerouslySetInnerHTML={{ __html: DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DOCTOR_HOME_INLINE_REDIRECT_SCRIPT }} />
         {/*
