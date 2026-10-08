@@ -31,7 +31,6 @@ import SecuritySafeIcon from '@/common/components/icons/securitySafe';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import {
   clearPendingPayment,
-  markPendingPaymentShown,
   PAID_BOOKS_STORAGE_KEY,
   PENDING_PAYMENT_TTL_MS,
   PendingPayment,
@@ -104,11 +103,11 @@ export const PendingPaymentSheet = () => {
   const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
+    // Back on the factor page the gateway trip started from, within the hold time, with no receipt
+    // seen in any tab (owner, 2026-10-08: no API call).
     const check = () => {
       const data = readPendingPayment();
-      const path = window.location.pathname;
-      if (!data || !shouldOpenPendingPaymentSheet(data, path)) return;
-      if (path !== data.factorPath) markPendingPaymentShown();
+      if (!data || !shouldOpenPendingPaymentSheet(data, window.location.pathname)) return;
       setPending(data);
       setIsOpen(true);
       track('shown', data);
