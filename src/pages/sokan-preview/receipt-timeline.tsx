@@ -25,7 +25,7 @@ const ReceiptTimelinePreview = () => (
     {SAMPLES.map(({ title, book }) => {
       const state = getOnlineVisitTimelineState(book);
       return (
-        <section key={title} className="flex flex-col gap-3 rounded-lg bg-white p-4">
+        <section key={title} data-preview={title} className="flex flex-col gap-3 rounded-lg bg-white p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-medium">{title}</span>
             <code dir="ltr" className="text-[10px] text-gray-400">
