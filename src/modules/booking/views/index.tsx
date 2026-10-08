@@ -218,7 +218,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       dir="rtl"
       className="block w-full py-1 text-center text-xs leading-relaxed no-underline text-slate-500"
     >
-      پشتیبانی نوبت دهی:{' '}
+      پشتیبانی نوبت دهی در بله و تلگرام:{' '}
       <span
         dir="ltr"
         className="inline-block font-semibold text-sky-600"
@@ -1211,10 +1211,10 @@ const BookingSteps = (props: BookingStepsProps) => {
         <div className="flex flex-col space-y-5">
           {!shouldShowOnlineVistRecommendModal && (
             <>
-              {mmdpClinicSupportLink}
               <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
                 {firstFreeTimeErrorText}
               </Text>
+              {mmdpClinicSupportLink}
             </>
           )}
           {!customize?.partnerKey && (
@@ -1229,10 +1229,10 @@ const BookingSteps = (props: BookingStepsProps) => {
                 <>
                   {shouldShowOnlineVistRecommendModal ? (
                     <div className="flex flex-col gap-2">
-                      {mmdpClinicSupportLink}
                       <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
                         <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
                       </Alert>
+                      {mmdpClinicSupportLink}
                       <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
                         بدون خروج از منزل، آنلاین ویزیت شوید.
                       </Alert>
