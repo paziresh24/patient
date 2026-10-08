@@ -31,6 +31,7 @@ import { GetServerSidePropsContext } from 'next/types';
 import { ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import { setRumBook } from '@/common/services/rum/elastic/ids';
 const { publicRuntimeConfig } = getConfig();
 
 const Booking = () => {
@@ -48,6 +49,11 @@ const Booking = () => {
   const { data: onlineChannelsData, isLoading: onlineChannelLoading } = useGetOnlineChannels({ book_id: bookId as string });
   const onlineChannels = (onlineChannelsData?.data as string[]) ?? [];
   const doctorMessenger = uniqMessengers(onlineChannels, Object.keys(messengers));
+
+  useEffect(() => {
+    // RUM: the finalize page's events carry labels.book_id (paid-but-not-finalized counts).
+    if (typeof bookId === 'string') setRumBook(bookId);
+  }, [bookId]);
 
   useEffect(() => {
     if (!isLogin && !userPending) {
