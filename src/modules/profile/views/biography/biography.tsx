@@ -1,6 +1,7 @@
 import Opener from '@/common/components/atom/opener/opener';
 import classNames from '@/common/utils/classNames';
 import { removeHtmlTagInString } from '@/common/utils/removeHtmlTagInString';
+import { sanitizeRichText } from '@/common/utils/sanitizeRichText';
 import { useMemo } from 'react';
 
 interface BiographyProps {
@@ -10,6 +11,8 @@ interface BiographyProps {
 
 export const Biography = (props: BiographyProps) => {
   const { content, className } = props;
+
+  const safeHtml = useMemo(() => sanitizeRichText(content), [content]);
 
   const needShowMore = useMemo(() => {
     const bio = content ?? '';
@@ -24,7 +27,7 @@ export const Biography = (props: BiographyProps) => {
       className={classNames('p-4', className)}
     >
       <div className="flex flex-col space-y-3">
-        <div className="flex flex-col space-y-3 leading-6 text-justify text-sm" dangerouslySetInnerHTML={{ __html: content }} />
+        <div className="flex flex-col space-y-3 leading-6 text-justify text-sm" dangerouslySetInnerHTML={{ __html: safeHtml }} />
       </div>
     </Wrapper>
   );

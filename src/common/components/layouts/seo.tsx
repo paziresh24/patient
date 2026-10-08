@@ -25,6 +25,11 @@ const getPathFromUrl = (url: string): string => {
   return url.split(/[?#]/)[0];
 };
 
+// JSON.stringify leaves "<" and "/" intact, so a stored string containing
+// "</script>" would terminate this very tag and execute as a new script
+// (JSON-LD injection). Escaping "<" keeps the JSON semantically identical.
+const stringifyJsonLd = (item: any): string => JSON.stringify(item).replace(/</g, '\\u003c');
+
 export const Seo = (props: SeoProps) => {
   const { title, description = '', jsonlds, canonicalUrl, openGraph, host = '', titleWithBrandName = true, children, noIndex } = props;
   const { asPath } = useRouter();
@@ -83,7 +88,7 @@ export const Seo = (props: SeoProps) => {
       <meta name="application-name" content={brandName} />
       <meta name="apple-mobile-web-app-title" content={brandName} />
       {jsonlds?.map((item, index) => (
-        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: JSON.stringify(item) }} />
+        <script type="application/ld+json" key={index} dangerouslySetInnerHTML={{ __html: stringifyJsonLd(item) }} />
       ))}
       {children}
     </Head>

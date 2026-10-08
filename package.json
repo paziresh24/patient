@@ -67,6 +67,7 @@
     "firebase": "10.4.0",
     "fslightbox-react": "1.6.3",
     "html2pdf.js": "0.9.0",
+    "isomorphic-dompurify": "4.5.0",
     "jalali-moment": "3.3.11",
     "leaflet": "1.8.0",
     "lodash": "4.17.21",
