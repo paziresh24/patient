@@ -265,7 +265,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
             try {
               await $globalActions["Fragment.apiRequest"]?.apply(null, [
                 "POST",
-                "https://n8n.hosseinzr.ir/webhook/log-webhook",
+                "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
                 undefined,
                 {
                   event_group: "khedmat_scroll",
@@ -324,7 +324,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
                     try {
                       await $globalActions["Fragment.apiRequest"]?.apply(null, [
                         "POST",
-                        "https://n8n.hosseinzr.ir/webhook/log-webhook",
+                        "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
                         undefined,
                         {
                           event_group: "khedmat_click_consultation",
@@ -511,7 +511,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
                   try {
                     await $globalActions["Fragment.apiRequest"]?.apply(null, [
                       "POST",
-                      "https://n8n.hosseinzr.ir/webhook/log-webhook",
+                      "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
                       undefined,
                       {
                         event_group: "khedmat_consultation_modal_chat",
@@ -555,7 +555,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
                   try {
                     await $globalActions["Fragment.apiRequest"]?.apply(null, [
                       "POST",
-                      "https://n8n.hosseinzr.ir/webhook/log-webhook",
+                      "https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook",
                       undefined,
                       {
                         event_group: "khedmat_consultation_modal_booking",
@@ -647,7 +647,7 @@ function PlasmicHamdastKhedmatWidget__RenderFunc(props: {
         }}
         url={(() => {
           try {
-            return `https://n8n.hosseinzr.ir/webhook/servises?center_id=${$props.widgetData?.center_id}&user_id=${$props.profileData.user_id}`;
+            return `https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/servises?center_id=${$props.widgetData?.center_id}&user_id=${$props.profileData.user_id}`;
           } catch (e) {
             if (
               e instanceof TypeError ||

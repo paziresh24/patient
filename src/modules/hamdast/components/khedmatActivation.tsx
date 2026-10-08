@@ -16,11 +16,11 @@ import { HamdastSubscriptionPayment, HamdastSubscriptionPaymentRef } from './sub
 
 const APP_KEY = 'khedmat';
 const APP_NAME = 'خدمات و تعرفه‌ها';
-const LOG_URL = 'https://n8n.hosseinzr.ir/webhook/log-webhook';
-const SERVICES_URL = 'https://n8n.hosseinzr.ir/webhook/servises';
+const LOG_URL = 'https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/log-webhook';
+const SERVICES_URL = 'https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/servises';
 // خدمات را فقط با user_id برمی‌گرداند؛ ردیف‌های پزشکی که هرگز نخریده center_id ندارند و
 // `/servises` برایشان خالی است. تا وقتی این endpoint ساخته نشده، به `/servises` برمی‌گردیم.
-const OWNER_PREVIEW_URL = 'https://n8n.hosseinzr.ir/webhook/servises-owner-preview';
+const OWNER_PREVIEW_URL = 'https://apigw.paziresh24.com/v1/hamdast/widget-data/khedmat/servises-owner-preview';
 const LAUNCHER_URL = 'https://www.paziresh24.com/_/khedmat/launcher/?direct=true';
 const HAMDAST_BILLING = `https://hamdast.paziresh24.com/api/v1/apps/${APP_KEY}/billing`;
 
