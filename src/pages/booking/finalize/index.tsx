@@ -34,8 +34,9 @@ import { getImageUrl } from '@/common/utils/getImageUrl';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
 import { splunkInstance } from '@/common/services/splunk';
 
-// Splunk funnel of the finalize step (reached only after a successful payment): load → submit → success | error.
-const sendFinalizeEvent = (type: 'load' | 'submit' | 'success' | 'error', event: Record<string, unknown>) =>
+// Splunk funnel of the finalize step (reached only after a successful payment): load → submit → success | error,
+// plus the patient picker's actions (user_select, user_edit_*, subuser_add_*, submit_blocked).
+const sendFinalizeEvent = (type: string, event: Record<string, unknown>) =>
   splunkInstance('booking').sendEvent({ group: 'booking_finalize', type, event });
 const { publicRuntimeConfig } = getConfig();
 
@@ -154,6 +155,7 @@ const Booking = () => {
                   shouldShowMessengers={false}
                   submitButtonText="نهایی سازی و آغاز گفت‌وگو"
                   showTermsAndConditions={false}
+                  onTrack={(type, event) => sendFinalizeEvent(type, { book_id: bookId, ...event })}
                 />
               </div>
             </div>

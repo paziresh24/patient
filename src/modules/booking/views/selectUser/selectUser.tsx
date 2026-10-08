@@ -21,10 +21,11 @@ interface SelectUserProps {
   className?: string;
   shouldShowMessengers: boolean;
   loading?: boolean;
+  onTrack?: (type: string, event?: Record<string, unknown>) => void;
 }
 
 export const SelectUser = (props: SelectUserProps) => {
-  const { onSelect, className, shouldShowMessengers, loading } = props;
+  const { onSelect, className, shouldShowMessengers, loading, onTrack } = props;
   const userInfo = useUserInfoStore(state => state.info);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const isUserPending = useUserInfoStore(state => state.pending);
@@ -63,6 +64,7 @@ export const SelectUser = (props: SelectUserProps) => {
   }, [isLogin, userInfo, isUserPending]);
 
   const handleOpenAddSubuserModal = () => {
+    onTrack?.('subuser_add_open');
     addSubUser.reset();
     handleOpenAddUserModal();
   };
@@ -76,6 +78,9 @@ export const SelectUser = (props: SelectUserProps) => {
       is_foreigner: data.is_foreigner ? '1' : '0',
       is_foreigner_web: data.is_foreigner,
       ...(data.gender && { gender: data.gender?.value }),
+    });
+    onTrack?.('subuser_add_submit', {
+      result: res.data.status === ClinicStatus.SUCCESS ? 'success' : res.data.status === ClinicStatus.FORM_VALIDATION ? 'validation' : 'error',
     });
     if (res.data.status === ClinicStatus.SUCCESS) {
       mutate();
@@ -117,6 +122,7 @@ export const SelectUser = (props: SelectUserProps) => {
               type="user"
               shouldShowMessengers={shouldShowMessengers}
               editable={!hasDoctorIdentity(userInfo)}
+              onTrack={onTrack}
             />
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
               <UserCard
@@ -135,6 +141,7 @@ export const SelectUser = (props: SelectUserProps) => {
                 type="subUser"
                 shouldShowMessengers={shouldShowMessengers}
                 editable
+                onTrack={onTrack}
               />
             ))}
           </>
