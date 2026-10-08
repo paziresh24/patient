@@ -1,8 +1,19 @@
 import { CENTERS } from '@/common/types/centers';
 
-/** Only this doctor — clinic freeturn-error sheet support contact. */
-export const MMDP24_CLINIC_SUPPORT_SLUG = 'دکتر-عبدالمجید-طاهری-0';
+/** Clinic freeturn-error sheet support contact — allowlisted doctor slugs only. */
+export const MMDP24_CLINIC_SUPPORT_SLUGS = [
+  'دکتر-عبدالمجید-طاهری-0',
+  'دکتر-آزیتا-کبیری-2',
+  'دکتر-پدرام-بابائی-1',
+  'دکتر-راحله-نامداربابلی',
+] as const;
+
+/** @deprecated use MMDP24_CLINIC_SUPPORT_SLUGS */
+export const MMDP24_CLINIC_SUPPORT_SLUG = MMDP24_CLINIC_SUPPORT_SLUGS[0];
+
 export const MMDP24_BALE_URL = 'https://ble.ir/MMDP24';
+
+const supportSlugSet = new Set<string>(MMDP24_CLINIC_SUPPORT_SLUGS);
 
 export function normalizeBookingSlug(slug: string | undefined | null): string {
   const raw = slug ?? '';
@@ -13,12 +24,12 @@ export function normalizeBookingSlug(slug: string | undefined | null): string {
   }
 }
 
-/** True only for دکتر-عبدالمجید-طاهری-0 on a non-consult (clinic) center. */
+/** True only for allowlisted doctors on a non-consult (clinic) center. */
 export function shouldShowMmdpClinicSupport(
   slug: string | undefined | null,
   centerId: string | number | undefined | null,
 ): boolean {
   if (centerId == null || centerId === '') return false;
   if (String(centerId) === CENTERS.CONSULT) return false;
-  return normalizeBookingSlug(slug) === MMDP24_CLINIC_SUPPORT_SLUG;
+  return supportSlugSet.has(normalizeBookingSlug(slug));
 }
