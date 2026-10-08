@@ -32,6 +32,11 @@ import { ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
+import { splunkInstance } from '@/common/services/splunk';
+
+// Splunk funnel of the finalize step (reached only after a successful payment): load → submit → success | error.
+const sendFinalizeEvent = (type: 'load' | 'submit' | 'success' | 'error', event: Record<string, unknown>) =>
+  splunkInstance('booking').sendEvent({ group: 'booking_finalize', type, event });
 const { publicRuntimeConfig } = getConfig();
 
 const Booking = () => {
@@ -52,7 +57,9 @@ const Booking = () => {
 
   useEffect(() => {
     // RUM: the finalize page's events carry labels.book_id (paid-but-not-finalized counts).
-    if (typeof bookId === 'string') setRumBook(bookId);
+    if (typeof bookId !== 'string') return;
+    setRumBook(bookId);
+    sendFinalizeEvent('load', { book_id: bookId });
   }, [bookId]);
 
   useEffect(() => {
@@ -90,6 +97,7 @@ const Booking = () => {
 
   const handleUpdateBookDetails = async (userInfo: any) => {
     setUpdateBookDetailsLoading(true);
+    sendFinalizeEvent('submit', { book_id: bookId });
     try {
       await toast.promise(
         apiGatewayClient.patch(`/v1/book/${bookId}`, {
@@ -108,8 +116,10 @@ const Booking = () => {
         },
       );
 
+      sendFinalizeEvent('success', { book_id: bookId });
       location.replace(callback_url as string);
     } catch (error) {
+      sendFinalizeEvent('error', { book_id: bookId, message: getErrorMessage(error) });
       toast.error(getErrorMessage(error));
       setUpdateBookDetailsLoading(false);
     }
