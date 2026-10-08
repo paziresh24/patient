@@ -90,6 +90,19 @@ E2E: Playwright in `e2e/` (see `e2e/README.md`).
 
 CI runs the same specs in `search-e2e` on the MR's own build and blocks merge when they fail. When Clarity shows a new frequent path (Dashboard → smart events, Recordings entry/exit), add it here. The tests block analytics/Clarity so runs never pollute real data; never put personal data from Clarity (names, user IDs) into tests — pick doctors/centers live from results or the sitemap.
 
+## Sokan before/after previews (`/sokan-preview/*`)
+
+The Sokan updates bot posts a «قبل/بعد» card under each frontend digest by running
+the previous and the new build side by side and screenshotting pages. Screens behind
+login or a real booking (factor, payment sheet, receipt) are shot through preview
+pages that render the real components with sample data:
+
+- registry: `src/modules/sokanPreview/registry.ts` (`path` → the real `page` it stands for)
+- when you change such a screen, keep its preview rendering it; for a new screen add a
+  page under `src/pages/sokan-preview/` + a registry entry
+- wrap each independent block in `data-preview="<key>"` (compared block by block)
+- previews 404 unless `SOKAN_PREVIEW=1`, which only the bot's shot pod sets
+
 ## Gotchas
 
 - **Husky hooks are not actually installed** — `.husky/` has no `pre-commit`/`commit-msg` file despite `package.json` defining `lint-staged` + `commitlint.config.js`. Don't assume commits get auto-linted locally.
