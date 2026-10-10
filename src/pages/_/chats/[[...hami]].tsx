@@ -19,6 +19,7 @@ import {
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
+import { ChatsSkeleton } from '@/modules/hami/components/chatsSkeleton';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -90,7 +91,8 @@ export const ChatsPage = (props: any) => {
   }, [router.isReady, router.asPath]);
 
   useEffect(() => {
-    const timeout = setTimeout(() => setIsAppLoading(false), 3000);
+    // اسکلت تا رسیدنِ حامی (onLoad) می‌ماند؛ این فقط سقفِ ایمنی است اگر onLoad هیچ‌وقت نیاید
+    const timeout = setTimeout(() => setIsAppLoading(false), 15000);
     return () => clearTimeout(timeout);
   }, []);
 
@@ -177,12 +179,7 @@ export const ChatsPage = (props: any) => {
     >
       <Seo title={'گفت‌وگو‌ها'} noIndex />
       <div className="relative flex md:h-[calc(100vh-80px)] h-full w-full flex-grow flex-col items-center justify-center overflow-y-auto">
-        {isAppLoading && (
-          <div className="flex h-full w-full flex-grow flex-col items-center justify-center bg-white">
-            <Loading />
-            <span className="text-xs font-medium">لطفا کمی صبر کنید...</span>
-          </div>
-        )}
+        {isAppLoading && <ChatsSkeleton chatDetail={isChatDetail} />}
 
         <ChatAssistantDrawer
           isActive={isVardastActive}
