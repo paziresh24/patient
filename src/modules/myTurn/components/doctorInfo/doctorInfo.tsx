@@ -27,10 +27,12 @@ interface DoctorInfoProps {
   slug?: string;
   /** Extra line under the expertise (e.g. the rate on the online-visit invoice). */
   extra?: React.ReactNode;
+  /** Called when the avatar image fails to load, so the caller can try another source. */
+  onAvatarError?: () => void;
 }
 
 export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
-  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra } = props;
+  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra, onAvatarError } = props;
 
   // Fetch doctor data in parallel - name, image, and expertise
   const shouldFetchDoctorData = !!slug && (!fullName || !avatar || !expertise);
@@ -89,7 +91,7 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
       {showLoading && <Loading />}
       {!showLoading && (
         <>
-          <Aavatar src={finalDoctorImage} name={finalDoctorName} />
+          <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />
           <div className="flex flex-col">
             <Text fontSize="sm" fontWeight="bold" className="line-clamp-1" data-testid="doctor-info__full-name">
               {finalDoctorName}

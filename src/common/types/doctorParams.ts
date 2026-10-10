@@ -1,5 +1,7 @@
 export interface DoctorParams {
   id?: string;
+  /** Numeric user id (user_info.user_id); the key of pic.paziresh24.com/api/image/<user_id>. */
+  user_id?: string | number;
   name: string;
   family: string;
   display_name: string;
