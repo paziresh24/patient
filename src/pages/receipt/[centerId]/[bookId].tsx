@@ -1576,7 +1576,7 @@ const Receipt = () => {
               {rateAppModalInfo?.title}
             </Text>
             <Text className="text-center" fontSize="sm" fontWeight="medium">
-              {rateAppModalInfo?.description?.replace('{appDownloadSource}', appDownloadSource)}
+              {rateAppModalInfo?.description?.replace('{appDownloadSource}', appDownloadSource || '')}
             </Text>
             <Button block onClick={handleRedirectToStore}>
               {rateAppModalInfo?.button_rate_app_text}

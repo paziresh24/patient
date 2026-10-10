@@ -7,5 +7,11 @@ export interface RateAppModalConditions {
   hasRateableStore: boolean;
 }
 
-export const shouldOpenRateAppModal = ({ isPwa, isActiveTurn, isFeatureOn, showPromoteApp, isBookRequest }: RateAppModalConditions) =>
-  isPwa && isActiveTurn && isFeatureOn && showPromoteApp && !isBookRequest;
+export const shouldOpenRateAppModal = ({
+  isPwa,
+  isActiveTurn,
+  isFeatureOn,
+  showPromoteApp,
+  isBookRequest,
+  hasRateableStore,
+}: RateAppModalConditions) => isPwa && isActiveTurn && isFeatureOn && showPromoteApp && !isBookRequest && hasRateableStore;
