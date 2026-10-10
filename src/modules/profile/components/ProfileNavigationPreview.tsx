@@ -15,6 +15,8 @@ import { getProfileSeedFromSearch } from '@/modules/profile/utils/profileSeedFro
 import { profileSlugFromUrl } from '@/modules/profile/utils/profileSlugFromUrl';
 import { loadedPreviewBooking, preloadProfileAsideCode } from '@/modules/profile/functions/preloadProfileAsideCode';
 import { markNavigationPreviewShown } from '@/common/services/navigation/routeFade';
+import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
+import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 
 export { profileSlugFromUrl };
 
@@ -230,7 +232,7 @@ function buildPreviewHead(queryClient: ReturnType<typeof useQueryClient>, slug: 
     })(),
     displayName: props.information?.display_name ?? doctor.display_name,
     title: typeof doctor.experience === 'number' && doctor.experience > 1 ? `${doctor.experience - 1} سال تجربه` : undefined,
-    subTitle: `شماره نظام پزشکی: ${props.information?.employee_id ?? ''}`,
+    subTitle: `${isPsychologist(props.expertises) ? MEMBERSHIP_NUMBER_LABEL : 'شماره نظام پزشکی'}: ${props.information?.employee_id ?? ''}`,
     imageUrl: pieces.image?.image,
     slug: decoded,
     rate: r ? { count: r.countOfFeedbacks ?? undefined, rate: formatAverageRate(r.averageRates), hideRates: r.hide_rates } : undefined,

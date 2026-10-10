@@ -1,4 +1,5 @@
-const MEDICAL_CODE_LABEL = 'کدنظام پزشکی';
+export const MEDICAL_CODE_LABEL = 'کدنظام پزشکی';
+export const MEMBERSHIP_NUMBER_LABEL = 'شماره عضویت';
 
 const escapeHtml = (value: string): string =>
   value
@@ -7,7 +8,8 @@ const escapeHtml = (value: string): string =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-export const formatCouncilMedicalCodeLine = (code: string): string => `${MEDICAL_CODE_LABEL}: ${code.trim()}`;
+export const formatCouncilMedicalCodeLine = (code: string, label: string = MEDICAL_CODE_LABEL): string =>
+  `${label}: ${code.trim()}`;
 
 export const resolveCouncilMedicalCode = (...candidates: Array<string | number | null | undefined>): string => {
   for (const candidate of candidates) {
@@ -21,19 +23,20 @@ export const resolveCouncilMedicalCode = (...candidates: Array<string | number |
   return '';
 };
 
-/** Removes «کدنظام پزشکی» lines from biography HTML so they are not shown as editable copy. */
+/** Removes system-owned code lines («کدنظام پزشکی» / «شماره عضویت») from biography HTML so they are not shown as editable copy. */
 export const stripCouncilMedicalCodeFromBiography = (biography: string | null | undefined): string => {
   if (typeof biography !== 'string' || !biography) {
     return '';
   }
 
-  return biography.replace(/<p>\s*کدنظام پزشکی:\s*[^<]*<\/p>/gi, '').trim();
+  return biography.replace(/<p>\s*(?:کدنظام پزشکی|شماره عضویت):\s*[^<]*<\/p>/gi, '').trim();
 };
 
-/** Prepends «کدنظام پزشکی: …» to about-me HTML without mutating SEO biography. */
+/** Prepends the code line («کدنظام پزشکی: …» / «شماره عضویت: …») to about-me HTML without mutating SEO biography. */
 export const buildAboutBiographyWithMedicalCode = (
   biography: string | null | undefined,
   medicalCode: string | null | undefined,
+  label: string = MEDICAL_CODE_LABEL,
 ): string => {
   const code = resolveCouncilMedicalCode(medicalCode);
   const bio = stripCouncilMedicalCodeFromBiography(biography);
@@ -41,7 +44,7 @@ export const buildAboutBiographyWithMedicalCode = (
     return bio;
   }
 
-  const line = formatCouncilMedicalCodeLine(code);
+  const line = formatCouncilMedicalCodeLine(code, label);
   const paragraph = `<p>${escapeHtml(line)}</p>`;
   return bio ? `${paragraph}${bio}` : paragraph;
 };
