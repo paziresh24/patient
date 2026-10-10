@@ -22,6 +22,11 @@ export function setRumAgent(apm: ApmBase) {
   pending.splice(0).forEach(op => run(apm, op));
 }
 
+/** The running agent, or undefined before init.ts has started it (or where it never starts). */
+export function getRumAgent(): ApmBase | undefined {
+  return agent;
+}
+
 /** Runs now if the agent is up, otherwise once it starts (dropped if it never does). */
 export function withRum(op: Op) {
   if (agent) run(agent, op);
