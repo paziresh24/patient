@@ -208,6 +208,7 @@ export const UserCard = (props: UserCardProps) => {
             FAMILY: family,
             NATIONAL_CODE: nationalCode,
             GENDER: gender,
+            CELL: cell,
             IS_FOREIGNER: isForeigner || isForeignerBasedOnTimezone,
           }}
           onSubmit={handleEditUser}
