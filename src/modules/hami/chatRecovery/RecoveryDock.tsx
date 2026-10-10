@@ -34,6 +34,7 @@ export function ChatRecoveryDock({
   const interactive = active && flagOn && phase !== 'idle' && phase !== 'unavailable' && phase !== 'done';
   useEffect(() => {
     onInteractiveChange?.(interactive);
+    return () => onInteractiveChange?.(false);
   }, [interactive, onInteractiveChange]);
 
   // Leaving the page after a completed hand-off (patient went to pay) is the
@@ -73,7 +74,7 @@ export function ChatRecoveryDock({
     <>
       {/* confirmation sheet */}
       {phase === 'confirming' && (
-        <div className="fixed inset-0 z-50 flex items-end bg-[rgba(15,23,42,0.45)]" role="dialog" aria-modal>
+        <div className="fixed inset-0 z-[60] flex items-end bg-[rgba(15,23,42,0.45)]" role="dialog" aria-modal>
           <div className="mx-auto w-full max-w-[430px] rounded-t-[22px] bg-white p-4">
             <h3 className="mb-2.5 text-[14.5px] font-bold">جایگزینی پزشک با {candidate.name}؟</h3>
             <ul className="mb-2.5 space-y-1">

@@ -57,7 +57,7 @@ export const ChatsPage = (props: any) => {
     recoveryMaskTimerRef.current = setTimeout(() => {
       recoveryMaskTimerRef.current = null;
       setRecoveryMaskOn(false);
-    }, 20000);
+    }, 8000);
   }, []);
 
   const handleRecoveryInteractive = useCallback((interactive: boolean) => {
@@ -98,6 +98,12 @@ export const ChatsPage = (props: any) => {
     if (!router.isReady) return;
 
     const handleMessage = (event: MessageEvent) => {
+      // صفحات خودِ اپ (مثل runner) که در iframe لود می‌شوند هم می‌توانند ماسک را بردارند —
+      // فقط lift؛ route sync همچنان انحصاریِ hami است.
+      if (event.origin === window.location.origin) {
+        if (event.data?.type === 'CHAT_RECOVERY_MASK_LIFT') disarmRecoveryMask();
+        return;
+      }
       if (event.origin !== HAMI_ORIGIN) return;
       if (event.data?.type !== 'IFRAME_URL_CHANGED' || !event.data?.url) return;
 
