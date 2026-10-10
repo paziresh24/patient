@@ -14,15 +14,19 @@ const rateLinks: Record<string, string> = {
   google_play: 'https://play.google.com/store/apps/details?id=com.paziresh24.paziresh24',
 };
 
+export const APP_DOWNLOAD_SOURCE_KEY = 'app:download_source';
+
+// A browser-installed PWA (manifest start_url has no download_source) or an unknown value such as `twa` has no store to rate in.
+export const isRateableStore = (downloadSource?: string | null): downloadSource is string =>
+  !!downloadSource && Object.prototype.hasOwnProperty.call(stores, downloadSource);
+
 export const usePwa = () => {
   const [isClient, setIsClient] = useState(false);
   useEffect(() => {
     if (typeof window !== 'undefined') setIsClient(true);
   }, []);
-  const downloadSource = isClient ? localStorage.getItem('app:download_source') : null;
-
-  // A browser-installed PWA (manifest start_url has no download_source) or an unknown value such as `twa` has no store to rate in.
-  const isKnownStore = !!downloadSource && Object.prototype.hasOwnProperty.call(stores, downloadSource);
+  const downloadSource = isClient ? localStorage.getItem(APP_DOWNLOAD_SOURCE_KEY) : null;
+  const isKnownStore = isRateableStore(downloadSource);
 
   return {
     getRatingAppLink: isClient ? isKnownStore && rateLinks[downloadSource!] : false,

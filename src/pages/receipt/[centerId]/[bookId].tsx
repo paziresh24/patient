@@ -20,7 +20,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
-import usePwa from '@/common/hooks/usePwa';
+import usePwa, { APP_DOWNLOAD_SOURCE_KEY } from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
 import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
 import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
@@ -96,7 +96,7 @@ const Receipt = () => {
     // RUM: the receipt's events carry labels.book_id.
     if (typeof bookId === 'string') setRumBook(bookId);
   }, [bookId]);
-  const { appDownloadSource, getRatingAppLink, hasRateableStore } = usePwa();
+  const { appDownloadSource, getRatingAppLink } = usePwa();
 
   // Lets the request layer report a slow or failed receipt load (see uxIssue.ts).
   useEffect(() => {
@@ -507,7 +507,8 @@ const Receipt = () => {
           isFeatureOn: shouldShowRateAppModal,
           showPromoteApp: !!customize.showPromoteApp,
           isBookRequest: !!getReceiptDetails?.data?.data?.data?.is_book_request,
-          hasRateableStore: !!hasRateableStore,
+          // Read here, not from usePwa: its value is false until its own effect runs, and a cached receipt is already 'success' on mount.
+          downloadSource: localStorage.getItem(APP_DOWNLOAD_SOURCE_KEY),
         })
       ) {
         handleOpenRateAppModal();
@@ -970,7 +971,7 @@ const Receipt = () => {
   };
 
   const handleRedirectToStore = () => {
-    location.assign((getRatingAppLink as string) ?? '#');
+    location.assign(getRatingAppLink || '#');
     splunkInstance('booking').sendEvent({
       group: 'rate app',
       type: 'rate app click button',
