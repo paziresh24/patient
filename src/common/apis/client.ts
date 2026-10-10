@@ -2,6 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 import { getCookie, setCookie } from 'cookies-next';
 import getConfig from 'next/config';
 import { isPWA } from '../utils/isPwa';
+import { katibeTraceparent } from '../services/rum/elastic/katibeTrace';
 import { refresh } from './services/auth/refresh';
 const { publicRuntimeConfig, serverRuntimeConfig } = getConfig();
 import http from 'http';
@@ -263,6 +264,11 @@ apiGatewayClient.interceptors.request.use(
     }
     if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
       (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    if (!isServer) {
+      // RUM ↔ katibe APM: same trace.id on both sides (katibe paths only).
+      const traceparent = katibeTraceparent(config);
+      if (traceparent) (config as any).headers['traceparent'] = traceparent;
     }
     return config;
   },
