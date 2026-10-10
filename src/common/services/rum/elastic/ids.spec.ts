@@ -32,6 +32,17 @@ describe('RUM identifiers', () => {
     expect(agent.addLabels).not.toHaveBeenCalled();
   });
 
+  it('labels the device once setTerminal has issued it, before or after the agent starts', () => {
+    const { ids, registry } = load();
+    const agent = fakeAgent();
+    ids.setRumTerminal('clinic-6ac77cf3071526.03962750');
+    registry.setRumAgent(agent);
+    ids.setRumTerminal(undefined);
+    ids.setRumTerminal('');
+    expect(agent.addLabels).toHaveBeenCalledTimes(1);
+    expect(agent.addLabels).toHaveBeenCalledWith({ terminal_id: 'clinic-6ac77cf3071526.03962750' });
+  });
+
   it('keeps at most 50 queued calls while the agent is down', () => {
     const { ids, registry } = load();
     const agent = fakeAgent();
