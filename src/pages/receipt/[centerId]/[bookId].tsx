@@ -30,6 +30,7 @@ import { CENTERS } from '@/common/types/centers';
 import classNames from '@/common/utils/classNames';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { isPWA } from '@/common/utils/isPwa';
+import { shouldOpenRateAppModal } from '@/modules/receipt/utils/rateAppModal';
 import { sendBookEvent } from '@/modules/booking/events/book';
 import { clearPendingPayment, markBookPaid } from '@/modules/booking/utils/pendingPayment';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
@@ -95,7 +96,7 @@ const Receipt = () => {
     // RUM: the receipt's events carry labels.book_id.
     if (typeof bookId === 'string') setRumBook(bookId);
   }, [bookId]);
-  const { appDownloadSource, getRatingAppLink } = usePwa();
+  const { appDownloadSource, getRatingAppLink, hasRateableStore } = usePwa();
 
   // Lets the request layer report a slow or failed receipt load (see uxIssue.ts).
   useEffect(() => {
@@ -500,11 +501,14 @@ const Receipt = () => {
       }
 
       if (
-        isPWA() &&
-        isActiveTurn &&
-        shouldShowRateAppModal &&
-        customize.showPromoteApp &&
-        !getReceiptDetails?.data?.data?.data?.is_book_request
+        shouldOpenRateAppModal({
+          isPwa: isPWA(),
+          isActiveTurn: !!isActiveTurn,
+          isFeatureOn: shouldShowRateAppModal,
+          showPromoteApp: !!customize.showPromoteApp,
+          isBookRequest: !!getReceiptDetails?.data?.data?.data?.is_book_request,
+          hasRateableStore: !!hasRateableStore,
+        })
       ) {
         handleOpenRateAppModal();
         return;
