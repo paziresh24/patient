@@ -1,6 +1,7 @@
 import { dayToSecond } from '@/common/utils/dayToSecond';
 import formData from '@/common/utils/formData';
 import removeSubdomain from '@/common/utils/removeSubdomain';
+import { setRumTerminal } from '@/common/services/rum/elastic/ids';
 import { AxiosResponse } from 'axios';
 import { getCookie, hasCookie, setCookie } from 'cookies-next';
 import { v4 as uuidv4 } from 'uuid';
@@ -20,7 +21,10 @@ export const setTerminal = async () => {
     }),
   );
 
-  if (hasCookie('terminal_id')) return Promise.resolve(getCookie('terminal_id'));
+  if (hasCookie('terminal_id')) {
+    setRumTerminal(getCookie('terminal_id') as string);
+    return Promise.resolve(getCookie('terminal_id'));
+  }
 
   const id = data?.data?.id;
 
@@ -29,6 +33,7 @@ export const setTerminal = async () => {
     path: '/',
     domain: removeSubdomain(window.location.hostname),
   });
+  setRumTerminal(id);
 
   return Promise.resolve(id);
 };
