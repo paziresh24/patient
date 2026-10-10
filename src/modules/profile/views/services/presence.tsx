@@ -14,6 +14,7 @@ import { memo, useState } from 'react';
 import PresenceIcon from '@/common/components/icons/presence';
 import ServiceCard from '../../components/serviceCard/serviceCard';
 import { useProfileSplunkEvent } from '../../hooks/useProfileEvent';
+import { isPsychologist } from '../../utils/isPsychologist';
 import orderBy from 'lodash/orderBy';
 import SelectService from '@/modules/booking/views/selectService';
 import SelectCenter from '@/modules/booking/views/selectCenter';
@@ -47,6 +48,8 @@ export const Presence = memo((props: PresenceProps) => {
 
   const penaltyScoreItem = absentScoreData?.list?.find(item => item.penalty_score != null && item.penalty_score !== undefined);
   const penaltyScore = penaltyScoreItem?.penalty_score;
+
+  const audienceLabel = isPsychologist(expertises) ? 'مراجعین' : 'بیماران';
 
   const needsDrprofileServices = (center: any) => {
     const services = center?.services ?? [];
@@ -281,7 +284,7 @@ export const Presence = memo((props: PresenceProps) => {
           description: [
             'امکان دریافت زودترین نوبت',
             mainCenterWaitingTime?.waiting_time_title &&
-            `طبق نظر بیماران قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
+            `طبق نظر ${audienceLabel} قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
           ].filter(Boolean),
         }}
         alert={
