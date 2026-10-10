@@ -11,13 +11,30 @@ import { formatToman } from './types';
  * this dock is the single interactive surface. One action, one surface — no
  * duplicated buttons in the thread.
  */
-export function ChatRecoveryDock({ chatId, active }: { chatId: string | null; active: boolean }) {
+export function ChatRecoveryDock({
+  chatId,
+  active,
+  onInteractiveChange,
+}: {
+  chatId: string | null;
+  active: boolean;
+  /** وقتی داک زنده است (پیشنهاد/شیت تأیید/خطا) — صفحهٔ چت ناوبریِ iframe را در همان لحظه‌ها ماسک می‌کند (مالک ۲۰۲۶-۱۰-۱۱). */
+  onInteractiveChange?: (interactive: boolean) => void;
+}) {
   const router = useRouter();
   const { state, flagOn, openConfirm, backFromConfirm, confirmSwitch, dismiss, switching } = useChatRecovery(chatId, active);
   const handedOffRef = useRef(false);
 
   const { phase, data } = state;
   const candidate = data.candidate;
+
+  // در حالت embedded، کلیک روی لینک‌های saga داخل پیام‌های hami باعث ناوبریِ
+  // iframe می‌شود (پلکِ لوتولی + ری‌لودِ hami). صفحهٔ چت آن لحظه‌ها را تا وقتی
+  // داک زنده است با overlay می‌پوشاند — سیگنالش همین prop است.
+  const interactive = active && flagOn && phase !== 'idle' && phase !== 'unavailable' && phase !== 'done';
+  useEffect(() => {
+    onInteractiveChange?.(interactive);
+  }, [interactive, onInteractiveChange]);
 
   // Leaving the page after a completed hand-off (patient went to pay) is the
   // normal happy path — record it once so abandonment is measurable honestly.

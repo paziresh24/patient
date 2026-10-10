@@ -21,7 +21,7 @@ import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const ChatsPage = (props: any) => {
   const router = useRouter();
@@ -30,9 +30,44 @@ export const ChatsPage = (props: any) => {
   const [isChatDetail, setIsChatDetail] = useState(false);
   const [iframeChatId, setIframeChatId] = useState<string | null>(null);
   const [iframeSrc, setIframeSrc] = useState(`${HAMI_ORIGIN}/`);
+  const [recoveryMaskOn, setRecoveryMaskOn] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const lastSyncedRouteRef = useRef<string | null>(null);
   const syncFromIframeRef = useRef(false);
+  // ماسکِ chat-recovery (مالک ۲۰۲۶-۱۰-۱۱): وقتی پیشنهاد جایگزینی زنده است، کلیک
+  // روی لینک‌های saga داخل پیام‌های hami باعث ناوبریِ iframe می‌شود (پلکِ لوتولی +
+  // ری‌لودِ hami). چون iframe کراس‌اورجین است URLش خوانده نمی‌شود؛ فقط onLoad دارد —
+  // همان لحظه overlay می‌کشیم و وقتی hami دوباره URLش را post کرد برمی‌داریم.
+  const recoveryInteractiveRef = useRef(false);
+  const iframeBootedRef = useRef(false);
+  const recoveryMaskTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const disarmRecoveryMask = useCallback(() => {
+    if (recoveryMaskTimerRef.current) {
+      clearTimeout(recoveryMaskTimerRef.current);
+      recoveryMaskTimerRef.current = null;
+    }
+    setRecoveryMaskOn(false);
+  }, []);
+
+  const armRecoveryMask = useCallback(() => {
+    if (recoveryMaskTimerRef.current) clearTimeout(recoveryMaskTimerRef.current);
+    setRecoveryMaskOn(true);
+    // safety: اگر hami به هر دلیلی URLش را post نکرد، پرده تا ابد نمی‌ماند
+    recoveryMaskTimerRef.current = setTimeout(() => {
+      recoveryMaskTimerRef.current = null;
+      setRecoveryMaskOn(false);
+    }, 20000);
+  }, []);
+
+  const handleRecoveryInteractive = useCallback((interactive: boolean) => {
+    recoveryInteractiveRef.current = interactive;
+    if (!interactive) disarmRecoveryMask();
+  }, [disarmRecoveryMask]);
+
+  useEffect(() => () => {
+    if (recoveryMaskTimerRef.current) clearTimeout(recoveryMaskTimerRef.current);
+  }, []);
 
   // Only sync iframe src on first load / parent navigation (back, refresh, shared link).
   // Hami is SPA: internal navigations must not change iframe src.
@@ -66,6 +101,9 @@ export const ChatsPage = (props: any) => {
       if (event.origin !== HAMI_ORIGIN) return;
       if (event.data?.type !== 'IFRAME_URL_CHANGED' || !event.data?.url) return;
 
+      // hami زنده است و مسیرش را گزارش کرد — هر ماسکی که به‌خاطر ناوبریِ saga بود برداشته می‌شود
+      disarmRecoveryMask();
+
       const nextHamiPath = getHamiPathFromUrl(event.data.url);
       if (!nextHamiPath) return;
 
@@ -91,7 +129,7 @@ export const ChatsPage = (props: any) => {
 
     window.addEventListener('message', handleMessage);
     return () => window.removeEventListener('message', handleMessage);
-  }, [router]);
+  }, [router, disarmRecoveryMask]);
 
   useEffect(() => {
     if (!router.isReady) return;
@@ -105,7 +143,16 @@ export const ChatsPage = (props: any) => {
   const chatIframe = (
     <iframe
       ref={iframeRef}
-      onLoad={() => setIsAppLoading(false)}
+      onLoad={() => {
+        setIsAppLoading(false);
+        // ناوبریِ iframe وقتی پیشنهاد جایگزینی زنده است = کلیک روی لینک saga در
+        // پیام‌ها — پلکِ لوتولی و ری‌لودِ hami پشت overlay پوشانده می‌شود.
+        // بارِ اولِ بوت iframe ماسک نمی‌گیرد (recovery هنوز fetch نشده).
+        if (iframeBootedRef.current && recoveryInteractiveRef.current) {
+          armRecoveryMask();
+        }
+        iframeBootedRef.current = true;
+      }}
       className={classNames('h-full w-full flex-grow', { hidden: isAppLoading })}
       allow="microphone; camera; fullscreen; clipboard-write;"
       sandbox="allow-forms allow-modals allow-downloads allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts allow-top-navigation allow-top-navigation-by-user-activation allow-top-navigation-to-custom-protocols allow-storage-access-by-user-activation"
@@ -145,7 +192,15 @@ export const ChatsPage = (props: any) => {
         >
           {chatIframe}
         </ChatAssistantDrawer>
-        <ChatRecoveryDock chatId={chatId} active={isVardastActive} />
+        <ChatRecoveryDock chatId={chatId} active={isVardastActive} onInteractiveChange={handleRecoveryInteractive} />
+        {recoveryMaskOn && (
+          <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/95">
+            <Loading />
+            <span className="mt-3 px-6 text-center text-[13px] font-medium leading-7 text-[#475569]">
+              در حال انجام درخواست شما؛ نتیجه را همین‌جا اعلام می‌کنیم…
+            </span>
+          </div>
+        )}
       </div>
     </LayoutWithHeaderAndFooter>
   );
