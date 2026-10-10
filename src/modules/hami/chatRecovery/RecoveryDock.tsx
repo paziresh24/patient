@@ -11,13 +11,31 @@ import { formatToman } from './types';
  * this dock is the single interactive surface. One action, one surface — no
  * duplicated buttons in the thread.
  */
-export function ChatRecoveryDock({ chatId, active }: { chatId: string | null; active: boolean }) {
+export function ChatRecoveryDock({
+  chatId,
+  active,
+  onInteractiveChange,
+}: {
+  chatId: string | null;
+  active: boolean;
+  /** وقتی داک زنده است (پیشنهاد/شیت تأیید/خطا) — صفحهٔ چت ناوبریِ iframe را در همان لحظه‌ها ماسک می‌کند (مالک ۲۰۲۶-۱۰-۱۱). */
+  onInteractiveChange?: (interactive: boolean) => void;
+}) {
   const router = useRouter();
   const { state, flagOn, openConfirm, backFromConfirm, confirmSwitch, dismiss, switching } = useChatRecovery(chatId, active);
   const handedOffRef = useRef(false);
 
   const { phase, data } = state;
   const candidate = data.candidate;
+
+  // در حالت embedded، کلیک روی لینک‌های saga داخل پیام‌های hami باعث ناوبریِ
+  // iframe می‌شود (پلکِ لوتولی + ری‌لودِ hami). صفحهٔ چت آن لحظه‌ها را تا وقتی
+  // داک زنده است با overlay می‌پوشاند — سیگنالش همین prop است.
+  const interactive = active && flagOn && phase !== 'idle' && phase !== 'unavailable' && phase !== 'done';
+  useEffect(() => {
+    onInteractiveChange?.(interactive);
+    return () => onInteractiveChange?.(false);
+  }, [interactive, onInteractiveChange]);
 
   // Leaving the page after a completed hand-off (patient went to pay) is the
   // normal happy path — record it once so abandonment is measurable honestly.
@@ -56,7 +74,7 @@ export function ChatRecoveryDock({ chatId, active }: { chatId: string | null; ac
     <>
       {/* confirmation sheet */}
       {phase === 'confirming' && (
-        <div className="fixed inset-0 z-50 flex items-end bg-[rgba(15,23,42,0.45)]" role="dialog" aria-modal>
+        <div className="fixed inset-0 z-[60] flex items-end bg-[rgba(15,23,42,0.45)]" role="dialog" aria-modal>
           <div className="mx-auto w-full max-w-[430px] rounded-t-[22px] bg-white p-4">
             <h3 className="mb-2.5 text-[14.5px] font-bold">جایگزینی پزشک با {candidate.name}؟</h3>
             <ul className="mb-2.5 space-y-1">

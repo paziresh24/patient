@@ -55,6 +55,10 @@ export default function ChatRecoveryRunner() {
     setSteps(prev => prev.map(s => (s.label === label ? { ...s, ...patch } : s)));
 
   useEffect(() => {
+    // اگر داخل صفحهٔ چت (iframe) لود شده‌ایم، پردهٔ ماسک chat-recovery را بردار (مالک ۲۰۲۶-۱۰-۱۱)
+    if (typeof window !== 'undefined' && window.parent !== window) {
+      window.parent.postMessage({ type: 'CHAT_RECOVERY_MASK_LIFT' }, window.location.origin);
+    }
     if (!router.isReady) return;
     if (!bookId) {
       setPhase('unavailable'); setReason('book_id missing'); return;

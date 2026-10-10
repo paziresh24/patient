@@ -64,6 +64,7 @@ export function useChatRecovery(chatId: string | null, active: boolean): UseChat
   useEffect(() => {
     if (!active || !chatId || !flagOn) return;
     if (fetchedChatRef.current === chatId) return;
+    if (fetchedChatRef.current != null) dispatch({ type: 'RESET' });
     fetchedChatRef.current = chatId;
     let cancelled = false;
     (async () => {

@@ -35,7 +35,8 @@ export type RecoveryAction =
   | { type: 'REFUND_SLOW' }
   | { type: 'DONE' }
   | { type: 'FAIL_BACK' }
-  | { type: 'DISMISS' };
+  | { type: 'DISMISS' }
+  | { type: 'RESET' };
 
 export interface RecoveryState {
   phase: RecoveryPhase;
@@ -46,6 +47,9 @@ export const initialRecoveryState: RecoveryState = { phase: 'idle', data: { hand
 
 export function recoveryReducer(state: RecoveryState, action: RecoveryAction): RecoveryState {
   switch (action.type) {
+    case 'RESET':
+      // تعویض چت: stateِ چت قبلی هرگز روی چت جدید رندر نمی‌شود (ریویو ۲۰۲۶-۱۰-۱۱)
+      return initialRecoveryState;
     case 'FETCH_EMPTY':
       // A void after offering must not yank the card from under the patient —
       // only a fresh fetch (idle) resolves to unavailable.
