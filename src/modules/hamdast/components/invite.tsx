@@ -16,20 +16,18 @@ import EyeIcon from '@/common/components/icons/eye';
 import SearchIcon from '@/common/components/icons/search';
 import StarIcon from '@/common/components/icons/star';
 import useModal from '@/common/hooks/useModal';
-import { getImageUrl } from '@/common/utils/getImageUrl';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import getConfig from 'next/config';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useDebounce } from 'react-use';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { getTopVisitedDoctorIds } from '@/modules/hamdast/utils/profileViewFrequency';
+import { buildDoctorAvatarSources } from '@/modules/hamdast/utils/inviteDoctorAvatar';
 import { getDoctorByDoctorId } from '../apis/getDoctorById';
 import { getInvitations, inviteDoctor } from '../apis/invite';
 
-const { publicRuntimeConfig } = getConfig();
 
 type InviteDoctorItem = {
   uniqueKey: string;
@@ -62,17 +60,6 @@ const resolveAvatarPath = (item: any) => {
 
   const rawValue = candidates.find(value => typeof value === 'string' && value.trim().length > 0);
   return rawValue ? String(rawValue).trim() : '';
-};
-
-const buildDoctorAvatarUrl = (avatarPath?: string, doctorUserId?: string) => {
-  if (doctorUserId) return `https://pic.paziresh24.com/api/image/${doctorUserId}`;
-
-  if (!avatarPath) return '';
-  const absolutePicUrl = avatarPath.match(/https?:\/\/pic\.paziresh24\.com\/api\/image\/[^/?#]+/)?.[0];
-  if (absolutePicUrl) return absolutePicUrl;
-
-  // Last resort: preserve previous behavior when no identifier exists.
-  return getImageUrl(avatarPath, publicRuntimeConfig.CDN_BASE_URL);
 };
 
 const resolveDoctorId = (item: any) => {
@@ -309,7 +296,10 @@ const DoctorRow = ({
     { enabled: Boolean(item.slug) },
   );
 
-  const avatarSrc = useMemo(() => buildDoctorAvatarUrl(item.avatar, item.doctorUserId), [item.avatar, item.doctorUserId]);
+  const avatarSources = useMemo(() => buildDoctorAvatarSources(item.avatar, item.doctorUserId), [item.avatar, item.doctorUserId]);
+  const [failedAvatarSources, setFailedAvatarSources] = useState(0);
+  const avatarSrc = avatarSources[failedAvatarSources] ?? '';
+  const handleAvatarError = () => setFailedAvatarSources(count => count + 1);
 
   const rateSummary = useMemo(() => {
     const stats = rateData?.list?.[0];
@@ -362,6 +352,7 @@ const DoctorRow = ({
           )}
           <Avatar
             src={avatarSrc}
+            onError={handleAvatarError}
             alt={item.name}
             name={item.name}
             width={56}
@@ -447,6 +438,7 @@ const DoctorRow = ({
         )}
         <Avatar
           src={avatarSrc}
+          onError={handleAvatarError}
           alt={item.name}
           name={item.name}
           width={64}
