@@ -1,6 +1,6 @@
 import { splunkInstance } from '@/common/services/splunk';
 
-export type VardastDrawerOpenSource = 'trigger' | 'edge' | 'swipe';
+export type VardastDrawerOpenSource = 'trigger' | 'edge' | 'swipe' | 'header';
 
 export const trackVardastDrawerOpen = (
   chatId: string,
