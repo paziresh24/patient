@@ -12,8 +12,9 @@ import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import getConfig from 'next/config';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 const { publicRuntimeConfig } = getConfig();
 
 export const BookmarksList = () => {
@@ -66,16 +67,7 @@ export const BookmarksList = () => {
         data?.data?.result?.map((item: DoctorParams) => (
           <div key={item.id} className="relative flex flex-col items-end justify-between px-2 pb-4 border-b border-slate-100 space-s-1">
             <Link href={item.doctor_url ?? '#'} className="w-full" onClick={() => handleProfileClick(item)}>
-              <DoctorInfo
-                firstName={item.name}
-                lastName={item.family}
-                avatar={getImageUrl(item.image, publicRuntimeConfig.CDN_BASE_URL)}
-                expertise={getDisplayDoctorExpertise({
-                  aliasTitle: item.expertises?.[0]?.alias_title ?? '',
-                  degree: item.expertises?.[0]?.degree?.name ?? '',
-                  expertise: item.expertises?.[0]?.expertise?.name ?? '',
-                })}
-              />
+              <BookmarkDoctorInfo item={item} />
             </Link>
             <DropDown
               items={[
@@ -95,6 +87,34 @@ export const BookmarksList = () => {
           </div>
         ))}
     </div>
+  );
+};
+
+// Same photo source as the doctor profile (pic service by user_id), then the old centre image, then initials.
+const bookmarkAvatarSources = (item: DoctorParams) => {
+  const sources: string[] = [];
+  if (item.user_id) sources.push(picUserImageUrl(item.user_id));
+  // An image with no file name (/getImage/p24/search-men/) answers 400 and leaves a blank circle.
+  if (item.image && !item.image.trim().endsWith('/')) sources.push(getImageUrl(item.image, publicRuntimeConfig.CDN_BASE_URL));
+  return sources;
+};
+
+const BookmarkDoctorInfo = ({ item }: { item: DoctorParams }) => {
+  const [failedSources, setFailedSources] = useState(0);
+  const avatar = bookmarkAvatarSources(item)[failedSources] ?? '';
+
+  return (
+    <DoctorInfo
+      firstName={item.name}
+      lastName={item.family}
+      avatar={avatar}
+      onAvatarError={() => setFailedSources(count => count + 1)}
+      expertise={getDisplayDoctorExpertise({
+        aliasTitle: item.expertises?.[0]?.alias_title ?? '',
+        degree: item.expertises?.[0]?.degree?.name ?? '',
+        expertise: item.expertises?.[0]?.expertise?.name ?? '',
+      })}
+    />
   );
 };
 
