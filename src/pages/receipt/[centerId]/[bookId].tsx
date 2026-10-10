@@ -20,7 +20,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
-import usePwa from '@/common/hooks/usePwa';
+import usePwa, { APP_DOWNLOAD_SOURCE_KEY } from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
 import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
 import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
@@ -30,6 +30,7 @@ import { CENTERS } from '@/common/types/centers';
 import classNames from '@/common/utils/classNames';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { isPWA } from '@/common/utils/isPwa';
+import { shouldOpenRateAppModal } from '@/modules/receipt/utils/rateAppModal';
 import { sendBookEvent } from '@/modules/booking/events/book';
 import { clearPendingPayment, markBookPaid } from '@/modules/booking/utils/pendingPayment';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
@@ -500,11 +501,15 @@ const Receipt = () => {
       }
 
       if (
-        isPWA() &&
-        isActiveTurn &&
-        shouldShowRateAppModal &&
-        customize.showPromoteApp &&
-        !getReceiptDetails?.data?.data?.data?.is_book_request
+        shouldOpenRateAppModal({
+          isPwa: isPWA(),
+          isActiveTurn: !!isActiveTurn,
+          isFeatureOn: shouldShowRateAppModal,
+          showPromoteApp: !!customize.showPromoteApp,
+          isBookRequest: !!getReceiptDetails?.data?.data?.data?.is_book_request,
+          // Read here, not from usePwa: its value is false until its own effect runs, and a cached receipt is already 'success' on mount.
+          downloadSource: localStorage.getItem(APP_DOWNLOAD_SOURCE_KEY),
+        })
       ) {
         handleOpenRateAppModal();
         return;
@@ -966,7 +971,7 @@ const Receipt = () => {
   };
 
   const handleRedirectToStore = () => {
-    location.assign((getRatingAppLink as string) ?? '#');
+    location.assign(getRatingAppLink || '#');
     splunkInstance('booking').sendEvent({
       group: 'rate app',
       type: 'rate app click button',
@@ -1572,7 +1577,7 @@ const Receipt = () => {
               {rateAppModalInfo?.title}
             </Text>
             <Text className="text-center" fontSize="sm" fontWeight="medium">
-              {rateAppModalInfo?.description?.replace('{appDownloadSource}', appDownloadSource)}
+              {rateAppModalInfo?.description?.replace('{appDownloadSource}', appDownloadSource || '')}
             </Text>
             <Button block onClick={handleRedirectToStore}>
               {rateAppModalInfo?.button_rate_app_text}
