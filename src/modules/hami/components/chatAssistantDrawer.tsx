@@ -234,6 +234,37 @@ const ChatAssistantDrawerView = ({
     setIsOpenRef.current(true);
   }, []);
 
+  // دکمه‌ی «وردست» در سربرگ خود حامی (داخل iframe). وقتی حامی خبر بدهد که این دکمه را دارد،
+  // زبانه‌ی کناری که روی پیام‌ها می‌افتاد دیگر نشان داده نمی‌شود. کشیدن از لبه‌ی راست سر جایش است.
+  const [hamiHasHeaderButton, setHamiHasHeaderButton] = useState(false);
+  const vardastAvailable = isActive && shouldShowDrawerUI;
+
+  const postToHami = useCallback((message: Record<string, unknown>) => {
+    const frame = chatLayerRef.current?.querySelector('iframe') as HTMLIFrameElement | null;
+    frame?.contentWindow?.postMessage(message, '*');
+  }, []);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const frame = chatLayerRef.current?.querySelector('iframe') as HTMLIFrameElement | null;
+      if (!frame || event.source !== frame.contentWindow) return;
+      const type = event.data?.type;
+      if (type === 'hami:vardast-query') {
+        setHamiHasHeaderButton(true);
+        postToHami({ type: 'hami:vardast-available', available: vardastAvailable, label: VARDAST_NAME });
+      } else if (type === 'hami:vardast-open' && vardastAvailable && !isOpenRef.current) {
+        openSourceRef.current = 'header';
+        setIsOpenRef.current(true);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [postToHami, vardastAvailable]);
+
+  useEffect(() => {
+    postToHami({ type: 'hami:vardast-available', available: vardastAvailable, label: VARDAST_NAME });
+  }, [postToHami, vardastAvailable]);
+
   const getDragSource = useCallback((): 'trigger' | undefined => {
     return dragStateRef.current?.source === 'trigger' ? 'trigger' : undefined;
   }, []);
@@ -466,6 +497,7 @@ const ChatAssistantDrawerView = ({
   const showTrigger = isActive && !isOpen && shouldShowDrawerUI;
   const hideTriggerVisual = progress > 0.02 || isDragging;
   const showTriggerLane = showTrigger;
+  const showTriggerTab = showTrigger && !hamiHasHeaderButton;
   const showPeek = isActive && progress > 0.05;
 
   return (
@@ -554,6 +586,7 @@ const ChatAssistantDrawerView = ({
             />
           )}
 
+          {showTriggerTab && (
           <div
             role="button"
             tabIndex={0}
@@ -576,6 +609,7 @@ const ChatAssistantDrawerView = ({
           >
             <ChatAssistantTriggerVisual />
           </div>
+          )}
         </div>
       )}
     </div>
