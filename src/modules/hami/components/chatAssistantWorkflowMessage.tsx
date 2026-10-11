@@ -20,13 +20,13 @@ const cleanStatusTitle = (title: string) =>
 
 const getStatusStyle = (title: string) => {
   if (/🟢|تکمیل|انجام/.test(title)) {
-    return { pill: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.6)]' };
+    return { pill: 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/20', dot: 'bg-emerald-500' };
   }
   if (/🟡|در حال|ناتمام|نیمه/.test(title)) {
-    return { pill: 'bg-amber-500/10 text-amber-700 ring-amber-500/20', dot: 'bg-amber-500 shadow-[0_0_6px_rgba(245,158,11,0.6)]' };
+    return { pill: 'bg-amber-500/10 text-amber-700 ring-amber-500/20', dot: 'bg-amber-500' };
   }
   if (/🔴|رد|خطا|ناموفق|وارد نشده/.test(title)) {
-    return { pill: 'bg-rose-500/10 text-rose-700 ring-rose-500/20', dot: 'bg-rose-500 shadow-[0_0_6px_rgba(244,63,94,0.5)]' };
+    return { pill: 'bg-rose-500/10 text-rose-700 ring-rose-500/20', dot: 'bg-rose-500' };
   }
   return { pill: 'bg-slate-500/10 text-slate-600 ring-slate-500/15', dot: 'bg-slate-400' };
 };

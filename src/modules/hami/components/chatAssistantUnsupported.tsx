@@ -20,10 +20,10 @@ export const ChatAssistantUnsupported = ({ visible = true }: ChatAssistantUnsupp
   >
     <div className="flex items-start gap-3">
       <div className="relative shrink-0">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/55 ring-1 ring-white/70 backdrop-blur-sm">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100">
           <ChatIcon className="h-5 w-5 text-slate-400" />
         </div>
-        <div className="absolute -bottom-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/80 shadow-sm ring-1 ring-white/80 backdrop-blur-sm">
+        <div className="absolute -bottom-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full bg-white ring-1 ring-slate-200">
           <SparkleIcon className="h-3 w-3 text-slate-300" />
         </div>
       </div>

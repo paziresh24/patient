@@ -115,7 +115,7 @@ export function ChatRecoveryDock({
       )}
 
       {/* dock */}
-      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[#e5e7eb] bg-white/95 px-3 py-3 shadow-[0_-4px_20px_rgba(15,23,42,0.08)] backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[#e5e7eb] bg-white px-3 py-3">
         <button
           aria-label="بستن — یعنی منتظر می‌مانم"
           className="absolute left-2.5 top-2 h-[26px] w-[26px] rounded-full border border-[#e5e7eb] bg-[#f9fafb] text-[13px] leading-none text-[#94a3b8]"
@@ -128,8 +128,8 @@ export function ChatRecoveryDock({
             لغو نوبت انجام نشد. دوباره تلاش کنید یا بعداً از «نوبت‌های من» لغو کنید.
           </div>
         )}
-        <div className="flex items-center gap-2.5 rounded-[18px] border border-[rgba(56,97,251,0.15)] bg-[#f6f9ff] p-2.5 shadow-[0_2px_10px_rgba(15,23,42,0.05)]">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#5b7cfa] to-[#7c93ff] text-base font-bold text-white">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-2.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-white">
             {candidate.name.replace('دکتر ', '').charAt(0)}
           </div>
           <div className="min-w-0 flex-1">

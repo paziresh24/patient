@@ -62,7 +62,7 @@ export const ChatAssistantWorkflowWidget = ({
         {item.app?.key && item.app?.name && <ChatAssistantAppSource app={item.app} />}
 
         {statusTitle && (
-          <div className="mb-3 border-b border-white/50 pb-3">
+          <div className="mb-3 border-b border-slate-100 pb-3">
             <p className={vardastType.cardTitle}>{statusTitle}</p>
           </div>
         )}

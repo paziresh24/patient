@@ -60,7 +60,7 @@ export const ChatAssistantWorkflowAttachments = ({
               type="button"
               dir={direction}
               onClick={() => setActiveImageIndex(index)}
-              className="flex w-full items-center gap-3 rounded-xl bg-white/50 p-2 ring-1 ring-slate-900/[0.06] transition active:scale-[0.99] active:bg-white/70"
+              className="flex w-full items-center gap-3 rounded-xl bg-slate-50 p-2 ring-1 ring-slate-200 transition active:scale-[0.99] active:bg-slate-100"
             >
               <img
                 src={attachment.url}
@@ -98,7 +98,7 @@ export const ChatAssistantWorkflowAttachments = ({
               target="_blank"
               rel="noreferrer"
               dir={direction}
-              className="flex items-center gap-3 rounded-xl bg-white/50 p-2.5 ring-1 ring-slate-900/[0.06] transition active:bg-white/70"
+              className="flex items-center gap-3 rounded-xl bg-slate-50 p-2.5 ring-1 ring-slate-200 transition active:bg-slate-100"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-[10px] font-bold uppercase text-primary">
                 {getAttachmentName(attachment.url).split('.').pop()?.slice(0, 4) || 'file'}
