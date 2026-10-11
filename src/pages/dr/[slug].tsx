@@ -65,6 +65,8 @@ import Loading from '@/common/components/atom/loading';
 import { useRouter } from 'next/router';
 import Script from 'next/script';
 import Head from 'next/head';
+import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
+import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 import { useRate } from '@/common/apis/services/reviews/rate';
@@ -842,7 +844,7 @@ const DoctorProfile = (props: any) => {
                       }),
                       displayName: profileData.information.display_name,
                       title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
-                      subTitle: `شماره نظام پزشکی: ${profileData.information?.employee_id}`,
+                      subTitle: `${isPsychologist(profileData.expertises) ? MEMBERSHIP_NUMBER_LABEL : 'شماره نظام پزشکی'}: ${profileData.information?.employee_id}`,
                       imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
                       slug: slug,
                     },

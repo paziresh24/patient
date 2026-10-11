@@ -3,11 +3,13 @@ import { formatCouncilMedicalCodeLine } from '@/modules/profile/utils/buildAbout
 
 type LockedCouncilMedicalCodeProps = {
   code: string;
+  /** Label override — psychologists show «شماره عضویت» instead of «کدنظام پزشکی». */
+  label?: string;
   className?: string;
 };
 
 /** System-owned line: not part of editable biography HTML. */
-export const LockedCouncilMedicalCode = ({ code, className }: LockedCouncilMedicalCodeProps) => {
+export const LockedCouncilMedicalCode = ({ code, label, className }: LockedCouncilMedicalCodeProps) => {
   const trimmed = code.trim();
   if (!trimmed) {
     return null;
@@ -23,7 +25,7 @@ export const LockedCouncilMedicalCode = ({ code, className }: LockedCouncilMedic
         className,
       )}
     >
-      {formatCouncilMedicalCodeLine(trimmed)}
+      {formatCouncilMedicalCodeLine(trimmed, label)}
     </p>
   );
 };

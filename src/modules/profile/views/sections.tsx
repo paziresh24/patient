@@ -21,9 +21,11 @@ import {
 import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import { ProfileAboutSection } from '@/modules/profile/views/profileAboutSection';
 import {
+  MEMBERSHIP_NUMBER_LABEL,
   resolveCouncilMedicalCode,
   stripCouncilMedicalCodeFromBiography,
 } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
+import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
 
 const { publicRuntimeConfig } = config();
@@ -109,6 +111,7 @@ export const sections = (data: any) => {
   ]);
 
   const councilMedicalCode = resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id);
+  const medicalCodeLabel = isPsychologist(expertises) ? MEMBERSHIP_NUMBER_LABEL : undefined;
   const aboutBiography = stripCouncilMedicalCodeFromBiography(information?.biography);
   const hasAboutContent = Boolean(councilMedicalCode || aboutBiography);
 
@@ -122,7 +125,7 @@ export const sections = (data: any) => {
       isShowFallback: !hasAboutContent && editable,
       children: () => (
         <div className="text-sm tracking-normal leading-normal">
-          <ProfileAboutSection biography={aboutBiography} medicalCode={councilMedicalCode} />
+          <ProfileAboutSection biography={aboutBiography} medicalCode={councilMedicalCode} medicalCodeLabel={medicalCodeLabel} />
         </div>
       ),
       fallback: (props: any) => (
