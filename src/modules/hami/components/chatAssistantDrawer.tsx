@@ -285,6 +285,7 @@ const ChatAssistantDrawerView = ({
     edgeInsetTop: EDGE_INSET_TOP,
     edgeInsetBottom: EDGE_INSET_BOTTOM,
     isActive,
+    edgeEnabled: !hamiHasHeaderButton,
     isOpenRef,
     onOpen: openFromTrigger,
     startDrag,
