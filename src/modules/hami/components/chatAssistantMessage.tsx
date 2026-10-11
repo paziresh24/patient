@@ -42,13 +42,13 @@ export const ChatAssistantMessage = ({
     <div
       dir={direction}
       className={classNames(
-        'relative overflow-hidden rounded-[18px] bg-white px-4 py-3.5 shadow-[0_4px_24px_-6px_rgba(56,97,251,0.14)] ring-1 ring-slate-900/[0.05]',
+        'relative overflow-hidden rounded-2xl bg-white px-4 py-3.5 shadow-sm ring-1 ring-slate-200',
         getTextDirectionClass(direction),
-        accent && 'bg-gradient-to-br from-white via-white to-primary/[0.03]',
+        false,
       )}
     >
       {accent && (
-        <div className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-gradient-to-b from-primary via-[#6B8AFF] to-violet-400" />
+        <div className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-primary" />
       )}
 
       {header && <div className="mb-2.5 ps-1">{header}</div>}
@@ -64,7 +64,7 @@ export const ChatAssistantMessage = ({
               className={classNames(
                 'w-full rounded-xl px-3 py-2.5 text-xs font-medium transition active:scale-[0.99]',
                 action.variant === 'primary'
-                  ? 'bg-gradient-to-r from-primary to-[#5B7FEB] text-white shadow-sm shadow-primary/25'
+                  ? 'bg-primary text-white'
                   : 'bg-slate-50 text-slate-700 ring-1 ring-slate-100',
               )}
             >
