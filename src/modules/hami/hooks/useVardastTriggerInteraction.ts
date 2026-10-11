@@ -18,6 +18,8 @@ interface UseVardastTriggerInteractionOptions {
   edgeInsetTop: number;
   edgeInsetBottom: number;
   isActive: boolean;
+  /** false یعنی لمسِ لبه‌ی راست وردست را باز نکند (وقتی حامی دکمه‌ی سربرگ دارد) */
+  edgeEnabled?: boolean;
   isOpenRef: RefObject<boolean>;
   onOpen: () => void;
   startDrag: (
@@ -43,6 +45,7 @@ export const useVardastTriggerInteraction = ({
   edgeInsetTop,
   edgeInsetBottom,
   isActive,
+  edgeEnabled = true,
   isOpenRef,
   onOpen,
   startDrag,
@@ -129,7 +132,7 @@ export const useVardastTriggerInteraction = ({
       const touch = event.touches[0];
       if (!touch) return;
 
-      const inLane = isInRightEdgeZone(touch.clientX, touch.clientY);
+      const inLane = edgeEnabled && isInRightEdgeZone(touch.clientX, touch.clientY);
       const onBubble = isBubbleTarget(event.target);
       if (!inLane && !onBubble) return;
 
@@ -191,6 +194,7 @@ export const useVardastTriggerInteraction = ({
       setChatPointerBlocked(false);
     };
   }, [
+    edgeEnabled,
     endInteraction,
     getDragSource,
     isActive,
