@@ -48,6 +48,7 @@ export const Presence = memo((props: PresenceProps) => {
   const penaltyScoreItem = absentScoreData?.list?.find(item => item.penalty_score != null && item.penalty_score !== undefined);
   const penaltyScore = penaltyScoreItem?.penalty_score;
 
+
   const needsDrprofileServices = (center: any) => {
     const services = center?.services ?? [];
     if (services.length === 0) return true;
@@ -281,7 +282,7 @@ export const Presence = memo((props: PresenceProps) => {
           description: [
             'امکان دریافت زودترین نوبت',
             mainCenterWaitingTime?.waiting_time_title &&
-            `طبق نظر بیماران قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
+            `طبق نظر مراجعین قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
           ].filter(Boolean),
         }}
         alert={
