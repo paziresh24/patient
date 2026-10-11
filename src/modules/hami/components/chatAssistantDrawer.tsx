@@ -425,13 +425,15 @@ const ChatAssistantDrawerView = ({
   }, []);
 
   const handleOpenSwipePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    // وقتی حامی دکمه‌ی وردست را در سربرگ دارد، وردست فقط با همان دکمه باز می‌شود، نه با کشیدن از کنار
+    if (hamiHasHeaderButton) return;
     if (event.button !== 0 || !isActive || isOpen || isDragging || event.pointerType === 'touch') return;
     if (!isNearRightEdge(event.clientX, event.clientY)) return;
     startDrag(event.clientX, event.clientY, event.pointerId, 0, 'edge');
   };
 
   const handleOpenSwipeTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (!isActive || isOpen || isDragging) return;
+    if (hamiHasHeaderButton || !isActive || isOpen || isDragging) return;
     const touch = event.touches[0];
     if (!touch || !isNearRightEdge(touch.clientX, touch.clientY)) return;
     startDrag(touch.clientX, touch.clientY, touch.identifier, 0, 'edge', { deferVisual: true });
@@ -493,7 +495,7 @@ const ChatAssistantDrawerView = ({
 
   const overlayOpacity = progress * 0.18;
   const showOverlay = isActive && progress > 0.001;
-  const showOpenEdge = isActive && !isOpen && shouldShowDrawerUI;
+  const showOpenEdge = isActive && !isOpen && shouldShowDrawerUI && !hamiHasHeaderButton;
   const showTrigger = isActive && !isOpen && shouldShowDrawerUI;
   const hideTriggerVisual = progress > 0.02 || isDragging;
   const showTriggerLane = showTrigger;
