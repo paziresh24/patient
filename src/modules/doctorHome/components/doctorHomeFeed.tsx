@@ -4,6 +4,7 @@ import { DoctorHomeSheetLayoutProvider } from '../hooks/doctorHomeSheetLayout';
 import { DoctorHomeDesktopWorkstation } from './doctorHomeDesktopWorkstation';
 import { FeedTodaySection } from './feedTodaySection';
 import { FeedAlertsSection } from './feedAlertsSection';
+import { EnableNotificationsCard } from './enableNotificationsCard';
 import { FeedGreeting } from './feedGreeting';
 import { FeedGrowthPathSection, FeedGrowthPathSheets } from './feedGrowthPathSection';
 import { FeedMotion } from './feedMotion';
@@ -22,6 +23,7 @@ export const DoctorHomeFeed = ({ className }: DoctorHomeFeedProps) => {
           <FeedMotion index={0}>
             <FeedGreeting />
           </FeedMotion>
+          <EnableNotificationsCard />
           <FeedMotion index={1}>
             <FeedAlertsSection />
           </FeedMotion>
