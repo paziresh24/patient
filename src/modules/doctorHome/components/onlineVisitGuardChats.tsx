@@ -1,4 +1,3 @@
-import './onlineVisitGuardChats.css';
 import type { OnlineVisitGuardChat } from '../apis/onlineVisit';
 
 /** آستانهٔ گارد بک‌اند: چتِ بیش از این مقدار ساعت بی‌پاسخ، مسیر را بسته است */
