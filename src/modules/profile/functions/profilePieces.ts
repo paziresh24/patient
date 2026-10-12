@@ -112,9 +112,13 @@ export const fetchKeywordTags = (slug: string, fullName: any, centers: any[] | n
   }).catch(() => []);
 };
 
-export const fetchGallery = async (slug: string, university?: string): Promise<any[] | null> => {
+export const fetchGallery = async (
+  slug: string,
+  university?: string,
+  preloadedCenters?: any[] | null,
+): Promise<any[] | null> => {
   try {
-    return await fetchDoctorGalleryFromDrprofile(slug, university);
+    return await fetchDoctorGalleryFromDrprofile(slug, university, preloadedCenters ?? undefined);
   } catch (error) {
     console.error('Error fetching doctor gallery:', error);
     return null;
