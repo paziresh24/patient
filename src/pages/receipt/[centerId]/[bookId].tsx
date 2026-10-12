@@ -566,7 +566,9 @@ const Receipt = () => {
     visitedTurn: bookDetailsData?.book_status === 'visited',
   };
 
-  const acceptanceTimelineEnabled = useFeatureIsOn('receipt:online-visit-acceptance-status|enabled');
+  // ROLLBACK (owner, 2026-10-12): uncomment the next line and remove the hard-enable below to restore the GrowthBook gate
+  // const acceptanceTimelineEnabled = useFeatureIsOn('receipt:online-visit-acceptance-status|enabled');
+  const acceptanceTimelineEnabled = true;
   const timelineState = useMemo(
     () =>
       acceptanceTimelineEnabled && centerType === CenterType.consult
