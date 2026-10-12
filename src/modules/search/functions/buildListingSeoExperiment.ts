@@ -17,6 +17,9 @@ type SearchCard = {
   prefix?: string;
   url?: string;
   rates_count?: number;
+  /** Average rating out of 5, the same number the card renders next to «نظر». */
+  star?: number;
+  image?: string;
   actions?: SearchAction[];
 };
 
@@ -27,6 +30,32 @@ export type ListingSeoExperiment = {
 };
 
 const ORIGIN = 'https://www.paziresh24.com';
+
+/**
+ * The card's own rating, as an AggregateRating — or undefined when nobody has rated the doctor.
+ * Google only accepts a rating the page shows, so this is the number on the card: `star` rounded
+ * to one decimal equals the card's Math.round(satisfaction / 20 * 10) / 10 (60 of 60 live cards,
+ * 2026-10-12). The profile page computes its own value from the rating dimensions and can differ
+ * by 0.1 (4.4 there, 4.5 on the card) — that gap is the profile's, not this list's.
+ * `rates_count` counts ratings, not written reviews, hence ratingCount. Anything that is not a
+ * finite number in range is dropped rather than published as an invalid rating.
+ */
+const cardRating = (card: SearchCard) => {
+  const count = card.rates_count;
+  const value = card.star;
+  if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return undefined;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value > 5) return undefined;
+  return {
+    '@type': 'AggregateRating',
+    'ratingValue': Math.round(value * 10) / 10,
+    'ratingCount': count,
+    'bestRating': 5,
+    'worstRating': 0,
+  };
+};
+
+/** Drop keys the API did not send, so the JSON-LD never carries empty or invented values. */
+const compact = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== '')) as T;
 const faNumber = (n: number) => n.toLocaleString('fa-IR');
 const stripHtml = (s: string) => s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
@@ -182,12 +211,25 @@ export const buildListingSeoExperiment = ({
     itemListElement: cards
       .filter(card => card.type === 'doctor' && card.url)
       .slice(0, 10)
-      .map((card, index) => ({
-        '@type': 'ListItem',
-        position: index + 1,
-        url: `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`,
-        name: [card.prefix, card.title].filter(Boolean).join(' '),
-      })),
+      .map((card, index) => {
+        const url = `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`;
+        const name = [card.prefix, card.title].filter(Boolean).join(' ');
+        return {
+          '@type': 'ListItem',
+          position: index + 1,
+          url,
+          name,
+          // The entity itself, not just a link: this is what lets an engine answer
+          // «بهترین دکتر …» with our doctors and their ratings instead of a competitor's.
+          item: compact({
+            '@type': 'Physician',
+            name,
+            url,
+            image: card.image,
+            aggregateRating: cardRating(card),
+          }),
+        };
+      }),
   };
 
   return { title, description, jsonlds: [breadcrumbList, itemList].filter(Boolean) as object[] };
