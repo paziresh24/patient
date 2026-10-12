@@ -197,6 +197,11 @@ export async function getAggregatedProfileData(
   const pieces: ProfilePieces = { slugInfo, validatedSlug, fullProfile: fullProfileData };
   const o = options ?? {};
 
+  // Slug-keyed fetches that need no profile data — start them now so they overlap the
+  // content batch instead of each adding its own sequential stage (SSR TTFB on cache MISS).
+  const pageViewPromise: Promise<number | null> = university ? Promise.resolve(null) : fetchPageView(validatedSlug);
+  const userDataPromise = !university && !slugInfo?.user_id ? fetchUserData(validatedSlug) : Promise.resolve(null);
+
   pieces.rateDetails = await fetchRateDetails(validatedSlug);
   const shouldFetchReviews = !!pieces.rateDetails && !pieces.rateDetails.hide_rates;
 
@@ -245,19 +250,50 @@ export async function getAggregatedProfileData(
     samanAvailability,
   });
 
-  // Parallel fan-out to drprofile can drop biography on prod (timeout/connection reset) while
-  // image/expertise succeed. If bio is still empty, do one dedicated follow-up outside the pool.
+  // Everything below only populates pieces for assembleProfile — run the remaining
+  // fetches concurrently. resolveRelatedSpecialityLinks/findConsultCenter read only
+  // centers/expertise/fullName from the batch (online-service hydration and gallery
+  // never touch city slugs or center ids), so they are safe to resolve here.
+  // Biography keeps its exact legacy failure mode: the retry is NOT caught, so a
+  // rejection still fails the whole aggregation (all other fetches catch themselves).
   const bio: any = v(biography);
-  pieces.biography =
+  const biographyPromise =
     o.useNewDoctorBiographyAPI && !(typeof bio?.biography === 'string' && bio.biography.trim().length > 0)
-      ? await getDoctorBiography(validatedSlug)
-      : bio;
+      ? getDoctorBiography(validatedSlug)
+      : Promise.resolve(bio);
 
-  pieces.keywordTags = o.fetchExpertiseKeywordTags
-    ? await fetchKeywordTags(validatedSlug, pieces.fullName, pieces.centers ?? null)
-    : [];
-  pieces.gallery = o.useNewDoctorGalleryAPI ? await fetchGallery(validatedSlug, university) : null;
-  pieces.pageView = university ? null : await fetchPageView(validatedSlug);
+  const keywordTagsPromise: Promise<any[]> = o.fetchExpertiseKeywordTags
+    ? fetchKeywordTags(validatedSlug, pieces.fullName, pieces.centers ?? null)
+    : Promise.resolve([]);
+
+  // Reuse the batch's centers so the gallery fan-out skips its duplicate getDoctorCenters call.
+  const galleryPromise = o.useNewDoctorGalleryAPI
+    ? fetchGallery(validatedSlug, university, pieces.centers ?? null)
+    : Promise.resolve(null);
+
+  const onlineServicesPromise: Promise<{ services: any[] | null; channels: string[] }> = findConsultCenter(pieces)
+    ? fetchOnlineServices(validatedSlug)
+    : Promise.resolve({ services: null, channels: [] });
+
+  const internalLinksPromise = fetchInternalLinks(resolveRelatedSpecialityLinks(pieces));
+
+  const [biographyPiece, keywordTagsPiece, galleryPiece, pageViewPiece, onlineServicesPiece, internalLinksPiece] =
+    await Promise.all([
+      biographyPromise,
+      keywordTagsPromise,
+      galleryPromise,
+      pageViewPromise,
+      onlineServicesPromise,
+      internalLinksPromise,
+    ]);
+
+  pieces.biography = biographyPiece;
+  pieces.keywordTags = keywordTagsPiece;
+  pieces.gallery = galleryPiece;
+  pieces.pageView = pageViewPiece;
+  pieces.onlineServices = onlineServicesPiece.services;
+  pieces.onlineChannels = onlineServicesPiece.channels;
+  pieces.internalLinks = internalLinksPiece;
 
   // Log to Splunk if fullname values were null
   const doctorFullName = pieces.fullName;
@@ -277,21 +313,9 @@ export async function getAggregatedProfileData(
     });
   }
 
-  // full-profile service ids (5532) can be stale; always hydrate online visit from drprofile.
-  if (findConsultCenter(pieces)) {
-    const r = await fetchOnlineServices(validatedSlug);
-    pieces.onlineServices = r.services;
-    pieces.onlineChannels = r.channels;
-  } else {
-    pieces.onlineServices = null;
-    pieces.onlineChannels = [];
-  }
-
-  pieces.internalLinks = await fetchInternalLinks(resolveRelatedSpecialityLinks(pieces));
-
   // Step 4: below-the-fold data (skipped for university/partner pages)
   if (!university) {
-    pieces.userData = !slugInfo?.user_id ? await fetchUserData(validatedSlug) : null;
+    pieces.userData = await userDataPromise; // started before the content batch; resolved by now
     // information/centers exactly as the legacy code had them at this point (before Saman enrichment)
     const pre = assembleProfile({ ...pieces, samanAvailability: null }, { university, isServer: false, options }).props;
     const userData = resolveEffectiveUserData(pieces);
