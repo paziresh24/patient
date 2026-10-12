@@ -1,5 +1,8 @@
 import type { OnlineVisitGuardChat } from '../apis/onlineVisit';
 
+// استایل شیت (ov-guard-sheet*) در pages/_app.tsx ایمپورت می‌شود —
+// pages-router ایمپورت CSS سراسری را فقط از _app قبول می‌کند.
+
 /** آستانهٔ گارد بک‌اند: چتِ بیش از این مقدار ساعت بی‌پاسخ، مسیر را بسته است */
 const GUARD_HOURS_THRESHOLD = 2;
 
@@ -53,9 +56,9 @@ export const OnlineVisitGuardChats = ({ chats, openCount, onChatClick }: OnlineV
     <ul className="online-visit-guard-chat-list">
       {chats.map(chat => {
         const patientLabel = chat.patient_name ?? 'بدون نام';
-        // مقایسهٔ آستانه روی مقدار خام — گردکردن فقط داخل formatOverdueLabel برای نمایش
+        // مقایسهٔ آستانه روی مقدار خام عین مرجع (NaN → fresh)؛ گردکردن فقط داخل formatOverdueLabel
         const overdueRaw = Number(chat.hours_overdue ?? 0);
-        const isFresh = !Number.isFinite(overdueRaw) || overdueRaw <= GUARD_HOURS_THRESHOLD;
+        const isFresh = !(overdueRaw > GUARD_HOURS_THRESHOLD);
         return (
           <li key={chat.ticket_id}>
             <a

@@ -25,7 +25,7 @@ import "../styles/globals.css";
 // The per-project plasmic.css files are not imported: components use the identical
 // plasmic.module.css; these are the only unhashed classes they reference. docs/performance.md §۳.۱۱
 import "../styles/plasmic-project-globals.css";
-// Global (non-module) sheet for the doctor-home online-visit guard; Next only allows global CSS imports here.
+// شیت گارد ویزیت آنلاین (پورت نلسون‌فرانت) — pages-router ایمپورت CSS سراسری را فقط از _app می‌پذیرد
 import "../modules/doctorHome/components/onlineVisitGuardChats.css";
 import GlobalContextsProvider from "../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
