@@ -86,6 +86,8 @@ export const pageViewEvent = async ({
         page_view: history.number_of_visits,
         doctor_name: information?.display_name,
         page_url: window.location.pathname,
+        // The document's referrer: unchanged by client navigations. The visit's source is the
+        // top-level entry_referrer / nav_type / prev_path (common/analytics/sessionContext).
         referrer: document.referrer,
         doctor_id: information.id,
         server_id: information.server_id,
