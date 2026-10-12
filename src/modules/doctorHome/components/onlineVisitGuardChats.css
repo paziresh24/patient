@@ -1,0 +1,284 @@
+/* شیت گارد — پورت عین OnlineVisitGuardChats.css نلسون‌فرانت (بازطراحی ۲۰۲۶-۱۰-۰۷):
+ * خروج واحد (× + backdrop، بدون فوتر)، ردیفِ کاملِ قابل‌کلیک ≥۴۸px، ساعت humanize
+ * (روز/ساعت، بدون اعشار)، آیکون هشدار با tint ملایم، کنتراست AA، دارک‌مود عمیق.
+ * تصمیم owner 2026-10-12: ظاهر شیت خانهٔ دکتر عین صفحهٔ «مراجعین من» باشد. */
+
+/* Bottom sheet طبق الگوی پروژه (mp-settings-sheet): root fixed + backdrop + sheet با handle */
+.ov-guard-sheet-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1120;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.ov-guard-sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background: rgba(17, 24, 39, 0.4);
+  pointer-events: auto;
+  cursor: default;
+}
+
+.ov-guard-sheet {
+  position: relative;
+  width: 100%;
+  max-height: min(78vh, 560px);
+  border-radius: 18px 18px 0 0;
+  background: #ffffff;
+  pointer-events: auto;
+  box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.16);
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0));
+  font-family: 'IRANSansWeb', sans-serif;
+  overflow: hidden;
+}
+
+.ov-guard-sheet-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d1d5db;
+  margin: 8px auto 0;
+}
+
+.ov-guard-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.ov-guard-sheet-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #111827;
+}
+
+/* آیکون هشدار عنوان — tint کهربایی ملایم؛ بدون این قانون svg بی‌بعد (۰×۰) می‌ماند */
+.online-visit-guard-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 149, 0, 0.12);
+  color: #9a5200;
+}
+
+.online-visit-guard-title-icon-svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.ov-guard-sheet-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.ov-guard-sheet-close:hover {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.ov-guard-sheet-body {
+  padding: 12px 14px 10px;
+  overflow-y: auto;
+}
+
+.online-visit-guard-lead {
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.9;
+  color: #6b7280;
+}
+
+/* ردیف‌های چت — کل ردیف لینک است؛ دکمهٔ primary تکراری نداریم */
+.online-visit-guard-chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.online-visit-guard-chat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid #f3f4f6;
+  background: #ffffff;
+  color: #1f2937;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.online-visit-guard-chat-row:hover,
+.online-visit-guard-chat-row:focus-visible {
+  background: #f9fafb;
+  border-color: #e5e7eb;
+  color: #1f2937;
+  text-decoration: none;
+}
+
+.online-visit-guard-chat-row:active {
+  background: rgba(0, 122, 255, 0.06);
+}
+
+.online-visit-guard-chat-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: #1f2937;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.online-visit-guard-chat-meta {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.online-visit-guard-chat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 149, 0, 0.12);
+  color: #9a5200;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* چتِ تازه‌تر از آستانه — tint خنثی به‌جای هشدار */
+.online-visit-guard-chat-chip--fresh {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.online-visit-guard-chevron-wrap {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.online-visit-guard-chat-chevron {
+  width: 16px;
+  height: 16px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+[dir='ltr'] .online-visit-guard-chat-chevron {
+  transform: scaleX(-1);
+}
+
+/* ── دارک‌مود عمیق — هیچ جزیرهٔ سفید ── */
+html.dark .ov-guard-sheet,
+html[data-theme='dark'] .ov-guard-sheet {
+  background: #111827;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .ov-guard-sheet-handle,
+html[data-theme='dark'] .ov-guard-sheet-handle {
+  background: #4b5563;
+}
+
+html.dark .ov-guard-sheet-close,
+html[data-theme='dark'] .ov-guard-sheet-close {
+  color: #94a3b8;
+}
+
+html.dark .ov-guard-sheet-close:hover,
+html[data-theme='dark'] .ov-guard-sheet-close:hover {
+  background: rgba(148, 163, 184, 0.15);
+  color: #f1f5f9;
+}
+
+html.dark .ov-guard-sheet-header,
+html[data-theme='dark'] .ov-guard-sheet-header {
+  border-bottom-color: rgba(148, 163, 184, 0.22);
+}
+
+html.dark .ov-guard-sheet-title,
+html[data-theme='dark'] .ov-guard-sheet-title {
+  color: #f1f5f9;
+}
+
+html.dark .online-visit-guard-title-icon,
+html[data-theme='dark'] .online-visit-guard-title-icon {
+  background: rgba(255, 149, 0, 0.18);
+  color: #ffb340;
+}
+
+html.dark .online-visit-guard-lead,
+html[data-theme='dark'] .online-visit-guard-lead {
+  color: #94a3b8;
+}
+
+html.dark .online-visit-guard-chat-row,
+html[data-theme='dark'] .online-visit-guard-chat-row {
+  background: #0f172a;
+  border-color: rgba(148, 163, 184, 0.22);
+  color: #f1f5f9;
+}
+
+html.dark .online-visit-guard-chat-row:hover,
+html.dark .online-visit-guard-chat-row:focus-visible,
+html[data-theme='dark'] .online-visit-guard-chat-row:hover,
+html[data-theme='dark'] .online-visit-guard-chat-row:focus-visible {
+  background: #1e293b;
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #f1f5f9;
+}
+
+html.dark .online-visit-guard-chat-name,
+html[data-theme='dark'] .online-visit-guard-chat-name {
+  color: #f1f5f9;
+}
+
+html.dark .online-visit-guard-chat-chip,
+html[data-theme='dark'] .online-visit-guard-chat-chip {
+  background: rgba(255, 149, 0, 0.16);
+  color: #fbbf24;
+}
+
+html.dark .online-visit-guard-chat-chip--fresh,
+html[data-theme='dark'] .online-visit-guard-chat-chip--fresh {
+  background: rgba(148, 163, 184, 0.15);
+  color: #94a3b8;
+}
+
+html.dark .online-visit-guard-chat-chevron,
+html[data-theme='dark'] .online-visit-guard-chat-chevron {
+  color: #94a3b8;
+}
