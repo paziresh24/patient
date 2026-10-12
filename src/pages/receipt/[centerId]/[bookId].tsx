@@ -53,7 +53,6 @@ import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
-import { getReceiptLiveStatusIntervalMs } from '@/modules/receipt/utils/receiptLiveStatus';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import moment from 'jalali-moment';
@@ -155,34 +154,11 @@ const Receipt = () => {
   const isFetchingRef = useRef(false);
   const lastFetchedKeyRef = useRef<string>('');
   const accessChatRequestedBookIdRef = useRef<string | null>(null);
-  const serverTime = useGetServerTime();
-  const serverClockOffsetRef = useRef(0);
-  const serverNowMs = serverTime?.data?.data?.data?.timestamp
-    ? serverTime.data.data.data.timestamp * 1000
-    : undefined;
-  useEffect(() => {
-    if (serverNowMs !== undefined) serverClockOffsetRef.current = serverNowMs - Date.now();
-  }, [serverNowMs]);
-  const getReceiptDetails = useGetReceiptDetails(
-    {
-      book_id: bookId as string,
-      center_id: centerId as string,
-      pincode: pincode as string,
-    },
-    {
-      // Keep the open receipt live: doctor admission and visit completion must
-      // flip the status stepper and the cancel button without a manual refresh.
-      // The clock is anchored to server time (fetched once) and advanced by the
-      // client tick, so device skew cannot stall the visit-window math.
-      // errorUpdateCount is a per-query-lifetime counter: after 3 errored
-      // fetches polling stops and the error UI's retry owns recovery.
-      refetchInterval: (data, query) =>
-        query.state.errorUpdateCount >= 3
-          ? false
-          : getReceiptLiveStatusIntervalMs(data?.data?.data, Date.now() + serverClockOffsetRef.current),
-      refetchIntervalInBackground: false,
-    },
-  );
+  const getReceiptDetails = useGetReceiptDetails({
+    book_id: bookId as string,
+    center_id: centerId as string,
+    pincode: pincode as string,
+  });
 
 
 
@@ -211,13 +187,12 @@ const Receipt = () => {
   const share = useShare();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPednding = useUserInfoStore(state => state.pending);
+  const serverTime = useGetServerTime();
   const { handleOpenLoginModal } = useLoginModalContext();
   const centerType = centerId === '5532' ? CenterType.consult : CenterType.clinic;
-  // Key on data, not isSuccess: v4 keeps the last good data through an errored
-  // refetch, so a transient poll blip must not blank the whole receipt.
   const bookDetailsData = useMemo(
-    () => getReceiptDetails.data?.data?.data,
-    [getReceiptDetails?.data],
+    () => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data,
+    [getReceiptDetails.status, getReceiptDetails?.data],
   );
   const possibilityBeingVisited = bookDetailsData?.book_time
     ? !isAfterPastDaysFromTimestamp({
@@ -635,6 +610,19 @@ const Receipt = () => {
         to_status: timelineState,
       },
     });
+  }, [timelineState]);
+
+  useEffect(() => {
+    if (timelineState !== 'awaiting') return;
+    const refetchIfVisible = () => {
+      if (document.visibilityState === 'visible') getReceiptDetails.refetch();
+    };
+    const intervalId = setInterval(refetchIfVisible, 30000);
+    window.addEventListener('focus', refetchIfVisible);
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener('focus', refetchIfVisible);
+    };
   }, [timelineState]);
 
   const onlineVisitCancelReasons = useMemo(() => {
@@ -1141,9 +1129,8 @@ const Receipt = () => {
     }
   }, [action, bookDetailsData, widgetApp]);
 
-  // Show error component if there's an error — but keep the last good receipt
-  // on screen while live polling recovers from a transient blip.
-  if (getReceiptDetails.isError && !getReceiptDetails.data) {
+  // Show error component if there's an error
+  if (getReceiptDetails.isError) {
     const errorStatusCode = getErrorStatusCode();
     return (
       <>
@@ -1185,7 +1172,7 @@ const Receipt = () => {
           <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
             {(!!statusText || !!timelineState) && (
               <>
-                {getReceiptDetails.data ? (
+                {getReceiptDetails.isSuccess ? (
                   timelineState ? (
                     <OnlineVisitStatusTimeline state={timelineState} />
                   ) : (
@@ -1240,7 +1227,7 @@ const Receipt = () => {
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
-              {getReceiptDetails.data ? (
+              {getReceiptDetails.isSuccess ? (
 
                 <div className="flex flex-col gap-2 p-5">
                   {
@@ -1323,7 +1310,7 @@ const Receipt = () => {
               )}
               {showOptionalButton && (
                 <>
-                  {getReceiptDetails.data ? (
+                  {getReceiptDetails.isSuccess ? (
                     <div className="flex flex-col space-y-3">
                       <div className="flex space-s-3">
                         <Button block variant="secondary" onClick={pdfGenerator} disabled={isPdfGenerating}>
