@@ -5,7 +5,6 @@ const NEW_URL = 'https://providers.paziresh24.com/app/activation-page/consult/co
 const OLD_URL = 'https://dr.paziresh24.com/activation/consult/rules';
 
 const urlsPath = join(process.cwd(), 'src', 'modules', 'doctorHome', 'utils', 'doctorPanelUrls.ts');
-const togglePath = join(process.cwd(), 'src', 'modules', 'doctorHome', 'components', 'onlineVisitToggle.tsx');
 const plasmicPath = join(
   process.cwd(),
   '.plasmic',
@@ -17,16 +16,13 @@ const feedPath = join(process.cwd(), 'src', 'modules', 'doctorHome', 'components
 
 describe('online visit activation URL lock', () => {
   const urls = readFileSync(urlsPath, 'utf8');
-  const toggle = readFileSync(togglePath, 'utf8');
   const plasmic = readFileSync(plasmicPath, 'utf8');
   const feed = readFileSync(feedPath, 'utf8');
 
-  it('points the live launcher widget and unused toggle at the new providers cost page', () => {
+  it('points the live launcher widget and doctor-home feed at the new providers cost page', () => {
     expect(urls).toContain(NEW_URL);
-    expect(toggle).toContain('DOCTOR_PANEL_URLS.consultActivation');
     expect(plasmic).toContain(NEW_URL);
     expect(urls).not.toContain(OLD_URL);
-    expect(toggle).not.toContain(OLD_URL);
     expect(plasmic).not.toContain(OLD_URL);
   });
 

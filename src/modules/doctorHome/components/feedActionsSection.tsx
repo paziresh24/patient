@@ -1,16 +1,28 @@
 import classNames from '@/common/utils/classNames';
 import Switch from '@/common/components/atom/switch';
+import Modal from '@/common/components/atom/modal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import toast from 'react-hot-toast';
 import moment from 'jalali-moment';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useOnlineVisitServices, useToggleOnlineVisit } from '../apis/onlineVisit';
+import {
+  deleteBooksAfterDeactiveOnlineVisitGuarded,
+  disableOnlineVisitGuarded,
+  enableOnlineVisitGuarded,
+  useInvalidateOnlineVisitServices,
+  useOnlineVisitServices,
+  useToggleOnlineVisit,
+  type OnlineVisitGuardChat,
+} from '../apis/onlineVisit';
 import { DsButton, DsCard, DsSectionHeader, ds } from '../designSystem';
 import { DsDrawer } from './DsDrawer';
+import { OnlineVisitGuardChats } from './onlineVisitGuardChats';
 import { useDoctorHomeSheetHost, useSheetDrawerProps } from '../hooks/doctorHomeSheetLayout';
 import { useSheetRoute } from '../hooks/useSheetRoute';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { useSelectedDateStore } from '../store/selectedDate';
 import { sendDoctorHomeEvent } from '../utils/analytics';
+import { useOvBookingGuardEnabled } from '../utils/ovBookingGuardFlag';
 import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { formatDoctorCenterAddressHint, formatDoctorCenterName, getType1ClinicCenters, hasOnlineVisitCenter, isType1Center, ONLINE_VISIT_CENTER_ID, shouldShowClinicSection, shouldShowOnlineVisitSection, getOnlineVisitCenter } from '../utils/centers';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
@@ -304,8 +316,66 @@ export const FeedActionsSection = ({
     setIsActive(!!data?.data?.some(item => item.active_booking));
   }, [data]);
 
+  // --- ov-booking-guard (پیایلوت: دکتر بیگی — همان سوییچ «مراجعین من» در نلسون‌فرانت) ---
+  const ovGuardEnabled = useOvBookingGuardEnabled();
+  const invalidateOnlineVisitServices = useInvalidateOnlineVisitServices();
+  const [guardBlocked, setGuardBlocked] = useState<{ openCount: number; chats: OnlineVisitGuardChat[] } | null>(null);
+  const [guardPending, setGuardPending] = useState<'enable' | 'disable' | null>(null);
+  const [futureBooks, setFutureBooks] = useState<number | null>(null);
+  const [isCancellingBooks, setIsCancellingBooks] = useState(false);
+  const guardBusy = guardPending !== null;
+
   const handleToggle = async (checked: boolean) => {
-    if (!onlineVisit?.userCenterId || toggleMutation.isLoading) return;
+    if (!onlineVisit?.userCenterId || toggleMutation.isLoading || guardBusy) return;
+
+    // مسیر گارد (لوتولی) — تا پاسخ سرویس نیامده وضعیت عوض نمی‌شود؛ read-back سرور ملاک است، نه optimistic
+    if (ovGuardEnabled) {
+      setGuardPending(checked ? 'enable' : 'disable');
+      try {
+        if (checked) {
+          const res = await enableOnlineVisitGuarded(onlineVisit.userCenterId);
+          if (res.allowed === false) {
+            // چت بازِ بی‌پاسخ دارد — هیچ تغییری نکرده‌ایم؛ شیت جدول چت‌ها
+            const chats = res.chats ?? [];
+            const openCount = Number(res.open_count ?? chats.length ?? 0);
+            setGuardBlocked({ openCount, chats });
+            sendDoctorHomeEvent(userId, 'online_visit_guard_blocked', {
+              user_center_id: onlineVisit.userCenterId,
+              open_count: openCount,
+              chats_count: chats.length,
+              linked_count: chats.filter(chat => Boolean(chat.book_id)).length,
+            });
+            sendDoctorHomeEvent(userId, 'online_visit_toggle', {
+              is_on: false,
+              blocked_by_guard: true,
+              open_count: openCount,
+            });
+            return;
+          }
+          setIsActive(Number(res.can_booking ?? 1) === 1);
+          toast.success(
+            'نوبت‌دهی ویزیت آنلاین در ساعت کاری تعریف شده فعال شد. لطفا در «راس زمان نوبت بیمار» پاسخگو باشید.',
+          );
+          sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: true, guarded: true });
+        } else {
+          const res = await disableOnlineVisitGuarded(onlineVisit.userCenterId);
+          setIsActive(Number(res.can_booking ?? 0) === 1);
+          toast.success(
+            'ویزیت آنلاین شما «غیرفعال» شد. در زمانی که قادر به پاسخگویی به بیماران در راس زمان نوبت بیمار هستید وضعیت ویزیت آنلاین خود را «فعال» کنید.',
+          );
+          sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: false, guarded: true });
+          const futureCount = Number(res.future_count ?? 0);
+          if (futureCount > 0) setFutureBooks(futureCount);
+        }
+        void invalidateOnlineVisitServices(onlineVisit.userCenterId);
+      } catch {
+        toast.error('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
+      } finally {
+        setGuardPending(null);
+      }
+      return;
+    }
+
     setIsActive(checked);
     try {
       await toggleMutation.mutateAsync({
@@ -315,6 +385,42 @@ export const FeedActionsSection = ({
       sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: checked });
     } catch {
       setIsActive(!checked);
+    }
+  };
+
+  const handleDismissGuardBlock = () => {
+    if (guardBlocked) {
+      sendDoctorHomeEvent(userId, 'online_visit_guard_sheet_close', {
+        user_center_id: onlineVisit?.userCenterId,
+        open_count: guardBlocked.openCount,
+        chats_count: guardBlocked.chats.length,
+      });
+    }
+    setGuardBlocked(null);
+  };
+
+  const handleGuardChatClick = (chat: OnlineVisitGuardChat) => {
+    sendDoctorHomeEvent(userId, 'online_visit_guard_chat_click', {
+      user_center_id: onlineVisit?.userCenterId,
+      ticket_id: chat.ticket_id,
+      hours_overdue: Math.round(Number(chat.hours_overdue ?? 0)),
+      linked: Boolean(chat.book_id),
+      open_count: guardBlocked?.openCount,
+    });
+  };
+
+  const handleCancelFutureBooks = async () => {
+    if (!onlineVisit?.userCenterId || isCancellingBooks) return;
+    setIsCancellingBooks(true);
+    try {
+      await deleteBooksAfterDeactiveOnlineVisitGuarded(onlineVisit.userCenterId);
+      toast.success('نوبت‌ها با موفقیت لغو شدند.');
+      setFutureBooks(null);
+      sendDoctorHomeEvent(userId, 'online_visit_cancel_books', { user_center_id: onlineVisit.userCenterId });
+    } catch {
+      toast.error('لغو نوبت‌ها انجام نشد');
+    } finally {
+      setIsCancellingBooks(false);
     }
   };
 
@@ -367,7 +473,11 @@ export const FeedActionsSection = ({
     ? 'فعال‌سازی نوبت آنلاین'
     : isOnlineVisitInitialLoading
       ? 'در حال بررسی…'
-      : SETTINGS_SCENT;
+      : guardPending
+        ? guardPending === 'enable'
+          ? 'در حال فعال‌سازی…'
+          : 'در حال غیرفعال‌سازی…'
+        : SETTINGS_SCENT;
 
   const onlineActions = useMemo(
     () =>
@@ -406,7 +516,7 @@ export const FeedActionsSection = ({
                 <Switch
                   checked={isActive}
                   onChange={e => handleToggle(e.target.checked)}
-                  disabled={isOnlineVisitInitialLoading || toggleMutation.isLoading}
+                  disabled={isOnlineVisitInitialLoading || toggleMutation.isLoading || guardBusy}
                   aria-label="فعال‌سازی نوبت‌دهی آنلاین"
                 />
               ) : (
@@ -504,6 +614,45 @@ export const FeedActionsSection = ({
           onSelect={id => openAction(id, activeClinic ? String(activeClinic.id) : null)}
         />
       </DsDrawer>
+
+      {/* گارد لوتولی — شیت چت‌های بی‌پاسخ (فقط پزشکان فلگ‌خورده؛ read-back یعنی هیچ تغییری نکرده‌ایم) */}
+      <DsDrawer
+        open={guardBlocked !== null}
+        onOpenChange={next => {
+          if (!next) handleDismissGuardBlock();
+        }}
+        title="فعال‌سازی ویزیت آنلاین ممکن نیست"
+      >
+        <OnlineVisitGuardChats
+          chats={guardBlocked?.chats ?? []}
+          openCount={guardBlocked?.openCount ?? 0}
+          onChatClick={handleGuardChatClick}
+        />
+      </DsDrawer>
+
+      <Modal
+        isOpen={futureBooks !== null}
+        onClose={() => setFutureBooks(null)}
+        title="نوبت‌دهی ویزیت آنلاین شما غیرفعال شد"
+      >
+        <div dir="rtl" className="space-y-3">
+          <p className="text-sm leading-6 text-slate-600">
+            {futureBooks === 1
+              ? '۱ نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌است.'
+              : `${(futureBooks ?? 0).toLocaleString('fa-IR')} نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌اند.`}
+          </p>
+          <p className={ds.type.cardTitle}>آیا مایل به لغو این نوبت‌ها هستید؟</p>
+          <p className={ds.type.caption}>در صورت لغو نوبت برای بیمار(ان) پیامک ارسال خواهد شد.</p>
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+            <DsButton variant="primary" className="!min-h-[2.5rem]" onClick={handleCancelFutureBooks}>
+              لغو نوبت
+            </DsButton>
+            <DsButton variant="secondary" className="!min-h-[2.5rem]" onClick={() => setFutureBooks(null)}>
+              {futureBooks === 1 ? 'نوبت را ویزیت خواهم کرد' : 'نوبت‌ها را ویزیت خواهم کرد'}
+            </DsButton>
+          </div>
+        </div>
+      </Modal>
 
       {SUB_ACTIONS.map(action => (
         <PanelIframeDrawer
