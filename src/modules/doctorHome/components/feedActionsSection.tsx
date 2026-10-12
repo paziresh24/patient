@@ -4,6 +4,7 @@ import Modal from '@/common/components/atom/modal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import toast from 'react-hot-toast';
 import moment from 'jalali-moment';
+import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   deleteBooksAfterDeactiveOnlineVisitGuarded,
@@ -209,6 +210,33 @@ const ActionSheetList = ({
 );
 
 const SETTINGS_SCENT = 'ساعات کاری، مرخصی، تعرفه';
+
+/** آیکون‌های شیت گارد — عین OnlineVisitToggle نلسون‌فرانت */
+const GuardCloseIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+  </svg>
+);
+
+function GuardWarningIcon() {
+  return (
+    <svg
+      className="online-visit-guard-title-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
+      <line x1="12" y1="9" x2="12" y2="13" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
 
 const CompactRow = ({
   icon,
@@ -615,20 +643,52 @@ export const FeedActionsSection = ({
         />
       </DsDrawer>
 
-      {/* گارد لوتولی — شیت چت‌های بی‌پاسخ (فقط پزشکان فلگ‌خورده؛ read-back یعنی هیچ تغییری نکرده‌ایم) */}
-      <DsDrawer
-        open={guardBlocked !== null}
-        onOpenChange={next => {
-          if (!next) handleDismissGuardBlock();
-        }}
-        title="فعال‌سازی ویزیت آنلاین ممکن نیست"
-      >
-        <OnlineVisitGuardChats
-          chats={guardBlocked?.chats ?? []}
-          openCount={guardBlocked?.openCount ?? 0}
-          onChatClick={handleGuardChatClick}
-        />
-      </DsDrawer>
+      {/* گارد لوتولی — شیت چت‌های بی‌پاسخ (فقط پزشکان فلگ‌خورده؛ read-back یعنی هیچ تغییری نکرده‌ایم).
+          ظاهر عین شیت «مراجعین من» نلسون‌فرانت: handle + هدر با آیکون هشدار و × + ردیف‌های کامل‌لینک
+          (مارک‌آپ و CSS پورت‌شده — تصمیم owner 2026-10-12). */}
+      {guardBlocked !== null &&
+        createPortal(
+          <div className="ov-guard-sheet-root" dir="rtl">
+            <button
+              type="button"
+              className="ov-guard-sheet-backdrop"
+              aria-label="بستن"
+              onClick={handleDismissGuardBlock}
+            />
+            <section
+              className="ov-guard-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="فعال‌سازی ویزیت آنلاین ممکن نیست"
+            >
+              <div className="ov-guard-sheet-handle" aria-hidden />
+              <header className="ov-guard-sheet-header">
+                <h3 className="ov-guard-sheet-title">
+                  <span className="online-visit-guard-title-icon" aria-hidden="true">
+                    <GuardWarningIcon />
+                  </span>
+                  فعال‌سازی ویزیت آنلاین ممکن نیست
+                </h3>
+                <button
+                  type="button"
+                  className="ov-guard-sheet-close"
+                  aria-label="بستن"
+                  onClick={handleDismissGuardBlock}
+                >
+                  <GuardCloseIcon />
+                </button>
+              </header>
+              <div className="ov-guard-sheet-body">
+                <OnlineVisitGuardChats
+                  chats={guardBlocked.chats}
+                  openCount={guardBlocked.openCount}
+                  onChatClick={handleGuardChatClick}
+                />
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
 
       <Modal
         isOpen={futureBooks !== null}
