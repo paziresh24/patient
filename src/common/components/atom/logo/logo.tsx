@@ -22,8 +22,7 @@ export const Logo: React.FC<LogoProps> = props => {
 
   return (
     <div className="flex items-center space-s-1 md:space-s-2">
-      {/* Home logo is where the app launch splash's hexagon lands (see appSplash.ts). */}
-      <div className='relative' data-app-splash-target={home ? '' : undefined}>
+      <div className='relative'>
         <svg xmlns="http://www.w3.org/2000/svg" className={classNames('absolute z-10')} style={{ top: -(width * 0.71) + "px", left: -(width * 0.71) + "px", width: (width * 1.7) + "px", height: (width * 1.7) + "px" }} viewBox="0 0 80 10" >
           <defs>
           </defs>

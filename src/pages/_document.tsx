@@ -6,6 +6,8 @@ import {
   APP_SPLASH_ID,
   APP_SPLASH_IMG_STYLE,
   APP_SPLASH_INLINE_SCRIPT,
+  APP_SPLASH_LOADER_CSS,
+  APP_SPLASH_LOADER_SVG,
   APP_SPLASH_STYLE,
   shouldRenderAppSplash,
 } from '@/common/utils/appSplash';
@@ -130,6 +132,8 @@ const CustomDocument: NextComponentType = (props: any) => {
             <div id={APP_SPLASH_ID} style={APP_SPLASH_STYLE}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={APP_SPLASH_IMAGE} alt="" width={300} height={300} style={APP_SPLASH_IMG_STYLE} />
+              <style dangerouslySetInnerHTML={{ __html: APP_SPLASH_LOADER_CSS }} />
+              <div dangerouslySetInnerHTML={{ __html: APP_SPLASH_LOADER_SVG }} />
             </div>
             <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_INLINE_SCRIPT }} />
           </>

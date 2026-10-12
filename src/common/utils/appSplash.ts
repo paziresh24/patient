@@ -5,7 +5,7 @@
  * white page for ~1s. On the app's launch URL (`/apphome?application=true`) `_document`
  * server-renders the same splash image — inlined, so it is complete in that first paint — at
  * the same size and position, so the native splash hands off to it seamlessly. It stays until
- * the home content chunk arrives, then fades out. No other request renders it.
+ * the home content chunk arrives, then fades into the app. No other request renders it.
  */
 
 export const APP_SPLASH_ID = 'app-splash';
@@ -24,7 +24,6 @@ export const APP_SPLASH_STYLE = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
-  transition: 'opacity .2s ease-out',
 } as const;
 
 /**
@@ -41,57 +40,28 @@ export const APP_SPLASH_ALIGN_JS =
 export const APP_SPLASH_IMG_STYLE = { transform: 'translateY(var(--app-splash-dy, 0px))' } as const;
 
 /**
- * Where things are inside the 1200×1200 splash image (labs/paziresh24-twa/branding/splash.png):
- * the hexagon spans x 430–769, y 351–712 and the «پذیرش۲۴» text sits below y 730. The hexagon
- * is the same artwork as the home header logo (logo.svg, viewBox 102.473 × 108.85).
+ * Loader at the bottom: the site's own three-dot loader (atom/loading, .patient-loading) in gray,
+ * inlined because the splash must paint before any CSS/JS loads. Owner, 2026-10-12: no logo
+ * animation, nothing shifts; the splash stays at least MIN_VISIBLE_MS and fades into the app.
+ * Shared verbatim with scripts/gen-app-launch-shell.js so both web splashes look the same.
  */
-const SPLASH_PX = 1200;
-const HEX = { cx: (430 + 769) / 2, cy: (351 + 712) / 2, h: 712 - 351 };
-const HEX_ASPECT = 102.473 / 108.85;
-const TEXT_TOP_PCT = ((730 / SPLASH_PX) * 100).toFixed(2);
-/** Hexagon box (+ a little margin) as a clip-path inset: top right bottom left. */
-const HEX_CLIP = [340, 1200 - 780, 1200 - 722, 420].map((v) => `${((v / SPLASH_PX) * 100).toFixed(2)}%`).join(' ');
-const FLY_MS = 320;
-/** How long to wait for the home logo to be rendered and still before giving up and fading. */
-const TARGET_WAIT_MS = 1500;
+export const APP_SPLASH_LOADER_CSS =
+  '#app-splash-loader{position:absolute;left:50%;bottom:calc(56px + env(safe-area-inset-bottom,0px));width:34px;height:34px;margin-left:-17px;color:#94a3b8}#app-splash-loader circle{animation:app-splash-dot 2s ease-in-out infinite}#app-splash-loader circle:nth-of-type(1){animation-delay:-.4s}#app-splash-loader circle:nth-of-type(2){animation-delay:-.2s}@keyframes app-splash-dot{0%,100%{opacity:1}50%{opacity:.25}}';
 
-/**
- * Hiding the splash on /apphome: the hexagon flies (shrinks and moves) onto the home header logo,
- * whose own hexagon is hidden meanwhile; the splash text and white background fade out around it.
- * When it lands the real logo takes its place and its flag fades in, so the two logos are never
- * seen on top of each other. The flying copy is cut from the splash PNG, whose background is
- * white, so it multiplies onto the page (white = invisible) from outside the splash's stacking
- * context; otherwise a white box travels with it and hides the header text and flag. It waits for web fonts too, or the header text next to the logo
- * would pop in (digits first, letters later) right as it lands. Anywhere else, or if the logo
- * never settles, it simply fades.
- */
+export const APP_SPLASH_LOADER_SVG =
+  '<svg id="app-splash-loader" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="status" aria-label="در حال بارگذاری"><circle fill="currentColor" r="16" cx="40" cy="100"/><circle fill="currentColor" r="16" cx="100" cy="100"/><circle fill="currentColor" r="16" cx="160" cy="100"/></svg>';
+
+/** Shortest time the splash stays after the page starts, so the app never flashes in. */
+const MIN_VISIBLE_MS = 900;
+const FADE_MS = 300;
+
+/** Hides the splash with a short fade once the home content is ready (no fly-over). */
 export const APP_SPLASH_INLINE_SCRIPT = `(function(){
-var S=document.getElementById('${APP_SPLASH_ID}'),i=S&&S.querySelector('img');if(!i)return;
-function fade(){S.style.opacity='0';setTimeout(function(){S.remove()},250)}
-function find(){var t=document.querySelector('[data-app-splash-target]'),m=t&&t.querySelector('img');
-if(!m||!m.complete||(document.fonts&&document.fonts.status!=='loaded'))return null;var r=m.getBoundingClientRect();return r.width>0?{t:t,r:r}:null}
-function fly(g){var b=i.getBoundingClientRect(),k=b.width/${SPLASH_PX},r=g.r,
-th=Math.min(r.height,r.width/${HEX_ASPECT}),s=th/(${HEX.h}*k),
-dx=r.left+r.width/2-(b.left+${HEX.cx}*k),dy=r.top+r.height/2-(b.top+${HEX.cy}*k),
-m=i.cloneNode(),rb=g.t.querySelector('svg');
-m.style.cssText='position:fixed;z-index:2147483647;margin:0;left:'+b.left+'px;top:'+b.top+'px;width:'+b.width+'px;height:'+b.height+'px;'
-+'clip-path:inset(${HEX_CLIP});mix-blend-mode:multiply;transform-origin:${((HEX.cx / SPLASH_PX) * 100).toFixed(2)}% ${((HEX.cy / SPLASH_PX) * 100).toFixed(2)}%;'
-+'transition:transform ${FLY_MS}ms cubic-bezier(.4,0,.2,1)';
-i.style.clipPath='inset(${TEXT_TOP_PCT}% 0 0 0)';document.body.appendChild(m);
-g.t.style.visibility='hidden';S.style.pointerEvents='none';
-requestAnimationFrame(function(){requestAnimationFrame(function(){
-m.style.transform='translate('+dx+'px,'+dy+'px) scale('+s+')';
-i.style.transition='opacity .2s ease-out';i.style.opacity='0';
-S.style.transition='background-color .25s ease-out';S.style.backgroundColor='rgba(255,255,255,0)';
-setTimeout(function(){if(rb)rb.style.opacity='0';g.t.style.visibility='';S.remove();m.remove();
-if(rb)requestAnimationFrame(function(){rb.style.transition='opacity .2s ease-out';rb.style.opacity=''})},${FLY_MS + 20});
-})})}
+var S=document.getElementById('${APP_SPLASH_ID}');if(!S)return;
 window.__hideAppSplash=function(){window.__hideAppSplash=function(){};
-if(location.pathname.replace(/\\/$/,'')!=='/apphome'||matchMedia('(prefers-reduced-motion: reduce)').matches)return fade();
-var t0=Date.now(),last=null,still=0;(function wait(){var g=find();
-if(g&&last&&g.r.top===last.top&&g.r.left===last.left)still++;else still=0;last=g&&g.r;
-if(still>=2){try{fly(g)}catch(e){fade()}return}
-if(Date.now()-t0>${TARGET_WAIT_MS})return fade();requestAnimationFrame(wait)})()};
+var wait=Math.max(0,${MIN_VISIBLE_MS}-(window.performance?performance.now():0));
+setTimeout(function(){S.style.transition='opacity ${FADE_MS}ms ease-out';S.style.opacity='0';S.style.pointerEvents='none';
+setTimeout(function(){S.remove()},${FADE_MS + 20})},wait)};
 setTimeout(function(){window.__hideAppSplash()},${MAX_VISIBLE_MS});})();`;
 
 export const hideAppSplash = () => {
