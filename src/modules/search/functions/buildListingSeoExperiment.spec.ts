@@ -1,4 +1,11 @@
-import buildListingSeoExperiment, { earliestSlot, listingPath } from './buildListingSeoExperiment';
+import fs from 'fs';
+import path from 'path';
+import buildListingSeoExperiment, {
+  buildListingBreadcrumbJsonLd,
+  earliestSlot,
+  listingJsonLds,
+  listingPath,
+} from './buildListingSeoExperiment';
 
 const crumbs = [
   { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴' },
@@ -39,8 +46,10 @@ describe('buildListingSeoExperiment', () => {
   });
 
   it('emits a valid BreadcrumbList and an ItemList of doctors', () => {
-    const [breadcrumb, list] = buildListingSeoExperiment({ asPath: '/s/isfahan/dermatology/', routes, crumbs, total: 167, result })!
+    const jsonlds = buildListingSeoExperiment({ asPath: '/s/isfahan/dermatology/', routes, crumbs, total: 167, result })!
       .jsonlds as any[];
+    const breadcrumb = jsonlds.find(item => item['@type'] === 'BreadcrumbList');
+    const list = jsonlds.find(item => item['@type'] === 'ItemList');
     expect(breadcrumb['@type']).toBe('BreadcrumbList');
     expect(breadcrumb.itemListElement).toHaveLength(3);
     expect(list['@type']).toBe('ItemList');
@@ -64,5 +73,170 @@ describe('earliestSlot', () => {
 describe('listingPath', () => {
   it('drops the query and normalises the trailing slash', () => {
     expect(listingPath('/s/isfahan/dermatology?x=1')).toBe('/s/isfahan/dermatology/');
+  });
+});
+
+describe('buildListingBreadcrumbJsonLd', () => {
+  it('turns the CMS {href,name} array into a BreadcrumbList Google can read', () => {
+    const crumb = buildListingBreadcrumbJsonLd(crumbs) as any;
+    expect(crumb['@context']).toBe('https://schema.org');
+    expect(crumb['@type']).toBe('BreadcrumbList');
+    expect(crumb.itemListElement).toHaveLength(3);
+    expect(crumb.itemListElement[0]).toEqual({
+      '@type': 'ListItem',
+      position: 1,
+      name: 'پذیرش۲۴',
+      item: 'https://www.paziresh24.com/',
+    });
+    expect(crumb.itemListElement[2].position).toBe(3);
+  });
+
+  it('keeps a trailing crumb with no href, because Google does not require item on the last one', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], crumbs[1], { name: 'پوست و مو' }]) as any;
+    expect(crumb.itemListElement).toHaveLength(3);
+    expect(crumb.itemListElement[2]).toEqual({ '@type': 'ListItem', position: 3, name: 'پوست و مو' });
+    expect('item' in crumb.itemListElement[2]).toBe(false);
+  });
+
+  // Dropping a crumb renumbers the ones after it, which publishes a hierarchy that does not exist.
+  // Every one of these must yield no breadcrumb rather than a plausible-looking wrong one.
+  it.each([
+    ['a middle crumb with no href', [crumbs[0], { name: 'اصفهان' }, crumbs[2]]],
+    ['a middle crumb with no name', [crumbs[0], { href: 'https://www.paziresh24.com/s/isfahan/' }, crumbs[2]]],
+    ['a first crumb with no href', [{ name: 'پذیرش۲۴' }, crumbs[1]]],
+    ['a whitespace-only name', [crumbs[0], { href: 'https://x.test/', name: '   ' }]],
+    ['a non-string name', [crumbs[0], { href: 'https://x.test/', name: { deep: 1 } as any }]],
+    ['an empty trailing object', [crumbs[0], { name: 'پوست و مو' }, {}]],
+    ['a null crumb', [crumbs[0], null as any, crumbs[2]]],
+  ])('emits nothing rather than a falsified trail: %s', (_label, input) => {
+    expect(buildListingBreadcrumbJsonLd(input as any)).toBeNull();
+  });
+
+  // Without this, an implementation that returned null for everything would pass the block above.
+  it('still builds the shortest valid trail', () => {
+    const crumb = buildListingBreadcrumbJsonLd([crumbs[0], crumbs[1]]) as any;
+    expect(crumb.itemListElement).toHaveLength(2);
+    expect(crumb.itemListElement[1].item).toBe('https://www.paziresh24.com/s/isfahan/');
+  });
+
+  it('trims an href before judging it, and emits the trimmed value', () => {
+    const crumb = buildListingBreadcrumbJsonLd([
+      { href: '  https://www.paziresh24.com/  ', name: 'پذیرش۲۴' },
+      crumbs[1],
+    ]) as any;
+    expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
+  });
+
+  // Every rule in absoluteHttpHref gets its own case: the hunk shipped once with no coverage at all,
+  // and the one defect in it was an ordering bug no existing test could see.
+  it.each([
+    ['LRM at both ends', '‎https://www.paziresh24.com/‎'],
+    ['ALM at the start', '؜https://www.paziresh24.com/'],
+    ['an isolate at the end', 'https://www.paziresh24.com/⁦'],
+    ['a mark before trailing whitespace', 'https://www.paziresh24.com/‎ '],
+    ['whitespace before a leading mark', ' ‎https://www.paziresh24.com/'],
+  ])('cleans %s off an href and keeps the URL', (_label, href) => {
+    const crumb = buildListingBreadcrumbJsonLd([{ href, name: 'پذیرش۲۴' }, crumbs[1]]) as any;
+    expect(crumb).not.toBeNull();
+    expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
+  });
+
+  it.each([
+    ['an LRM', 'https://www.paziresh24.com/a‎b/'],
+    ['an ALM', 'https://www.paziresh24.com/a؜b/'],
+    ['an isolate', 'https://www.paziresh24.com/a⁦b/'],
+  ])('refuses %s inside the URL, which would change the path rather than clean it', (_label, href) => {
+    expect(buildListingBreadcrumbJsonLd([{ href, name: 'ریشه' }, crumbs[1]])).toBeNull();
+  });
+
+  it('strips bidi marks a Persian CMS leaves on an href', () => {
+    const crumb = buildListingBreadcrumbJsonLd([
+      { href: '‎https://www.paziresh24.com/‎', name: 'پذیرش۲۴' },
+      crumbs[1],
+    ]) as any;
+    expect(crumb.itemListElement[0].item).toBe('https://www.paziresh24.com/');
+  });
+
+  it('refuses an href with whitespace inside it, which would not match the rendered link', () => {
+    expect(buildListingBreadcrumbJsonLd([{ href: 'https://x.test/a b/', name: 'ریشه' }, crumbs[1]])).toBeNull();
+  });
+
+  it('validates hrefs instead of rewriting them, so a hostile value cannot be laundered', () => {
+    for (const href of ['javascript:alert(1)', 'data:text/html,<script>', '//evil.test/x', '../relative/']) {
+      expect(buildListingBreadcrumbJsonLd([{ href, name: 'ریشه' }, crumbs[1]])).toBeNull();
+    }
+  });
+
+  it('refuses anything that is not the CMS crumb array', () => {
+    expect(buildListingBreadcrumbJsonLd(undefined)).toBeNull();
+    expect(buildListingBreadcrumbJsonLd([])).toBeNull();
+    expect(buildListingBreadcrumbJsonLd({ '@type': 'BreadcrumbList' } as any)).toBeNull();
+  });
+
+  it('emits nothing when only the site root is left', () => {
+    expect(buildListingBreadcrumbJsonLd([crumbs[0]])).toBeNull();
+  });
+});
+
+describe('listingJsonLds — what the page actually ships', () => {
+  const org = { '@context': 'https://schema.org', '@type': 'Organization', name: 'پذیرش۲۴' };
+  const site = { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Paziresh24' };
+  const minimal = [{ '@type': 'Organization', name: 'پذیرش۲۴' }, { '@type': 'WebPage', name: 'دکتر پوست اصفهان' }];
+
+  it('prepends a BreadcrumbList and keeps what the page ships today', () => {
+    const docs = listingJsonLds(crumbs) as any[];
+    expect(docs).toHaveLength(2);
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[0].itemListElement).toHaveLength(3);
+    expect(docs[1]).toBe(crumbs);
+  });
+
+  // Five earlier versions each misfiled a document. The contract now is that a value it does not
+  // recognise is emitted exactly as today, as ONE element, and nothing is added.
+  it.each([
+    ['a homogeneous document array', minimal],
+    ['documents carrying @context', [org, site]],
+    ['a document last', [...crumbs, org]],
+    ['a document first', [org, ...crumbs]],
+    ['a single document', [org]],
+    ['a document with no @context', [{ '@type': 'FAQPage', mainEntity: [] }]],
+    ['a @graph wrapper', [{ '@graph': [{ '@type': 'FAQPage' }] }]],
+    ['a nested array element', [[{ '@type': 'FAQPage' }]]],
+    ['a string element', ['x', ...crumbs]],
+    ['a bare object, not an array', { '@type': 'MedicalClinic', name: 'c' }],
+    ['crumbs with a relative href', [{ href: '/', name: 'خانه' }, { href: '/s/isfahan/', name: 'اصفهان' }]],
+    ['a one-crumb array', [crumbs[0]]],
+  ])('adds nothing and passes %s through as one element', (_label, input) => {
+    expect(listingJsonLds(input as any)).toEqual([input]);
+  });
+
+  it('emits nothing at all when there is nothing to pass on', () => {
+    expect(listingJsonLds(undefined)).toEqual([]);
+    expect(listingJsonLds(null)).toEqual([]);
+  });
+
+  it('still recognises a crumb array whose last entry has no href', () => {
+    const docs = listingJsonLds([crumbs[0], crumbs[1], { name: 'پوست و مو' }]) as any[];
+    expect(docs[0]['@type']).toBe('BreadcrumbList');
+    expect(docs[0].itemListElement).toHaveLength(3);
+  });
+});
+
+describe('the listing page wiring', () => {
+  // The defect DR-51 fixes lives in the page, not in the helper: five open branches still carry
+  // `jsonlds={[seoInfo?.jsonld]}`, and whichever lands last would silently ship the raw array again
+  // with every unit test green. The real guard is seo.spec.tsx, which asserts the rendered output;
+  // this one is the cheap backstop that names the line. Read inside the test so a renamed page
+  // fails here by name instead of killing the whole file at collection.
+  const readPage = () => fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+
+  it('routes every jsonlds prop through listingJsonLds', () => {
+    const page = readPage();
+    const props = page.match(/jsonlds=\{[^}]*\}/g) ?? [];
+    expect(props.length).toBeGreaterThan(0);
+    for (const prop of props) {
+      expect(prop).toMatch(/jsonlds=\{(listingJsonLds\(|experimentSeo\.jsonlds)/);
+      expect(prop).not.toContain('seoInfo?.jsonld]');
+    }
   });
 });
