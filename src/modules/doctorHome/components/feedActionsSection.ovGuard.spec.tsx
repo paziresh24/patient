@@ -1,0 +1,270 @@
+/**
+ * گارد سوییچ ویزیت آنلاین خانهٔ دکتر — قرینهٔ تست مسیریابی نلسون‌فرانت
+ * (OnlineVisitToggle.guardRouting.test.tsx): فقط پزشکانِ فلگ‌خورده
+ * (dr_ov_booking_guard — پیایلوت امیرحسین بیگی 3313319) به مسیر لوتولی می‌روند؛
+ * بقیه همان PATCH قدیمی n8n (canbookingon&off) را می‌زنند.
+ */
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import React from 'react';
+
+let mockFeatureOn = false;
+let mockServicesActive = false;
+
+const mockToggleLegacy = jest.fn();
+const mockEnableGuarded = jest.fn();
+const mockDisableGuarded = jest.fn();
+const mockDeleteGuarded = jest.fn();
+const invalidateServicesMock = jest.fn();
+
+jest.mock('@growthbook/growthbook-react', () => ({
+  useFeatureIsOn: (flag: string) => mockFeatureOn && flag === 'dr_ov_booking_guard',
+}));
+
+// هویت data باید بین رندرها ثابت بماند — وگرنه effect [data] در کامپوننت بعد از
+// هر setState دوباره fire می‌شود و read-back سوییچ را می‌شوید (نقد ریویو ۲۰۲۶-۱۰-۱۲).
+// useQuery واقعی با structural sharing هویت پایدار می‌دهد؛ مک هم باید بدهد.
+let mockServicesData: { data?: { user_center_id?: string; active_booking?: boolean }[] } | undefined;
+
+jest.mock('../apis/onlineVisit', () => ({
+  useOnlineVisitServices: (userCenterId?: string) => ({
+    data: mockServicesData,
+    isLoading: false,
+  }),
+  useToggleOnlineVisit: () => ({
+    mutateAsync: (...args: unknown[]) => mockToggleLegacy(...args),
+    isLoading: false,
+  }),
+  useInvalidateOnlineVisitServices: () => invalidateServicesMock,
+  enableOnlineVisitGuarded: (...args: unknown[]) => mockEnableGuarded(...args),
+  disableOnlineVisitGuarded: (...args: unknown[]) => mockDisableGuarded(...args),
+  deleteBooksAfterDeactiveOnlineVisitGuarded: (...args: unknown[]) => mockDeleteGuarded(...args),
+}));
+
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (selector: (state: unknown) => unknown) =>
+    selector({
+      info: {
+        id: '3313319',
+        provider: { job_title: 'پزشک', slug: 'amirhossein-beigi', centers: [{ id: '5532', user_center_id: 'uc-online-1' }] },
+      },
+    }),
+}));
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({ query: {}, push: jest.fn(), pathname: '/_', asPath: '/_', events: { on: jest.fn(), off: jest.fn() } }),
+}));
+
+// زنجیرهٔ designSystem → DsDateStrip → apis/holidays → common/apis/client.ts → getConfig()
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
+
+jest.mock('../utils/analytics', () => ({ sendDoctorHomeEvent: jest.fn() }));
+
+jest.mock('./DsDrawer', () => ({
+  DsDrawer: ({
+    open,
+    onOpenChange,
+    children,
+  }: {
+    open?: boolean;
+    onOpenChange?: (next: boolean) => void;
+    children: React.ReactNode;
+  }) =>
+    open ? (
+      <div data-testid="ov-guard-sheet-host">
+        {children}
+        <button type="button" onClick={() => onOpenChange?.(false)}>
+          close-sheet
+        </button>
+      </div>
+    ) : null,
+}));
+
+jest.mock('@/common/components/atom/modal', () => ({
+  __esModule: true,
+  default: ({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) =>
+    isOpen ? <div data-testid="ov-future-modal">{children}</div> : null,
+}));
+
+import { sendDoctorHomeEvent } from '../utils/analytics';
+import { FeedActionsSection } from './feedActionsSection';
+
+const ONLINE_SWITCH_LABEL = 'فعال‌سازی نوبت‌دهی آنلاین';
+
+const getSwitch = () => screen.getByRole('checkbox', { name: ONLINE_SWITCH_LABEL }) as HTMLInputElement;
+
+beforeAll(() => {
+  // Switch → haptics → isPWA زنجیرهٔ matchMedia را بدون گارد صدا می‌زند
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: jest.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    })),
+  });
+});
+
+beforeEach(() => {
+  mockFeatureOn = false;
+  mockServicesActive = false;
+  // هویت پایدار per-test — مثل structural sharing در useQuery واقعی
+  mockServicesData = { data: [{ user_center_id: 'uc-online-1', active_booking: false }] };
+  mockToggleLegacy.mockReset();
+  mockEnableGuarded.mockReset();
+  mockDisableGuarded.mockReset();
+  mockDeleteGuarded.mockReset();
+  jest.clearAllMocks();
+});
+
+const setServicesActive = (active: boolean) => {
+  mockServicesActive = active;
+  mockServicesData = { data: [{ user_center_id: 'uc-online-1', active_booking: active }] };
+};
+
+describe('FeedActionsSection — مسیر گارد لوتولی فقط با فلگ dr_ov_booking_guard', () => {
+  it('فلگ روشن + کلیک فعال‌سازی → اندپوینت گارد لوتولی، نه PATCH قدیمی n8n', async () => {
+    mockFeatureOn = true;
+    setServicesActive(false);
+    mockEnableGuarded.mockResolvedValue({ allowed: true, can_booking: '1', verified: true });
+
+    render(<FeedActionsSection />);
+    expect(getSwitch().checked).toBe(false);
+
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockEnableGuarded).toHaveBeenCalledWith('uc-online-1');
+    });
+    expect(mockToggleLegacy).not.toHaveBeenCalled();
+    // read-back سرور ملاک است — نه optimistic
+    await waitFor(() => {
+      expect(getSwitch().checked).toBe(true);
+    });
+    expect(invalidateServicesMock).toHaveBeenCalledWith('uc-online-1');
+  });
+
+  it('خطای سرویس در فعال‌سازی → سوییچ تغییر نمی‌کند و قفل هم نمی‌ماند', async () => {
+    mockFeatureOn = true;
+    setServicesActive(false);
+    mockEnableGuarded.mockRejectedValue(new Error('network down'));
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockEnableGuarded).toHaveBeenCalledWith('uc-online-1');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('ساعات کاری، مرخصی، تعرفه')).toBeInTheDocument();
+    });
+    expect(getSwitch().checked).toBe(false);
+    expect(getSwitch()).not.toBeDisabled();
+  });
+
+  it('چت بازِ بی‌پاسخ → allowed:false → سوییچ خاموش می‌ماند و شیت چت‌ها باز می‌شود', async () => {
+    mockFeatureOn = true;
+    mockServicesActive = false;
+    mockEnableGuarded.mockResolvedValue({
+      allowed: false,
+      open_count: 2,
+      chats: [
+        { ticket_id: 11, book_id: 'b-11', patient_name: 'سحر حسینیان', hours_overdue: 7.7, chat_url: 'https://hami.paziresh24.com/tickets/11' },
+        { ticket_id: 12, patient_name: null, hours_overdue: 30, chat_url: 'https://hami.paziresh24.com/tickets/12' },
+      ],
+    });
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(screen.getByTestId('ov-guard-sheet-host')).toBeInTheDocument();
+    });
+    expect(getSwitch().checked).toBe(false);
+
+    expect(screen.getByRole('link', { name: /رفتن به چت — سحر حسینیان/ })).toHaveAttribute(
+      'href',
+      'https://hami.paziresh24.com/tickets/11',
+    );
+    expect(screen.getByRole('link', { name: /رفتن به چت — بدون نام/ })).toBeInTheDocument();
+
+    expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
+      '3313319',
+      'online_visit_guard_blocked',
+      expect.objectContaining({ open_count: 2, chats_count: 2, linked_count: 1 }),
+    );
+    expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
+      '3313319',
+      'online_visit_toggle',
+      expect.objectContaining({ blocked_by_guard: true, is_on: false }),
+    );
+
+    // کلیک روی چت → ایونت بدون PII؛ بستن شیت → ایونت close
+    fireEvent.click(screen.getByRole('link', { name: /رفتن به چت — سحر حسینیان/ }));
+    expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
+      '3313319',
+      'online_visit_guard_chat_click',
+      expect.objectContaining({ ticket_id: 11, linked: true, open_count: 2 }),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'close-sheet' }));
+    expect(screen.queryByTestId('ov-guard-sheet-host')).not.toBeInTheDocument();
+    expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
+      '3313319',
+      'online_visit_guard_sheet_close',
+      expect.objectContaining({ open_count: 2, chats_count: 2 }),
+    );
+  });
+
+  it('غیرفعال‌سازی گارددار با نوبت آینده → مودال شمارش؛ لغو → اندپوینت لغوی لوتولی', async () => {
+    mockFeatureOn = true;
+    setServicesActive(true);
+    mockDisableGuarded.mockResolvedValue({ allowed: true, can_booking: 0, future_count: 3 });
+    mockDeleteGuarded.mockResolvedValue({});
+
+    render(<FeedActionsSection />);
+    expect(getSwitch().checked).toBe(true);
+
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockDisableGuarded).toHaveBeenCalledWith('uc-online-1');
+    });
+    await waitFor(() => {
+      expect(getSwitch().checked).toBe(false);
+    });
+
+    const modal = await screen.findByTestId('ov-future-modal');
+    expect(modal).toHaveTextContent('۳ نوبت');
+    expect(modal).toHaveTextContent('آیا مایل به لغو این نوبت‌ها هستید؟');
+
+    fireEvent.click(screen.getByRole('button', { name: 'لغو نوبت' }));
+
+    await waitFor(() => {
+      expect(mockDeleteGuarded).toHaveBeenCalledWith('uc-online-1');
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('ov-future-modal')).not.toBeInTheDocument();
+    });
+  });
+
+  it('فلگ خاموش → همان مسیر قدیمی n8n، گارد هرگز صدا زده نمی‌شود', async () => {
+    mockFeatureOn = false;
+    mockServicesActive = false;
+    mockToggleLegacy.mockResolvedValue({});
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockToggleLegacy).toHaveBeenCalledWith({ user_center_id: 'uc-online-1', can_booking: '1' });
+    });
+    expect(mockEnableGuarded).not.toHaveBeenCalled();
+    expect(mockDisableGuarded).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('ov-guard-sheet-host')).not.toBeInTheDocument();
+  });
+});
