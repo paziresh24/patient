@@ -30,11 +30,11 @@ const ApphomePatientContent = dynamic(
   { loading: () => pageLoading },
 );
 const ApphomeLegacyContent = dynamic(
-  () =>
-    import('@/modules/home/views/apphomeLegacyContent').then((mod) => {
-      hideAppSplash();
-      return mod;
-    }),
+  async () => {
+    const mod = await import('@/modules/home/views/apphomeLegacyContent');
+    hideAppSplash();
+    return mod;
+  },
   { loading: () => pageLoading },
 );
 
