@@ -1,11 +1,12 @@
 /**
  * Web continuation of the Android app's splash screen.
  *
- * Chrome drops the native TWA splash at the page's first paint, which used to be an empty
- * white page for ~1s. On the app's launch URL (`/apphome?application=true`) `_document`
- * server-renders the same splash image — inlined, so it is complete in that first paint — at
- * the same size and position, so the native splash hands off to it seamlessly. It stays until
- * the home content chunk arrives, then fades into the app. No other request renders it.
+ * Chrome drops the native splash at the page's first paint, which used to be an empty white page
+ * for ~1s. On the app's launch URL (`/apphome?application=true`) `_document` server-renders the
+ * native splash's hexagon — inlined, same size and place — so the hand-off is invisible. Then
+ * (owner, 2026-10-12) the hexagon shrinks, moves right and «پذیرش۲۴» in IRANSans comes in beside
+ * it, like the site header; the site's gray three-dot loader waits at the bottom, and once home is
+ * ready the splash fades into it. No other request renders it.
  */
 
 export const APP_SPLASH_ID = 'app-splash';
@@ -15,54 +16,68 @@ const MAX_VISIBLE_MS = 6000;
 export const shouldRenderAppSplash = (page: string, query: Record<string, unknown> | undefined) =>
   page === '/apphome' && query?.application === 'true';
 
-/** Native splash: 300dp box centred in the content area; CSS px == dp in Chrome. */
 export const APP_SPLASH_STYLE = {
   position: 'fixed',
   inset: 0,
   zIndex: 2147483647,
   background: '#fff',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
 } as const;
 
 /**
  * The native splash is centred on the whole screen (the activity is edge-to-edge), but the page
  * viewport starts below the status bar, so a viewport-centred logo sat ~9dp lower and jumped at
  * the hand-off. Shift it by the difference; screen.availTop is the status bar height in CSS px.
- * Runs in <head> and sets a CSS variable the splash <img> reads, so it applies before the very
- * first paint (as a script after the <img> it could miss the first frame). Also used verbatim by
- * scripts/gen-app-launch-shell.js.
+ * Runs in <head> and sets a CSS variable the splash reads before the very first paint. Also used
+ * verbatim by scripts/gen-app-launch-shell.js.
  */
 export const APP_SPLASH_ALIGN_JS =
   "try{var d=screen.height/2-(screen.availTop||0)-innerHeight/2;if(d&&Math.abs(d)<60)document.documentElement.style.setProperty('--app-splash-dy',d+'px')}catch(e){}";
 
-export const APP_SPLASH_IMG_STYLE = { transform: 'translateY(var(--app-splash-dy, 0px))' } as const;
+/** Hexagon on the native splash (labs/paziresh24-twa splash/splash_system_icon), in dp == CSS px. */
+export const APP_SPLASH_HEX = { width: 90.375, height: 96 } as const;
+
+export const APP_SPLASH_FONT_URL = '/fonts/IRANSansXFaNum-Black.woff2';
 
 /**
- * Loader at the bottom: the site's own three-dot loader (atom/loading, .patient-loading) in gray,
- * inlined because the splash must paint before any CSS/JS loads. Owner, 2026-10-12: no logo
- * animation, nothing shifts; the splash stays at least MIN_VISIBLE_MS and fades into the app.
- * Shared verbatim with scripts/gen-app-launch-shell.js so both web splashes look the same.
+ * Splash styles, shared verbatim with scripts/gen-app-launch-shell.js. The hexagon starts exactly
+ * where the native splash drew it; .app-splash-on runs the move. Loader = atom/loading in gray.
  */
-export const APP_SPLASH_LOADER_CSS =
-  '#app-splash-loader{position:absolute;left:50%;bottom:calc(56px + env(safe-area-inset-bottom,0px));width:34px;height:34px;margin-left:-17px;color:#94a3b8}#app-splash-loader circle{animation:app-splash-dot 2s ease-in-out infinite}#app-splash-loader circle:nth-of-type(1){animation-delay:-.4s}#app-splash-loader circle:nth-of-type(2){animation-delay:-.2s}@keyframes app-splash-dot{0%,100%{opacity:1}50%{opacity:.25}}';
+export const APP_SPLASH_CSS = `@font-face{font-family:P24Splash;src:url(${APP_SPLASH_FONT_URL}) format('woff2');font-weight:900;font-display:block}
+#app-splash-hex{position:absolute;left:50%;top:50%;width:${APP_SPLASH_HEX.width}px;height:${APP_SPLASH_HEX.height}px;margin:-${APP_SPLASH_HEX.height / 2}px 0 0 -${APP_SPLASH_HEX.width / 2}px;transform:translateY(var(--app-splash-dy,0px))}
+#app-splash-type{position:absolute;top:50%;left:50%;margin-top:-17px;font:900 26px/34px P24Splash,IRANSansXV,tahoma;color:#3F3F79;white-space:nowrap;opacity:0;transform:translate(var(--app-splash-tx,0px),var(--app-splash-dy,0px)) translateX(14px)}
+.app-splash-on #app-splash-hex{transition:transform .35s cubic-bezier(.4,0,.2,1);transform:translate(var(--app-splash-hx,0px),var(--app-splash-dy,0px)) scale(.5)}
+.app-splash-on #app-splash-type{transition:opacity .35s ease-out .2s,transform .35s cubic-bezier(.4,0,.2,1) .2s;opacity:1;transform:translate(var(--app-splash-tx,0px),var(--app-splash-dy,0px))}
+#app-splash-loader{position:absolute;left:50%;bottom:calc(56px + env(safe-area-inset-bottom,0px));width:34px;height:34px;margin-left:-17px;color:#94a3b8}
+#app-splash-loader circle{animation:app-splash-dot 2s ease-in-out infinite}#app-splash-loader circle:nth-of-type(1){animation-delay:-.4s}#app-splash-loader circle:nth-of-type(2){animation-delay:-.2s}
+@keyframes app-splash-dot{0%,100%{opacity:1}50%{opacity:.25}}`;
 
 export const APP_SPLASH_LOADER_SVG =
   '<svg id="app-splash-loader" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="status" aria-label="در حال بارگذاری"><circle fill="currentColor" r="16" cx="40" cy="100"/><circle fill="currentColor" r="16" cx="100" cy="100"/><circle fill="currentColor" r="16" cx="160" cy="100"/></svg>';
 
-/** Shortest time the splash stays after the page starts, so the app never flashes in. */
-const MIN_VISIBLE_MS = 900;
+/** Native splash stays this long on the web before the logo starts moving (reads as one splash). */
+const HOLD_MS = 250;
+/** Shrink + slide + wordmark, then a beat to read it, before the splash may fade. */
+const ANIMATION_MS = 550 + 450;
 const FADE_MS = 300;
+const GAP_PX = 8;
 
-/** Hides the splash with a short fade once the home content is ready (no fly-over). */
+/**
+ * Starts the logo move once the wordmark font is ready (or after a short cap), and hides the
+ * splash with a fade when home is ready — never before the move has finished.
+ */
 export const APP_SPLASH_INLINE_SCRIPT = `(function(){
 var S=document.getElementById('${APP_SPLASH_ID}');if(!S)return;
-window.__hideAppSplash=function(){window.__hideAppSplash=function(){};
-var wait=Math.max(0,${MIN_VISIBLE_MS}-(window.performance?performance.now():0));
-setTimeout(function(){S.style.transition='opacity ${FADE_MS}ms ease-out';S.style.opacity='0';S.style.pointerEvents='none';
-setTimeout(function(){S.remove()},${FADE_MS + 20})},wait)};
-setTimeout(function(){window.__hideAppSplash()},${MAX_VISIBLE_MS});})();`;
+var t=document.getElementById('app-splash-type'),done=0,want=0,t0=Date.now();
+function hide(){S.style.transition='opacity ${FADE_MS}ms ease-out';S.style.opacity='0';S.style.pointerEvents='none';setTimeout(function(){S.remove()},${FADE_MS + 20})}
+function go(){if(go.d)return;go.d=1;
+var hw=${APP_SPLASH_HEX.width}/2,w=hw+${GAP_PX}+t.getBoundingClientRect().width;
+S.style.setProperty('--app-splash-hx',(w/2-hw/2)+'px');S.style.setProperty('--app-splash-tx',(-w/2)+'px');
+var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+setTimeout(function(){S.classList.add('app-splash-on');setTimeout(function(){done=1;if(want)hide()},still?0:${ANIMATION_MS})},still?0:Math.max(0,${HOLD_MS}-(Date.now()-t0)))}
+if(document.fonts&&document.fonts.load){document.fonts.load('900 26px P24Splash').then(go,go)}else go();
+setTimeout(go,600);
+window.__hideAppSplash=function(){window.__hideAppSplash=function(){};want=1;if(done)hide()};
+setTimeout(function(){done=1;window.__hideAppSplash();hide()},${MAX_VISIBLE_MS});})();`;
 
 export const hideAppSplash = () => {
   if (typeof window === 'undefined') return;

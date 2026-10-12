@@ -3,15 +3,15 @@ import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush
 import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
 import {
   APP_SPLASH_ALIGN_JS,
+  APP_SPLASH_CSS,
+  APP_SPLASH_FONT_URL,
   APP_SPLASH_ID,
-  APP_SPLASH_IMG_STYLE,
   APP_SPLASH_INLINE_SCRIPT,
-  APP_SPLASH_LOADER_CSS,
   APP_SPLASH_LOADER_SVG,
   APP_SPLASH_STYLE,
   shouldRenderAppSplash,
 } from '@/common/utils/appSplash';
-import { APP_SPLASH_IMAGE } from '@/common/utils/appSplashImage';
+import { APP_SPLASH_HEX_SVG } from '@/common/utils/appSplashImage';
 import classNames from '@/common/utils/classNames';
 import type { NextComponentType } from 'next';
 import { Head, Html, Main, NextScript } from 'next/document';
@@ -29,6 +29,8 @@ const CustomDocument: NextComponentType = (props: any) => {
         {/* First in <head>: restores the TWA referrer before anything reads it (appLaunchShell.ts). */}
         {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_LAUNCH_REFERRER_INLINE_SCRIPT }} />}
         {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_ALIGN_JS }} />}
+        {/* The wordmark slides in ~0.25s after first paint; fetch its font right away. */}
+        {showAppSplash && <link rel="preload" href={APP_SPLASH_FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />}
         {/*
           Clarity is loaded late by GTM (~1s after hydration), so `window.clarity?.(...)` calls made
           on mount (factor_v2_open, upgrade, …) were silently dropped on hard loads. This is Clarity's
@@ -130,9 +132,11 @@ const CustomDocument: NextComponentType = (props: any) => {
         {showAppSplash && (
           <>
             <div id={APP_SPLASH_ID} style={APP_SPLASH_STYLE}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={APP_SPLASH_IMAGE} alt="" width={300} height={300} style={APP_SPLASH_IMG_STYLE} />
-              <style dangerouslySetInnerHTML={{ __html: APP_SPLASH_LOADER_CSS }} />
+              <style dangerouslySetInnerHTML={{ __html: APP_SPLASH_CSS }} />
+              <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: APP_SPLASH_HEX_SVG }} />
+              <span id="app-splash-type" aria-hidden="true">
+                پذیرش۲۴
+              </span>
               <div dangerouslySetInnerHTML={{ __html: APP_SPLASH_LOADER_SVG }} />
             </div>
             <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_INLINE_SCRIPT }} />
