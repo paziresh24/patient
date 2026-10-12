@@ -47,6 +47,96 @@ export const earliestSlot = (result: SearchCard[] = []): string | null => {
   return slots.find(s => s.startsWith('امروز')) ?? slots.find(s => s.startsWith('فردا')) ?? slots[0] ?? null;
 };
 
+/**
+ * The CMS ships the listing breadcrumb as a bare [{href,name}] array under the JSON-LD media type,
+ * so Google parses it, recognises nothing, and discards it without even logging an error: on
+ * 2026-10-01 the Breadcrumbs report counted 236K valid items against 759K indexed pages and `/s/`
+ * drew no rich result at all (ghane DR-51). Same data, wrapped so it can be read.
+ *
+ * All or nothing, deliberately. Earlier versions of this function dropped the crumbs they could not
+ * use and renumbered the rest, which publishes a hierarchy that does not exist — «پذیرش۲۴ › پوست و
+ * مو» for a page that really sits under «اصفهان». A breadcrumb Google cannot read costs us a rich
+ * result; a breadcrumb that lies costs us the trust the rich result is for. So one unusable crumb
+ * means no breadcrumb, and nothing is invented to fill a gap.
+ *
+ * Usable means: a non-empty string `name`, and an absolute http(s) `href` — except on the LAST
+ * crumb, where Google explicitly does not require `item` ("If the breadcrumb is the last item in
+ * the breadcrumb trail, item is not required"). The href is validated, never rewritten: resolving
+ * it against our origin would launder `javascript:`, `data:` and `//evil.com/x` into something that
+ * looks like ours.
+ */
+const crumbName = (name: unknown): string | null =>
+  typeof name === 'string' && name.trim() ? name.trim() : null;
+
+const BIDI_MARKS = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/;
+const EDGE_BIDI_MARKS = /^[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+|[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]+$/g;
+
+const absoluteHttpHref = (href: unknown): string | null => {
+  if (typeof href !== 'string') return null;
+  // trim() leaves the bidi marks a Persian CMS can put on either end, so strip those too — but only
+  // at the edges. Removing one from the middle would change the path rather than clean it, so a
+  // mark or any whitespace inside makes the href unusable, like any other value we cannot trust.
+  // trim first: a mark sitting BEFORE trailing whitespace is not at the edge yet, so stripping
+  // before trimming would leave it in place and then reject the whole href.
+  const cleaned = href.trim().replace(EDGE_BIDI_MARKS, '').trim();
+  if (/\s/.test(cleaned) || BIDI_MARKS.test(cleaned)) return null;
+  return /^https?:\/\//i.test(cleaned) ? cleaned : null;
+};
+
+export const buildListingBreadcrumbJsonLd = (crumbs: SeoCrumb[] | undefined): object | null => {
+  if (!Array.isArray(crumbs) || crumbs.length < 2) return null;
+  const itemListElement = [];
+  for (let index = 0; index < crumbs.length; index += 1) {
+    const name = crumbName(crumbs[index]?.name);
+    if (!name) return null;
+    const href = absoluteHttpHref(crumbs[index]?.href);
+    if (!href && index !== crumbs.length - 1) return null;
+    itemListElement.push({ '@type': 'ListItem', position: index + 1, name, ...(href ? { item: href } : {}) });
+  }
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement };
+};
+
+/**
+ * What the listing page hands to <Seo jsonlds>.
+ *
+ * ADD, never replace. Whatever `seoInfo.jsonld` is, it goes to <Seo> as a single element, which is
+ * what the page emits today: one <script> whose body is that value. A BreadcrumbList is prepended
+ * only when the value is unmistakably the CMS crumb array. There is no third outcome and nothing is
+ * ever dropped, re-ordered or re-shaped, so a route cannot lose structured data it ships now,
+ * whatever the CMS starts sending.
+ *
+ * That constraint is the lesson of five failed versions of this function. Each tried to decide what
+ * every element WAS — on the absence of `@type`, the absence of `@context`, the presence of
+ * `href`/`name`, then a whole-array form of the same — and each misfiled a legitimate document,
+ * twice publishing a breadcrumb hierarchy that did not exist and twice leaving a page with no
+ * JSON-LD at all. The fault was never the predicate; it was that a wrong answer could delete
+ * something. Now a wrong answer can only fail to add.
+ *
+ * Recognition is deliberately narrow — the shape seen on every one of ~50 sampled live listing
+ * routes (a list of {name, href} pairs is not uniquely a breadcrumb, so this is the narrowest
+ * recognition that covers production, not a proof of identity): at least two plain objects, own keys a subset of {href, name}, every `name` a
+ * non-empty string, every `href` an absolute http(s) URL except on the last, where Google does not
+ * require `item`. Any key that is not `href` or `name` — `@type` and `@context` included — means it is
+ * somebody's document, and we add nothing rather than guess.
+ */
+const isCmsCrumbArray = (value: unknown): value is SeoCrumb[] => {
+  if (!Array.isArray(value) || value.length < 2) return false;
+  return value.every((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+    const keys = Object.keys(item);
+    if (keys.length === 0 || !keys.every(key => key === 'href' || key === 'name')) return false;
+    const crumb = item as SeoCrumb;
+    if (!crumbName(crumb.name)) return false;
+    return absoluteHttpHref(crumb.href) !== null || index === value.length - 1;
+  });
+};
+
+export const listingJsonLds = (jsonld: unknown): object[] => {
+  const asToday = jsonld == null ? [] : [jsonld as object];
+  const breadcrumb = isCmsCrumbArray(jsonld) ? buildListingBreadcrumbJsonLd(jsonld) : null;
+  return breadcrumb ? [breadcrumb, ...asToday] : asToday;
+};
+
 export const buildListingSeoExperiment = ({
   asPath,
   routes,
@@ -83,16 +173,7 @@ export const buildListingSeoExperiment = ({
     .filter(Boolean)
     .join(' · ');
 
-  const breadcrumbList = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: crumbs.map((crumb, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: crumb.name,
-      item: crumb.href,
-    })),
-  };
+  const breadcrumbList = buildListingBreadcrumbJsonLd(crumbs);
   const itemList = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
@@ -109,7 +190,7 @@ export const buildListingSeoExperiment = ({
       })),
   };
 
-  return { title, description, jsonlds: [breadcrumbList, itemList] };
+  return { title, description, jsonlds: [breadcrumbList, itemList].filter(Boolean) as object[] };
 };
 
 export default buildListingSeoExperiment;
