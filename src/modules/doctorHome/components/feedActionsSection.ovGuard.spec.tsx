@@ -59,24 +59,11 @@ jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeCo
 
 jest.mock('../utils/analytics', () => ({ sendDoctorHomeEvent: jest.fn() }));
 
+// شیت گارد دیگر DsDrawer نیست — پورتال عین نلسون‌فرانت است (role=dialog)؛
+// مک DsDrawer فقط برای بقیهٔ شیت‌های منو می‌ماند که در تست بسته‌اند.
 jest.mock('./DsDrawer', () => ({
-  DsDrawer: ({
-    open,
-    onOpenChange,
-    children,
-  }: {
-    open?: boolean;
-    onOpenChange?: (next: boolean) => void;
-    children: React.ReactNode;
-  }) =>
-    open ? (
-      <div data-testid="ov-guard-sheet-host">
-        {children}
-        <button type="button" onClick={() => onOpenChange?.(false)}>
-          close-sheet
-        </button>
-      </div>
-    ) : null,
+  DsDrawer: ({ open, children }: { open?: boolean; children: React.ReactNode }) =>
+    open ? <div data-testid="ds-drawer-host">{children}</div> : null,
 }));
 
 jest.mock('@/common/components/atom/modal', () => ({
@@ -181,9 +168,11 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     render(<FeedActionsSection />);
     fireEvent.click(getSwitch());
 
-    await waitFor(() => {
-      expect(screen.getByTestId('ov-guard-sheet-host')).toBeInTheDocument();
-    });
+    // شیت پورتال عین نلسون: role=dialog + هندل + هدر با آیکون هشدار و ×
+    const sheet = await screen.findByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' });
+    expect(sheet.querySelector('.ov-guard-sheet-handle')).not.toBeNull();
+    expect(sheet.querySelector('.online-visit-guard-title-icon')).not.toBeNull();
+    expect(sheet).toHaveTextContent('این چت‌ها بیش از ۲ ساعت بی‌پاسخ مانده است');
     expect(getSwitch().checked).toBe(false);
 
     expect(screen.getByRole('link', { name: /رفتن به چت — سحر حسینیان/ })).toHaveAttribute(
@@ -203,7 +192,7 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
       expect.objectContaining({ blocked_by_guard: true, is_on: false }),
     );
 
-    // کلیک روی چت → ایونت بدون PII؛ بستن شیت → ایونت close
+    // کلیک روی چت → ایونت بدون PII؛ بستن با × شیت → ایونت close
     fireEvent.click(screen.getByRole('link', { name: /رفتن به چت — سحر حسینیان/ }));
     expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
       '3313319',
@@ -211,8 +200,9 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
       expect.objectContaining({ ticket_id: 11, linked: true, open_count: 2 }),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'close-sheet' }));
-    expect(screen.queryByTestId('ov-guard-sheet-host')).not.toBeInTheDocument();
+    const closeButtons = screen.getAllByRole('button', { name: 'بستن' });
+    fireEvent.click(closeButtons[closeButtons.length - 1]); // دکمهٔ × هدر (آخرین بستن داخل دیالوگ)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
       '3313319',
       'online_visit_guard_sheet_close',
@@ -265,6 +255,6 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     });
     expect(mockEnableGuarded).not.toHaveBeenCalled();
     expect(mockDisableGuarded).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('ov-guard-sheet-host')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
