@@ -12,6 +12,8 @@ export const SOKAN_PREVIEWS = [
   { path: '/sokan-preview/receipt-timeline/', page: '/receipt/' },
   { path: '/sokan-preview/factor/', page: '/factor/' },
   { path: '/sokan-preview/payment-sheet/', page: '/factor/' },
+  { path: '/sokan-preview/doctor-home/', page: '/_/' },
+  { path: '/sokan-preview/vardast/', page: '/_/chats/' },
 ];
 
 /** Only the bot's throwaway shot pod sets SOKAN_PREVIEW=1; everywhere else these 404. */
