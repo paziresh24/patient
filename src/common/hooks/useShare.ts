@@ -24,13 +24,16 @@ const copyUrlToClipboard = async (url: string) => {
   document.body.removeChild(textarea);
 };
 
+/** What actually happened, so a caller can report a share without counting a dismissed sheet. */
+export type ShareResult = 'native' | 'clipboard' | 'dismissed' | 'failed';
+
 export const useShare = () => {
   const isWebView = useWebView();
 
-  const share = async ({ title = '', text = '', url }: shareParams) => {
+  const share = async ({ title = '', text = '', url }: shareParams): Promise<ShareResult> => {
     if (isWebView) {
       window.Android.shareQA(text, url);
-      return;
+      return 'native';
     }
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -40,18 +43,20 @@ export const useShare = () => {
           text,
           url,
         });
-        return;
+        return 'native';
       } catch (error) {
         // User dismissed the share sheet — do not fall back to clipboard.
-        if ((error as Error)?.name === 'AbortError') return;
+        if ((error as Error)?.name === 'AbortError') return 'dismissed';
       }
     }
 
     try {
       await copyUrlToClipboard(url);
       toast.success('لینک کپی شد');
+      return 'clipboard';
     } catch {
       toast.error('امکان اشتراک‌گذاری وجود ندارد');
+      return 'failed';
     }
   };
 
