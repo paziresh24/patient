@@ -200,14 +200,22 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
       expect.objectContaining({ ticket_id: 11, linked: true, open_count: 2 }),
     );
 
-    const closeButtons = screen.getAllByRole('button', { name: 'بستن' });
-    fireEvent.click(closeButtons[closeButtons.length - 1]); // دکمهٔ × هدر (آخرین بستن داخل دیالوگ)
+    // بستن با backdrop و با × هدر — هر دو مسیر خروج، همان ایونت close
+    const closeBtn = sheet.querySelector<HTMLButtonElement>('.ov-guard-sheet-close');
+    fireEvent.click(closeBtn!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
       '3313319',
       'online_visit_guard_sheet_close',
       expect.objectContaining({ open_count: 2, chats_count: 2 }),
     );
+
+    // مسیر backdrop: دوباره بلاک می‌کنیم و با کلیک روی پس‌زمینه می‌بندیم
+    fireEvent.click(getSwitch());
+    await screen.findByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' });
+    const backdrop = document.querySelector<HTMLButtonElement>('.ov-guard-sheet-backdrop');
+    fireEvent.click(backdrop!);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('غیرفعال‌سازی گارددار با نوبت آینده → مودال شمارش؛ لغو → اندپوینت لغوی لوتولی', async () => {
