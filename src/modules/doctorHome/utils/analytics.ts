@@ -27,7 +27,9 @@ type DoctorHomeFeature =
   | 'shortcut_vacation'
   | 'shortcut_tariff'
   | 'shortcut_booking_settings'
-  | 'shortcut_notifications';
+  | 'shortcut_notifications'
+  | 'push_enable_click'
+  | 'push_enable_result';
 
 export const sendDoctorHomeEvent = (
   userId: string | undefined,
