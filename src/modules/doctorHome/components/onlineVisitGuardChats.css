@@ -279,10 +279,9 @@ html[data-theme='dark'] .online-visit-guard-chat-chevron {
   color: #94a3b8;
 }
 
-/* ── دسکتاپ (≥768px): شیت به مودال وسط‌چین تبدیل می‌شود — همان الگوی
- * mp-settings-sheet (تصمیم owner 2026-10-12: دسکتاپ مودال، موبایل باتم‌شیت).
- * این بلاک باید در هر دو ریپو (patient/doctor-home و nelson-front/my-patients)
- * بایت‌به‌بایت یکسان بماند — پاریتی ظاهری دو شیت. ── */
+/* ── دسکتاپ ≥768px: همان محتوا به‌صورت مودال وسط‌چین (الگوی mp-settings-sheet).
+ * هندلِ کشیدن ایندیکیشن موبایل است و در مودال مخفی می‌شود؛ سایه رو به پایین.
+ * قوانین html.dark اینجا تکرار می‌شوند چون بیرون از مدیا بر خاصیتِ داخل مدیا می‌چربند. ── */
 @media (min-width: 768px) {
   .ov-guard-sheet-root {
     justify-content: center;
@@ -291,8 +290,18 @@ html[data-theme='dark'] .online-visit-guard-chat-chevron {
   }
 
   .ov-guard-sheet {
-    max-width: 380px;
-    border-radius: 16px;
+    max-width: 440px;
+    border-radius: 18px;
     padding-bottom: 0;
+    box-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
+  }
+
+  .ov-guard-sheet-handle {
+    display: none;
+  }
+
+  html.dark .ov-guard-sheet,
+  html[data-theme='dark'] .ov-guard-sheet {
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
   }
 }
