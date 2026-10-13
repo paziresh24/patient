@@ -89,26 +89,6 @@ const CustomDocument: NextComponentType = (props: any) => {
             })();
           `}
         </Script>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-                window.addEventListener('error', function (e) {
-                  const tgt = e.target || e.srcElement;
-                  if (tgt.tagName === 'LINK' || tgt.tagName === 'SCRIPT') {
-                    const url = tgt.href || tgt.src;
-                    if(url.includes('_next')){
-                      navigator.sendBeacon('https://apigw.paziresh24.com/api/log-resource-error', JSON.stringify({
-                        url,
-                        type: tgt.tagName,
-                        current_url: window.location.href,
-                        referer: window.document.referrer
-                      }));
-                    }
-                  }
-                }, true);
-              `,
-          }}
-        />
         <Script
           id="add-manifest-link"
           strategy="afterInteractive"
