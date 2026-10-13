@@ -6,9 +6,11 @@ import BookmarkIcon from '@/common/components/icons/bookmark';
 import CalenderIcon from '@/common/components/icons/calender';
 import CommentIcon from '@/common/components/icons/comment';
 import EditIcon from '@/common/components/icons/edit';
+import { HeartIcon } from '@/common/components/icons/heart';
 import { UsersIcon } from '@/common/components/icons/users';
 import useCustomize from '@/common/hooks/useCustomize';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import useTranslation from 'next-translate/useTranslation';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -19,6 +21,7 @@ export const PatientProfileLayout = ({ children }: { children: ReactElement }) =
   const loginPending = useUserInfoStore(state => state.pending);
   const { customize } = useCustomize();
   const { t } = useTranslation('patient/common');
+  const showHealthRecord = useFeatureIsOn('health-record:beta');
 
   const router = useRouter();
 
@@ -65,6 +68,12 @@ export const PatientProfileLayout = ({ children }: { children: ReactElement }) =
             <CalenderIcon />
             <Text fontWeight="medium">{t('menu.myTurns')}</Text>
           </Link>
+          {showHealthRecord && (
+            <Link href="/_/health-record" className="flex items-center py-4 space-s-3 whitespace-nowrap">
+              <HeartIcon fill="none" />
+              <Text fontWeight="medium">پرونده‌ی سلامت</Text>
+            </Link>
+          )}
           <Link href="/patient/reviews" className="flex items-center py-4 space-s-3 whitespace-nowrap">
             <CommentIcon />
             <Text fontWeight="medium">نظرات من</Text>
