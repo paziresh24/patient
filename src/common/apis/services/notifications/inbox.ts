@@ -120,3 +120,17 @@ export async function registerAndroidDevice(token: string): Promise<void> {
     sessionRequest(),
   );
 }
+
+/**
+ * Claims the token the app left under `code` when it couldn't reach the open page directly
+ * (app process restarted); links the phone to the logged-in user. Rejects with 404 until the
+ * app has dropped it.
+ */
+export async function claimAndroidDeviceHandoff(code: string): Promise<{ granted: boolean }> {
+  const { data } = await axios.post<{ granted: boolean }>(
+    `${notificationsApiBase()}/me/device-handoffs/${code}/claim`,
+    undefined,
+    sessionRequest(),
+  );
+  return data;
+}
