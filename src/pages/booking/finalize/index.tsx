@@ -32,6 +32,7 @@ import { ReactElement, useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
+import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { splunkInstance } from '@/common/services/splunk';
 
 // Splunk funnel of the finalize step (reached only after a successful payment): load → submit → success | error,
@@ -61,6 +62,14 @@ const Booking = () => {
     if (typeof bookId !== 'string') return;
     setRumBook(bookId);
     sendFinalizeEvent('load', { book_id: bookId });
+  }, [bookId]);
+
+  useEffect(() => {
+    // The RUM detector only listens while a page has set a step — without this the
+    // finalize PATCH (`finalize_book`) and the sub-user calls are invisible to slow_api.
+    if (typeof bookId !== 'string') return;
+    setUxIssueContext({ step: 'FINALIZE', book_id: bookId });
+    return clearUxIssueContext;
   }, [bookId]);
 
   useEffect(() => {
