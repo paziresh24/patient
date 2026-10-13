@@ -356,6 +356,9 @@ const nextConfig = {
   async rewrites() {
     const rules = [
       { source: '/patient/api/:path*', destination: '/api/:path*' },
+      // Call notification pages live in the notifications service; serving them on this origin
+      // lets the Android app (TWA) open them without a browser bar.
+      { source: '/calls/:path*', destination: 'https://notifications.paziresh24.com/calls/:path*' },
       {
         source: '/robots.txt',
         destination: '/api/robots',
