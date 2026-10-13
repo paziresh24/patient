@@ -95,7 +95,6 @@ direct-apk-guard:
   image: python:3.12-alpine
   rules:
     - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - python3 scripts/ci-check-direct-apk.py
 
@@ -163,7 +162,6 @@ lighthouse-budget:
   allow_failure: true # monitor, not a merge-blocker yet (see rationale above) — flip to false once a per-MR preview env lands
   rules:
     - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_BRANCH == "next"
     - if: $CI_PIPELINE_SOURCE == "schedule"
 
@@ -234,16 +232,22 @@ ci-app-image:
       # unchanged build context (.dockerignore drops e2e/, docs/, CI files) -> next build reused too.
       CACHE_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-cache"
       echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE (cache: $CACHE_IMAGE)"
+      # deps-<lockfile hash>: the npm ci layer of exactly this lockfile, so main (and
+      # other MRs) reuse it even after ci-cache moved on to another MR's lockfile.
+      DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:deps-$(sha256sum package-lock.json | cut -c1-16)"
       DOCKER_BUILDKIT=1 docker build --provenance=false \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$DEPS_IMAGE" \
         --cache-from "$CACHE_IMAGE" \
         -t "$CI_IMAGE" \
         -t "$CACHE_IMAGE" \
+        -t "$DEPS_IMAGE" \
         .
       echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
       docker push "$CI_IMAGE"
       # Best effort: a failed cache push must never fail the gate.
       docker push "$CACHE_IMAGE" || echo "WARN: could not push $CACHE_IMAGE (next build starts cold)"
+      docker push "$DEPS_IMAGE" || echo "WARN: could not push $DEPS_IMAGE"
   # Infra-only retry: a real Next/build failure must not burn 2–3× wall-clock.
   retry:
     max: 2
@@ -287,8 +291,6 @@ ci-app-image:
         - src/styles/plasmicRadixBaseCss.ts
         - e2e/**/*
         - playwright.config.ts
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes: *ci-app-image-changes
 
 # DR-08 §۱۲ — گاردِ «کدِ سنگین در chunkِ initial».
 #
@@ -332,17 +334,6 @@ initial-chunks:
     - node scripts/check-initial-chunks.js --dir /app/.next
   rules:
     - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - next.config.js
-        - package.json
-        - src/pages/_app.tsx
-        - src/firebase/**/*
-        - src/common/components/layouts/**/*
-        - scripts/check-initial-chunks.js
-    # Keep changes: on main — "always on main" (4d992b66) forced initial-chunks
-    # while ci-app-image stayed changes-gated → unmet needs / parallel dind fights
-    # with build-docker (emptyDir 35Gi + preemption). Same path filter as MR.
-    - if: $CI_COMMIT_BRANCH == "main"
       changes:
         - next.config.js
         - package.json
@@ -419,6 +410,10 @@ initial-chunks:
 build-docker-image:
   extends: .build-docker-common
   stage: build
+  # Deploy starts right away: every gate (direct-apk, ai-review, e2e, initial-chunks,
+  # lighthouse) already ran on the MR, so main does not repeat them (2026-10-13:
+  # ci-app-image + lighthouse delayed deploys ~8 min and built the app twice).
+  needs: []
   # Override parent retry: on 2026-09-01 job #34128 dind exit 75 was script_failure and
   # retry:exit_codes alone did not re-run (GitLab API showed exit_code null). Include
   # script_failure here so main deploy recovers from dind flakes without a manual Retry.
@@ -503,12 +498,16 @@ build-docker-image:
       # Read main-cache (last main build) and ci-cache (last MR gate image, same
       # Dockerfile); layers are content-addressed, so a stale cache only misses.
       MAIN_CACHE="${PUSH_IMAGE}:main-cache"
+      DEPS_IMAGE="${PUSH_IMAGE}:deps-$(sha256sum package-lock.json | cut -c1-16)"
+      echo "$DEPS_IMAGE" > /tmp/deps_image
       echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
       DOCKER_BUILDKIT=1 docker build --provenance=false \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$DEPS_IMAGE" \
         --cache-from "$MAIN_CACHE" \
         --cache-from "${PUSH_IMAGE}:ci-cache" \
         -t "$MAIN_CACHE" \
+        -t "$DEPS_IMAGE" \
         -t "${PUSH_IMAGE}:latest" \
         -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
         .
@@ -530,6 +529,7 @@ build-docker-image:
       push_with_retry "${PUSH_IMAGE}:latest"
       # Best effort: a failed cache push must never fail the deploy.
       docker push "${PUSH_IMAGE}:main-cache" || echo "WARN: could not push main-cache (next build starts cold)"
+      docker push "$(cat /tmp/deps_image)" || echo "WARN: could not push deps cache"
     - |
       cat <<EOF > webhook_payload.json
       {
