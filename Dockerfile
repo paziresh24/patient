@@ -37,7 +37,12 @@ RUN sed -i \
 
 COPY . .
 
+ARG PUBLIC_BUILD_CONFIG_URL=https://www.paziresh24.com/apphome/
+ARG PUBLIC_BUILD_ENV_FILE
+ARG PUBLIC_BUILD_CONFIG_FILE
 ENV NODE_ENV=production
+# Refresh external configuration on every production job; keep dependency caches.
+ARG PUBLIC_BUILD_CONFIG_REVISION
 RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build \
  && npm cache clean --force \
  && rm -rf /tmp/* /root/.npm

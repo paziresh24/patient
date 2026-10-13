@@ -6,6 +6,7 @@ import {
   markAllInboxRead,
   markInboxRead,
   recordInboxClick,
+  registerAndroidDevice,
   notificationsApiBase,
   toLegacyInboxBody,
   type InboxResponse,
@@ -35,6 +36,16 @@ beforeEach(() => {
 });
 
 describe('notifications inbox api', () => {
+  it('registers an Android device with the service PUT contract and user credentials', async () => {
+    mockedAxios.put.mockResolvedValue({ status: 204 });
+    await registerAndroidDevice('test-fcm-token');
+    expect(mockedAxios.put).toHaveBeenCalledWith(
+      'https://notifications.test/me/devices',
+      { client: 'android', push_subscription: { token: 'test-fcm-token', spec_version: 1 } },
+      { withCredentials: true, headers: { Authorization: 'Bearer gz-token' } },
+    );
+    expect(mockedAxios.post).not.toHaveBeenCalled();
+  });
   it('uses the configured base url without a trailing slash', () => {
     expect(notificationsApiBase()).toBe('https://notifications.test');
   });

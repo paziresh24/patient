@@ -237,6 +237,7 @@ ci-app-image:
       DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:deps-$(sha256sum package-lock.json | cut -c1-16)"
       DOCKER_BUILDKIT=1 docker build --provenance=false \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg PUBLIC_BUILD_ENV_FILE=.env.example \
         --cache-from "$DEPS_IMAGE" \
         --cache-from "$CACHE_IMAGE" \
         -t "$CI_IMAGE" \
@@ -270,6 +271,7 @@ ci-app-image:
         # — initial-chunks —
         - next.config.js
         - package.json
+        - scripts/build-with-public-config*
         - src/pages/_app.tsx
         - src/firebase/**/*
         - src/common/components/layouts/**/*
@@ -503,6 +505,7 @@ build-docker-image:
       echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
       DOCKER_BUILDKIT=1 docker build --provenance=false \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" \
         --cache-from "$DEPS_IMAGE" \
         --cache-from "$MAIN_CACHE" \
         --cache-from "${PUSH_IMAGE}:ci-cache" \
@@ -582,7 +585,7 @@ build-docker-image-next:
       fi
     - echo "$MOBIN_ZOT_REGISTRY_PASSWORD" | docker login -u "$MOBIN_ZOT_REGISTRY_USER" --password-stdin "$ZOT_REGISTRY"
   script:
-    - docker build --provenance=false -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker build --provenance=false --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - |
       push_with_retry() {
         local image="$1" attempt=1 max=3
@@ -815,5 +818,6 @@ search-e2e:
         - next.config.js
         - package.json
         # — خودِ هارنس —
+        - scripts/build-with-public-config*
         - e2e/**/*
         - playwright.config.ts
