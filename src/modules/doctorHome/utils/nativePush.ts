@@ -24,6 +24,13 @@ const storage = {
   },
 };
 
+/**
+ * Same as rememberNativePushCapability, inlined in <head> by _document: the app's launch page
+ * (/apphome?…&push=1) is redirected to doctor home by an inline script before React mounts, so the
+ * marker and the TWA referrer must be stored before that redirect runs.
+ */
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1])}catch(e){}`;
+
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
   if (typeof window === 'undefined') return;

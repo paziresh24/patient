@@ -55,7 +55,8 @@ test('کلیک روی دکمه‌ی نوبت‌دهیِ کارت باید روی
   // (رخ‌داده: pipeline 34592 — کلیک روی کارتِ پروموت‌شده، ناوبری درست، صفر رویداد).
   const actionButton = page
     .getByText(/نوبت‌دهی|نوبت دهی/)
-    .filter({ hasNotAncestor: page.locator('[class*="topSuggestedCard"]') })
+    // Playwright has no `hasNotAncestor` filter (it was silently ignored), so exclude promoted cards via XPath.
+    .locator('xpath=self::*[not(ancestor::*[contains(@class, "topSuggestedCard")])]')
     .first();
   await expect(actionButton, 'دکمه‌ی «نوبت‌دهی» در هیچ کارتی پیدا نشد').toBeVisible({ timeout: 30_000 });
   await actionButton.click({ noWaitAfter: true });

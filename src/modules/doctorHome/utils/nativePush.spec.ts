@@ -31,3 +31,15 @@ describe('native push bridge', () => {
     expect(takeNativePushResult()).toBeNull();
   });
 });
+
+describe('inline capture before the doctor-home redirect', () => {
+  it('stores the marker and the app package from the launch page', () => {
+    window.localStorage.clear();
+    window.history.replaceState(null, '', '/apphome/?application=true&push=1');
+    Object.defineProperty(document, 'referrer', { value: 'android-app://com.paziresh24.paziresh24/', configurable: true });
+    // eslint-disable-next-line no-new-func
+    new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
+    expect(isNativePushCapable()).toBe(true);
+    expect(nativePushEnableUrl('/_/')).toBe('intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;end');
+  });
+});
