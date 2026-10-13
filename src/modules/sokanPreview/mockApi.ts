@@ -12,8 +12,9 @@ export interface PreviewFixture {
   data: unknown;
 }
 
+// axios.create() returns a callable, so instances are functions, not objects.
 const isAxiosInstance = (value: unknown): value is AxiosInstance =>
-  !!value && typeof value === 'object' && 'defaults' in value && typeof (value as AxiosInstance).request === 'function';
+  !!value && (typeof value === 'function' || typeof value === 'object') && typeof (value as AxiosInstance).request === 'function' && !!(value as AxiosInstance).defaults;
 
 export const installPreviewMocks = (fixtures: PreviewFixture[]) => {
   const adapter: AxiosAdapter = async config => {

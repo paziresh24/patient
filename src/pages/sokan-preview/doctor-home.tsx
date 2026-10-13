@@ -13,6 +13,7 @@ import { FeedReviewsSection } from '@/modules/doctorHome/components/feedReviewsS
 import { FeedTodaySection } from '@/modules/doctorHome/components/feedTodaySection';
 import { FeedWidgetsSection } from '@/modules/doctorHome/components/feedWidgetsSection';
 import { DoctorHomeSheetLayoutProvider } from '@/modules/doctorHome/hooks/doctorHomeSheetLayout';
+import { DoctorHomeAppModalProvider } from '@/modules/doctorHome/hooks/useDoctorHomeAppModal';
 import { installPreviewMocks } from '@/modules/sokanPreview/mockApi';
 import { PREVIEW_DOCTOR, sokanPreviewEnabled } from '@/modules/sokanPreview/registry';
 import { useState } from 'react';
@@ -111,6 +112,7 @@ const DoctorHomePreview = () => {
   useSampleDoctor();
   return (
     <main className="flex min-h-screen flex-col gap-3 bg-slate-50 p-4">
+      <DoctorHomeAppModalProvider>
       <DoctorHomeSheetLayoutProvider layout="mobile">
         <section data-preview="greeting">
           <FeedGreeting />
@@ -135,6 +137,7 @@ const DoctorHomePreview = () => {
         </section>
       </DoctorHomeSheetLayoutProvider>
       <FeedGrowthPathSheets />
+      </DoctorHomeAppModalProvider>
     </main>
   );
 };
