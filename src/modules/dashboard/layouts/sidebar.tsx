@@ -6,6 +6,7 @@ import BookmarksIcon from '@/common/components/icons/bookmarks';
 import CalenderIcon from '@/common/components/icons/calender';
 import ChatIcon from '@/common/components/icons/chat';
 import EyeIcon from '@/common/components/icons/eye';
+import { HeartIcon } from '@/common/components/icons/heart';
 import LogoutIcon from '@/common/components/icons/logout';
 import ShopIcon from '@/common/components/icons/shop';
 import UserEditIcon from '@/common/components/icons/userEdit';
@@ -48,6 +49,7 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
   const { asPath, ...router } = useRouter();
   const shouldShowBazaarMenu = useFeatureIsOn('dashboard:bazaar-menu|enable');
   const showSupportMenuButton = useFeatureIsOn('show-support-menu-button');
+  const showHealthRecord = useFeatureIsOn('health-record:beta');
   const queryClient = useQueryClient();
   const [unreads, setUnreads] = useState({});
   const { openPublicProfile, isOpening: isOpeningPublicProfile } = useOpenDoctorPublicProfile();
@@ -214,6 +216,13 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
       url: '/dashboard/appointments',
       shouldShowDoctor: true,
       shouldShow: true,
+    },
+    {
+      icon: <HeartIcon fill="none" />,
+      label: 'پرونده‌ی سلامت',
+      url: '/_/health-record',
+      shouldShowDoctor: true,
+      shouldShow: showHealthRecord,
     },
     {
       icon: <BookmarksIcon />,
