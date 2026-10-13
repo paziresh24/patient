@@ -24,14 +24,15 @@ export const APP_SPLASH_STYLE = {
 } as const;
 
 /**
- * The native splash is centred on the whole screen (the activity is edge-to-edge), but the page
- * viewport starts below the status bar, so a viewport-centred logo sat ~9dp lower and jumped at
- * the hand-off. Shift it by the difference; screen.availTop is the status bar height in CSS px.
- * Runs in <head> and sets a CSS variable the splash reads before the very first paint. Also used
- * verbatim by scripts/gen-app-launch-shell.js.
+ * Where the native splash drew the logo: the centre of the whole screen. The page viewport starts
+ * below the top system bar and its height is still settling during launch, so "50% of the
+ * viewport" drifted by up to ~30px. The app passes the top bar height as `stop` (dp == CSS px;
+ * LauncherActivity.getLaunchingUrl), so the logo goes at screen.height/2 − stop from the
+ * viewport top, which doesn't move. Without it (old app builds) the viewport centre is used.
+ * Also used verbatim by scripts/gen-app-launch-shell.js.
  */
 export const APP_SPLASH_ALIGN_JS =
-  "try{var d=screen.height/2-(screen.availTop||0)-innerHeight/2;if(d&&Math.abs(d)<60)document.documentElement.style.setProperty('--app-splash-dy',d+'px')}catch(e){}";
+  "try{var m=/[?&]stop=([0-9.]+)/.exec(location.search);if(m)document.documentElement.style.setProperty('--app-splash-cy',(screen.height/2-m[1])+'px')}catch(e){}";
 
 /** Hexagon on the native splash (labs/paziresh24-twa splash/splash_system_icon), in dp == CSS px. */
 export const APP_SPLASH_HEX = { width: 90.375, height: 96 } as const;
@@ -43,10 +44,10 @@ export const APP_SPLASH_FONT_URL = '/fonts/IRANSansXFaNum-Black.woff2';
  * where the native splash drew it; .app-splash-on runs the move. Loader = atom/loading in gray.
  */
 export const APP_SPLASH_CSS = `@font-face{font-family:P24Splash;src:url(${APP_SPLASH_FONT_URL}) format('woff2');font-weight:900;font-display:block}
-#app-splash-hex{position:absolute;left:50%;top:50%;width:${APP_SPLASH_HEX.width}px;height:${APP_SPLASH_HEX.height}px;margin:-${APP_SPLASH_HEX.height / 2}px 0 0 -${APP_SPLASH_HEX.width / 2}px;transform:translateY(var(--app-splash-dy,0px))}
-#app-splash-type{position:absolute;top:50%;left:50%;margin-top:-17px;font:900 26px/34px P24Splash,IRANSansXV,tahoma;color:#3F3F79;white-space:nowrap;opacity:0;transform:translate(var(--app-splash-tx,0px),var(--app-splash-dy,0px)) translateX(14px)}
-.app-splash-on #app-splash-hex{transition:transform .35s cubic-bezier(.4,0,.2,1);transform:translate(var(--app-splash-hx,0px),var(--app-splash-dy,0px)) scale(.5)}
-.app-splash-on #app-splash-type{transition:opacity .35s ease-out .2s,transform .35s cubic-bezier(.4,0,.2,1) .2s;opacity:1;transform:translate(var(--app-splash-tx,0px),var(--app-splash-dy,0px))}
+#app-splash-hex{position:absolute;left:50%;top:var(--app-splash-cy,50%);width:${APP_SPLASH_HEX.width}px;height:${APP_SPLASH_HEX.height}px;margin:-${APP_SPLASH_HEX.height / 2}px 0 0 -${APP_SPLASH_HEX.width / 2}px;transform:translateY(0px)}
+#app-splash-type{position:absolute;top:var(--app-splash-cy,50%);left:50%;margin-top:-17px;font:900 26px/34px P24Splash,IRANSansXV,tahoma;color:#3F3F79;white-space:nowrap;opacity:0;transform:translate(var(--app-splash-tx,0px),0px) translateX(14px)}
+.app-splash-on #app-splash-hex{transition:transform .35s cubic-bezier(.4,0,.2,1);transform:translate(var(--app-splash-hx,0px),0px) scale(.5)}
+.app-splash-on #app-splash-type{transition:opacity .35s ease-out .2s,transform .35s cubic-bezier(.4,0,.2,1) .2s;opacity:1;transform:translate(var(--app-splash-tx,0px),0px)}
 #app-splash-loader{position:absolute;left:50%;bottom:calc(56px + env(safe-area-inset-bottom,0px));width:34px;height:34px;margin-left:-17px;color:#94a3b8}
 #app-splash-loader circle{animation:app-splash-dot 2s ease-in-out infinite}#app-splash-loader circle:nth-of-type(1){animation-delay:-.4s}#app-splash-loader circle:nth-of-type(2){animation-delay:-.2s}
 @keyframes app-splash-dot{0%,100%{opacity:1}50%{opacity:.25}}`;

@@ -37,7 +37,7 @@ const html = `<!DOCTYPE html>
 <meta name="robots" content="noindex">
 <title>پذیرش۲۴</title>
 <script>${alignJs}</script>
-<style>html,body{margin:0;background:#fff}#s{position:fixed;inset:0;background:#fff}#app-splash-hex{position:absolute;left:50%;top:50%;width:${hexW}px;height:${hexH}px;margin:-${hexH / 2}px 0 0 -${hexW / 2}px;transform:translateY(var(--app-splash-dy,0px))}${loaderCss}</style>
+<style>html,body{margin:0;background:#fff}#s{position:fixed;inset:0;background:#fff}#app-splash-hex{position:absolute;left:50%;top:var(--app-splash-cy,50%);width:${hexW}px;height:${hexH}px;margin:-${hexH / 2}px 0 0 -${hexW / 2}px}${loaderCss}</style>
 </head>
 <body>
 <div id="s">${hexSvg}${loaderSvg}</div>
