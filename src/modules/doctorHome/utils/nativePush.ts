@@ -1,11 +1,12 @@
 /**
  * Native (Android app) notifications bridge — see labs/paziresh24-twa PushEnableActivity.
  * App builds that can turn on native push open the site with `?push=1`; the site sends the user
- * to p24push://enable, and the app comes back with `#p24push=<token>&granted=0|1`.
+ * to p24push://enable, and the app reopens its launch URL with `#p24push=<token>&granted=0|1`.
  */
 const CAPABLE_KEY = 'p24-native-push-capable';
 const PACKAGE_KEY = 'p24-app-package';
 export const ENABLED_KEY = 'p24-native-push-enabled';
+const RESULT_KEY = 'p24-native-push-result';
 
 const storage = {
   get: (key: string) => {
@@ -27,9 +28,11 @@ const storage = {
 /**
  * Same as rememberNativePushCapability, inlined in <head> by _document: the app's launch page
  * (/apphome?…&push=1) is redirected to doctor home by an inline script before React mounts, so the
- * marker and the TWA referrer must be stored before that redirect runs.
+ * marker and the TWA referrer must be stored before that redirect runs. The app's `#p24push=…`
+ * answer is moved to sessionStorage and removed from the URL here too: the redirect drops the hash,
+ * and the FCM token must not stay in the address bar (Next.js would restore it on hydration).
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1])}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
@@ -52,10 +55,21 @@ export const nativePushEnableUrl = (returnPath: string) => {
   return pkg ? `intent://${query}#Intent;scheme=p24push;package=${pkg};end` : `p24push://${query}`;
 };
 
-/** Reads and removes the app's `#p24push=…` answer from the URL; null when there is none. */
+/** Reads and removes the app's `#p24push=…` answer (stashed by the inline script); null when there is none. */
 export const takeNativePushResult = (): { token: string; granted: boolean } | null => {
-  if (typeof window === 'undefined' || !window.location.hash.startsWith('#p24push=')) return null;
-  const params = new URLSearchParams(window.location.hash.slice(1));
-  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  if (typeof window === 'undefined') return null;
+  let raw: string | null = null;
+  try {
+    raw = window.sessionStorage.getItem(RESULT_KEY);
+    window.sessionStorage.removeItem(RESULT_KEY);
+  } catch {
+    /* storage blocked: fall back to the URL */
+  }
+  if (window.location.hash.startsWith('#p24push=')) {
+    raw = raw ?? window.location.hash.slice(1);
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+  }
+  if (!raw) return null;
+  const params = new URLSearchParams(raw);
   return { token: params.get('p24push') ?? '', granted: params.get('granted') === '1' };
 };
