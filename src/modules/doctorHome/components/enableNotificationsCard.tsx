@@ -50,10 +50,10 @@ export const EnableNotificationsCard = ({ className }: { className?: string }) =
               <SolidBell className="h-5 w-5 origin-top animate-p24-bell-nudge motion-reduce:animate-none" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className={ds.type.cardTitle}>{COPY.bannerTitle}</p>
+              <p className={classNames(ds.type.cardTitle, 'leading-6 [text-wrap:balance]')}>{COPY.bannerTitle}</p>
               <p className={classNames(ds.type.caption, 'mt-0.5')}>{COPY.bannerCaption}</p>
             </div>
-            <span className={ds.type.pillButton}>{COPY.bannerCta}</span>
+            <span className={classNames(ds.type.pillButton, 'shrink-0 whitespace-nowrap')}>{COPY.bannerCta}</span>
           </div>
         </DsCard>
       )}
@@ -89,11 +89,11 @@ const NotificationsOutcomeSheet = ({
       title={copy.title}
     >
       {outcome && (
-        <div className="flex flex-col items-center px-2 pb-2 pt-4 text-center">
+        <div className="flex flex-col items-center px-6 pb-2 pt-6 text-center">
           <BellAnimation granted={granted} />
-          <p className="mt-6 text-lg font-bold text-slate-800">{copy.title}</p>
-          <p className={classNames(ds.type.caption, 'mt-2 max-w-xs text-sm leading-6')}>{copy.body}</p>
-          <div className="mt-6 flex w-full flex-col gap-2">
+          <p className="mt-5 text-lg font-bold text-slate-800">{copy.title}</p>
+          <p className={classNames(ds.type.caption, 'mt-2 max-w-[18rem] text-sm leading-6 [text-wrap:balance]')}>{copy.body}</p>
+          <div className="mt-8 flex w-full flex-col gap-1">
             {granted ? (
               <DsButton onClick={onClose} className="h-12 w-full">
                 {COPY.granted.cta}
