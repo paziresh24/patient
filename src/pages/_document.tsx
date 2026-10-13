@@ -1,5 +1,17 @@
 import { DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT, DOCTOR_HOME_INLINE_REDIRECT_SCRIPT } from '@/common/utils/doctorDeviceCache';
 import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush';
+import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
+import {
+  APP_SPLASH_ALIGN_JS,
+  APP_SPLASH_CSS,
+  APP_SPLASH_FONT_URL,
+  APP_SPLASH_ID,
+  APP_SPLASH_INLINE_SCRIPT,
+  APP_SPLASH_LOADER_SVG,
+  APP_SPLASH_STYLE,
+  shouldRenderAppSplash,
+} from '@/common/utils/appSplash';
+import { APP_SPLASH_HEX_SVG } from '@/common/utils/appSplashImage';
 import classNames from '@/common/utils/classNames';
 import type { NextComponentType } from 'next';
 import { Head, Html, Main, NextScript } from 'next/document';
@@ -7,12 +19,18 @@ import Script from 'next/script';
 import { plasmicRadixBaseCss } from '../styles/plasmicRadixBaseCss';
 
 const CustomDocument: NextComponentType = (props: any) => {
-  const { locale } = props.__NEXT_DATA__;
+  const { locale, page, query } = props.__NEXT_DATA__;
+  const showAppSplash = shouldRenderAppSplash(page, query);
   const dir = locale === 'fa' ? 'rtl' : 'ltr';
   ''.includes;
   return (
     <Html lang="fa-IR" dir={dir} className="scroll-smooth">
       <Head>
+        {/* First in <head>: restores the TWA referrer before anything reads it (appLaunchShell.ts). */}
+        {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_LAUNCH_REFERRER_INLINE_SCRIPT }} />}
+        {showAppSplash && <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_ALIGN_JS }} />}
+        {/* The wordmark slides in ~0.25s after first paint; fetch its font right away. */}
+        {showAppSplash && <link rel="preload" href={APP_SPLASH_FONT_URL} as="font" type="font/woff2" crossOrigin="anonymous" />}
         {/*
           Clarity is loaded late by GTM (~1s after hydration), so `window.clarity?.(...)` calls made
           on mount (factor_v2_open, upgrade, …) were silently dropped on hard loads. This is Clarity's
@@ -110,6 +128,20 @@ const CustomDocument: NextComponentType = (props: any) => {
         })}
         style={{ direction: dir }}
       >
+        {/* Before <Main/> so the app splash is part of the very first paint. */}
+        {showAppSplash && (
+          <>
+            <div id={APP_SPLASH_ID} style={APP_SPLASH_STYLE}>
+              <style dangerouslySetInnerHTML={{ __html: APP_SPLASH_CSS }} />
+              <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: APP_SPLASH_HEX_SVG }} />
+              <span id="app-splash-type" aria-hidden="true">
+                پذیرش۲۴
+              </span>
+              <div dangerouslySetInnerHTML={{ __html: APP_SPLASH_LOADER_SVG }} />
+            </div>
+            <script dangerouslySetInnerHTML={{ __html: APP_SPLASH_INLINE_SCRIPT }} />
+          </>
+        )}
         <Main />
         {/*
           DR-08 §۲۵.۴ (re-land): بلوکِ base CSSِ Radix عمداً این‌جاست — بعدِ `<Main/>`، در انتهایِ

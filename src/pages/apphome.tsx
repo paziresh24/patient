@@ -4,7 +4,9 @@ import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import useApplication from '@/common/hooks/useApplication';
 import { useDoctorHomeRedirectLoading } from '@/common/hooks/useDoctorHomeRedirectLoading';
-import { shouldRedirectCachedDoctorHome } from '@/common/utils/doctorDeviceCache';
+import { ensureAppLaunchShell } from '@/common/utils/appLaunchShell';
+import { hideAppSplash, shouldRenderAppSplash } from '@/common/utils/appSplash';
+import { isDoctorDeviceCached, shouldRedirectCachedDoctorHome } from '@/common/utils/doctorDeviceCache';
 import { splunkInstance } from '@/common/services/splunk';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
@@ -18,12 +20,23 @@ const pageLoading = (
   </div>
 );
 
-const ApphomePatientContent = dynamic(() => import('@/modules/home/views/apphomePatientContent'), {
-  loading: () => pageLoading,
-});
-const ApphomeLegacyContent = dynamic(() => import('@/modules/home/views/apphomeLegacyContent'), {
-  loading: () => pageLoading,
-});
+// The app splash stays up until the content chunk arrives, so the spinner never shows at app launch.
+const ApphomePatientContent = dynamic(
+  async () => {
+    const mod = await import('@/modules/home/views/apphomePatientContent');
+    hideAppSplash();
+    return mod;
+  },
+  { loading: () => pageLoading },
+);
+const ApphomeLegacyContent = dynamic(
+  async () => {
+    const mod = await import('@/modules/home/views/apphomeLegacyContent');
+    hideAppSplash();
+    return mod;
+  },
+  { loading: () => pageLoading },
+);
 
 const NEW_HOME_FEATURE = 'apphome::new-home';
 
@@ -61,6 +74,19 @@ const Home = () => {
       if (query.download_source) localStorage.setItem('app:download_source', query.download_source as string);
     }
   }, [isReady, query, isApplication]);
+
+  // App launch URL only: install the launch shell off the critical path; it applies from the next launch.
+  useEffect(() => {
+    if (!isReady || !shouldRenderAppSplash('/apphome', query)) return;
+    const register = () => ensureAppLaunchShell({ isDoctorDevice: isDoctorDeviceCached() });
+    if (document.readyState === 'complete') {
+      const timer = window.setTimeout(register, 3000);
+      return () => window.clearTimeout(timer);
+    }
+    const onLoad = () => window.setTimeout(register, 3000);
+    window.addEventListener('load', onLoad, { once: true });
+    return () => window.removeEventListener('load', onLoad);
+  }, [isReady, query.application]);
 
   useEffect(() => {
     if (showBootLoading) return;
