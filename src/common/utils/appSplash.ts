@@ -19,6 +19,13 @@ const MAX_VISIBLE_MS = 6000;
  */
 export const APP_SPLASH_MIN_VERSION_CODE = 9100;
 
+/**
+ * Doctor devices go straight to doctor home (/_/) from the launch page. On a splash launch the
+ * redirect script (doctorDeviceCache.ts) only stores the target here, and the splash navigates
+ * there once its animation is done, so doctors see the same splash (owner, 2026-10-13).
+ */
+export const APP_SPLASH_DOCTOR_HOME_KEY = '__p24SplashDoctorHome';
+
 export const shouldRenderAppSplash = (page: string, query: Record<string, unknown> | undefined) =>
   page === '/apphome' &&
   query?.application === 'true' &&
@@ -77,12 +84,12 @@ const GAP_PX = 8;
 export const APP_SPLASH_INLINE_SCRIPT = `(function(){
 var S=document.getElementById('${APP_SPLASH_ID}');if(!S)return;
 var t=document.getElementById('app-splash-type'),done=0,want=0,t0=Date.now();
-function hide(){S.style.transition='opacity ${FADE_MS}ms ease-out';S.style.opacity='0';S.style.pointerEvents='none';setTimeout(function(){S.remove()},${FADE_MS + 20})}
+function hide(){var d=window.${APP_SPLASH_DOCTOR_HOME_KEY};if(d){location.replace(d);return}S.style.transition='opacity ${FADE_MS}ms ease-out';S.style.opacity='0';S.style.pointerEvents='none';setTimeout(function(){S.remove()},${FADE_MS + 20})}
 function go(){if(go.d)return;go.d=1;
 var hw=${APP_SPLASH_HEX.width}/2,w=hw+${GAP_PX}+t.getBoundingClientRect().width;
 S.style.setProperty('--app-splash-hx',(w/2-hw/2)+'px');S.style.setProperty('--app-splash-tx',(-w/2)+'px');
 var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-setTimeout(function(){S.classList.add('app-splash-on');setTimeout(function(){done=1;if(want)hide()},still?0:${ANIMATION_MS})},still?0:Math.max(0,${HOLD_MS}-(Date.now()-t0)))}
+setTimeout(function(){S.classList.add('app-splash-on');setTimeout(function(){done=1;if(want||window.${APP_SPLASH_DOCTOR_HOME_KEY})hide()},still?0:${ANIMATION_MS})},still?0:Math.max(0,${HOLD_MS}-(Date.now()-t0)))}
 if(document.fonts&&document.fonts.load){document.fonts.load('900 26px P24Splash').then(go,go)}else go();
 setTimeout(go,600);
 window.__hideAppSplash=function(){window.__hideAppSplash=function(){};want=1;if(done)hide()};
