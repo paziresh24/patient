@@ -13,8 +13,16 @@ export const APP_SPLASH_ID = 'app-splash';
 /** Last-resort cap so a failed chunk can never leave the app stuck behind the splash. */
 const MAX_VISIBLE_MS = 6000;
 
+/**
+ * First app build whose native splash matches this one (logo hexagon only). Older builds show
+ * their own, different splash, so they must not get the web continuation (owner, 2026-10-13).
+ */
+export const APP_SPLASH_MIN_VERSION_CODE = 9100;
+
 export const shouldRenderAppSplash = (page: string, query: Record<string, unknown> | undefined) =>
-  page === '/apphome' && query?.application === 'true';
+  page === '/apphome' &&
+  query?.application === 'true' &&
+  Number(query?.version_code) >= APP_SPLASH_MIN_VERSION_CODE;
 
 export const APP_SPLASH_STYLE = {
   position: 'fixed',

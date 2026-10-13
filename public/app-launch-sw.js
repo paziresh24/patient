@@ -16,6 +16,8 @@ const SHELL_URL = '/app-launch-shell.html';
 const DOCTOR_SHELL_CACHE = 'p24-doctor-shell-v1';
 /** The shell's own replace() arrives within milliseconds; this only bounds a stale flag. */
 const BYPASS_MS = 10000;
+/** Older app builds have a different native splash (APP_SPLASH_MIN_VERSION_CODE in appSplash.ts). */
+const MIN_VERSION_CODE = 9100;
 
 let bypassUntil = 0;
 
@@ -29,7 +31,8 @@ const isLaunchNavigation = request => {
   if (request.mode !== 'navigate' || request.method !== 'GET') return false;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return false;
-  return (url.pathname === '/apphome/' || url.pathname === '/apphome') && url.searchParams.get('application') === 'true';
+  return (url.pathname === '/apphome/' || url.pathname === '/apphome') && url.searchParams.get('application') === 'true' &&
+    Number(url.searchParams.get('version_code')) >= MIN_VERSION_CODE;
 };
 
 self.addEventListener('install', event => {

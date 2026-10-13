@@ -5,7 +5,7 @@ import { withCSR } from '@/common/hoc/withCsr';
 import useApplication from '@/common/hooks/useApplication';
 import { useDoctorHomeRedirectLoading } from '@/common/hooks/useDoctorHomeRedirectLoading';
 import { ensureAppLaunchShell } from '@/common/utils/appLaunchShell';
-import { hideAppSplash } from '@/common/utils/appSplash';
+import { hideAppSplash, shouldRenderAppSplash } from '@/common/utils/appSplash';
 import { isDoctorDeviceCached, shouldRedirectCachedDoctorHome } from '@/common/utils/doctorDeviceCache';
 import { splunkInstance } from '@/common/services/splunk';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
@@ -77,7 +77,7 @@ const Home = () => {
 
   // App launch URL only: install the launch shell off the critical path; it applies from the next launch.
   useEffect(() => {
-    if (!isReady || query.application !== 'true') return;
+    if (!isReady || !shouldRenderAppSplash('/apphome', query)) return;
     const register = () => ensureAppLaunchShell({ isDoctorDevice: isDoctorDeviceCached() });
     if (document.readyState === 'complete') {
       const timer = window.setTimeout(register, 3000);
