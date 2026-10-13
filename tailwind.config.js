@@ -33,6 +33,35 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        'p24-bell-ring': {
+          '0%, 60%, 100%': { transform: 'rotate(0)' },
+          '8%': { transform: 'rotate(16deg)' },
+          '16%': { transform: 'rotate(-14deg)' },
+          '24%': { transform: 'rotate(10deg)' },
+          '32%': { transform: 'rotate(-8deg)' },
+          '40%': { transform: 'rotate(4deg)' },
+          '48%': { transform: 'rotate(-2deg)' },
+        },
+        'p24-bell-nudge': {
+          '0%, 12%, 100%': { transform: 'rotate(0)' },
+          '3%': { transform: 'rotate(12deg)' },
+          '6%': { transform: 'rotate(-10deg)' },
+          '9%': { transform: 'rotate(6deg)' },
+        },
+        'p24-bell-muted': {
+          '0%, 100%': { transform: 'rotate(0)' },
+          '30%': { transform: 'rotate(-6deg)' },
+          '60%': { transform: 'rotate(3deg)' },
+        },
+        'p24-bell-wave': {
+          from: { transform: 'scale(0.7)', opacity: '0.9' },
+          to: { transform: 'scale(1.5)', opacity: '0' },
+        },
+        'p24-check-pop': {
+          '0%': { transform: 'scale(0)' },
+          '70%': { transform: 'scale(1.15)' },
+          '100%': { transform: 'scale(1)' },
+        },
         // Online-visit invoice: the doctor's chat bubbles arrive from the left, out of a blur.
         'chat-bubble-in': {
           from: { opacity: '0', filter: 'blur(6px)', transform: 'translateX(-14px) scale(0.92)' },
@@ -112,6 +141,11 @@ module.exports = {
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',
         'doctor-fade-up': 'doctor-fade-up 0.42s ease-out forwards',
         'doctor-sheet-in': 'doctor-sheet-in 0.24s ease-out forwards',
+        'p24-bell-ring': 'p24-bell-ring 1.6s ease-in-out 0.2s 2',
+        'p24-bell-nudge': 'p24-bell-nudge 5s ease-in-out 1s infinite',
+        'p24-bell-muted': 'p24-bell-muted 0.8s ease-in-out 0.2s 1',
+        'p24-bell-wave': 'p24-bell-wave 1.6s ease-out 0.2s 2 both',
+        'p24-check-pop': 'p24-check-pop 0.4s cubic-bezier(0.32,0.72,0,1) 1.1s forwards',
         'doctor-origin-in': 'doctor-origin-in 0.28s cubic-bezier(0.32,0.72,0,1) forwards',
         'doctor-origin-out': 'doctor-origin-out 0.2s ease-in forwards',
         'doctor-backdrop-in': 'doctor-backdrop-in 0.2s ease-out forwards',
