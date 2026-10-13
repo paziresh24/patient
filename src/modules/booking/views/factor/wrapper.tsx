@@ -123,6 +123,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       splunkInstance('booking').sendEvent({
         group: 'FactorIssue',
         type: reason,
+        keepalive: true,
         event: {
           center_id: centerId,
           service_id: serviceId,
@@ -197,6 +198,41 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     );
     return () => clearTimeout(timer);
   }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics]);
+
+  // Funnel start: the factor-page view, sent once the payable state is known (users whose
+  // price never arrives are covered by the price_not_loaded gate above). The route uuid is
+  // the doctor's SERVICE id — a book only exists after the pay action. keepalive + no await:
+  // monitoring must never add a step the patient waits on.
+  const factorMountedAtRef = useRef<number>();
+  const factorViewSentRef = useRef<string>();
+  useEffect(() => {
+    if (disabled || !isLogin || !invoice.price) return;
+    if (factorMountedAtRef.current === undefined) factorMountedAtRef.current = performance.now();
+    const key = `${centerId}:${bookId}`;
+    if (factorViewSentRef.current === key) return;
+    factorViewSentRef.current = key;
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'view-factor-page',
+        type: 'view-factor-page',
+        keepalive: true,
+        event: {
+          center_id: centerId,
+          service_id: bookId,
+          user_center_id: userCenterId ?? earlyUserCenterId,
+          user_id: userInfo?.id,
+          doctor_name: doctorName,
+          has_price: !!invoice.price,
+          time_to_price_ms:
+            factorMountedAtRef.current !== undefined
+              ? Math.round(performance.now() - factorMountedAtRef.current)
+              : undefined,
+        },
+      });
+    } catch {
+      // Diagnostics must not interrupt payment.
+    }
+  }, [disabled, isLogin, invoice.price, centerId, bookId, userCenterId, earlyUserCenterId, userInfo?.id, doctorName]);
   const [payableAmount, setPayableAmount] = useState<number>();
   const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
   const [paymentActionPending, setPaymentActionPending] = useState(false);
@@ -406,6 +442,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   splunkInstance('booking').sendEvent({
                     group: 'FinancialTransactions',
                     type: 'PaymentButtonClicked',
+                    // The redirect below races this POST — keepalive lets it survive the unload.
+                    keepalive: true,
                     event: {
                       book_id: data?.book_info?.id,
                       center_id: centerId,
@@ -460,6 +498,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         splunkInstance('booking').sendEvent({
           group: 'FinancialTransactions',
           type: 'PaymentButtonClicked',
+          // The redirect below races this POST — keepalive lets it survive the unload.
+          keepalive: true,
           event: {
             book_id: bookId,
             center_id: centerId,

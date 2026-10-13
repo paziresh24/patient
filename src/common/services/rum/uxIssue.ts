@@ -44,8 +44,8 @@ export interface TrackedApi {
 }
 
 /**
- * Not covered yet: `/api/addBookToQueue`, `PATCH /v1/book/:id` (finalize),
- * `callBookingAddonEndpoint` and the profile's availability-status call.
+ * Not covered yet: `/api/addBookToQueue`, `callBookingAddonEndpoint` and the
+ * profile's availability-status call.
  */
 export const BOOKING_APIS: TrackedApi[] = [
   // Slot loading: p95 is ~3.3s on a normal day, so the limit sits above that tail.
@@ -71,6 +71,17 @@ export const BOOKING_APIS: TrackedApi[] = [
   { name: 'center_payment', key: 'center_payment', path: '/center-payment', limitMs: 4000 },
   { name: 'getBooks', key: 'visits', path: '/V1/patient/visits', limitMs: 3000 },
   { name: 'user_book', key: 'user_book', path: '/user/v1/book/', prefix: true, limitMs: 3000 },
+  // The legs the factor page waits on before the pay button means anything: price,
+  // wallet balance, gateway availability and the pre-filled first free slot.
+  { name: 'service_price', path: '/v1/service-price', limitMs: 3000 },
+  { name: 'wallet_balance', path: '/katibe/v2/transactions/balance/p24', limitMs: 3000 },
+  { name: 'wallet_balance', path: '/katibe/v1/transactions/balance/p24', limitMs: 3000 },
+  { name: 'payment_methods', path: '/katibe/v1/payment-methods/p24', limitMs: 3000 },
+  { name: 'first_available', path: '/api/bookings/first-available', limitMs: 3000 },
+  // Must stay AFTER `user_book`: prefix matching is indexOf-based, so `/v1/book/`
+  // would swallow `/user/v1/book/…` if it were consulted first. This only catches
+  // the finalize PATCH `/v1/book/:id`, which has no `/user` segment.
+  { name: 'finalize_book', path: '/v1/book/', prefix: true, limitMs: 4000 },
 ];
 
 export interface UxIssueConfig {
