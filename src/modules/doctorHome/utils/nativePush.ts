@@ -7,6 +7,8 @@ const CAPABLE_KEY = 'p24-native-push-capable';
 const PACKAGE_KEY = 'p24-app-package';
 export const ENABLED_KEY = 'p24-native-push-enabled';
 const RESULT_KEY = 'p24-native-push-result';
+/** Fired on window when the app hands over its answer live (TWA message channel). */
+export const NATIVE_PUSH_RESULT_EVENT = 'p24push';
 
 const storage = {
   get: (key: string) => {
@@ -31,8 +33,10 @@ const storage = {
  * marker and the TWA referrer must be stored before that redirect runs. The app's `#p24push=…`
  * answer is moved to sessionStorage and removed from the URL here too: the redirect drops the hash,
  * and the FCM token must not stay in the address bar (Next.js would restore it on hydration).
+ * New app builds instead post the answer over the TWA message channel without any navigation;
+ * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {

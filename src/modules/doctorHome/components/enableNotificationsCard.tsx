@@ -2,7 +2,7 @@ import { registerAndroidDevice } from '@/common/apis/services/notifications/inbo
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { DsCard, ds } from '../designSystem';
@@ -13,6 +13,7 @@ import {
   markNativePushEnabled,
   nativePushEnableUrl,
   rememberNativePushCapability,
+  NATIVE_PUSH_RESULT_EVENT,
   takeNativePushResult,
 } from '../utils/nativePush';
 import { BellIcon } from './icons';
@@ -29,11 +30,15 @@ export const EnableNotificationsCard = ({ className }: { className?: string }) =
   const [visible, setVisible] = useState(false);
   const [denied, setDenied] = useState(false);
 
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+
   useEffect(() => {
     rememberNativePushCapability();
-    const result = takeNativePushResult();
-    if (result) {
-      sendDoctorHomeEvent(userId, 'push_enable_result', { granted: result.granted, token: !!result.token });
+    const handle = () => {
+      const result = takeNativePushResult();
+      if (!result) return;
+      sendDoctorHomeEvent(userIdRef.current, 'push_enable_result', { granted: result.granted, token: !!result.token });
       if (result.token) {
         // Link the phone even if the permission was refused: it can be turned on later in settings.
         registerAndroidDevice(result.token)
@@ -46,10 +51,12 @@ export const EnableNotificationsCard = ({ className }: { className?: string }) =
           .catch(() => toast.error('فعال‌سازی اعلان‌ها انجام نشد؛ دوباره تلاش کنید'));
       }
       if (!result.granted) setDenied(true);
-    }
+    };
+    handle();
     setVisible(isNativePushCapable() && !isNativePushEnabled());
-    // userId only labels the analytics event; the URL answer must be consumed once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // New apps answer live over the TWA message channel (no reload); see NATIVE_PUSH_INLINE_SCRIPT.
+    window.addEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
+    return () => window.removeEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
   }, []);
 
   if (!isOn || !visible) return null;
