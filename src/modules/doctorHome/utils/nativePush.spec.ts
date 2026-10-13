@@ -8,6 +8,7 @@ import {
 describe('native push bridge', () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     window.history.replaceState(null, '', '/apphome/');
   });
 
@@ -41,5 +42,16 @@ describe('inline capture before the doctor-home redirect', () => {
     new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
     expect(isNativePushCapable()).toBe(true);
     expect(nativePushEnableUrl('/_/')).toBe('intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;end');
+  });
+
+  it('moves the app answer out of the URL before the redirect drops it', () => {
+    window.history.replaceState(null, '', '/apphome/?application=true&push=1#p24push=abc%3A1&granted=1');
+    // eslint-disable-next-line no-new-func
+    new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
+    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('?application=true&push=1');
+    window.history.replaceState(null, '', '/_/');
+    expect(takeNativePushResult()).toEqual({ token: 'abc:1', granted: true });
+    expect(takeNativePushResult()).toBeNull();
   });
 });
