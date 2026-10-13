@@ -53,14 +53,14 @@ module.exports = {
           '30%': { transform: 'rotate(-6deg)' },
           '60%': { transform: 'rotate(3deg)' },
         },
-        'p24-bell-wave': {
-          from: { transform: 'scale(0.7)', opacity: '0.9' },
-          to: { transform: 'scale(1.5)', opacity: '0' },
+        'p24-bell-light-up': {
+          '0%': { backgroundColor: '#f1f5f9', color: '#94a3b8', transform: 'scale(1)' },
+          '60%': { backgroundColor: '#3861fb', color: '#fff', transform: 'scale(1.15)' },
+          '100%': { backgroundColor: '#3861fb', color: '#fff', transform: 'scale(1)' },
         },
-        'p24-check-pop': {
-          '0%': { transform: 'scale(0)' },
-          '70%': { transform: 'scale(1.15)' },
-          '100%': { transform: 'scale(1)' },
+        'p24-confetti': {
+          '0%': { transform: 'translate(0, 0) scale(0) rotate(0)', opacity: '1' },
+          '100%': { transform: 'translate(var(--p24-x), var(--p24-y)) scale(1) rotate(180deg)', opacity: '0' },
         },
         // Online-visit invoice: the doctor's chat bubbles arrive from the left, out of a blur.
         'chat-bubble-in': {
@@ -141,11 +141,11 @@ module.exports = {
         'insight-glass-sweep': 'insight-glass-sweep 0.85s ease-out forwards',
         'doctor-fade-up': 'doctor-fade-up 0.42s ease-out forwards',
         'doctor-sheet-in': 'doctor-sheet-in 0.24s ease-out forwards',
-        'p24-bell-ring': 'p24-bell-ring 1.6s ease-in-out 0.2s 2',
+        'p24-bell-ring': 'p24-bell-ring 1.6s ease-in-out 0.8s 2',
         'p24-bell-nudge': 'p24-bell-nudge 5s ease-in-out 1s infinite',
         'p24-bell-muted': 'p24-bell-muted 0.8s ease-in-out 0.2s 1',
-        'p24-bell-wave': 'p24-bell-wave 1.6s ease-out 0.2s 2 both',
-        'p24-check-pop': 'p24-check-pop 0.4s cubic-bezier(0.32,0.72,0,1) 1.1s forwards',
+        'p24-bell-light-up': 'p24-bell-light-up 0.6s cubic-bezier(0.3,1.6,0.5,1) 0.3s both',
+        'p24-confetti': 'p24-confetti 0.9s ease-out 0.8s both',
         'doctor-origin-in': 'doctor-origin-in 0.28s cubic-bezier(0.32,0.72,0,1) forwards',
         'doctor-origin-out': 'doctor-origin-out 0.2s ease-in forwards',
         'doctor-backdrop-in': 'doctor-backdrop-in 0.2s ease-out forwards',
