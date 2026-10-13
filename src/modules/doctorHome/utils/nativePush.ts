@@ -52,8 +52,9 @@ export const isNativePushEnabled = () => typeof window !== 'undefined' && storag
 
 export const markNativePushEnabled = () => storage.set(ENABLED_KEY, '1');
 
-export const nativePushEnableUrl = (returnPath: string) => {
-  const query = `enable?return=${encodeURIComponent(returnPath)}`;
+/** `code`: one-time hand-off code for when the app can't answer over the message channel. */
+export const nativePushEnableUrl = (returnPath: string, code?: string) => {
+  const query = `enable?return=${encodeURIComponent(returnPath)}${code ? `&code=${code}` : ''}`;
   const pkg = storage.get(PACKAGE_KEY);
   // An explicit package avoids a chooser when both the store app and a dev build are installed.
   return pkg ? `intent://${query}#Intent;scheme=p24push;package=${pkg};end` : `p24push://${query}`;
@@ -77,3 +78,7 @@ export const takeNativePushResult = (): { token: string; granted: boolean } | nu
   const params = new URLSearchParams(raw);
   return { token: params.get('p24push') ?? '', granted: params.get('granted') === '1' };
 };
+
+/** 128-bit random hex, the secret under which the app may hand the token over via the server. */
+export const newHandoffCode = () =>
+  Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
