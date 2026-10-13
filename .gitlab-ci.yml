@@ -499,8 +499,16 @@ build-docker-image:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      echo "Building (node+npm ci, no fat patient:latest pull)"
-      docker build --provenance=false \
+      # Layer cache: without it every main build ran npm ci cold (~5 of ~11 min).
+      # Read main-cache (last main build) and ci-cache (last MR gate image, same
+      # Dockerfile); layers are content-addressed, so a stale cache only misses.
+      MAIN_CACHE="${PUSH_IMAGE}:main-cache"
+      echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
+      DOCKER_BUILDKIT=1 docker build --provenance=false \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --cache-from "$MAIN_CACHE" \
+        --cache-from "${PUSH_IMAGE}:ci-cache" \
+        -t "$MAIN_CACHE" \
         -t "${PUSH_IMAGE}:latest" \
         -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
         .
@@ -520,6 +528,8 @@ build-docker-image:
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
       push_with_retry "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       push_with_retry "${PUSH_IMAGE}:latest"
+      # Best effort: a failed cache push must never fail the deploy.
+      docker push "${PUSH_IMAGE}:main-cache" || echo "WARN: could not push main-cache (next build starts cold)"
     - |
       cat <<EOF > webhook_payload.json
       {
