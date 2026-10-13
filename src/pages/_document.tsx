@@ -1,6 +1,7 @@
 import { DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT, DOCTOR_HOME_INLINE_REDIRECT_SCRIPT } from '@/common/utils/doctorDeviceCache';
 import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush';
 import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
+import { NEW_APP_SHELL_INLINE_SCRIPT } from '@/common/utils/newAppShell';
 import {
   APP_SPLASH_ALIGN_JS,
   APP_SPLASH_CSS,
@@ -43,6 +44,7 @@ const CustomDocument: NextComponentType = (props: any) => {
         />
         {/* Before the doctor-home redirect below, which would drop the app's ?push=1 marker. */}
         <script dangerouslySetInnerHTML={{ __html: NATIVE_PUSH_INLINE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: NEW_APP_SHELL_INLINE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DOCTOR_HOME_INLINE_DEVICE_MARK_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: DOCTOR_HOME_INLINE_REDIRECT_SCRIPT }} />
         {/*

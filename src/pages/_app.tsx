@@ -33,6 +33,7 @@ import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
+import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
@@ -252,6 +253,7 @@ function MyApp(props: AppProps) {
                   pageInputs={[Component, pageProps]}
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
+                <FloatingBottomNavigation />
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
                 <Script

@@ -1,7 +1,7 @@
 import useCustomize from '@/common/hooks/useCustomize';
 import classNames from '@/common/utils/classNames';
 import { ReactElement } from 'react';
-import BottomNavigation from './bottomNavigation';
+import { BottomNavigationSlot } from './bottomNavigation/floatingBottomNavigation';
 import Header from './header';
 
 export const LayoutWithOutFooter = ({
@@ -25,7 +25,7 @@ export const LayoutWithOutFooter = ({
         <Header shouldShowBrand={customize.showBrandLogoInHomePage || shouldShowBrand} shouldShowPromoteApp={shouldShowPromoteApp} />
       )}
       {children}
-      {showBottomNavigation && <BottomNavigation />}
+      {showBottomNavigation && <BottomNavigationSlot />}
     </div>
   );
 };

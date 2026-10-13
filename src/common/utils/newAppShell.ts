@@ -1,0 +1,17 @@
+import { APP_SPLASH_MIN_VERSION_CODE } from './appSplash';
+
+/**
+ * Set on <html> inside the new Android app (version_code ≥ 9100), which gets the floating pill
+ * bottom nav. It is decided by an inline <head> script before first paint, so the server-rendered
+ * (old) bar never flashes before hydration; client navigations keep the same <html>.
+ */
+export const NEW_APP_SHELL_ATTR = 'data-floating-bottom-nav';
+
+// Dev-only `localStorage['debug:new-app-shell'] = '1'` previews it in a normal browser tab.
+const DEV_PREVIEW = process.env.NODE_ENV !== 'production';
+
+/** Same rule as isPWA() + apphome.tsx's stored `app:version_code`. */
+export const NEW_APP_SHELL_INLINE_SCRIPT = `(function(){try{var ls=window.localStorage;if(${DEV_PREVIEW}&&ls.getItem('debug:new-app-shell')==='1'){document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','');return}var r=document.referrer;if(!(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>-1||r.indexOf('ios-app://')>-1))return;var m=/[?&]version_code=(\\d+)/.exec(location.search);var v=+(m?m[1]:ls.getItem('app:version_code'));if(v>=${APP_SPLASH_MIN_VERSION_CODE})document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','')}catch(e){}})();`;
+
+export const isNewAppShell = () =>
+  typeof document !== 'undefined' && document.documentElement.hasAttribute(NEW_APP_SHELL_ATTR);

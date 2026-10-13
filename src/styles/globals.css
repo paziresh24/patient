@@ -746,6 +746,25 @@ html[data-bottom-nav-hidden] .follow-bottom-nav {
   transform: translateY(4rem);
   transition: transform 175ms cubic-bezier(0.4, 0, 1, 1);
 }
+/* Floating nav stays live through route view transitions so its selection pill visibly slides. */
+::view-transition-old(bottom-nav) {
+  display: none;
+}
+::view-transition-new(bottom-nav),
+::view-transition-group(bottom-nav) {
+  animation: none;
+}
+/* New app (utils/newAppShell): the server-rendered docked bar must not flash before the floating one. */
+html[data-floating-bottom-nav] [data-bottom-nav='docked'] {
+  visibility: hidden;
+}
+/* New app's floating pill nav is 6px taller (bottomNavigation.tsx). */
+html[data-floating-bottom-nav] .follow-bottom-nav {
+  margin-bottom: 6px;
+}
+html[data-floating-bottom-nav][data-bottom-nav-hidden] .follow-bottom-nav {
+  transform: translateY(calc(4rem + 6px));
+}
 
 /* Toman currency sign (<Toman />): one shared glyph, painted with the text color. */
 .toman-sign {
