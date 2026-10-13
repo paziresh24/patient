@@ -79,6 +79,14 @@ const ONLINE_SWITCH_LABEL = 'فعال‌سازی نوبت‌دهی آنلاین'
 
 const getSwitch = () => screen.getByRole('checkbox', { name: ONLINE_SWITCH_LABEL }) as HTMLInputElement;
 
+/** ترکِ قابل‌مشاهدهٔ سوییچ — input مخفی React-controlled است ولی چیزی که کاربر
+ * می‌بیند label است؛ ادعای ظاهر باید روی همین باشد (باگ سوییچِ روشنِ دروغین ۲۰۲۶-۱۰-۱۳) */
+const getSwitchTrack = () => getSwitch().nextElementSibling as HTMLLabelElement;
+const switchLooksOn = () => {
+  const track = getSwitchTrack();
+  return track.className.includes('!bg-primary') || Boolean(track.firstElementChild?.className.includes('translate-x-4'));
+};
+
 beforeAll(() => {
   // Switch → haptics → isPWA زنجیرهٔ matchMedia را بدون گارد صدا می‌زند
   Object.defineProperty(window, 'matchMedia', {
@@ -132,6 +140,7 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     await waitFor(() => {
       expect(getSwitch().checked).toBe(true);
     });
+    expect(switchLooksOn()).toBe(true);
     expect(invalidateServicesMock).toHaveBeenCalledWith('uc-online-1');
   });
 
@@ -174,6 +183,9 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     expect(sheet.querySelector('.online-visit-guard-title-icon')).not.toBeNull();
     expect(sheet).toHaveTextContent('این چت‌ها بیش از ۲ ساعت بی‌پاسخ مانده است');
     expect(getSwitch().checked).toBe(false);
+    // ظاهر قابل‌مشاهده هم باید خاموش بماند — اینپوت مخفی false است ولی
+    // سوییچِ روشنِ دروغین دقیقاً همین‌جا رخ می‌داد (گزارش مالک ۲۰۲۶-۱۰-۱۳)
+    expect(switchLooksOn()).toBe(false);
 
     expect(screen.getByRole('link', { name: /رفتن به چت — سحر حسینیان/ })).toHaveAttribute(
       'href',
@@ -204,6 +216,9 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     const closeBtn = sheet.querySelector<HTMLButtonElement>('.ov-guard-sheet-close');
     fireEvent.click(closeBtn!);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // سناریوی عینی گزارش مالک: «شیت را بستم و سوییچ هنوز روشن است» — نباید باشد
+    expect(getSwitch().checked).toBe(false);
+    expect(switchLooksOn()).toBe(false);
     expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
       '3313319',
       'online_visit_guard_sheet_close',
