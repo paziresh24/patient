@@ -1114,7 +1114,7 @@ const Receipt = () => {
         const isRedirectToHami = bookDetailsData?.doctor.online_visit_channels?.some?.((item: any) => item.type == 'whatsapp')
         if (!widgetApp) {
           if (isRedirectToHami) {
-            return window.location.assign(`https://apigw.paziresh24.com/v1/n8n-nelson/webhook/hami-chat?book_id=${bookId}`)
+            return window.location.assign(`https://apigw.paziresh24.com/v1/luthuli/n8n-nelson/webhook/hami-chat?book_id=${bookId}`)
           }
           window.location.assign(
             decodeURIComponent(

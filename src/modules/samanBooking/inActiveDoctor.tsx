@@ -1,7 +1,8 @@
 import Alert from '@/common/components/atom/alert';
 import Text from '@/common/components/atom/text';
 import { formatSamanAvailabilityTime } from '@/modules/booking/functions/mapSamanAvailabilityToCenters';
-import SubstituteDoctorButton from './SubstituteDoctorButton';
+import NoBookingContact from './NoBookingContact';
+import SubstituteDoctorsInline from './SubstituteDoctorsInline';
 
 interface InActiveDoctorProps {
   displayName: string;
@@ -9,6 +10,8 @@ interface InActiveDoctorProps {
   doctorCity?: string;
   availableTime?: string | null;
   showSubstituteButton?: boolean;
+  /** Profile centers — feed NoBookingContact (the doctor's own phone/address), shown above the substitutes. */
+  centers?: any[];
 }
 
 const InActiveDoctor = ({
@@ -17,6 +20,7 @@ const InActiveDoctor = ({
   doctorCity,
   availableTime,
   showSubstituteButton = false,
+  centers,
 }: InActiveDoctorProps) => {
   const formattedAvailableTime = availableTime ? formatSamanAvailabilityTime(availableTime) || availableTime : undefined;
 
@@ -39,13 +43,18 @@ const InActiveDoctor = ({
         </div>
       )}
 
-      {showSubstituteButton && expertises && doctorCity && (
-        <SubstituteDoctorButton
-          displayName={displayName}
-          expertises={expertises}
-          doctorCity={doctorCity}
-          buttonId="inactive-doctor-substitute-button"
-        />
+      {showSubstituteButton && (
+        <>
+          <NoBookingContact centers={centers} displayName={displayName} />
+          {expertises && doctorCity && (
+            <SubstituteDoctorsInline
+              displayName={displayName}
+              expertises={expertises}
+              doctorCity={doctorCity}
+              id="inactive-doctor-substitute-inline"
+            />
+          )}
+        </>
       )}
     </div>
   );

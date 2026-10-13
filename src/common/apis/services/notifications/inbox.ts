@@ -111,3 +111,12 @@ export function toLegacyInboxBody(inbox: InboxResponse) {
     unread_count: inbox.unread_count,
   };
 }
+
+/** Links this phone's native (FCM) push token to the logged-in user; idempotent upsert. */
+export async function registerAndroidDevice(token: string): Promise<void> {
+  await axios.put(
+    `${notificationsApiBase()}/me/devices`,
+    { client: 'android', push_subscription: { token, spec_version: 1 } },
+    sessionRequest(),
+  );
+}

@@ -25,6 +25,8 @@ interface ChatAssistantDrawerProps {
   chatId: string | null;
   children: ReactNode;
   panelContent?: ReactNode | ((ctx: ChatAssistantPanelContext) => ReactNode);
+  /** Sokan preview only: the sheet starts open (the real page opens it from the header). */
+  defaultOpen?: boolean;
 }
 
 interface ChatAssistantDrawerViewProps extends ChatAssistantDrawerProps {
@@ -141,7 +143,7 @@ const ChatAssistantDrawerView = ({
 };
 
 export const ChatAssistantDrawer = (props: ChatAssistantDrawerProps) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(props.defaultOpen ?? false);
   const userInfo = useUserInfoStore(state => state.info);
 
   useEffect(() => {

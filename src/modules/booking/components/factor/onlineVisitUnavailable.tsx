@@ -4,7 +4,7 @@ import Button from '@/common/components/atom/button';
 import Modal from '@/common/components/atom/modal';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
-import { SubstituteDoctorSuggestion } from '@/modules/samanBooking/SubstituteDoctorButton';
+import { SubstituteDoctorSuggestion } from '@/modules/samanBooking/SubstituteDoctorSuggestion';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 

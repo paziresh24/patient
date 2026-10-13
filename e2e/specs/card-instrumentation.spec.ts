@@ -49,7 +49,15 @@ test('کلیک روی دکمه‌ی نوبت‌دهیِ کارت باید روی
 
   await page.goto(LISTING_TEMPLATES.specialtyInCity, { waitUntil: 'domcontentloaded' });
 
-  const actionButton = page.getByText(/نوبت‌دهی|نوبت دهی/).first();
+  // دکمه‌ی اقدامِ یک کارتِ **ارگانیک**. وقتی کارتِ پروموت‌شده‌ی ویزیت آنلاین (DR-07 §13) رندر شود،
+  // «نوبت‌دهی»یِ آن اولین مچِ متن است و طبقِ طراحی search_click_position نمی‌فرستد — حضورش به
+  // دیتای زنده وابسته است، پس بدونِ این فیلتر گاردِ سالم با کلیک روی همان کارت قرمزِ کاذب می‌شود
+  // (رخ‌داده: pipeline 34592 — کلیک روی کارتِ پروموت‌شده، ناوبری درست، صفر رویداد).
+  const actionButton = page
+    .getByText(/نوبت‌دهی|نوبت دهی/)
+    // Playwright has no `hasNotAncestor` filter (it was silently ignored), so exclude promoted cards via XPath.
+    .locator('xpath=self::*[not(ancestor::*[contains(@class, "topSuggestedCard")])]')
+    .first();
   await expect(actionButton, 'دکمه‌ی «نوبت‌دهی» در هیچ کارتی پیدا نشد').toBeVisible({ timeout: 30_000 });
   await actionButton.click({ noWaitAfter: true });
 

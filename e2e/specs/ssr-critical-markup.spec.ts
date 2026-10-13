@@ -80,3 +80,22 @@ test.describe('SSR — markupهایی که باید در HTMLِ سرور باش�
     }
   });
 });
+
+function runtimeConfig(html: string) {
+  const data = html.match(/<script[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)<\/script>/s);
+  expect(data, 'The direct entry must include Next page data').not.toBeNull();
+  return JSON.parse(data![1]).runtimeConfig;
+}
+
+test('direct doctor home receives all public build configuration from app entry', async ({ request }) => {
+  const app = await request.get('/apphome/');
+  const doctor = await request.get('/_/');
+  expect(app.ok()).toBeTruthy();
+  expect(doctor.ok()).toBeTruthy();
+  const entry = runtimeConfig(await app.text());
+  const home = runtimeConfig(await doctor.text());
+  expect(entry.GROWTHBOOK_API_HOST).toBeTruthy();
+  expect(entry.GROWTHBOOK_CLIENT_KEY).toBeTruthy();
+  const different = Object.keys(entry).filter(key => JSON.stringify(home[key]) !== JSON.stringify(entry[key]));
+  expect(different, 'Public configuration differs between static doctor home and app entry').toEqual([]);
+});

@@ -1,4 +1,5 @@
 import { getCookie } from 'cookies-next';
+import { getNavigationContext } from '../analytics/sessionContext';
 import { isPWA } from '../utils/isPwa';
 
 type Index =
@@ -123,6 +124,7 @@ export const splunkInstance = (index: Index) => {
           current_url: typeof window !== 'undefined' ? window.location.href : null,
           terminal_id: getCookie('terminal_id'),
           is_application: isPWA(),
+          ...getNavigationContext(),
         },
       });
     }
@@ -145,6 +147,7 @@ export const splunkInstance = (index: Index) => {
           current_url: typeof window !== 'undefined' ? window.location.href : null,
           terminal_id: getCookie('terminal_id'),
           is_application: isPWA(),
+          ...getNavigationContext(),
         },
       });
     }
@@ -156,6 +159,7 @@ export const splunkInstance = (index: Index) => {
           current_url: typeof window !== 'undefined' ? window.location.href : null,
           terminal_id: getCookie('terminal_id'),
           is_application: isPWA(),
+          ...getNavigationContext(),
         },
       });
     }
@@ -167,6 +171,7 @@ export const splunkInstance = (index: Index) => {
           current_url: typeof window !== 'undefined' ? window.location.href : null,
           terminal_id: getCookie('terminal_id'),
           is_application: isPWA(),
+          ...getNavigationContext(),
         },
       });
     }
@@ -178,6 +183,7 @@ export const splunkInstance = (index: Index) => {
           current_url: typeof window !== 'undefined' ? window.location.href : null,
           terminal_id: getCookie('terminal_id'),
           is_application: isPWA(),
+          ...getNavigationContext(),
         },
       });
     }

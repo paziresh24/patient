@@ -25,9 +25,11 @@ ai-review:
   # این جاب دروازه‌ی ادغام است و تا امروز هیچ retryای نداشت: یک runner_system_failure
   # (پایپ‌لاین ۱۵۰۵۷) کلِ MR را زمین زد در حالی که هیچ ربطی به کدِ MR نداشت.
   retry:
-    max: 1
+    max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - api_failure
       - job_execution_timeout
@@ -93,7 +95,6 @@ direct-apk-guard:
   image: python:3.12-alpine
   rules:
     - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - python3 scripts/ci-check-direct-apk.py
 
@@ -161,7 +162,6 @@ lighthouse-budget:
   allow_failure: true # monitor, not a merge-blocker yet (see rationale above) — flip to false once a per-MR preview env lands
   rules:
     - if: $CI_MERGE_REQUEST_IID
-    - if: $CI_COMMIT_BRANCH == "main"
     - if: $CI_COMMIT_BRANCH == "next"
     - if: $CI_PIPELINE_SOURCE == "schedule"
 
@@ -232,21 +232,30 @@ ci-app-image:
       # unchanged build context (.dockerignore drops e2e/, docs/, CI files) -> next build reused too.
       CACHE_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-cache"
       echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE (cache: $CACHE_IMAGE)"
+      # deps-<lockfile hash>: the npm ci layer of exactly this lockfile, so main (and
+      # other MRs) reuse it even after ci-cache moved on to another MR's lockfile.
+      DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:deps-$(sha256sum package-lock.json | cut -c1-16)"
       DOCKER_BUILDKIT=1 docker build --provenance=false \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg PUBLIC_BUILD_ENV_FILE=.env.example \
+        --cache-from "$DEPS_IMAGE" \
         --cache-from "$CACHE_IMAGE" \
         -t "$CI_IMAGE" \
         -t "$CACHE_IMAGE" \
+        -t "$DEPS_IMAGE" \
         .
       echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
       docker push "$CI_IMAGE"
       # Best effort: a failed cache push must never fail the gate.
       docker push "$CACHE_IMAGE" || echo "WARN: could not push $CACHE_IMAGE (next build starts cold)"
+      docker push "$DEPS_IMAGE" || echo "WARN: could not push $DEPS_IMAGE"
   # Infra-only retry: a real Next/build failure must not burn 2–3× wall-clock.
   retry:
-    max: 1
+    max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - job_execution_timeout
       - unknown_failure
@@ -262,6 +271,7 @@ ci-app-image:
         # — initial-chunks —
         - next.config.js
         - package.json
+        - scripts/build-with-public-config*
         - src/pages/_app.tsx
         - src/firebase/**/*
         - src/common/components/layouts/**/*
@@ -283,8 +293,6 @@ ci-app-image:
         - src/styles/plasmicRadixBaseCss.ts
         - e2e/**/*
         - playwright.config.ts
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes: *ci-app-image-changes
 
 # DR-08 §۱۲ — گاردِ «کدِ سنگین در chunkِ initial».
 #
@@ -314,9 +322,11 @@ initial-chunks:
     pull_policy: if-not-present
   timeout: 10m
   retry:
-    max: 1
+    max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - api_failure
       - job_execution_timeout
@@ -333,26 +343,19 @@ initial-chunks:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
-    # Keep changes: on main — "always on main" (4d992b66) forced initial-chunks
-    # while ci-app-image stayed changes-gated → unmet needs / parallel dind fights
-    # with build-docker (emptyDir 35Gi + preemption). Same path filter as MR.
-    - if: $CI_COMMIT_BRANCH == "main"
-      changes:
-        - next.config.js
-        - package.json
-        - src/pages/_app.tsx
-        - src/firebase/**/*
-        - src/common/components/layouts/**/*
-        - scripts/check-initial-chunks.js
 # NOTE: do NOT add resource_group: patient-dind here.
 # 2026-09-20: that serialized every owner MR behind main/next and made
 # people wait on each other. Fat :latest pull is gone; EmptyDir 35Gi +
 # ci-jobs-low already contain runaway dind. Parallel MR builds are OK.
 .build-docker-common:
   interruptible: true
-  image: docker:cli
+  # Mirrored from Docker Hub (2026-10-13): direct pulls failed with
+  # "failed to pull image docker:dind: NotFound" (job 115723, MR !478).
+  # To bump: skopeo copy --all docker://docker.io/library/docker:<v>-dind docker://registry-gitlab.mobin.p24cloud.ir/paziresh24/patient/ci-mirror/docker:<v>-dind (same for -cli).
+  image: registry-gitlab.mobin.p24cloud.ir/paziresh24/patient/ci-mirror/docker:29.9.0-cli
   services:
-    - name: docker:dind
+    - name: registry-gitlab.mobin.p24cloud.ir/paziresh24/patient/ci-mirror/docker:29.9.0-dind
+      alias: docker
       # Prefer in-cluster GitLab registry (ClusterIP). Mirror often unreachable from runners.
       command:
         - "--insecure-registry=gitlab-app-registry.gitlab.svc:5000"
@@ -387,9 +390,11 @@ initial-chunks:
   # 2026-08-10: retrying script_failure (max 2) multiplied wall-clock on real build failures
   # (~24% success on recent build-docker-image). Keep one infra-oriented retry only.
   retry:
-    max: 1
+    max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - api_failure
       - job_execution_timeout
@@ -407,6 +412,10 @@ initial-chunks:
 build-docker-image:
   extends: .build-docker-common
   stage: build
+  # Deploy starts right away: every gate (direct-apk, ai-review, e2e, initial-chunks,
+  # lighthouse) already ran on the MR, so main does not repeat them (2026-10-13:
+  # ci-app-image + lighthouse delayed deploys ~8 min and built the app twice).
+  needs: []
   # Override parent retry: on 2026-09-01 job #34128 dind exit 75 was script_failure and
   # retry:exit_codes alone did not re-run (GitLab API showed exit_code null). Include
   # script_failure here so main deploy recovers from dind flakes without a manual Retry.
@@ -414,6 +423,8 @@ build-docker-image:
     max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - api_failure
       - job_execution_timeout
@@ -485,8 +496,21 @@ build-docker-image:
     - |
       PUSH_HOST=$(cat /tmp/push_host)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      echo "Building (node+npm ci, no fat patient:latest pull)"
-      docker build --provenance=false \
+      # Layer cache: without it every main build ran npm ci cold (~5 of ~11 min).
+      # Read main-cache (last main build) and ci-cache (last MR gate image, same
+      # Dockerfile); layers are content-addressed, so a stale cache only misses.
+      MAIN_CACHE="${PUSH_IMAGE}:main-cache"
+      DEPS_IMAGE="${PUSH_IMAGE}:deps-$(sha256sum package-lock.json | cut -c1-16)"
+      echo "$DEPS_IMAGE" > /tmp/deps_image
+      echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
+      DOCKER_BUILDKIT=1 docker build --provenance=false \
+        --build-arg BUILDKIT_INLINE_CACHE=1 \
+        --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" \
+        --cache-from "$DEPS_IMAGE" \
+        --cache-from "$MAIN_CACHE" \
+        --cache-from "${PUSH_IMAGE}:ci-cache" \
+        -t "$MAIN_CACHE" \
+        -t "$DEPS_IMAGE" \
         -t "${PUSH_IMAGE}:latest" \
         -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
         .
@@ -506,6 +530,9 @@ build-docker-image:
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
       push_with_retry "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       push_with_retry "${PUSH_IMAGE}:latest"
+      # Best effort: a failed cache push must never fail the deploy.
+      docker push "${PUSH_IMAGE}:main-cache" || echo "WARN: could not push main-cache (next build starts cold)"
+      docker push "$(cat /tmp/deps_image)" || echo "WARN: could not push deps cache"
     - |
       cat <<EOF > webhook_payload.json
       {
@@ -558,7 +585,7 @@ build-docker-image-next:
       fi
     - echo "$MOBIN_ZOT_REGISTRY_PASSWORD" | docker login -u "$MOBIN_ZOT_REGISTRY_USER" --password-stdin "$ZOT_REGISTRY"
   script:
-    - docker build --provenance=false -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker build --provenance=false --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - |
       push_with_retry() {
         local image="$1" attempt=1 max=3
@@ -730,9 +757,11 @@ search-e2e:
       - ci-snapshots
   # فقط خطای زیرساخت retry — شکست واقعی تست نباید دوباره اجرا و flake را پنهان کند.
   retry:
-    max: 1
+    max: 2
     when:
       - runner_system_failure
+      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
+      - runner_configuration_error
       - stuck_or_timeout_failure
       - job_execution_timeout
     # فقط همان خروجیِ ۷۵ (dindِ بالا-نیامده) دوباره اجرا می‌شود، نه شکستِ واقعیِ build.
@@ -789,5 +818,6 @@ search-e2e:
         - next.config.js
         - package.json
         # — خودِ هارنس —
+        - scripts/build-with-public-config*
         - e2e/**/*
         - playwright.config.ts

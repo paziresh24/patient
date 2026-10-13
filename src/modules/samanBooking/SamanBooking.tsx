@@ -59,6 +59,7 @@ const SamanBooking = ({
             doctorCity={doctorCity}
             availableTime={hasFutureAvailableTime ? futureAvailableTime : undefined}
             showSubstituteButton={!hasFutureAvailableTime}
+            centers={centers}
           />
         )}
       </Card>

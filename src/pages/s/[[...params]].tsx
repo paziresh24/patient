@@ -26,7 +26,7 @@ import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
-import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
+import buildListingSeoExperiment, { listingJsonLds } from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -298,7 +298,12 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           host={host}
         />
       ) : (
-        <Seo {...seoInfo} canonicalUrl={seoInfo?.canonical_link} jsonlds={[seoInfo?.jsonld]} host={host} />
+        <Seo
+          {...seoInfo}
+          canonicalUrl={seoInfo?.canonical_link}
+          jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
+          host={host}
+        />
       )}
       <div className={`flex flex-col items-center justify-center bg-white ${isMobile ? 'sticky top-0 z-20' : ''}`}>
         {/* Remount only when the text or the city changes — the box reads its text as a default value at mount.

@@ -426,6 +426,7 @@ export const Services = ({
           availableTime={sortedAvalaibleTime()}
           dcotorCity={doctor?.city_en_slug ?? ''}
           inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+          centers={centers}
         />
         {renderServicesPlacementWidgets()}
       </div>

@@ -16,6 +16,7 @@ import { clearDoctorHomePersistedCache } from '@/modules/doctorHome/utils/doctor
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { growthbook } from '@/common/growthbook/client';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
+import { rememberNativePushCapability } from '@/modules/doctorHome/utils/nativePush';
 import { ReactElement, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 export const EntryPoint = ({ children }: { children: ReactElement }) => {
@@ -225,6 +226,11 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
 
     void syncDoctorCenters(info.id.toString());
   }, [isLogin, info?.id, pending, syncDoctorCenters]);
+
+  // The app opens its first page with ?push=1 when it can turn on native notifications.
+  useEffect(() => {
+    rememberNativePushCapability();
+  }, []);
 
   useEffect(() => {
     if (!isLogin || !info?.id) return;

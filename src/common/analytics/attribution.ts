@@ -1,6 +1,7 @@
 import { setTerminal } from '@/common/apis/services/auth/setTerminal';
 import removeSubdomain from '@/common/utils/removeSubdomain';
 import { dayToSecond } from '@/common/utils/dayToSecond';
+import { captureSessionEntry, trackNavigation } from './sessionContext';
 
 export const FIRST_TOUCH_COOKIE = 'p24_attr_first';
 export const FIRST_TOUCH_MAX_AGE_SEC = dayToSecond(90);
@@ -47,6 +48,9 @@ function writeFirstTouchCookie(value: FirstTouchAttribution): void {
 /** First-touch only — does not overwrite an existing snapshot. */
 export async function captureFirstTouchAttribution(): Promise<void> {
   if (typeof window === 'undefined') return;
+  // Same landing moment, per tab instead of per 90 days: the visit's source for every Splunk event.
+  captureSessionEntry();
+  trackNavigation();
   if (readCookie(FIRST_TOUCH_COOKIE)) return;
 
   const terminalId = (await setTerminal()) as string | undefined;

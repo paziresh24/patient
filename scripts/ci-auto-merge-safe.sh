@@ -14,6 +14,16 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timezone
+
+
+def parse_time(value: str) -> datetime | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+    except ValueError:
+        return None
 
 
 def api_request(method: str, url: str, token: str, data: bytes | None = None) -> tuple[int, object]:
@@ -75,6 +85,44 @@ def main() -> int:
         print("Skip: draft/WIP title.")
         return 0
 
+    # 2026-10-12: a manual Retry of this job in an 8-day-old pipeline of MR !405
+    # merged it with a READY written before its last two commits (ai-review skips
+    # when a summary already exists, so later commits were never reviewed).
+    head_sha = str(mr.get("sha") or "")
+    pipeline_sha = os.environ.get("CI_COMMIT_SHA", "")
+    if pipeline_sha and head_sha and pipeline_sha != head_sha:
+        print(f"Skip: pipeline sha {pipeline_sha[:8]} is not MR head {head_sha[:8]} (stale pipeline).")
+        return 0
+
+    max_age_days = float(os.environ.get("AUTO_MERGE_MAX_AGE_DAYS", "2"))
+    created = parse_time(str(mr.get("created_at") or ""))
+    if created is None:
+        print("Skip: MR created_at unknown.")
+        return 0
+    age_days = (datetime.now(timezone.utc) - created).total_seconds() / 86400
+    if age_days > max_age_days:
+        print(f"Skip: MR is {age_days:.1f} days old (> {max_age_days:g}); needs a human merge.")
+        return 0
+
+    # When the head commit reached the MR: the newest diff version (push time).
+    # Fall back to the head commit's committed date.
+    head_time = None
+    code, versions = api_request("GET", f"{api}/versions?per_page=20", token)
+    if code == 200 and isinstance(versions, list):
+        for v in versions:
+            if v.get("head_commit_sha") == head_sha:
+                head_time = parse_time(str(v.get("created_at") or ""))
+                break
+    if head_time is None:
+        code, commit = api_request(
+            "GET", f"{api_base}/projects/{project_id}/repository/commits/{head_sha}", token
+        )
+        if code == 200 and isinstance(commit, dict):
+            head_time = parse_time(str(commit.get("committed_date") or ""))
+    if head_time is None:
+        print("Skip: could not determine when the head commit was pushed.")
+        return 0
+
     notes_url = f"{api}/notes?per_page=100&sort=desc&order_by=created_at"
     code, notes = api_request("GET", notes_url, token)
     if code != 200 or not isinstance(notes, list):
@@ -82,14 +130,20 @@ def main() -> int:
         return 1
 
     summary = ""
+    summary_time = None
     for note in notes:
         body = str(note.get("body") or "")
         if "#ai-review-summary" in body:
             summary = body
+            summary_time = parse_time(str(note.get("created_at") or ""))
             break
 
     if not summary:
         print("Skip: no #ai-review-summary comment found.")
+        return 0
+
+    if summary_time is None or summary_time < head_time:
+        print(f"Skip: ai-review summary ({summary_time}) predates head {head_sha[:8]} ({head_time}); READY is stale.")
         return 0
 
     verdict_line = "<none>"
