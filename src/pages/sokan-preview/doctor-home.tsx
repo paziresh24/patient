@@ -61,7 +61,7 @@ const FIXTURES = [
       ],
     },
   },
-  { match: /\/user-center-services/, data: { data: [{ user_center_id: PREVIEW_DOCTOR.userCenterId, active_booking: true }] } },
+  { match: /\/user-center-services/, data: [{ user_center_id: PREVIEW_DOCTOR.userCenterId, service_type_id: 8, can_booking: 1 }] },
   { match: /\/transactions\/balance/, data: { data: { balance: 1250000 } } },
   { match: /\/holidays/, data: [] },
   { match: /\/doctor\/vacation\//, data: [] },
@@ -81,7 +81,7 @@ const FIXTURES = [
       },
     },
   },
-  { match: /\/ravi_get_reply/, data: { list: [] } },
+  { match: /\/feedbacks\/[^/]+\/replies/, data: { data: [] } },
   {
     match: /\/feedbacks\/doctors\//,
     data: {

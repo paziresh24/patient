@@ -10,7 +10,7 @@ export const useReviewWeekDelta = (slug?: string, enabled = true) => {
       slug,
       sort: 'created_at',
       offset: 0,
-      limit: 200,
+      limit: 100,
     },
     {
       enabled: enabled && !!slug,

@@ -1,7 +1,8 @@
 import { apiGatewayClient, raviApisClient } from '@/common/apis/client';
 import { getReviews } from '@/common/apis/services/reviews/getReviews';
 import { fetchFeedbackReply } from '@/modules/rate-and-review/api';
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueries, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 /**
  * این endpointها دقیقاً از کامپوننت فعلیِ ریویوی پروفایل پزشک گرفته شده‌اند
@@ -134,32 +135,34 @@ export const useShareCommentUrl = (slug?: string, feedbackId?: string, enabled =
   );
 
 /**
- * مجموعه‌ی آی‌دیِ نظرهایی که پزشک بهشون پاسخ داده — با یک query.
- * GET /ravi/v1/ravi_get_reply?where=(doctor_slug,eq,{slug})~and(reply_to_feedback_id,isnot,null)...
- * برای تشخیص نظرهای «بی‌پاسخ» در فید استفاده میشه.
+ * آی‌دیِ نظرهایی (از بین candidateIds) که پزشک بهشون پاسخ داده — برای تشخیص نظرهای «بی‌پاسخ» در فید.
+ * مسیر قدیمی /ravi/v1/ravi_get_reply حذف شده (۴۰۴)؛ مثل پروفایل از
+ * GET /ravi/v1/feedbacks/:id/replies می‌خوانیم، با همان کلید کش useFeedbackReply.
  */
-export const useAnsweredFeedbackIds = (slug?: string) =>
-  useQuery(
-    ['doctorHome', 'answeredFeedbackIds', slug ?? ''],
-    // Return string[] (not Set) so RQ localStorage persist round-trips cleanly.
-    async (): Promise<string[]> => {
-      const where =
-        `(doctor_slug,eq,${slug})` +
-        `~and(reply_to_feedback_id,isnot,null)` +
-        `~and(show,eq,1)~and(delete,eq,0)`;
-      const { data } = await apiGatewayClient.get('/ravi/v1/ravi_get_reply', {
-        params: { where, limit: 200, offset: 0, sort: '-created_at' },
-      });
-      const list = (data?.list as Array<Record<string, unknown>> | undefined) ?? [];
-      const ids = new Set<string>();
-      list.forEach(it => {
-        const id = it.reply_to_feedback_id;
-        if (id != null && id !== '') ids.add(String(id));
-      });
-      return Array.from(ids);
-    },
-    { enabled: !!slug, staleTime: 60 * 1000, retry: 0 },
-  );
+export const useAnsweredFeedbackIds = (slug?: string, candidateIds: string[] = []) => {
+  const results = useQueries({
+    queries: candidateIds.map(feedbackId => ({
+      queryKey: FEEDBACK_REPLY_KEY(slug, feedbackId),
+      queryFn: async (): Promise<FeedbackReply | null> => {
+        const reply = await fetchFeedbackReply(slug!, feedbackId);
+        if (!reply) return null;
+        return { id: reply.id, description: reply.description };
+      },
+      enabled: !!slug,
+      staleTime: 60 * 1000,
+      retry: 0,
+    })),
+  });
+
+  return useMemo(() => {
+    const ids = new Set<string>();
+    results.forEach((result, index) => {
+      if (result.data) ids.add(candidateIds[index]);
+    });
+    return ids;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results.map(result => result.dataUpdatedAt).join(','), candidateIds.join(',')]);
+};
 
 const REVIEWS_PAGE_SIZE = 10;
 
