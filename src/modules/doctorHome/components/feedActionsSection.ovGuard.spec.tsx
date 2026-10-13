@@ -2,43 +2,55 @@
  * گارد سوییچ ویزیت آنلاین خانهٔ دکتر — قرینهٔ تست مسیریابی نلسون‌فرانت
  * (OnlineVisitToggle.guardRouting.test.tsx): فقط پزشکانِ فلگ‌خورده
  * (dr_ov_booking_guard — پیایلوت امیرحسین بیگی 3313319) به مسیر لوتولی می‌روند؛
- * بقیه همان PATCH قدیمی n8n (canbookingon&off) را می‌زنند.
+ * بقیه همان PATCH قدیمی n8n (canbookingon&off) را با وضعیت فعلی می‌زنند (عین نلسون).
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
 let mockFeatureOn = false;
-let mockServicesActive = false;
 
 const mockToggleLegacy = jest.fn();
+const mockFutureCountLegacy = jest.fn();
+const mockDeleteLegacy = jest.fn();
 const mockEnableGuarded = jest.fn();
 const mockDisableGuarded = jest.fn();
 const mockDeleteGuarded = jest.fn();
-const invalidateServicesMock = jest.fn();
+const mockSetStatus = jest.fn();
+
+// کش وضعیت (useQuery واقعی) — setQueryData باید رندر دوباره بدهد
+let mockCanBooking: number | undefined = 0;
+const mockStatusListeners = new Set<() => void>();
 
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureIsOn: (flag: string) => mockFeatureOn && flag === 'dr_ov_booking_guard',
 }));
 
-// هویت data باید بین رندرها ثابت بماند — وگرنه effect [data] در کامپوننت بعد از
-// هر setState دوباره fire می‌شود و read-back سوییچ را می‌شوید (نقد ریویو ۲۰۲۶-۱۰-۱۲).
-// useQuery واقعی با structural sharing هویت پایدار می‌دهد؛ مک هم باید بدهد.
-let mockServicesData: { data?: { user_center_id?: string; active_booking?: boolean }[] } | undefined;
-
-jest.mock('../apis/onlineVisit', () => ({
-  useOnlineVisitServices: (userCenterId?: string) => ({
-    data: mockServicesData,
-    isLoading: false,
-  }),
-  useToggleOnlineVisit: () => ({
-    mutateAsync: (...args: unknown[]) => mockToggleLegacy(...args),
-    isLoading: false,
-  }),
-  useInvalidateOnlineVisitServices: () => invalidateServicesMock,
-  enableOnlineVisitGuarded: (...args: unknown[]) => mockEnableGuarded(...args),
-  disableOnlineVisitGuarded: (...args: unknown[]) => mockDisableGuarded(...args),
-  deleteBooksAfterDeactiveOnlineVisitGuarded: (...args: unknown[]) => mockDeleteGuarded(...args),
-}));
+jest.mock('../apis/onlineVisit', () => {
+  const { useEffect, useReducer } = jest.requireActual('react');
+  return {
+    useOnlineVisitStatus: () => {
+      const [, rerender] = useReducer((n: number) => n + 1, 0);
+      useEffect(() => {
+        mockStatusListeners.add(rerender);
+        return () => {
+          mockStatusListeners.delete(rerender);
+        };
+      }, []);
+      return { data: mockCanBooking, isLoading: false };
+    },
+    useSetOnlineVisitStatus: () => (userCenterId: string, canBooking: number) => {
+      mockSetStatus(userCenterId, canBooking);
+      mockCanBooking = canBooking;
+      mockStatusListeners.forEach(listener => listener());
+    },
+    toggleCanBooking: (...args: unknown[]) => mockToggleLegacy(...args),
+    getOnlineVisitCountAfterDeactivation: (...args: unknown[]) => mockFutureCountLegacy(...args),
+    deleteBooksAfterDeactiveOnlineVisit: (...args: unknown[]) => mockDeleteLegacy(...args),
+    enableOnlineVisitGuarded: (...args: unknown[]) => mockEnableGuarded(...args),
+    disableOnlineVisitGuarded: (...args: unknown[]) => mockDisableGuarded(...args),
+    deleteBooksAfterDeactiveOnlineVisitGuarded: (...args: unknown[]) => mockDeleteGuarded(...args),
+  };
+});
 
 jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (selector: (state: unknown) => unknown) =>
@@ -106,19 +118,15 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockFeatureOn = false;
-  mockServicesActive = false;
-  // هویت پایدار per-test — مثل structural sharing در useQuery واقعی
-  mockServicesData = { data: [{ user_center_id: 'uc-online-1', active_booking: false }] };
-  mockToggleLegacy.mockReset();
-  mockEnableGuarded.mockReset();
-  mockDisableGuarded.mockReset();
-  mockDeleteGuarded.mockReset();
+  mockCanBooking = 0;
   jest.clearAllMocks();
+  [mockToggleLegacy, mockFutureCountLegacy, mockDeleteLegacy, mockEnableGuarded, mockDisableGuarded, mockDeleteGuarded].forEach(
+    mock => mock.mockReset(),
+  );
 });
 
 const setServicesActive = (active: boolean) => {
-  mockServicesActive = active;
-  mockServicesData = { data: [{ user_center_id: 'uc-online-1', active_booking: active }] };
+  mockCanBooking = active ? 1 : 0;
 };
 
 describe('FeedActionsSection — مسیر گارد لوتولی فقط با فلگ dr_ov_booking_guard', () => {
@@ -141,7 +149,7 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
       expect(getSwitch().checked).toBe(true);
     });
     expect(switchLooksOn()).toBe(true);
-    expect(invalidateServicesMock).toHaveBeenCalledWith('uc-online-1');
+    expect(mockSetStatus).toHaveBeenCalledWith('uc-online-1', 1);
   });
 
   it('خطای سرویس در فعال‌سازی → سوییچ تغییر نمی‌کند و قفل هم نمی‌ماند', async () => {
@@ -164,7 +172,6 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
 
   it('چت بازِ بی‌پاسخ → allowed:false → سوییچ خاموش می‌ماند و شیت چت‌ها باز می‌شود', async () => {
     mockFeatureOn = true;
-    mockServicesActive = false;
     mockEnableGuarded.mockResolvedValue({
       allowed: false,
       open_count: 2,
@@ -265,19 +272,68 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     });
   });
 
-  it('فلگ خاموش → همان مسیر قدیمی n8n، گارد هرگز صدا زده نمی‌شود', async () => {
+  it('فلگ خاموش → مسیر قدیمی n8n با وضعیت «فعلی» (عین نلسون)؛ read-back سرور ملاک است', async () => {
     mockFeatureOn = false;
-    mockServicesActive = false;
-    mockToggleLegacy.mockResolvedValue({});
+    setServicesActive(false);
+    mockToggleLegacy.mockResolvedValue(1);
 
     render(<FeedActionsSection />);
     fireEvent.click(getSwitch());
 
     await waitFor(() => {
-      expect(mockToggleLegacy).toHaveBeenCalledWith({ user_center_id: 'uc-online-1', can_booking: '1' });
+      expect(mockToggleLegacy).toHaveBeenCalledWith('uc-online-1', 0);
     });
+    await waitFor(() => {
+      expect(getSwitch().checked).toBe(true);
+    });
+    expect(mockFutureCountLegacy).not.toHaveBeenCalled();
     expect(mockEnableGuarded).not.toHaveBeenCalled();
     expect(mockDisableGuarded).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('فلگ خاموش + غیرفعال‌سازی → اول شمارش نوبت‌های آینده، بعد سوییچ؛ لغو → اندپوینت قدیمی', async () => {
+    mockFeatureOn = false;
+    setServicesActive(true);
+    mockFutureCountLegacy.mockResolvedValue(2);
+    mockToggleLegacy.mockResolvedValue(0);
+    mockDeleteLegacy.mockResolvedValue({});
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockToggleLegacy).toHaveBeenCalledWith('uc-online-1', 1);
+    });
+    expect(mockFutureCountLegacy).toHaveBeenCalledWith('uc-online-1');
+    await waitFor(() => {
+      expect(getSwitch().checked).toBe(false);
+    });
+
+    const modal = await screen.findByTestId('ov-future-modal');
+    expect(modal).toHaveTextContent('۲ نوبت');
+    fireEvent.click(screen.getByRole('button', { name: 'لغو نوبت' }));
+    await waitFor(() => {
+      expect(mockDeleteLegacy).toHaveBeenCalledWith('uc-online-1');
+    });
+    expect(mockDeleteGuarded).not.toHaveBeenCalled();
+  });
+
+  it('فلگ خاموش + خطای شمارش نوبت‌ها → سوییچ اصلاً صدا زده نمی‌شود', async () => {
+    mockFeatureOn = false;
+    setServicesActive(true);
+    mockFutureCountLegacy.mockRejectedValue(new Error('down'));
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockFutureCountLegacy).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(getSwitch()).not.toBeDisabled();
+    });
+    expect(mockToggleLegacy).not.toHaveBeenCalled();
+    expect(getSwitch().checked).toBe(true);
   });
 });
