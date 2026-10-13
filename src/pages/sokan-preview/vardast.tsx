@@ -9,7 +9,7 @@ import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { installPreviewMocks } from '@/modules/sokanPreview/mockApi';
 import { PREVIEW_DOCTOR, sokanPreviewEnabled } from '@/modules/sokanPreview/registry';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const CHAT_ID = 'sokan-preview';
 
@@ -52,18 +52,21 @@ const FIXTURES = [
   },
 ];
 
-const useSampleDoctor = () =>
-  useState(() => {
-    // Browser only: the server's axios instances and user store are shared by every page.
-    if (typeof window === 'undefined') return false;
+/** Browser only, after hydration (see doctor-home.tsx). */
+const useSampleDoctor = () => {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
     installPreviewMocks(FIXTURES);
     useUserInfoStore.setState({ isLogin: true, pending: false, doctorProfilePending: false, doctorSlugPending: false });
     useUserInfoStore.getState().setUserInfo(SAMPLE_DOCTOR);
-    return true;
-  });
+    setReady(true);
+  }, []);
+  return ready;
+};
 
 const VardastPreview = () => {
-  useSampleDoctor();
+  const ready = useSampleDoctor();
+  if (!ready) return <main className="h-screen w-screen bg-slate-100" />;
   return (
     <main className="h-screen w-screen bg-slate-100">
       <ChatAssistantDrawer

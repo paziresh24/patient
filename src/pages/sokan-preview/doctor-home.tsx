@@ -16,7 +16,7 @@ import { DoctorHomeSheetLayoutProvider } from '@/modules/doctorHome/hooks/doctor
 import { DoctorHomeAppModalProvider } from '@/modules/doctorHome/hooks/useDoctorHomeAppModal';
 import { installPreviewMocks } from '@/modules/sokanPreview/mockApi';
 import { PREVIEW_DOCTOR, sokanPreviewEnabled } from '@/modules/sokanPreview/registry';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const ONLINE_CENTER_ID = '5532';
 
@@ -96,20 +96,32 @@ const FIXTURES = [
   { match: /\/page-view/, data: { page_view: 1840 } },
   { match: /\/rate/, data: { quality_of_treatment: 4.8, doctor_encounter: 4.9, explanation_of_issue: 4.7, count_rates: 126 } },
   { match: /\/api\/v1\/widgets/, data: [] },
+  {
+    match: /\/api\/v1\/list/,
+    data: [
+      { app_key: 'prescription', title: 'نسخهٔ الکترونیک', subtitle: 'نسخه‌نویسی و ارسال به داروخانه', category: { key: 'visit', title: 'ویزیت' } },
+      { app_key: 'secretary', title: 'منشی', subtitle: 'مدیریت نوبت‌ها', category: { key: 'manage', title: 'مدیریت مطب' } },
+    ],
+  },
+  { match: /\/webhook\/v1\/centers/, data: [] },
 ];
 
-const useSampleDoctor = () =>
-  useState(() => {
-    // Browser only: the server's axios instances and user store are shared by every page.
-    if (typeof window === 'undefined') return false;
+/** Browser only, after hydration: the server's axios instances and user store are shared by
+ * every page, and the seeded feed must not be compared against the empty server HTML. */
+const useSampleDoctor = () => {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
     installPreviewMocks(FIXTURES);
     useUserInfoStore.setState({ isLogin: true, pending: false, doctorProfilePending: false, doctorSlugPending: false });
     useUserInfoStore.getState().setUserInfo(SAMPLE_DOCTOR);
-    return true;
-  });
+    setReady(true);
+  }, []);
+  return ready;
+};
 
 const DoctorHomePreview = () => {
-  useSampleDoctor();
+  const ready = useSampleDoctor();
+  if (!ready) return <main className="min-h-screen bg-slate-50" />;
   return (
     <main className="flex min-h-screen flex-col gap-3 bg-slate-50 p-4">
       <DoctorHomeAppModalProvider>
