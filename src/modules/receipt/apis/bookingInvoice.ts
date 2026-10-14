@@ -1,6 +1,15 @@
 import { apiGatewayClient } from '@/common/apis/client';
 import { useQuery } from '@tanstack/react-query';
 
+export interface BookingPayment {
+  method: 'saman' | 'mellat' | 'wallet' | 'gateway';
+  gateway_amount: number;
+  wallet_amount: number;
+  rrn: string | null;
+  /** Tehran local time, `YYYY-MM-DD HH:mm:ss`. */
+  paid_at: string | null;
+}
+
 /** Amounts are in Rial, taken from the Katibe split of the booking payment. */
 export interface BookingInvoice {
   book_id: string;
@@ -13,6 +22,7 @@ export interface BookingInvoice {
   vat_amount: number;
   paid_amount: number | null;
   consistent: boolean;
+  payment?: BookingPayment | null;
   canceled_at: string | null;
 }
 

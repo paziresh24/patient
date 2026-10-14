@@ -86,11 +86,11 @@ const Invoice = () => {
 
   return (
     <div className="relative flex-grow p-0 bg-white print:p-0 md:py-14">
-      {!isShowInvoice && (
+      {(!isShowInvoice || summary.blockedMessage) && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center space-y-4 bg-white/80">
           <ErrorIcon className="text-red-600" />
           <Text fontSize="lg" fontWeight="bold" className="text-red-600">
-            شرایط نمایش فاکتور وجود ندارد
+            {summary.blockedMessage ?? 'شرایط نمایش فاکتور وجود ندارد'}
           </Text>
         </div>
       )}
@@ -167,6 +167,15 @@ const Invoice = () => {
             )}
           </tbody>
         </table>
+        {summary.paymentRows.length > 0 && (
+          <div className="flex flex-col mt-4 space-y-1 text-sm md:text-base">
+            {summary.paymentRows.map(row => (
+              <div key={row.key} className="space-s-1">
+                <span>{row.title}</span>:<span className="font-semibold">{row.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="py-6 pe-11 text-end">
           <span>مهر و امضاء</span>
         </div>
@@ -183,7 +192,7 @@ const Invoice = () => {
           >
             اشتراک گذاری
           </Button>
-          <Button onClick={() => window.print()} disabled={summary.loading} size="sm" icon={<PrinterIcon className="w-5 h-5" />}>
+          <Button onClick={() => window.print()} disabled={summary.loading || !!summary.blockedMessage} size="sm" icon={<PrinterIcon className="w-5 h-5" />}>
             چاپ
           </Button>
         </div>
