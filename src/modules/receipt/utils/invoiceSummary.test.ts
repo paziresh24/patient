@@ -1,4 +1,4 @@
-import { buildInvoiceSummary, ONLINE_TOTAL_NOTE, VAT_ROW_TITLE } from './invoiceSummary';
+import { buildInvoiceSummary, buildPaymentRows, CANCELED_MESSAGE, ONLINE_TOTAL_NOTE, VAT_ROW_TITLE } from './invoiceSummary';
 import type { BookingInvoice } from '../apis/bookingInvoice';
 
 const onlineServices = [{ id: 's1', title: 'ویزیت', service_free_price: 990000, discount: 0, cost: 1490000 }];
@@ -63,7 +63,6 @@ describe('buildInvoiceSummary', () => {
   it('inconsistent or mismatched data is not trusted', () => {
     expect(buildInvoiceSummary(onlineServices, '5532', { status: 'success', data: invoice({ consistent: false }) }).total).toBeNull();
     expect(buildInvoiceSummary(onlineServices, '5532', { status: 'success', data: invoice({ base_amount: 1 }) }).total).toBeNull();
-    expect(buildInvoiceSummary(onlineServices, '5532', { status: 'success', data: invoice({ state: 'canceled' }) }).total).toBeNull();
   });
 
   it('in-person booking without Katibe data falls back to the booked cost', () => {
@@ -71,5 +70,28 @@ describe('buildInvoiceSummary', () => {
     const s = buildInvoiceSummary(services, '188', { status: 'error' });
     expect(s.services[0].price).toBe(1000000);
     expect(s.total).toBe(1000000);
+  });
+
+  it('canceled booking gets no invoice', () => {
+    const s = buildInvoiceSummary(onlineServices, '5532', { status: 'success', data: invoice({ state: 'canceled' }) });
+    expect(s.blockedMessage).toBe(CANCELED_MESSAGE);
+    expect(s.total).toBeNull();
+  });
+
+  it('gateway payment shows method, RRN and Persian date/time', () => {
+    const payment = { method: 'saman' as const, gateway_amount: 1534700, wallet_amount: 0, rrn: '225167647325', paid_at: '2026-10-11 19:04:04' };
+    const s = buildInvoiceSummary(onlineServices, '5532', { status: 'success', data: invoice({ payment }) });
+    expect(s.paymentRows.map(r => r.key)).toEqual(['method', 'rrn', 'paid_at']);
+    expect(s.paymentRows[0].value).toBe('درگاه بانک سامان');
+    expect(s.paymentRows[1].value).toBe('225167647325');
+    expect(s.paymentRows[2].value).toContain('۱۴۰۵/۷/۱۹');
+    expect(s.paymentRows[2].value).toContain('۱۹:۰۴');
+  });
+
+  it('mixed and wallet payments', () => {
+    const mixed = buildPaymentRows({ method: 'mellat', gateway_amount: 600000, wallet_amount: 400000, rrn: '1', paid_at: null });
+    expect(mixed[0].value).toBe('درگاه بانک ملت (600,000 ریال) + کیف پول (400,000 ریال)');
+    const wallet = buildPaymentRows({ method: 'wallet', gateway_amount: 0, wallet_amount: 10300, rrn: null, paid_at: null });
+    expect(wallet).toEqual([{ key: 'method', title: 'روش پرداخت', value: 'کیف پول' }]);
   });
 });
