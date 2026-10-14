@@ -27,7 +27,7 @@ export interface InvoiceSummary {
   paymentRows: { key: string; title: string; value: string }[];
 }
 
-export const VAT_ROW_TITLE = 'مالیات بر ارزش افزوده (سهم خدمات پلتفرم)';
+export const VAT_ROW_TITLE = 'مالیات بر ارزش افزوده';
 export const CANCELED_MESSAGE = 'این نوبت لغو شده است و فاکتور ندارد';
 const GATEWAY_TITLE: Record<string, string> = { saman: 'درگاه بانک سامان', mellat: 'درگاه بانک ملت', gateway: 'درگاه بانکی' };
 
