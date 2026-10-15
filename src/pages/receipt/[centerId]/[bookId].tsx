@@ -21,7 +21,6 @@ import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
 import usePwa, { APP_DOWNLOAD_SOURCE_KEY } from '@/common/hooks/usePwa';
-import useShare from '@/common/hooks/useShare';
 import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
 import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
 import { Fragment } from '@/common/fragment';
@@ -69,6 +68,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
+import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
 import { AppFrame } from '@/modules/hamdast/appFrame';
@@ -158,7 +158,9 @@ const Receipt = () => {
     book_id: bookId as string,
     center_id: centerId as string,
     pincode: pincode as string,
-  });
+    // Receipt data is stable for a booked visit; without these the default
+    // react-query config refetches on every window focus/remount.
+  }, { refetchOnWindowFocus: false, staleTime: 60_000 });
 
 
 
@@ -184,7 +186,6 @@ const Receipt = () => {
   const { removeBookApi, centerMap } = useBookAction();
   const shouldShowRateAppModal = useFeatureIsOn('receipt:rate-app-modal');
   const rateAppModalInfo = useFeatureValue<any>('receipt:rate-app-info', {});
-  const share = useShare();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPednding = useUserInfoStore(state => state.pending);
   const serverTime = useGetServerTime();
@@ -909,12 +910,72 @@ const Receipt = () => {
     handleOpenRemoveModal();
   };
 
-  const handleShareAction = () => {
-    share({
-      text: `رسید نوبت ${doctorName} برای ${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
-      title: 'رسیدنوبت',
-      url: bookDetailsData.share_url,
-    });
+  // The receipt short link builds only when the «لینک قبض نوبت» row is
+  // clicked; the built value stays in page state so later copies never call
+  // saman again.
+  const [receiptLink, setReceiptLink] = useState<{ status: 'idle' | 'building' | 'ready' | 'error'; url?: string }>({
+    status: 'idle',
+  });
+  const handleBuildReceiptLink = async () => {
+    if (receiptLink.status === 'building' || receiptLink.status === 'ready') return;
+    if (!bookDetailsData?.book_id) return;
+    setReceiptLink({ status: 'building' });
+    try {
+      const { data } = await getReceiptShareUrl({
+        book_id: bookId as string,
+        center_id: centerId as string,
+        ...(pincode ? { pincode: pincode as string } : {}),
+      });
+      const shareUrl = data?.share_url ?? data?.data?.share_url;
+      if (!shareUrl) {
+        splunkInstance('booking').sendEvent({
+          group: 'receipt_share',
+          type: 'share_link_failed',
+          event: {
+            book_id: bookDetailsData?.book_id,
+            center_id: centerId,
+            error_code: 'SHARE_URL_EMPTY',
+          },
+        });
+        setReceiptLink({ status: 'error' });
+        toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+        return;
+      }
+      splunkInstance('booking').sendEvent({
+        group: 'receipt_share',
+        type: 'share_link_created',
+        event: {
+          book_id: bookDetailsData?.book_id,
+          center_id: centerId,
+        },
+      });
+      setReceiptLink({ status: 'ready', url: shareUrl });
+      // The built link lands in the clipboard right away (same toast as the
+      // copyable rows). If the browser denies a delayed write, the row still
+      // shows the link and its copy icon is the manual path.
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast('کپی شد.', {
+          position: 'top-center',
+          className: '!bg-black !p-2 !text-white',
+          duration: 1000,
+        });
+      } catch {
+        // clipboard write rejected (no fresh gesture/permission) — ignore.
+      }
+    } catch {
+      splunkInstance('booking').sendEvent({
+        group: 'receipt_share',
+        type: 'share_link_failed',
+        event: {
+          book_id: bookDetailsData?.book_id,
+          center_id: centerId,
+          error_code: 'SHARE_URL_ERROR',
+        },
+      });
+      setReceiptLink({ status: 'error' });
+      toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+    }
   };
   const handleMyTrunButtonAction = () => {
     router.push({
@@ -1217,6 +1278,8 @@ const Receipt = () => {
 
             <BookInfo
               turnData={bookDetailsData}
+              receiptLinkData={receiptLink}
+              onBuildReceiptLink={handleBuildReceiptLink}
               loading={getReceiptDetails.isLoading}
               possibilityBeingVisited={possibilityBeingVisited}
               centerId={centerId?.toString()!}
@@ -1315,9 +1378,6 @@ const Receipt = () => {
                       <div className="flex space-s-3">
                         <Button block variant="secondary" onClick={pdfGenerator} disabled={isPdfGenerating}>
                           {isPdfGenerating ? 'در حال آماده‌سازی...' : 'دانلود رسید نوبت'}
-                        </Button>
-                        <Button block variant="secondary" onClick={handleShareAction}>
-                          اشتراک گذاری
                         </Button>
                       </div>
                       <div className="flex space-s-3">
