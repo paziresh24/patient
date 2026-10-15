@@ -15,6 +15,6 @@ export const receipt = ({ center_id, book_id, ...params }: Params) => {
   return paziresh24AppClient.get(`${endpoints?.user_book ?? '/user/v1/book/'}${center_id}/${book_id}`, { params });
 };
 
-export const useGetReceiptDetails = (params: Params) => {
-  return useQuery([ServerStateKeysEnum.Receipt, params], () => receipt(params));
+export const useGetReceiptDetails = (params: Params, options?: { refetchOnWindowFocus?: boolean; staleTime?: number }) => {
+  return useQuery([ServerStateKeysEnum.Receipt, params], () => receipt(params), options);
 };
