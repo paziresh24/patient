@@ -754,7 +754,7 @@ function PlasmicSearchResults__RenderFunc(props: {
               })()}
               price={(() => {
                 try {
-                  return onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], globalThis.window.location.href, onlinePriceWithVat);
+                  return onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -1659,7 +1659,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                   })()}
                   price={(() => {
                     try {
-                      return onlineVisitPriceLabel(currentItem, globalThis.window.location.href, onlinePriceWithVat);
+                      return onlineVisitPriceLabel(currentItem, onlinePriceWithVat);
                     } catch (e) {
                       if (
                         e instanceof TypeError ||

@@ -12,13 +12,15 @@ import React from 'react';
  */
 export function onlineVisitPriceLabel(
   item: { price?: unknown; consult_services?: Array<{ free_price?: unknown }> } | undefined,
-  href: string,
   includeVat: boolean,
 ): React.ReactNode {
   const explicitPrice = item?.price;
   if (explicitPrice) {
     return 'ویزیت آنلاین: ' + withOnlineVisitVatText(String(explicitPrice), includeVat);
   }
+  // Read only on the fallback path: on the server `window` is undefined, the TypeError reaches the
+  // caller's catch (no price line), while an explicit `price` above still renders on the server.
+  const href = globalThis.window.location.href;
   const showOnlineVisitPrice =
     /.*paziresh24\.com\/s.*/.test(href) ||
     /^https:\/\/www\.paziresh24\.com\/(?:\?.*)?$/.test(href) ||
