@@ -118,6 +118,14 @@ describe('useSearch — «نوبت حضوری» filter shows in-person booking o
     expect(result.current.searchConsultResponseData).toEqual({});
   });
 
+  it('turn_type=non-consult: the backend decides the promoted card — the front-end renders what it sends', () => {
+    mockRouter = { query: { params: ['tehran'], text: 'قلب', turn_type: 'non-consult' }, asPath: '/s/tehran/?text=قلب&turn_type=non-consult' };
+    mockRequest = { data: withPromoted(), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result } = renderHook(() => useSearch());
+    expect((result.current.searchConsultResponseData as any).search.result[0]._id).toBe('p');
+    expect(result.current.result[0].actions).toEqual(card.actions);
+  });
+
   it('no turn_type filter: cards and the promoted card are exactly as the API sent them', () => {
     mockRouter = { query: { params: ['tehran'], text: 'قلب' }, asPath: '/s/tehran/?text=قلب' };
     mockRequest = { data: withPromoted(), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
