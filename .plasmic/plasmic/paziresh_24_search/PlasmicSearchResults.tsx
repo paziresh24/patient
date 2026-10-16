@@ -1,4 +1,5 @@
-import { useOnlineVisitPriceWithVat, withOnlineVisitVat, withOnlineVisitVatText } from '@/common/utils/onlineVisitPriceWithVat';
+import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -86,7 +87,6 @@ import {
   shouldSendTopSuggestedCardView
 } from "@/common/services/topSuggestedCardView";
 import { uniq as __lib_lodash__uniq } from "lodash";
-import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 createPlasmicElementProxy;
 
@@ -754,7 +754,7 @@ function PlasmicSearchResults__RenderFunc(props: {
               })()}
               price={(() => {
                 try {
-                  return withOnlineVisitVatText($props.searchConsultResponse.search.result[0]?.price, onlinePriceWithVat);
+                  return onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -1659,35 +1659,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                   })()}
                   price={(() => {
                     try {
-                      return (() => {
-                        function formatPrice(currentItem, ctx) {
-                          const explicitPrice = currentItem?.price;
-                          if (explicitPrice) {
-                            return "ویزیت آنلاین: " + withOnlineVisitVatText(String(explicitPrice), onlinePriceWithVat);
-                          }
-                          const href = globalThis.window.location.href;
-                          const showOnlineVisitPrice =
-                            /.*paziresh24\.com\/s.*/.test(href) ||
-                            /^https:\/\/www\.paziresh24\.com\/(?:\?.*)?$/.test(
-                              href
-                            ) ||
-                            /.*apphome.*/.test(href) ||
-                            /.*plasmic\.app.*/.test(href);
-                          const freePriceRaw =
-                            currentItem?.consult_services?.[0]?.free_price;
-                          if (showOnlineVisitPrice && freePriceRaw) {
-                            const freePriceRial = parseInt(freePriceRaw, 10);
-                            return (
-                              <>
-                                ویزیت آنلاین: <TomanPrice>{Math.floor(withOnlineVisitVat(freePriceRial, onlinePriceWithVat) / 10).toLocaleString("fa-IR")}</TomanPrice>
-                              </>
-                            );
-                          }
-                          return "";
-                        }
-                        const displayPrice = formatPrice(currentItem, $ctx);
-                        return displayPrice;
-                      })();
+                      return onlineVisitPriceLabel(currentItem, onlinePriceWithVat);
                     } catch (e) {
                       if (
                         e instanceof TypeError ||
