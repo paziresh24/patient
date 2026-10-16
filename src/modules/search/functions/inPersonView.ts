@@ -35,14 +35,21 @@ export function hasOnlineVisitAction(actions: unknown): boolean {
 
 /**
  * The card as the in-person view shows it: no online-visit button and nothing the price line can read.
+ * The price line is cleared on every card, not only on cards that had the button: the search API
+ * (search-service) stops sending the button in this view but keeps `consult_services`, which the
+ * profile preview reads from the cached response — so the line would come back if it followed the button.
+ * A card whose only button is online visit keeps that button and its price.
  * Returns the same object when there is nothing to remove, so memoised lists keep their identity.
  */
 export function toInPersonCard<T extends { actions?: unknown }>(item: T): T {
-  const actions = item?.actions;
-  if (!Array.isArray(actions) || !hasOnlineVisitAction(actions)) return item;
-  const inPerson = actions.filter(a => !isOnlineVisitAction(a as Action));
-  if (inPerson.length === 0) return item;
-  return { ...item, actions: inPerson, price: undefined, consult_services: [] };
+  const actions = Array.isArray(item?.actions) ? (item.actions as unknown[]) : null;
+  const inPerson = actions ? actions.filter(a => !isOnlineVisitAction(a as Action)) : null;
+  if (actions && inPerson && actions.length > 0 && inPerson.length === 0) return item;
+  const dropButton = !!actions && !!inPerson && inPerson.length < actions.length;
+  const { price, consult_services: consultServices } = item as { price?: unknown; consult_services?: unknown };
+  const hasPriceData = !!price || (Array.isArray(consultServices) && consultServices.length > 0);
+  if (!dropButton && !hasPriceData) return item;
+  return { ...item, ...(dropButton && { actions: inPerson }), price: undefined, consult_services: [] };
 }
 
 export function toInPersonResults<T extends { actions?: unknown }>(items: T[]): T[] {
