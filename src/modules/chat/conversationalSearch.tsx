@@ -46,7 +46,7 @@ type Bubble =
 /** The always-available exit. Its usage rate is KPI M-3. */
 function goToClassicSearch(text: string, reason: string, conversationId: string) {
   sendChatExit(conversationId, reason, ENTRY_POINT);
-  window.location.assign(`/s/?text=${encodeURIComponent(text)}`);
+  window.location.assign(`/s/?text=${encodeURIComponent(text)}&ref=yara_chat`);
 }
 
 export const ConversationalSearch = () => {

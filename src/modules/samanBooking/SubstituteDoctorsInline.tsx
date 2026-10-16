@@ -87,7 +87,7 @@ const SubstituteDoctorsInline = ({
     location.assign(
       groupSlug
         ? `/s/${inPersonCityResolved}/${groupSlug}/`
-        : `/s/${inPersonCityResolved}/?text=${encodeURIComponent(inPersonText)}`,
+        : `/s/${inPersonCityResolved}/?text=${encodeURIComponent(inPersonText)}&ref=profile_substitute_doctor`,
     );
   };
 

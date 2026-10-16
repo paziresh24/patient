@@ -326,6 +326,8 @@ function PlasmicPeopleAlsoSearchForBox__RenderFunc(props: {
                     const url = new URL(window.location.href);
                     url.searchParams.set("text", currentItem);
                     url.searchParams.set("from-people-also-like", "1");
+                    // A page reached without `ref` would hand its bare URL on, and the old engine answers it.
+                    if (!url.searchParams.has("ref")) url.searchParams.set("ref", "people_also_like");
                     return url.href;
                   }
                 })();
