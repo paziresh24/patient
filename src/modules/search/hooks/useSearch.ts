@@ -4,6 +4,7 @@ import { Center } from '@/common/types/doctorParams';
 import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
+import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
 
 type Filter = {
   items: {
@@ -150,8 +151,11 @@ export const useSearch = () => {
   // markup (which still reads `searchConsultResponse.search.result[...]`) keeps rendering byte-identical
   // output. `is_promoted` is stamped onto the card item itself so the generic result-card repeater can
   // branch its click analytics off `currentItem.is_promoted` without any new prop plumbing.
+  // «نوبت حضوری» filter: no online-visit offers on the page (functions/inPersonView.ts).
+  const inPersonView = isInPersonView(query.turn_type);
+
   const searchConsultResponseData = useMemo(() => {
-    if (!promotedOnlineVisit) return {};
+    if (!promotedOnlineVisit || inPersonView) return {};
     const items = [
       promotedOnlineVisit.banner,
       promotedOnlineVisit.card ? { ...promotedOnlineVisit.card, is_promoted: promotedOnlineVisit.is_promoted } : undefined,
@@ -160,7 +164,7 @@ export const useSearch = () => {
       search: { result: items },
       display_index: promotedOnlineVisit.display_index,
     };
-  }, [promotedOnlineVisit]);
+  }, [promotedOnlineVisit, inPersonView]);
 
   const [result, setResult] = useState(search?.result ?? []);
   const [isLoading, setIsLoading] = useState(searchRequest.isLoading);
@@ -228,10 +232,12 @@ export const useSearch = () => {
 
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
+  const shownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
+
   return {
     isLanding,
     isLoading,
-    result,
+    result: shownResult,
     isSuccess: searchRequest.isSuccess,
     isError: searchRequest.isError,
     error: searchRequest.error,
@@ -248,6 +254,7 @@ export const useSearch = () => {
     selectedSubCategory,
     searchCity,
     isConsult,
+    isInPersonView: inPersonView,
     search,
     responseData: searchRequest?.data ?? {},
     searchConsultResponseData,

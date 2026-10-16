@@ -10,6 +10,7 @@ import { applyDoctorPresence } from "@/modules/search/components/productCard/doc
 import { useDoctorPresence } from "@/modules/search/hooks/useDoctorPresence";
 import { useProgressiveMount } from "@/common/hooks/useProgressiveMount";
 import { getSpecialtyIcon } from "@/modules/search/functions/specialtyIcon";
+import { hasOnlineVisitAction } from "@/modules/search/functions/inPersonView";
 import Link from "next/link";
 
 /** Rendered card height on mobile (measured 2026-09-26); keeps scroll position stable. */
@@ -23,7 +24,9 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // اعمال می‌شود. جزئیات در `src/modules/search/components/productCard/doctorPresence.ts`.
   const cardRef = React.useRef<HTMLDivElement | null>(null);
   const slug = (props as { slug?: string }).slug;
-  const presence = useDoctorPresence(slug);
+  // «آنلاین: N پیش» and the green dot describe the online-visit button. A card without that button
+  // (the «نوبت حضوری» view — functions/inPersonView.ts) neither fetches nor shows them.
+  const presence = useDoctorPresence(hasOnlineVisitAction(props.actionButtons) ? slug : undefined);
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {

@@ -97,3 +97,31 @@ describe('useSearch — state on a path change', () => {
     expect(result.current.result).toHaveLength(40);
   });
 });
+
+describe('useSearch — «نوبت حضوری» filter shows in-person booking only (Hamidi, 2026-10-16)', () => {
+  const online = { title: 'ویزیت آنلاین', url: '/factor/v2/dr-a/s1', top_title: '<span>پاسخ: <b>آنلاین</b></span>' };
+  const inPerson = { title: 'نوبت‌دهی', url: '/dr/dr-a/', top_title: '<span>اولین نوبت: <b>فردا</b></span>' };
+  const card = { _id: 'a', slug: 'dr-a', actions: [online, inPerson], consult_services: [{ free_price: 9500000 }] };
+  const promoted = { banner: { _id: 'p', title: 'دکتر پیشنهادی', actions: [online] }, display_index: 3, is_promoted: true };
+
+  const withPromoted = () => ({ ...response([card]), promoted_online_visit: promoted });
+
+  it('turn_type=non-consult: no online button, no online price data, no promoted online-visit card', () => {
+    mockRouter = { query: { params: ['tehran'], text: 'قلب', turn_type: 'non-consult' }, asPath: '/s/tehran/?text=قلب&turn_type=non-consult' };
+    mockRequest = { data: withPromoted(), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result } = renderHook(() => useSearch());
+    expect(result.current.isInPersonView).toBe(true);
+    expect(result.current.result[0].actions.map((a: any) => a.title)).toEqual(['نوبت‌دهی']);
+    expect(result.current.result[0].consult_services).toEqual([]);
+    expect(result.current.searchConsultResponseData).toEqual({});
+  });
+
+  it('no turn_type filter: cards and the promoted card are exactly as the API sent them', () => {
+    mockRouter = { query: { params: ['tehran'], text: 'قلب' }, asPath: '/s/tehran/?text=قلب' };
+    mockRequest = { data: withPromoted(), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result } = renderHook(() => useSearch());
+    expect(result.current.isInPersonView).toBeFalsy();
+    expect(result.current.result[0]).toEqual(card);
+    expect(result.current.searchConsultResponseData.search.result[0]._id).toBe('p');
+  });
+});

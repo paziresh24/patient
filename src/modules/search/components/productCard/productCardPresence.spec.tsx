@@ -85,4 +85,17 @@ describe('ProductCard + حضورِ پزشک', () => {
     await waitFor(() => expect(container.querySelector('[data-doctor-slug]')).not.toBeNull());
     expect(container.textContent).toContain('دکتر علی رضایی');
   });
+  it('کارتِ بدونِ دکمهٔ ویزیت آنلاین (فیلترِ «نوبت حضوری») حضور نمی‌گیرد و نقطهٔ سبز نمی‌خورد', async () => {
+    const fetchMock = mockFetch([{ slug: 'dr-ali-rezaei', online: true, last_seen: '۳۷ دقیقه پیش آنلاین بوده' }]);
+    const inPersonButtons = [{ title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: 'https://www.paziresh24.com/dr/dr-ali-rezaei/' }];
+
+    const { container } = render(<ProductCard slug="dr-ali-rezaei" title="دکتر علی رضایی" actionButtons={inPersonButtons} />);
+
+    await waitFor(() => expect(container.querySelector('[data-doctor-slug="dr-ali-rezaei"]')).not.toBeNull());
+    // past the presence batch window (BATCH_WINDOW_MS = 300) so a request would have gone out
+    await new Promise(r => setTimeout(r, 600));
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(container.textContent).not.toContain('۳۷ دقیقه پیش');
+    expect(container.querySelector('[data-quick-chat-online-applied]')).toBeNull();
+  });
 });

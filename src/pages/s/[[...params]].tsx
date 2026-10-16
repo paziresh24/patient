@@ -91,8 +91,20 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const yaraSearchText = typeof queries.text === 'string' ? queries.text.trim() : '';
 
   const { handleChange, filters } = useFilterChange();
-  const { isLanding, isLoading, total, seoInfo, selectedFilters, result, search, orderItems, selectedCategory, isConsult, responseData } =
-    useSearch();
+  const {
+    isLanding,
+    isLoading,
+    total,
+    seoInfo,
+    selectedFilters,
+    result,
+    search,
+    orderItems,
+    selectedCategory,
+    isConsult,
+    isInPersonView,
+    responseData,
+  } = useSearch();
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const geoLocation = useSearchStore(state => state.geoLocation);
@@ -338,7 +350,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
                   //banner
                   categoryValue: selectedCategory?.value,
                   categoryTitle: selectedCategory?.title,
-                  isHideConsultBanner: isConsult,
+                  isHideConsultBanner: isConsult || isInPersonView,
                   // sort
                   orderItems: orderItems,
                   selectedSort: memoizedFilters['sortBy'],
@@ -404,7 +416,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
                     props={{
                       categoryValue: selectedCategory?.value,
                       categoryTitle: selectedCategory?.title,
-                      isHide: isConsult,
+                      isHide: isConsult || isInPersonView,
                     }}
                   />
                 </div>
