@@ -26,6 +26,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { getCookie } from 'cookies-next';
 import { postTurn, sendChatClick, sendChatExit, sendChatView, type ChatCard, type TurnResponse } from './chatApi';
+import { fallbackSearchUrl } from './yara/yaraTurn';
 
 const ENTRY_POINT = 'chat_route' as const;
 
@@ -46,7 +47,7 @@ type Bubble =
 /** The always-available exit. Its usage rate is KPI M-3. */
 function goToClassicSearch(text: string, reason: string, conversationId: string) {
   sendChatExit(conversationId, reason, ENTRY_POINT);
-  window.location.assign(`/s/?text=${encodeURIComponent(text)}`);
+  window.location.assign(fallbackSearchUrl(text));
 }
 
 export const ConversationalSearch = () => {
