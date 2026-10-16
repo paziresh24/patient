@@ -1,7 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import ConsultBanner from './consultBanner';
 
-let mockLive: { selectedCategory?: { title: string; value: string }; selectedSubCategory?: any; isConsult: boolean; searchCity?: any };
+let mockLive: {
+  selectedCategory?: { title: string; value: string };
+  selectedSubCategory?: any;
+  isConsult: boolean;
+  isInPersonView?: boolean;
+  searchCity?: any;
+};
 
 jest.mock('../../hooks/useSearch', () => ({ useSearch: () => mockLive }));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
@@ -46,6 +52,12 @@ describe('ConsultBanner hold (docs/performance.md §۳.۲۱)', () => {
     const { rerender } = render(<ConsultBanner />);
     mockLive = { selectedCategory: heart, isConsult: true };
     rerender(<ConsultBanner hold />);
+    expect(text()).toBe('');
+  });
+
+  it('«نوبت حضوری» filter: no online-visit invitation (Hamidi, 2026-10-16)', () => {
+    mockLive = { selectedCategory: heart, isConsult: false, isInPersonView: true };
+    render(<ConsultBanner />);
     expect(text()).toBe('');
   });
 });

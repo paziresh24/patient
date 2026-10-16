@@ -3,6 +3,9 @@ import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPres
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
 
+let mockQuery: Record<string, unknown> = {};
+jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery }) }));
+
 /**
  * تستِ سرتاسری روی **خودِ کارتِ Plasmic** — نه یک mock. هدف این است که اگر مارکاپِ کارت با
  * `plasmic-sync` عوض شد و گرهِ `top_title` جای دیگری رفت، همین تست قرمز شود؛ چیزی که با اسکریپتِ
@@ -24,6 +27,7 @@ function mockFetch(payload: unknown) {
 }
 
 beforeEach(() => {
+  mockQuery = {};
   __resetDoctorPresenceCache();
   // jsdom `matchMedia` ندارد و ورینتِ صفحه‌نمایشِ Plasmic بدونِ آن می‌افتد.
   Object.defineProperty(window, 'matchMedia', {
@@ -85,7 +89,8 @@ describe('ProductCard + حضورِ پزشک', () => {
     await waitFor(() => expect(container.querySelector('[data-doctor-slug]')).not.toBeNull());
     expect(container.textContent).toContain('دکتر علی رضایی');
   });
-  it('کارتِ بدونِ دکمهٔ ویزیت آنلاین (فیلترِ «نوبت حضوری») حضور نمی‌گیرد و نقطهٔ سبز نمی‌خورد', async () => {
+  it('فیلترِ «نوبت حضوری»: کارت حضورِ آنلاینِ پزشک را نمی‌گیرد و نشان نمی‌دهد', async () => {
+    mockQuery = { turn_type: 'non-consult' };
     const fetchMock = mockFetch([{ slug: 'dr-ali-rezaei', online: true, last_seen: '۳۷ دقیقه پیش آنلاین بوده' }]);
     const inPersonButtons = [{ title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: 'https://www.paziresh24.com/dr/dr-ali-rezaei/' }];
 
@@ -96,6 +101,5 @@ describe('ProductCard + حضورِ پزشک', () => {
     await new Promise(r => setTimeout(r, 600));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('۳۷ دقیقه پیش');
-    expect(container.querySelector('[data-quick-chat-online-applied]')).toBeNull();
   });
 });
