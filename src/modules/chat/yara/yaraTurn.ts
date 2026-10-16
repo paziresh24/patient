@@ -177,7 +177,7 @@ export function failureCopy(kind: YaraFailureKind): { text: string; retry: boole
  */
 export function fallbackSearchUrl(userText: string): string {
   // `ref` puts the search on the search-box route (gateway allow-list); a bare `/s/?text=` gets the old engine.
-  return `/s/?text=${encodeURIComponent(String(userText ?? '').trim())}&ref=yara_chat`;
+  return `/s/?text=${encodeURIComponent(String(userText ?? '').trim())}&ref=yara_chat_exit`;
 }
 
 export interface YaraSuggestion {
