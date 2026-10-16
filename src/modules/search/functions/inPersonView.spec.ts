@@ -56,8 +56,18 @@ describe('in-person view', () => {
     expect(toInPersonCard(onlineOnly)).toBe(onlineOnly);
   });
 
-  it('cards without an online-visit button keep their identity; the list too', () => {
-    const inPersonOnly = { ...liveCard(), actions: [liveCard().actions[1]] };
+  it('the card as the search API sends it in this view (no online button, online price data kept): no price line', () => {
+    // search-service drops the button for turn_type=non-consult but keeps consult_services (profile preview).
+    const fromApi = { ...liveCard(), actions: [liveCard().actions[1]] };
+    const card = toInPersonCard(fromApi);
+    expect(card.actions.map(a => a.title)).toEqual(['نوبت‌دهی']);
+    expect(card.consult_services).toEqual([]);
+    expect((card as { price?: unknown }).price).toBeUndefined();
+    expect(fromApi.consult_services).toHaveLength(1);
+  });
+
+  it('cards with nothing online keep their identity; the list too', () => {
+    const inPersonOnly = { ...liveCard(), actions: [liveCard().actions[1]], consult_services: [] };
     const centre = { _id: 'center_1', title: 'کلینیک' };
     const list: Array<{ _id: string; actions?: unknown }> = [inPersonOnly, centre];
     expect(toInPersonResults(list)).toBe(list);
