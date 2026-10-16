@@ -59,7 +59,7 @@ describe('in-person view', () => {
   it('cards without an online-visit button keep their identity; the list too', () => {
     const inPersonOnly = { ...liveCard(), actions: [liveCard().actions[1]] };
     const centre = { _id: 'center_1', title: 'کلینیک' };
-    const list = [inPersonOnly, centre];
+    const list: Array<{ _id: string; actions?: unknown }> = [inPersonOnly, centre];
     expect(toInPersonResults(list)).toBe(list);
     const mixed = [inPersonOnly, liveCard()];
     const out = toInPersonResults(mixed);

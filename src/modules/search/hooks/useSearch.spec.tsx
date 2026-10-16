@@ -112,7 +112,7 @@ describe('useSearch — «نوبت حضوری» filter shows in-person booking o
     const { result } = renderHook(() => useSearch());
     expect(result.current.isInPersonView).toBe(true);
     expect(result.current.result[0].actions.map((a: any) => a.title)).toEqual(['نوبت‌دهی']);
-    expect(result.current.result[0].consult_services).toEqual([]);
+    expect((result.current.result[0] as any).consult_services).toEqual([]);
     expect(result.current.searchConsultResponseData).toEqual({});
   });
 
@@ -122,6 +122,6 @@ describe('useSearch — «نوبت حضوری» filter shows in-person booking o
     const { result } = renderHook(() => useSearch());
     expect(result.current.isInPersonView).toBeFalsy();
     expect(result.current.result[0]).toEqual(card);
-    expect(result.current.searchConsultResponseData.search.result[0]._id).toBe('p');
+    expect((result.current.searchConsultResponseData as any).search.result[0]._id).toBe('p');
   });
 });
