@@ -30,7 +30,8 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   if (!hold) shown.current = live;
   const { selectedCategory, selectedSubCategory, searchCity } = shown.current ?? live;
   // Follows the URL at once: tapping the banner itself switches to consult and hides it, as before.
-  const { isConsult } = live;
+  // «نوبت حضوری» chosen: the patient asked for in-person, so no online-visit invitation (functions/inPersonView.ts).
+  const { isConsult, isInPersonView } = live;
   const { changeRoute } = useSearchRouting();
   const { handleOpen, handleClose, modalProps } = useModal();
 
@@ -86,7 +87,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     handleClick();
   };
 
-  if (isConsult || !shown.current) return null;
+  if (isConsult || isInPersonView || !shown.current) return null;
 
   if (!selectedCategory?.title) {
     return (
