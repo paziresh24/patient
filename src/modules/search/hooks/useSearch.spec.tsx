@@ -106,12 +106,14 @@ describe('useSearch — «نوبت حضوری» filter shows in-person booking o
 
   const withPromoted = () => ({ ...response([card]), promoted_online_visit: promoted });
 
-  it('turn_type=non-consult: no online button, no online price data, no promoted online-visit card', () => {
+  it('turn_type=non-consult: the page renders what search-service sent, minus the online price data', () => {
+    // search-service (!49) sends this view without the online button and without promoted_online_visit.
+    const apiCard = { ...card, actions: [inPerson] };
     mockRouter = { query: { params: ['tehran'], text: 'قلب', turn_type: 'non-consult' }, asPath: '/s/tehran/?text=قلب&turn_type=non-consult' };
-    mockRequest = { data: withPromoted(), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    mockRequest = { data: response([apiCard]), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
     const { result } = renderHook(() => useSearch());
     expect(result.current.isInPersonView).toBe(true);
-    expect(result.current.result[0].actions.map((a: any) => a.title)).toEqual(['نوبت‌دهی']);
+    expect(result.current.result[0].actions).toEqual([inPerson]);
     expect((result.current.result[0] as any).consult_services).toEqual([]);
     expect(result.current.searchConsultResponseData).toEqual({});
   });

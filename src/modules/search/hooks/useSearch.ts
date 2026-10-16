@@ -151,11 +151,12 @@ export const useSearch = () => {
   // markup (which still reads `searchConsultResponse.search.result[...]`) keeps rendering byte-identical
   // output. `is_promoted` is stamped onto the card item itself so the generic result-card repeater can
   // branch its click analytics off `currentItem.is_promoted` without any new prop plumbing.
-  // «نوبت حضوری» filter: no online-visit offers on the page (functions/inPersonView.ts).
+  // «نوبت حضوری» filter: search-service already leaves out the promoted card and the online-visit
+  // button; the front-end only clears the price line it builds itself (functions/inPersonView.ts).
   const inPersonView = isInPersonView(query.turn_type);
 
   const searchConsultResponseData = useMemo(() => {
-    if (!promotedOnlineVisit || inPersonView) return {};
+    if (!promotedOnlineVisit) return {};
     const items = [
       promotedOnlineVisit.banner,
       promotedOnlineVisit.card ? { ...promotedOnlineVisit.card, is_promoted: promotedOnlineVisit.is_promoted } : undefined,
@@ -164,7 +165,7 @@ export const useSearch = () => {
       search: { result: items },
       display_index: promotedOnlineVisit.display_index,
     };
-  }, [promotedOnlineVisit, inPersonView]);
+  }, [promotedOnlineVisit]);
 
   const [result, setResult] = useState(search?.result ?? []);
   const [isLoading, setIsLoading] = useState(searchRequest.isLoading);
