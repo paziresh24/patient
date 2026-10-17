@@ -143,9 +143,9 @@ export const Services = ({
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
-  // Owner finding 2026-10-17: 79% of profile views land on a doctor with no online visit at all
-  // (onlineVisitVisibility.reason === 'no_bookable_5532'). Flag off by default; rollout target set
-  // separately once the owner names it.
+  // Owner rollout decision 2026-10-17, phase 1: only doctors with neither in-person nor online
+  // booking (the `hasNoBooking && !showOnlineVisit` branch below) — the smallest, lowest-risk
+  // population, to measure impact before widening to doctors who still have in-person.
   const showOnlineVisitSuggestionBanner = useFeatureIsOn('online-visit-no-booking-suggestion');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
   const customize = useCustomize(state => state.customize);
@@ -432,7 +432,14 @@ export const Services = ({
           dcotorCity={doctor?.city_en_slug ?? ''}
           inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
           centers={centers}
+          // Owner rollout 2026-10-17, phase 1: doctors with neither in-person nor online booking.
+          // Flag on → the new unnamed banner replaces the old named SubstituteDoctorsInline here so
+          // the two suggestions never compete on the same profile.
+          showSubstituteDoctor={!showOnlineVisitSuggestionBanner}
         />
+        {showOnlineVisitSuggestionBanner && (
+          <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
+        )}
         {renderServicesPlacementWidgets()}
       </div>
     );
@@ -516,11 +523,6 @@ export const Services = ({
               bookingDisabled={samanLoaded && !canBookPresence}
             />
           ))}
-        {showOnlineVisitSuggestionBanner &&
-          onlineVisitVisibility.reason === 'no_bookable_5532' &&
-          !hasNoBooking && (
-            <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
-          )}
       </div>
 
       {isMobile && !inViewServices && !preview && (

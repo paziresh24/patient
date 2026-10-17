@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { splunkInstance } from '@/common/services/splunk';
 import { buildSubstituteDoctorSearchText } from '@/common/utils/buildSubstituteDoctorSearch';
 
@@ -9,11 +10,14 @@ interface OnlineVisitSuggestionBannerProps {
 }
 
 /**
- * Shown under the booking card when THIS doctor has no online visit at all
- * (onlineVisitVisibility.reason === 'no_bookable_5532') — the 79%-of-views bucket (owner finding,
- * 2026-10-17). Deliberately carries no other doctor's name here: the owner asked that this doctor
- * never be made to look replaced on their own profile. Naming the substitute is deferred to
- * /online-visit-suggestion, one click away.
+ * Shown under the booking card when the doctor has no bookable channel at all — in-person or
+ * online — replacing the old named SubstituteDoctorsInline there for the flagged population
+ * (owner rollout, 2026-10-17, phase 1). Deliberately carries no other doctor's name here: the
+ * owner asked that this doctor never be made to look replaced on their own profile. Naming the
+ * substitute is deferred to /online-visit-suggestion, one click away.
+ *
+ * View + click events both fire here (not just click) so the owner can later compute a real
+ * click-through rate, not just a raw click count with an unknown denominator.
  */
 const OnlineVisitSuggestionBanner = ({ expertises, doctorCity, slug }: OnlineVisitSuggestionBannerProps) => {
   const groupName = expertises?.group_expertises?.[0]?.name;
@@ -24,6 +28,17 @@ const OnlineVisitSuggestionBanner = ({ expertises, doctorCity, slug }: OnlineVis
     ...(groupName ? { group: groupName } : {}),
     from: slug,
   }).toString()}`;
+
+  const viewSentFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!slug || viewSentFor.current === slug) return;
+    viewSentFor.current = slug;
+    splunkInstance('search').sendEvent({
+      group: 'profile_visit_online_doctor_recommendation',
+      type: 'profile_visit_online_doctor_recommendation-view-banner',
+      event: { slug, variant: 'no-online-visit-banner' },
+    });
+  }, [slug]);
 
   const handleClick = () => {
     splunkInstance('search').sendEvent({

@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import random from 'lodash/random';
 import Skeleton from '@/common/components/atom/skeleton';
 import Button from '@/common/components/atom/button';
@@ -34,6 +34,31 @@ const OnlineVisitSuggestionPage = () => {
   );
 
   const doctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)], [searchData.data]);
+
+  // Denominator for the landing page's own click-through rate (continue / view), and a count of
+  // how often the search found nobody — the owner needs both to tell "patients declined" apart
+  // from "we had nobody to suggest".
+  const viewSentFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!doctor?.url || viewSentFor.current === doctor.url) return;
+    viewSentFor.current = doctor.url;
+    splunkInstance('search').sendEvent({
+      group: 'profile_visit_online_doctor_recommendation',
+      type: 'profile_visit_online_doctor_recommendation-view-landing',
+      event: { slug: doctor.url.replace('/dr/', ''), from },
+    });
+  }, [doctor?.url, from]);
+
+  const notFoundSentFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!router.isReady || !searchData.isFetched || doctor || !from || notFoundSentFor.current === from) return;
+    notFoundSentFor.current = from;
+    splunkInstance('search').sendEvent({
+      group: 'profile_visit_online_doctor_recommendation',
+      type: 'profile_visit_online_doctor_recommendation-landing-no-substitute',
+      event: { from },
+    });
+  }, [router.isReady, searchData.isFetched, doctor, from]);
 
   const handleContinue = () => {
     splunkInstance('search').sendEvent({
