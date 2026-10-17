@@ -52,18 +52,33 @@ const OnlineVisitSuggestionBanner = ({ expertises, doctorCity, slug }: OnlineVis
     <Link
       href={href}
       onClick={handleClick}
-      className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-3 hover:border-primary/40"
+      className="block rounded-xl border border-[#DCE5FF] bg-[#EFF3FF] p-4"
     >
-      <span className="flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-full bg-primary/10 text-primary text-sm">
-        💬
-      </span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-slate-800">
-          {groupName ? `یک متخصص ${groupName} دیگر` : 'یک متخصص دیگر'} همین الان آنلاین پاسخگوست
-        </p>
-        <p className="text-xs text-slate-500 mt-0.5">بدون نوبت، بدون رفت‌وآمد - اگر عجله دارید</p>
+      <div className="flex items-center gap-2.5 mb-2.5">
+        <span className="flex items-center justify-center w-8 h-8 rounded-full bg-[#DCE5FF] text-sm">💬</span>
+        <span className="text-sm font-bold text-[#2A4FD9]">
+          {groupName ? `یک متخصص ${groupName} دیگر` : 'یک متخصص دیگر'}، همین الان آنلاین پاسخگوست
+        </span>
       </div>
-      <span className="text-primary text-sm font-medium whitespace-nowrap">مشاهده</span>
+      <p className="text-xs text-slate-500 mb-2.5">اگر عجله دارید، می‌توانید با یک متخصص دیگر مشورت کنید</p>
+      <ul className="flex flex-col gap-1.5 mb-3 text-xs text-slate-600">
+        <li className="flex items-center gap-1.5">
+          <span className="text-primary">✓</span>
+          <span>همین الان، بدون نوبتِ روزها بعد</span>
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="text-primary">✓</span>
+          <span>بدون رفت‌وآمد و بدون صف انتظار</span>
+        </li>
+        <li className="flex items-center gap-1.5">
+          <span className="text-primary">✓</span>
+          <span>پیگیری در همان گفت‌وگو، هر زمان که بخواهید</span>
+        </li>
+      </ul>
+      <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2.5">
+        <span className="text-sm font-semibold text-[#2A4FD9]">دیدن این متخصص و شروع ویزیت آنلاین</span>
+        <span className="text-[#2A4FD9]">&larr;</span>
+      </div>
     </Link>
   );
 };
