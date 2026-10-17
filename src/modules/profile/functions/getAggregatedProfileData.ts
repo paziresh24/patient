@@ -21,7 +21,6 @@ import {
   fetchFullName,
   fetchGallery,
   fetchImage,
-  fetchInternalLinks,
   fetchKeywordTags,
   fetchMedicalCode,
   fetchOnlineServices,
@@ -37,7 +36,6 @@ import {
   findConsultCenter,
   resolveEffectiveUserData,
   resolveNameParts,
-  resolveRelatedSpecialityLinks,
 } from './profilePieces';
 
 // ================= Main Aggregator Function =================
@@ -251,9 +249,8 @@ export async function getAggregatedProfileData(
   });
 
   // Everything below only populates pieces for assembleProfile — run the remaining
-  // fetches concurrently. resolveRelatedSpecialityLinks/findConsultCenter read only
-  // centers/expertise/fullName from the batch (online-service hydration and gallery
-  // never touch city slugs or center ids), so they are safe to resolve here.
+  // fetches concurrently. findConsultCenter reads only centers from the batch
+  // (online-service hydration and gallery never touch center ids), so it is safe to resolve here.
   // Biography keeps its exact legacy failure mode: the retry is NOT caught, so a
   // rejection still fails the whole aggregation (all other fetches catch themselves).
   const bio: any = v(biography);
@@ -275,16 +272,13 @@ export async function getAggregatedProfileData(
     ? fetchOnlineServices(validatedSlug)
     : Promise.resolve({ services: null, channels: [] });
 
-  const internalLinksPromise = fetchInternalLinks(resolveRelatedSpecialityLinks(pieces));
-
-  const [biographyPiece, keywordTagsPiece, galleryPiece, pageViewPiece, onlineServicesPiece, internalLinksPiece] =
+  const [biographyPiece, keywordTagsPiece, galleryPiece, pageViewPiece, onlineServicesPiece] =
     await Promise.all([
       biographyPromise,
       keywordTagsPromise,
       galleryPromise,
       pageViewPromise,
       onlineServicesPromise,
-      internalLinksPromise,
     ]);
 
   pieces.biography = biographyPiece;
@@ -293,7 +287,6 @@ export async function getAggregatedProfileData(
   pieces.pageView = pageViewPiece;
   pieces.onlineServices = onlineServicesPiece.services;
   pieces.onlineChannels = onlineServicesPiece.channels;
-  pieces.internalLinks = internalLinksPiece;
 
   // Log to Splunk if fullname values were null
   const doctorFullName = pieces.fullName;

@@ -267,13 +267,6 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
   );
   const tagsReady = partial.fullName !== undefined && partial.centers !== undefined;
   const tags = useQuery(key('tags', s), nn(() => P.fetchKeywordTags(s, partial.fullName, partial.centers ?? null)), { ...opts(tagsReady), placeholderData: seedPieces.keywordTags });
-  const linksReady = partial.centers !== undefined && partial.expertise !== undefined && partial.fullProfile !== undefined;
-  const relatedLinks = useMemo(
-    () => (linksReady ? P.resolveRelatedSpecialityLinks(partial) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [linksReady, partial.centers, partial.expertise, partial.fullProfile],
-  );
-  const links = useQuery(key('links', s, relatedLinks.join('|')), nn(() => P.fetchInternalLinks(relatedLinks)), opts(linksReady));
 
   // DrProfile user lookup only when slugInfo carries no user_id (as the aggregator).
   const userOn = !university && !!render && !slugInfo?.user_id;
@@ -286,11 +279,10 @@ export function useProgressiveProfile(slug: string, enabled: boolean): Progressi
       partial.centers === undefined ? undefined : !consult ? null : online.isSuccess ? online.data.services : online.isError ? null : undefined,
     onlineChannels: partial.centers === undefined ? undefined : !consult ? [] : online.isSuccess ? online.data.channels : online.isError ? [] : undefined,
     keywordTags: isSettled(tags) ? tags.data ?? [] : undefined,
-    internalLinks: settledValue(links),
     userData,
   };
 
-  const queries = [nav, name, expertise, image, bio, centers, gallery, rate, waiting, pageView, reviews, code, risman, online, tags, links, user];
+  const queries = [nav, name, expertise, image, bio, centers, gallery, rate, waiting, pageView, reviews, code, risman, online, tags, user];
   const baseDeps = [university, slug, ...queries.flatMap(r => [r.data, r.status, r.fetchStatus])];
 
   // Pre-assembly: information/centers as the aggregator had them before below-the-fold fetches.
