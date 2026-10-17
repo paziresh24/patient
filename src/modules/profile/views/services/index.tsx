@@ -17,6 +17,7 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import moment from 'jalali-moment';
@@ -142,6 +143,10 @@ export const Services = ({
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
+  // Owner finding 2026-10-17: 79% of profile views land on a doctor with no online visit at all
+  // (onlineVisitVisibility.reason === 'no_bookable_5532'). Flag off by default; rollout target set
+  // separately once the owner names it.
+  const showOnlineVisitSuggestionBanner = useFeatureIsOn('online-visit-no-booking-suggestion');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
   const customize = useCustomize(state => state.customize);
   const { handleOpen: handleOpenAvailabilityModal, modalProps: availabilityModalProps } = useModal();
@@ -511,6 +516,11 @@ export const Services = ({
               bookingDisabled={samanLoaded && !canBookPresence}
             />
           ))}
+        {showOnlineVisitSuggestionBanner &&
+          onlineVisitVisibility.reason === 'no_bookable_5532' &&
+          !hasNoBooking && (
+            <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
+          )}
       </div>
 
       {isMobile && !inViewServices && !preview && (
