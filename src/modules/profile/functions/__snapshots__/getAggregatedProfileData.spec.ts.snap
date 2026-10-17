@@ -152,12 +152,7 @@ exports[`getAggregatedProfileData (legacy) — characterization client call outp
     },
     "profile_backend": "legacy",
     "shouldFetchOnClient": false,
-    "similarLinks": [
-      {
-        "caption": "متخصص داخلی تهران",
-        "link": "/s/tehran/internal/",
-      },
-    ],
+    "similarLinks": [],
     "slug": "دکتر-تست-نمونه-0",
     "symptomes": [],
     "title": "تست نمونه، متخصص داخلی تهران، نوبت دهی آنلاین و شماره تلفن",
@@ -324,12 +319,7 @@ exports[`getAggregatedProfileData (legacy) — characterization server call outp
   },
   "profile_backend": "legacy",
   "shouldFetchOnClient": false,
-  "similarLinks": [
-    {
-      "caption": "متخصص داخلی تهران",
-      "link": "/s/tehran/internal/",
-    },
-  ],
+  "similarLinks": [],
   "slug": "دکتر-تست-نمونه-0",
   "symptomes": [],
   "title": "تست نمونه، متخصص داخلی تهران، نوبت دهی آنلاین و شماره تلفن",
@@ -513,12 +503,7 @@ exports[`getAggregatedProfileData (legacy) — characterization university (part
     },
     "profile_backend": "legacy",
     "shouldFetchOnClient": false,
-    "similarLinks": [
-      {
-        "caption": "متخصص داخلی تهران",
-        "link": "/s/tehran/internal/",
-      },
-    ],
+    "similarLinks": [],
     "slug": "دکتر-تست-نمونه-0",
     "symptomes": [],
     "title": "تست نمونه",

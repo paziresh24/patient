@@ -10,7 +10,6 @@ export enum ServerStateKeysEnum {
   Receipt = 'receipt',
   IsBookmark = 'isBookmark',
   SlugProfile = 'slugProfile',
-  InternalLinks = 'internalLinks',
   Feedbacks = 'feedbacks',
   ServerTime = 'serverTime',
   AvailabilityNotification = 'availabilityNotification',

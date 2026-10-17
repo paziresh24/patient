@@ -52,7 +52,6 @@ export const fixtureResponses = {
     },
   ],
   onlineChannels: ['chat'],
-  internalLinks: [{ title: 'متخصص داخلی تهران', link: '/s/tehran/internal/' }],
   widgets: [],
   bikoInsurance: null,
   centerFacilities: {},

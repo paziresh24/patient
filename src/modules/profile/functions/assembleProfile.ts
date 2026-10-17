@@ -116,16 +116,6 @@ export function assembleProfile(pieces: ProfilePieces, ctx: AssembleContext): { 
 
   const { expertisesWithGroups } = resolveExpertisesWithGroups(pieces, expertises);
 
-  // Prefer internal-links based items for "تخصص های مرتبط" when available
-  let similarLinks = rawSimilarLinks;
-  if (Array.isArray(pieces.internalLinks)) {
-    const enrichedLinks = pieces.internalLinks.map((item: any) => ({
-      caption: item.title,
-      link: item.link || item.orginalLink,
-    }));
-    if (enrichedLinks.length > 0) similarLinks = enrichedLinks;
-  }
-
   const userData = resolveEffectiveUserData(pieces);
   const widgets = pieces.widgets?.widgets ?? [];
   const widgetsData = pieces.widgets?.widgetsData ?? {};
@@ -161,7 +151,7 @@ export function assembleProfile(pieces: ProfilePieces, ctx: AssembleContext): { 
       symptomes,
       history,
       onlineVisit: onlineVisitReady ? onlineVisit : undefined,
-      similarLinks: has('internalLinks') ? similarLinks ?? [] : undefined,
+      similarLinks: has('fullProfile') ? rawSimilarLinks ?? [] : undefined,
       waitingTimeInfo: has('waitingTime') ? waitingTimeInfo : undefined,
       isBulk: !!(
         centers?.every?.((c: any) => c.status === 2) || centers?.every?.((c: any) => c.services?.every?.((s: any) => !s.hours_of_work))

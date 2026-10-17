@@ -75,7 +75,6 @@ jest.mock(
       fetchGallery: jest.fn(),
       fetchPageView: jest.fn(),
       fetchOnlineServices: jest.fn(),
-      fetchInternalLinks: jest.fn(),
       fetchUserData: jest.fn(),
       fetchWidgets: jest.fn(),
       fetchBikoInsurance: jest.fn(),
@@ -132,7 +131,6 @@ const setupHappyPath = (slowMs = 90) => {
   piecesMocks.fetchGallery.mockImplementation(() => slow(slowMs, [{ id: 'g1' }]));
   piecesMocks.fetchPageView.mockImplementation(() => slow(slowMs, 5));
   piecesMocks.fetchOnlineServices.mockImplementation(() => slow(slowMs, { services: [], channels: ['chat'] }));
-  piecesMocks.fetchInternalLinks.mockImplementation(() => slow(slowMs, []));
   piecesMocks.fetchUserData.mockImplementation(() => slow(slowMs, { user_id: '42' }));
   piecesMocks.fetchWidgets.mockResolvedValue({ widgets: [], widgetsData: {} });
   piecesMocks.fetchBikoInsurance.mockResolvedValue(null);
