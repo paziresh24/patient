@@ -76,8 +76,8 @@ const OnlineVisitSuggestionPage = () => {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F8FAFB]" dir="rtl">
-      <div className="flex-1 w-full max-w-md md:max-w-xl mx-auto px-4 pt-4 flex flex-col gap-3.5">
+    <div className="min-h-screen bg-[#F8FAFB] flex flex-col md:items-center md:justify-center" dir="rtl">
+      <div className="w-full max-w-md mx-auto px-4 pt-4 md:pt-0 pb-4 flex flex-col gap-3.5">
         <button onClick={() => router.back()} className="flex items-center gap-1.5 text-sm text-slate-500 self-start">
           <span>&larr;</span>
           <span>ویزیت آنلاین</span>
@@ -131,9 +131,7 @@ const OnlineVisitSuggestionPage = () => {
             </div>
           ))}
         </div>
-      </div>
 
-      <div className="sticky bottom-0 w-full max-w-md md:max-w-xl mx-auto px-4 py-3.5 bg-white border-t border-slate-100">
         <Button block disabled={!doctor} onClick={handleContinue}>
           ادامه و پرداخت ویزیت آنلاین
         </Button>
