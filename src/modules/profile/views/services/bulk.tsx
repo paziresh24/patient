@@ -3,8 +3,7 @@ import Card from '@/common/components/atom/card';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
-import NoBookingContact from '@/modules/samanBooking/NoBookingContact';
-import SubstituteDoctorsInline from '@/modules/samanBooking/SubstituteDoctorsInline';
+import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 
 interface BulkServiceProps {
@@ -13,8 +12,6 @@ interface BulkServiceProps {
   availableTime?: string;
   dcotorCity: string;
   inPersonCity?: string;
-  /** Profile centers — feed NoBookingContact (the doctor's own phone/address), shown above the substitutes. */
-  centers?: any[];
   /** Only show substitute when doctor has no bookable channel at all (online or in-person). Hidden when availableTime is set. */
   showSubstituteDoctor?: boolean;
 }
@@ -25,7 +22,6 @@ export const BulkService = ({
   availableTime,
   dcotorCity,
   inPersonCity,
-  centers,
   showSubstituteDoctor = true,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
@@ -51,16 +47,14 @@ export const BulkService = ({
         </div>
       )}
       {shouldShowSubstitute && !customize.partnerKey && (
-        <>
-          <NoBookingContact centers={centers} displayName={displayName} />
-          <SubstituteDoctorsInline
-            displayName={displayName}
-            expertises={expertises}
-            doctorCity={dcotorCity}
-            inPersonCity={inPersonCity}
-            id="bulk-substitute-inline"
-          />
-        </>
+        <SubstituteDoctorButton
+          displayName={displayName}
+          expertises={expertises}
+          doctorCity={dcotorCity}
+          inPersonCity={inPersonCity}
+          buttonId="bulk-profile-button"
+          autoOpenDelay={6000}
+        />
       )}
       {shouldShowSubstitute && customize.partnerKey && (
         <PartnerSubstituteDoctorButton

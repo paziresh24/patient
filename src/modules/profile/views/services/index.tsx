@@ -17,6 +17,7 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import moment from 'jalali-moment';
@@ -142,6 +143,10 @@ export const Services = ({
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
+  // Owner rollout decision 2026-10-17, phase 1: only doctors with neither in-person nor online
+  // booking (the `hasNoBooking && !showOnlineVisit` branch below) — the smallest, lowest-risk
+  // population, to measure impact before widening to doctors who still have in-person.
+  const showOnlineVisitSuggestionBanner = useFeatureIsOn('online-visit-no-booking-suggestion');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
   const customize = useCustomize(state => state.customize);
   const { handleOpen: handleOpenAvailabilityModal, modalProps: availabilityModalProps } = useModal();
@@ -426,8 +431,14 @@ export const Services = ({
           availableTime={sortedAvalaibleTime()}
           dcotorCity={doctor?.city_en_slug ?? ''}
           inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
-          centers={centers}
+          // Owner rollout 2026-10-17, phase 1: doctors with neither in-person nor online booking.
+          // Flag on → the new unnamed banner replaces the old named substitute-doctor suggestion here so
+          // the two suggestions never compete on the same profile.
+          showSubstituteDoctor={!showOnlineVisitSuggestionBanner}
         />
+        {showOnlineVisitSuggestionBanner && (
+          <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
+        )}
         {renderServicesPlacementWidgets()}
       </div>
     );
