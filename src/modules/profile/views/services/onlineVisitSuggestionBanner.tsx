@@ -11,7 +11,7 @@ interface OnlineVisitSuggestionBannerProps {
 
 /**
  * Shown under the booking card when the doctor has no bookable channel at all — in-person or
- * online — replacing the old named SubstituteDoctorsInline there for the flagged population
+ * online — replacing the old named substitute-doctor suggestion there for the flagged population
  * (owner rollout, 2026-10-17, phase 1). Deliberately carries no other doctor's name here: the
  * owner asked that this doctor never be made to look replaced on their own profile. Naming the
  * substitute is deferred to /online-visit-suggestion, one click away.

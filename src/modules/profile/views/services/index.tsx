@@ -431,9 +431,8 @@ export const Services = ({
           availableTime={sortedAvalaibleTime()}
           dcotorCity={doctor?.city_en_slug ?? ''}
           inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
-          centers={centers}
           // Owner rollout 2026-10-17, phase 1: doctors with neither in-person nor online booking.
-          // Flag on → the new unnamed banner replaces the old named SubstituteDoctorsInline here so
+          // Flag on → the new unnamed banner replaces the old named substitute-doctor suggestion here so
           // the two suggestions never compete on the same profile.
           showSubstituteDoctor={!showOnlineVisitSuggestionBanner}
         />

@@ -7,7 +7,7 @@ var mockResults: any = { isLoading: false, isFetching: false, data: { search: { 
 jest.mock('@/common/apis/services/search/search', () => ({ useSearch: (...args: any[]) => { mockSearch(...args); return mockResults; } }));
 jest.mock('next/router', () => ({ useRouter: () => ({ back: mockBack }) }));
 jest.mock('@/common/components/atom/modal', () => ({ __esModule: true, default: ({ isOpen, children, onClose }: any) => isOpen ? <div role="dialog"><button onClick={onClose}>بستن</button>{children}</div> : null }));
-jest.mock('@/modules/samanBooking/SubstituteDoctorSuggestion', () => ({ SubstituteDoctorSuggestion: ({ doctor }: any) => <a href={doctor.url}>{doctor.title ?? doctor.display_name}</a> }));
+jest.mock('@/modules/samanBooking/SubstituteDoctorButton', () => ({ SubstituteDoctorSuggestion: ({ doctor }: any) => <a href={doctor.url}>{doctor.title ?? doctor.display_name}</a> }));
 const doctor = (slug: string) => ({ id: slug, type: 'doctor', slug, url: `/dr/${slug}/`, display_name: slug, actions: [{ title: 'ویزیت آنلاین' }] });
 beforeEach(() => { mockSearch.mockClear(); mockResults = { isLoading: false, isFetching: false, data: { search: { result: [] } }, refetch: jest.fn() }; });
 it('excludes the original doctor before limiting and preserves online search order', () => {
