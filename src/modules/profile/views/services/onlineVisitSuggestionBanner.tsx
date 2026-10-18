@@ -64,7 +64,7 @@ const OnlineVisitSuggestionBanner = ({ expertises, doctorCity, slug }: OnlineVis
       <ul className="flex flex-col gap-1.5 mb-3 text-xs text-slate-600">
         <li className="flex items-center gap-1.5">
           <span className="text-primary">✓</span>
-          <span>همین الان، بدون نوبتِ روزها بعد</span>
+          <span>همین الان، بدون نوبت‌دهی ویزیت شوید</span>
         </li>
         <li className="flex items-center gap-1.5">
           <span className="text-primary">✓</span>
@@ -72,11 +72,11 @@ const OnlineVisitSuggestionBanner = ({ expertises, doctorCity, slug }: OnlineVis
         </li>
         <li className="flex items-center gap-1.5">
           <span className="text-primary">✓</span>
-          <span>پیگیری در همان گفت‌وگو، هر زمان که بخواهید</span>
+          <span>گفت‌وگوی متنی و تلفنی در هر زمان که شما بخواهید</span>
         </li>
       </ul>
       <div className="flex items-center justify-between rounded-lg bg-white px-3 py-2.5">
-        <span className="text-sm font-semibold text-[#2A4FD9]">دیدن این متخصص و شروع ویزیت آنلاین</span>
+        <span className="text-sm font-semibold text-[#2A4FD9]">شروع ویزیت آنلاین و گفت‌وگو با این متخصص</span>
         <span className="text-[#2A4FD9]">&larr;</span>
       </div>
     </Link>
