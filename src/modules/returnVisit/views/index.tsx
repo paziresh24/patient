@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useRouter } from 'next/router';
+import { useQuery } from '@tanstack/react-query';
 
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text';
@@ -8,6 +9,8 @@ import Seo from '@/common/components/layouts/seo';
 import { CENTERS } from '@/common/types/centers';
 import { useDoctorCenterServices } from '@/common/apis/services/doctor/getDoctorCenterServices';
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
+import { getRateDetailsData, mapRateDetailsToCardRate } from '@/modules/profile/functions/getRateDetailsData';
+import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 
 const CHECKLIST = [
   'بررسی اینکه علائم قبلی کاملاً برطرف شده‌اند',
@@ -28,15 +31,27 @@ const ReturnVisitLanding = () => {
 
   const { fullName } = useFactorDoctorData(doctorSlug);
   const doctorName = useMemo(() => [fullName.data?.name, fullName.data?.family].filter(Boolean).join(' '), [fullName.data]);
-  const doctorInitials = useMemo(() => [fullName.data?.name?.[0], fullName.data?.family?.[0]].filter(Boolean).join(''), [fullName.data]);
 
+  const { data: rateDetails } = useQuery(['returnVisitDoctorRate', doctorSlug], () => getRateDetailsData({ slug: doctorSlug }), {
+    enabled: !!doctorSlug,
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+  const rate = mapRateDetailsToCardRate(rateDetails);
+
+  // Any consult-service row is enough to send the patient straight to the invoice — the invoice
+  // page itself (FactorWrapper/OnlineVisitUnavailable) is what decides and explains availability;
+  // this page never dead-ends on the doctor's profile.
   const services = useDoctorCenterServices(doctorSlug, CENTERS.CONSULT);
-  const bookableServiceId = services.data?.find(item => item.can_booking)?.service.id;
-  const noServiceAvailable = services.isFetched && !bookableServiceId;
+  const serviceId = services.data?.[0]?.service.id;
 
   const handleContinue = () => {
     if (!doctorSlug) return;
-    router.push(`/factor/v2/${doctorSlug}/${bookableServiceId ?? ''}`);
+    if (serviceId) {
+      router.push(`/factor/v2/${doctorSlug}/${serviceId}`);
+    } else {
+      router.push(`/booking/${doctorSlug}/?centerId=${CENTERS.CONSULT}&skipTimeSelectStep=true`);
+    }
   };
 
   return (
@@ -44,11 +59,14 @@ const ReturnVisitLanding = () => {
       <Seo title="چرا دوباره ویزیت لازم است" noIndex />
 
       <main className="mx-auto flex w-full max-w-md flex-col gap-4 p-5 pt-8">
-        <div className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-blue-50 text-2xl text-primary">♥</div>
-
-        <Text fontWeight="bold" fontSize="lg" className="leading-8">
-          چرا لازم است دوباره ویزیت شوید؟
-        </Text>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-[44px] w-[44px] flex-none items-center justify-center rounded-full bg-red-50 text-xl text-red-500">
+            ♥
+          </div>
+          <Text fontWeight="bold" fontSize="lg" className="leading-8">
+            چرا لازم است دوباره ویزیت شوید؟
+          </Text>
+        </div>
 
         <Text fontSize="sm" className="leading-8 text-slate-600">
           {doctorName ? `دکتر ${doctorName}` : 'پزشک شما'} طبق مشاوره‌ی قبلی شما، صلاح دیده بعد از یک دوره‌ی درمان، وضعیت‌تان دوباره بررسی
@@ -68,29 +86,23 @@ const ReturnVisitLanding = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-          <div className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-primary text-[13px] font-bold text-white">
-            {doctorInitials || '؟'}
-          </div>
-          <Text fontSize="xs" className="leading-7 text-slate-600">
-            ویزیت آنلاین با {doctorName ? `دکتر ${doctorName}` : 'همان پزشک'}، همان پزشک قبلی‌تان
-          </Text>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+          <DoctorInfo
+            slug={doctorSlug}
+            extra={
+              rate && (
+                <div className="flex items-center gap-1 mt-2 text-xs">
+                  <span className="h-5 px-2 rounded-full bg-green-600 text-slate-50 font-medium flex items-center">{rate.text}</span>
+                  <span className="text-slate-600">رضایت ({rate.count.toLocaleString('fa-IR')} نظر)</span>
+                </div>
+              )
+            }
+          />
         </div>
 
-        {noServiceAvailable ? (
-          <>
-            <Text fontSize="sm" className="text-center text-slate-500">
-              امکان رزرو مستقیم فعلاً نیست؛ از پروفایل پزشک نوبت بگیرید.
-            </Text>
-            <Button className="mt-1.5" block onClick={() => router.push(`/dr/${doctorSlug}`)} disabled={!doctorSlug}>
-              مشاهده پروفایل پزشک
-            </Button>
-          </>
-        ) : (
-          <Button className="mt-1.5" block onClick={handleContinue} loading={services.isLoading} disabled={!doctorSlug}>
-            رزرو و پرداخت نوبت
-          </Button>
-        )}
+        <Button className="mt-1.5" block onClick={handleContinue} loading={services.isLoading} disabled={!doctorSlug}>
+          رزرو و پرداخت نوبت
+        </Button>
       </main>
     </LayoutWithHeaderAndFooter>
   );
