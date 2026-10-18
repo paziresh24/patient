@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { faNumber } from '../../constants';
-import { useJabazDemand } from '../../demand';
+import { JABAZ_DEMAND_FALLBACK, useJabazDemand } from '../../demand';
 import { useMounted } from '../../prototype';
 import { useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
@@ -60,7 +60,8 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   };
 
   const inQueue = mounted && !!membership;
-  const showDemand = !!demand && !inQueue;
+  const showDemand = !inQueue;
+  const demandText = demand?.text ?? JABAZ_DEMAND_FALLBACK;
 
   return (
     <section
@@ -77,7 +78,7 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
           <span className="text-amber-600">
             <StopwatchIcon />
           </span>
-          {demand.text}
+          {demandText}
         </span>
       )}
       <div className="flex items-center justify-between gap-3">

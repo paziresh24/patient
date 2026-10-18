@@ -11,13 +11,16 @@ import { useJabazStore } from '../../store/jabazStore';
 import * as scenes from '../scene/scenes';
 import { Scene } from '../shared';
 
-/** What the patient gets, as outcomes: effort taken off them, speed, choice, help, and a way out. */
+/**
+ * What the patient gets, as outcomes (docs: booking-waitlist requirements §۱, §۴): the opening-minute rush
+ * that feels like a lottery replaced by a fair order, a one-tap confirmation, a seat they can always see.
+ */
 const FEATURES = [
-  'رزرو خودکار نوبت، بدون حضور سر ساعت',
-  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه فرصت برای تأیید`,
-  'صف چند پزشک با یک اشتراک',
+  'رزرو خودکار به ترتیب صف، بدون رقابت سر ساعت',
+  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه فرصت برای تأیید با یک لمس`,
+  'ورود به صف پزشکان پرنوبت با یک اشتراک',
+  'مشاهدهٔ جایگاه شما در صف، در هر لحظه',
   'پشتیبانی اختصاصی نوبت‌دهی، ۲۴ ساعته',
-  'خروج از صف در هر زمان',
 ];
 
 const FAQ = [
@@ -47,7 +50,7 @@ const FAQ = [
   },
   {
     q: 'آیا مبلغ اشتراک بازگردانده می‌شود؟',
-    a: 'مبلغ اشتراک پس از پرداخت بازگردانده نمی‌شود. اشتراک شما تا پایان یک ماه فعال می‌ماند و در این مدت می‌توانید بدون پرداخت دوباره در صف پزشکان دیگر نیز قرار بگیرید. زمان رسیدن نوبت به لغو یا اضافه شدن نوبت‌های پزشک بستگی دارد.',
+    a: 'مبلغ اشتراک به‌طور معمول بازگردانده نمی‌شود، اما در موارد استثنایی امکان بازگشت وجه وجود دارد. کافی است درخواست خود را از طریق پشتیبانی ثبت کنید؛ درخواست شما بررسی می‌شود و در صورت تأیید، مبلغ به حساب شما بازگردانده می‌شود.',
   },
 ];
 
@@ -101,7 +104,7 @@ export const JabazCheckoutView = () => {
             <Scene svg={scenes.front} className="w-[232px] mx-auto" />
           </div>
           <h1 className="m-0 mt-2 text-[17px] font-bold text-[#2B2F33]">اشتراک یک‌ماهه {JABAZ_NAME}</h1>
-          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت پزشکان پرمراجعه، بدون پیگیری مداوم</p>
+          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت پزشکان پرمراجعه</p>
         </div>
 
         <div className="overflow-hidden border-2 border-solid rounded-xl border-primary" data-testid="jabaz-plan">

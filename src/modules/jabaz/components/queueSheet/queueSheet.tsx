@@ -77,8 +77,8 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
           <div className="flex flex-col gap-1">
             <span className="text-[15px] font-bold text-[#2B2F33]">{title}</span>
             <span className="text-[13px] leading-[1.8] text-slate-500">
-              بدون نیاز به پیگیری و حضور سر ساعت؛ نوبت‌های این پزشک، چه نوبت‌های تازه و چه نوبت‌های لغوشده، به ترتیب صف برای شما رزرو
-              می‌شود.
+              دیگر لازم نیست سر ساعت بازگشایی منتظر بمانید؛ نوبت‌های این پزشک به ترتیب صف به اعضا می‌رسد و هر زمان نوبت شما شد، با
+              پیامک اطلاع می‌دهیم.
             </span>
             {mode === 'subscriber' && subscription && (
               <span className="self-start inline-flex items-center gap-1.5 mt-1.5 px-3 py-1 text-xs font-semibold text-green-700 rounded-full bg-green-50">
