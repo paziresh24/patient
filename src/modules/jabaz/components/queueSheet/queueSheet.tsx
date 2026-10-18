@@ -4,8 +4,7 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
-import { JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
-import { formatDate } from '../../functions/formatDateTime';
+import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
 import * as scenes from '../scene/scenes';
@@ -47,14 +46,14 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
     sendDoctorProfileEvent('jabaz_sheet', 'continue', { slug: doctor.slug, mode });
     if (mode === 'member') {
       onClose();
-      router.push(JABAZ_ROUTES.myTurns);
+      router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}`);
       return;
     }
     withLogin(() => {
       if (mode === 'subscriber') {
         joinWithSubscription(doctor);
         onClose();
-        router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}`);
+        router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}&joined=1`);
         return;
       }
       setDraft(doctor);
@@ -64,30 +63,22 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   };
 
   const title = {
-    new: 'در صف انتظار ثبت نوبت این پزشک قرار بگیرید',
+    new: 'در صف انتظار دریافت نوبت این پزشک قرار بگیرید',
     empty: 'اولین نفر صف انتظار این پزشک باشید',
-    subscriber: 'با اشتراک فعال خود در صف این پزشک قرار بگیرید',
+    subscriber: '',
     member: 'شما در صف انتظار این پزشک هستید',
   }[mode];
 
   return (
-    <Modal name="jabaz-queue" title="صف انتظار دریافت نوبت" isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
+    <Modal name="jabaz-queue" title="" isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
       <div className="flex flex-col" data-testid="jabaz-queue-sheet" data-mode={mode}>
         <div className="flex flex-col gap-4 px-5 pt-4 pb-6">
           <div className="flex flex-col gap-1">
-            <span className="text-[15px] font-bold text-[#2B2F33]">{title}</span>
+            {title && <span className="text-[15px] font-bold text-[#2B2F33]">{title}</span>}
             <span className="text-[13px] leading-[1.8] text-slate-500">
               دیگر لازم نیست سر ساعت بازگشایی منتظر بمانید؛ نوبت‌های این پزشک به ترتیب صف به اعضا می‌رسد و هر زمان نوبت شما شد، با
               پیامک اطلاع می‌دهیم.
             </span>
-            {mode === 'subscriber' && subscription && (
-              <span className="self-start inline-flex items-center gap-1.5 mt-1.5 px-3 py-1 text-xs font-semibold text-green-700 rounded-full bg-green-50">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M5 12.5l4.5 4.5L19 7.5" />
-                </svg>
-                اشتراک {JABAZ_NAME} شما تا {formatDate(subscription.endsAt, true)} فعال است
-              </span>
-            )}
           </div>
 
           <div className="overflow-hidden border border-solid rounded-xl border-[#DCE5FF]">
@@ -116,8 +107,8 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
                   </>
                 ) : (
                   <>
-                    <span className="text-[13px] text-slate-600">جایگاه شما با ورود به صف:</span>
-                    <span className="text-lg font-extrabold leading-tight text-primary">نفر {faNumber(queueAhead + 1)}</span>
+                    <span className="text-[13px] text-slate-600">افراد حاضر در صف:</span>
+                    <span className="text-lg font-extrabold leading-tight text-[#2B2F33]">{faNumber(queueAhead)} نفر</span>
                   </>
                 )}
               </div>
@@ -145,7 +136,7 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
             </div>
           )}
           <PrimaryButton onClick={handleAction} testId="jabaz-sheet-cta">
-            {mode === 'member' ? 'مشاهده وضعیت در نوبت‌های من' : mode === 'subscriber' ? 'ورود به صف' : 'ادامه و خرید اشتراک'}
+            {mode === 'member' ? 'مشاهده وضعیت' : mode === 'subscriber' ? 'ورود به صف' : 'ادامه و خرید اشتراک'}
           </PrimaryButton>
         </div>
       </div>

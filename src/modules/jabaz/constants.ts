@@ -11,7 +11,7 @@ export const JABAZ_PRICE_TOMAN = 49_000;
 export const JABAZ_SUBSCRIPTION_DAYS = 30;
 
 /** How long a released appointment is held for the patient before it passes to the next person in line. */
-export const JABAZ_HOLD_MINUTES = 15;
+export const JABAZ_HOLD_MINUTES = 20;
 
 /** People already waiting before the patient joins, until the service reports the real number. */
 export const JABAZ_QUEUE_AHEAD = 12;

@@ -17,7 +17,7 @@ export interface JabazDemand {
  * Shown on the rollout profile until the appointment-odds service answers for its doctor (the service is
  * not deployed yet, and the test profile has no booking history). The service's own line replaces it.
  */
-export const JABAZ_DEMAND_FALLBACK = 'کمتر از نیمی از مراجعان، نوبت این پزشک را گرفته‌اند';
+export const JABAZ_DEMAND_FALLBACK = 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند';
 
 /** Same service and setting as the profile's appointment-odds note (`APPOINTMENT_ODDS_API_URL`, empty = off). */
 const endpoint = (): string | null => {

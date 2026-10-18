@@ -4,7 +4,8 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { JABAZ_HOLD_MINUTES, JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import { JABAZ_HOLD_MINUTES, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
@@ -15,18 +16,21 @@ import { Scene } from '../shared';
  * What the patient gets, as outcomes (docs: booking-waitlist requirements §۱, §۴): the opening-minute rush
  * that feels like a lottery replaced by a fair order, a one-tap confirmation, a seat they can always see.
  */
+const DAY = 24 * 3600_000;
+
 const FEATURES = [
-  'رزرو خودکار به ترتیب صف، بدون رقابت سر ساعت',
-  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه فرصت برای تأیید با یک لمس`,
-  'ورود به صف پزشکان پرنوبت با یک اشتراک',
-  'مشاهدهٔ جایگاه شما در صف، در هر لحظه',
+  'دریافت خودکار نوبت به ترتیب صف',
+  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت`,
+  'ورود به صف دریافت نوبت پزشکان پرنوبت',
+  'مشاهدهٔ جایگاه لحظه‌ای',
   'پشتیبانی اختصاصی نوبت‌دهی، ۲۴ ساعته',
+  'بازگشت وجه در صورت عدم رضایت',
 ];
 
 const FAQ = [
   {
     q: 'نوبت چگونه به من می‌رسد؟',
-    a: 'هر نوبتی که برای این پزشک باز شود، چه نوبت‌های تازه و چه نوبت‌هایی که لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، پیامکی با لینک تأیید برایتان ارسال می‌شود.',
+    a: 'نوبت‌هایی که برای پزشک باز یا لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، پیامکی با لینک تأیید برایتان ارسال می‌شود.',
   },
   {
     q: `اگر نوبت را در مهلت ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه تأیید نکنم، چه می‌شود؟`,
@@ -38,19 +42,11 @@ const FAQ = [
   },
   {
     q: 'با یک اشتراک چند نوبت می‌توانم دریافت کنم؟',
-    a: 'با یک اشتراک می‌توانید هم‌زمان در صف چند پزشک باشید؛ از هر پزشک یک نوبت.',
-  },
-  {
-    q: 'جایگاهم در صف را کجا ببینم؟',
-    a: 'جایگاه و وضعیت صف شما همیشه در «نوبت‌های من» در دسترس است و هر زمان بخواهید می‌توانید از همان‌جا از صف خارج شوید.',
-  },
-  {
-    q: 'پس از پایان یک ماه، اشتراک چگونه تمدید می‌شود؟',
-    a: 'تمدید خودکار نیست. سه روز پیش از پایان اشتراک پیامک یادآوری ارسال می‌شود و می‌توانید آن را تمدید کنید.',
+    a: 'با یک اشتراک می‌توانید تا یک ماه وارد صف دریافت نوبت همهٔ پزشکان پرنوبت شوید.',
   },
   {
     q: 'آیا مبلغ اشتراک بازگردانده می‌شود؟',
-    a: 'مبلغ اشتراک به‌طور معمول بازگردانده نمی‌شود، اما در موارد استثنایی امکان بازگشت وجه وجود دارد. کافی است درخواست خود را از طریق پشتیبانی ثبت کنید؛ درخواست شما بررسی می‌شود و در صورت تأیید، مبلغ به حساب شما بازگردانده می‌شود.',
+    a: 'کافی است درخواست خود را از طریق پشتیبانی ثبت کنید؛ درخواست شما بررسی می‌شود و در صورت تأیید، مبلغ کامل به حساب شما بازگردانده می‌شود.',
   },
 ];
 
@@ -85,10 +81,13 @@ export const JabazCheckoutView = () => {
 
   if (!mounted || !allowed) return null;
 
+  // the subscription runs one month from today
+  const validUntil = formatDate(new Date(Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY).toISOString());
+
   const pay = () => {
     setPaying(true);
     const membership = purchase();
-    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}`);
+    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
   };
 
   const handlePay = () => {
@@ -103,8 +102,8 @@ export const JabazCheckoutView = () => {
           <div className="w-full px-4 pt-4 pb-2 rounded-xl bg-[#F5F8FF]">
             <Scene svg={scenes.front} className="w-[232px] mx-auto" />
           </div>
-          <h1 className="m-0 mt-2 text-[17px] font-bold text-[#2B2F33]">اشتراک یک‌ماهه {JABAZ_NAME}</h1>
-          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت پزشکان پرمراجعه</p>
+          <h1 className="m-0 mt-2 text-[17px] font-bold text-[#2B2F33]">اشتراک یک‌ماهه</h1>
+          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت برای پزشکان پرمراجعه</p>
         </div>
 
         <div className="overflow-hidden border-2 border-solid rounded-xl border-primary" data-testid="jabaz-plan">
@@ -117,7 +116,7 @@ export const JabazCheckoutView = () => {
               </span>
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-bold text-[#2B2F33]">اشتراک یک‌ماهه</span>
-                <span className="text-[11px] text-slate-500">اعتبار: یک ماه از زمان پرداخت</span>
+                <span className="text-[11px] text-slate-500" data-testid="jabaz-plan-validity">اعتبار تا {validUntil}</span>
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-slate-900 whitespace-nowrap" data-testid="jabaz-plan-price">

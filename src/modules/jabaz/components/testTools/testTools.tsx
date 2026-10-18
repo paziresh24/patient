@@ -2,7 +2,7 @@ import Modal from '@/common/components/atom/modal/modal';
 import useModal from '@/common/hooks/useModal';
 import classNames from '@/common/utils/classNames';
 import { useRouter } from 'next/router';
-import { JABAZ_QUEUE_AHEAD, JABAZ_ROUTES } from '../../constants';
+import { JABAZ_HOLD_MINUTES, JABAZ_QUEUE_AHEAD, JABAZ_ROUTES, faNumber } from '../../constants';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug, useJabazTester } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
@@ -40,7 +40,7 @@ export const JabazTestTools = ({
   const current = !seat ? null : !isSubscriptionActive(subscription) ? 'expired' : seat.status;
   const states = [
     { key: 'waiting', label: 'در صف' },
-    { key: 'offered', label: 'نوبت آزاد شد (۱۵ دقیقه)' },
+    { key: 'offered', label: `نوبت آزاد شد (${faNumber(JABAZ_HOLD_MINUTES)} دقیقه)` },
     { key: 'missed', label: 'پایان مهلت تأیید' },
     { key: 'expired', label: 'پایان اشتراک' },
   ] as const;
