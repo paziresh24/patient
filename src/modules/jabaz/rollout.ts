@@ -88,5 +88,15 @@ export const useJabazTester = (doctorUserId?: string | number | null) => {
   const userId = useUserInfoStore(state => state.info?.id);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const isOwner = isLogin && !!userId && doctorUserId != null && doctorUserId !== '' && String(doctorUserId) === String(userId);
+  // once the owner's own account is recognised (on the profile), this device keeps the tools on every page
+  // — also for seats joined before the seat carried the doctor's id
+  useEffect(() => {
+    if (!isOwner) return;
+    try {
+      window.localStorage.setItem(OPT_IN_KEY, '1');
+    } catch {
+      // storage blocked: the account check still works where the doctor's id is known
+    }
+  }, [isOwner]);
   return isOwner || optedIn;
 };

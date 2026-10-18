@@ -1,4 +1,5 @@
 import Modal from '@/common/components/atom/modal/modal';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
 import useModal from '@/common/hooks/useModal';
 import ChevronIcon from '@/common/components/icons/chevron';
 import { useRouter } from 'next/router';
@@ -11,7 +12,7 @@ import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor, JabazSubscription } from '../../types';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
 import * as scenes from '../scene/scenes';
-import { DoctorAvatar, Note, OutlineButton, Scene, releaseText } from '../shared';
+import { DoctorAvatar, Note, OutlineButton, Scene, releaseText, SceneCaption } from '../shared';
 
 const DAY = 24 * 3600_000;
 
@@ -72,8 +73,8 @@ const SubscriptionStatus = ({ subscription }: { subscription: JabazSubscription 
 const PurchaseRow = ({ subscription }: { subscription: JabazSubscription }) => {
   const { handleOpen, handleClose, modalProps } = useModal();
   const rows = [
-    { label: 'نوع اشتراک', value: `یک‌ماهه ${JABAZ_NAME}` },
-    { label: 'مبلغ', value: `${faPrice(subscription.pricePaid)} تومان` },
+    { label: 'نوع اشتراک', value: 'یک‌ماهه' },
+    { label: 'مبلغ', value: <TomanPrice>{faPrice(subscription.pricePaid)}</TomanPrice> },
     { label: 'تاریخ پرداخت', value: formatDate(subscription.startedAt, true) },
     { label: 'اعتبار تا', value: formatDate(subscription.endsAt, true) },
     { label: 'کد پیگیری', value: <span dir="ltr">{subscription.trackingCode}</span> },
@@ -133,11 +134,11 @@ const FailedReceipt = ({ doctor }: { doctor: JabazDoctor }) => {
           <div className="flex flex-col gap-3 px-4 py-3 text-[13px]">
             <div className="flex justify-between">
               <span className="text-slate-500">اشتراک:</span>
-              <span className="font-bold">یک‌ماهه {JABAZ_NAME}</span>
+              <span className="font-bold">یک‌ماهه</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">مبلغ:</span>
-              <span className="font-bold">{faPrice(JABAZ_PRICE_TOMAN)} تومان</span>
+              <TomanPrice className="font-bold">{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice>
             </div>
           </div>
         </div>
@@ -219,7 +220,7 @@ export const JabazReceiptView = () => {
             </div>
             <div className="flex flex-col gap-2">
               <Scene svg={scenes.queueWithYou} />
-              <span className="-mt-1 text-xs font-semibold text-right text-[#2A4FD9]">نوبت آزاد بعدی</span>
+              <SceneCaption />
             </div>
             {release && (
               <div className="flex items-center justify-between px-3 py-2.5 text-[13px] bg-white rounded-lg">

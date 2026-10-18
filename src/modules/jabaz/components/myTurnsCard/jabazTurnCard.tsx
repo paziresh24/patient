@@ -1,4 +1,5 @@
 import DropDown from '@/common/components/atom/dropDown';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { ReceiptIcon } from '@/common/components/icons/receipt';
 import ThreeDotsIcon from '@/common/components/icons/threeDots';
 import TrashIcon from '@/common/components/icons/trash';
@@ -124,7 +125,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           />
           <InfoRows
             rows={[
-              { label: 'وضعیت:', value: <Dot>در انتظار آزاد شدن نوبت</Dot> },
+              { label: 'وضعیت:', value: <Dot>در انتظار رسیدن نوبت</Dot> },
               { label: 'بازگشایی بعدی نوبت‌ها:', value: release },
               { label: 'اعتبار اشتراک:', value: `تا ${formatDate(subscription!.endsAt, true)}` },
               { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
@@ -214,7 +215,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           <InfoRows
             rows={[
               { label: 'پایان اشتراک:', value: subscription ? formatDate(subscription.endsAt, true) : '—' },
-              { label: 'هزینهٔ تمدید یک‌ماهه:', value: `${faPrice(JABAZ_PRICE_TOMAN)} تومان` },
+              { label: 'هزینهٔ تمدید یک‌ماهه:', value: <TomanPrice>{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice> },
             ]}
           />
           <div className="pt-1">

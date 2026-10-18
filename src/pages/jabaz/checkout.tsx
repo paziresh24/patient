@@ -1,20 +1,9 @@
-import Seo from '@/common/components/layouts/seo';
-import { withCSR } from '@/common/hoc/withCsr';
-import { withServerUtils } from '@/common/hoc/withServerUtils';
-import JabazCheckoutView from '@/modules/jabaz/components/checkout/checkoutView';
-import { jabazGetLayout } from '@/modules/jabaz/page';
-import type { GetServerSidePropsContext } from 'next';
+import type { GetServerSideProps } from 'next';
 
-/** «جاباز» TP3 — subscription checkout. Renders only for the rollout user (the view checks the local state). */
-const JabazCheckoutPage = () => (
-  <>
-    <Seo title="اشتراک صف ثبت نوبت" noIndex />
-    <JabazCheckoutView />
-  </>
-);
+/** Old address of the queue checkout (shipped 2026-10-18) — the code name «جاباز» is no longer in the URL. */
+export const getServerSideProps: GetServerSideProps = async ({ resolvedUrl }) => ({
+  redirect: { destination: resolvedUrl.replace(/^\/jabaz\//, '/booking-queue/'), permanent: false },
+});
 
-JabazCheckoutPage.getLayout = jabazGetLayout;
-export const getServerSideProps = withCSR(
-  withServerUtils(async (context: GetServerSidePropsContext) => ({ props: { query: context.query } })),
-);
-export default JabazCheckoutPage;
+const JabazOldCheckoutRedirect = () => null;
+export default JabazOldCheckoutRedirect;

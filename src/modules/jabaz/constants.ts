@@ -20,8 +20,8 @@ export const JABAZ_QUEUE_AHEAD = 12;
 export const JABAZ_SUPPORT_URL = 'https://support.paziresh24.com/chats/new?department=3';
 
 export const JABAZ_ROUTES = {
-  checkout: '/jabaz/checkout/',
-  receipt: '/jabaz/receipt/',
+  checkout: '/booking-queue/checkout/',
+  receipt: '/booking-queue/receipt/',
   myTurns: '/patient/appointments/',
 } as const;
 
