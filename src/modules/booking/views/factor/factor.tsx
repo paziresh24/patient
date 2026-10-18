@@ -14,7 +14,6 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import PaymentMethods from '../../components/factor/paymentMethods';
 import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modules/booking/constants/extraWalletTopup';
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
-import { usesKatibeFactorPayment } from '@/modules/booking/utils/usesKatibeFactorPayment';
 
 interface FactorProps {
   bookId: string;
@@ -70,7 +69,6 @@ export const Factor = (props: FactorProps) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(propSelectedPaymentMethod || '');
 
   const useKatibePaymentForEarnestFactor = useFeatureIsOn('use-katibe-payment-for-earnest-factor');
-  const usesKatibePaymentUi = usesKatibeFactorPayment(centerId, useKatibePaymentForEarnestFactor);
   const isExtraWalletTopupFeatureOn = useFeatureIsOn(FACTOR_EXTRA_WALLET_TOPUP_FEATURE);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userInfo = useUserInfoStore(state => state.info);
@@ -80,8 +78,7 @@ export const Factor = (props: FactorProps) => {
       ? Intl.DateTimeFormat().resolvedOptions().timeZone
       : undefined;
 
-  // Non-Katibe centers (most hospitals) pay via center-payment's own gateway — skip Katibe APIs.
-  const walletBalanceQueryEnabled = usesKatibePaymentUi && isLogin;
+  const walletBalanceQueryEnabled = isLogin;
 
   const {
     data: balance,
@@ -104,7 +101,7 @@ export const Factor = (props: FactorProps) => {
       ...(balanceForPaymentMethods !== undefined ? { balance: balanceForPaymentMethods } : {}),
     },
     {
-      enabled: usesKatibePaymentUi && !!totalPrice && !loading,
+      enabled: !!totalPrice && !loading,
       keepPreviousData: true,
     },
   );
@@ -112,10 +109,10 @@ export const Factor = (props: FactorProps) => {
   const guestPaymentMethods = [
     { payment_method: 'saman', title: 'درگاه پرداخت سامان', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/sep.svg', html_content: '', display_amount: '' },
   ];
-  // Katibe path: API list (local saman only until it responds). Non-Katibe: no methods UI; center-payment uses its gateway.
-  const paymentMethods = !usesKatibePaymentUi ? [] : !paymentMethodsData ? guestPaymentMethods : apiPaymentMethods;
-  const additionalContent = usesKatibePaymentUi ? paymentMethodsData?.data?.data?.additional_html || '' : '';
-  const payment_description_html = usesKatibePaymentUi ? paymentMethodsData?.data?.data?.payment_description_html || '' : '';
+  // Guests get exactly what the payment-methods API returns; the local list is only a fallback until it responds.
+  const paymentMethods = !paymentMethodsData ? guestPaymentMethods : apiPaymentMethods;
+  const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
+  const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
 
   const handlePaymentMethodSelection = (paymentMethod: string) => {
     setSelectedPaymentMethod(paymentMethod);
@@ -130,13 +127,7 @@ export const Factor = (props: FactorProps) => {
   const isPayingFullyFromWallet = isWalletMethodSelected && Number.isFinite(totalPriceRial) && walletBalanceRial >= totalPriceRial;
   const extraWalletTopupRial = extraWalletTopupEnabled && !isPayingFullyFromWallet ? tomanToRial(extraWalletTopupToman) : 0;
   const showExtraWalletTopup =
-    usesKatibePaymentUi &&
-    isExtraWalletTopupFeatureOn &&
-    isLogin &&
-    !loading &&
-    Number.isFinite(totalPriceRial) &&
-    totalPriceRial > 0 &&
-    !isPayingFullyFromWallet;
+    isExtraWalletTopupFeatureOn && isLogin && !loading && Number.isFinite(totalPriceRial) && totalPriceRial > 0 && !isPayingFullyFromWallet;
   const snappDisabledByExtraTopup = extraWalletTopupRial > 0;
   const disabledPaymentMethods = snappDisabledByExtraTopup
     ? paymentMethods.filter(m => isSnappPaymentMethod(m.payment_method)).map(m => m.payment_method)
@@ -170,15 +161,13 @@ export const Factor = (props: FactorProps) => {
 
   return (
     <div className="flex flex-col space-y-2 md:space-y-5">
-      {usesKatibePaymentUi && (
-        <PaymentMethods
-          paymentMethods={paymentMethods}
-          additionalContent={additionalContent}
-          selectedPaymentMethod={selectedPaymentMethod}
-          onSelectionChange={handlePaymentMethodSelection}
-          disabledPaymentMethods={disabledPaymentMethods}
-        />
-      )}
+      <PaymentMethods
+        paymentMethods={paymentMethods}
+        additionalContent={additionalContent}
+        selectedPaymentMethod={selectedPaymentMethod}
+        onSelectionChange={handlePaymentMethodSelection}
+        disabledPaymentMethods={disabledPaymentMethods}
+      />
       {isShowDiscountInput && (
         <Discount
           loading={discountLoading}
@@ -200,11 +189,11 @@ export const Factor = (props: FactorProps) => {
           extraWalletTopupToman={extraWalletTopupToman}
           onExtraWalletTopupEnabledChange={onExtraWalletTopupEnabledChange}
           onExtraWalletTopupTomanChange={onExtraWalletTopupTomanChange}
-          walletAmount={usesKatibePaymentUi ? balance?.data?.data?.balance : undefined}
+          walletAmount={balance?.data?.data?.balance}
           tax={tax}
           discount={discount}
           payment_description_html={payment_description_html || ''}
-          loading={loading || (usesKatibePaymentUi && isLogin && balanceLoading)}
+          loading={loading || (isLogin && balanceLoading)}
           onPayableAmountChange={onPayableAmountChange}
         />
       </div>
