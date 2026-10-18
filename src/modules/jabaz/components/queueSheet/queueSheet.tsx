@@ -35,6 +35,8 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
 
   const subscribed = isSubscriptionActive(subscription);
   const mode = membership ? 'member' : subscribed ? 'subscriber' : queueAhead === 0 ? 'empty' : 'new';
+  /** Nobody waiting yet (also for a subscriber, whose mode is `subscriber`): no people in the picture, no «۰ نفر». */
+  const emptyQueue = !membership && queueAhead === 0;
   const release = releaseText(doctor.releaseAt);
 
   const withLogin = (action: () => void) => {
@@ -65,8 +67,8 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   const title = {
     new: 'در صف انتظار دریافت نوبت این پزشک قرار بگیرید',
     empty: 'اولین نفر صف انتظار این پزشک باشید',
-    subscriber: '',
-    member: 'شما در صف انتظار این پزشک هستید',
+    subscriber: 'شما می‌توانید بدون پرداخت دوباره در صف انتظار دریافت نوبت این پزشک قرار بگیرید',
+    member: 'شما در صف انتظار دریافت نوبت این پزشک هستید',
   }[mode];
 
   return (
@@ -76,8 +78,8 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
           <div className="flex flex-col gap-1">
             {title && <span className="text-[15px] font-bold text-[#2B2F33]">{title}</span>}
             <span className="text-[13px] leading-[1.8] text-slate-500">
-              دیگر لازم نیست سر ساعت بازگشایی منتظر بمانید؛ نوبت‌های این پزشک به ترتیب صف به اعضا می‌رسد و هر زمان نوبت شما شد، با
-              پیامک اطلاع می‌دهیم.
+              با رصد ۲۴ ساعته کنسلی‌ها و سهمیهٔ آیندهٔ پزشکان پرنوبت، اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما رزرو و پیامک
+              می‌شود.
             </span>
           </div>
 
@@ -100,7 +102,7 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
                     <span className="text-[13px] text-slate-600">جایگاه شما در صف:</span>
                     <span className="text-lg font-extrabold leading-tight text-primary">نفر {faNumber(membership!.position)}</span>
                   </>
-                ) : mode === 'empty' ? (
+                ) : emptyQueue ? (
                   <>
                     <span className="text-[13px] text-slate-600">وضعیت صف:</span>
                     <span className="text-base font-extrabold leading-tight text-[#2B2F33]">هنوز کسی در صف نیست</span>
@@ -114,7 +116,7 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
               </div>
 
               <div className="flex flex-col gap-2">
-                <Scene svg={mode === 'member' ? scenes.queueWithYou : mode === 'empty' ? scenes.queueEmpty : scenes.queue} />
+                <Scene svg={mode === 'member' ? (membership!.position <= 1 ? scenes.first : scenes.queueWithYou) : emptyQueue ? scenes.queueEmpty : scenes.queue} />
                 <SceneCaption />
               </div>
 

@@ -223,7 +223,7 @@ export const JabazReceiptView = () => {
               <span className="text-[26px] font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>
             </div>
             <div className="flex flex-col gap-2">
-              <Scene svg={scenes.queueWithYou} />
+              <Scene svg={seat.position <= 1 ? scenes.first : scenes.queueWithYou} />
               <SceneCaption />
             </div>
             {release && (

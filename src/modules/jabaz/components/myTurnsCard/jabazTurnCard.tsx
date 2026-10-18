@@ -121,7 +121,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           <Panel
             label="جایگاه شما در صف"
             value={<span className="text-xl font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>}
-            svg={scenes.compact}
+            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
           />
           <InfoRows
             rows={[
@@ -192,7 +192,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
                 مهلت تأیید تمام شد؛ به انتهای صف منتقل شدید
               </span>
             }
-            svg={scenes.compact}
+            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
           />
           <InfoRows
             rows={[

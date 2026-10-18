@@ -72,7 +72,7 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
     >
       {showDemand && (
         <span
-          className="inline-flex items-center self-start gap-1.5 px-2.5 py-1 text-[11px] font-medium leading-5 rounded-full bg-amber-50 text-amber-800"
+          className="flex items-center gap-1.5 text-xs font-medium leading-5 text-amber-700"
           data-testid="jabaz-demand"
         >
           <span className="text-amber-600">

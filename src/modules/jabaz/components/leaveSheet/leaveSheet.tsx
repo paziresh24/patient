@@ -22,7 +22,7 @@ export const JabazLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: Jaba
       <div className="flex flex-col" data-testid="jabaz-leave-sheet">
         <div className="flex flex-col gap-4 px-5 pt-4 pb-5">
           <div className="px-2 pt-3 pb-1.5 border border-solid rounded-xl bg-[#F8FAFB] border-slate-200">
-            <Scene svg={scenes.leaving} />
+            <Scene svg={membership.position <= 1 ? scenes.leavingFirst : scenes.leaving} />
           </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] font-bold">از صف دکتر {membership.doctor.name} خارج می‌شوید؟</span>

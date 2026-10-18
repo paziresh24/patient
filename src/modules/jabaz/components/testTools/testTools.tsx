@@ -4,20 +4,20 @@ import classNames from '@/common/utils/classNames';
 import { useRouter } from 'next/router';
 import { JABAZ_HOLD_MINUTES, JABAZ_QUEUE_AHEAD, JABAZ_ROUTES, faNumber } from '../../constants';
 import { useMounted } from '../../prototype';
-import { isJabazRolloutSlug, useJabazTester } from '../../rollout';
+import { isJabazRolloutSlug } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 
 /**
  * Testing aid for the rollout user while there is no Jabaz backend: puts the seat in the states the
  * service will produce (released appointment, missed hold, ended subscription), empties the queue, or
- * shows the failed-payment page. Owner only (useJabazTester) — other visitors of the profile never see it.
+ * shows the failed-payment page. Appears only after someone has joined and paid once on the rollout
+ * profile (a seat on this device) — so a tester gets it after one real run-through, and nobody sees it before.
  */
 export const JabazTestTools = ({
   placement = 'bottom',
-  doctorUserId,
 }: {
   placement?: 'bottom' | 'top';
-  /** The profile's doctor account, when known (on the profile) — before any seat or draft exists. */
+  /** Kept for callers; the gate is the seat. */
   doctorUserId?: string;
 }) => {
   const router = useRouter();
@@ -34,8 +34,8 @@ export const JabazTestTools = ({
 
   const seat = Object.values(memberships).find(item => isJabazRolloutSlug(item.doctor.slug));
   const doctor = seat?.doctor ?? (draft && isJabazRolloutSlug(draft.slug) ? draft : null);
-  const tester = useJabazTester(doctorUserId ?? doctor?.userId);
-  if (!mounted || !tester) return null;
+  // only after one full run-through on the rollout profile (joined and paid ⇒ a seat on this device)
+  if (!mounted || !seat) return null;
 
   const current = !seat ? null : !isSubscriptionActive(subscription) ? 'expired' : seat.status;
   const states = [
