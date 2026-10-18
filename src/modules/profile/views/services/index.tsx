@@ -431,10 +431,10 @@ export const Services = ({
           availableTime={sortedAvalaibleTime()}
           dcotorCity={doctor?.city_en_slug ?? ''}
           inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
-          // Owner rollout 2026-10-17, phase 1: doctors with neither in-person nor online booking.
-          // Flag on → the new unnamed banner replaces the old named substitute-doctor suggestion here so
-          // the two suggestions never compete on the same profile.
-          showSubstituteDoctor={!showOnlineVisitSuggestionBanner}
+          // Owner rollout 2026-10-17: doctors with neither in-person nor online booking. Owner's
+          // call on 2026-10-18 ("جعبه‌ی قدیمی را هم برگردون"): both the old named substitute card
+          // and the new unnamed banner render together here — the new banner is left exactly as
+          // it was, the old card is just no longer suppressed.
         />
         {showOnlineVisitSuggestionBanner && (
           <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
