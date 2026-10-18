@@ -81,3 +81,65 @@ describe('UserCard edit form', () => {
     expect(patchUserMutate.mock.calls[0][0]).not.toHaveProperty('cell');
   });
 });
+
+describe('UserCard: the account owner’s own card never takes another person’s identity', () => {
+  const typeNationalCode = (form: HTMLFormElement, value: string) =>
+    fireEvent.change(form.querySelector('input[inputmode="numeric"]') as HTMLInputElement, { target: { value } });
+
+  it('a different national code is saved as a family member, and the account is not written', async () => {
+    const saveAsOther = jest.fn().mockResolvedValue(true);
+    const { container, getByText } = render(<UserCard {...baseProps} type="user" onSaveAsOtherPerson={saveAsOther} />);
+    const form = openEditForm(container, getByText);
+    typeNationalCode(form, '0962879924');
+    fireEvent.submit(form);
+    await waitFor(() => expect(saveAsOther).toHaveBeenCalledTimes(1));
+    expect(saveAsOther.mock.calls[0][0]).toMatchObject({ national_code: '0962879924' });
+    expect(patchUserMutate).not.toHaveBeenCalled();
+  });
+
+  it('the same code in Persian digits is still the owner: a plain correction is written to the account', async () => {
+    const saveAsOther = jest.fn().mockResolvedValue(true);
+    const { container, getByText } = render(<UserCard {...baseProps} type="user" onSaveAsOtherPerson={saveAsOther} />);
+    const form = openEditForm(container, getByText);
+    typeNationalCode(form, '۴۴۲۳۵۹۰۹۹۹');
+    fireEvent.submit(form);
+    await waitFor(() => expect(patchUserMutate).toHaveBeenCalledTimes(1));
+    expect(saveAsOther).not.toHaveBeenCalled();
+  });
+
+  it('an account with no national code yet is filled in as before (first fill, nothing to protect)', async () => {
+    const saveAsOther = jest.fn();
+    const { container, getByText } = render(<UserCard {...baseProps} nationalCode="" type="user" onSaveAsOtherPerson={saveAsOther} />);
+    const form = openEditForm(container, getByText);
+    typeNationalCode(form, '0962879924');
+    fireEvent.submit(form);
+    await waitFor(() => expect(patchUserMutate).toHaveBeenCalledTimes(1));
+    expect(saveAsOther).not.toHaveBeenCalled();
+  });
+
+  it('a refused family-member save keeps the form open and still does not write the account', async () => {
+    const saveAsOther = jest.fn().mockResolvedValue(false);
+    const { container, getByText } = render(<UserCard {...baseProps} type="user" onSaveAsOtherPerson={saveAsOther} />);
+    const form = openEditForm(container, getByText);
+    typeNationalCode(form, '0962879924');
+    fireEvent.submit(form);
+    await waitFor(() => expect(saveAsOther).toHaveBeenCalledTimes(1));
+    expect(patchUserMutate).not.toHaveBeenCalled();
+    expect(container.querySelector('form')).not.toBeNull();
+  });
+
+  it('the form says the data goes on the login account and offers the “someone else” route', () => {
+    const onOtherPerson = jest.fn();
+    const { container, getByText } = render(<UserCard {...baseProps} type="user" onOtherPerson={onOtherPerson} />);
+    openEditForm(container, getByText);
+    expect(getByText(/حساب ورود شما/)).toBeTruthy();
+    fireEvent.click(getByText('نوبت برای فرزند، همسر یا شخص دیگری است؟'));
+    expect(onOtherPerson).toHaveBeenCalledTimes(1);
+  });
+
+  it('a family member’s own edit form carries no such notice', () => {
+    const { container, getByText, queryByText } = render(<UserCard {...baseProps} type="subUser" cell="09130972070" />);
+    openEditForm(container, getByText);
+    expect(queryByText(/حساب ورود شما/)).toBeNull();
+  });
+});
