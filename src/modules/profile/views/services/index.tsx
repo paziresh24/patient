@@ -48,6 +48,9 @@ import {
   type BookingHints,
 } from '@/modules/profile/components/ProfileSectionSkeleton';
 import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
+import { buildJabazDoctor } from '@/modules/jabaz/functions/buildJabazDoctor';
+import { buildJabazFullSaman } from '@/modules/jabaz/functions/buildJabazFullSaman';
+import { useJabazOnProfile } from '@/modules/jabaz/rollout';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -137,9 +140,19 @@ export const Services = ({
       fallbackSlug: slug,
     });
 
-  const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
+  const samanQuery = useSamanDoctorAvailabilityStatus(slug, {
     enabled: !!slug && !preview,
   });
+  const customize = useCustomize(state => state.customize);
+  // «جاباز» rollout: one profile, shown only to its owner (client-side, see modules/jabaz/rollout). For
+  // them the card is the full-capacity one — red notice + Jabaz box — instead of the booking buttons.
+  const jabazOn = useJabazOnProfile(slug, profileDoctorUserId) && !preview && !customize?.partnerKey;
+  const realReleaseAt = samanQuery.data?.in_person_availability?.nearest_available_time;
+  const jabazFullSaman = useMemo(
+    () => (jabazOn ? buildJabazFullSaman(centers, realReleaseAt) : null),
+    [jabazOn, centers, realReleaseAt],
+  );
+  const samanAvailability = jabazFullSaman ? { ...samanQuery, data: jabazFullSaman, isError: false } : samanQuery;
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
@@ -148,7 +161,6 @@ export const Services = ({
   // population, to measure impact before widening to doctors who still have in-person.
   const showOnlineVisitSuggestionBanner = useFeatureIsOn('online-visit-no-booking-suggestion');
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
-  const customize = useCustomize(state => state.customize);
   const { handleOpen: handleOpenAvailabilityModal, modalProps: availabilityModalProps } = useModal();
   const [availabilityMessage, setAvailabilityMessage] = useState<string>('');
 
@@ -171,6 +183,19 @@ export const Services = ({
     () => getScopedInPersonAvailability(centers, samanAvailability.data),
     [centers, samanAvailability.data],
   );
+  // «جاباز» box under the release time of the full card (rollout only, see jabazOn).
+  const jabazEntry = jabazOn
+    ? {
+        doctorId: id,
+        doctor: buildJabazDoctor({
+          slug,
+          doctor,
+          expertises,
+          userId: profileDoctorUserId,
+          releaseAt: scopedInPerson.nearestAvailableTime,
+        }),
+      }
+    : undefined;
   const scopedOnlineVisit = useMemo(
     () => getScopedOnlineVisitAvailability(centers, samanAvailability.data),
     [centers, samanAvailability.data],
@@ -435,8 +460,9 @@ export const Services = ({
           // call on 2026-10-18 ("جعبه‌ی قدیمی را هم برگردون"): both the old named substitute card
           // and the new unnamed banner render together here — the new banner is left exactly as
           // it was, the old card is just no longer suppressed.
+          jabaz={jabazEntry}
         />
-        {showOnlineVisitSuggestionBanner && (
+        {showOnlineVisitSuggestionBanner && !jabazOn && (
           <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
         )}
         {renderServicesPlacementWidgets()}
@@ -508,6 +534,7 @@ export const Services = ({
               dcotorCity={doctor?.city_en_slug ?? ''}
               inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
+              jabaz={jabazEntry}
             />
           ) : (
             <Presence

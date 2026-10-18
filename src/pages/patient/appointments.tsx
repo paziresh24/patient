@@ -27,12 +27,18 @@ import { CenterType } from '@/modules/myTurn/types/centerType';
 import { PaymentStatus } from '@/modules/myTurn/types/paymentStatus';
 import { buildRaviSurveyUrl } from '@/modules/myTurn/utils/buildRaviSurveyUrl';
 import { PatientProfileLayout } from '@/modules/patient/layout/patientProfile';
+import { useJabazOnDevice } from '@/modules/jabaz/rollout';
+import dynamic from 'next/dynamic';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import axios from 'axios';
 import moment from 'jalali-moment';
 import { GetServerSidePropsContext } from 'next';
 import useTranslation from 'next-translate/useTranslation';
 import { useRouter } from 'next/router';
+
+// «جاباز» queue seats (rollout user only; render nothing for everyone else) — see modules/jabaz/rollout
+const JabazTurnCards = dynamic(() => import('@/modules/jabaz/components/myTurnsCard/jabazTurnCard'), { ssr: false });
+const JabazTestTools = dynamic(() => import('@/modules/jabaz/components/testTools/testTools'), { ssr: false });
 
 type BookType = 'book' | 'book_request';
 
@@ -52,6 +58,7 @@ export const Appointments = () => {
   const reviewedBookIds = useMemo(() => new Set(reviewedBookIdsQuery.data ?? []), [reviewedBookIdsQuery.data]);
   const sendEventForLocalTypeBookCenterList = useFeatureValue('appointments.remove-sync|center-list', { centers: [''] });
   const isFromDashboard = router.asPath?.startsWith('/dashboard/appointments') ?? false;
+  const jabazOnDevice = useJabazOnDevice();
 
   const getBooks = useGetBooks(
     {
@@ -169,6 +176,7 @@ export const Appointments = () => {
             <Loading />
           </div>
         )}
+        {type === 'book' && jabazOnDevice && <JabazTurnCards />}
         {books.length > 0 &&
           books.map(turn => (
             <Turn
@@ -256,6 +264,7 @@ export const Appointments = () => {
           </Text>
         )}
       </div>
+      {jabazOnDevice && <JabazTestTools />}
     </>
   );
 };
