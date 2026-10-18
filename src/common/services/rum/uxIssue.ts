@@ -17,6 +17,11 @@ import type { AxiosInstance } from 'axios';
  * switch live in GrowthBook (`rum:ux-issue`), so they change without a release. Without
  * that feature (or if GrowthBook never loads) the defaults below apply.
  *
+ * Slow and failed events also carry `rt_*` fields from the Resource Timing API, so the time
+ * the browser itself spent (waiting to dispatch, waiting after the bytes arrived) can be told
+ * apart from the network and the server. Cross-origin calls only expose the fine breakdown
+ * (`rt_dns` … `rt_wait`, `rt_edge_total`) when the API answers with `Timing-Allow-Origin`.
+ *
  * Privacy: request fields are an allow-list (ids only); `api_url` is cut at the matched
  * endpoint so ids in the path never leave; `current_url` goes without its query string
  * (the receipt page carries an access code there). Patient name, mobile number, national
@@ -149,6 +154,21 @@ export interface UxIssuePayload extends UxIssueContext {
   server_id?: string;
   payment_method?: string;
   request_id: string | null;
+  /** Browser held the request this long before the network saw it (queueing, busy main thread). */
+  rt_start_delay?: number;
+  /** Resource Timing duration: dispatch to last byte. */
+  rt_duration?: number;
+  /** Last byte received to the response callback running (busy or frozen page). */
+  rt_after?: number;
+  rt_dns?: number;
+  rt_connect?: number;
+  rt_tls?: number;
+  /** Request sent to first byte: network + edge + server. Needs `Timing-Allow-Origin`. */
+  rt_wait?: number;
+  rt_download?: number;
+  /** `total` from the edge's `Server-Timing` header. Needs `Timing-Allow-Origin`. */
+  rt_edge_total?: number;
+  rt_protocol?: string;
   connection: string | null;
   online: boolean | null;
   user_agent: string | null;
@@ -279,6 +299,8 @@ interface Pending {
   startedAt: number;
   attempt: number;
   apiUrl: string;
+  /** The address as requested. Only used to find the Resource Timing entry; never sent. */
+  rawUrl: string;
   fields: Record<string, string>;
   /** The page context when the request started — the answer may arrive on another step. */
   context: UxIssueContext;
@@ -291,7 +313,35 @@ export interface UxIssueDeps {
   getConfig: () => UxIssueConfig | undefined;
   getEndpointMap: EndpointMapReader;
   random: () => number;
+  /** Resource Timing fields of the call that started at `startedAt` and ended at `endedAt`. */
+  getTiming?: (rawUrl: string, startedAt: number, endedAt: number) => Partial<UxIssuePayload> | undefined;
   getDevice: () => Pick<UxIssuePayload, 'connection' | 'online' | 'user_agent' | 'build_id' | 'user_id' | 'current_url'>;
+}
+
+const round = (value: number) => Math.round(value);
+
+/** Resource Timing → `rt_*` fields. Missing ones mean the browser hid the value (cross-origin, no `Timing-Allow-Origin`). */
+export function timingFields(
+  entry: PerformanceResourceTiming,
+  startedAt: number,
+  endedAt: number,
+): Partial<UxIssuePayload> {
+  const out: Partial<UxIssuePayload> = {
+    rt_start_delay: Math.max(0, round(entry.startTime - startedAt)),
+    rt_duration: round(entry.duration),
+    rt_after: Math.max(0, round(endedAt - entry.responseEnd)),
+  };
+  if (entry.domainLookupEnd > 0) out.rt_dns = round(entry.domainLookupEnd - entry.domainLookupStart);
+  if (entry.connectEnd > 0) out.rt_connect = round(entry.connectEnd - entry.connectStart);
+  if (entry.secureConnectionStart > 0) out.rt_tls = round(entry.connectEnd - entry.secureConnectionStart);
+  if (entry.requestStart > 0 && entry.responseStart > 0) {
+    out.rt_wait = round(entry.responseStart - entry.requestStart);
+    out.rt_download = round(entry.responseEnd - entry.responseStart);
+  }
+  const edge = entry.serverTiming?.find(timing => timing.name === 'total');
+  if (edge) out.rt_edge_total = round(edge.duration);
+  if (entry.nextHopProtocol) out.rt_protocol = entry.nextHopProtocol;
+  return out;
 }
 
 const MARK = '__uxIssueId';
@@ -370,8 +420,9 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
         if (config().enabled === false) return requestConfig;
         // Outside the booking flow (no page has set a step) nothing is watched.
         if (!context.step) return requestConfig;
-        const matched = matchApi(fullUrl(requestConfig), deps.getEndpointMap);
-        if (!matched) return requestConfig;
+        const rawUrl = fullUrl(requestConfig);
+        const matched = matchApi(rawUrl, deps.getEndpointMap);
+        if (!matched || !rawUrl) return requestConfig;
         prune();
         const snapshot = { ...context };
         const fields = pickRequestFields(requestConfig);
@@ -389,6 +440,7 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
           startedAt: deps.now(),
           attempt,
           apiUrl: matched.safeUrl,
+          rawUrl,
           fields,
           context: snapshot,
           leftReported: false,
@@ -409,7 +461,8 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
         const duration = Math.round(deps.now() - entry.startedAt);
         const limit = cfg.limits?.[entry.api.name] ?? entry.api.limitMs;
         if (duration > limit) {
-          emit('slow_api', entry, { duration_ms: duration, limit_ms: limit }, response);
+          const timing = deps.getTiming?.(entry.rawUrl, entry.startedAt, deps.now());
+          emit('slow_api', entry, { duration_ms: duration, limit_ms: limit, ...timing }, response);
           return;
         }
         const rate = cfg.ok_sample_rate ?? DEFAULT_OK_SAMPLE_RATE;
@@ -438,7 +491,14 @@ export function createUxIssueDetector(deps: UxIssueDeps) {
           reason = 'network';
         }
         if (!reason) return;
-        emit('api_failed', entry, { reason, duration_ms: Math.round(deps.now() - entry.startedAt) }, error.response);
+        const endedAt = deps.now();
+        const timing = deps.getTiming?.(entry.rawUrl, entry.startedAt, endedAt);
+        emit(
+          'api_failed',
+          entry,
+          { reason, duration_ms: Math.round(endedAt - entry.startedAt), ...timing },
+          error.response,
+        );
       } catch {
         // swallow
       }
@@ -480,6 +540,19 @@ export function startUxIssueRum(options: {
     getConfig: () => options.getFeature<UxIssueConfig>(UX_ISSUE_FEATURE, {}),
     getEndpointMap: feature => options.getFeature<Record<string, string>>(feature, {}),
     random: Math.random,
+    getTiming: (rawUrl, startedAt, endedAt) => {
+      try {
+        const base = rawUrl.split('?')[0];
+        let best: PerformanceResourceTiming | undefined;
+        for (const entry of performance.getEntriesByType('resource') as PerformanceResourceTiming[]) {
+          if (!entry.name.startsWith(base) || entry.startTime < startedAt - 5 || entry.startTime > endedAt) continue;
+          if (!best || Math.abs(entry.startTime - startedAt) < Math.abs(best.startTime - startedAt)) best = entry;
+        }
+        return best ? timingFields(best, startedAt, endedAt) : undefined;
+      } catch {
+        return undefined;
+      }
+    },
     getDevice: () => ({
       current_url: `${window.location.origin}${window.location.pathname}`,
       connection: (navigator as any)?.connection?.effectiveType ?? null,
