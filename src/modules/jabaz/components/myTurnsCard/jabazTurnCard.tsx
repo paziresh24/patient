@@ -250,12 +250,16 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
  * TP5 — «صف‌های انتظار شما» at the top of «نوبت‌های من»: one card per queue seat, in the regular
  * appointment card's layout. Only seats of the rollout doctor exist (see ../../rollout.ts).
  */
-export const JabazTurnCards = () => {
+export const JabazTurnCards = ({ onSeats }: { onSeats?: (count: number) => void }) => {
   const mounted = useMounted();
   const memberships = useJabazStore(state => state.memberships);
-  if (!mounted) return null;
   const seats = Object.values(memberships).filter(seat => isJabazRolloutSlug(seat.doctor.slug));
-  if (!seats.length) return null;
+  // tells «نوبت‌های من» whether to keep its «نوبتی وجود ندارد.» line
+  const count = mounted ? seats.length : 0;
+  useEffect(() => {
+    onSeats?.(count);
+  }, [count, onSeats]);
+  if (!mounted || !seats.length) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="jabaz-turn-cards">
       <div className="flex items-center justify-between px-4 pt-1">
