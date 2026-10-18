@@ -7,6 +7,7 @@ import { useSearch } from '@/common/apis/services/search/search';
 import { SUBSTITUTE_DOCTOR_SEARCH_REF } from '@/common/utils/buildSubstituteDoctorSearch';
 import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { splunkInstance } from '@/common/services/splunk';
+import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 
 /**
  * Intermediate page the no-online-visit banner (services/onlineVisitSuggestionBanner.tsx) links to.
@@ -82,7 +83,8 @@ const OnlineVisitSuggestionPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFB] flex flex-col md:items-center md:justify-center" dir="rtl">
+    <LayoutWithHeaderAndFooter showBottomNavigation={false} showFooter={false}>
+    <div className="flex-1 bg-[#F8FAFB] flex flex-col md:items-center md:justify-center" dir="rtl">
       <div className="w-full max-w-md mx-auto px-4 pt-4 md:pt-0 pb-4 flex flex-col gap-3.5">
         <button onClick={() => router.back()} className="flex items-center gap-1.5 text-sm text-slate-500 self-start">
           <span>&larr;</span>
@@ -143,6 +145,7 @@ const OnlineVisitSuggestionPage = () => {
         </Button>
       </div>
     </div>
+    </LayoutWithHeaderAndFooter>
   );
 };
 
