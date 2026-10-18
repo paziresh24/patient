@@ -8,6 +8,8 @@ import { SUBSTITUTE_DOCTOR_SEARCH_REF } from '@/common/utils/buildSubstituteDoct
 import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { splunkInstance } from '@/common/services/splunk';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
 
 /**
  * Intermediate page the no-online-visit banner (services/onlineVisitSuggestionBanner.tsx) links to.
@@ -35,6 +37,16 @@ const OnlineVisitSuggestionPage = () => {
   );
 
   const doctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)], [searchData.data]);
+
+  // Owner's call (2026-10-18): the steepest drop in this funnel is "continue" → actually paying
+  // (342 → 11 over 6h, per karagah). Known checkout-abandonment cause #1 industry-wide is price
+  // revealed too late, so the price comes forward to this page instead of only on /factor.
+  const includeVat = useOnlineVisitPriceWithVat('profile');
+  const priceToman = useMemo(() => {
+    const freePriceRial = doctor?.consult_services?.[0]?.free_price;
+    if (!freePriceRial) return null;
+    return Math.floor(withOnlineVisitVat(parseInt(String(freePriceRial), 10), includeVat) / 10);
+  }, [doctor, includeVat]);
 
   // Denominator for the landing page's own click-through rate (continue / view), and a count of
   // how often the search found nobody — the owner needs both to tell "patients declined" apart
@@ -121,6 +133,14 @@ const OnlineVisitSuggestionPage = () => {
                 <span className="text-xs md:text-sm text-slate-500">{doctor.display_expertise}</span>
               </div>
             </div>
+            {priceToman != null && (
+              <div className="flex items-center justify-between rounded-lg bg-[#F8FAFB] px-3 py-2">
+                <span className="text-xs text-slate-500">هزینه‌ی ویزیت آنلاین</span>
+                <span className="text-sm font-bold text-slate-800">
+                  <TomanPrice>{priceToman.toLocaleString('fa-IR')}</TomanPrice>
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -141,7 +161,13 @@ const OnlineVisitSuggestionPage = () => {
         </div>
 
         <Button block disabled={!doctor} onClick={handleContinue}>
-          ادامه و پرداخت ویزیت آنلاین
+          {priceToman != null ? (
+            <>
+              ادامه و پرداختِ <TomanPrice>{priceToman.toLocaleString('fa-IR')}</TomanPrice>
+            </>
+          ) : (
+            'ادامه و پرداخت ویزیت آنلاین'
+          )}
         </Button>
       </div>
     </div>
