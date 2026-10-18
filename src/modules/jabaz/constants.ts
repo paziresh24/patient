@@ -11,7 +11,7 @@ export const JABAZ_PRICE_TOMAN = 49_000;
 export const JABAZ_SUBSCRIPTION_DAYS = 30;
 
 /** How long a released appointment is held for the patient before it passes to the next person in line. */
-export const JABAZ_HOLD_MINUTES = 15;
+export const JABAZ_HOLD_MINUTES = 20;
 
 /** People already waiting before the patient joins, until the service reports the real number. */
 export const JABAZ_QUEUE_AHEAD = 12;
@@ -20,8 +20,8 @@ export const JABAZ_QUEUE_AHEAD = 12;
 export const JABAZ_SUPPORT_URL = 'https://support.paziresh24.com/chats/new?department=3';
 
 export const JABAZ_ROUTES = {
-  checkout: '/jabaz/checkout/',
-  receipt: '/jabaz/receipt/',
+  checkout: '/booking-queue/checkout/',
+  receipt: '/booking-queue/receipt/',
   myTurns: '/patient/appointments/',
 } as const;
 

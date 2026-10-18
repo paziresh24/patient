@@ -1,31 +1,52 @@
+import { Toman } from '@/common/components/atom/toman/toman';
+import ChevronIcon from '@/common/components/icons/chevron';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { JABAZ_HOLD_MINUTES, JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
+import { JABAZ_HOLD_MINUTES, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
+import * as scenes from '../scene/scenes';
+import { Scene } from '../shared';
+
+/**
+ * What the patient gets, as outcomes (docs: booking-waitlist requirements §۱, §۴): the opening-minute rush
+ * that feels like a lottery replaced by a fair order, a one-tap confirmation, a seat they can always see.
+ */
+const DAY = 24 * 3600_000;
 
 const FEATURES = [
-  'اطلاع‌رسانی فوری با پیامک',
-  `رزرو ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه‌ای نوبت برای شما`,
-  'ورود به صف چند پزشک با یک اشتراک',
-  'پشتیبانی اختصاصی نوبت دهی ۲۴ ساعته',
+  'دریافت خودکار نوبت به ترتیب صف',
+  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت`,
+  'ورود به صف دریافت نوبت پزشکان پرنوبت',
+  'مشاهدهٔ جایگاه لحظه‌ای',
+  'پشتیبانی اختصاصی نوبت‌دهی، ۲۴ ساعته',
+  'بازگشت وجه در صورت عدم رضایت',
 ];
 
 const FAQ = [
   {
+    q: 'نوبت چگونه به من می‌رسد؟',
+    a: 'نوبت‌هایی که برای پزشک باز یا لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، پیامکی با لینک تأیید برایتان ارسال می‌شود.',
+  },
+  {
     q: `اگر نوبت را در مهلت ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه تأیید نکنم، چه می‌شود؟`,
-    a: 'نوبت به نفر بعدی صف داده می‌شود و شما به انتهای صف منتقل می‌شوید.',
+    a: 'نوبت به نفر بعدی صف می‌رسد و شما به انتهای صف منتقل می‌شوید؛ اشتراک شما همچنان فعال است.',
+  },
+  {
+    q: 'آیا هزینهٔ ویزیت هم در مبلغ اشتراک است؟',
+    a: 'خیر. مبلغ اشتراک فقط برای خدمت صف است. ثبت نوبت مثل همیشه در پذیرش۲۴ انجام می‌شود و هزینهٔ ویزیت جدا و طبق روال همیشگی پزشک است.',
   },
   {
     q: 'با یک اشتراک چند نوبت می‌توانم دریافت کنم؟',
-    a: 'با یک اشتراک می‌توانید هم‌زمان در صف چند پزشک باشید؛ از هر پزشک یک نوبت.',
+    a: 'با یک اشتراک می‌توانید تا یک ماه وارد صف دریافت نوبت همهٔ پزشکان پرنوبت شوید.',
   },
   {
-    q: 'پس از پایان یک ماه، اشتراک چگونه تمدید می‌شود؟',
-    a: 'تمدید خودکار نیست. سه روز پیش از پایان اشتراک پیامک یادآوری ارسال می‌شود و می‌توانید آن را تمدید کنید.',
+    q: 'آیا مبلغ اشتراک بازگردانده می‌شود؟',
+    a: 'کافی است درخواست خود را از طریق پشتیبانی ثبت کنید؛ درخواست شما بررسی می‌شود و در صورت تأیید، مبلغ کامل به حساب شما بازگردانده می‌شود.',
   },
 ];
 
@@ -37,7 +58,12 @@ const Check = () => (
   </span>
 );
 
-/** TP3 — the one-month subscription, on one screen. Payment is not wired yet: the button succeeds at once. */
+/**
+ * TP3 — the one-month subscription, presented as a service plan (not as the booking factor: booking itself
+ * stays free, and nothing here should read as paying for an appointment). Top: the moment the appointment
+ * reaches the patient; then the plan with what it includes; then the questions. No doctor, no invoice, and
+ * «ثبت نوبت» never sits next to the price. Payment is not wired yet: the button succeeds at once.
+ */
 export const JabazCheckoutView = () => {
   const router = useRouter();
   const mounted = useMounted();
@@ -55,10 +81,13 @@ export const JabazCheckoutView = () => {
 
   if (!mounted || !allowed) return null;
 
+  // the subscription runs one month from today
+  const validUntil = formatDate(new Date(Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY).toISOString());
+
   const pay = () => {
     setPaying(true);
     const membership = purchase();
-    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}`);
+    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
   };
 
   const handlePay = () => {
@@ -67,35 +96,35 @@ export const JabazCheckoutView = () => {
   };
 
   return (
-    <div className="flex flex-col w-full gap-2 pb-28 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4" data-testid="jabaz-checkout">
-      <section className="flex flex-col gap-4 p-5 bg-white shadow-card">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center justify-center w-12 h-12 rounded-xl shrink-0 bg-[#EFF3FF] text-primary">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-              <path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" />
-            </svg>
-          </span>
-          <div className="flex flex-col gap-1">
-            <h1 className="m-0 text-base font-bold">اشتراک یک‌ماهه {JABAZ_NAME}</h1>
-            <span className="text-xs text-slate-500">دریافت نوبت پزشکان پرمراجعه، بدون پیگیری مداوم</span>
+    <div className="flex flex-col w-full gap-2 pb-28 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4 md:gap-3" data-testid="jabaz-checkout">
+      <section className="flex flex-col gap-5 px-5 pt-5 pb-6 bg-white shadow-card md:rounded-lg">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="w-full px-4 pt-4 pb-2 rounded-xl bg-[#F5F8FF]">
+            <Scene svg={scenes.front} className="w-[232px] mx-auto" />
           </div>
+          <h1 className="m-0 mt-2 text-[17px] font-bold text-[#2B2F33]">اشتراک یک‌ماهه</h1>
+          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت برای پزشکان پرمراجعه</p>
         </div>
 
-        <div className="flex items-center justify-between px-4 py-3 border border-solid rounded-lg bg-[#F8FAFB] border-slate-200">
-          <span className="flex flex-col gap-0.5">
-            <span className="text-sm text-slate-600">مبلغ اشتراک</span>
-            <span className="text-[11px] text-slate-500">اعتبار: یک ماه از زمان پرداخت</span>
-          </span>
-          <span className="flex items-baseline gap-1">
-            <span className="text-xl font-extrabold text-slate-900">{faPrice(JABAZ_PRICE_TOMAN)}</span>
-            <span className="text-[13px] text-slate-600">تومان</span>
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <span className="text-[13px] font-semibold text-slate-600">امکانات اشتراک</span>
-          <ul className="flex flex-col gap-3 p-0 m-0 text-sm list-none">
+        <div className="overflow-hidden border-2 border-solid rounded-xl border-primary" data-testid="jabaz-plan">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5 bg-[#F5F8FF]">
+            <span className="flex items-center gap-2.5">
+              <span aria-hidden className="flex items-center justify-center w-5 h-5 rounded-full shrink-0 bg-primary">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-bold text-[#2B2F33]">اشتراک یک‌ماهه</span>
+                <span className="text-[11px] text-slate-500" data-testid="jabaz-plan-validity">اعتبار تا {validUntil}</span>
+              </span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-slate-900 whitespace-nowrap" data-testid="jabaz-plan-price">
+              <strong className="text-xl font-extrabold tabular-nums">{faPrice(JABAZ_PRICE_TOMAN)}</strong>
+              <Toman className="text-sm" />
+            </span>
+          </div>
+          <ul className="flex flex-col gap-3 px-4 py-4 m-0 text-[13px] list-none border-0 border-t border-dashed border-[#DCE5FF] text-slate-700">
             {FEATURES.map(feature => (
               <li key={feature} className="flex items-center gap-2.5">
                 <Check />
@@ -106,10 +135,10 @@ export const JabazCheckoutView = () => {
         </div>
       </section>
 
-      <section className="px-5 pt-4 pb-1.5 bg-white shadow-card">
-        <h2 className="m-0 mb-1 text-sm font-bold">پرسش‌های متداول</h2>
+      <section className="px-5 pt-4 pb-1.5 bg-white shadow-card md:rounded-lg">
+        <h2 className="m-0 mb-1 text-sm font-bold text-slate-900">پرسش‌های متداول</h2>
         {FAQ.map((item, index) => (
-          <div key={item.q} className={index < FAQ.length - 1 ? 'border-0 border-b border-solid border-slate-100' : ''}>
+          <div key={item.q} className="border-0 border-b border-solid border-slate-100">
             <button
               type="button"
               aria-expanded={openFaq === index}
@@ -134,6 +163,18 @@ export const JabazCheckoutView = () => {
             {openFaq === index && <p className="m-0 pb-3 text-[13px] leading-[1.9] text-slate-600">{item.a}</p>}
           </div>
         ))}
+        <a
+          href={JABAZ_SUPPORT_URL}
+          target="_blank"
+          rel="noreferrer"
+          data-testid="jabaz-checkout-support"
+          className="flex items-center justify-between min-h-[48px] text-[13px] text-slate-600"
+        >
+          <span>
+            پرسش دیگری دارید؟ <b className="font-bold text-primary">ارتباط با پشتیبانی</b>
+          </span>
+          <ChevronIcon dir="left" className="text-primary" />
+        </a>
       </section>
 
       <footer className="fixed bottom-0 left-0 right-0 z-10 px-4 pt-3 pb-4 bg-white shadow-[0_-7px_25px_rgba(152,161,169,0.145)] md:max-w-md md:mx-auto">

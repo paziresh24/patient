@@ -17,6 +17,9 @@ export const releaseText = (releaseAt?: string | null) => {
   return `${day} ساعت ${release.clock}`;
 };
 
+/** Label under a queue picture, on the booth side. */
+export const SceneCaption = () => <span className="-mt-1 text-xs font-medium text-right text-slate-500">نوبت آزاد بعدی</span>;
+
 export const DoctorAvatar = ({ src, name, size }: { src?: string; name: string; size: number }) => (
   <Avatar
     src={src}

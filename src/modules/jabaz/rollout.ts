@@ -1,15 +1,16 @@
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useEffect, useState } from 'react';
+import { useMounted } from './prototype';
 
 /**
- * «جاباز» is rolled out to ONE doctor profile and only to its owner. Nobody else sees any of it, and no
- * other profile changes. Everything is decided on the client (after mount), so server rendering and the
- * shared caches of the profile stay exactly as they are (docs/performance.md: withCSR stays
- * user-independent).
+ * «جاباز» is rolled out to ONE doctor profile: every visitor of that profile sees it, and no other profile
+ * changes. The test tools stay with the owner (see useJabazTester). Everything is decided on the client
+ * (after mount), so server rendering and the shared caches of the profile stay exactly as they are
+ * (docs/performance.md: withCSR stays user-independent).
  */
 export const JABAZ_ROLLOUT_SLUGS: readonly string[] = ['دکتر-محمد-محمدی-125'];
 
-/** Opening the profile once with `?jabaz=1` (or `?jabaz=0` to undo) opts this device in. */
+/** Opening the profile once with `?jabaz=1` (or `?jabaz=0` to undo) marks this device as the owner's test device. */
 const OPT_IN_KEY = 'jabaz-opt-in';
 
 const decode = (slug: string) => {
@@ -69,14 +70,33 @@ export const useJabazOnDevice = () => {
 };
 
 /**
- * On a doctor profile: Jabaz is on only for the rollout slug, and only for its owner — logged in with
- * the doctor's own account, or a device opted in with `?jabaz=1`.
+ * On a doctor profile: Jabaz is on for every visitor of the rollout slug, and off everywhere else. Still
+ * applies `?jabaz=1|0` there (test device, see useJabazTester). Decided after mount — never in SSR.
  */
-export const useJabazOnProfile = (slug?: string | null, doctorUserId?: string | number | null) => {
-  const optedIn = useJabazOptIn(slug ?? null);
+export const useJabazOnProfile = (slug?: string | null) => {
+  useJabazOptIn(slug ?? null);
+  const mounted = useMounted();
+  return mounted && isJabazRolloutSlug(slug);
+};
+
+/**
+ * The test tools are the owner's only: logged in with the doctor's own account (`doctorUserId` is the
+ * profile's user id, kept on the seat), or a device opted in with `?jabaz=1`. Other visitors never see them.
+ */
+export const useJabazTester = (doctorUserId?: string | number | null) => {
+  const optedIn = useJabazOptIn();
   const userId = useUserInfoStore(state => state.info?.id);
   const isLogin = useUserInfoStore(state => state.isLogin);
-  if (!isJabazRolloutSlug(slug)) return false;
-  const isOwner = isLogin && !!userId && doctorUserId != null && String(doctorUserId) === String(userId);
+  const isOwner = isLogin && !!userId && doctorUserId != null && doctorUserId !== '' && String(doctorUserId) === String(userId);
+  // once the owner's own account is recognised (on the profile), this device keeps the tools on every page
+  // — also for seats joined before the seat carried the doctor's id
+  useEffect(() => {
+    if (!isOwner) return;
+    try {
+      window.localStorage.setItem(OPT_IN_KEY, '1');
+    } catch {
+      // storage blocked: the account check still works where the doctor's id is known
+    }
+  }, [isOwner]);
   return isOwner || optedIn;
 };

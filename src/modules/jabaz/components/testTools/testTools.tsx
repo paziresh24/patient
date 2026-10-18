@@ -2,20 +2,26 @@ import Modal from '@/common/components/atom/modal/modal';
 import useModal from '@/common/hooks/useModal';
 import classNames from '@/common/utils/classNames';
 import { useRouter } from 'next/router';
-import { JABAZ_QUEUE_AHEAD, JABAZ_ROUTES } from '../../constants';
+import { JABAZ_HOLD_MINUTES, JABAZ_QUEUE_AHEAD, JABAZ_ROUTES, faNumber } from '../../constants';
 import { useMounted } from '../../prototype';
-import { isJabazRolloutSlug, useJabazOptIn } from '../../rollout';
+import { isJabazRolloutSlug } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 
 /**
  * Testing aid for the rollout user while there is no Jabaz backend: puts the seat in the states the
  * service will produce (released appointment, missed hold, ended subscription), empties the queue, or
- * shows the failed-payment page. Visible only to whoever already has a rollout seat or opted in.
+ * shows the failed-payment page. Appears only after someone has joined and paid once on the rollout
+ * profile (a seat on this device) — so a tester gets it after one real run-through, and nobody sees it before.
  */
-export const JabazTestTools = ({ placement = 'bottom' }: { placement?: 'bottom' | 'top' }) => {
+export const JabazTestTools = ({
+  placement = 'bottom',
+}: {
+  placement?: 'bottom' | 'top';
+  /** Kept for callers; the gate is the seat. */
+  doctorUserId?: string;
+}) => {
   const router = useRouter();
   const mounted = useMounted();
-  const optedIn = useJabazOptIn();
   const { handleOpen, handleClose, modalProps } = useModal();
   const memberships = useJabazStore(state => state.memberships);
   const subscription = useJabazStore(state => state.subscription);
@@ -28,12 +34,13 @@ export const JabazTestTools = ({ placement = 'bottom' }: { placement?: 'bottom' 
 
   const seat = Object.values(memberships).find(item => isJabazRolloutSlug(item.doctor.slug));
   const doctor = seat?.doctor ?? (draft && isJabazRolloutSlug(draft.slug) ? draft : null);
-  if (!mounted || (!seat && !optedIn && !doctor)) return null;
+  // only after one full run-through on the rollout profile (joined and paid ⇒ a seat on this device)
+  if (!mounted || !seat) return null;
 
   const current = !seat ? null : !isSubscriptionActive(subscription) ? 'expired' : seat.status;
   const states = [
     { key: 'waiting', label: 'در صف' },
-    { key: 'offered', label: 'نوبت آزاد شد (۱۵ دقیقه)' },
+    { key: 'offered', label: `نوبت آزاد شد (${faNumber(JABAZ_HOLD_MINUTES)} دقیقه)` },
     { key: 'missed', label: 'پایان مهلت تأیید' },
     { key: 'expired', label: 'پایان اشتراک' },
   ] as const;

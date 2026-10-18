@@ -1,4 +1,5 @@
 import DropDown from '@/common/components/atom/dropDown';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { ReceiptIcon } from '@/common/components/icons/receipt';
 import ThreeDotsIcon from '@/common/components/icons/threeDots';
 import TrashIcon from '@/common/components/icons/trash';
@@ -120,11 +121,11 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           <Panel
             label="جایگاه شما در صف"
             value={<span className="text-xl font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>}
-            svg={scenes.compact}
+            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
           />
           <InfoRows
             rows={[
-              { label: 'وضعیت:', value: <Dot>در انتظار آزاد شدن نوبت</Dot> },
+              { label: 'وضعیت:', value: <Dot>در انتظار رسیدن نوبت</Dot> },
               { label: 'بازگشایی بعدی نوبت‌ها:', value: release },
               { label: 'اعتبار اشتراک:', value: `تا ${formatDate(subscription!.endsAt, true)}` },
               { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
@@ -191,7 +192,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
                 مهلت تأیید تمام شد؛ به انتهای صف منتقل شدید
               </span>
             }
-            svg={scenes.compact}
+            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
           />
           <InfoRows
             rows={[
@@ -214,7 +215,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           <InfoRows
             rows={[
               { label: 'پایان اشتراک:', value: subscription ? formatDate(subscription.endsAt, true) : '—' },
-              { label: 'هزینهٔ تمدید یک‌ماهه:', value: `${faPrice(JABAZ_PRICE_TOMAN)} تومان` },
+              { label: 'هزینهٔ تمدید یک‌ماهه:', value: <TomanPrice>{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice> },
             ]}
           />
           <div className="pt-1">
@@ -249,12 +250,16 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
  * TP5 — «صف‌های انتظار شما» at the top of «نوبت‌های من»: one card per queue seat, in the regular
  * appointment card's layout. Only seats of the rollout doctor exist (see ../../rollout.ts).
  */
-export const JabazTurnCards = () => {
+export const JabazTurnCards = ({ onSeats }: { onSeats?: (count: number) => void }) => {
   const mounted = useMounted();
   const memberships = useJabazStore(state => state.memberships);
-  if (!mounted) return null;
   const seats = Object.values(memberships).filter(seat => isJabazRolloutSlug(seat.doctor.slug));
-  if (!seats.length) return null;
+  // tells «نوبت‌های من» whether to keep its «نوبتی وجود ندارد.» line
+  const count = mounted ? seats.length : 0;
+  useEffect(() => {
+    onSeats?.(count);
+  }, [count, onSeats]);
+  if (!mounted || !seats.length) return null;
   return (
     <div className="flex flex-col gap-2" data-testid="jabaz-turn-cards">
       <div className="flex items-center justify-between px-4 pt-1">

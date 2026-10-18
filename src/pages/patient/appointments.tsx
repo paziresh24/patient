@@ -59,6 +59,7 @@ export const Appointments = () => {
   const sendEventForLocalTypeBookCenterList = useFeatureValue('appointments.remove-sync|center-list', { centers: [''] });
   const isFromDashboard = router.asPath?.startsWith('/dashboard/appointments') ?? false;
   const jabazOnDevice = useJabazOnDevice();
+  const [jabazSeats, setJabazSeats] = useState(0);
 
   const getBooks = useGetBooks(
     {
@@ -176,7 +177,7 @@ export const Appointments = () => {
             <Loading />
           </div>
         )}
-        {type === 'book' && jabazOnDevice && <JabazTurnCards />}
+        {type === 'book' && jabazOnDevice && <JabazTurnCards onSeats={setJabazSeats} />}
         {books.length > 0 &&
           books.map(turn => (
             <Turn
@@ -258,7 +259,7 @@ export const Appointments = () => {
             <Loading />
           </div>
         )}
-        {!isLoading && books.length === 0 && (
+        {!isLoading && books.length === 0 && !(type === 'book' && jabazSeats > 0) && (
           <Text className="text-slate-400" align="center">
             نوبتی وجود ندارد.
           </Text>

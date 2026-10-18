@@ -1,0 +1,68 @@
+{
+  "status": "stale",
+  "displayDecision": {
+    "state": "high_competition_countdown",
+    "shouldRender": true,
+    "primary": {
+      "percent": 35,
+      "text": "حدود ۳۵٪",
+      "label": "شانس سر ساعت، اگر آماده باشید"
+    },
+    "facts": {
+      "competitive": true,
+      "slotWindowSeconds": 22,
+      "loginDelaySeconds": 36,
+      "preparedPercent": 35,
+      "unpreparedPercent": 15,
+      "loginMatters": true,
+      "openingClock": "07:45",
+      "nextOpeningEpoch": 1792728900,
+      "openPercent": 95
+    },
+    "showPercent": true
+  },
+  "variants": {
+    "guest": {
+      "state": "high_competition_countdown",
+      "shouldRender": true,
+      "primary": {
+        "percent": 35,
+        "text": "حدود ۳۵٪",
+        "label": "شانس سر ساعت، اگر آماده باشید"
+      },
+      "facts": {
+        "competitive": true,
+        "slotWindowSeconds": 22,
+        "loginDelaySeconds": 36,
+        "preparedPercent": 35,
+        "unpreparedPercent": 15,
+        "loginMatters": true,
+        "openingClock": "07:45",
+        "nextOpeningEpoch": 1792728900,
+        "openPercent": 95
+      },
+      "showPercent": true
+    },
+    "loggedIn": {
+      "state": "high_competition_countdown",
+      "shouldRender": true,
+      "primary": {
+        "percent": 35,
+        "text": "حدود ۳۵٪",
+        "label": "شانس شما سر ساعت (وارد حساب هستید)"
+      },
+      "facts": {
+        "competitive": true,
+        "slotWindowSeconds": 22,
+        "loginDelaySeconds": 36,
+        "preparedPercent": 35,
+        "unpreparedPercent": 15,
+        "loginMatters": true,
+        "openingClock": "07:45",
+        "nextOpeningEpoch": 1792728900,
+        "openPercent": 95
+      },
+      "showPercent": true
+    }
+  }
+}

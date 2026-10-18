@@ -20,6 +20,7 @@ export const buildJabazDoctor = ({
   name: doctor?.display_name ?? '',
   expertise: expertises?.expertises?.[0]?.alias_title || expertises?.group_expertises?.[0]?.name || undefined,
   avatar: userId != null && userId !== '' ? picUserImageUrl(userId) : undefined,
+  userId: userId != null && userId !== '' ? String(userId) : undefined,
   releaseAt: releaseAt ?? null,
 });
 
