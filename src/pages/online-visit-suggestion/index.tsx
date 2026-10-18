@@ -66,7 +66,13 @@ const OnlineVisitSuggestionPage = () => {
       type: 'profile_visit_online_doctor_recommendation-landing-continue',
       event: { slug: doctor?.url?.replace('/dr/', ''), from },
     });
-    if (doctor) location.assign(onlineVisitFactorUrl(doctor));
+    if (!doctor) return;
+    const factorUrl = onlineVisitFactorUrl(doctor);
+    // So the eventual payment/receipt can be traced back to this suggestion, even though the
+    // request also goes through an external payment gateway that may not forward it (owner's
+    // request, 2026-10-18: count completed payments, not just "continue" clicks).
+    const separator = factorUrl.includes('?') ? '&' : '?';
+    location.assign(`${factorUrl}${separator}utm_source=online_visit_suggestion&utm_content=${encodeURIComponent(from)}`);
   };
 
   if (router.isReady && searchData.isFetched && !doctor) {
