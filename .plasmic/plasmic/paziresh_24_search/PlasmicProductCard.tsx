@@ -11,6 +11,7 @@
 // Plasmic Project: sMdpLWyxbzDCruwMRffW2m
 // Component: ZuA2HO8MLBhh
 
+import { viewPageLink } from "@/modules/search/functions/viewPageLink";
 import { tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
@@ -2212,7 +2213,7 @@ function PlasmicProductCard__RenderFunc(props: {
                           }
                           link={(() => {
                             try {
-                              return "https://paziresh24.com/dr/" + $props.slug;
+                              return viewPageLink({ slug: $props.slug, url: $props.url });
                             } catch (e) {
                               if (
                                 e instanceof TypeError ||
