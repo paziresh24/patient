@@ -144,9 +144,9 @@ export const Services = ({
     enabled: !!slug && !preview,
   });
   const customize = useCustomize(state => state.customize);
-  // «جاباز» rollout: one profile, shown only to its owner (client-side, see modules/jabaz/rollout). For
-  // them the card is the full-capacity one — red notice + Jabaz box — instead of the booking buttons.
-  const jabazOn = useJabazOnProfile(slug, profileDoctorUserId) && !preview && !customize?.partnerKey;
+  // «جاباز» rollout: one profile, every visitor (client-side, see modules/jabaz/rollout). There the card
+  // is the full-capacity one — red notice + Jabaz box — instead of the booking buttons.
+  const jabazOn = useJabazOnProfile(slug) && !preview && !customize?.partnerKey;
   const realReleaseAt = samanQuery.data?.in_person_availability?.nearest_available_time;
   const jabazFullSaman = useMemo(
     () => (jabazOn ? buildJabazFullSaman(centers, realReleaseAt) : null),

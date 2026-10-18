@@ -4,6 +4,8 @@ export interface JabazDoctor {
   name: string;
   expertise?: string;
   avatar?: string;
+  /** The doctor's own account id — tells the owner apart (test tools). */
+  userId?: string;
   /** ISO — next release of new appointments (Saman `nearest_available_time`). */
   releaseAt?: string | null;
 }

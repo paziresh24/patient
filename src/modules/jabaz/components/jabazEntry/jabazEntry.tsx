@@ -78,7 +78,7 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
         {inQueue ? 'مشاهده صف' : 'ورود به صف'}
         <ChevronIcon dir="left" />
       </button>
-      <JabazTestTools />
+      <JabazTestTools doctorUserId={doctor.userId} />
       {/* mounted from the first open on, so closing still animates */}
       {(isOpen || shownSheetRef.current) && <JabazQueueSheet isOpen={isOpen} onClose={() => setOpen(false)} doctor={doctor} />}
     </section>

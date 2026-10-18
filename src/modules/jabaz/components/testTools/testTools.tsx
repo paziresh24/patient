@@ -4,18 +4,24 @@ import classNames from '@/common/utils/classNames';
 import { useRouter } from 'next/router';
 import { JABAZ_QUEUE_AHEAD, JABAZ_ROUTES } from '../../constants';
 import { useMounted } from '../../prototype';
-import { isJabazRolloutSlug, useJabazOptIn } from '../../rollout';
+import { isJabazRolloutSlug, useJabazTester } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 
 /**
  * Testing aid for the rollout user while there is no Jabaz backend: puts the seat in the states the
  * service will produce (released appointment, missed hold, ended subscription), empties the queue, or
- * shows the failed-payment page. Visible only to whoever already has a rollout seat or opted in.
+ * shows the failed-payment page. Owner only (useJabazTester) — other visitors of the profile never see it.
  */
-export const JabazTestTools = ({ placement = 'bottom' }: { placement?: 'bottom' | 'top' }) => {
+export const JabazTestTools = ({
+  placement = 'bottom',
+  doctorUserId,
+}: {
+  placement?: 'bottom' | 'top';
+  /** The profile's doctor account, when known (on the profile) — before any seat or draft exists. */
+  doctorUserId?: string;
+}) => {
   const router = useRouter();
   const mounted = useMounted();
-  const optedIn = useJabazOptIn();
   const { handleOpen, handleClose, modalProps } = useModal();
   const memberships = useJabazStore(state => state.memberships);
   const subscription = useJabazStore(state => state.subscription);
@@ -28,7 +34,8 @@ export const JabazTestTools = ({ placement = 'bottom' }: { placement?: 'bottom' 
 
   const seat = Object.values(memberships).find(item => isJabazRolloutSlug(item.doctor.slug));
   const doctor = seat?.doctor ?? (draft && isJabazRolloutSlug(draft.slug) ? draft : null);
-  if (!mounted || (!seat && !optedIn && !doctor)) return null;
+  const tester = useJabazTester(doctorUserId ?? doctor?.userId);
+  if (!mounted || !tester) return null;
 
   const current = !seat ? null : !isSubscriptionActive(subscription) ? 'expired' : seat.status;
   const states = [
