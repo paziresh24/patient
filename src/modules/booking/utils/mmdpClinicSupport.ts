@@ -10,6 +10,7 @@ export const MMDP24_CLINIC_SUPPORT_SLUGS = [
   'دکتر-رضا-خسروی-راستابی-1',
   'دکتر-الهام-زارعان-0',
   'دکتر-شیرین-موذن-دهکردی',
+  'دکتر-علی-اصیلیان',
 ] as const;
 
 /** @deprecated use MMDP24_CLINIC_SUPPORT_SLUGS */

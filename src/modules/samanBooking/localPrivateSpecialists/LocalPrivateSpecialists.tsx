@@ -1,5 +1,5 @@
 import { samanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
-import { useSearch } from '@/common/apis/services/search/search';
+import { search, useSearch } from '@/common/apis/services/search/search';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import Button from '@/common/components/atom/button';
 import Card from '@/common/components/atom/card';
@@ -13,18 +13,30 @@ import SearchCard from '@/modules/search/components/card/card';
 import { useQueries } from '@tanstack/react-query';
 import random from 'lodash/random';
 import { useEffect, useMemo, useRef } from 'react';
-import { LocalPrivateSpecialistsConfig, PRIVATE_OFFICE_RESULT_TYPE, localPrivateSpecialistsTitle } from './config';
+import { LocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle, searchFilters } from './config';
 import { LocalSpecialistsEventType, LocalSpecialistsPlacement, buildLocalSpecialistsEvent } from './events';
 import { firstTurnLabel, hasIndexedInPersonTurn, rankLocalSpecialists } from './rankLocalSpecialists';
 
-const searchPageUrl = (config: LocalPrivateSpecialistsConfig) =>
-  `/s/${config.city}/${config.groupSlug}/?result_type=${encodeURIComponent(PRIVATE_OFFICE_RESULT_TYPE)}`;
+const searchPageUrl = (config: LocalPrivateSpecialistsConfig) => {
+  const query = Object.entries(searchFilters(config))
+    .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
+    .join('&');
+  return `/s/${config.city}/${config.groupSlug}/${query ? `?${query}` : ''}`;
+};
 
 const slugOf = (doctor: any) => doctorSlugFromSearchHit(doctor) ?? '';
 
+/** click-doctor fields shared by both surfaces. */
+const clickFields = (doctor: any, position: number, element?: string) => ({
+  doctor: slugOf(doctor),
+  position: position + 1,
+  element,
+  first_turn: firstTurnLabel(doctor),
+});
+
 /**
- * Same-city private-office specialists of the profile's specialty that can be booked in person right
- * now, best-rated first. Search gives the candidates (ranked, pre-filtered on its first-turn index);
+ * Same-city specialists of the profile's specialty (config.ts decides which, and in what order) that
+ * can be booked in person right now. Search gives the candidates (ranked, pre-filtered on its first-turn index);
  * each candidate is then confirmed with Saman — the same availability source the profile's own booking
  * card uses — and only `booking_available` doctors are kept, so nobody whose booking is closed or full
  * is ever suggested. Analytics: see events.ts.
@@ -36,16 +48,34 @@ const useLocalPrivateSpecialists = (
 ) => {
   const customize = useCustomize(state => state.customize);
   const enabled = !customize.partnerKey;
-  const searchData = useSearch(
-    {
-      route: `${config.city}/${config.groupSlug}`,
-      query: { result_type: PRIVATE_OFFICE_RESULT_TYPE, limit: 50 },
-    },
-    { enabled },
+  const route = `${config.city}/${config.groupSlug}`;
+  const firstPage = useSearch({ route, query: { ...searchFilters(config), limit: 50 } }, { enabled });
+  // Big cities: the specialty has more than one page of private offices (Isfahan dermatology: 124).
+  const morePages = useQueries({
+    queries: Array.from({ length: Math.max(0, (config.searchPages ?? 1) - 1) }, (_, index) => {
+      const params = { route, query: { ...searchFilters(config), limit: 50, page: index + 2 } };
+      return {
+        queryKey: [ServerStateKeysEnum.Search, params],
+        queryFn: () => search(params),
+        enabled,
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
+      };
+    }),
+  });
+  const pages = [firstPage, ...morePages];
+  const searchData = {
+    isSuccess: pages.every(page => page.isSuccess),
+    isError: pages.some(page => page.isError),
+  };
+  const results = useMemo(
+    () => pages.flatMap(page => page.data?.search?.result ?? []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pages.map(page => page.dataUpdatedAt).join()],
   );
   const candidates = useMemo(
-    () => rankLocalSpecialists(searchData.data?.search?.result, config, ownSlug).filter(hasIndexedInPersonTurn),
-    [searchData.data, config, ownSlug],
+    () => rankLocalSpecialists(results, config, ownSlug).filter(hasIndexedInPersonTurn),
+    [results, config, ownSlug],
   );
   // Same key as useSamanDoctorAvailabilityStatus, so a later visit to that profile reuses the answer.
   const availability = useQueries({
@@ -96,7 +126,11 @@ const useViewEvent = (
   useEffect(() => {
     if (sent.current || !shown?.length) return;
     sent.current = true;
-    track('view', { shown_doctors: shown.map(slugOf), shown_count: shown.length, ...extra });
+    track('view', {
+      shown_doctors: shown.map(slugOf),
+      shown_count: shown.length,
+      ...extra,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 };
@@ -120,8 +154,7 @@ export const LocalPrivateSpecialistsRecommend = ({ config, ownSlug }: Props) => 
   const handleClickDoctor = (id: string, element?: string) => {
     const position = doctors.findIndex(doctor => idOf(doctor) === id);
     if (position < 0) return;
-    const doctor = doctors[position];
-    track('click-doctor', { doctor: slugOf(doctor), position: position + 1, element, first_turn: firstTurnLabel(doctor) });
+    track('click-doctor', clickFields(doctors[position], position, element));
   };
 
   return (
@@ -157,15 +190,21 @@ export const LocalPrivateSpecialistsRecommend = ({ config, ownSlug }: Props) => 
 };
 
 /**
- * Profile, in its own card under the no-booking card: one doctor as the old substitute suggestion
- * showed it (banner + card + «مشاهده سایر …» link), picked among the three best-rated bookable ones.
+ * Profile, in its own card under the booking card: one doctor as the old substitute suggestion showed
+ * it (banner + card + «مشاهده سایر …» link). `first-turn` order shows the earliest free turn; otherwise
+ * one of the three best-rated bookable doctors. `placement="profile-open"` when the profile's own
+ * booking is open (config.showWhenBookable).
  */
-export const LocalPrivateSpecialistSuggestion = ({ config, ownSlug }: Props) => {
-  const { doctors, candidateCount, isLoading, hidden, track } = useLocalPrivateSpecialists(config, ownSlug, 'profile');
-  const position = useMemo(
-    () => (!isLoading && doctors.length ? random(0, Math.min(2, doctors.length - 1)) : -1),
-    [doctors, isLoading],
-  );
+export const LocalPrivateSpecialistSuggestion = ({
+  config,
+  ownSlug,
+  placement = 'profile',
+}: Props & { placement?: Extract<LocalSpecialistsPlacement, 'profile' | 'profile-open'> }) => {
+  const { doctors, candidateCount, isLoading, hidden, track } = useLocalPrivateSpecialists(config, ownSlug, placement);
+  const position = useMemo(() => {
+    if (isLoading || !doctors.length) return -1;
+    return config.order === 'first-turn' ? 0 : random(0, Math.min(2, doctors.length - 1));
+  }, [doctors, isLoading, config.order]);
   const doctor = position >= 0 ? doctors[position] : undefined;
   const shown = useMemo(() => (doctor ? [doctor] : undefined), [doctor]);
   useViewEvent(shown, { bookable_count: doctors.length, candidate_count: candidateCount }, track);
@@ -173,7 +212,7 @@ export const LocalPrivateSpecialistSuggestion = ({ config, ownSlug }: Props) => 
   if (hidden || !doctor) return null;
 
   const openDoctor = (element: string) => {
-    track('click-doctor', { doctor: slugOf(doctor), position: position + 1, element, first_turn: firstTurnLabel(doctor) });
+    track('click-doctor', clickFields(doctor, position, element));
     location.assign(doctor.url);
   };
   const openMore = () => {

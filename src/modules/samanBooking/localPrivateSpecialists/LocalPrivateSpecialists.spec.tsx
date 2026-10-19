@@ -7,8 +7,10 @@ var mockSearchError = false; // eslint-disable-line no-var
 var mockAvailability: Record<string, boolean> = {}; // eslint-disable-line no-var
 var mockPartnerKey: string | undefined; // eslint-disable-line no-var
 var mockSendEvent = jest.fn(); // eslint-disable-line no-var
+var mockPages: Record<number, any[]> = {}; // eslint-disable-line no-var
 
 jest.mock('@/common/apis/services/search/search', () => ({
+  search: async (params: any) => ({ search: { result: mockPages[params.query.page] ?? [] } }),
   useSearch: () =>
     mockSearchError
       ? { data: undefined, isSuccess: false, isError: true, isLoading: false }
@@ -200,5 +202,70 @@ describe('LocalPrivateSpecialistSuggestion (profile)', () => {
     await waitFor(() => expect(sent('empty')).toBeDefined());
     expect(container).toBeEmptyDOMElement();
     expect(sent('empty')?.event).toEqual(expect.objectContaining({ placement: 'profile', reason: 'no_bookable' }));
+  });
+});
+
+describe('Dr. Asilian (any center, quality floor, earliest turn)', () => {
+  const ASILIAN = 'دکتر-علی-اصیلیان';
+  const asilian = LOCAL_PRIVATE_SPECIALISTS[ASILIAN];
+  const derm = (slug: string, freeturn: string, center: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    hit(slug, {
+      display_expertise: 'متخصص بیماریهای پوست',
+      presence_freeturn: freeturn,
+      satisfaction: 90,
+      rates_count: 100,
+      centers: [{ center_type: 1, city_name: 'اصفهان', ...center }],
+      actions: [{ title: 'نوبت‌دهی', top_title: `<span>اولین نوبت: <b>${slug}-turn</b></span>` }],
+      ...extra,
+    });
+
+  beforeEach(() => {
+    mockSearchResult = [
+      derm('page1-later', '1792600000', { map: { lat: 32.6276, lon: 51.6651 } }),
+      derm('other-town', '1792400000', { map: { lat: 33.98, lon: 51.43 }, city_name: 'کاشان' }),
+      derm('low-rated', '1792300000', { map: { lat: 32.6276, lon: 51.6651 } }, { satisfaction: 70 }),
+    ];
+    mockPages = {
+      2: [derm('page2-hospital-soon', '1792500000', { center_type: 3, map: { lat: 32.6717, lon: 51.6473 } })],
+      3: [derm('page3-clinic-no-coords', '1792550000', { center_type: 2, map: { lat: null, lon: null } })],
+      4: [derm('page4-resident', '1792450000', { map: { lat: 32.63, lon: 51.66 } }, { display_expertise: 'دانشجوی تخصص بیماریهای پوست' })],
+    };
+    mockAvailability = {
+      'page1-later': true,
+      'other-town': true,
+      'low-rated': true,
+      'page2-hospital-soon': true,
+      'page3-clinic-no-coords': true,
+      'page4-resident': true,
+    };
+  });
+
+  it('merges 4 search pages, keeps good city specialists of any center type, earliest turn first, no distance', async () => {
+    renderWith(<LocalPrivateSpecialistsRecommend config={asilian} ownSlug={ASILIAN} />);
+    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(3));
+    const cards = screen.getAllByTestId('recommend-card').map(card => card.textContent ?? '');
+    expect(cards[0]).toContain('page2-hospital-soon | /dr/page2-hospital-soon/ | دریافت نوبت | اولین نوبت: page2-hospital-soon-turn');
+    expect(cards[1]).toContain('page3-clinic-no-coords');
+    expect(cards[2]).toContain('page1-later');
+    expect(cards.join()).not.toMatch(/other-town|low-rated|resident|متر|کیلومتر/);
+    expect(screen.getByText('سایر پزشکان پوست اصفهان')).toBeInTheDocument();
+    expect(screen.getByText('همه پزشکان پوست اصفهان').closest('a')).toHaveAttribute('href', '/s/isfahan/dermatology/');
+    await waitFor(() => expect(sent('view')).toBeDefined());
+    expect(sent('view')?.event).toEqual(
+      expect.objectContaining({ placement: 'booking-full', shown_doctors: ['page2-hospital-soon', 'page3-clinic-no-coords', 'page1-later'] }),
+    );
+    expect(sent('view')?.event).not.toHaveProperty('shown_distances_km');
+  });
+
+  it('profile shows the earliest-turn doctor, tagged profile-open while own booking is open', async () => {
+    renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} placement="profile-open" />);
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toBeInTheDocument());
+    expect(screen.getByTestId('suggestion-card')).toHaveTextContent(
+      'page2-hospital-soon | دریافت نوبت از دکتر page2-hospital-soon | اولین نوبت: page2-hospital-soon-turn',
+    );
+    expect(screen.getByText('مشاهده سایر پزشکان پوست اصفهان')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(sent('view')?.event).toEqual(expect.objectContaining({ placement: 'profile-open', shown_doctors: ['page2-hospital-soon'] })),
+    );
   });
 });
