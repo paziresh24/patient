@@ -23,6 +23,8 @@ import TextField from '@/common/components/atom/textField';
 import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
 import Recommend from '../components/recommend';
+import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
+import { LocalPrivateSpecialistsRecommend } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
 
 // Booking Steps
 import Wrapper from '../components/wrapper';
@@ -191,7 +193,10 @@ const BookingSteps = (props: BookingStepsProps) => {
   const onlineVisitDoctorList = useFeatureValue<{ slugs: string[] }>('booking:online-visit-recommend-modal', {
     slugs: [],
   });
-  const shouldShowOnlineVistRecommendModal = onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
+  // Per-profile override (config.ts): the «full» modal lists same-city private specialists instead.
+  const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
+  const shouldShowOnlineVistRecommendModal =
+    !localSpecialistsConfig && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
 
   const shouldShowMessengers = false;
 
@@ -1208,6 +1213,15 @@ const BookingSteps = (props: BookingStepsProps) => {
         bodyClassName="bg-slate-100"
         className="bg-slate-100"
       >
+        {localSpecialistsConfig ? (
+          <div className="flex flex-col space-y-5">
+            <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
+              نوبت پزشک پر شده است.
+            </Text>
+            {mmdpClinicSupportLink}
+            <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
+          </div>
+        ) : (
         <div className="flex flex-col space-y-5">
           {!shouldShowOnlineVistRecommendModal && (
             <>
@@ -1284,6 +1298,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             </div>
           )}
         </div>
+        )}
       </Modal>
     </div>
   );
