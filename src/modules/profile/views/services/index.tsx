@@ -18,6 +18,8 @@ import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
+import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
+import { LocalPrivateSpecialistSuggestion } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import moment from 'jalali-moment';
@@ -160,6 +162,9 @@ export const Services = ({
   // booking (the `hasNoBooking && !showOnlineVisit` branch below) — the smallest, lowest-risk
   // population, to measure impact before widening to doctors who still have in-person.
   const showOnlineVisitSuggestionBanner = useFeatureIsOn('online-visit-no-booking-suggestion');
+  // Per-profile override (samanBooking/localPrivateSpecialists/config.ts): same-city private
+  // specialists replace the online-visit banner and the substitute popup.
+  const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
   const { handleOpen: handleOpenAvailabilityModal, modalProps: availabilityModalProps } = useModal();
   const [availabilityMessage, setAvailabilityMessage] = useState<string>('');
@@ -462,9 +467,13 @@ export const Services = ({
           // and the new unnamed banner render together here — the new banner is left exactly as
           // it was, the old card is just no longer suppressed.
           jabaz={jabazEntry}
+          showSubstituteDoctor={!localSpecialistsConfig}
         />
-        {showOnlineVisitSuggestionBanner && !jabazOn && (
-          <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
+        {localSpecialistsConfig ? (
+          <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
+        ) : (
+          showOnlineVisitSuggestionBanner &&
+          !jabazOn && <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
         )}
         {renderServicesPlacementWidgets()}
       </div>
