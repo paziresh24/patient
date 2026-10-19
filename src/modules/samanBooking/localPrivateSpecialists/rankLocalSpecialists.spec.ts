@@ -62,3 +62,79 @@ describe('rankLocalSpecialists', () => {
     expect(smoothedSatisfaction(null, 10)).toBeNull();
   });
 });
+
+describe('Dr. Asilian rules', () => {
+  const asilian = LOCAL_PRIVATE_SPECIALISTS['دکتر-علی-اصیلیان'];
+  const derm = (title: string, centers: any[], extra: Record<string, unknown> = {}) => ({
+    type: 'doctor',
+    title,
+    url: `/dr/${title}/`,
+    display_expertise: 'متخصص بیماریهای پوست',
+    presence_freeturn: '1792500000',
+    satisfaction: 90,
+    rates_count: 100,
+    centers,
+    ...extra,
+  });
+  const at = (lat: number | null, lon: number | null, city = 'اصفهان', type = 1) => ({ center_type: type, map: { lat, lon }, city_name: city });
+
+  it('keeps any center type within 10 km, or in the city when coordinates are missing or wrong', () => {
+    const ranked = rankLocalSpecialists(
+      [
+        derm('office-near', [at(32.63, 51.66)]),
+        derm('hospital-near', [at(32.6717, 51.6473, 'اصفهان', 3)]),
+        derm('clinic-no-coords', [at(null, null, 'اصفهان', 2)]),
+        derm('placeholder-coords', [at(1, 1)]),
+        derm('wrong-coords-far', [at(35.7, 51.4)]),
+        derm('other-town-no-coords', [at(null, null, 'کاشان')]),
+        derm('other-town-far', [at(33.98, 51.43, 'کاشان')]),
+        derm('outside-10km', [at(32.49, 51.78, 'اصفهان')]),
+      ],
+      asilian,
+      'دکتر-علی-اصیلیان',
+    );
+    expect(ranked.map(hit => hit.title)).toEqual([
+      'office-near',
+      'hospital-near',
+      'clinic-no-coords',
+      'placeholder-coords',
+      'wrong-coords-far',
+    ]);
+  });
+
+  it('drops residents and doctors below the quality floor (80% from 10 reviews)', () => {
+    const ranked = rankLocalSpecialists(
+      [
+        derm('good', [at(32.63, 51.66)]),
+        derm('resident', [at(32.63, 51.66)], { display_expertise: 'دانشجوی تخصص بیماریهای پوست' }),
+        derm('resident-with-title', [at(32.63, 51.66)], { display_expertise: 'متخصص بیماریهای پوست, دانشجوی فلوشیپ' }),
+        derm('low-satisfaction', [at(32.63, 51.66)], { satisfaction: 72, rates_count: 376 }),
+        derm('few-reviews', [at(32.63, 51.66)], { satisfaction: 93, rates_count: 9 }),
+        derm('no-reviews', [at(32.63, 51.66)], { satisfaction: null, rates_count: 0 }),
+        derm('exactly-floor', [at(32.63, 51.66)], { satisfaction: 80, rates_count: 10 }),
+      ],
+      asilian,
+    );
+    expect(ranked.map(hit => hit.title).sort()).toEqual(['exactly-floor', 'good']);
+  });
+
+  it('orders by the earliest free turn, then satisfaction', () => {
+    const ranked = rankLocalSpecialists(
+      [
+        derm('later', [at(32.63, 51.66)], { presence_freeturn: '1792600000', satisfaction: 99 }),
+        derm('soon-ok', [at(32.63, 51.66)], { satisfaction: 82 }),
+        derm('soon-best', [at(32.63, 51.66)], { satisfaction: 97 }),
+      ],
+      asilian,
+    );
+    expect(ranked.map(hit => hit.title)).toEqual(['soon-best', 'soon-ok', 'later']);
+  });
+
+  it('never applies these rules to Dr. Taheri', () => {
+    expect(config.near).toBeUndefined();
+    expect(config.minSatisfaction).toBeUndefined();
+    expect(config.order).toBeUndefined();
+    const ranked = rankLocalSpecialists([hit('no-centers', { satisfaction: 50, rates_count: 1 })], config);
+    expect(ranked.map(item => item.title)).toEqual(['no-centers']);
+  });
+});

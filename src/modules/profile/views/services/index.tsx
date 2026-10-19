@@ -559,6 +559,15 @@ export const Services = ({
               bookingDisabled={samanLoaded && !canBookPresence}
             />
           ))}
+        {/* Per-profile override with showWhenBookable: the suggestion stays under the booking card
+            while booking is open too (and under the in-person "closed" card when online is open). */}
+        {localSpecialistsConfig?.showWhenBookable && showPresenceSection && samanLoaded && (
+          <LocalPrivateSpecialistSuggestion
+            config={localSpecialistsConfig}
+            ownSlug={slug}
+            placement={showPresenceBulk ? 'profile' : 'profile-open'}
+          />
+        )}
       </div>
 
       {isMobile && !inViewServices && !preview && (

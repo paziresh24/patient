@@ -1,10 +1,11 @@
-import { getLocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle } from './config';
+import { LOCAL_PRIVATE_SPECIALISTS, getLocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle } from './config';
 
 describe('getLocalPrivateSpecialistsConfig', () => {
-  it('applies to Dr. Taheri only', () => {
+  it('applies only to the listed profiles', () => {
     expect(getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')).toBeDefined();
     expect(getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری')).toBeUndefined();
     expect(getLocalPrivateSpecialistsConfig('دکتر-حسن-کیانی-هرچگانی-0')).toBeUndefined();
+    expect(Object.keys(LOCAL_PRIVATE_SPECIALISTS)).toEqual(['دکتر-عبدالمجید-طاهری-0', 'دکتر-علی-اصیلیان']);
     expect(getLocalPrivateSpecialistsConfig('')).toBeUndefined();
     expect(getLocalPrivateSpecialistsConfig(undefined)).toBeUndefined();
     expect(getLocalPrivateSpecialistsConfig(null)).toBeUndefined();
@@ -20,5 +21,17 @@ describe('getLocalPrivateSpecialistsConfig', () => {
     expect(localPrivateSpecialistsTitle(getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')!)).toBe(
       'سایر پزشکان رادیولوژی شهرکرد',
     );
+  });
+});
+
+describe('Dr. Asilian', () => {
+  it('has its own rules and the standard title', () => {
+    const asilian = getLocalPrivateSpecialistsConfig('دکتر-علی-اصیلیان');
+    expect(asilian?.near?.radiusKm).toBe(10);
+    expect(asilian?.privateOfficesOnly).toBe(false);
+    expect(asilian?.excludeExpertise).toContain('دانشجو');
+    expect(asilian?.showWhenBookable).toBe(true);
+    expect(localPrivateSpecialistsTitle(asilian!)).toBe('سایر پزشکان پوست اصفهان');
+    expect(getLocalPrivateSpecialistsConfig('دکتر-علی-اصیلیان-1')).toBeUndefined();
   });
 });

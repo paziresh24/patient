@@ -7,9 +7,10 @@ import type { LocalPrivateSpecialistsConfig } from './config';
  *   event_group = profile_local_private_specialists
  *   event_type  = profile_local_private_specialists-{view|empty|click-doctor|click-more}
  *
- * Base fields: `slug` (the profile the suggestion sits on), `placement` (`profile` | `booking-full`),
- * `variant`, `city`, `expertise`. The Splunk client also adds `terminal_id`, `current_url` and the
- * navigation context, so a click can be joined to that visitor's later booking events.
+ * Base fields: `slug` (the profile the suggestion sits on), `placement` (`profile` = own booking
+ * closed/full, `profile-open` = own booking open, `booking-full` = the «نوبت پر شده» modal), `variant`,
+ * `city`, `expertise`. The Splunk client also adds `terminal_id`, `current_url` and the navigation
+ * context, so a click can be joined to that visitor's later booking events.
  *
  *   view          shown_doctors (slugs, in display order), shown_count, bookable_count, candidate_count
  *   empty         reason (`no_bookable` | `search_error`), candidate_count — the denominator for
@@ -23,7 +24,7 @@ import type { LocalPrivateSpecialistsConfig } from './config';
 export const LOCAL_SPECIALISTS_EVENT_GROUP = 'profile_local_private_specialists';
 export const LOCAL_SPECIALISTS_VARIANT = 'local-private-specialists';
 
-export type LocalSpecialistsPlacement = 'profile' | 'booking-full';
+export type LocalSpecialistsPlacement = 'profile' | 'profile-open' | 'booking-full';
 export type LocalSpecialistsEventType = 'view' | 'empty' | 'click-doctor' | 'click-more';
 
 export const buildLocalSpecialistsEvent = (
