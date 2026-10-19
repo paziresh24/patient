@@ -11,14 +11,14 @@ export const JABAZ_NAME = 'صف ثبت نوبت';
 export const JABAZ_PLUS_PRODUCT = 'patient_plus';
 
 /**
- * «دبّه», the queue service (repo Mohammadi/dabeh, https://dabeh.p24cloud.ir), reached through this site's
+ * «دبّه», the queue service (repo Mohammadi/dabbeh, https://dabbeh.p24cloud.ir), reached through this site's
  * own origin (next.config.js rewrite) so the login cookie goes along. Empty = the queue lives on this device
  * only (prototype). See ./api.ts.
  */
 export const JABAZ_API_URL = '/booking-queue/api';
 
 /**
- * «احتمال نوبت‌گیری پزشک» widget, served by the same dabeh service (its appointment-odds folder) through the same
+ * «احتمال نوبت‌گیری پزشک» widget, served by the same dabbeh service (its appointment-odds folder) through the same
  * proxy as JABAZ_API_URL. It gives the line above the queue box (./demand.ts). Trailing slash: trailingSlash:true.
  */
 export const JABAZ_ODDS_URL = '/booking-queue/api/odds/widget/';

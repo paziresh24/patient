@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { JABAZ_ODDS_URL } from './constants';
 
 /**
- * The line above the queue box: the appointment-odds service's own sentence (the appointment-odds folder of repo Mohammadi/dabeh,
+ * The line above the queue box: the appointment-odds service's own sentence (the appointment-odds folder of repo Mohammadi/dabbeh,
  * «احتمال نوبت‌گیری پزشک», measured from real booking events). The service answers `queueLine` only for a doctor
  * it measures as high-competition — the queue then reads as help for an overloaded doctor, not as selling
  * appointments. Its wording is the one this box always used («… از مراجعان، موفق به دریافت نوبت شدند»).

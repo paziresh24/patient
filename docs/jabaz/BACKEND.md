@@ -1,12 +1,12 @@
 # صف ثبت نوبت — اتصال سایت به سرویس صف
 
-فرانت روی پروفایل `دکتر-محمد-محمدی-125` بالاست. بک‌اند: سرویس **«دبّه»**، ریپوی [Mohammadi/dabeh](https://gitlab.paziresh24.com/Mohammadi/dabeh) (Node + Postgres؛ «احتمال نوبت‌گیری پزشک» هم در پوشهٔ `appointment-odds` همان ریپو؛ README همان‌جا: API، اجرا، سکان). روی سکان: `https://dabeh.p24cloud.ir`. سند نیازمندی‌ها: `booking-waitlist-requirements.md` (مالک: آقای قانع).
+فرانت روی پروفایل `دکتر-محمد-محمدی-125` بالاست. بک‌اند: سرویس **«دبّه»**، ریپوی [Mohammadi/dabbeh](https://gitlab.paziresh24.com/Mohammadi/dabbeh) (Node + Postgres؛ «احتمال نوبت‌گیری پزشک» هم در پوشهٔ `appointment-odds` همان ریپو؛ README همان‌جا: API، اجرا، سکان). روی سکان: `https://dabbeh.p24cloud.ir`. سند نیازمندی‌ها: `booking-waitlist-requirements.md` (مالک: آقای قانع).
 
 دو کلید در `src/modules/jabaz/constants.ts` همه‌چیز را روشن می‌کنند؛ خالی = همان نمونه‌ی روی دستگاه:
 
 | ثابت | مقدار | با آن |
 |---|---|---|
-| `JABAZ_API_URL` | `/booking-queue/api` (rewrite در `next.config.js` به `https://dabeh.p24cloud.ir`) | صف، جایگاه، رسیدن نوبت و ثبت آن از سرویس؛ `JABAZ_ODDS_URL` جملهٔ بالای کادر از همان سرویس |
+| `JABAZ_API_URL` | `/booking-queue/api` (rewrite در `next.config.js` به `https://dabbeh.p24cloud.ir`) | صف، جایگاه، رسیدن نوبت و ثبت آن از سرویس؛ `JABAZ_ODDS_URL` جملهٔ بالای کادر از همان سرویس |
 | `JABAZ_PLUS_PRODUCT` | `patient_plus` (روشن) | پرداخت واقعی اشتراک با پلاس (کیف پول / شارژ از درگاه کتیبه) |
 
 رول‌اوت سایت با این دو **عوض نمی‌شود**: فقط پروفایل‌های `JABAZ_ROLLOUT_SLUGS` (`rollout.ts`) کادر را دارند و فقط سمت کاربر (بعد از mount) تصمیم گرفته می‌شود.
@@ -30,7 +30,7 @@
 ## آزمون
 
 - `src/modules/jabaz/queue.spec.ts` — همه‌ی شاخه‌های بالا با سرویس و `/api/book` ساختگی.
-- سرتاسری: سایت (با `JABAZ_API_URL=http://localhost:3400`) + `npm run dev:memory` در ریپوی dabeh + Playwright با `/api/book` رهگیری‌شده (هیچ نوبت واقعی ثبت نمی‌شود).
+- سرتاسری: سایت (با `JABAZ_API_URL=http://localhost:3400`) + `npm run dev:memory` در ریپوی dabbeh + Playwright با `/api/book` رهگیری‌شده (هیچ نوبت واقعی ثبت نمی‌شود).
 
 ## پیش از رول‌اوت برای همه
 
