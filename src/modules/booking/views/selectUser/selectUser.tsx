@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
+import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -35,6 +36,8 @@ export const SelectUser = (props: SelectUserProps) => {
   const { handleOpen: handleOpenAddUserModal, handleClose: handleCloseAddUserModal, modalProps: addUserModalProps } = useModal();
   const [userSelected, setUserSelected] = useState(userInfo.id);
   const router = useRouter();
+  const [selfCardGuard, setSelfCardGuard] = useState(false);
+  useEffect(() => setSelfCardGuard(isSelfCardGuardEnabled()), []);
 
   useEffect(() => {
     if (!isLogin && !isUserPending) {
@@ -69,7 +72,7 @@ export const SelectUser = (props: SelectUserProps) => {
     handleOpenAddUserModal();
   };
 
-  const handleAddSubuser = async (data: any) => {
+  const handleAddSubuser = async (data: any): Promise<boolean> => {
     const res = await addSubUser.mutateAsync({
       cell: data.cell,
       family: data.family,
@@ -86,9 +89,19 @@ export const SelectUser = (props: SelectUserProps) => {
       mutate();
       handleCloseAddUserModal();
       handleSelectUser(res.data.result);
-      return;
+      return true;
     }
     if (res.data.status !== ClinicStatus.FORM_VALIDATION) toast.error(res.data.message);
+    return false;
+  };
+
+  // Someone else's details typed on the account owner's own card: keep them as a family member.
+  const handleSaveAsOtherPerson = async (data: any) => {
+    const cell = userInfo.cell ? (userInfo.cell.startsWith('0') ? userInfo.cell : `0${userInfo.cell}`) : '';
+    const saved = await handleAddSubuser({ ...data, cell });
+    if (saved) toast.success(`«${data.name} ${data.family}» به افراد شما اضافه شد. اطلاعات حساب شما تغییر نکرد.`);
+    else toast.error('ثبت نشد. این فرد را از «دریافت نوبت برای فرد دیگر» اضافه کنید.');
+    return saved;
   };
 
   const handleSelectUser = (user: UserInfo, messengerType?: string) => {
@@ -123,6 +136,9 @@ export const SelectUser = (props: SelectUserProps) => {
               shouldShowMessengers={shouldShowMessengers}
               editable={!hasDoctorIdentity(userInfo)}
               onTrack={onTrack}
+              onSaveAsOtherPerson={selfCardGuard ? handleSaveAsOtherPerson : undefined}
+              onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
+              identityNotice={selfCardGuard}
             />
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
               <UserCard
