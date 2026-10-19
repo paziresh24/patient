@@ -1,5 +1,5 @@
 /**
- * The queue's actions, the same for the screens whether the queue runs on the queue service (dabbeh)
+ * The queue's actions, the same for the screens whether the queue runs on the queue service (dabeh)
  * (JABAZ_API_URL set) or on this device only (prototype). The service is the source of truth when on:
  * every action calls it first and the store only mirrors its answer.
  */

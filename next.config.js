@@ -359,9 +359,9 @@ const nextConfig = {
       // Call notification pages live in the notifications service; serving them on this origin
       // lets the Android app (TWA) open them without a browser bar.
       { source: '/calls/:path*', destination: 'https://notifications.paziresh24.com/calls/:path*' },
-      // «صف ثبت نوبت» service («دبّه», repo Mohammadi/dabbeh; also its «احتمال نوبت‌گیری پزشک» at /odds) on this origin: the patient's httpOnly login cookie goes
+      // «صف ثبت نوبت» service («دبّه», repo Mohammadi/dabeh; also its «احتمال نوبت‌گیری پزشک» at /odds) on this origin: the patient's httpOnly login cookie goes
       // along with no CORS and no extra DNS. Only the rollout profile's queue screens call it.
-      { source: '/booking-queue/api/:path*', destination: 'https://dabbeh.p24cloud.ir/:path*' },
+      { source: '/booking-queue/api/:path*', destination: 'https://dabeh.p24cloud.ir/:path*' },
       {
         source: '/robots.txt',
         destination: '/api/robots',

@@ -35,7 +35,7 @@ export interface JabazMembership {
   status: 'waiting' | 'offered' | 'missed';
   /** Joined with an already active subscription (nothing was bought). */
   viaSubscription: boolean;
-  /** The seat in the queue service (dabbeh) (absent in the on-device prototype). */
+  /** The seat in the queue service (dabeh) (absent in the on-device prototype). */
   seatId?: number;
   offer?: {
     /** The service's offer id (absent in the on-device prototype). */

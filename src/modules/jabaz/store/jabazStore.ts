@@ -47,7 +47,7 @@ interface JabazStore {
   /** Test tool: put a seat in one of the states the service will send. */
   setState: (slug: string, state: 'waiting' | 'offered' | 'missed' | 'expired') => void;
   setQueueAhead: (count: number) => void;
-  /** The queue service's (dabbeh) seats replace this device's (rollout doctors only). */
+  /** The queue service's (dabeh) seats replace this device's (rollout doctors only). */
   syncSeats: (seats: JabazMembership[]) => void;
   /** The real subscription from Hamdast billing (same on every device). */
   setSubscription: (subscription: JabazSubscription) => void;
