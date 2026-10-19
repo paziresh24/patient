@@ -64,24 +64,20 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   const demandText = demand?.text ?? JABAZ_DEMAND_FALLBACK;
 
   return (
-    <section
-      data-testid="jabaz-entry"
-      data-demand={showDemand ? '1' : undefined}
-      aria-labelledby="jabaz-entry-title"
-      className="flex flex-col gap-2 px-3 py-2.5 border border-solid rounded-lg bg-[#F5F8FF] border-[#DCE5FF]"
-    >
+    <div className="flex flex-col gap-2" data-testid="jabaz-entry" data-demand={showDemand ? '1' : undefined}>
+      {/* above the box, not inside it: a fact about the doctor, the box is the offer */}
       {showDemand && (
-        <span
-          className="flex items-center gap-1.5 text-xs font-medium leading-5 text-amber-700"
-          data-testid="jabaz-demand"
-        >
-          <span className="text-amber-600">
+        <span className="flex items-center gap-1 text-xs font-medium leading-5 text-amber-700" data-testid="jabaz-demand">
+          <span className="flex text-amber-600">
             <StopwatchIcon />
           </span>
           {demandText}
         </span>
       )}
-      <div className="flex items-center justify-between gap-3">
+      <section
+        aria-labelledby="jabaz-entry-title"
+        className="flex items-center justify-between gap-3 px-3 py-2.5 border border-solid rounded-lg bg-[#F5F8FF] border-[#DCE5FF]"
+      >
         <div className="flex flex-col min-w-0 gap-0.5">
           <span id="jabaz-entry-title" className="text-sm font-bold text-[#2B2F33]">
             {inQueue ? 'شما در صف انتظار این پزشک هستید' : 'صف انتظار دریافت نوبت'}
@@ -105,11 +101,11 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
           {inQueue ? 'مشاهده صف' : 'ورود به صف'}
           <ChevronIcon dir="left" />
         </button>
-      </div>
+      </section>
       <JabazTestTools doctorUserId={doctor.userId} />
       {/* mounted from the first open on, so closing still animates */}
       {(isOpen || shownSheetRef.current) && <JabazQueueSheet isOpen={isOpen} onClose={() => setOpen(false)} doctor={doctor} />}
-    </section>
+    </div>
   );
 };
 
