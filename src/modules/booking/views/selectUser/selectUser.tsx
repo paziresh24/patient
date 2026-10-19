@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
+import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -35,6 +36,8 @@ export const SelectUser = (props: SelectUserProps) => {
   const { handleOpen: handleOpenAddUserModal, handleClose: handleCloseAddUserModal, modalProps: addUserModalProps } = useModal();
   const [userSelected, setUserSelected] = useState(userInfo.id);
   const router = useRouter();
+  const [selfCardGuard, setSelfCardGuard] = useState(false);
+  useEffect(() => setSelfCardGuard(isSelfCardGuardEnabled()), []);
 
   useEffect(() => {
     if (!isLogin && !isUserPending) {
@@ -133,8 +136,9 @@ export const SelectUser = (props: SelectUserProps) => {
               shouldShowMessengers={shouldShowMessengers}
               editable={!hasDoctorIdentity(userInfo)}
               onTrack={onTrack}
-              onSaveAsOtherPerson={handleSaveAsOtherPerson}
-              onOtherPerson={handleOpenAddSubuserModal}
+              onSaveAsOtherPerson={selfCardGuard ? handleSaveAsOtherPerson : undefined}
+              onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
+              identityNotice={selfCardGuard}
             />
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
               <UserCard

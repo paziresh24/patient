@@ -38,6 +38,8 @@ interface UserCardProps {
   onSaveAsOtherPerson?: (data: any) => Promise<boolean>;
   /** The account owner's card only: open the "someone else" form. */
   onOtherPerson?: () => void;
+  /** The account owner's card only: explain that the form writes to the login account. */
+  identityNotice?: boolean;
 }
 
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -77,6 +79,7 @@ export const UserCard = (props: UserCardProps) => {
     onTrack,
     onSaveAsOtherPerson,
     onOtherPerson,
+    identityNotice,
   } = props;
 
   const editSubuser = useEditSubuser();
@@ -223,8 +226,8 @@ export const UserCard = (props: UserCardProps) => {
   return (
     <>
       {loading ? <LoadingWrapper>{selectUser}</LoadingWrapper> : selectUser}
-      <Modal name="user-card" title={type === 'user' ? 'اطلاعات حساب شما' : 'ویرایش کاربر'} {...modalProps}>
-        {type === 'user' && (
+      <Modal name="user-card" title={type === 'user' && identityNotice ? 'اطلاعات حساب شما' : 'ویرایش کاربر'} {...modalProps}>
+        {type === 'user' && identityNotice && (
           <div className="p-3 mb-4 space-y-2 text-sm leading-6 border rounded-lg bg-slate-50 border-slate-200 text-slate-700">
             <Text fontSize="sm">
               این اطلاعات روی <b>حساب ورود شما</b> ذخیره می‌شود و هر جا با این شماره وارد شوید دیده می‌شود.

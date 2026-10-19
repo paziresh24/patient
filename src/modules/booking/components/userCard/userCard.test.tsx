@@ -130,7 +130,7 @@ describe('UserCard: the account owner’s own card never takes another person’
 
   it('the form says the data goes on the login account and offers the “someone else” route', () => {
     const onOtherPerson = jest.fn();
-    const { container, getByText } = render(<UserCard {...baseProps} type="user" onOtherPerson={onOtherPerson} />);
+    const { container, getByText } = render(<UserCard {...baseProps} type="user" identityNotice onOtherPerson={onOtherPerson} />);
     openEditForm(container, getByText);
     expect(getByText(/حساب ورود شما/)).toBeTruthy();
     fireEvent.click(getByText('نوبت برای فرزند، همسر یا شخص دیگری است؟'));
