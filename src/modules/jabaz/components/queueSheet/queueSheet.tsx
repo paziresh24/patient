@@ -4,7 +4,12 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
+import { useEffect, useState } from 'react';
+import { toast } from 'react-hot-toast';
+import { QueueApiError, isQueueApi } from '../../api';
+import { fetchSubscription, isRealBilling } from '../../billing';
 import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
+import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
 import * as scenes from '../scene/scenes';
@@ -31,7 +36,29 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   const subscription = useJabazStore(state => state.subscription);
   const queueAhead = useJabazStore(state => state.queueAhead);
   const setDraft = useJabazStore(state => state.setDraft);
-  const joinWithSubscription = useJabazStore(state => state.joinWithSubscription);
+  const setSubscription = useJabazStore(state => state.setSubscription);
+  const setQueueAhead = useJabazStore(state => state.setQueueAhead);
+  const [joining, setJoining] = useState(false);
+
+  // with the queue service: how many people really wait (no login needed)
+  useEffect(() => {
+    if (!isOpen || !isQueueApi()) return;
+    let cancelled = false;
+    fetchQueueSummary(doctor.slug).then(summary => !cancelled && summary?.waiting != null && setQueueAhead(summary.waiting));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, doctor.slug, setQueueAhead]);
+
+  // with real billing, an active subscription bought on another device counts here too
+  useEffect(() => {
+    if (!isOpen || !isLogin || !isRealBilling()) return;
+    let cancelled = false;
+    fetchSubscription().then(active => !cancelled && active && setSubscription(active));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isLogin, setSubscription]);
 
   const subscribed = isSubscriptionActive(subscription);
   const mode = membership ? 'member' : subscribed ? 'subscriber' : queueAhead === 0 ? 'empty' : 'new';
@@ -51,14 +78,28 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
       router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}`);
       return;
     }
-    withLogin(() => {
+    withLogin(async () => {
+      setDraft(doctor);
       if (mode === 'subscriber') {
-        joinWithSubscription(doctor);
-        onClose();
-        router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}&joined=1`);
+        if (joining) return;
+        setJoining(true);
+        try {
+          await joinQueue({ viaSubscription: true });
+          onClose();
+          router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}&joined=1`);
+        } catch (error) {
+          // the service sees no active subscription (ended, or refunded): buy one
+          if (error instanceof QueueApiError && error.status === 402) {
+            onClose();
+            router.push(JABAZ_ROUTES.checkout);
+            return;
+          }
+          toast.error(error instanceof Error ? error.message : 'ورود به صف انجام نشد؛ دوباره تلاش کنید.');
+        } finally {
+          setJoining(false);
+        }
         return;
       }
-      setDraft(doctor);
       onClose();
       router.push(JABAZ_ROUTES.checkout);
     });
@@ -137,7 +178,7 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
               <TomanPrice className="font-bold text-slate-900">{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice>
             </div>
           )}
-          <PrimaryButton onClick={handleAction} testId="jabaz-sheet-cta">
+          <PrimaryButton onClick={handleAction} testId="jabaz-sheet-cta" loading={joining}>
             {mode === 'member' ? 'مشاهده وضعیت' : mode === 'subscriber' ? 'ورود به صف' : 'ادامه و خرید اشتراک'}
           </PrimaryButton>
         </div>

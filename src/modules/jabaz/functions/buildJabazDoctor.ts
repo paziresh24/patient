@@ -1,3 +1,4 @@
+import { CENTERS } from '@/common/types/centers';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import type { JabazDoctor } from '../types';
 
@@ -6,6 +7,7 @@ export const buildJabazDoctor = ({
   slug,
   doctor,
   expertises,
+  centers,
   userId,
   releaseAt,
 }: {
@@ -21,6 +23,7 @@ export const buildJabazDoctor = ({
   expertise: expertises?.expertises?.[0]?.alias_title || expertises?.group_expertises?.[0]?.name || undefined,
   avatar: userId != null && userId !== '' ? picUserImageUrl(userId) : undefined,
   userId: userId != null && userId !== '' ? String(userId) : undefined,
+  centerId: centers?.find((center: any) => center?.id != null && String(center.id) !== CENTERS.CONSULT)?.id?.toString(),
   releaseAt: releaseAt ?? null,
 });
 

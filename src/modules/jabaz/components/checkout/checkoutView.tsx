@@ -4,9 +4,32 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { JABAZ_HOLD_MINUTES, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import { toast } from 'react-hot-toast';
+import {
+  fetchPlan,
+  fetchPlanPrice,
+  fetchSubscription,
+  gatewayFailed,
+  isRealBilling,
+  isReturningFromGateway,
+  loadPlus,
+  resumeAfterGateway,
+  takeLandingSearch,
+  toJabazSubscription,
+} from '../../billing';
+import {
+  JABAZ_HOLD_MINUTES,
+  JABAZ_PRICE_TOMAN,
+  JABAZ_ROUTES,
+  JABAZ_SUBSCRIPTION_DAYS,
+  JABAZ_SUPPORT_URL,
+  faNumber,
+  faPrice,
+} from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
+import { joinQueue } from '../../queue';
+import type { JabazSubscription } from '../../types';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
 import * as scenes from '../scene/scenes';
@@ -62,17 +85,84 @@ const Check = () => (
  * TP3 — the one-month subscription, presented as a service plan (not as the booking factor: booking itself
  * stays free, and nothing here should read as paying for an appointment). Top: the moment the appointment
  * reaches the patient; then the plan with what it includes; then the questions. No doctor, no invoice, and
- * «ثبت نوبت» never sits next to the price. Payment is not wired yet: the button succeeds at once.
+ * «ثبت نوبت» never sits next to the price. Payment: Plus (../../billing.ts); without it the button succeeds at once.
  */
 export const JabazCheckoutView = () => {
   const router = useRouter();
   const mounted = useMounted();
   const draft = useJabazStore(state => state.draft);
-  const purchase = useJabazStore(state => state.purchase);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const { handleOpenLoginModal } = useLoginModalContext();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [paying, setPaying] = useState(false);
+  const [price, setPrice] = useState(JABAZ_PRICE_TOMAN);
+  const realBilling = isRealBilling();
+
+  /** Paid (or already subscribed): seat the patient in the draft doctor's queue and show the receipt. */
+  const finish = async (paid: JabazSubscription | null) => {
+    try {
+      const membership = await joinQueue({ paid, viaSubscription: false });
+      router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
+    } catch (error) {
+      setPaying(false);
+      toast.error(
+        realBilling
+          ? 'اشتراک شما فعال است ولی ورود به صف انجام نشد. دوباره «پرداخت و ورود به صف» را بزنید؛ مبلغی دوباره کسر نمی‌شود.'
+          : error instanceof Error
+            ? error.message
+            : 'ورود به صف انجام نشد؛ دوباره تلاش کنید.',
+        { duration: 10000 },
+      );
+    }
+  };
+
+  // Back from the Katibe gateway (wallet top-up): Plus finishes the payment by itself on this page; wait for
+  // the subscription to turn active, then join. A cancelled / failed top-up: Plus shows its own message.
+  useEffect(() => {
+    if (!realBilling) return;
+    // the address as opened (the site's own Plus host may already have stripped the resume marker)
+    const search = takeLandingSearch(window.location.pathname) || window.location.search;
+    // (the price effect below loads the SDK either way, so its own «ناموفق» sheet runs)
+    if (!isReturningFromGateway(search) || gatewayFailed(search)) return;
+    let cancelled = false;
+    setPaying(true);
+    (async () => {
+      let paid: JabazSubscription | null = null;
+      try {
+        const plus = await loadPlus();
+        await resumeAfterGateway(plus, search);
+        for (let attempt = 0; attempt < 30 && !cancelled && !paid; attempt += 1) {
+          paid = toJabazSubscription(await plus.getStatus().catch(() => null), await fetchPlanPrice());
+          if (!paid) await new Promise(resolve => window.setTimeout(resolve, 2_000));
+        }
+        if (paid) plus.closePaywall(true);
+      } catch {
+        paid = null;
+      }
+      if (cancelled) return;
+      if (!paid) {
+        setPaying(false);
+        toast.error('پرداخت شما هنوز تأیید نشده است. چند دقیقهٔ دیگر دوباره «پرداخت و ورود به صف» را بزنید؛ اگر مبلغ کسر شده، دوباره کسر نمی‌شود.', {
+          duration: 12000,
+        });
+        return;
+      }
+      await finish(paid);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realBilling]);
+
+  useEffect(() => {
+    if (!realBilling) return;
+    let cancelled = false;
+    fetchPlanPrice().then(value => !cancelled && setPrice(value));
+    return () => {
+      cancelled = true;
+    };
+  }, [realBilling]);
 
   const allowed = !!draft && isJabazRolloutSlug(draft.slug);
   useEffect(() => {
@@ -84,15 +174,37 @@ export const JabazCheckoutView = () => {
   // the subscription runs one month from today
   const validUntil = formatDate(new Date(Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY).toISOString());
 
-  const pay = () => {
+  const pay = async () => {
     setPaying(true);
-    const membership = purchase();
-    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
+    let paid: JabazSubscription | null = null;
+    if (realBilling) {
+      try {
+        const plus = await loadPlus();
+        // already active (another device, or a try whose joining failed): never charged twice
+        paid = await fetchSubscription();
+        if (!paid) {
+          const plan = await fetchPlan();
+          if (!plan) throw new Error('پرداخت در دسترس نیست؛ چند دقیقهٔ دیگر تلاش کنید.');
+          // from the wallet; if it is short, on to the Katibe gateway — the page comes back here (effect above)
+          const result = await plus.startCheckout(plan.id);
+          if (result?.redirecting) return;
+          paid = toJabazSubscription(result?.status, plan.amount);
+          if (!paid) throw new Error('پرداخت تأیید نشد؛ دوباره تلاش کنید.');
+        }
+      } catch (error) {
+        setPaying(false);
+        // Plus's own messages are Persian («موجودی…»، «برای خرید پلاس باید وارد شوید»); anything else gets ours
+        const message = error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'پرداخت انجام نشد؛ دوباره تلاش کنید.';
+        toast.error(message, { duration: 10000 });
+        return;
+      }
+    }
+    await finish(paid);
   };
 
   const handlePay = () => {
-    if (isLogin) return pay();
-    handleOpenLoginModal({ state: true, postLogin: () => pay() });
+    if (isLogin) return void pay();
+    handleOpenLoginModal({ state: true, postLogin: () => void pay() });
   };
 
   return (
@@ -120,7 +232,7 @@ export const JabazCheckoutView = () => {
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-slate-900 whitespace-nowrap" data-testid="jabaz-plan-price">
-              <strong className="text-xl font-extrabold tabular-nums">{faPrice(JABAZ_PRICE_TOMAN)}</strong>
+              <strong className="text-xl font-extrabold tabular-nums">{faPrice(price)}</strong>
               <Toman className="text-sm" />
             </span>
           </div>

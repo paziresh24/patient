@@ -4,6 +4,8 @@ export interface JabazDoctor {
   name: string;
   expertise?: string;
   avatar?: string;
+  /** In-person center of the full-capacity card — where «تأیید و دریافت نوبت» books. */
+  centerId?: string;
   /** The doctor's own account id — tells the owner apart (test tools). */
   userId?: string;
   /** ISO — next release of new appointments (Saman `nearest_available_time`). */
@@ -33,5 +35,20 @@ export interface JabazMembership {
   status: 'waiting' | 'offered' | 'missed';
   /** Joined with an already active subscription (nothing was bought). */
   viaSubscription: boolean;
-  offer?: { visitAt: string; holdExpiresAt: string };
+  /** The seat in the queue service (dabbeh) (absent in the on-device prototype). */
+  seatId?: number;
+  offer?: {
+    /** The service's offer id (absent in the on-device prototype). */
+    id?: number;
+    visitAt: string;
+    /** The clinic's own wording of the slot, e.g. «فردا ساعت ۱۰:۲۰». */
+    visitLabel?: string;
+    holdExpiresAt: string;
+    /** The slot the queue service holds for the patient (`request_code` of the platform's suspend). */
+    centerId?: string;
+    serviceId?: string;
+    serverId?: string;
+    userCenterId?: string;
+    requestCode?: string;
+  };
 }

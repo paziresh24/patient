@@ -1,26 +1,23 @@
 import { parseDemand } from './demand';
 import taheri from './__fixtures__/demand-taheri.json';
 
-const relaxed = {
-  status: 'stale',
-  displayDecision: { state: 'relaxed_opening', shouldRender: true, showPercent: true, facts: { competitive: false, preparedPercent: 80 } },
-};
-
-describe('jabaz demand (appointment-odds service)', () => {
-  it('shows the service line for a high-competition doctor (real answer, Taheri 2026-10-18)', () => {
-    expect(parseDemand(taheri)).toEqual({ text: 'کمتر از نیمی از کاربران قبلی موفق به دریافت نوبت شدند' });
+describe('jabaz demand line (appointment-odds service)', () => {
+  it('shows the service’s own line for a high-competition doctor (real answer, Taheri)', () => {
+    expect(parseDemand(taheri)).toEqual({ text: 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند' });
+    expect(parseDemand({ status: 'ready', queueLine: ' بیشتر مراجعان، موفق به دریافت نوبت شدند ' })).toEqual({
+      text: 'بیشتر مراجعان، موفق به دریافت نوبت شدند',
+    });
   });
 
-  it('says «تعداد کمی» when the service hides the figure', () => {
-    expect(parseDemand({ ...taheri, displayDecision: { ...taheri.displayDecision, showPercent: false } })?.text).toBe(
-      'تعداد کمی از کاربران قبلی موفق به دریافت نوبت شدند',
-    );
+  it('shows nothing when the service answers with no line (easy to book, or no history)', () => {
+    expect(parseDemand({ ...taheri, queueLine: null })).toBeNull();
+    expect(parseDemand({ status: 'stale', displayDecision: { state: 'hide_widget' }, queueLine: null })).toBeNull();
+    expect(parseDemand({ status: 'ready' })).toBeNull();
   });
 
-  it('stays silent for doctors whose appointments are easy to get, or when there is no answer yet', () => {
-    expect(parseDemand(relaxed)).toBeNull();
-    expect(parseDemand({ status: 'warming_up', displayDecision: { state: 'slots_open_now', shouldRender: true } })).toBeNull();
-    expect(parseDemand({ ...taheri, displayDecision: { ...taheri.displayDecision, shouldRender: false } })).toBeNull();
-    expect(parseDemand(null)).toBeNull();
+  it('keeps the fixed line until the service answers', () => {
+    expect(parseDemand(null)).toBeUndefined();
+    expect(parseDemand({ status: 'warming_up' })).toBeUndefined();
+    expect(parseDemand({ status: 'not_found' })).toBeUndefined();
   });
 });

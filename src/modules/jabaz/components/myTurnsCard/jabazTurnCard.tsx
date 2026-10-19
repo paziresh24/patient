@@ -4,13 +4,17 @@ import { ReceiptIcon } from '@/common/components/icons/receipt';
 import ThreeDotsIcon from '@/common/components/icons/threeDots';
 import TrashIcon from '@/common/components/icons/trash';
 import useModal from '@/common/hooks/useModal';
+import useWebView from '@/common/hooks/useWebView';
+import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
+import { bookingLink } from '../../functions/bookingLink';
 import { formatClock, formatDate, formatVisit } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
+import { confirmQueueOffer, holdEnded, loadedUser, leaveQueue, passQueueOffer, useQueueSync } from '../../queue';
 import { isJabazRolloutSlug } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazMembership } from '../../types';
@@ -62,17 +66,58 @@ const Panel = ({ label, value, extra, svg }: { label: string; value: React.React
 export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
   const router = useRouter();
   const subscription = useJabazStore(state => state.subscription);
-  const leave = useJabazStore(state => state.leave);
-  const passOffer = useJabazStore(state => state.passOffer);
-  const confirmOffer = useJabazStore(state => state.confirmOffer);
   const setDraft = useJabazStore(state => state.setDraft);
+  const isWebView = useWebView();
+  const { handleOpenLoginModal } = useLoginModalContext();
+  const [busy, setBusy] = useState<'confirm' | 'pass' | 'leave' | null>(null);
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   const slug = seat.doctor.slug;
   const expired = !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
-  const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => passOffer(slug));
+  const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
   const release = releaseText(seat.doctor.releaseAt) ?? '—';
   const receipt = () => router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(slug)}`);
+
+  /** Books the held slot in the patient's own name; anything the clinic still asks goes to the regular form. */
+  const confirm = async () => {
+    if (busy) return;
+    setBusy('confirm');
+    try {
+      const { isLogin, info } = await loadedUser();
+      if (!isLogin) {
+        handleOpenLoginModal({ state: true, postLogin: () => void confirm() });
+        return;
+      }
+      const result = await confirmQueueOffer(seat, info, { formUrl: bookingLink, isWebView });
+      if (result.kind === 'done') {
+        if (result.external) return void window.location.replace(result.url);
+        return void router.replace(result.url);
+      }
+      if (result.kind === 'form') {
+        if (result.message) toast.error(result.message, { duration: 8000 });
+        return void router.push(result.url);
+      }
+      toast.error(result.message, { duration: 8000 });
+    } catch {
+      // the held slot stays the patient's: the regular form books it the usual way
+      toast.error('ثبت نوبت انجام نشد؛ لطفاً ثبت را در صفحهٔ نوبت‌دهی ادامه دهید.', { duration: 8000 });
+      router.push(bookingLink(seat));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const pass = async () => {
+    if (busy) return;
+    setBusy('pass');
+    try {
+      await passQueueOffer(seat);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'انصراف انجام نشد؛ دوباره تلاش کنید.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const chip = {
     waiting: <StatusChip tone="blue">صف انتظار</StatusChip>,
@@ -151,24 +196,19 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
           />
           <InfoRows
             rows={[
-              { label: 'زمان نوبت:', value: formatVisit(seat.offer.visitAt) },
+              { label: 'زمان نوبت:', value: <span data-testid="jabaz-offer-visit">{formatVisit(seat.offer.visitAt)}</span> },
               { label: 'مهلت تأیید:', value: `تا ساعت ${formatClock(seat.offer.holdExpiresAt)}` },
               { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
             ]}
           />
           <div className="flex flex-col gap-1 pt-1">
-            <PrimaryButton
-              testId="jabaz-confirm-offer"
-              onClick={() => {
-                confirmOffer(slug);
-                router.push(`/booking/${slug}/`);
-              }}
-            >
+            <PrimaryButton testId="jabaz-confirm-offer" onClick={confirm} loading={busy === 'confirm'} disabled={!!busy}>
               تأیید و دریافت نوبت
             </PrimaryButton>
             <button
               type="button"
-              onClick={() => passOffer(slug)}
+              onClick={pass}
+              disabled={!!busy}
               data-testid="jabaz-pass-offer"
               className="h-10 text-[13px] font-bold bg-transparent border-0 text-slate-500"
             >
@@ -236,10 +276,18 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
         isOpen={leaveProps.isOpen}
         onClose={closeLeave}
         membership={seat}
-        onConfirm={() => {
-          closeLeave();
-          leave(slug);
-          toast.success(`از صف دکتر ${seat.doctor.name} خارج شدید.`);
+        onConfirm={async () => {
+          if (busy) return;
+          setBusy('leave');
+          try {
+            await leaveQueue(slug);
+            closeLeave();
+            toast.success(`از صف دکتر ${seat.doctor.name} خارج شدید.`);
+          } catch (error) {
+            toast.error(error instanceof Error ? error.message : 'خروج از صف انجام نشد؛ دوباره تلاش کنید.');
+          } finally {
+            setBusy(null);
+          }
         }}
       />
     </article>
@@ -252,6 +300,7 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
  */
 export const JabazTurnCards = ({ onSeats }: { onSeats?: (count: number) => void }) => {
   const mounted = useMounted();
+  useQueueSync();
   const memberships = useJabazStore(state => state.memberships);
   const seats = Object.values(memberships).filter(seat => isJabazRolloutSlug(seat.doctor.slug));
   // tells «نوبت‌های من» whether to keep its «نوبتی وجود ندارد.» line

@@ -4,7 +4,26 @@
  */
 export const JABAZ_NAME = 'صف ثبت نوبت';
 
-/** Monthly subscription price (toman). */
+/**
+ * Real payment through Paziresh24 Plus (see ./billing.ts): the queue's product on plus.paziresh24.com.
+ * Empty = the prototype's instant purchase.
+ */
+export const JABAZ_PLUS_PRODUCT = 'patient_plus';
+
+/**
+ * «دبّه», the queue service (repo Mohammadi/dabbeh, https://dabbeh.p24cloud.ir), reached through this site's
+ * own origin (next.config.js rewrite) so the login cookie goes along. Empty = the queue lives on this device
+ * only (prototype). See ./api.ts.
+ */
+export const JABAZ_API_URL = '/booking-queue/api';
+
+/**
+ * «احتمال نوبت‌گیری پزشک» widget, served by the same dabbeh service (its appointment-odds folder) through the same
+ * proxy as JABAZ_API_URL. It gives the line above the queue box (./demand.ts). Trailing slash: trailingSlash:true.
+ */
+export const JABAZ_ODDS_URL = '/booking-queue/api/odds/widget/';
+
+/** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */
 export const JABAZ_PRICE_TOMAN = 49_000;
 
 /** Length of one subscription. */

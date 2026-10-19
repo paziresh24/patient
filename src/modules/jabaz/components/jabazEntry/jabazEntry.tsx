@@ -1,11 +1,13 @@
 import ChevronIcon from '@/common/components/icons/chevron';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { faNumber } from '../../constants';
 import { JABAZ_DEMAND_FALLBACK, useJabazDemand } from '../../demand';
+import { isQueueApi } from '../../api';
 import { useMounted } from '../../prototype';
+import { fetchQueueSummary, useQueueSync } from '../../queue';
 import { useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
 
@@ -45,14 +47,25 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   const demand = useJabazDemand(doctor.slug, doctor.releaseAt);
   const shownSheetRef = useRef(false);
   if (isOpen) shownSheetRef.current = true;
+  // with the queue service: shown only while the service has this doctor's queue on (and answers at all)
+  const [enabled, setEnabled] = useState(!isQueueApi());
+  useEffect(() => {
+    if (!isQueueApi()) return;
+    let cancelled = false;
+    fetchQueueSummary(doctor.slug).then(summary => !cancelled && setEnabled(!!summary?.enabled));
+    return () => {
+      cancelled = true;
+    };
+  }, [doctor.slug]);
+  useQueueSync(enabled);
 
   const shownRef = useRef(false);
   useEffect(() => {
-    if (shownRef.current) return;
+    if (!enabled || shownRef.current) return;
     shownRef.current = true;
     sendDoctorProfileEvent('jabaz_entry', 'shown', { slug: doctor.slug, doctor_id: doctorId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [enabled]);
 
   const handleOpen = () => {
     setOpen(true);
@@ -60,8 +73,10 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   };
 
   const inQueue = mounted && !!membership;
-  const showDemand = !inQueue;
-  const demandText = demand?.text ?? JABAZ_DEMAND_FALLBACK;
+  // the service's own line; nothing when it says nothing for this doctor; the fixed line until it answers
+  const demandText = demand === undefined ? JABAZ_DEMAND_FALLBACK : demand?.text ?? null;
+  const showDemand = !inQueue && !!demandText;
+  if (!enabled) return null;
 
   return (
     <div className="flex flex-col gap-2" data-testid="jabaz-entry" data-demand={showDemand ? '1' : undefined}>
