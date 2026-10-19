@@ -47,6 +47,8 @@ interface JabazStore {
   /** Test tool: put a seat in one of the states the service will send. */
   setState: (slug: string, state: 'waiting' | 'offered' | 'missed' | 'expired') => void;
   setQueueAhead: (count: number) => void;
+  /** The booking-queue service's seats replace this device's (rollout doctors only). */
+  syncSeats: (seats: JabazMembership[]) => void;
   /** The real subscription from Hamdast billing (same on every device). */
   setSubscription: (subscription: JabazSubscription) => void;
   reset: () => void;
@@ -126,6 +128,7 @@ export const useJabazStore = create<JabazStore>()(
       },
       setQueueAhead: count => set({ queueAhead: Math.max(0, count) }),
       setSubscription: subscription => set({ subscription }),
+      syncSeats: seats => set({ memberships: Object.fromEntries(seats.map(seat => [seat.doctor.slug, seat])) }),
       reset: () => set({ draft: null, subscription: null, memberships: {}, queueAhead: JABAZ_QUEUE_AHEAD }),
     }),
     { name: 'jabaz-state', version: 1 },

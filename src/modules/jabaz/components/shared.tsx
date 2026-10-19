@@ -79,18 +79,20 @@ export const PrimaryButton = ({
   onClick,
   chevron = true,
   loading,
+  disabled,
   testId,
 }: {
   children: ReactNode;
   onClick?: () => void;
   chevron?: boolean;
   loading?: boolean;
+  disabled?: boolean;
   testId?: string;
 }) => (
   <button
     type="button"
     onClick={onClick}
-    disabled={loading}
+    disabled={loading || disabled}
     data-testid={testId}
     className="flex items-center justify-center w-full h-12 gap-2 text-sm font-bold text-white border border-solid rounded-lg bg-primary border-primary disabled:opacity-70"
   >

@@ -1,7 +1,7 @@
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: jest.fn() }));
 
 import { fetchHamdastSubscription, isRealBilling, toJabazSubscription } from './billing';
-import { bookingLink } from './components/myTurnsCard/jabazTurnCard';
+import { bookingLink } from './functions/bookingLink';
 import type { JabazMembership } from './types';
 
 describe('jabaz billing (Hamdast)', () => {

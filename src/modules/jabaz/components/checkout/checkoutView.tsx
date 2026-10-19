@@ -5,6 +5,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { HamdastSubscriptionPayment, type HamdastSubscriptionPaymentRef } from '@/modules/hamdast/components/subscription-payment';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { fetchHamdastSubscription, fetchPlanPrice, isRealBilling } from '../../billing';
 import {
   JABAZ_HAMDAST_APP_KEY,
@@ -20,6 +21,7 @@ import {
 } from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
+import { joinQueue } from '../../queue';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
 import * as scenes from '../scene/scenes';
@@ -81,7 +83,6 @@ export const JabazCheckoutView = () => {
   const router = useRouter();
   const mounted = useMounted();
   const draft = useJabazStore(state => state.draft);
-  const purchase = useJabazStore(state => state.purchase);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const { handleOpenLoginModal } = useLoginModalContext();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -112,18 +113,31 @@ export const JabazCheckoutView = () => {
 
   const pay = async () => {
     setPaying(true);
-    let paid = null;
-    if (realBilling) {
-      // Hamdast issues the receipt, takes the money (wallet or gateway) and activates the plan
-      const result = await paymentRef.current?.open(JABAZ_HAMDAST_PLAN_KEY);
-      if (!result?.success) {
-        setPaying(false);
-        return;
+    try {
+      let paid = null;
+      if (realBilling) {
+        // already active (bought on another device, or paid on a try whose joining failed): never charged twice
+        paid = await fetchHamdastSubscription();
+        if (!paid) {
+          // Hamdast issues the receipt, takes the money (wallet or gateway) and activates the plan
+          const result = await paymentRef.current?.open(JABAZ_HAMDAST_PLAN_KEY);
+          if (!result?.success) return setPaying(false);
+          paid = await fetchHamdastSubscription();
+        }
       }
-      paid = await fetchHamdastSubscription();
+      const membership = await joinQueue({ paid, viaSubscription: false });
+      router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
+    } catch (error) {
+      setPaying(false);
+      toast.error(
+        realBilling
+          ? 'ورود به صف انجام نشد. اگر پرداخت انجام شده، اشتراک شما فعال است؛ دوباره «پرداخت و ورود به صف» را بزنید، مبلغی دوباره کسر نمی‌شود.'
+          : error instanceof Error
+            ? error.message
+            : 'ورود به صف انجام نشد؛ دوباره تلاش کنید.',
+        { duration: 10000 },
+      );
     }
-    const membership = purchase(paid);
-    router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
   };
 
   const handlePay = () => {

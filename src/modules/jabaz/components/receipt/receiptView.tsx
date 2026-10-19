@@ -3,11 +3,13 @@ import { TomanPrice } from '@/common/components/atom/toman/toman';
 import useModal from '@/common/hooks/useModal';
 import ChevronIcon from '@/common/components/icons/chevron';
 import { useRouter } from 'next/router';
+import { toast } from 'react-hot-toast';
 import { useEffect, useRef } from 'react';
 import { JABAZ_HOLD_MINUTES, JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
+import { leaveQueue, useQueueSync } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor, JabazSubscription } from '../../types';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
@@ -175,7 +177,7 @@ export const JabazReceiptView = () => {
   const membership = useJabazStore(state => (slug ? state.memberships[slug] : undefined));
   const draft = useJabazStore(state => state.draft);
   const subscription = useJabazStore(state => state.subscription);
-  const leave = useJabazStore(state => state.leave);
+  const synced = useQueueSync();
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   /** Set while leaving: the seat is gone on purpose, the page goes to the doctor, not home. */
   const leavingRef = useRef(false);
@@ -183,8 +185,9 @@ export const JabazReceiptView = () => {
   const failedDoctor = failed && draft && isJabazRolloutSlug(draft.slug) ? draft : null;
   const allowed = failedDoctor || (membership && isJabazRolloutSlug(membership.doctor.slug));
   useEffect(() => {
-    if (mounted && router.isReady && !allowed && !leavingRef.current) router.replace('/');
-  }, [mounted, allowed, router]);
+    // with the queue service, a seat this device does not know yet may still come from it
+    if (mounted && router.isReady && synced && !allowed && !leavingRef.current) router.replace('/');
+  }, [mounted, synced, allowed, router]);
 
   if (!mounted || !allowed) return null;
 
@@ -272,10 +275,17 @@ export const JabazReceiptView = () => {
         isOpen={leaveProps.isOpen}
         onClose={closeLeave}
         membership={seat}
-        onConfirm={() => {
-          closeLeave();
+        onConfirm={async () => {
+          if (leavingRef.current) return;
           leavingRef.current = true;
-          leave(seat.doctor.slug);
+          try {
+            await leaveQueue(seat.doctor.slug);
+          } catch (error) {
+            leavingRef.current = false;
+            toast.error(error instanceof Error ? error.message : 'خروج از صف انجام نشد؛ دوباره تلاش کنید.');
+            return;
+          }
+          closeLeave();
           router.replace(`/dr/${seat.doctor.slug}/`);
         }}
       />

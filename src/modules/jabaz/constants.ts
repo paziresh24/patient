@@ -9,6 +9,12 @@ export const JABAZ_NAME = 'صف ثبت نوبت';
  * Set them to the queue app's key and its one-month plan key once the app exists on Hamdast.
  */
 export const JABAZ_HAMDAST_APP_KEY = '';
+
+/**
+ * The booking-queue service (repo `booking-queue`), e.g. 'https://booking-queue.paziresh24.com'. Empty =
+ * the queue lives on this device only (prototype). See ./api.ts.
+ */
+export const JABAZ_API_URL = '';
 export const JABAZ_HAMDAST_PLAN_KEY = '';
 
 /** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */

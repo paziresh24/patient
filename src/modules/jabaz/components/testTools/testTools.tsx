@@ -4,6 +4,7 @@ import classNames from '@/common/utils/classNames';
 import { useRouter } from 'next/router';
 import { JABAZ_HOLD_MINUTES, JABAZ_QUEUE_AHEAD, JABAZ_ROUTES, faNumber } from '../../constants';
 import { useMounted } from '../../prototype';
+import { isQueueApi } from '../../api';
 import { isJabazRolloutSlug } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 
@@ -35,7 +36,8 @@ export const JabazTestTools = ({
   const seat = Object.values(memberships).find(item => isJabazRolloutSlug(item.doctor.slug));
   const doctor = seat?.doctor ?? (draft && isJabazRolloutSlug(draft.slug) ? draft : null);
   // only after one full run-through on the rollout profile (joined and paid ⇒ a seat on this device)
-  if (!mounted || !seat) return null;
+  // with the queue service the states are real: nothing to fake
+  if (!mounted || !seat || isQueueApi()) return null;
 
   const current = !seat ? null : !isSubscriptionActive(subscription) ? 'expired' : seat.status;
   const states = [

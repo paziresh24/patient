@@ -1,0 +1,222 @@
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: jest.fn() }));
+jest.mock('@/common/apis/services/booking/book', () => ({ book: jest.fn() }));
+jest.mock('./constants', () => ({ ...jest.requireActual('./constants'), JABAZ_API_URL: 'https://queue.test' }));
+
+import { book } from '@/common/apis/services/booking/book';
+import type { ServerSeat } from './api';
+import { canBookDirectly, confirmQueueOffer, doctorFromSlug, joinQueue, leaveQueue, passQueueOffer, syncQueueSeats } from './queue';
+import { useJabazStore } from './store/jabazStore';
+import type { JabazDoctor } from './types';
+
+const SLUG = 'دکتر-محمد-محمدی-125';
+const doctor: JabazDoctor = { slug: SLUG, name: 'محمد محمدی', expertise: 'پزشک عمومی', avatar: '/a.png' };
+const user = { id: 'u1', name: 'سارا', family: 'احمدی', cell: '9120000000', national_code: '0012345678' };
+const formUrl = () => '/booking/form/';
+
+const serverSeat = (over: Partial<ServerSeat> = {}): ServerSeat => ({
+  seat_id: 11,
+  slug: SLUG,
+  queue_id: 1,
+  position: 3,
+  status: 'waiting',
+  tracking_code: 'BQ-1',
+  joined_at: '2026-10-19T08:00:00.000Z',
+  offer: null,
+  ...over,
+});
+
+const offered = (requestCode = 'rc-1', visitAt = '2026-10-20T06:50:00.000Z') =>
+  serverSeat({
+    status: 'offered',
+    position: 1,
+    offer: {
+      id: 5,
+      request_code: requestCode,
+      visit_at: visitAt,
+      visit_label: null,
+      hold_expires_at: '2026-10-19T08:20:00.000Z',
+      center_id: 'c1',
+      service_id: 's1',
+      server_id: '1',
+      user_center_id: 'uc1',
+    },
+  });
+
+/** Answers fetch calls in order; each is [status, body]. */
+const fetchMock = jest.fn();
+const answer = (...replies: Array<[number, unknown]>) => {
+  for (const [status, body] of replies)
+    fetchMock.mockResolvedValueOnce({ ok: status < 400, status, json: async () => body } as Response);
+};
+const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url).replace('https://queue.test', '')}`);
+const bookMock = book as jest.Mock;
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  bookMock.mockReset();
+  global.fetch = fetchMock;
+  useJabazStore.getState().reset();
+  useJabazStore.getState().setDraft(doctor);
+});
+
+const seatInStore = () => useJabazStore.getState().memberships[SLUG];
+
+describe('queue service mode', () => {
+  it('joins on the service with the login cookie and keeps the doctor the patient joined from', async () => {
+    answer([200, { seat: serverSeat() }]);
+    const membership = await joinQueue({ viaSubscription: false });
+    expect(calls()).toEqual([`POST /v1/queues/${encodeURIComponent(SLUG)}/seats`]);
+    expect(fetchMock.mock.calls[0][1].credentials).toBe('include');
+    expect(membership).toMatchObject({ doctor, position: 3, trackingCode: 'BQ-1', seatId: 11, status: 'waiting' });
+    expect(seatInStore().doctor.avatar).toBe('/a.png');
+    // paying created the subscription the screens show
+    expect(useJabazStore.getState().subscription).not.toBeNull();
+  });
+
+  it('does not seat the patient when the service refuses (no subscription)', async () => {
+    answer([402, { code: 'subscription_required', message: 'اشتراک فعال ندارید.' }]);
+    await expect(joinQueue({ viaSubscription: true })).rejects.toMatchObject({ status: 402, message: 'اشتراک فعال ندارید.' });
+    expect(seatInStore()).toBeUndefined();
+  });
+
+  it('takes the service seats as they are: other devices, gone seats, non-rollout doctors', async () => {
+    useJabazStore.setState({ memberships: { gone: { ...(await joinedSeat()), doctor: { slug: 'gone', name: 'x' } } } });
+    answer([200, { seats: [offered(), serverSeat({ slug: 'دکتر-دیگر-9', seat_id: 12 })] }]);
+    await syncQueueSeats();
+    const memberships = useJabazStore.getState().memberships;
+    expect(Object.keys(memberships)).toEqual([SLUG]);
+    expect(memberships[SLUG]).toMatchObject({ status: 'offered', position: 1, offer: { id: 5, requestCode: 'rc-1', serverId: '1', userCenterId: 'uc1' } });
+  });
+
+  it('a sync that started before a change on this device does not undo it', async () => {
+    let release: (value: unknown) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise(resolve => (release = resolve)));
+    const sync = syncQueueSeats();
+    answer([200, { seat: serverSeat() }]);
+    await joinQueue({ viaSubscription: false });
+    release({ ok: true, status: 200, json: async () => ({ seats: [] }) });
+    await sync;
+    expect(seatInStore()).toBeDefined();
+  });
+
+  it('names a doctor joined on another device from the profile address', () => {
+    expect(doctorFromSlug(encodeURIComponent(SLUG)).name).toBe('محمد محمدی');
+  });
+
+  it('passes the offer on the service and shows the new place', async () => {
+    await syncSeatsWith();
+    answer([200, { seat: serverSeat({ position: 7 }) }]);
+    await passQueueOffer(seatInStore());
+    expect(calls().pop()).toBe('POST /v1/offers/5/pass');
+    expect(seatInStore()).toMatchObject({ status: 'waiting', position: 7, offer: undefined });
+  });
+
+  it('keeps the seat when leaving fails, removes it when the service agrees', async () => {
+    answer([200, { seat: serverSeat() }]);
+    await joinQueue({ viaSubscription: false });
+    answer([503, { message: 'down' }]);
+    await expect(leaveQueue(SLUG)).rejects.toThrow('down');
+    expect(seatInStore()).toBeDefined();
+    answer([200, { left: true }]);
+    await leaveQueue(SLUG);
+    expect(seatInStore()).toBeUndefined();
+  });
+});
+
+describe('«تأیید و دریافت نوبت» in «نوبت‌های من»', () => {
+  const confirm = () => confirmQueueOffer(seatInStore(), user, { formUrl, isWebView: false });
+
+  it('books the held slot in the patient’s own name and tells the service', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b77' }, payment: { reqiure_payment: '0' } } });
+    answer([200, { booked: true }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/receipt/c1/b77' });
+    expect(bookMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        request_code: 'rc-1',
+        center_id: 'c1',
+        server_id: '1',
+        user_center_id: 'uc1',
+        first_name: 'سارا',
+        last_name: 'احمدی',
+        cell: '09120000000',
+        national_code: '0012345678',
+        selected_user_id: 'u1',
+      }),
+    );
+    expect(calls().pop()).toBe('POST /v1/offers/5/booked');
+    expect(JSON.parse(fetchMock.mock.calls.at(-1)[1].body)).toEqual({ book_id: 'b77' });
+    expect(seatInStore()).toBeUndefined();
+  });
+
+  it('a visit that needs payment continues in the site’s own factor', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b78' }, payment: { reqiure_payment: '1', redirect_url: 'https://pay' } } });
+    answer([200, { booked: true }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/factor/c1/b78' });
+  });
+
+  it('the booking stands even if the service cannot be told', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b79' }, payment: {} } });
+    answer([503, {}]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/receipt/c1/b79' });
+  });
+
+  it('clinic hold lapsed, the same time held again: booked at once', async () => {
+    await syncSeatsWith(offered());
+    bookMock
+      .mockResolvedValueOnce({ data: { status: 300, message: 'expired' } })
+      .mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b80' }, payment: {} } });
+    answer([200, { seat: offered('rc-2') }], [200, { booked: true }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/receipt/c1/b80' });
+    expect(bookMock.mock.calls[1][0].request_code).toBe('rc-2');
+    expect(calls().slice(1)).toEqual(['POST /v1/offers/5/refresh', 'POST /v1/offers/5/booked']);
+  });
+
+  it('clinic hold lapsed and only another time is free: never booked unseen', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 300 } });
+    answer([200, { seat: offered('rc-3', '2026-10-21T05:00:00.000Z') }]);
+    await expect(confirm()).resolves.toMatchObject({ kind: 'changed' });
+    expect(bookMock).toHaveBeenCalledTimes(1);
+    expect(seatInStore().offer).toMatchObject({ requestCode: 'rc-3', visitAt: '2026-10-21T05:00:00.000Z' });
+  });
+
+  it('clinic hold lapsed and nothing is free: says so, keeps the seat', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 300 } });
+    answer([409, { code: 'no_free_slot', message: 'این نوبت دیگر خالی نیست.' }], [200, { seats: [serverSeat({ position: 1 })] }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'gone', message: 'این نوبت دیگر خالی نیست.' });
+  });
+
+  it('whatever else the clinic asks goes to the regular form on the same slot', async () => {
+    await syncSeatsWith(offered());
+    bookMock.mockResolvedValueOnce({ data: { status: 12, message: 'بیمه را انتخاب کنید.' } });
+    await expect(confirm()).resolves.toEqual({ kind: 'form', url: '/booking/form/', message: 'بیمه را انتخاب کنید.' });
+    expect(seatInStore()).toBeDefined();
+  });
+
+  it('missing details of the patient: the regular form, nothing booked', async () => {
+    await syncSeatsWith(offered());
+    await expect(confirmQueueOffer(seatInStore(), { ...user, national_code: '' }, { formUrl, isWebView: false })).resolves.toEqual({
+      kind: 'form',
+      url: '/booking/form/',
+      message: undefined,
+    });
+    expect(bookMock).not.toHaveBeenCalled();
+    expect(canBookDirectly({ ...user, is_foreigner: true })).toBe(false);
+    expect(canBookDirectly(user)).toBe(true);
+  });
+});
+
+async function syncSeatsWith(seat: ServerSeat = offered()) {
+  answer([200, { seats: [seat] }]);
+  await syncQueueSeats();
+}
+
+async function joinedSeat() {
+  answer([200, { seat: serverSeat() }]);
+  const membership = await joinQueue({ viaSubscription: false });
+  return membership!;
+}

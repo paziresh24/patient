@@ -35,12 +35,20 @@ export interface JabazMembership {
   status: 'waiting' | 'offered' | 'missed';
   /** Joined with an already active subscription (nothing was bought). */
   viaSubscription: boolean;
+  /** The seat in the booking-queue service (absent in the on-device prototype). */
+  seatId?: number;
   offer?: {
+    /** The service's offer id (absent in the on-device prototype). */
+    id?: number;
     visitAt: string;
+    /** The clinic's own wording of the slot, e.g. «فردا ساعت ۱۰:۲۰». */
+    visitLabel?: string;
     holdExpiresAt: string;
     /** The slot the queue service holds for the patient (`request_code` of the platform's suspend). */
     centerId?: string;
     serviceId?: string;
+    serverId?: string;
+    userCenterId?: string;
     requestCode?: string;
   };
 }
