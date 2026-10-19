@@ -7,7 +7,7 @@ import type { JabazSubscription } from './types';
  * JABAZ_PLUS_PRODUCT: our own checkout page, Plus's headless SDK underneath — the patient pays from the
  * wallet, or tops it up through the Katibe gateway and comes back to the checkout page, where the SDK
  * finishes the payment by itself. Plus keeps the subscription, so it is the same on every device, and the
- * booking-queue service asks Plus (server to server) before seating anyone.
+ * queue service (dabbeh) asks Plus (server to server) before seating anyone.
  * Empty JABAZ_PLUS_PRODUCT = the prototype's instant purchase.
  *
  * The SDK script is the one the site already loads for Plus (src/lib/plus/plusClient.ts); the queue only

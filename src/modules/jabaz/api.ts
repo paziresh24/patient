@@ -2,7 +2,7 @@ import { JABAZ_API_URL } from './constants';
 import type { JabazDoctor, JabazMembership } from './types';
 
 /**
- * Client of the booking-queue service (repo `booking-queue`). Off while JABAZ_API_URL is empty: the
+ * Client of «دبّه», the queue service (repo Mohammadi/dabbeh). Off while JABAZ_API_URL is empty: the
  * queue then lives on this device only, as the prototype always did. Every call carries the patient's
  * login cookie (`credentials: include`); the service verifies it like hesarak does.
  */
