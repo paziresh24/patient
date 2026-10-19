@@ -18,11 +18,10 @@ export const JABAZ_PLUS_PRODUCT = 'patient_plus';
 export const JABAZ_API_URL = '/booking-queue/api';
 
 /**
- * The appointment-odds service's widget (repo Mohammadi/appointment-odds, https://appointment-odds.p24cloud.ir),
- * through this site's own origin (next.config.js rewrite). It gives the line above the queue box (./demand.ts).
- * Trailing slash: the site has trailingSlash:true.
+ * «احتمال نوبت‌گیری پزشک» widget, served by the same mohre service (its appointment-odds folder) through the same
+ * proxy as JABAZ_API_URL. It gives the line above the queue box (./demand.ts). Trailing slash: trailingSlash:true.
  */
-export const JABAZ_ODDS_URL = '/booking-queue/odds/widget/';
+export const JABAZ_ODDS_URL = '/booking-queue/api/odds/widget/';
 
 /** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */
 export const JABAZ_PRICE_TOMAN = 49_000;
