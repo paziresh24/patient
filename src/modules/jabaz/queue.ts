@@ -220,7 +220,7 @@ export const confirmQueueOffer = async (
         current = mirror(await queueApi.refresh(offer.id!));
         if (!current.offer?.id) break;
         if (current.offer.visitAt !== offer.visitAt)
-          return { kind: 'changed', message: 'نوبت قبلی دیگر خالی نبود؛ نزدیک‌ترین نوبت خالی برای شما نگه داشته شد. زمان نوبت را ببینید و دوباره تأیید کنید.' };
+          return { kind: 'changed', message: 'نوبت قبلی دیگر خالی نبود؛ نزدیک‌ترین نوبت خالی برای شما رزرو شد. زمان نوبت را ببینید و دوباره تأیید کنید.' };
         continue;
       } catch (error) {
         if (error instanceof QueueApiError && error.status === 409) {
