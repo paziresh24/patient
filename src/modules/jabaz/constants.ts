@@ -11,10 +11,11 @@ export const JABAZ_NAME = 'صف ثبت نوبت';
 export const JABAZ_PLUS_PRODUCT = 'patient_plus';
 
 /**
- * The booking-queue service (repo `booking-queue`), e.g. 'https://booking-queue.paziresh24.com'. Empty =
- * the queue lives on this device only (prototype). See ./api.ts.
+ * The booking-queue service (repo Mohammadi/mohre, https://mohre.p24cloud.ir), reached through this site's
+ * own origin (next.config.js rewrite) so the login cookie goes along. Empty = the queue lives on this device
+ * only (prototype). See ./api.ts.
  */
-export const JABAZ_API_URL = '';
+export const JABAZ_API_URL = '/booking-queue/api';
 
 /** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */
 export const JABAZ_PRICE_TOMAN = 49_000;

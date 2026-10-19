@@ -48,7 +48,7 @@ const answer = (...replies: Array<[number, unknown]>) => {
   for (const [status, body] of replies)
     fetchMock.mockResolvedValueOnce({ ok: status < 400, status, json: async () => body } as Response);
 };
-const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url).replace('https://queue.test', '')}`);
+const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url).replace('https://queue.test', '').replace(/\/$/, '')}`);
 const bookMock = book as jest.Mock;
 
 beforeEach(() => {

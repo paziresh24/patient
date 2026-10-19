@@ -42,7 +42,8 @@ export class QueueApiError extends Error {
 }
 
 const call = async <T>(path: string, init: Parameters<typeof fetch>[1] = {}): Promise<T> => {
-  const response = await fetch(`${JABAZ_API_URL}${path}`, {
+  // trailing slash: the site has trailingSlash:true, which would answer every call with a redirect first
+  const response = await fetch(`${JABAZ_API_URL}${path.endsWith('/') ? path : `${path}/`}`, {
     ...init,
     credentials: 'include',
     headers: { ...(init?.body ? { 'content-type': 'application/json' } : {}), ...(init?.headers as Record<string, string>) },
