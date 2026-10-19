@@ -191,6 +191,7 @@ export const Services = ({
           slug,
           doctor,
           expertises,
+          centers,
           userId: profileDoctorUserId,
           releaseAt: scopedInPerson.nearestAvailableTime,
         }),

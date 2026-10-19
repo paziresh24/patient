@@ -36,7 +36,7 @@ interface JabazStore {
   queueAhead: number;
   setDraft: (doctor: JabazDoctor) => void;
   /** Buys (or renews) the subscription and seats the patient in the draft doctor's queue. */
-  purchase: () => JabazMembership | null;
+  purchase: (paid?: JabazSubscription | null) => JabazMembership | null;
   /** With an active subscription: seats the patient in `doctor`'s queue, nothing to pay. */
   joinWithSubscription: (doctor: JabazDoctor) => JabazMembership | null;
   leave: (slug: string) => void;
@@ -47,6 +47,8 @@ interface JabazStore {
   /** Test tool: put a seat in one of the states the service will send. */
   setState: (slug: string, state: 'waiting' | 'offered' | 'missed' | 'expired') => void;
   setQueueAhead: (count: number) => void;
+  /** The real subscription from Hamdast billing (same on every device). */
+  setSubscription: (subscription: JabazSubscription) => void;
   reset: () => void;
 }
 
@@ -67,10 +69,10 @@ export const useJabazStore = create<JabazStore>()(
       memberships: {},
       queueAhead: JABAZ_QUEUE_AHEAD,
       setDraft: doctor => set({ draft: doctor }),
-      purchase: () => {
+      purchase: paid => {
         const doctor = get().draft;
         if (!doctor) return null;
-        const subscription: JabazSubscription = {
+        const subscription: JabazSubscription = paid ?? {
           startedAt: iso(),
           endsAt: iso(JABAZ_SUBSCRIPTION_DAYS * DAY),
           trackingCode: code(),
@@ -123,6 +125,7 @@ export const useJabazStore = create<JabazStore>()(
         set({ subscription: live, memberships: { ...get().memberships, [slug]: next } });
       },
       setQueueAhead: count => set({ queueAhead: Math.max(0, count) }),
+      setSubscription: subscription => set({ subscription }),
       reset: () => set({ draft: null, subscription: null, memberships: {}, queueAhead: JABAZ_QUEUE_AHEAD }),
     }),
     { name: 'jabaz-state', version: 1 },

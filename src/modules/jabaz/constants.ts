@@ -4,7 +4,14 @@
  */
 export const JABAZ_NAME = 'صف ثبت نوبت';
 
-/** Monthly subscription price (toman). */
+/**
+ * Real payment through Hamdast billing (see ./billing.ts). Both empty = the prototype's instant purchase.
+ * Set them to the queue app's key and its one-month plan key once the app exists on Hamdast.
+ */
+export const JABAZ_HAMDAST_APP_KEY = '';
+export const JABAZ_HAMDAST_PLAN_KEY = '';
+
+/** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */
 export const JABAZ_PRICE_TOMAN = 49_000;
 
 /** Length of one subscription. */

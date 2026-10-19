@@ -4,6 +4,8 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
+import { useEffect } from 'react';
+import { fetchHamdastSubscription, isRealBilling } from '../../billing';
 import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
@@ -32,6 +34,17 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   const queueAhead = useJabazStore(state => state.queueAhead);
   const setDraft = useJabazStore(state => state.setDraft);
   const joinWithSubscription = useJabazStore(state => state.joinWithSubscription);
+  const setSubscription = useJabazStore(state => state.setSubscription);
+
+  // with real billing, an active subscription bought on another device counts here too
+  useEffect(() => {
+    if (!isOpen || !isLogin || !isRealBilling()) return;
+    let cancelled = false;
+    fetchHamdastSubscription().then(active => !cancelled && active && setSubscription(active));
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, isLogin, setSubscription]);
 
   const subscribed = isSubscriptionActive(subscription);
   const mode = membership ? 'member' : subscribed ? 'subscriber' : queueAhead === 0 ? 'empty' : 'new';

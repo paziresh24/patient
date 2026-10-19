@@ -2,9 +2,22 @@ import { Toman } from '@/common/components/atom/toman/toman';
 import ChevronIcon from '@/common/components/icons/chevron';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { HamdastSubscriptionPayment, type HamdastSubscriptionPaymentRef } from '@/modules/hamdast/components/subscription-payment';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
-import { JABAZ_HOLD_MINUTES, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import { useEffect, useRef, useState } from 'react';
+import { fetchHamdastSubscription, fetchPlanPrice, isRealBilling } from '../../billing';
+import {
+  JABAZ_HAMDAST_APP_KEY,
+  JABAZ_HAMDAST_PLAN_KEY,
+  JABAZ_HOLD_MINUTES,
+  JABAZ_NAME,
+  JABAZ_PRICE_TOMAN,
+  JABAZ_ROUTES,
+  JABAZ_SUBSCRIPTION_DAYS,
+  JABAZ_SUPPORT_URL,
+  faNumber,
+  faPrice,
+} from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
@@ -73,6 +86,19 @@ export const JabazCheckoutView = () => {
   const { handleOpenLoginModal } = useLoginModalContext();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [paying, setPaying] = useState(false);
+  const [price, setPrice] = useState(JABAZ_PRICE_TOMAN);
+  const paymentRef = useRef<HamdastSubscriptionPaymentRef>(null);
+  const noIframe = useRef(null);
+  const realBilling = isRealBilling();
+
+  useEffect(() => {
+    if (!realBilling) return;
+    let cancelled = false;
+    fetchPlanPrice().then(value => !cancelled && setPrice(value));
+    return () => {
+      cancelled = true;
+    };
+  }, [realBilling]);
 
   const allowed = !!draft && isJabazRolloutSlug(draft.slug);
   useEffect(() => {
@@ -84,15 +110,25 @@ export const JabazCheckoutView = () => {
   // the subscription runs one month from today
   const validUntil = formatDate(new Date(Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY).toISOString());
 
-  const pay = () => {
+  const pay = async () => {
     setPaying(true);
-    const membership = purchase();
+    let paid = null;
+    if (realBilling) {
+      // Hamdast issues the receipt, takes the money (wallet or gateway) and activates the plan
+      const result = await paymentRef.current?.open(JABAZ_HAMDAST_PLAN_KEY);
+      if (!result?.success) {
+        setPaying(false);
+        return;
+      }
+      paid = await fetchHamdastSubscription();
+    }
+    const membership = purchase(paid);
     router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
   };
 
   const handlePay = () => {
-    if (isLogin) return pay();
-    handleOpenLoginModal({ state: true, postLogin: () => pay() });
+    if (isLogin) return void pay();
+    handleOpenLoginModal({ state: true, postLogin: () => void pay() });
   };
 
   return (
@@ -120,7 +156,7 @@ export const JabazCheckoutView = () => {
               </span>
             </span>
             <span className="inline-flex items-center gap-1 text-slate-900 whitespace-nowrap" data-testid="jabaz-plan-price">
-              <strong className="text-xl font-extrabold tabular-nums">{faPrice(JABAZ_PRICE_TOMAN)}</strong>
+              <strong className="text-xl font-extrabold tabular-nums">{faPrice(price)}</strong>
               <Toman className="text-sm" />
             </span>
           </div>
@@ -188,6 +224,8 @@ export const JabazCheckoutView = () => {
           {paying ? 'لطفاً صبر کنید…' : 'پرداخت و ورود به صف'}
         </button>
       </footer>
+      {/* the site's own Hamdast payment (wallet / bank gateway), as «خدمات و تعرفه‌ها» uses it */}
+      {realBilling && <HamdastSubscriptionPayment ref={paymentRef} app_key={JABAZ_HAMDAST_APP_KEY} app_name={JABAZ_NAME} icon="" iframeRef={noIframe} />}
     </div>
   );
 };
