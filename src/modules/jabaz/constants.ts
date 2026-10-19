@@ -5,17 +5,16 @@
 export const JABAZ_NAME = 'صف ثبت نوبت';
 
 /**
- * Real payment through Hamdast billing (see ./billing.ts). Both empty = the prototype's instant purchase.
- * Set them to the queue app's key and its one-month plan key once the app exists on Hamdast.
+ * Real payment through Paziresh24 Plus (see ./billing.ts): the queue's product on plus.paziresh24.com.
+ * Empty = the prototype's instant purchase.
  */
-export const JABAZ_HAMDAST_APP_KEY = '';
+export const JABAZ_PLUS_PRODUCT = 'patient_plus';
 
 /**
  * The booking-queue service (repo `booking-queue`), e.g. 'https://booking-queue.paziresh24.com'. Empty =
  * the queue lives on this device only (prototype). See ./api.ts.
  */
 export const JABAZ_API_URL = '';
-export const JABAZ_HAMDAST_PLAN_KEY = '';
 
 /** Monthly subscription price (toman). With real billing the plan's own price is shown instead. */
 export const JABAZ_PRICE_TOMAN = 49_000;

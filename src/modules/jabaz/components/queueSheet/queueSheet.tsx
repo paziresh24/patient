@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { QueueApiError, isQueueApi } from '../../api';
-import { fetchHamdastSubscription, isRealBilling } from '../../billing';
+import { fetchSubscription, isRealBilling } from '../../billing';
 import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
 import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
@@ -54,7 +54,7 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   useEffect(() => {
     if (!isOpen || !isLogin || !isRealBilling()) return;
     let cancelled = false;
-    fetchHamdastSubscription().then(active => !cancelled && active && setSubscription(active));
+    fetchSubscription().then(active => !cancelled && active && setSubscription(active));
     return () => {
       cancelled = true;
     };

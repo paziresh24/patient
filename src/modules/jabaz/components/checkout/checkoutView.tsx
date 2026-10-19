@@ -2,16 +2,23 @@ import { Toman } from '@/common/components/atom/toman/toman';
 import ChevronIcon from '@/common/components/icons/chevron';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { HamdastSubscriptionPayment, type HamdastSubscriptionPaymentRef } from '@/modules/hamdast/components/subscription-payment';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { fetchHamdastSubscription, fetchPlanPrice, isRealBilling } from '../../billing';
 import {
-  JABAZ_HAMDAST_APP_KEY,
-  JABAZ_HAMDAST_PLAN_KEY,
+  fetchPlan,
+  fetchPlanPrice,
+  fetchSubscription,
+  gatewayFailed,
+  isRealBilling,
+  isReturningFromGateway,
+  loadPlus,
+  resumeAfterGateway,
+  takeLandingSearch,
+  toJabazSubscription,
+} from '../../billing';
+import {
   JABAZ_HOLD_MINUTES,
-  JABAZ_NAME,
   JABAZ_PRICE_TOMAN,
   JABAZ_ROUTES,
   JABAZ_SUBSCRIPTION_DAYS,
@@ -22,6 +29,7 @@ import {
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { joinQueue } from '../../queue';
+import type { JabazSubscription } from '../../types';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
 import * as scenes from '../scene/scenes';
@@ -77,7 +85,7 @@ const Check = () => (
  * TP3 — the one-month subscription, presented as a service plan (not as the booking factor: booking itself
  * stays free, and nothing here should read as paying for an appointment). Top: the moment the appointment
  * reaches the patient; then the plan with what it includes; then the questions. No doctor, no invoice, and
- * «ثبت نوبت» never sits next to the price. Payment is not wired yet: the button succeeds at once.
+ * «ثبت نوبت» never sits next to the price. Payment: Plus (../../billing.ts); without it the button succeeds at once.
  */
 export const JabazCheckoutView = () => {
   const router = useRouter();
@@ -88,9 +96,64 @@ export const JabazCheckoutView = () => {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [paying, setPaying] = useState(false);
   const [price, setPrice] = useState(JABAZ_PRICE_TOMAN);
-  const paymentRef = useRef<HamdastSubscriptionPaymentRef>(null);
-  const noIframe = useRef(null);
   const realBilling = isRealBilling();
+
+  /** Paid (or already subscribed): seat the patient in the draft doctor's queue and show the receipt. */
+  const finish = async (paid: JabazSubscription | null) => {
+    try {
+      const membership = await joinQueue({ paid, viaSubscription: false });
+      router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
+    } catch (error) {
+      setPaying(false);
+      toast.error(
+        realBilling
+          ? 'اشتراک شما فعال است ولی ورود به صف انجام نشد. دوباره «پرداخت و ورود به صف» را بزنید؛ مبلغی دوباره کسر نمی‌شود.'
+          : error instanceof Error
+            ? error.message
+            : 'ورود به صف انجام نشد؛ دوباره تلاش کنید.',
+        { duration: 10000 },
+      );
+    }
+  };
+
+  // Back from the Katibe gateway (wallet top-up): Plus finishes the payment by itself on this page; wait for
+  // the subscription to turn active, then join. A cancelled / failed top-up: Plus shows its own message.
+  useEffect(() => {
+    if (!realBilling) return;
+    // the address as opened (the site's own Plus host may already have stripped the resume marker)
+    const search = takeLandingSearch(window.location.pathname) || window.location.search;
+    // (the price effect below loads the SDK either way, so its own «ناموفق» sheet runs)
+    if (!isReturningFromGateway(search) || gatewayFailed(search)) return;
+    let cancelled = false;
+    setPaying(true);
+    (async () => {
+      let paid: JabazSubscription | null = null;
+      try {
+        const plus = await loadPlus();
+        await resumeAfterGateway(plus, search);
+        for (let attempt = 0; attempt < 30 && !cancelled && !paid; attempt += 1) {
+          paid = toJabazSubscription(await plus.getStatus().catch(() => null), await fetchPlanPrice());
+          if (!paid) await new Promise(resolve => window.setTimeout(resolve, 2_000));
+        }
+        if (paid) plus.closePaywall(true);
+      } catch {
+        paid = null;
+      }
+      if (cancelled) return;
+      if (!paid) {
+        setPaying(false);
+        toast.error('پرداخت شما هنوز تأیید نشده است. چند دقیقهٔ دیگر دوباره «پرداخت و ورود به صف» را بزنید؛ اگر مبلغ کسر شده، دوباره کسر نمی‌شود.', {
+          duration: 12000,
+        });
+        return;
+      }
+      await finish(paid);
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [realBilling]);
 
   useEffect(() => {
     if (!realBilling) return;
@@ -113,31 +176,30 @@ export const JabazCheckoutView = () => {
 
   const pay = async () => {
     setPaying(true);
-    try {
-      let paid = null;
-      if (realBilling) {
-        // already active (bought on another device, or paid on a try whose joining failed): never charged twice
-        paid = await fetchHamdastSubscription();
+    let paid: JabazSubscription | null = null;
+    if (realBilling) {
+      try {
+        const plus = await loadPlus();
+        // already active (another device, or a try whose joining failed): never charged twice
+        paid = await fetchSubscription();
         if (!paid) {
-          // Hamdast issues the receipt, takes the money (wallet or gateway) and activates the plan
-          const result = await paymentRef.current?.open(JABAZ_HAMDAST_PLAN_KEY);
-          if (!result?.success) return setPaying(false);
-          paid = await fetchHamdastSubscription();
+          const plan = await fetchPlan();
+          if (!plan) throw new Error('پرداخت در دسترس نیست؛ چند دقیقهٔ دیگر تلاش کنید.');
+          // from the wallet; if it is short, on to the Katibe gateway — the page comes back here (effect above)
+          const result = await plus.startCheckout(plan.id);
+          if (result?.redirecting) return;
+          paid = toJabazSubscription(result?.status, plan.amount);
+          if (!paid) throw new Error('پرداخت تأیید نشد؛ دوباره تلاش کنید.');
         }
+      } catch (error) {
+        setPaying(false);
+        // Plus's own messages are Persian («موجودی…»، «برای خرید پلاس باید وارد شوید»); anything else gets ours
+        const message = error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'پرداخت انجام نشد؛ دوباره تلاش کنید.';
+        toast.error(message, { duration: 10000 });
+        return;
       }
-      const membership = await joinQueue({ paid, viaSubscription: false });
-      router.replace(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(membership?.doctor.slug ?? '')}&joined=1`);
-    } catch (error) {
-      setPaying(false);
-      toast.error(
-        realBilling
-          ? 'ورود به صف انجام نشد. اگر پرداخت انجام شده، اشتراک شما فعال است؛ دوباره «پرداخت و ورود به صف» را بزنید، مبلغی دوباره کسر نمی‌شود.'
-          : error instanceof Error
-            ? error.message
-            : 'ورود به صف انجام نشد؛ دوباره تلاش کنید.',
-        { duration: 10000 },
-      );
     }
+    await finish(paid);
   };
 
   const handlePay = () => {
@@ -238,8 +300,6 @@ export const JabazCheckoutView = () => {
           {paying ? 'لطفاً صبر کنید…' : 'پرداخت و ورود به صف'}
         </button>
       </footer>
-      {/* the site's own Hamdast payment (wallet / bank gateway), as «خدمات و تعرفه‌ها» uses it */}
-      {realBilling && <HamdastSubscriptionPayment ref={paymentRef} app_key={JABAZ_HAMDAST_APP_KEY} app_name={JABAZ_NAME} icon="" iframeRef={noIframe} />}
     </div>
   );
 };
