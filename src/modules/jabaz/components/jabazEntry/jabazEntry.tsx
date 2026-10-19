@@ -73,8 +73,9 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   };
 
   const inQueue = mounted && !!membership;
-  const showDemand = !inQueue;
-  const demandText = demand?.text ?? JABAZ_DEMAND_FALLBACK;
+  // the service's own line; nothing when it says nothing for this doctor; the fixed line until it answers
+  const demandText = demand === undefined ? JABAZ_DEMAND_FALLBACK : demand?.text ?? null;
+  const showDemand = !inQueue && !!demandText;
   if (!enabled) return null;
 
   return (

@@ -362,6 +362,8 @@ const nextConfig = {
       // «صف ثبت نوبت» service (repo Mohammadi/mohre) on this origin: the patient's httpOnly login cookie goes
       // along with no CORS and no extra DNS. Only the rollout profile's queue screens call it.
       { source: '/booking-queue/api/:path*', destination: 'https://mohre.p24cloud.ir/:path*' },
+      // its «احتمال نوبت‌گیری پزشک» line (repo Mohammadi/appointment-odds), same origin for the same reasons
+      { source: '/booking-queue/odds/:path*', destination: 'https://appointment-odds.p24cloud.ir/:path*' },
       {
         source: '/robots.txt',
         destination: '/api/robots',
