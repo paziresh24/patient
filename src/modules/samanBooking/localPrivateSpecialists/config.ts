@@ -1,7 +1,8 @@
 /**
  * Profiles where the "suggest another doctor" surfaces (profile card under the no-booking notice,
  * booking-page «نوبت پر شده» modal) list other same-city specialists that can be booked now instead
- * of an online visit. Per-profile on purpose (owner requests 2026-10-19: Dr. Taheri, Dr. Asilian) —
+ * of an online visit. Per-profile on purpose (owner requests 2026-10-19: Dr. Taheri, Dr. Asilian,
+ * Dr. Norouzi) —
  * every other profile keeps the online-visit suggestion.
  */
 export interface LocalPrivateSpecialistsConfig {
@@ -63,6 +64,24 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     order: 'first-turn',
     showWhenBookable: true,
     searchPages: 4,
+  },
+  // Orthopedist in Malayer (Fakhrieh clinic + Imam Hossein hospital clinic), often fully booked. Same
+  // rules as Dr. Asilian; the point is the Fakhrieh clinic's own coordinates. The malayer route returns
+  // the whole Hamadan province (58 doctors on 2026-10-19, only 6 orthopedists in Malayer itself).
+  'دکتر-سعید-نوروزی-0': {
+    city: 'malayer',
+    cityName: 'ملایر',
+    groupSlug: 'orthopedics',
+    expertiseName: 'ارتوپدی',
+    includeExpertise: ['متخصص ارتوپدی'],
+    excludeExpertise: ['دانشجو'],
+    privateOfficesOnly: false,
+    near: { lat: 34.299262, lon: 48.826077, radiusKm: 10 },
+    minSatisfaction: 80,
+    minRates: 10,
+    order: 'first-turn',
+    showWhenBookable: true,
+    searchPages: 2,
   },
 };
 

@@ -1,5 +1,11 @@
 import { LOCAL_PRIVATE_SPECIALISTS } from './config';
-import { firstTurnLabel, hasIndexedInPersonTurn, rankLocalSpecialists, smoothedSatisfaction } from './rankLocalSpecialists';
+import {
+  firstTurnLabel,
+  hasIndexedInPersonTurn,
+  rankLocalSpecialists,
+  smoothedSatisfaction,
+  uniqueByDoctorName,
+} from './rankLocalSpecialists';
 
 const config = LOCAL_PRIVATE_SPECIALISTS['دکتر-عبدالمجید-طاهری-0'];
 const hit = (title: string, extra: Record<string, unknown> = {}) => ({
@@ -136,5 +142,51 @@ describe('Dr. Asilian rules', () => {
     expect(config.order).toBeUndefined();
     const ranked = rankLocalSpecialists([hit('no-centers', { satisfaction: 50, rates_count: 1 })], config);
     expect(ranked.map(item => item.title)).toEqual(['no-centers']);
+  });
+});
+
+describe('Dr. Norouzi rules (Malayer)', () => {
+  const norouzi = LOCAL_PRIVATE_SPECIALISTS['دکتر-سعید-نوروزی-0'];
+  const ortho = (title: string, center: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({
+    type: 'doctor',
+    title,
+    url: `/dr/${title}/`,
+    display_expertise: 'متخصص ارتوپدی',
+    presence_freeturn: '1792500000',
+    satisfaction: 90,
+    rates_count: 100,
+    centers: [{ center_type: 1, city_name: 'ملایر', map: { lat: null, lon: null }, ...center }],
+    ...extra,
+  });
+
+  it('keeps Malayer orthopedists only — not the rest of Hamadan province, not rheumatologists', () => {
+    const ranked = rankLocalSpecialists(
+      [
+        ortho('malayer-office', {}),
+        ortho('fakhrieh-clinic', { center_type: 3, map: { lat: 34.299262, lon: 48.826077 } }),
+        ortho('hamadan-city', { city_name: 'همدان', map: { lat: 34.7983, lon: 48.5146 } }),
+        ortho('nahavand-no-coords', { city_name: 'نهاوند' }),
+        ortho('rheumatologist', {}, { display_expertise: 'فوق تخصص روماتولوژی, متخصص بیماریهای داخلی' }),
+        ortho('low-rated', {}, { satisfaction: 52, rates_count: 4 }),
+      ],
+      norouzi,
+      'دکتر-سعید-نوروزی-0',
+    );
+    expect(ranked.map(hit => hit.title)).toEqual(['malayer-office', 'fakhrieh-clinic']);
+  });
+});
+
+describe('uniqueByDoctorName', () => {
+  it('keeps the first profile of a doctor listed twice (office + clinic)', () => {
+    const doctors = [
+      { title: 'نادر ترکاشوند', url: '/dr/دکتر-نادر-ترکاشوند-1/' },
+      { title: 'امیر وفائی', url: '/dr/دکتر-امیر-وفائی/' },
+      { title: 'دکتر  نادر   ترکاشوند', url: '/dr/دکتر-نادر-ترکاشوند/' },
+    ];
+    expect(uniqueByDoctorName(doctors).map(doctor => doctor.url)).toEqual(['/dr/دکتر-نادر-ترکاشوند-1/', '/dr/دکتر-امیر-وفائی/']);
+  });
+
+  it('never drops entries without a name', () => {
+    expect(uniqueByDoctorName([{ url: 'a' }, { url: 'b' }])).toHaveLength(2);
   });
 });

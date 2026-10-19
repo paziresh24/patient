@@ -15,7 +15,7 @@ import random from 'lodash/random';
 import { useEffect, useMemo, useRef } from 'react';
 import { LocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle, searchFilters } from './config';
 import { LocalSpecialistsEventType, LocalSpecialistsPlacement, buildLocalSpecialistsEvent } from './events';
-import { firstTurnLabel, hasIndexedInPersonTurn, rankLocalSpecialists } from './rankLocalSpecialists';
+import { firstTurnLabel, hasIndexedInPersonTurn, rankLocalSpecialists, uniqueByDoctorName } from './rankLocalSpecialists';
 
 const searchPageUrl = (config: LocalPrivateSpecialistsConfig) => {
   const query = Object.entries(searchFilters(config))
@@ -93,7 +93,10 @@ const useLocalPrivateSpecialists = (
 
   const ready = searchData.isSuccess && availability.every(result => !result.isLoading || result.fetchStatus === 'idle');
   const doctors = useMemo(
-    () => candidates.filter((_, index) => availability[index]?.data?.in_person_availability?.booking_available === true),
+    () =>
+      uniqueByDoctorName(
+        candidates.filter((_, index) => availability[index]?.data?.in_person_availability?.booking_available === true),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [candidates, availability.map(result => result.dataUpdatedAt).join()],
   );
