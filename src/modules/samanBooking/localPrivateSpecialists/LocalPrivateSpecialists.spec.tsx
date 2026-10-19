@@ -269,3 +269,51 @@ describe('Dr. Asilian (any center, quality floor, earliest turn)', () => {
     );
   });
 });
+
+describe('Dr. Norouzi (one card per doctor)', () => {
+  const NOROUZI = 'دکتر-سعید-نوروزی-0';
+  const norouzi = LOCAL_PRIVATE_SPECIALISTS[NOROUZI];
+  const ortho = (slug: string, title: string, freeturn: string) =>
+    hit(slug, {
+      title,
+      display_expertise: 'متخصص ارتوپدی',
+      presence_freeturn: freeturn,
+      satisfaction: 90,
+      rates_count: 60,
+      centers: [{ center_type: 1, city_name: 'ملایر', map: { lat: null, lon: null } }],
+      actions: [{ title: 'نوبت‌دهی', top_title: `<span>اولین نوبت: <b>${slug}</b></span>` }],
+    });
+
+  beforeEach(() => {
+    mockSearchResult = [
+      ortho('torkashvand-office', 'نادر ترکاشوند', '1792500000'),
+      ortho('torkashvand-clinic', 'نادر ترکاشوند', '1792490000'),
+      ortho('vafaei', 'امیر وفائی', '1792495000'),
+      ortho(NOROUZI, 'سعید نوروزی', '1792400000'),
+    ];
+    mockPages = { 2: [ortho('sarlak', 'شهاب سرلک', '1792900000')] };
+    mockAvailability = { 'torkashvand-office': true, 'torkashvand-clinic': true, vafaei: true, sarlak: true, [NOROUZI]: true };
+  });
+
+  it('shows Torkashvand once (the earlier profile), never Dr. Norouzi himself', async () => {
+    renderWith(<LocalPrivateSpecialistsRecommend config={norouzi} ownSlug={NOROUZI} />);
+    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(3));
+    const cards = screen.getAllByTestId('recommend-card').map(card => card.textContent ?? '');
+    expect(cards[0]).toContain('/dr/torkashvand-clinic/');
+    expect(cards[1]).toContain('/dr/vafaei/');
+    expect(cards[2]).toContain('/dr/sarlak/');
+    expect(cards.join()).not.toContain('torkashvand-office');
+    expect(cards.join()).not.toContain(NOROUZI);
+    expect(screen.getByText('سایر پزشکان ارتوپدی ملایر')).toBeInTheDocument();
+    expect(screen.getByText('همه پزشکان ارتوپدی ملایر').closest('a')).toHaveAttribute('href', '/s/malayer/orthopedics/');
+  });
+
+  it('falls back to the other profile when the earlier one is not bookable', async () => {
+    mockAvailability = { ...mockAvailability, 'torkashvand-clinic': false };
+    renderWith(<LocalPrivateSpecialistsRecommend config={norouzi} ownSlug={NOROUZI} />);
+    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(3));
+    const cards = screen.getAllByTestId('recommend-card').map(card => card.textContent ?? '');
+    expect(cards.join()).toContain('/dr/torkashvand-office/');
+    expect(cards.join()).not.toContain('torkashvand-clinic');
+  });
+});

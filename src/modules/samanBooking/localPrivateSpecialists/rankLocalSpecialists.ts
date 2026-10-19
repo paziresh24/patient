@@ -101,3 +101,26 @@ export const rankLocalSpecialists = (results: any[] | undefined, config: LocalPr
     })
     .map(item => item.hit);
 };
+
+/** «دکتر  نادر   ترکاشوند» → «نادر ترکاشوند». */
+const doctorNameKey = (hit: any) =>
+  String(hit?.title ?? hit?.display_name ?? '')
+    .replace(/^\s*دکتر\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * One card per doctor: many doctors have a second profile (office + clinic, e.g. Nader Torkashvand in
+ * Malayer). Applied after the bookability check, so the first bookable profile in display order
+ * (earliest turn) is the one kept.
+ */
+export const uniqueByDoctorName = <T>(doctors: T[]): T[] => {
+  const seen = new Set<string>();
+  return doctors.filter(hit => {
+    const key = doctorNameKey(hit);
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
