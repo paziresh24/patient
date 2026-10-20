@@ -95,7 +95,11 @@ const SubstituteDoctorButton = ({
         variant: 'online-first',
       },
     });
-    return location.assign(onlineVisitFactorUrl(doctor));
+    const factorUrl = onlineVisitFactorUrl(doctor);
+    // Same attribution tag as the no-booking suggestion banner (owner's request, 2026-10-20): this
+    // card's clicks had no way to be traced through to an actual completed payment either.
+    const separator = factorUrl.includes('?') ? '&' : '?';
+    return location.assign(`${factorUrl}${separator}utm_source=online_visit_substitute_card`);
   };
 
   const handleClickInPersonLine = () => {
