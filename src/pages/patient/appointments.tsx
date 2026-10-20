@@ -2,7 +2,6 @@ import { ReactElement, useEffect, useMemo, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 
 import { useGetBooks } from '@/common/apis/services/booking/getBooks';
-import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import Loading from '@/components/atom/loading';
 import Skeleton from '@/components/atom/skeleton';
 import { Tab, Tabs } from '@/components/atom/tabs';
@@ -21,6 +20,7 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import Turn from '@/modules/myTurn/components/turn';
 import { useReviewedBookIds } from '@/modules/myTurn/hooks/useReviewedBookIds';
+import { useTurnsExpertise } from '@/modules/myTurn/hooks/useTurnsExpertise';
 import { useBookStore } from '@/modules/myTurn/store';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
 import { CenterType } from '@/modules/myTurn/types/centerType';
@@ -47,6 +47,7 @@ export const Appointments = () => {
   const { t } = useTranslation('patient/appointments');
   const [page, setPage] = useState<number>(1);
   const { books, addBooks, setBooks } = useBookStore();
+  const turnExpertise = useTurnsExpertise(books);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [type, setType] = useState<BookType>(query.type === 'book_request' ? 'book_request' : 'book');
   const { handleOpenLoginModal } = useLoginModalContext();
@@ -201,13 +202,7 @@ export const Appointments = () => {
                 avatar: '',
                 firstName: turn.doctor_info?.name,
                 lastName: turn.doctor_info?.family,
-                expertise:
-                  turn.doctor_info?.display_expertise ??
-                  getDisplayDoctorExpertise({
-                    aliasTitle: turn.doctor_info?.expertises?.[0]?.alias_title,
-                    degree: turn.doctor_info?.expertises?.[0]?.degree?.name,
-                    expertise: turn.doctor_info?.expertises?.[0]?.expertise?.name,
-                  }),
+                expertise: turnExpertise(turn.doctor_info),
                 slug: turn.doctor_info?.slug,
                 onlineVisitChannels: turn.doctor_info?.online_visit_channels,
                 selectedOnlineVisitChannel: turn?.selected_online_visit_channel?.type ? turn?.selected_online_visit_channel : undefined,
