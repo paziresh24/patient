@@ -10,6 +10,7 @@ import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { checkSubscription, isRealBilling } from '../../billing';
 import { JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
 import { bookingLink } from '../../functions/bookingLink';
 import { formatClock, formatDate, formatVisit } from '../../functions/formatDateTime';
@@ -63,7 +64,7 @@ const Panel = ({ label, value, extra, svg }: { label: string; value: React.React
 );
 
 /** One queue seat card (exported for the Sokan preview). */
-export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
+export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMembership; subscriptionKnown?: boolean }) => {
   const router = useRouter();
   const subscription = useJabazStore(state => state.subscription);
   const setDraft = useJabazStore(state => state.setDraft);
@@ -72,7 +73,11 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
   const [busy, setBusy] = useState<'confirm' | 'pass' | 'leave' | null>(null);
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   const slug = seat.doctor.slug;
-  const expired = !isSubscriptionActive(subscription);
+  // Plus is the source of truth for the subscription (this device may never have seen the purchase), so
+  // «ended» is shown only once Plus has answered. A slot the service already holds for the patient is
+  // theirs either way: the service checked the subscription when they joined.
+  const heldForPatient = seat.status === 'offered' && !!seat.offer;
+  const expired = subscriptionKnown && !heldForPatient && !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
   const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
   const release = releaseText(seat.doctor.releaseAt) ?? '—';
@@ -295,12 +300,36 @@ export const SeatCard = ({ seat }: { seat: JabazMembership }) => {
 };
 
 /**
+ * The subscription from Plus once per page, into the store (the same on every device). True once the
+ * subscription is known: Plus answered, or there is no Plus (prototype).
+ */
+const usePlusSubscription = () => {
+  const [known, setKnown] = useState(!isRealBilling());
+  useEffect(() => {
+    if (!isRealBilling()) return;
+    let cancelled = false;
+    checkSubscription().then(live => {
+      if (cancelled || live === undefined) return;
+      const store = useJabazStore.getState();
+      if (live) store.setSubscription(live);
+      else if (isSubscriptionActive(store.subscription)) store.setSubscription({ ...store.subscription!, endsAt: new Date(Date.now() - 60_000).toISOString() });
+      setKnown(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return known;
+};
+
+/**
  * TP5 — «صف‌های انتظار شما» at the top of «نوبت‌های من»: one card per queue seat, in the regular
  * appointment card's layout. Only seats of the rollout doctor exist (see ../../rollout.ts).
  */
 export const JabazTurnCards = ({ onSeats }: { onSeats?: (count: number) => void }) => {
   const mounted = useMounted();
   useQueueSync();
+  const subscriptionKnown = usePlusSubscription();
   const memberships = useJabazStore(state => state.memberships);
   const seats = Object.values(memberships).filter(seat => isJabazRolloutSlug(seat.doctor.slug));
   // tells «نوبت‌های من» whether to keep its «نوبتی وجود ندارد.» line
@@ -316,7 +345,7 @@ export const JabazTurnCards = ({ onSeats }: { onSeats?: (count: number) => void 
         <span className="text-xs text-slate-500">{faNumber(seats.length)} صف فعال</span>
       </div>
       {seats.map(seat => (
-        <SeatCard key={seat.doctor.slug} seat={seat} />
+        <SeatCard key={seat.doctor.slug} seat={seat} subscriptionKnown={subscriptionKnown} />
       ))}
     </div>
   );

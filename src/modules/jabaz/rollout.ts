@@ -58,6 +58,16 @@ export const useJabazOptIn = (onSlug?: string | null) => {
 export const useJabazOnDevice = () => {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    // the queue's notification links here with ?jabaz=1: the seat shows even on a device that never saw it
+    if (new URLSearchParams(window.location.search).get('jabaz') === '1') {
+      try {
+        window.localStorage.setItem(OPT_IN_KEY, '1');
+      } catch {
+        // storage blocked: still on for this visit
+      }
+      setOn(true);
+      return;
+    }
     try {
       const raw = window.localStorage.getItem('jabaz-state');
       const slugs = Object.keys(JSON.parse(raw ?? '{}')?.state?.memberships ?? {});

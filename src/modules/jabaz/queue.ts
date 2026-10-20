@@ -36,6 +36,13 @@ const mirror = (seat: ServerSeat, viaSubscription?: boolean) => {
   return membership;
 };
 
+/** This doctor's seat as the service has it now (mirrored into the store), or null when there is none. */
+const latestSeat = async (slug: string) => {
+  const seats = await queueApi.mySeats();
+  const found = seats.find(item => item.slug === slug);
+  return found ? mirror(found) : null;
+};
+
 /** The patient's seats from the service (rollout doctors only); a no-op in the prototype. */
 export const syncQueueSeats = async () => {
   if (!isQueueApi()) return;
@@ -179,9 +186,15 @@ export const confirmQueueOffer = async (
     useJabazStore.getState().confirmOffer(seat.doctor.slug);
     return toForm(seat);
   }
-  if (!canBookDirectly(user)) return toForm(seat);
+  // the service takes the held slot again every few minutes (the clinic's hold lasts 5): book with the
+  // request code it holds right now, not the one this page loaded
+  let current = (await latestSeat(seat.doctor.slug).catch(() => null)) ?? seat;
+  if (!current.offer?.id) return { kind: 'gone', message: 'این نوبت دیگر در دسترس نیست. با آزاد شدن نوبت بعدی، دوباره خبرتان می‌کنیم.' };
+  if (current.offer.visitAt !== seat.offer.visitAt)
+    return { kind: 'changed', message: 'نوبت قبلی دیگر خالی نبود؛ نزدیک‌ترین نوبت خالی برای شما رزرو شد. زمان نوبت را ببینید و دوباره تأیید کنید.' };
+  if (!canBookDirectly(user)) return toForm(current);
 
-  let current = seat;
+  let renewedRetry = false;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const offer = current.offer!;
     if (!offer.requestCode || !offer.centerId || !offer.serverId || !offer.userCenterId) return toForm(current);
@@ -213,6 +226,18 @@ export const confirmQueueOffer = async (
         return { kind: 'done', url: String(data.payment.redirect_url), external: true };
       }
       return { kind: 'done', url: `/receipt/${offer.centerId}/${bookId}` };
+    }
+
+    if (data?.status === ClinicStatus.EXPIRE_TIME_SLOT && !renewedRetry) {
+      // booked in the second the service was taking the same slot again: same time, new code
+      renewedRetry = true;
+      const latest = await latestSeat(seat.doctor.slug).catch(() => null);
+      const renewed = latest?.offer;
+      if (latest && renewed && renewed.id === offer.id && renewed.visitAt === offer.visitAt && renewed.requestCode !== offer.requestCode) {
+        current = latest;
+        attempt -= 1;
+        continue;
+      }
     }
 
     if (data?.status === ClinicStatus.EXPIRE_TIME_SLOT && attempt === 0) {
