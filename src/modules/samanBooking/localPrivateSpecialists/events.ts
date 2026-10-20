@@ -12,10 +12,14 @@ import type { LocalPrivateSpecialistsConfig } from './config';
  * `city`, `expertise`. The Splunk client also adds `terminal_id`, `current_url` and the navigation
  * context, so a click can be joined to that visitor's later booking events.
  *
- *   view          shown_doctors (slugs, in display order), shown_count, bookable_count, candidate_count
+ *   view          shown_doctors (slugs, in display order), shown_count, bookable_count, candidate_count,
+ *                 shown_tiers (tiered profiles: clinic | online | office per shown doctor)
+ *                 tiered profiles also: viewer_tier_skips + viewer_prior_views (profile card: how many tiers
+ *                 this viewer ignored before this one / how often they saw this doctor), viewer_demoted (carousel)
  *   empty         reason (`no_bookable` | `search_error`), candidate_count — the denominator for
  *                 "how often there was nobody to suggest"
- *   click-doctor  doctor (slug), position (1-based in display order), element, first_turn
+ *   click-doctor  doctor (slug), position (1-based in display order), element, first_turn,
+ *                 tier (tiered profiles) — which kind of suggestion patients choose
  *   click-more    target (the search page opened)
  *
  * Clicks are sent with `keepalive`: the profile navigates away right after, which would otherwise

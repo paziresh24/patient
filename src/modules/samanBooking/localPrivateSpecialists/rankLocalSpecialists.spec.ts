@@ -1,9 +1,11 @@
 import { LOCAL_PRIVATE_SPECIALISTS } from './config';
 import {
+  assembleTiers,
   firstTurnLabel,
   hasIndexedInPersonTurn,
   rankLocalSpecialists,
   smoothedSatisfaction,
+  tierCandidates,
   uniqueByDoctorName,
 } from './rankLocalSpecialists';
 
@@ -188,5 +190,121 @@ describe('uniqueByDoctorName', () => {
 
   it('never drops entries without a name', () => {
     expect(uniqueByDoctorName([{ url: 'a' }, { url: 'b' }])).toHaveLength(2);
+  });
+});
+
+describe('Dr. Asilian tiers (clinic → online → office)', () => {
+  const asilian = LOCAL_PRIVATE_SPECIALISTS['دکتر-علی-اصیلیان'];
+  const CLINIC = 'b894f993-5968-11eb-9fd5-005056b09c11';
+  const doc = (slug: string, extra: Record<string, unknown> = {}) => ({
+    type: 'doctor',
+    title: slug,
+    url: `/dr/${slug}/`,
+    display_expertise: 'متخصص بیماریهای پوست',
+    presence_freeturn: '1792500000',
+    satisfaction: 90,
+    rates_count: 100,
+    centers: [{ id: 'office-1', center_type: 1, city_name: 'اصفهان', map: { lat: 32.63, lon: 51.66 } }],
+    ...extra,
+  });
+  const atClinic = { centers: [{ id: CLINIC, center_type: 3, city_name: 'اصفهان', map: { lat: 32.67, lon: 51.65 } }] };
+  const onlineCenters = [
+    { id: 'office-2', center_type: 1, city_name: 'اصفهان', map: { lat: 32.49, lon: 51.78 } }, // 18 km: fine for online
+    { id: '5532', center_type: 3, city_name: 'تهران' },
+  ];
+  const online = (extra: Record<string, unknown> = {}) => ({
+    consult_active_booking: true,
+    consult_freeturn: 1792509900,
+    centers: onlineCenters,
+    ...extra,
+  });
+  const saman = (inPerson: boolean, onlineOk: boolean, clinicSlot?: string | null, clinicOk = false) => ({
+    in_person_availability: { booking_available: inPerson },
+    online_visit_availability: { booking_available: onlineOk },
+    centers: [{ id: CLINIC, availability_status: { booking_available: clinicOk, nearest_time_slot: clinicSlot ?? null } }],
+  });
+
+  it('collects candidates per tier: clinic members, online doctors based in the city (residents allowed), office list', () => {
+    const results = [
+      doc('clinic-a', atClinic),
+      doc('clinic-low-rated', { ...atClinic, satisfaction: 76, rates_count: 227 }),
+      doc('online-specialist', online()),
+      doc('online-resident', { ...online(), display_expertise: 'دانشجوی تخصص بیماریهای پوست' }),
+      doc('online-other-city', online({ centers: [{ id: 'x', center_type: 1, city_name: 'کاشان' }, { id: '5532', center_type: 3, city_name: 'تهران' }] })),
+      doc('online-not-offered', online({ consult_active_booking: false })),
+      doc('office-resident', { display_expertise: 'دانشجوی تخصص بیماریهای پوست' }),
+      doc('office-near'),
+      doc('دکتر-علی-اصیلیان', { ...online(), centers: [...atClinic.centers, ...onlineCenters] }),
+    ];
+    const tiers = tierCandidates(results, asilian, 'دکتر-علی-اصیلیان');
+    expect(tiers.clinic.map(hit => hit.title)).toEqual(['clinic-a']);
+    expect(tiers.online.map(hit => hit.title)).toEqual(['online-specialist', 'online-resident']);
+    expect(tiers.office.map(hit => hit.title)).toEqual(['clinic-a', 'office-near']);
+  });
+
+  it('orders clinic → online → office', () => {
+    const tiers = {
+      clinic: [doc('clinic-late', atClinic), doc('clinic-early', atClinic), doc('clinic-full', atClinic)],
+      online: [doc('online-no-in-person', online()), doc('online-and-in-person', online({ satisfaction: 85 })), doc('online-closed', online())],
+      office: [doc('office-near')],
+    };
+    const list = assembleTiers(
+      tiers,
+      {
+        'clinic-late': saman(true, false, '2026-10-24T09:00:00+03:30', true),
+        'clinic-early': saman(true, false, '2026-10-24T08:00:00+03:30', true),
+        'clinic-full': saman(true, false, '2026-10-24T07:00:00+03:30', false),
+        'online-no-in-person': saman(false, true),
+        'online-and-in-person': saman(true, true),
+        'online-closed': saman(true, false),
+        'office-near': saman(true, false),
+      },
+      asilian,
+    );
+    expect(list.map(hit => [hit.title, hit._tier])).toEqual([
+      ['clinic-early', 'clinic'],
+      ['clinic-late', 'clinic'],
+      ['online-and-in-person', 'online'],
+      ['online-no-in-person', 'online'],
+      ['office-near', 'office'],
+    ]);
+    expect(list[0]._clinicSlot).toBe('2026-10-24T08:00:00+03:30');
+  });
+
+  it('a clinic doctor bookable elsewhere but not at the clinic is not in the clinic tier', () => {
+    const list = assembleTiers(
+      { clinic: [doc('busy-at-clinic', atClinic)], online: [], office: [] },
+      { 'busy-at-clinic': saman(true, false, null, false) },
+      asilian,
+    );
+    expect(list).toEqual([]);
+  });
+
+  it('online: an earlier online day wins over in-person availability', () => {
+    const list = assembleTiers(
+      { clinic: [], online: [doc('tomorrow', online({ consult_freeturn: 1792596300 })), doc('today', online())], office: [] },
+      { tomorrow: saman(true, true), today: saman(false, true) },
+      asilian,
+    );
+    expect(list.map(hit => hit.title)).toEqual(['today', 'tomorrow']);
+  });
+
+  it('works with the office tier alone', () => {
+    const list = assembleTiers({ clinic: [], online: [], office: [doc('office-near')] }, { 'office-near': saman(true, false) }, asilian);
+    expect(list.map(hit => [hit.title, hit._tier])).toEqual([['office-near', 'office']]);
+  });
+
+  it('shows a doctor once, in the highest tier', () => {
+    const both = doc('both', { ...online(), centers: [...atClinic.centers, ...onlineCenters] });
+    const list = assembleTiers({ clinic: [both], online: [both], office: [both] }, { both: saman(true, true, null, true) }, asilian);
+    expect(list.map(hit => [hit.title, hit._tier])).toEqual([['both', 'clinic']]);
+  });
+
+  it('Dr. Taheri and Dr. Norouzi have no tiers', () => {
+    expect(LOCAL_PRIVATE_SPECIALISTS['دکتر-عبدالمجید-طاهری-0'].tiers).toBeUndefined();
+    expect(LOCAL_PRIVATE_SPECIALISTS['دکتر-سعید-نوروزی-0'].tiers).toBeUndefined();
+    const t = tierCandidates([doc('x', online())], LOCAL_PRIVATE_SPECIALISTS['دکتر-سعید-نوروزی-0']);
+    expect(t.clinic).toEqual([]);
+    expect(t.online).toEqual([]);
   });
 });
