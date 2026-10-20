@@ -70,7 +70,8 @@ export const RecommendCard = (props: RecommendCardProps) => {
               description: item.description,
               outline: item.outline,
               action: () => {
-                router.push(doctor.url);
+                // An action may carry its own destination (e.g. an online-visit invoice); default: the profile.
+                router.push(item.href ?? doctor.url);
               },
             }))}
             sendEventWhenClick={({ element, content }) => clickRecommendEvent?.(doctor.id, element, content)}

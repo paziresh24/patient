@@ -124,3 +124,131 @@ export const uniqueByDoctorName = <T>(doctors: T[]): T[] => {
     return true;
   });
 };
+
+// ── Tiered mode (config.tiers, Dr. Asilian) ──────────────────────────────────────────────────────
+
+export type SuggestionTier = 'clinic' | 'online' | 'office';
+
+/** Online-visit center; its `city_name` is the platform's (تهران), not the doctor's. */
+const ONLINE_VISIT_CENTER_ID = '5532';
+
+type SamanStatus = {
+  in_person_availability?: { booking_available?: boolean } | null;
+  online_visit_availability?: { booking_available?: boolean } | null;
+  centers?: { id: string; availability_status?: { booking_available?: boolean; nearest_time_slot?: string | null } }[];
+} | null | undefined;
+
+const slugKey = (hit: any) => {
+  const raw = hit?.slug || hit?.url;
+  return typeof raw === 'string' ? raw.split('/').filter(Boolean).pop() ?? '' : '';
+};
+
+const baseFilter = (hit: any, ownSlug: string | undefined, expertise: string[], exclude: string[] | undefined) => {
+  if (hit?.type && hit.type !== 'doctor') return false;
+  if (ownSlug && slugKey(hit) === ownSlug) return false;
+  const display: string = hit?.display_expertise ?? '';
+  if (!expertise.some(text => display.includes(text))) return false;
+  if (exclude?.some(text => display.includes(text))) return false;
+  return true;
+};
+
+/**
+ * Pre-Saman candidates of each tier (quality floor applied to all; one entry per url per tier):
+ * - clinic: works at one of `tiers.clinicCenterIds` (the profile doctor's own clinic);
+ * - online: offers online visit (`consult_active_booking`) and has a non-online center in the city —
+ *   distance does not matter for an online visit; `tiers.onlineIncludeExpertise` may admit residents;
+ * - office: the regular neighbourhood list (rankLocalSpecialists) with an indexed in-person turn.
+ */
+export const tierCandidates = (results: any[] | undefined, config: LocalPrivateSpecialistsConfig, ownSlug?: string) => {
+  const tiers = config.tiers;
+  const unique = (hits: any[]) => {
+    const seen = new Set<string>();
+    return hits.filter(hit => {
+      const key = hit?.url ?? hit?.id;
+      if (!key || seen.has(key)) return !key;
+      seen.add(key);
+      return true;
+    });
+  };
+  const list = results ?? [];
+  const clinic = tiers
+    ? unique(
+        list.filter(
+          hit =>
+            baseFilter(hit, ownSlug, config.includeExpertise, config.excludeExpertise) &&
+            meetsQualityFloor(hit, config) &&
+            !hit?.is_bulk &&
+            (hit?.centers ?? []).some((center: any) => tiers.clinicCenterIds.includes(String(center?.id))),
+        ),
+      )
+    : [];
+  const online = tiers
+    ? unique(
+        list.filter(
+          hit =>
+            baseFilter(hit, ownSlug, tiers.onlineIncludeExpertise, undefined) &&
+            meetsQualityFloor(hit, config) &&
+            hit?.consult_active_booking === true &&
+            (hit?.centers ?? []).some(
+              (center: any) => String(center?.id) !== ONLINE_VISIT_CENTER_ID && center?.city_name === config.cityName,
+            ),
+        ),
+      )
+    : [];
+  const office = rankLocalSpecialists(list, config, ownSlug).filter(hasIndexedInPersonTurn);
+  return { clinic, online, office };
+};
+
+const slotTime = (value?: string | null) => {
+  const ms = value ? new Date(value).getTime() : NaN;
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+};
+
+const tehranDay = (unixSeconds: unknown) => {
+  const value = Number(unixSeconds);
+  if (!Number.isFinite(value) || value <= 0) return '9999-99-99';
+  // Iran is UTC+03:30; compare calendar days there, not in UTC.
+  return new Date((value + 3.5 * 3600) * 1000).toISOString().slice(0, 10);
+};
+
+const bySatisfaction = (a: any, b: any) =>
+  (smoothedSatisfaction(b?.satisfaction, b?.rates_count) ?? -1) - (smoothedSatisfaction(a?.satisfaction, a?.rates_count) ?? -1);
+
+/**
+ * Final tiered list after the Saman check. Each hit is copied with `_tier` (and `_clinicSlot` for the
+ * clinic tier). Order: clinic (bookable at the clinic itself; earliest clinic slot, then satisfaction)
+ * → online (online visit bookable; same-day online turns are equal, then also bookable in person, then
+ * satisfaction) → office (bookable in person; its own order). Each viewer's card then adapts to what
+ * they ignore (viewerMemory.ts). One card per doctor:
+ * a doctor in a higher tier is not repeated lower down.
+ */
+export const assembleTiers = (
+  candidates: { clinic: any[]; online: any[]; office: any[] },
+  samanBySlug: Record<string, SamanStatus>,
+  config: LocalPrivateSpecialistsConfig,
+) => {
+  const clinicIds = config.tiers?.clinicCenterIds ?? [];
+  const clinicStatus = (hit: any) =>
+    samanBySlug[slugKey(hit)]?.centers?.find(center => clinicIds.includes(String(center.id)) && center.availability_status?.booking_available)
+      ?.availability_status;
+
+  const clinic = candidates.clinic
+    .filter(hit => clinicStatus(hit))
+    .map(hit => ({ ...hit, _tier: 'clinic' as SuggestionTier, _clinicSlot: clinicStatus(hit)?.nearest_time_slot ?? null }))
+    .sort((a, b) => slotTime(a._clinicSlot) - slotTime(b._clinicSlot) || bySatisfaction(a, b));
+
+  const inPerson = (hit: any) => samanBySlug[slugKey(hit)]?.in_person_availability?.booking_available === true;
+  const online = candidates.online
+    .filter(hit => samanBySlug[slugKey(hit)]?.online_visit_availability?.booking_available === true)
+    .map(hit => ({ ...hit, _tier: 'online' as SuggestionTier }))
+    .sort((a, b) => {
+      const dayA = tehranDay(a.consult_freeturn);
+      const dayB = tehranDay(b.consult_freeturn);
+      if (dayA !== dayB) return dayA < dayB ? -1 : 1;
+      return Number(inPerson(b)) - Number(inPerson(a)) || bySatisfaction(a, b);
+    });
+
+  const office = candidates.office.filter(inPerson).map(hit => ({ ...hit, _tier: 'office' as SuggestionTier }));
+
+  return uniqueByDoctorName([...clinic, ...online, ...office]);
+};

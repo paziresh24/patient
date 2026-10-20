@@ -35,6 +35,13 @@ export interface LocalPrivateSpecialistsConfig {
   showWhenBookable?: boolean;
   /** Search result pages to scan (the API serves at most 50 per page). Default 1. */
   searchPages?: number;
+  /**
+   * Tiered suggestions (rankLocalSpecialists → assembleTiers): first doctors bookable at the profile
+   * doctor's own clinic (`clinicCenterIds`), then online-visit doctors based in the city (expertise
+   * `onlineIncludeExpertise`, which may admit residents), and the regular in-person list only when
+   * both are empty. Without it, the regular in-person list only.
+   */
+  tiers?: { clinicCenterIds: string[]; onlineIncludeExpertise: string[] };
 }
 
 export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsConfig> = {
@@ -64,6 +71,13 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     order: 'first-turn',
     showWhenBookable: true,
     searchPages: 4,
+    // Owner request 2026-10-20: his clinic's doctors first (مجتمع حضرت صدیقه طاهره — 10 dermatologists,
+    // turns released 07:00), then online visit (incl. dermatology residents such as Hassan Sharifian
+    // Dercheh / Elham Abshirini), the in-person list only when neither has anyone.
+    tiers: {
+      clinicCenterIds: ['b894f993-5968-11eb-9fd5-005056b09c11'],
+      onlineIncludeExpertise: ['تخصص بیماریهای پوست'],
+    },
   },
   // Orthopedist in Malayer (Fakhrieh clinic + Imam Hossein hospital clinic), often fully booked. Same
   // rules as Dr. Asilian; the point is the Fakhrieh clinic's own coordinates. The malayer route returns
