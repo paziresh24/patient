@@ -51,10 +51,26 @@ const answer = (...replies: Array<[number, unknown]>) => {
 const calls = () => fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url).replace('https://queue.test', '').replace(/\/$/, '')}`);
 const bookMock = book as jest.Mock;
 
+/**
+ * What the service answers to the fresh seat reads of «تأیید و دریافت نوبت» (GET /v1/me/seats), in order,
+ * apart from the queue of `answer`; empty = those reads go to `answer` like any other call.
+ */
+let seatReads: ServerSeat[][] = [];
+const readsSeatsNow = (...reads: ServerSeat[][]) => {
+  seatReads = reads;
+};
+
 beforeEach(() => {
   fetchMock.mockReset();
   bookMock.mockReset();
-  global.fetch = fetchMock;
+  seatReads = [];
+  global.fetch = jest.fn((url: string, init?: { method?: string }) => {
+    if ((init?.method ?? 'GET') === 'GET' && String(url).includes('/v1/me/seats') && seatReads.length) {
+      const seats = seatReads.shift();
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ seats }) } as Response);
+    }
+    return fetchMock(url, init);
+  }) as unknown as typeof fetch;
   useJabazStore.getState().reset();
   useJabazStore.getState().setDraft(doctor);
 });
@@ -125,6 +141,43 @@ describe('queue service mode', () => {
 
 describe('«تأیید و دریافت نوبت» in «نوبت‌های من»', () => {
   const confirm = () => confirmQueueOffer(seatInStore(), user, { formUrl, isWebView: false });
+  // by default the service still holds the same slot under the same code
+  beforeEach(() => readsSeatsNow([offered()], [offered()]));
+
+  it('books with the code the service holds now, renewed since the page loaded', async () => {
+    await syncSeatsWith(offered());
+    readsSeatsNow([offered('rc-7')]);
+    bookMock.mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b70' }, payment: {} } });
+    answer([200, { booked: true }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/receipt/c1/b70' });
+    expect(bookMock.mock.calls[0][0].request_code).toBe('rc-7');
+  });
+
+  it('booked in the second the service took the slot again: same time with the new code, no refresh', async () => {
+    await syncSeatsWith(offered());
+    readsSeatsNow([offered()], [offered('rc-8')]);
+    bookMock
+      .mockResolvedValueOnce({ data: { status: 300, message: 'expired' } })
+      .mockResolvedValueOnce({ data: { status: 1, book_info: { id: 'b71' }, payment: {} } });
+    answer([200, { booked: true }]);
+    await expect(confirm()).resolves.toEqual({ kind: 'done', url: '/receipt/c1/b71' });
+    expect(bookMock.mock.calls[1][0].request_code).toBe('rc-8');
+    expect(calls()).not.toContain('POST /v1/offers/5/refresh');
+  });
+
+  it('the held time changed before confirming: shown again, never booked unseen', async () => {
+    await syncSeatsWith(offered());
+    readsSeatsNow([offered('rc-3', '2026-10-21T05:00:00.000Z')]);
+    await expect(confirm()).resolves.toMatchObject({ kind: 'changed' });
+    expect(bookMock).not.toHaveBeenCalled();
+  });
+
+  it('no slot held any more: says so, books nothing', async () => {
+    await syncSeatsWith(offered());
+    readsSeatsNow([serverSeat({ position: 1 })]);
+    await expect(confirm()).resolves.toMatchObject({ kind: 'gone' });
+    expect(bookMock).not.toHaveBeenCalled();
+  });
 
   it('books the held slot in the patient’s own name and tells the service', async () => {
     await syncSeatsWith(offered());

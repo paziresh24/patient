@@ -124,6 +124,19 @@ export const fetchSubscription = async (): Promise<JabazSubscription | null> => 
   }
 };
 
+/**
+ * The patient's subscription as Plus sees it now: the subscription, `null` when Plus says there is none,
+ * `undefined` when Plus could not be asked (off, not loaded, unreachable) — then nothing is decided.
+ */
+export const checkSubscription = async (): Promise<JabazSubscription | null | undefined> => {
+  if (!isRealBilling()) return undefined;
+  try {
+    return toJabazSubscription(await (await loadPlus()).getStatus(), await fetchPlanPrice());
+  } catch {
+    return undefined;
+  }
+};
+
 /** Back from the Katibe gateway: Plus put its resume marker in the address. */
 export const isReturningFromGateway = (search: string) => /[?&](plus_resume_id|plus_status)=/.test(search);
 
