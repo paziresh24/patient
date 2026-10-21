@@ -15,7 +15,7 @@ import MegaphoneIcon from '@/components/icons/megaphone';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
 import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
-import { useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
+import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -28,13 +28,13 @@ import { useBookStore } from '@/modules/myTurn/store';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import { PaymentStatus } from '@/modules/myTurn/types/paymentStatus';
-import { useFeatureValue } from '@growthbook/growthbook-react';
+import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import shuffle from 'lodash/shuffle';
 import useTranslation from 'next-translate/useTranslation';
 import getConfig from 'next/config';
 import { useRouter } from 'next/router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import MessengerButton from '../../messengerButton/messengerButton';
 import MoveTurn from '../../moveTurn/moveTurn';
@@ -144,14 +144,29 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
     return deleteTurnQuestionAffterVisit;
   }, [status, deleteTurnQuestionAffterVisit]);
   const cancellationPolicy = getCancellationPolicyStatus.data?.data;
-  // فقط وقتی سیاست مرکز صریحاً «پرداخت‌شده و قابل استرداد» گفته (server_id=1 سیاست ندارد → رفتار فعلی)
+  const isRefundChoiceOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
+  // سیاست لغو امروز فقط برای server_id≠1 گرفته می‌شود؛ با فلگ انتخاب مقصد، برای server_id=1 (مثل ویزیت آنلاین) هم.
+  const needsCancellationPolicy = serverId != 1 || isRefundChoiceOn;
+  // server_id≠1: همان شرط امروز. server_id=1 با فلگ: فقط وقتی واقعاً در حال گرفتن است (کوئری غیرفعال بی‌داده همیشه isLoading است).
+  const policyLoading = serverId != 1 ? getCancellationPolicyStatus.isLoading : isRefundChoiceOn && getCancellationPolicyStatus.isFetching;
+  // فلگ بعد از کلیک روشن شد (GrowthBook دیر آمد): سیاست را همان موقع بگیر.
+  useEffect(() => {
+    if (
+      removeTurnProp.isOpen &&
+      serverId == 1 &&
+      isRefundChoiceOn &&
+      !getCancellationPolicyStatus.isFetched &&
+      !getCancellationPolicyStatus.isFetching
+    )
+      getCancellationPolicyStatus.refetch();
+  }, [removeTurnProp.isOpen, serverId, isRefundChoiceOn]);
+  // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
   const refundChoice = useRefundDestinationChoice({
     bookId: id,
     isOpen: removeTurnProp.isOpen,
     eligible:
       !isRequestVisitTurn &&
       !notRefundable &&
-      serverId != 1 &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
       !!cancellationPolicy?.refundable,
@@ -286,7 +301,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
       book_id: id,
       slug: slug,
     });
-    if (serverId != 1) {
+    if (needsCancellationPolicy) {
       getCancellationPolicyStatus.remove();
       getCancellationPolicyStatus.refetch();
     }
@@ -495,7 +510,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
           onConfirm={removeBookAction}
           onBookInPerson={canShowBookInPersonBanner ? handleBookInPerson : undefined}
           reasons={onlineVisitCancelReasons}
-          isLoading={removeBookApi.isLoading || refundChoice.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
+          isLoading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
           isBookInPersonLoading={isBookInPersonLoading}
           showInPersonBanner={canShowBookInPersonBanner}
         >
@@ -512,7 +527,8 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
           )}
         </OnlineVisitCancelModal>
       ) : (
-        <Modal name="footer-3"
+        <Modal
+          name="footer-3"
           title={
             notRefundable
               ? 'عدم امکان لغو نوبت'
@@ -548,7 +564,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
                   theme="error"
                   block
                   onClick={() => cancelOnlineVisitBook({ reason: isRequestVisitTurn ? 'cancel_request' : 'offline_cancel' })}
-                  loading={removeBookApi.isLoading || refundChoice.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
+                  loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
                   data-testid="modal__remove-turn-button"
                 >
                   {isRequestVisitTurn ? 'لغو درخواست' : 'لغو نوبت'}

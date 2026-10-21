@@ -40,7 +40,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
 import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
-import { useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
+import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -749,13 +749,31 @@ const Receipt = () => {
   const showSecondaryReceiptActions = showConsultSupportFallback || showOptionalButton || turnStatus.requestedTurn;
 
   const cancellationPolicy = getCancellationPolicyStatus.data?.data;
+  const isRefundChoiceOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
+  // سیاست لغو امروز فقط برای server_id≠1 گرفته می‌شود؛ با فلگ انتخاب مقصد، برای server_id=1 (مثل ویزیت آنلاین) هم.
+  const needsCancellationPolicy = bookDetailsData?.doctor?.server_id != 1 || isRefundChoiceOn;
+  // server_id≠1: همان شرط امروز. server_id=1 با فلگ: فقط وقتی واقعاً در حال گرفتن است (کوئری غیرفعال بی‌داده همیشه isLoading است).
+  const policyLoading =
+    bookDetailsData?.doctor?.server_id != 1
+      ? getCancellationPolicyStatus.isLoading
+      : isRefundChoiceOn && getCancellationPolicyStatus.isFetching;
+  // فلگ بعد از کلیک روشن شد (مثلاً لاگین وسط کار): سیاست را همان موقع بگیر.
+  useEffect(() => {
+    if (
+      removeModalProps.isOpen &&
+      bookDetailsData?.doctor?.server_id == 1 &&
+      isRefundChoiceOn &&
+      !getCancellationPolicyStatus.isFetched &&
+      !getCancellationPolicyStatus.isFetching
+    )
+      getCancellationPolicyStatus.refetch();
+  }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
   const refundChoice = useRefundDestinationChoice({
     bookId: bookId as string,
     isOpen: removeModalProps.isOpen,
-    // فقط وقتی سیاست مرکز صریحاً «پرداخت‌شده و قابل استرداد» گفته (server_id=1 سیاست ندارد → رفتار فعلی)
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
     eligible:
       !turnStatus.requestedTurn &&
-      bookDetailsData?.doctor?.server_id != 1 &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
       !!cancellationPolicy?.refundable,
@@ -926,7 +944,7 @@ const Receipt = () => {
   };
 
   const handleRemoveBookClick = () => {
-    if (bookDetailsData?.doctor?.server_id != 1) {
+    if (needsCancellationPolicy) {
       getCancellationPolicyStatus.remove();
       getCancellationPolicyStatus.refetch();
     }
@@ -1565,7 +1583,7 @@ const Receipt = () => {
             onConfirm={handleRemoveBookTurn}
             onBookInPerson={canShowBookInPersonBanner ? handleBookInPerson : undefined}
             reasons={onlineVisitCancelReasons}
-            isLoading={removeBookApi.isLoading || refundChoice.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+            isLoading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
             isBookInPersonLoading={isBookInPersonLoading}
             showInPersonBanner={canShowBookInPersonBanner}
           >
@@ -1602,7 +1620,7 @@ const Receipt = () => {
                 theme="error"
                 block
                 onClick={handleRemoveBookTurn}
-                loading={removeBookApi.isLoading || refundChoice.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+                loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
               >
                 {turnStatus.requestedTurn ? 'لغو درخواست' : 'لغو نوبت'}
               </Button>
