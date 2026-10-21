@@ -1,10 +1,11 @@
 import { getMe } from '@/common/apis/services/auth/me';
 import Skeleton from '@/common/components/atom/skeleton';
-import { SettingsActionBar, SettingsButton, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
+import { SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { normalizeMobileNumber } from '@/modules/login/components/mobileNumber/normalizeMobileNumber';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
+import { formatMobile } from '../../utils/formatMobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { RotateCw, Smartphone } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -100,7 +101,7 @@ export const ChangeMobilePanel = ({ onClose }: { onClose: () => void }) => {
     if (confirming || sending) return;
     const code = normalizeDigitInput(otp, 8);
     if (!code) {
-      setOtpError('کد تایید را وارد کنید');
+      setOtpError('کد تأیید را وارد کنید');
       return;
     }
     setConfirming(true);
@@ -131,24 +132,24 @@ export const ChangeMobilePanel = ({ onClose }: { onClose: () => void }) => {
           icon={Smartphone}
           title={
             currentMobile ? (
-              digitsEnToFa(currentMobile)
+              <bdi dir="ltr">{formatMobile(currentMobile)}</bdi>
             ) : authMe.isLoading ? (
               <Skeleton w="7rem" h="0.875rem" rounded="md" className="my-1" />
             ) : (
               <span className="text-[#a3a3a3]">—</span>
             )
           }
-          subtitle="شماره ورود درمانگر"
+          subtitle="شمارهٔ ورود فعلی شما"
         />
       </SettingsSection>
 
       {step === 'phone' ? (
         <>
           <SettingsSection
-            footer={mobileError ? <ErrorText>{mobileError}</ErrorText> : 'برای ثبت و تایید شماره جدید، روی ذخیره کلیک کنید'}
+            footer={mobileError ? <ErrorText>{mobileError}</ErrorText> : 'برای ثبت و تأیید شمارهٔ جدید، روی «ذخیره تغییرات» بزنید'}
           >
             <SettingsInput
-              aria-label="شماره ورود درمانگر"
+              aria-label="شمارهٔ ورود جدید"
               type="tel"
               inputMode="tel"
               autoComplete="tel"
@@ -162,38 +163,35 @@ export const ChangeMobilePanel = ({ onClose }: { onClose: () => void }) => {
               }}
             />
           </SettingsSection>
-          <SettingsActionBar>
-            <SettingsButton
-              loading={sending}
-              disabled={!mobile || normalizeDigitInput(mobile) === currentMobile || (!nationalCode && authMe.isLoading)}
-              onClick={handleSubmitMobile}
-            >
-              ذخیره تغییرات
-            </SettingsButton>
-          </SettingsActionBar>
+          <SettingsDone
+            label="ذخیره تغییرات"
+            loading={sending}
+            disabled={!mobile || normalizeDigitInput(mobile) === currentMobile || (!nationalCode && authMe.isLoading)}
+            onClick={handleSubmitMobile}
+          />
         </>
       ) : (
         <>
           <SettingsSection
-            title="کد تایید"
+            title="کد تأیید"
             footer={
               otpError ? (
                 <ErrorText>{otpError}</ErrorText>
               ) : (
                 <>
-                  کد تایید ارسال‌شده به شماره <span className="text-[#222]">{digitsEnToFa(mobile)}</span> را وارد کنید.
+                  کد تأیید ارسال‌شده به شماره <span className="text-[#222]">{digitsEnToFa(mobile)}</span> را وارد کنید.
                 </>
               )
             }
           >
             <SettingsInput
-              aria-label="کد تایید"
+              aria-label="کد تأیید"
               type="tel"
               inputMode="numeric"
               autoComplete="one-time-code"
               maxLength={8}
               value={otp}
-              placeholder="کد تایید را وارد کنید"
+              placeholder="کد تأیید را وارد کنید"
               disabled={confirming}
               error={Boolean(otpError)}
               onValueChange={value => {
@@ -209,11 +207,7 @@ export const ChangeMobilePanel = ({ onClose }: { onClose: () => void }) => {
               onClick={canResend ? handleResend : undefined}
             />
           </SettingsSection>
-          <SettingsActionBar>
-            <SettingsButton loading={confirming} disabled={sending} onClick={handleConfirm}>
-              تایید شماره موبایل
-            </SettingsButton>
-          </SettingsActionBar>
+          <SettingsDone label="تأیید شماره موبایل" loading={confirming} disabled={sending} onClick={handleConfirm} />
         </>
       )}
     </div>
