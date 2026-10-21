@@ -7,7 +7,6 @@ import useApplication from '@/common/hooks/useApplication';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
-import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -21,10 +20,11 @@ import ChatIcon from '../../icons/chat';
 import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
+import { NavProfileIcon, NavSearchIcon } from './navIcons';
 
 const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
 
-const ChatIconWithBadge = ({ count }: { count: number }) => (
+const ChatIconWithBadge = ({ count, isSolid }: { count: number; isSolid?: boolean }) => (
   <div className="relative">
     {count > 0 && (
       <span
@@ -34,7 +34,7 @@ const ChatIconWithBadge = ({ count }: { count: number }) => (
         {unreadBadgeLabel(count)}
       </span>
     )}
-    <ChatIcon />
+    <ChatIcon isSolid={isSolid} />
   </div>
 );
 
@@ -59,26 +59,30 @@ export const BottomNavigation = () => {
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
 
-  const isHiddenOnScroll = useHideOnScroll();
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
   const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
   const wasInChatsRef = useRef(false);
 
-  // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-bottom-nav-hidden', isHiddenOnScroll);
-    return () => document.documentElement.removeAttribute('data-bottom-nav-hidden');
-  }, [isHiddenOnScroll]);
-
   const isShowDashboard = !customize.partnerKey;
 
   const isDoctorShell = isDoctor && !customize.partnerKey;
 
+  // One icon family (outline, solid when active); the new app uses the same set with a lighter pill.
+  const icons = {
+    home: { icon: <HomeIcon />, fillIcon: <HomeIcon isSolid /> },
+    calendar: { icon: <CalenderIcon />, fillIcon: <CalenderIcon isSolid /> },
+    search: { icon: <NavSearchIcon />, fillIcon: <NavSearchIcon isSolid /> },
+    chat: {
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} isSolid />,
+    },
+    profile: { icon: <NavProfileIcon />, fillIcon: <NavProfileIcon isSolid /> },
+  };
+
   const servicesMenu = {
     name: 'پروفایل',
-    icon: <UserCircle />,
-    fillIcon: <UserCircle />,
+    ...icons.profile,
     link: '/patient',
     pattern: '/patient',
     privateRoute: false,
@@ -104,8 +108,7 @@ export const BottomNavigation = () => {
   const doctorMenu = [
     {
       name: 'خانه',
-      icon: <HomeIcon />,
-      fillIcon: <HomeIcon isSolid />,
+      ...icons.home,
       link: '/_/',
       pattern: '/_',
       privateRoute: true,
@@ -113,8 +116,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'مراجعین من',
-      icon: <CalenderIcon />,
-      fillIcon: <CalenderIcon isSolid />,
+      ...icons.calendar,
       link: '/dashboard/apps/drapp/appointments/',
       exact: true,
       pattern: '',
@@ -122,8 +124,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'جستجو',
-      icon: <SearchIcon />,
-      fillIcon: <SearchIcon />,
+      ...icons.search,
       link: `/s${city.en_slug !== 'ir' ? `/${city.en_slug}` : ''}`,
       pattern: '/s/[[...params]]',
       privateRoute: false,
@@ -131,8 +132,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIconWithBadge count={chatsUnread.count} />,
-      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
+      ...icons.chat,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
@@ -165,8 +165,7 @@ export const BottomNavigation = () => {
   const menus = [
     {
       name: 'خانه',
-      icon: <HomeIcon />,
-      fillIcon: <HomeIcon isSolid />,
+      ...icons.home,
       link: isApplication ? '/apphome' : '/',
       // both homes count as «خانه» (/apphome can also be opened outside the app shell)
       pattern: ['/', '/apphome'],
@@ -175,8 +174,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'جستجو',
-      icon: <SearchIcon />,
-      fillIcon: <SearchIcon />,
+      ...icons.search,
       link: `/s${city.en_slug !== 'ir' ? `/${city.en_slug}` : ''}`,
       pattern: '/s/[[...params]]',
       privateRoute: false,
@@ -184,8 +182,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIconWithBadge count={chatsUnread.count} />,
-      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
+      ...icons.chat,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
@@ -194,8 +191,7 @@ export const BottomNavigation = () => {
     isDoctor
       ? {
           name: 'مراجعین من',
-          icon: <CalenderIcon />,
-          fillIcon: <CalenderIcon isSolid />,
+          ...icons.calendar,
           link: '/dashboard/apps/drapp/appointments/',
           exact: true,
           pattern: '',
@@ -210,10 +206,10 @@ export const BottomNavigation = () => {
                   {turnsCount.presence}
                 </div>
               )}
-              <CalenderIcon />
+              {icons.calendar.icon}
             </div>
           ),
-          fillIcon: <CalenderIcon isSolid />,
+          fillIcon: icons.calendar.fillIcon,
           link: isShowDashboard ? '/dashboard/appointments/' : '/patient/appointments',
           ...(isShowDashboard && { exact: true }),
           pattern: '/patient/appointments',
@@ -264,7 +260,7 @@ export const BottomNavigation = () => {
         className={classNames(
           'press flex cursor-pointer flex-col items-center justify-center font-medium text-slate-700 transition-all',
           isFloating
-            ? 'relative z-10 h-full w-full min-w-0 gap-0.5 rounded-full duration-200'
+            ? 'relative z-10 h-full w-full min-w-0 gap-1 rounded-full duration-200'
             : ['space-y-1 scale-95', opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]'],
           {
             '!text-primary': active,
@@ -274,7 +270,8 @@ export const BottomNavigation = () => {
           },
         )}
       >
-        {fillIcon && active ? fillIcon : icon}
+        {/* every glyph in the same 24px box so the labels line up */}
+        <span className="flex h-6 w-6 items-center justify-center">{fillIcon && active ? fillIcon : icon}</span>
         <Text fontSize="xs" className={classNames('whitespace-nowrap', { '!text-[clamp(9px,calc(2.5vw_+_1px),10px)] !leading-[14px]': isFloating })}>
           {name}
         </Text>
@@ -288,15 +285,11 @@ export const BottomNavigation = () => {
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
       style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
-        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden transition-transform will-change-transform',
+        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden',
         // Floating: 58px pill + 12px gap = 4rem + 6px; docked bars follow via html[data-floating-bottom-nav] (utils/newAppShell).
         isFloating
           ? 'h-[calc(4rem_+_6px_+_env(safe-area-inset-bottom))] px-[clamp(12px,calc(20vw_-_52px),24px)] pointer-events-none'
           : 'h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 bg-[#F9F9F9] border-t border-[#d5d8db]',
-        // Material motion: exit 175ms accelerate, enter 225ms decelerate.
-        isHiddenOnScroll
-          ? 'translate-y-full duration-[175ms] ease-[cubic-bezier(0.4,0,1,1)]'
-          : 'translate-y-0 duration-[225ms] ease-[cubic-bezier(0,0,0.2,1)]',
       )}
     >
       {isFloating && (
@@ -316,7 +309,7 @@ export const BottomNavigation = () => {
               The new app renders a single persistent nav (floatingBottomNavigation), so this transition always runs. */}
           <span
             aria-hidden
-            className="absolute bottom-1 right-1 top-1 rounded-full bg-primary/10 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+            className="absolute bottom-1 right-1 top-1 rounded-full bg-primary/[0.06] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
             style={{
               width: `calc((100% - 8px - ${(navItems.length - 1) * 2}px) / ${navItems.length})`,
               transform: pillTransform(activeIndex),
