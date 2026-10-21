@@ -42,6 +42,10 @@ import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
 import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
 import { hideAppSplash } from "@/common/utils/appSplash";
+import dynamic from "next/dynamic";
+
+// On-phone comment tool: only exists in `next dev` (the condition is folded away in production builds).
+const DevCommentTool = process.env.NODE_ENV === "development" ? dynamic(() => import("@/common/devtools/DevCommentTool"), { ssr: false }) : null;
 
 /** Re-export leaf singleton — prefer `@/common/growthbook/client` for SSG-safe imports. */
 export { growthbook };
@@ -267,6 +271,7 @@ function MyApp(props: AppProps) {
               <RismanSurveyScript />
               <RoutedExternalScripts />
               <PlusHostBootstrap />
+              {DevCommentTool && <DevCommentTool />}
             </PlasmicRootProvider>
           </GlobalContextsProvider>
         </Provider>
