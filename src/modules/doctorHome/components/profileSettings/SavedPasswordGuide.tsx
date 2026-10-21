@@ -110,9 +110,7 @@ export const SavedPasswordGuide = ({ highlight }: { highlight: PasswordGuideInsu
               key={item.key}
               icon={Globe}
               title={item.label}
-              subtitle={
-                <code className="select-all whitespace-normal break-all">{BROWSER_PASSWORD_URLS[item.key]}</code>
-              }
+              subtitle={<code className="select-all whitespace-normal break-all">{BROWSER_PASSWORD_URLS[item.key]}</code>}
               value={highlight === item.key ? 'سامانهٔ فعال شما' : undefined}
             />,
             <SettingsActionRow

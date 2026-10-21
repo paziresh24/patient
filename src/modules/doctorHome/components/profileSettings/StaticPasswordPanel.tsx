@@ -1,7 +1,7 @@
-import { useSetPassword } from '@/common/apis/services/auth/setPassword';
+import axios from 'axios';
 import Skeleton from '@/common/components/atom/skeleton';
-import { SettingsActionBar, SettingsButton, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useQueryClient } from '@tanstack/react-query';
+import { SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -11,7 +11,12 @@ import { authMeQueryKey, useAuthMe } from '../../apis/doctorAccount';
 export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
   const authMe = useAuthMe();
   const queryClient = useQueryClient();
-  const setPasswordMutation = useSetPassword();
+  // Same call as the profile.paziresh24.com page (gozargah-profile): form body with only the password, cookies only.
+  const setPasswordMutation = useMutation(async (value: string) => {
+    const body = new FormData();
+    body.append('password', value);
+    return axios.post('https://apigw.paziresh24.com/gozargah/setpassword', body, { withCredentials: true });
+  });
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [visible, setVisible] = useState(false);
@@ -23,15 +28,18 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
       return;
     }
     try {
-      const { data } = await setPasswordMutation.mutateAsync({ password });
-      if (data?.success === false || data?.success === 'false') throw new Error(data?.message);
+      const { data } = await setPasswordMutation.mutateAsync(password);
+      if (String(data?.success) !== 'true') throw new Error(data?.message || 'خطا در ذخیره رمز عبور');
       toast.success('رمز عبور با موفقیت تغییر کرد');
       setPassword('');
       setPassword2('');
       queryClient.invalidateQueries(authMeQueryKey);
       onClose();
-    } catch {
-      toast.error('خطا در ذخیره رمز عبور');
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status ?? 0;
+      const serverMessage = (error as { response?: { data?: { message?: unknown } } })?.response?.data?.message;
+      const text = typeof serverMessage === 'string' && serverMessage ? serverMessage : (error as Error)?.message;
+      toast.error(status >= 500 ? 'سرور الان آمادهٔ ذخیره نیست؛ چند دقیقهٔ دیگر دوباره تلاش کنید' : text || 'خطا در ذخیره رمز عبور');
     }
   };
 
@@ -77,11 +85,7 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
         />
       </SettingsSection>
 
-      <SettingsActionBar>
-        <SettingsButton loading={setPasswordMutation.isLoading} onClick={savePass}>
-          ذخیره رمز عبور
-        </SettingsButton>
-      </SettingsActionBar>
+      <SettingsDone label="ذخیره رمز عبور" loading={setPasswordMutation.isLoading} onClick={savePass} />
     </div>
   );
 };
