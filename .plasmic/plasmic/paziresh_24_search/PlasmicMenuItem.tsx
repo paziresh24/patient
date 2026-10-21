@@ -59,9 +59,9 @@ import {
   useGlobalActions
 } from "@plasmicapp/react-web/lib/host";
 
-import { BaseListBoxItem } from "@plasmicpkgs/react-aria/skinny/registerListBoxItem";
-import { BaseText } from "@plasmicpkgs/react-aria/skinny/registerText";
-import { BaseText as BaseText2 } from "@plasmicpkgs/react-aria/skinny/registerText";
+import { PlainListItem as BaseListBoxItem } from "@/common/components/atom/plainControls";
+import { PlainText as BaseText } from "@/common/components/atom/plainControls";
+import { PlainText as BaseText2 } from "@/common/components/atom/plainControls";
 import { _useGlobalVariants } from "./plasmic"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/projectModule
 import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-import: sMdpLWyxbzDCruwMRffW2m/styleTokensProvider
 

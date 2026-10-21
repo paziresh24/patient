@@ -4,7 +4,7 @@
   position: relative;
   width: 100%;
   height: auto;
-  background: #f1f5f9;
+  background: #F2F2F2;
   min-width: 0;
 }
 .root > :global(.__wab_flex-container) {

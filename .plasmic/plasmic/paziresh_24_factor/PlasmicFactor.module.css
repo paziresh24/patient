@@ -8,7 +8,7 @@
   justify-items: center;
   justify-content: flex-start;
   align-items: center;
-  background: #f1f5f9;
+  background: #F2F2F2;
   min-width: 0;
   min-height: 0;
   grid-template-columns:
@@ -1142,7 +1142,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 8px;
-  border-right: 2.5px solid #e2e8f0;
+  border-right: 2.5px solid #e5e5e5;
   border-bottom: 1px dotted var(--token-Y3HOiwZmAcAF);
 }
 .text__qsxQ5 {
@@ -1183,7 +1183,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 8px;
-  border-right: 2.5px solid #e2e8f0;
+  border-right: 2.5px solid #e5e5e5;
   border-bottom: 1px dotted var(--token-Y3HOiwZmAcAF);
 }
 .text__fPkN {
@@ -1224,7 +1224,7 @@
   max-width: 100%;
   min-width: 0;
   padding: 8px;
-  border-right: 2.5px solid #e2e8f0;
+  border-right: 2.5px solid #e5e5e5;
 }
 .text__y3SmG {
   position: relative;

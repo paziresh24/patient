@@ -333,7 +333,7 @@ function PlasmicBookingAddressesCard__RenderFunc(props: {
           data-plasmic-name={"collapsible"}
           data-plasmic-override={overrides.collapsible}
           className={classNames("__wab_instance", sty.collapsible)}
-          color={"#F8FAFC"}
+          color={"#F7F7F7"}
           defaultMaxHeight={"70px"}
           slot={
             <div className={classNames(projectcss.all, sty.freeBox__rX9UK)}>

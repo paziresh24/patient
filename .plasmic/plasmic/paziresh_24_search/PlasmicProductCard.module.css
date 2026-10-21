@@ -758,14 +758,14 @@
   text-overflow: ellipsis;
   padding: 2px 8px;
   border-radius: 999px;
-  background: #f1f5f9;
-  color: #64748b;
+  background: #F2F2F2;
+  color: #737373;
 }
 .span__mY5Gg > div:empty {
   display: none;
 }
 .span__mY5Gg b {
-  color: #1e293b;
+  color: #262626;
   font-weight: 600;
 }
 .freeBox__xzb64 {

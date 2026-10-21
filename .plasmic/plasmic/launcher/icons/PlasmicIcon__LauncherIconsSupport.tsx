@@ -42,7 +42,7 @@ export function LauncherIconsSupportIcon(props: LauncherIconsSupportIconProps) {
         <g mask={"url(#b)"}>
           <g filter={"url(#c)"}>
             <path
-              stroke={"#475569"}
+              stroke={"#525252"}
               strokeLinecap={"round"}
               strokeLinejoin={"round"}
               strokeWidth={"3"}
@@ -54,7 +54,7 @@ export function LauncherIconsSupportIcon(props: LauncherIconsSupportIconProps) {
 
           <g filter={"url(#d)"}>
             <path
-              stroke={"#475569"}
+              stroke={"#525252"}
               strokeLinecap={"round"}
               strokeLinejoin={"round"}
               strokeWidth={"3"}
@@ -66,7 +66,7 @@ export function LauncherIconsSupportIcon(props: LauncherIconsSupportIconProps) {
 
           <g filter={"url(#e)"}>
             <path
-              stroke={"#475569"}
+              stroke={"#525252"}
               strokeLinecap={"round"}
               strokeLinejoin={"round"}
               strokeWidth={"3"}
@@ -76,7 +76,7 @@ export function LauncherIconsSupportIcon(props: LauncherIconsSupportIconProps) {
 
           <g filter={"url(#f)"}>
             <path
-              stroke={"#475569"}
+              stroke={"#525252"}
               strokeLinecap={"round"}
               strokeLinejoin={"round"}
               strokeWidth={"3"}
