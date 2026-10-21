@@ -85,10 +85,10 @@ export const loadPlus = (): Promise<PlusInstance> => {
 /** Plus's status → our subscription (null when not active). */
 export const toJabazSubscription = (status: PlusStatus | null | undefined, pricePaid = JABAZ_PRICE_TOMAN): JabazSubscription | null => {
   if (!status?.active) return null;
-  const end =
-    typeof status.current_period_end === 'number' && status.current_period_end > 0
-      ? status.current_period_end * 1000
-      : Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY;
+  const raw = typeof status.current_period_end === 'number' && status.current_period_end > 0 ? status.current_period_end : null;
+  // unix seconds as documented; a value already in milliseconds is taken as it is (never «۲۰ هزار روز مانده»)
+  const end = raw ? (raw > 1e12 ? raw : raw * 1000) : Date.now() + JABAZ_SUBSCRIPTION_DAYS * DAY;
+  if (end <= Date.now()) return null;
   return {
     startedAt: new Date(end - JABAZ_SUBSCRIPTION_DAYS * DAY).toISOString(),
     endsAt: new Date(end).toISOString(),

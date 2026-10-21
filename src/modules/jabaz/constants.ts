@@ -1,3 +1,5 @@
+import { numberToWords } from '@persian-tools/persian-tools';
+
 /**
  * What patients see as the product's name. «جاباز» is the internal code name only and is never shown;
  * change the shown name here.
@@ -53,3 +55,14 @@ export const JABAZ_ROUTES = {
 export const faNumber = (value: number) => value.toLocaleString('fa-IR');
 /** «۴۹,۰۰۰» — the comma grouping used across the booking pages. */
 export const faPrice = (value: number) => value.toLocaleString('fa-IR').replace(/٬/g, ',');
+
+/**
+ * A place in line, in words: «نفر اول»، «نفر دوم»، «نفر بیستم»، «نفر بیست و یکم» (never «نفر ۲۰ ام»).
+ * Only for the patient's own place; how many people wait is a count («۷ نفر»), see faNumber.
+ */
+export const faSeat = (position: number) => {
+  const n = Math.max(1, Math.floor(position));
+  if (n === 1) return 'نفر اول';
+  const words = numberToWords(n, { ordinal: true });
+  return typeof words === 'string' ? `نفر ${words.replace(/ اُم$/, '‌ام')}` : `نفر ${faNumber(n)}`;
+};

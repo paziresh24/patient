@@ -78,7 +78,7 @@ const JabazPreview = () => {
         <JabazEntry doctor={doctor('preview-new')} />
       </section>
       <section data-preview="entry-in-queue" className="flex flex-col gap-2">
-        <span className="text-xs font-medium text-slate-500">باکس پروفایل، عضو صف</span>
+        <span className="text-xs font-medium text-slate-500">باکس پروفایل، در صف</span>
         <JabazEntry doctor={doctor('preview-member')} />
       </section>
       {memberships['preview-member'] && (
