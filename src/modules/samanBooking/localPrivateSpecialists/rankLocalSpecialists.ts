@@ -211,16 +211,39 @@ const tehranDay = (unixSeconds: unknown) => {
   return new Date((value + 3.5 * 3600) * 1000).toISOString().slice(0, 10);
 };
 
+/** At most this many online doctors are mixed into the clinic list (owner 2026-10-21: «بینش یکی دوتا آنلاین»). */
+export const ONLINE_MIXED_INTO_CLINIC = 2;
+/** One mixed-in online doctor after every this many clinic doctors. */
+export const CLINIC_BEFORE_EACH_ONLINE = 2;
+
+/**
+ * Clinic doctors first, with an online doctor after every CLINIC_BEFORE_EACH_ONLINE of them (at most
+ * ONLINE_MIXED_INTO_CLINIC), then the remaining online doctors:
+ * c1 c2 o1 c3 c4 o2 c5 … o3 o4 …  — a short clinic list is followed by the online ones as they come.
+ */
+export const mixClinicAndOnline = <T>(clinic: T[], online: T[]): T[] => {
+  const mixed: T[] = [];
+  let used = 0;
+  clinic.forEach((doctor, index) => {
+    mixed.push(doctor);
+    if ((index + 1) % CLINIC_BEFORE_EACH_ONLINE === 0 && used < ONLINE_MIXED_INTO_CLINIC && used < online.length) {
+      mixed.push(online[used]);
+      used += 1;
+    }
+  });
+  return [...mixed, ...online.slice(used)];
+};
+
 const bySatisfaction = (a: any, b: any) =>
   (smoothedSatisfaction(b?.satisfaction, b?.rates_count) ?? -1) - (smoothedSatisfaction(a?.satisfaction, a?.rates_count) ?? -1);
 
 /**
  * Final tiered list after the Saman check. Each hit is copied with `_tier` (and `_clinicSlot` for the
- * clinic tier). Order: clinic (bookable at the clinic itself; earliest clinic slot, then satisfaction)
- * → online (online visit bookable; same-day online turns are equal, then also bookable in person, then
- * satisfaction) → office (bookable in person; its own order). Each viewer's card then adapts to what
- * they ignore (viewerMemory.ts). One card per doctor:
- * a doctor in a higher tier is not repeated lower down.
+ * clinic tier). Tiers: clinic (bookable at the clinic itself; earliest clinic slot, then satisfaction),
+ * online (online visit bookable; same-day online turns are equal, then also bookable in person, then
+ * satisfaction), office (bookable in person; its own order). Display order: the clinic list with a few
+ * online doctors mixed in (mixClinicAndOnline), the remaining online doctors, then offices. One card per
+ * doctor: a doctor already listed is not repeated.
  */
 export const assembleTiers = (
   candidates: { clinic: any[]; online: any[]; office: any[] },
@@ -250,5 +273,5 @@ export const assembleTiers = (
 
   const office = candidates.office.filter(inPerson).map(hit => ({ ...hit, _tier: 'office' as SuggestionTier }));
 
-  return uniqueByDoctorName([...clinic, ...online, ...office]);
+  return uniqueByDoctorName([...mixClinicAndOnline(clinic, online), ...office]);
 };
