@@ -1,4 +1,4 @@
-import { apiGatewayClient } from '@/common/apis/client';
+import axios from 'axios';
 import { getMe } from '@/common/apis/services/auth/me';
 import { getErrorMessage } from '@/common/utils/errorHandler';
 import { useQuery } from '@tanstack/react-query';
@@ -12,6 +12,15 @@ export type AuthMe = {
   national_code?: string;
   is_static_password_enabled?: boolean;
   [key: string]: unknown;
+};
+
+/**
+ * Nelson's profile calls these webhooks with a bare client (cookies only). The app's gateway client adds a Bearer
+ * token and app headers, which the verify webhook answers with a 403 parse error — so use the same bare client.
+ */
+const API = 'https://apigw.paziresh24.com';
+const apiGatewayClient = {
+  post: (path: string, body: unknown) => axios.post(`${API}${path}`, body, { withCredentials: true, validateStatus: s => (s >= 200 && s < 300) || s === 423 }),
 };
 
 export const authMeQueryKey = ['doctorHome', 'authMe'] as const;
