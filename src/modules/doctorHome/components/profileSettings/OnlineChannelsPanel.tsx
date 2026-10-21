@@ -1,13 +1,6 @@
 import Skeleton from '@/common/components/atom/skeleton';
 import Switch from '@/common/components/atom/switch';
-import {
-  SettingsActionBar,
-  SettingsButton,
-  SettingsInput,
-  SettingsRow,
-  SettingsSection,
-  settingsImageIcon,
-} from '@/common/components/settings/settingsList';
+import { SettingsDone, SettingsInput, SettingsRow, SettingsSection, settingsImageIcon } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { MessageCircle, RotateCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -29,7 +22,7 @@ import {
  * Content-only; the parent wraps it in a DsDrawer.
  */
 
-type Props = { onClose: () => void };
+type Props = { onClose?: () => void; /** Title of the channels card when the panel sits inside another screen. */ sectionTitle?: string };
 
 const PLATFORM_ORDER: Record<string, number> = { hami: 1, secure_call: 2, telegram: 3, whatsapp: 4, eitaa: 5 };
 const SECURE_CALL_NUMBER = '02125015000';
@@ -70,8 +63,7 @@ const PanelSkeleton = () => (
   </div>
 );
 
-export const OnlineChannelsPanel = ({ onClose }: Props) => {
-  void onClose;
+export const OnlineChannelsPanel = ({ sectionTitle }: Props) => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,6 +72,8 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
   const [catalog, setCatalog] = useState<PlatformCatalog[]>([]);
   const [channels, setChannels] = useState<Map<number, ChannelUpdate>>(new Map());
   const [hasTriedEnableEitaa, setHasTriedEnableEitaa] = useState(false);
+  // What the server last had, so the ✓ only shows once something changed.
+  const [saved, setSaved] = useState('');
 
   const hydrate = useCallback(async (showLoading: boolean) => {
     try {
@@ -88,18 +82,13 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
       const doctorInfo = await fetchDoctorInfo();
       if (!doctorInfo?.length) throw new Error('اطلاعات پزشک یافت نشد');
       const doctor = doctorInfo[0];
-      const [platformsRes, catalogRes] = await Promise.all([
-        fetchDoctorPlatforms(doctor.doctor_id),
-        fetchPlatformCatalog(),
-      ]);
+      const [platformsRes, catalogRes] = await Promise.all([fetchDoctorPlatforms(doctor.doctor_id), fetchPlatformCatalog()]);
 
       const doctorPlatforms = new Map<number, DoctorPlatform>();
       (platformsRes?.list ?? []).forEach(item => doctorPlatforms.set(item.platform_id, item));
       // Eitaa is being retired: show it only to doctors who still have it active.
       const showEitaa = !!doctorPlatforms.get(1)?.is_active;
-      const filtered = (catalogRes?.list ?? []).filter(
-        p => p.key_name !== 'eitaa' || (doctorPlatforms.has(p.Id) && showEitaa),
-      );
+      const filtered = (catalogRes?.list ?? []).filter(p => p.key_name !== 'eitaa' || (doctorPlatforms.has(p.Id) && showEitaa));
 
       const map = new Map<number, ChannelUpdate>();
       filtered.forEach(p => {
@@ -111,6 +100,7 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
       setUserId(String(doctor.user_id ?? doctor.id ?? ''));
       setCatalog(filtered);
       setChannels(map);
+      setSaved(JSON.stringify(Array.from(map)));
       if (!showEitaa) setHasTriedEnableEitaa(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'خطا در بارگذاری');
@@ -133,17 +123,13 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
     return !!(platform && channels.get(platform.Id)?.is_active);
   };
 
-  const setChannel = (platformId: number, next: ChannelUpdate) =>
-    setChannels(prev => new Map(prev).set(platformId, next));
+  const setChannel = (platformId: number, next: ChannelUpdate) => setChannels(prev => new Map(prev).set(platformId, next));
 
   const handleToggle = (platform: PlatformCatalog, checked: boolean) => {
     const current = channels.get(platform.Id);
     if (!current) return;
     if (platform.key_name === 'eitaa' && checked) setHasTriedEnableEitaa(true);
-    if (
-      checked &&
-      ((platform.key_name === 'hami' && isActive('eitaa')) || (platform.key_name === 'eitaa' && isActive('hami')))
-    ) {
+    if (checked && ((platform.key_name === 'hami' && isActive('eitaa')) || (platform.key_name === 'eitaa' && isActive('hami')))) {
       toast.error('امکان فعال‌سازی همزمان حامی و ایتا وجود ندارد.');
       return;
     }
@@ -245,7 +231,7 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
     return (
       <div className="flex flex-1 flex-col gap-3">
         <SettingsSection
-          title="خطای احراز هویت"
+          title={sectionTitle ?? 'خطای احراز هویت'}
           footer={
             <span role="alert" className="text-red-500">
               {error}
@@ -259,17 +245,19 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
   }
 
   const showEitaaHint = isActive('eitaa') || hasTriedEnableEitaa;
+  const dirty = JSON.stringify(Array.from(channels)) !== saved;
 
   return (
     <div className="flex flex-1 flex-col gap-3">
       <SettingsSection
+        title={sectionTitle}
         footer={
           showEitaaHint || error ? (
             <>
               {showEitaaHint && (
                 <span className="block">
-                  <strong className="font-medium text-[#555]">نکته مهم:</strong> امکان استفاده از ایتا حداکثر تا پایان
-                  مرداد ۱۴۰۵ فعال است و پس از آن، ویزیت‌های آنلاین فقط از طریق پیام‌رسان حامی انجام می‌شود.
+                  <strong className="font-medium text-[#555]">نکته مهم:</strong> امکان استفاده از ایتا حداکثر تا پایان مرداد ۱۴۰۵ فعال است و
+                  پس از آن، ویزیت‌های آنلاین فقط از طریق پیام‌رسان حامی انجام می‌شود.
                 </span>
               )}
               {error && (
@@ -325,11 +313,7 @@ export const OnlineChannelsPanel = ({ onClose }: Props) => {
         })}
       </SettingsSection>
 
-      <SettingsActionBar>
-        <SettingsButton loading={saving} onClick={() => void handleSave()}>
-          ذخیره تغییرات
-        </SettingsButton>
-      </SettingsActionBar>
+      {dirty && <SettingsDone label="ذخیره تغییرات" loading={saving} onClick={() => void handleSave()} />}
     </div>
   );
 };

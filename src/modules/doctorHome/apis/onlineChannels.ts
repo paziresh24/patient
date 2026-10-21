@@ -1,6 +1,14 @@
-import { apiGatewayClient } from '@/common/apis/client';
+import axios from 'axios';
 
-/** Online-visit messenger channels (port of Nelson OnlineVisitChannelsPage APIs). */
+/**
+ * Online-visit messenger channels (port of Nelson's online-visit-channels page). Nelson calls these with a bare
+ * client (cookies only, no Bearer/app headers); same here.
+ */
+const API = 'https://apigw.paziresh24.com';
+const apiGatewayClient = {
+  get: <T>(path: string) => axios.get<T>(`${API}${path}`, { withCredentials: true, headers: { accept: 'application/json, text/plain, */*' } }),
+  put: (path: string, body: unknown) => axios.put(`${API}${path}`, body, { withCredentials: true, headers: { accept: 'application/json, text/plain, */*' } }),
+};
 
 export type DoctorInfo = {
   doctor_id: string;
