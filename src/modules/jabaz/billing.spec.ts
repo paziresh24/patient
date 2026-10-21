@@ -58,6 +58,10 @@ describe('jabaz billing (Plus, product patient_plus)', () => {
     const sub = toJabazSubscription({ active: true, customerId: 'cus_2' });
     expect(sub?.trackingCode).toBe('cus_2');
     expect(new Date(sub!.endsAt).getTime() - new Date(sub!.startedAt).getTime()).toBe(30 * 24 * 3600_000);
+    // an end already in milliseconds is not multiplied again; an end in the past is no subscription
+    const inMs = PERIOD_END * 1000;
+    expect(toJabazSubscription({ active: true, current_period_end: inMs })?.endsAt).toBe(new Date(inMs).toISOString());
+    expect(toJabazSubscription({ active: true, current_period_end: Math.floor(Date.now() / 1000) - 60 })).toBeNull();
   });
 
   it('tells the gateway return apart, before Plus strips it from the address', () => {

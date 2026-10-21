@@ -49,8 +49,10 @@ interface JabazStore {
   setQueueAhead: (count: number) => void;
   /** The queue service's (dabbeh) seats replace this device's (rollout doctors only). */
   syncSeats: (seats: JabazMembership[]) => void;
-  /** The real subscription from Hamdast billing (same on every device). */
+  /** The real subscription from Plus (same on every device). */
   setSubscription: (subscription: JabazSubscription) => void;
+  /** Plus says there is no active subscription: one this device still holds as active is marked ended. */
+  endSubscription: () => void;
   reset: () => void;
 }
 
@@ -128,6 +130,10 @@ export const useJabazStore = create<JabazStore>()(
       },
       setQueueAhead: count => set({ queueAhead: Math.max(0, count) }),
       setSubscription: subscription => set({ subscription }),
+      endSubscription: () => {
+        const sub = get().subscription;
+        if (sub && isSubscriptionActive(sub)) set({ subscription: { ...sub, endsAt: iso(-60_000) } });
+      },
       syncSeats: seats => set({ memberships: Object.fromEntries(seats.map(seat => [seat.doctor.slug, seat])) }),
       reset: () => set({ draft: null, subscription: null, memberships: {}, queueAhead: JABAZ_QUEUE_AHEAD }),
     }),

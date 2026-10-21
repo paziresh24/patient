@@ -8,12 +8,12 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { QueueApiError, isQueueApi } from '../../api';
-import { fetchSubscription, isRealBilling } from '../../billing';
-import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SMS_LIVE, faNumber, faPrice } from '../../constants';
+import { checkSubscription, isRealBilling } from '../../billing';
+import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SMS_LIVE, faNumber, faSeat, faPrice } from '../../constants';
 import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
-import { DoctorAvatar, PrimaryButton, releaseText } from '../shared';
+import { DoctorAvatar, PrimaryButton } from '../shared';
 
 interface JabazQueueSheetProps {
   isOpen: boolean;
@@ -40,6 +40,11 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
   const [joining, setJoining] = useState(false);
   /** The number of people waiting is shown only once the service has said it (never the placeholder). */
   const [countKnown, setCountKnown] = useState(!isQueueApi());
+  /**
+   * With real billing, «no payment needed» only once Plus has said so during this opening: a subscription
+   * left on this device (an earlier test, another account, a refund) never skips the payment by itself.
+   */
+  const [plusConfirmed, setPlusConfirmed] = useState(false);
 
   // with the queue service: how many people really wait (no login needed)
   useEffect(() => {
@@ -55,21 +60,26 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
     };
   }, [isOpen, doctor.slug, setQueueAhead]);
 
-  // with real billing, an active subscription bought on another device counts here too
+  // with real billing, Plus decides: its subscription replaces this device's, and «none» clears it
   useEffect(() => {
+    setPlusConfirmed(false);
     if (!isOpen || !isLogin || !isRealBilling()) return;
     let cancelled = false;
-    fetchSubscription().then(active => !cancelled && active && setSubscription(active));
+    checkSubscription().then(result => {
+      if (cancelled || result === undefined) return;
+      if (result) setSubscription(result);
+      else useJabazStore.getState().endSubscription();
+      setPlusConfirmed(!!result && isSubscriptionActive(result));
+    });
     return () => {
       cancelled = true;
     };
   }, [isOpen, isLogin, setSubscription]);
 
-  const subscribed = isSubscriptionActive(subscription);
+  const subscribed = isLogin && isSubscriptionActive(subscription) && (!isRealBilling() || plusConfirmed);
   const mode = membership ? 'member' : subscribed ? 'subscriber' : queueAhead === 0 ? 'empty' : 'new';
   /** Nobody waiting yet (also for a subscriber, whose mode is `subscriber`): no people in the picture, no «۰ نفر». */
   const emptyQueue = !membership && queueAhead === 0;
-  const release = releaseText(doctor.releaseAt);
 
   const withLogin = (action: () => void) => {
     if (isLogin) return action();
@@ -110,19 +120,15 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
     });
   };
 
-  // one phrasing in every mode: «… صف انتظار دریافت نوبت این پزشک …»
-  const title = {
-    new: 'در صف انتظار دریافت نوبت این پزشک قرار بگیرید',
-    empty: 'اولین نفر صف انتظار دریافت نوبت این پزشک باشید',
-    subscriber: 'بدون پرداخت دوباره، در صف انتظار دریافت نوبت این پزشک قرار بگیرید',
-    member: 'شما در صف انتظار دریافت نوبت این پزشک هستید',
-  }[mode];
+  // one title for everyone not in this queue yet; only someone already in it reads where they stand
+  const title = mode === 'member' ? 'شما در صف انتظار دریافت نوبت این پزشک هستید' : 'در صف انتظار دریافت نوبت این پزشک قرار بگیرید';
   // what reaches the patient: the SMS only once it really goes out (JABAZ_SMS_LIVE); until then «نوبت‌های من»
   const reach = JABAZ_SMS_LIVE ? 'رزرو و پیامک می‌شود' : 'رزرو می‌شود و در «نوبت‌های من» نمایش داده می‌شود';
+  const join = `با رصد ۲۴ ساعته کنسلی‌ها و سهمیهٔ آیندهٔ پزشکان پرنوبت، اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما ${reach}.`;
   const howItWorks = {
-    new: `با رصد ۲۴ ساعته کنسلی‌ها و سهمیهٔ آیندهٔ پزشکان پرنوبت، اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما ${reach}.`,
-    empty: `با رصد ۲۴ ساعته کنسلی‌ها و سهمیهٔ آیندهٔ این پزشک، اولین نوبت خالی به‌طور خودکار برای شما ${reach}.`,
-    subscriber: `اشتراک شما فعال است؛ با ورود به صف، اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما ${reach}.`,
+    new: join,
+    empty: join,
+    subscriber: join,
     member: JABAZ_SMS_LIVE
       ? 'اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما رزرو و پیامک می‌شود؛ وضعیت صف را از «نوبت‌های من» پیگیری کنید.'
       : 'اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما رزرو می‌شود؛ وضعیت صف را از «نوبت‌های من» پیگیری کنید.',
@@ -153,29 +159,34 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
         </div>
 
         <div className="flex flex-col gap-1.5 px-5 pt-5 pb-6">
-          <span className="text-[15px] font-bold leading-[1.7] text-slate-800">{title}</span>
+          {/* always one line: the size follows the phone's width (the line is ~20 em; 15px from ~350px up) */}
+          <span
+            className="text-[length:min(15px,calc((100vw-40px)/21))] font-bold leading-[1.7] whitespace-nowrap text-slate-800"
+            data-testid="jabaz-sheet-title"
+          >
+            {title}
+          </span>
           <p className="m-0 text-[13.5px] leading-[1.95] text-slate-600">{howItWorks}</p>
-          <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 mt-3 text-[12.5px] text-slate-500" data-testid="jabaz-sheet-count">
-            {/* figures only once the service has said them — never a placeholder number */}
-            {mode === 'member' ? (
-              <span>
-                جایگاه شما: <b className="text-[15px] font-extrabold text-primary">نفر {faNumber(membership!.position)} ام</b>
-              </span>
-            ) : !countKnown ? null : emptyQueue ? (
-              <span>هنوز کسی در صف نیست</span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5">
-                <ListIcon />
-                <b className="text-[15px] font-extrabold text-primary">{faNumber(queueAhead)} نفر</b> در صف
-              </span>
-            )}
-            {release && (
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarIcon />
-                بازگشایی بعدی: <b className="font-bold text-slate-700">{release}</b>
-              </span>
-            )}
-          </div>
+          {/* figures only once the service has said them — never a placeholder number, never an empty row */}
+          {(mode === 'member' || countKnown) && (
+            <div
+              className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 mt-3 text-[12.5px] text-slate-500"
+              data-testid="jabaz-sheet-count"
+            >
+              {mode === 'member' ? (
+                <span>
+                  جایگاه شما: <b className="text-[15px] font-extrabold text-primary">{faSeat(membership!.position)}</b>
+                </span>
+              ) : emptyQueue ? (
+                <span>هنوز کسی در صف نیست</span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <ListIcon />
+                  <b className="text-[15px] font-extrabold text-primary">{faNumber(queueAhead)} نفر</b> در صف
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5 border-0 border-t border-solid border-slate-100">
@@ -195,16 +206,19 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
 };
 
 const ListIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden className="shrink-0 text-slate-400">
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    aria-hidden
+    className="shrink-0 text-slate-400"
+  >
     <path d="M9 6h11M9 12h11M9 18h11" />
     <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth="2.6" />
-  </svg>
-);
-
-const CalendarIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-slate-400">
-    <rect x="4" y="5" width="16" height="15" rx="2.5" />
-    <path d="M4 10h16M9 3v4M15 3v4" />
   </svg>
 );
 

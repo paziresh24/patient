@@ -15,7 +15,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { checkSubscription, isRealBilling } from '../../billing';
-import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
+import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faSeat, faPrice } from '../../constants';
 import { bookingLink } from '../../functions/bookingLink';
 import { formatClock, formatDate, formatVisit } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
@@ -25,7 +25,7 @@ import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazMembership } from '../../types';
 import JabazConfirmSheet from '../confirmSheet/confirmSheet';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
-import { DoctorAvatar, InfoRows, OutlineButton, PrimaryButton, releaseText } from '../shared';
+import { DoctorAvatar, InfoRows, OutlineButton, PrimaryButton } from '../shared';
 
 const InfoIcon = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden className="shrink-0 text-blue-600">
@@ -86,8 +86,6 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   const expired = subscriptionKnown && !heldForPatient && !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
   const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
-  // the doctor's next release as the profile showed it; past or unknown (another device) → no row, not «—»
-  const release = releaseText(seat.doctor.releaseAt);
   const receipt = () => router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(slug)}`);
 
   const [changedNotice, setChangedNotice] = useState<string | null>(null);
@@ -156,9 +154,8 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   const waitingRows = (label: string) => (
     <InfoRows
       rows={[
-        { label, value: <span className="text-primary">نفر {faNumber(seat.position)} ام</span> },
+        { label, value: <span className="text-primary">{faSeat(seat.position)}</span> },
         { label: 'وضعیت:', value: 'در انتظار رسیدن نوبت' },
-        ...(release ? [{ label: 'بازگشایی بعدی نوبت‌ها:', value: release }] : []),
       ]}
     />
   );
@@ -289,7 +286,7 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
         <>
           <InfoRows
             rows={[
-              { label: 'جایگاه شما در صف:', value: <span className="text-slate-400">نفر {faNumber(seat.position)} ام</span> },
+              { label: 'جایگاه شما در صف:', value: <span className="text-slate-400">{faSeat(seat.position)}</span> },
               ...(subscription ? [{ label: 'پایان اشتراک:', value: formatDate(subscription.endsAt, true) }] : []),
             ]}
           />
@@ -344,7 +341,7 @@ const usePlusSubscription = () => {
       if (cancelled || live === undefined) return;
       const store = useJabazStore.getState();
       if (live) store.setSubscription(live);
-      else if (isSubscriptionActive(store.subscription)) store.setSubscription({ ...store.subscription!, endsAt: new Date(Date.now() - 60_000).toISOString() });
+      else store.endSubscription();
       setKnown(true);
     });
     return () => {

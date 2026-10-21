@@ -3,7 +3,7 @@ import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents'
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { faNumber } from '../../constants';
+import { faSeat } from '../../constants';
 import { useJabazDemand } from '../../demand';
 import { isQueueApi } from '../../api';
 import { useMounted } from '../../prototype';
@@ -101,10 +101,10 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
           <span className="text-xs text-slate-500">
             {inQueue ? (
               <>
-                جایگاه شما در صف: <b className="font-bold text-primary">نفر {faNumber(membership.position)} ام</b>
+                جایگاه شما در صف: <b className="font-bold text-primary">{faSeat(membership.position)}</b>
               </>
             ) : (
-              'عضو صف نوبت دهی این پزشک شوید'
+              'وارد صف نوبت‌دهی این پزشک شوید'
             )}
           </span>
         </div>

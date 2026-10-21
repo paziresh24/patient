@@ -139,7 +139,8 @@ export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, busy, onCo
         </div>
 
         <div className="flex flex-col gap-2 px-5 pt-3 pb-5 border-0 border-t border-solid border-slate-100">
-          <PrimaryButton chevron={false} onClick={() => onConfirm(chosen)} loading={busy} testId="jabaz-confirm-book">
+          {/* nobody to book for yet (no saved person): the regular form asks for the name */}
+          <PrimaryButton chevron={false} onClick={() => (chosen.id ? onConfirm(chosen) : onOtherPerson())} loading={busy} testId="jabaz-confirm-book">
             ثبت نهایی نوبت
           </PrimaryButton>
         </div>

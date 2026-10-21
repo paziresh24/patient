@@ -1,5 +1,5 @@
 import Modal from '@/common/components/atom/modal/modal';
-import { faNumber } from '../../constants';
+import { faSeat } from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazMembership } from '../../types';
@@ -22,7 +22,7 @@ export const JabazLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: Jaba
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] font-bold">از صف دکتر {membership.doctor.name} خارج می‌شوید؟</span>
             <span className="text-[13px] leading-[1.9] text-slate-500">
-              جایگاه شما <b className="font-bold text-primary">(نفر {faNumber(membership.position)} ام)</b> حذف می‌شود و نوبت‌های این پزشک دیگر برای
+              جایگاه شما <b className="font-bold text-primary">({faSeat(membership.position)})</b> حذف می‌شود و نوبت‌های این پزشک دیگر برای
               شما رزرو نمی‌شود.
             </span>
             {active && subscription && (

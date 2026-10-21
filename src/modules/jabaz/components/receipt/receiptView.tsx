@@ -2,20 +2,22 @@ import Modal from '@/common/components/atom/modal/modal';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import useModal from '@/common/hooks/useModal';
 import ChevronIcon from '@/common/components/icons/chevron';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 import { useEffect, useRef } from 'react';
 import {
   JABAZ_HOLD_MINUTES,
-  JABAZ_NAME,
   JABAZ_PRICE_TOMAN,
   JABAZ_ROUTES,
   JABAZ_SMS_LIVE,
   JABAZ_SUBSCRIPTION_DAYS,
   JABAZ_SUPPORT_URL,
   faNumber,
+  faSeat,
   faPrice,
 } from '../../constants';
+import { checkSubscription, isRealBilling } from '../../billing';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
@@ -23,7 +25,7 @@ import { leaveQueue, useQueueSync } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor, JabazSubscription } from '../../types';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
-import { DoctorAvatar, Note, OutlineButton, StatusChip, releaseText } from '../shared';
+import { DoctorAvatar, Note, OutlineButton, StatusChip } from '../shared';
 
 const DAY = 24 * 3600_000;
 
@@ -49,15 +51,26 @@ const PurchaseModal = ({ subscription, isOpen, onClose }: { subscription: JabazS
     { label: 'مبلغ', value: <TomanPrice>{faPrice(subscription.pricePaid)}</TomanPrice> },
     { label: 'تاریخ پرداخت', value: formatDate(subscription.startedAt, true) },
     { label: 'اعتبار تا', value: formatDate(subscription.endsAt, true) },
-    { label: 'کد پیگیری', value: <span dir="ltr">{subscription.trackingCode}</span> },
+    ...(subscription.trackingCode
+      ? [
+          {
+            label: 'کد پیگیری',
+            value: (
+              <span dir="ltr" className="break-all">
+                {subscription.trackingCode}
+              </span>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
     <Modal name="jabaz-purchase" title="رسید خرید اشتراک" isOpen={isOpen} onClose={onClose}>
       <div className="flex flex-col gap-3.5 text-sm">
         {rows.map(row => (
           <div key={row.label} className="flex items-center justify-between gap-3">
-            <span className="text-slate-500">{row.label}</span>
-            <span className="font-bold">{row.value}</span>
+            <span className="text-slate-500 whitespace-nowrap">{row.label}</span>
+            <span className="min-w-0 font-bold text-left">{row.value}</span>
           </div>
         ))}
       </div>
@@ -69,13 +82,17 @@ const PurchaseModal = ({ subscription, isOpen, onClose }: { subscription: JabazS
  * TP4c — the subscription at a glance, on every visit after the first: plan, days left as a thin bar,
  * end date; the purchase receipt one tap away.
  */
-const SubscriptionStatus = ({ subscription }: { subscription: JabazSubscription }) => {
+const SubscriptionStatus = ({ subscription, onRenew }: { subscription: JabazSubscription; onRenew: () => void }) => {
   const { handleOpen, handleClose, modalProps } = useModal();
   const active = isSubscriptionActive(subscription);
-  const left = Math.max(0, Math.ceil((new Date(subscription.endsAt).getTime() - Date.now()) / DAY));
-  const share = Math.min(1, left / JABAZ_SUBSCRIPTION_DAYS);
+  const msLeft = new Date(subscription.endsAt).getTime() - Date.now();
+  const left = Math.min(JABAZ_SUBSCRIPTION_DAYS, Math.max(0, Math.ceil(msLeft / DAY)));
+  const share = Math.min(1, Math.max(0, msLeft / (JABAZ_SUBSCRIPTION_DAYS * DAY)));
   return (
-    <div className="flex flex-col gap-2.5 px-4 py-3.5 bg-white border border-solid rounded-xl border-slate-200" data-testid="jabaz-subscription-status">
+    <div
+      className="flex flex-col gap-2.5 px-4 py-3.5 bg-white border border-solid rounded-xl border-slate-200"
+      data-testid="jabaz-subscription-status"
+    >
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-2">
           <span className="text-sm font-bold text-[#2B2F33]">اشتراک یک‌ماهه</span>
@@ -83,18 +100,48 @@ const SubscriptionStatus = ({ subscription }: { subscription: JabazSubscription 
             {active ? 'فعال' : 'پایان یافته'}
           </StatusChip>
         </span>
-        <span className="text-xs text-slate-500 whitespace-nowrap">
-          <b className="text-sm font-extrabold text-[#2B2F33]">{faNumber(left)}</b> روز مانده
-        </span>
+        {active && (
+          <span className="text-xs text-slate-500 whitespace-nowrap" data-testid="jabaz-subscription-left">
+            {left > 1 ? (
+              <>
+                <b className="text-sm font-extrabold text-[#2B2F33]">{faNumber(left)}</b> روز مانده
+              </>
+            ) : (
+              'کمتر از یک روز مانده'
+            )}
+          </span>
+        )}
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-[#EFF3FF]" role="presentation">
-        <div className="h-full rounded-full bg-primary" style={{ width: `${(share * 100).toFixed(1)}%` }} />
-      </div>
+      {active && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-[#EFF3FF]" role="presentation">
+          {/* fills from the right (RTL start) and empties as the days pass */}
+          <div className="h-full rounded-full bg-primary" style={{ width: `${(share * 100).toFixed(1)}%` }} />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-        <span>اعتبار تا {formatDate(subscription.endsAt, true)}</span>
-        <button type="button" onClick={handleOpen} data-testid="jabaz-purchase-receipt" className="p-0 text-xs font-bold bg-transparent border-0 text-primary">
-          رسید خرید
-        </button>
+        <span>
+          {active ? 'اعتبار تا' : 'پایان اعتبار:'} {formatDate(subscription.endsAt, true)}
+        </span>
+        {!active && (
+          <button
+            type="button"
+            onClick={onRenew}
+            data-testid="jabaz-subscription-renew"
+            className="p-0 text-xs font-bold bg-transparent border-0 text-primary"
+          >
+            تمدید اشتراک
+          </button>
+        )}
+        {active && (
+          <button
+            type="button"
+            onClick={handleOpen}
+            data-testid="jabaz-purchase-receipt"
+            className="p-0 text-xs font-bold bg-transparent border-0 text-primary"
+          >
+            رسید خرید
+          </button>
+        )}
       </div>
       <PurchaseModal subscription={subscription} isOpen={modalProps.isOpen} onClose={handleClose} />
     </div>
@@ -112,14 +159,24 @@ const PurchaseRow = ({ subscription }: { subscription: JabazSubscription }) => {
         className="flex items-center w-full gap-3 px-4 py-3 text-right bg-white border border-solid rounded-lg border-slate-200 text-[#2B2F33]"
       >
         <span className="flex items-center justify-center w-10 h-10 rounded-lg shrink-0 bg-[#F8FAFB] text-slate-600">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
             <path d="M9 8h6M9 12h6" />
           </svg>
         </span>
-        <span className="flex flex-col flex-grow gap-0.5">
-          <span className="text-sm font-bold">رسید خرید اشتراک</span>
-          <span className="text-xs text-slate-500">یک‌ماهه {JABAZ_NAME}، اعتبار تا {formatDate(subscription.endsAt, true)}</span>
+        <span className="flex flex-col flex-grow min-w-0 gap-0.5">
+          <span className="text-sm font-bold">رسید خرید اشتراک یک‌ماهه</span>
+          <span className="text-xs truncate text-slate-500">اعتبار تا {formatDate(subscription.endsAt, true)}</span>
         </span>
         <ChevronIcon dir="left" className="text-slate-500 shrink-0" />
       </button>
@@ -135,7 +192,17 @@ const FailedReceipt = ({ doctor }: { doctor: JabazDoctor }) => {
     <>
       <section className="flex flex-col gap-5 px-5 pt-6 pb-5 bg-white shadow-card" data-testid="jabaz-receipt-failed">
         <div className="flex flex-col items-center gap-2 text-center">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#EF4444" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <svg
+            width="48"
+            height="48"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#EF4444"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
             <circle cx="12" cy="12" r="10" />
             <path d="M9 9l6 6M15 9l-6 6" />
           </svg>
@@ -191,7 +258,23 @@ export const JabazReceiptView = () => {
   const membership = useJabazStore(state => (slug ? state.memberships[slug] : undefined));
   const draft = useJabazStore(state => state.draft);
   const subscription = useJabazStore(state => state.subscription);
+  const setSubscription = useJabazStore(state => state.setSubscription);
+  const setDraft = useJabazStore(state => state.setDraft);
+  const isLogin = useUserInfoStore(state => state.isLogin);
   const synced = useQueueSync();
+  // with real billing the card shows what Plus says, not what this device remembers
+  useEffect(() => {
+    if (!isLogin || !isRealBilling()) return;
+    let cancelled = false;
+    checkSubscription().then(result => {
+      if (cancelled || result === undefined) return;
+      if (result) setSubscription(result);
+      else useJabazStore.getState().endSubscription();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isLogin, setSubscription]);
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   /** Set while leaving: the seat is gone on purpose, the page goes to the doctor, not home. */
   const leavingRef = useRef(false);
@@ -214,22 +297,33 @@ export const JabazReceiptView = () => {
   }
 
   const seat = membership!;
-  const release = releaseText(seat.doctor.releaseAt);
   // just paid → the purchase receipt; joined with a subscription, or any later visit → the subscription status
   const showReceipt = joined && !seat.viaSubscription;
+  /** Paid once, ended now: nothing is reserved until renewal (the same words as the card in «نوبت‌های من»). */
+  const subscriptionEnded = !!subscription && !isSubscriptionActive(subscription);
 
   return (
     <div className="flex flex-col w-full gap-2 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4" data-testid="jabaz-receipt">
       <section className={`flex flex-col gap-5 px-5 pb-5 bg-white shadow-card ${joined ? 'pt-6' : 'pt-5'}`}>
         {joined && (
-        <div className="flex flex-col items-center gap-2 text-center" data-testid="jabaz-receipt-joined">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16A34A" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle cx="12" cy="12" r="10" />
-            <path d="M7.5 12.5l3 3 6-6.5" />
-          </svg>
-          <h1 className="m-0 mt-1 text-[17px] font-bold text-green-600">عضویت شما در صف انتظار ثبت شد</h1>
-          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">وضعیت صف را می‌توانید از «نوبت‌های من» پیگیری کنید.</p>
-        </div>
+          <div className="flex flex-col items-center gap-2 text-center" data-testid="jabaz-receipt-joined">
+            <svg
+              width="48"
+              height="48"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#16A34A"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M7.5 12.5l3 3 6-6.5" />
+            </svg>
+            <h1 className="m-0 mt-1 text-[17px] font-bold text-green-600">ورود شما در صف دریافت نوبت ثبت شد</h1>
+            <p className="m-0 text-[13px] leading-[1.8] text-slate-500">وضعیت صف را می‌توانید از «نوبت‌های من» پیگیری کنید.</p>
+          </div>
         )}
 
         <div className="overflow-hidden border border-solid rounded-xl border-[#DCE5FF]">
@@ -238,26 +332,35 @@ export const JabazReceiptView = () => {
             <div className="flex items-baseline gap-1.5">
               <span className="text-[13px] text-slate-600">جایگاه شما در صف:</span>
               <span className="text-[26px] font-extrabold leading-tight text-primary" data-testid="jabaz-receipt-position">
-                نفر {faNumber(seat.position)} ام
+                {faSeat(seat.position)}
               </span>
             </div>
-            {release && (
-              <div className="flex items-center justify-between px-3 py-2.5 text-[13px] bg-white rounded-lg">
-                <span className="text-slate-500">بازگشایی بعدی نوبت‌ها</span>
-                <span className="font-bold">{release}</span>
-              </div>
-            )}
           </div>
         </div>
       </section>
 
       <section className="flex flex-col gap-4 p-5 bg-white shadow-card">
-        <Note>
-          {JABAZ_SMS_LIVE
+        <Note tone={subscriptionEnded ? 'warning' : 'info'}>
+          {subscriptionEnded
+            ? 'اشتراک شما تمام شده است. جایگاه شما در صف محفوظ است، اما تا تمدید اشتراک نوبتی برایتان رزرو نمی‌شود.'
+            : JABAZ_SMS_LIVE
             ? `پیامک نوبت حاوی لینک تأیید است. نوبت تا ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه پس از ارسال پیامک برای شما رزرو می‌ماند.`
-            : `وقتی نوبتی برای شما رزرو شود، در «نوبت‌های من» نمایش داده می‌شود و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه برای تأیید آن فرصت دارید.`}
+            : `وقتی نوبتی برای شما رزرو شود، در «نوبت‌های من» نمایش داده می‌شود و ${faNumber(
+                JABAZ_HOLD_MINUTES,
+              )} دقیقه برای تأیید آن فرصت دارید.`}
         </Note>
-        {subscription && (showReceipt ? <PurchaseRow subscription={subscription} /> : <SubscriptionStatus subscription={subscription} />)}
+        {subscription &&
+          (showReceipt ? (
+            <PurchaseRow subscription={subscription} />
+          ) : (
+            <SubscriptionStatus
+              subscription={subscription}
+              onRenew={() => {
+                setDraft(seat.doctor);
+                router.push(JABAZ_ROUTES.checkout);
+              }}
+            />
+          ))}
         <div className="flex flex-col gap-3">
           <button
             type="button"
@@ -268,7 +371,16 @@ export const JabazReceiptView = () => {
             نوبت‌های من
           </button>
           <OutlineButton onClick={() => router.push('/')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden
+            >
               <path d="M12 5v14M5 12h14" />
             </svg>
             ورود به صف پزشک دیگر
@@ -278,7 +390,12 @@ export const JabazReceiptView = () => {
               ارتباط با پشتیبانی
             </a>
             <span className="w-px h-4 bg-slate-200" />
-            <button type="button" onClick={openLeave} data-testid="jabaz-receipt-leave" className="px-3 py-2.5 text-xs font-bold text-red-500 bg-transparent border-0">
+            <button
+              type="button"
+              onClick={openLeave}
+              data-testid="jabaz-receipt-leave"
+              className="px-3 py-2.5 text-xs font-bold text-red-500 bg-transparent border-0"
+            >
               خروج از صف
             </button>
           </div>
