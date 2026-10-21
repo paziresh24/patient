@@ -70,10 +70,10 @@ export const Head = (props: HeadProps) => {
   return (
     <section className={classNames('py-4 flex flex-col space-y-3 bg-white', className)}>
       <div className="px-4 space-y-3">
-        <div className="flex justify-between">
+        <div data-profile-toolbar-row="" className="flex justify-between">
           {toolBarItems && <ToolBar items={toolBarItems} />}
           {pageViewCount && (
-            <div className="flex space-s-1">
+            <div data-profile-view-count="" className="flex space-s-1">
               <Text fontSize="sm">{convertLongToCompactNumber(pageViewCount)}</Text>
               <EyeIcon width={20} height={20} />
             </div>

@@ -7,11 +7,12 @@ import { APP_SPLASH_MIN_VERSION_CODE } from './appSplash';
  */
 export const NEW_APP_SHELL_ATTR = 'data-floating-bottom-nav';
 
-// Dev-only `localStorage['debug:new-app-shell'] = '1'` previews it in a normal browser tab.
+// Dev-only `localStorage['debug:new-app-shell'] = '1'` previews it in a normal browser tab;
+// `?new_app_shell=1` / `=0` in the address turns that on / off.
 const DEV_PREVIEW = process.env.NODE_ENV !== 'production';
 
 /** Same rule as isPWA() + apphome.tsx's stored `app:version_code`. */
-export const NEW_APP_SHELL_INLINE_SCRIPT = `(function(){try{var ls=window.localStorage;if(${DEV_PREVIEW}&&ls.getItem('debug:new-app-shell')==='1'){document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','');return}var r=document.referrer;if(!(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>-1||r.indexOf('ios-app://')>-1))return;var m=/[?&]version_code=(\\d+)/.exec(location.search);var v=+(m?m[1]:ls.getItem('app:version_code'));if(v>=${APP_SPLASH_MIN_VERSION_CODE})document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','')}catch(e){}})();`;
+export const NEW_APP_SHELL_INLINE_SCRIPT = `(function(){try{var ls=window.localStorage;if(${DEV_PREVIEW}){var q=/[?&]new_app_shell=([01])/.exec(location.search);if(q){q[1]==='1'?ls.setItem('debug:new-app-shell','1'):ls.removeItem('debug:new-app-shell')}}if(${DEV_PREVIEW}&&ls.getItem('debug:new-app-shell')==='1'){document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','');return}var r=document.referrer;if(!(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>-1||r.indexOf('ios-app://')>-1))return;var m=/[?&]version_code=(\\d+)/.exec(location.search);var v=+(m?m[1]:ls.getItem('app:version_code'));if(v>=${APP_SPLASH_MIN_VERSION_CODE})document.documentElement.setAttribute('${NEW_APP_SHELL_ATTR}','')}catch(e){}})();`;
 
 export const isNewAppShell = () =>
   typeof document !== 'undefined' && document.documentElement.hasAttribute(NEW_APP_SHELL_ATTR);

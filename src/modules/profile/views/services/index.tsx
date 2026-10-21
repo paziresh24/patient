@@ -1,3 +1,6 @@
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
+import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
 import Button from '@/common/components/atom/button/button';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Modal from '@/common/components/atom/modal/modal';
@@ -252,6 +255,10 @@ export const Services = ({
     onlineServicesQuery.data,
   ]);
   const canBookPresence = !samanLoaded || scopedInPerson.bookingAvailable;
+  const isApp = useIsNewAppShell();
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('profile');
+  const barFreePrice = showOnlineVisit ? Number((onlineVisitServices[0] as { free_price?: number } | undefined)?.free_price) : NaN;
+  const barPrice = Number.isFinite(barFreePrice) && barFreePrice > 0 ? (withOnlineVisitVat(barFreePrice, onlinePriceWithVat) / 10).toLocaleString() : null;
 
   const servicesPlacementWidgets = useMemo(
     () => enabledWidgets?.filter((widget: any) => widget?.placement?.includes?.('services')) ?? [],
@@ -441,7 +448,8 @@ export const Services = ({
 
   return (
     <>
-      <div ref={servicesRef} className="flex flex-col space-y-3">
+      <div ref={servicesRef} data-app-booking-options={isApp ? '' : undefined} className="flex flex-col space-y-3">
+        {isApp && <h2>دریافت نوبت</h2>}
         {slug === 'دکتر-پروفسور-نور-بالا' && (
           <External
             title="ویزیت آنلاین (غیر فعال)"
@@ -513,7 +521,30 @@ export const Services = ({
           ))}
       </div>
 
-      {isMobile && !inViewServices && !preview && (
+      {isMobile && !inViewServices && !preview && isApp && (
+        // New app: Airbnb-style booking bar — the online-visit price (same VAT rule as the card) beside a compact CTA.
+        <div
+          className={classNames('fixed z-50 flex w-full items-center gap-4 border-t border-[#ebebeb] bg-white px-4 py-3', {
+            'bottom-0': isWebView,
+            'bottom-[calc(4rem_+_env(safe-area-inset-bottom))] follow-bottom-nav': !isWebView,
+          })}
+        >
+          {barPrice != null && (
+            <div className="flex min-w-0 flex-col">
+              <TomanPrice className="text-[16px] font-bold leading-6 text-[#222]">{barPrice}</TomanPrice>
+              <span className="text-[12px] leading-4 text-[#6a6a6a]">ویزیت آنلاین</span>
+            </div>
+          )}
+          <Button
+            onClick={() => scrollIntoViewWithOffset('#book-me', 90)}
+            className={classNames('!h-12 !rounded-xl !px-8', barPrice != null ? 'ms-auto' : 'w-full')}
+            disabled={samanLoaded && !canBookPresence && !showOnlineVisit}
+          >
+            دریافت نوبت
+          </Button>
+        </div>
+      )}
+      {isMobile && !inViewServices && !preview && !isApp && (
         <div
           className={classNames('fixed z-50 w-full p-3 bg-white border-t shadow-card border-slate-100', {
             'bottom-0': isWebView,

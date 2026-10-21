@@ -122,3 +122,21 @@ export async function ensurePlusHostReady(): Promise<PlusSdk> {
 
   return initPromise;
 }
+
+type PlusGateSdk = PlusSdk & {
+  getStatus?: () => Promise<{ active?: boolean }>;
+  openPaywall?: () => Promise<unknown>;
+};
+
+/** Same gate as Nelson's requireUpgrade: true when Plus is active, else opens the paywall first. */
+export async function requirePlusUpgrade(): Promise<boolean> {
+  const plus = (await ensurePlusHostReady()) as PlusGateSdk;
+  if (!plus.getStatus || !plus.openPaywall) return true;
+  try {
+    if ((await plus.getStatus()).active) return true;
+  } catch {
+    /* fall through to the paywall */
+  }
+  await plus.openPaywall();
+  return Boolean((await plus.getStatus()).active);
+}

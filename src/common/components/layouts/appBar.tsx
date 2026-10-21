@@ -7,6 +7,7 @@ import Skeleton from '../atom/skeleton';
 // Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 
 interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   title: string;
@@ -15,6 +16,10 @@ interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   titleLoading?: Boolean;
   actionButton?: ReactNode;
   notification?: boolean;
+  /** Shown before the title (e.g. a small avatar). */
+  titleLeading?: ReactNode;
+  /** Collapsing title: hidden until true (profile pages reveal it once the page's own heading scrolls away). */
+  titleRevealed?: boolean;
 }
 
 export const AppBar = ({
@@ -25,18 +30,42 @@ export const AppBar = ({
   titleLoading = false,
   className,
   actionButton,
+  titleLeading,
+  titleRevealed,
   ...rest
 }: AppBarProps) => {
   const router = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const handleBack = onBackClick ?? (() => router.back());
+  // New Android app: app-style bar (Divar/Digikala/Telegram) — 48px back target, 16px medium title, no divider.
+  const isApp = useIsNewAppShell();
   return (
     <div
-      className={classNames('flex sticky top-0  items-center min-h-14 h-14 px-6 bg-white border-b border-[#EBECEE] z-40', className)}
+      data-app-bar=""
+      className={classNames(
+        'flex sticky top-0 items-center min-h-14 h-14 bg-white z-40',
+        isApp && 'text-[#222]',
+        isApp ? 'px-5' : 'px-6 border-b border-[#EBECEE]',
+        isApp && backButton && 'ps-1',
+        // Once a collapsing title is in, content scrolls under the bar: a hairline separates them.
+        isApp && titleRevealed && 'shadow-[0_1px_0_rgba(0,0,0,0.06)]',
+        // New app: always shown — pages hide it on the website with `hidden pwa:!flex`.
+        isApp ? className?.split(' ').filter(c => c !== 'hidden').join(' ') : className,
+      )}
       {...rest}
     >
       {backButton && (
-        <div onClick={handleBack} className="ml-2 -mr-3 cursor-pointer">
+        <div
+          role="button"
+          aria-label="بازگشت"
+          onClick={handleBack}
+          className={classNames(
+            'cursor-pointer',
+            isApp
+              ? classNames('flex h-12 w-12 items-center justify-center rounded-full active:bg-black/[0.06]', titleLeading ? 'me-0.5' : 'me-3')
+              : 'ml-2 -mr-3',
+          )}
+        >
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="24"
@@ -44,12 +73,19 @@ export const AppBar = ({
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth={isApp ? 1.5 : 2}
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M5 12h14" />
-            <path d="m12 5 7 7-7 7" />
+            {isApp ? (
+              // Same outline family/weight as the profile bar icons (share, save, views).
+              <path d="M14.43 5.93 20.5 12l-6.07 6.07M3.5 12h16.83" />
+            ) : (
+              <>
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </>
+            )}
           </svg>
         </div>
       )}
@@ -57,9 +93,27 @@ export const AppBar = ({
       {titleLoading ? (
         <Skeleton w="7rem" h="1rem" rounded="full" />
       ) : (
-        <Text fontWeight="bold" fontSize="sm" className="line-clamp-1">
-          {title}
-        </Text>
+        <div
+          aria-hidden={titleRevealed === false || undefined}
+          className={classNames(
+            'flex min-w-0 items-center gap-2',
+            titleRevealed !== undefined && 'transition-[opacity,transform] duration-200 ease-out',
+            titleRevealed === false && 'pointer-events-none translate-y-1 opacity-0',
+          )}
+        >
+          {titleLeading}
+          <Text
+            fontWeight={isApp ? 'medium' : 'bold'}
+            fontSize="sm"
+            className={classNames(
+              'line-clamp-1',
+              // collapsing (profile) titles are a step smaller than page titles
+              isApp && (titleRevealed !== undefined ? '!text-[14px] !leading-5 text-[#222]' : '!text-[16px] !leading-6 text-[#222]'),
+            )}
+          >
+            {title}
+          </Text>
+        </div>
       )}
 
       {actionButton && (

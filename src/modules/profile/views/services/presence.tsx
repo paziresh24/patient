@@ -10,7 +10,7 @@ import { getDoctorCenterServices } from '@/common/apis/services/doctor/getDoctor
 import { reformattedCentersProperty } from '@/modules/booking/functions/reformattedCentersProperty';
 import { reformattedServicesProperty } from '@/modules/booking/functions/reformattedServicesProperty';
 import { isInvalidProfileServiceId, mapDoctorCenterServices } from '@/modules/booking/functions/mapDoctorCenterServices';
-import { memo, useState } from 'react';
+import { memo, ReactNode, useState } from 'react';
 import PresenceIcon from '@/common/components/icons/presence';
 import ServiceCard from '../../components/serviceCard/serviceCard';
 import { useProfileSplunkEvent } from '../../hooks/useProfileEvent';
@@ -32,6 +32,20 @@ interface PresenceProps {
   doctorId?: string;
   bookingDisabled?: boolean;
 }
+
+
+/** Outline icons in the app bar family (24px, 1.5 stroke) for the Airbnb-style key facts. */
+const FlashOutlineIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+    <path d="M6.09 13.28h3.09v7.2c0 1.68.91 2.02 2.02.76l7.57-8.6c.93-1.05.54-1.92-.87-1.92h-3.09v-7.2c0-1.68-.91-2.02-2.02-.76l-7.57 8.6c-.92 1.06-.53 1.92.87 1.92Z" />
+  </svg>
+);
+const ClockOutlineIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M22 12c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2s10 4.48 10 10Z" />
+    <path d="m15.71 15.18-3.1-1.85c-.54-.32-.98-1.09-.98-1.72v-4.1" />
+  </svg>
+);
 
 export const Presence = memo((props: PresenceProps) => {
   const { centers, waitingTime, onBook, displayName, expertises, doctorCity, doctorId, bookingDisabled } = props;
@@ -272,11 +286,13 @@ export const Presence = memo((props: PresenceProps) => {
   return (
     <div className="flex flex-col space-y-3">
       <ServiceCard
+        kind="presence"
         header={{
           icon: (
             <PresenceIcon />
           ),
           title: 'نوبت اینترنتی و مراجعه حضوری',
+          description: `${centers.length.toLocaleString('fa-IR')} مرکز درمانی`,
         }}
         body={{
           description: [
@@ -284,6 +300,14 @@ export const Presence = memo((props: PresenceProps) => {
             mainCenterWaitingTime?.waiting_time_title &&
             `طبق نظر مراجعین قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
           ].filter(Boolean),
+          highlights: [
+            { icon: <FlashOutlineIcon />, title: 'امکان دریافت زودترین نوبت' },
+            mainCenterWaitingTime?.waiting_time_title && {
+              icon: <ClockOutlineIcon />,
+              title: `میانگین زمان انتظار: ${mainCenterWaitingTime.waiting_time_title}`,
+              text: 'طبق نظر مراجعین قبلی',
+            },
+          ].filter(Boolean) as { icon: ReactNode; title: string; text?: string }[],
         }}
         alert={
           alertConfig ? (

@@ -35,6 +35,19 @@ export const BottomNavigationSlot = () => {
   return isFloating ? null : <BottomNavigation />;
 };
 
+/** Space the floating nav takes at the bottom: 58px pill + 12px gap (bottomNavigation.tsx), + safe area. */
+const FLOATING_NAV_HEIGHT_PX = 70;
+
+export const getFloatingNavInset = () => {
+  if (typeof document === 'undefined') return FLOATING_NAV_HEIGHT_PX;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-bottom,0px)';
+  document.body.appendChild(probe);
+  const safeArea = probe.getBoundingClientRect().height;
+  probe.remove();
+  return FLOATING_NAV_HEIGHT_PX + Math.round(safeArea);
+};
+
 /** Rendered once in _app, next to the pages. */
 export const FloatingBottomNavigation = () => {
   const isFloating = useIsNewAppShell();

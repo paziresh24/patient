@@ -754,6 +754,164 @@ html[data-bottom-nav-hidden] .follow-bottom-nav {
 ::view-transition-group(bottom-nav) {
   animation: none;
 }
+/* Same width on every page: a classic scrollbar (desktop preview) appearing/disappearing between
+   pages would resize the floating pill. No effect on phones (overlay scrollbars). */
+html[data-floating-bottom-nav] {
+  scrollbar-gutter: stable;
+}
+/* Embedded (iframe) pages run full height under the floating nav (LayoutWithHeaderAndFooter). */
+html[data-floating-bottom-nav] [data-nav-full-bleed] {
+  padding-bottom: 0;
+}
+/* New app: the site header is replaced by the shared AppBar (layouts); never flash it before hydration. */
+html[data-floating-bottom-nav] [data-site-header] {
+  display: none !important;
+}
+/* Profile pages (dr/center): the toolbar row (view count + save/share/more) sits in the app bar
+   row, icon-only, like Divar/Digikala; the view count stands beside the save button until the
+   doctor name slides into the bar (data-app-bar-collapsed, newAppHeaderBar). */
+html[data-floating-bottom-nav] [data-profile-toolbar-row] {
+  position: fixed;
+  top: 0;
+  /* icon centres 28px from the edge, mirroring the back arrow */
+  left: 6px;
+  z-index: 41;
+  width: auto;
+  height: 3.5rem;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+}
+html[data-floating-bottom-nav] [data-profile-actions],
+html[data-floating-bottom-nav] [data-profile-actions] > div,
+html[data-floating-bottom-nav] [data-profile-actions] > div > div {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+}
+html[data-floating-bottom-nav] [data-profile-actions] button,
+html[data-floating-bottom-nav] [data-profile-actions] [data-toolbar-item] {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: transparent;
+  color: #222;
+}
+html[data-floating-bottom-nav] [data-profile-actions] button:active,
+html[data-floating-bottom-nav] [data-profile-actions] [data-toolbar-item]:active {
+  background: rgba(0, 0, 0, 0.06);
+}
+html[data-floating-bottom-nav] [data-profile-actions] svg {
+  width: 24px;
+  height: 24px;
+}
+html[data-floating-bottom-nav] [data-profile-actions] svg ~ * {
+  display: none !important;
+}
+/* View count: one compact, quiet metric chip (eye + number together), not a fourth button.
+   Proportions: 24px chip, 14px eye ≈ the digits' height, 12px text centred on the same line. */
+html[data-floating-bottom-nav] [data-profile-view-count] {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  margin-inline: 4px;
+  padding: 0 8px;
+  border-radius: 9999px;
+  background: #f2f3f5;
+  color: #6b7280;
+  transition: opacity 0.2s ease-out;
+}
+html[data-floating-bottom-nav] [data-profile-view-count] > * {
+  display: block;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: #6b7280;
+}
+html[data-floating-bottom-nav] [data-profile-view-count] svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: #6b7280;
+}
+html[data-floating-bottom-nav] [data-profile-view-count] svg path {
+  fill: currentColor;
+}
+/* Save = heart in the app (same outline family as the other bar icons; filled red when saved). */
+html[data-floating-bottom-nav] [data-profile-actions] [data-bookmark-icon] {
+  display: none !important;
+}
+html[data-floating-bottom-nav] [data-profile-actions] button:has([data-bookmark-icon])::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  background: currentColor;
+  -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
+}
+html[data-floating-bottom-nav] [data-profile-actions] button:has([data-bookmark-icon='on'])::before {
+  background: #ef4444;
+  -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
+}
+/* Profile hero (AppProfileHero, Airbnb «Meet your host» style) replaces the head's info card and rate pill. */
+html[data-floating-bottom-nav] [data-app-hero] {
+  display: flex !important;
+}
+/* …and the Plasmic head around it collapses to nothing (its toolbar row is fixed in the app bar). */
+html[data-floating-bottom-nav] [data-profile-head],
+html[data-floating-bottom-nav] [data-profile-head] > :first-child {
+  padding: 0 !important;
+  row-gap: 0 !important;
+  min-height: 0;
+  background: transparent;
+}
+html[data-floating-bottom-nav] [data-profile-info],
+html[data-floating-bottom-nav] [data-profile-rate] {
+  display: none !important;
+}
+/* Section tabs: the sticky ProfileSectionTabs replaces the head's own row; the head sits flush on it. */
+html[data-floating-bottom-nav] [data-profile-tabs] {
+  display: none !important;
+}
+html[data-floating-bottom-nav] [data-profile-head-wrap] {
+  margin-bottom: 0;
+}
+html[data-floating-bottom-nav][data-app-bar-collapsed] [data-profile-view-count] {
+  opacity: 0;
+  pointer-events: none;
+}
+/* …and the (now empty) toolbar block takes no space: the card sits 4px under the bar. */
+html[data-floating-bottom-nav] [data-profile-toolbar-wrap] {
+  margin-bottom: calc(-1 * var(--token-vMUQwr5Jto1d, 12px));
+}
+/* The profile head continues the bar's white surface: no rounded top corners (they left a grey seam). */
+html[data-floating-bottom-nav] [data-profile-head] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+/* Breadcrumbs are website navigation; the app has back + bottom nav. */
+html[data-floating-bottom-nav] [data-breadcrumbs] {
+  display: none !important;
+}
+/* …and its replacement yields to a page's own AppBar (newAppHeaderBar): never two bars. */
+html[data-floating-bottom-nav] [data-app-layout]:has([data-app-bar]:not([data-layout-app-bar])) [data-layout-app-bar] {
+  display: none;
+}
 /* New app (utils/newAppShell): the server-rendered docked bar must not flash before the floating one. */
 html[data-floating-bottom-nav] [data-bottom-nav='docked'] {
   visibility: hidden;
@@ -777,3 +935,248 @@ html[data-floating-bottom-nav][data-bottom-nav-hidden] .follow-bottom-nav {
   -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.057 1.742L3.821 1l.78.75-.776.741-.768-.749zm3.23 2.48c0 .622-.16 1.111-.478 1.467-.201.221-.462.39-.783.505a3.251 3.251 0 01-1.083.163h-.555c-.421 0-.801-.074-1.139-.223a2.045 2.045 0 01-.9-.738A2.238 2.238 0 011 4.148c0-.059.001-.117.004-.176.03-.55.204-1.158.525-1.827l1.095.484c-.257.532-.397 1-.419 1.403-.002.04-.004.08-.004.12 0 .252.055.458.166.618a.887.887 0 00.5.354c.085.028.178.048.278.06.079.01.16.014.243.014h.555c.458 0 .769-.081.933-.244.14-.139.21-.383.21-.731V2.02h1.2v2.202zm5.433 3.184l-.72-.7.709-.706.735.707-.724.7zm-2.856.308c.542 0 .973.19 1.293.569.297.346.445.777.445 1.293v.364h.18v-.004h.41c.221 0 .377-.028.467-.084.093-.055.14-.14.14-.258v-.069c.004-.243.017-1.044 0-1.115L13 8.05v1.574a1.4 1.4 0 01-.287.863c-.306.405-.804.607-1.495.607h-.627c-.061.733-.434 1.257-1.117 1.573-.267.122-.58.21-.937.265a5.845 5.845 0 01-.914.067v-1.159c.612 0 1.072-.082 1.38-.247.25-.132.376-.298.376-.499h-.515c-.436 0-.807-.113-1.113-.339-.367-.273-.55-.667-.55-1.18 0-.488.122-.901.367-1.24.296-.415.728-.622 1.296-.622zm.533 2.226v-.364c0-.217-.048-.389-.143-.516a.464.464 0 00-.39-.187.478.478 0 00-.396.187.705.705 0 00-.136.449.65.65 0 00.003.067c.008.125.066.22.177.283.093.054.21.08.352.08h.533zM9.5 6.707l.72.7.724-.7L10.209 6l-.709.707zm-6.694 4.888h.03c.433-.01.745-.106.937-.29.024.012.065.035.12.068l.074.039.081.042c.135.073.261.133.379.18.345.146.67.22.977.22a1.216 1.216 0 00.87-.34c.3-.285.449-.714.449-1.286a2.19 2.19 0 00-.335-1.145c-.299-.457-.732-.685-1.3-.685-.502 0-.916.192-1.242.575-.113.132-.21.284-.294.456-.032.062-.06.125-.084.191a.504.504 0 00-.03.078 1.67 1.67 0 00-.022.06c-.103.309-.171.485-.205.53-.072.09-.214.14-.427.147-.123-.005-.209-.03-.256-.076-.057-.054-.085-.153-.085-.297V7l-1.201-.5v3.562c0 .261.048.496.143.703.071.158.168.296.29.413.123.118.266.211.43.28.198.084.42.13.665.136v.001h.036zm2.752-1.014a.778.778 0 00.044-.353.868.868 0 00-.165-.47c-.1-.134-.217-.201-.35-.201-.18 0-.33.103-.447.31-.042.071-.08.158-.114.262a2.434 2.434 0 00-.04.12l-.015.053-.015.046c.142.118.323.216.544.293.18.062.325.092.433.092.044 0 .086-.05.125-.152z"/></svg>') center / contain no-repeat;
   mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.057 1.742L3.821 1l.78.75-.776.741-.768-.749zm3.23 2.48c0 .622-.16 1.111-.478 1.467-.201.221-.462.39-.783.505a3.251 3.251 0 01-1.083.163h-.555c-.421 0-.801-.074-1.139-.223a2.045 2.045 0 01-.9-.738A2.238 2.238 0 011 4.148c0-.059.001-.117.004-.176.03-.55.204-1.158.525-1.827l1.095.484c-.257.532-.397 1-.419 1.403-.002.04-.004.08-.004.12 0 .252.055.458.166.618a.887.887 0 00.5.354c.085.028.178.048.278.06.079.01.16.014.243.014h.555c.458 0 .769-.081.933-.244.14-.139.21-.383.21-.731V2.02h1.2v2.202zm5.433 3.184l-.72-.7.709-.706.735.707-.724.7zm-2.856.308c.542 0 .973.19 1.293.569.297.346.445.777.445 1.293v.364h.18v-.004h.41c.221 0 .377-.028.467-.084.093-.055.14-.14.14-.258v-.069c.004-.243.017-1.044 0-1.115L13 8.05v1.574a1.4 1.4 0 01-.287.863c-.306.405-.804.607-1.495.607h-.627c-.061.733-.434 1.257-1.117 1.573-.267.122-.58.21-.937.265a5.845 5.845 0 01-.914.067v-1.159c.612 0 1.072-.082 1.38-.247.25-.132.376-.298.376-.499h-.515c-.436 0-.807-.113-1.113-.339-.367-.273-.55-.667-.55-1.18 0-.488.122-.901.367-1.24.296-.415.728-.622 1.296-.622zm.533 2.226v-.364c0-.217-.048-.389-.143-.516a.464.464 0 00-.39-.187.478.478 0 00-.396.187.705.705 0 00-.136.449.65.65 0 00.003.067c.008.125.066.22.177.283.093.054.21.08.352.08h.533zM9.5 6.707l.72.7.724-.7L10.209 6l-.709.707zm-6.694 4.888h.03c.433-.01.745-.106.937-.29.024.012.065.035.12.068l.074.039.081.042c.135.073.261.133.379.18.345.146.67.22.977.22a1.216 1.216 0 00.87-.34c.3-.285.449-.714.449-1.286a2.19 2.19 0 00-.335-1.145c-.299-.457-.732-.685-1.3-.685-.502 0-.916.192-1.242.575-.113.132-.21.284-.294.456-.032.062-.06.125-.084.191a.504.504 0 00-.03.078 1.67 1.67 0 00-.022.06c-.103.309-.171.485-.205.53-.072.09-.214.14-.427.147-.123-.005-.209-.03-.256-.076-.057-.054-.085-.153-.085-.297V7l-1.201-.5v3.562c0 .261.048.496.143.703.071.158.168.296.29.413.123.118.266.211.43.28.198.084.42.13.665.136v.001h.036zm2.752-1.014a.778.778 0 00.044-.353.868.868 0 00-.165-.47c-.1-.134-.217-.201-.35-.201-.18 0-.33.103-.447.31-.042.071-.08.158-.114.262a2.434 2.434 0 00-.04.12l-.015.053-.015.046c.142.118.323.216.544.293.18.062.325.092.433.092.044 0 .086-.05.125-.152z"/></svg>') center / contain no-repeat;
 }
+
+/* Desk kit print (doctorHome/profileSettings/DeskKitPanel): while body has .dk-printing, only the
+   portal'd .dk-print-stage prints, one poster per page. @page is injected by the panel at print time. */
+.dk-print-stage {
+  display: none;
+}
+@media print {
+  body.dk-printing > *:not(.dk-print-stage) {
+    display: none !important;
+  }
+  body.dk-printing {
+    background: #fff !important;
+  }
+  body.dk-printing .dk-print-stage {
+    display: block;
+  }
+  .dk-print-stage .dk-page-break {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    break-after: page;
+    page-break-after: always;
+  }
+  .dk-print-stage .dk-page-break:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .dk-print-stage [data-dk-poster] {
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* Doctor profile settings (/_/profile): Telegram-style pushed screen, entering from the left (RTL mirror of a push). */
+@keyframes profileScreenIn {
+  from {
+    transform: translateX(-28%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* App doctor profile: approved 2026-10-15 mockup. Website styles stay outside this scope. */
+html[data-floating-bottom-nav] [data-app-profile] {
+  --profile-brand: #3861fb;
+  --profile-soft: #eef2ff;
+  --profile-line: #eceef1;
+  --profile-ink: #1f2937;
+  --profile-sub: #6b7280;
+  background: #f4f5f7;
+  color: var(--profile-ink);
+}
+html[data-floating-bottom-nav] body:has([data-app-profile]) {
+  background: #f4f5f7;
+}
+html[data-floating-bottom-nav] [data-app-profile] section[data-section-id],
+html[data-floating-bottom-nav] [data-app-profile] #about {
+  background: white;
+  border-radius: 16px;
+  margin: 0 12px 12px;
+  width: auto;
+  align-self: stretch;
+  padding: 16px;
+  box-shadow: none;
+}
+html[data-floating-bottom-nav] [data-app-profile] section[data-section-id]::before,
+html[data-floating-bottom-nav] [data-app-profile] #about::before {
+  content: none;
+}
+html[data-floating-bottom-nav] [data-app-profile] h2 {
+  padding: 0;
+  margin: 0 0 12px;
+  font-size: 16px !important;
+  line-height: 24px !important;
+  font-weight: 700 !important;
+  color: var(--profile-ink) !important;
+  background: transparent;
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me {
+  padding: 16px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-app-booking-options] {
+  gap: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-app-booking-options] > * {
+  margin-top: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me .shadow-card,
+html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card],
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] {
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0 !important;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card] {
+  padding-top: 16px !important;
+  margin-top: 16px;
+  border-top: 1px solid var(--profile-line);
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me .border-b-2 {
+  border: 0;
+  padding: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-service-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--profile-brand);
+  background: var(--profile-soft);
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me ul {
+  border: 0;
+  padding: 0;
+  margin: 14px 0;
+  gap: 10px;
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me li {
+  gap: 8px;
+  align-items: center;
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me li svg {
+  width: 20px;
+  height: 20px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card] > div:last-child {
+  padding: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] #book-me button {
+  min-height: 48px;
+  border-radius: 12px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-profile-booking-cta='presence']:not(:disabled) {
+  background: var(--profile-soft);
+  color: var(--profile-brand);
+  border-color: transparent;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-profile-booking-cta='presence'] * {
+  color: inherit;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox___4HQKm'] {
+  border: 0;
+  padding: 0;
+  gap: 8px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox___2Q2QS'] {
+  gap: 12px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__ue5AT'] {
+  font-size: 16px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__xv7Yc'] {
+  padding: 12px 0 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__qgc4H'] {
+  border: 0;
+  padding: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text___7Hl7X'],
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__jNh3G'] {
+  color: var(--profile-sub);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 20px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesWrapper_freeBox__mlKb3'] {
+  padding: 0 !important;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] + [class*='PlasmicBookingAddressesCard_root'] {
+  border-top: 1px solid var(--profile-line);
+  margin-top: 16px;
+  padding-top: 16px !important;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_freeBox___0OFb'],
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_collapsible'] {
+  width: 100%;
+  flex: 0 0 100%;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button,
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] [class*='bookingSchedules'] {
+  width: auto !important;
+  min-height: 36px;
+  height: auto;
+  margin: 4px 0 0 !important;
+  padding: 6px 12px !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  background: var(--profile-soft) !important;
+  color: var(--profile-brand) !important;
+  font-size: 12px;
+  gap: 6px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button * {
+  color: inherit !important;
+}
+html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button svg {
+  width: 18px;
+  height: 18px;
+}
+html[data-floating-bottom-nav] [data-app-profile] #about > div {
+  padding: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] #about .text-sm {
+  font-size: 14px;
+  line-height: 26px;
+}
+html[data-floating-bottom-nav] [data-app-profile] h2[data-rating-heading] {
+  font-size: 20px !important;
+  margin-bottom: 0;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-online-start] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  font-size: 14px;
+  line-height: 24px;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-online-start] svg {
+  color: var(--profile-brand);
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__ynPq'],
+html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__lnM1'] img {
+  display: none;
+}
+

@@ -14,6 +14,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useSearchStore } from '@/modules/search/store/search';
 import { useRouter } from 'next/dist/client/router';
 import { useEffect, useRef } from 'react';
+import Avatar from '../../atom/avatar';
 import Text from '../../atom/text/text';
 import CalenderIcon from '../../icons/calender';
 import ChatIcon from '../../icons/chat';
@@ -99,6 +100,7 @@ export const BottomNavigation = () => {
     });
   };
 
+  const doctorFullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const doctorMenu = [
     {
       name: 'خانه',
@@ -136,6 +138,28 @@ export const BottomNavigation = () => {
       privateRoute: true,
       exact: false,
     },
+    // New app only: Telegram-style profile tab with the doctor's own round photo.
+    ...(isFloating
+      ? [
+          {
+            name: 'پروفایل',
+            icon: <Avatar src={user.image ?? ''} name={doctorFullName} width={24} height={24} className="text-[8px]" />,
+            fillIcon: (
+              <Avatar
+                src={user.image ?? ''}
+                name={doctorFullName}
+                width={24}
+                height={24}
+                className="text-[8px] ring-2 ring-primary ring-offset-1"
+              />
+            ),
+            link: '/_/profile',
+            pattern: '/_/profile',
+            privateRoute: true,
+            exact: false,
+          },
+        ]
+      : []),
   ];
 
   const menus = [
