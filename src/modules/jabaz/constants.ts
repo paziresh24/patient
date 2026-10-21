@@ -32,7 +32,13 @@ export const JABAZ_SUBSCRIPTION_DAYS = 30;
 /** How long a released appointment is held for the patient before it passes to the next person in line. */
 export const JABAZ_HOLD_MINUTES = 20;
 
-/** People already waiting before the patient joins, until the service reports the real number. */
+/**
+ * The patient is told by SMS when a slot is reserved for them. Off until the SMS really goes out: until then
+ * no text promises one (the reserved slot shows in «نوبت‌های من»). Turn on together with the SMS itself.
+ */
+export const JABAZ_SMS_LIVE = false;
+
+/** People already waiting before the patient joins, until the service reports the real number (the sheet never shows this placeholder). */
 export const JABAZ_QUEUE_AHEAD = 12;
 
 /** Same support channel the booking receipt opens. */

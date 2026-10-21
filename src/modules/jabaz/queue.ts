@@ -206,7 +206,8 @@ export const confirmQueueOffer = async (
       is_webview: isWebView ? 1 : 0,
       first_name: user.name!,
       last_name: user.family!,
-      cell: `0${user.cell}`,
+      // the account keeps the number without its 0; a saved person may have it with it
+      cell: `0${String(user.cell).replace(/^0+/, "")}`,
       national_code: user.national_code!,
       selected_user_id: user.id!,
       is_foreigner: false,

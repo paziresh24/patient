@@ -3,8 +3,6 @@ import { faNumber } from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazMembership } from '../../types';
-import * as scenes from '../scene/scenes';
-import { Scene } from '../shared';
 
 interface JabazLeaveSheetProps {
   isOpen: boolean;
@@ -13,7 +11,7 @@ interface JabazLeaveSheetProps {
   membership: JabazMembership;
 }
 
-/** TP5d — confirm leaving a doctor's queue: the picture shows «شما» out of the line beside the empty spot. */
+/** TP5d — confirm leaving a doctor's queue. */
 export const JabazLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: JabazLeaveSheetProps) => {
   const subscription = useJabazStore(state => state.subscription);
   const active = isSubscriptionActive(subscription);
@@ -21,13 +19,10 @@ export const JabazLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: Jaba
     <Modal name="jabaz-leave" title="خروج از صف انتظار" isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
       <div className="flex flex-col" data-testid="jabaz-leave-sheet">
         <div className="flex flex-col gap-4 px-5 pt-4 pb-5">
-          <div className="px-2 pt-3 pb-1.5 border border-solid rounded-xl bg-[#F8FAFB] border-slate-200">
-            <Scene svg={membership.position <= 1 ? scenes.leavingFirst : scenes.leaving} />
-          </div>
           <div className="flex flex-col gap-1.5">
             <span className="text-[15px] font-bold">از صف دکتر {membership.doctor.name} خارج می‌شوید؟</span>
             <span className="text-[13px] leading-[1.9] text-slate-500">
-              جایگاه شما <b className="font-bold text-primary">(نفر {faNumber(membership.position)})</b> حذف می‌شود و نوبت‌های این پزشک دیگر برای
+              جایگاه شما <b className="font-bold text-primary">(نفر {faNumber(membership.position)} ام)</b> حذف می‌شود و نوبت‌های این پزشک دیگر برای
               شما رزرو نمی‌شود.
             </span>
             {active && subscription && (

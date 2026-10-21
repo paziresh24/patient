@@ -6,6 +6,8 @@ export interface JabazDoctor {
   avatar?: string;
   /** In-person center of the full-capacity card — where «تأیید و دریافت نوبت» books. */
   centerId?: string;
+  /** That center's name, shown under the doctor in the queue sheet (one line). */
+  centerName?: string;
   /** The doctor's own account id — tells the owner apart (test tools). */
   userId?: string;
   /** ISO — next release of new appointments (Saman `nearest_available_time`). */

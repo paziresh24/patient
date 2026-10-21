@@ -17,15 +17,19 @@ export const buildJabazDoctor = ({
   centers?: any[];
   userId?: string | number | null;
   releaseAt?: string | null;
-}): JabazDoctor => ({
-  slug: decodeSlug(slug),
-  name: doctor?.display_name ?? '',
-  expertise: expertises?.expertises?.[0]?.alias_title || expertises?.group_expertises?.[0]?.name || undefined,
-  avatar: userId != null && userId !== '' ? picUserImageUrl(userId) : undefined,
-  userId: userId != null && userId !== '' ? String(userId) : undefined,
-  centerId: centers?.find((center: any) => center?.id != null && String(center.id) !== CENTERS.CONSULT)?.id?.toString(),
-  releaseAt: releaseAt ?? null,
-});
+}): JabazDoctor => {
+  const inPerson = centers?.find((center: any) => center?.id != null && String(center.id) !== CENTERS.CONSULT);
+  return {
+    slug: decodeSlug(slug),
+    name: doctor?.display_name ?? '',
+    expertise: expertises?.expertises?.[0]?.alias_title || expertises?.group_expertises?.[0]?.name || undefined,
+    avatar: userId != null && userId !== '' ? picUserImageUrl(userId) : undefined,
+    userId: userId != null && userId !== '' ? String(userId) : undefined,
+    centerId: inPerson?.id?.toString(),
+    centerName: inPerson?.name || undefined,
+    releaseAt: releaseAt ?? null,
+  };
+};
 
 const decodeSlug = (slug: string) => {
   try {

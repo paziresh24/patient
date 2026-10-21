@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { faNumber } from '../../constants';
-import { JABAZ_DEMAND_FALLBACK, useJabazDemand } from '../../demand';
+import { useJabazDemand } from '../../demand';
 import { isQueueApi } from '../../api';
 import { useMounted } from '../../prototype';
 import { fetchQueueSummary, useQueueSync } from '../../queue';
@@ -73,8 +73,9 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   };
 
   const inQueue = mounted && !!membership;
-  // the service's own line; nothing when it says nothing for this doctor; the fixed line until it answers
-  const demandText = demand === undefined ? JABAZ_DEMAND_FALLBACK : demand?.text ?? null;
+  // only the service's own line, measured for this doctor: no answer yet, or nothing to say → no line
+  // (a fixed sentence here would be a claim about this doctor without data)
+  const demandText = demand?.text ?? null;
   const showDemand = !inQueue && !!demandText;
   if (!enabled) return null;
 
@@ -100,7 +101,7 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
           <span className="text-xs text-slate-500">
             {inQueue ? (
               <>
-                جایگاه شما در صف: <b className="font-bold text-primary">نفر {faNumber(membership.position)}</b>
+                جایگاه شما در صف: <b className="font-bold text-primary">نفر {faNumber(membership.position)} ام</b>
               </>
             ) : (
               'عضو صف نوبت دهی این پزشک شوید'
