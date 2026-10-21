@@ -14,6 +14,8 @@ import Modal from '@/components/atom/modal';
 import MegaphoneIcon from '@/components/icons/megaphone';
 import { useBookAction } from '@/modules/booking/hooks/receiptTurn/useBookAction';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
+import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
+import { useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -141,6 +143,19 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
     if (status === BookStatus.expired) return getExpiredOnlineVisitCancelReasons(deleteTurnQuestionAffterVisit);
     return deleteTurnQuestionAffterVisit;
   }, [status, deleteTurnQuestionAffterVisit]);
+  const cancellationPolicy = getCancellationPolicyStatus.data?.data;
+  // فقط وقتی سیاست مرکز صریحاً «پرداخت‌شده و قابل استرداد» گفته (server_id=1 سیاست ندارد → رفتار فعلی)
+  const refundChoice = useRefundDestinationChoice({
+    bookId: id,
+    isOpen: removeTurnProp.isOpen,
+    eligible:
+      !isRequestVisitTurn &&
+      !notRefundable &&
+      serverId != 1 &&
+      getCancellationPolicyStatus.isSuccess &&
+      !!cancellationPolicy?.is_paid &&
+      !!cancellationPolicy?.refundable,
+  });
   const shouldShowRemoveTurn =
     !isDelete &&
     (isRequestVisitTurn ||
@@ -194,6 +209,10 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
   );
 
   const cancelOnlineVisitBook = async ({ reason, onSuccess }: { reason: string; onSuccess?: () => void }) => {
+    if (!(await refundChoice.commit())) {
+      toast.error('ثبت مقصد استرداد انجام نشد. لطفاً دوباره تلاش کنید.');
+      return;
+    }
     return removeBookApi.mutateAsync(
       {
         center_id: centerId,
@@ -476,11 +495,12 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
           onConfirm={removeBookAction}
           onBookInPerson={canShowBookInPersonBanner ? handleBookInPerson : undefined}
           reasons={onlineVisitCancelReasons}
-          isLoading={removeBookApi.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
+          isLoading={removeBookApi.isLoading || refundChoice.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
           isBookInPersonLoading={isBookInPersonLoading}
           showInPersonBanner={canShowBookInPersonBanner}
         >
-          {serverId != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+          <RefundDestinationChoice choice={refundChoice} />
+          {!refundChoice.showChoice && serverId != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
             <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
               <WarningIcon className="w-5" />
               <Text fontSize="sm" fontWeight="medium">
@@ -511,7 +531,8 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
                 </Text>
               </Alert>
             )}
-            {serverId != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+            <RefundDestinationChoice choice={refundChoice} />
+            {!refundChoice.showChoice && serverId != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
               <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
@@ -527,7 +548,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
                   theme="error"
                   block
                   onClick={() => cancelOnlineVisitBook({ reason: isRequestVisitTurn ? 'cancel_request' : 'offline_cancel' })}
-                  loading={removeBookApi.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
+                  loading={removeBookApi.isLoading || refundChoice.isLoading || (serverId != 1 && getCancellationPolicyStatus.isLoading)}
                   data-testid="modal__remove-turn-button"
                 >
                   {isRequestVisitTurn ? 'لغو درخواست' : 'لغو نوبت'}

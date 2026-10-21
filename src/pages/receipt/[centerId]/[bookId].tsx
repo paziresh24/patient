@@ -39,6 +39,8 @@ import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
+import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
+import { useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -746,7 +748,28 @@ const Receipt = () => {
     !turnStatus?.deletedTurn;
   const showSecondaryReceiptActions = showConsultSupportFallback || showOptionalButton || turnStatus.requestedTurn;
 
-  const handleRemoveBookTurn = () => {
+  const cancellationPolicy = getCancellationPolicyStatus.data?.data;
+  const refundChoice = useRefundDestinationChoice({
+    bookId: bookId as string,
+    isOpen: removeModalProps.isOpen,
+    // فقط وقتی سیاست مرکز صریحاً «پرداخت‌شده و قابل استرداد» گفته (server_id=1 سیاست ندارد → رفتار فعلی)
+    eligible:
+      !turnStatus.requestedTurn &&
+      bookDetailsData?.doctor?.server_id != 1 &&
+      getCancellationPolicyStatus.isSuccess &&
+      !!cancellationPolicy?.is_paid &&
+      !!cancellationPolicy?.refundable,
+  });
+
+  /** Saves the refund destination the patient picked; `false` = do not cancel. */
+  const commitRefundChoice = async () => {
+    if (await refundChoice.commit()) return true;
+    toast.error('ثبت مقصد استرداد انجام نشد. لطفاً دوباره تلاش کنید.');
+    return false;
+  };
+
+  const handleRemoveBookTurn = async () => {
+    if (!(await commitRefundChoice())) return;
     removeBookApi.mutate(
       {
         center_id: bookDetailsData.center_id,
@@ -840,8 +863,12 @@ const Receipt = () => {
     );
   };
 
-  const handleBookInPerson = () => {
+  const handleBookInPerson = async () => {
     setIsBookInPersonLoading(true);
+    if (!(await commitRefundChoice())) {
+      setIsBookInPersonLoading(false);
+      return;
+    }
     removeBookApi.mutate(
       {
         center_id: bookDetailsData.center_id,
@@ -1538,11 +1565,12 @@ const Receipt = () => {
             onConfirm={handleRemoveBookTurn}
             onBookInPerson={canShowBookInPersonBanner ? handleBookInPerson : undefined}
             reasons={onlineVisitCancelReasons}
-            isLoading={removeBookApi.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+            isLoading={removeBookApi.isLoading || refundChoice.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
             isBookInPersonLoading={isBookInPersonLoading}
             showInPersonBanner={canShowBookInPersonBanner}
           >
-            {bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+            <RefundDestinationChoice choice={refundChoice} />
+            {!refundChoice.showChoice && bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
               <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
@@ -1558,7 +1586,8 @@ const Receipt = () => {
             title={turnStatus.requestedTurn ? 'آیا از لغو درخواست اطمینان دارید؟' : 'آیا از لغو نوبت اطمینان دارید؟'}
             {...removeModalProps}
           >
-            {bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+            <RefundDestinationChoice choice={refundChoice} />
+            {!refundChoice.showChoice && bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
               <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
@@ -1573,7 +1602,7 @@ const Receipt = () => {
                 theme="error"
                 block
                 onClick={handleRemoveBookTurn}
-                loading={removeBookApi.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+                loading={removeBookApi.isLoading || refundChoice.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
               >
                 {turnStatus.requestedTurn ? 'لغو درخواست' : 'لغو نوبت'}
               </Button>
