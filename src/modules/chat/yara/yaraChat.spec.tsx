@@ -99,7 +99,7 @@ describe('مسیرِ شکست — هیچ‌وقت بن‌بست، هیچ‌وق�
     expect(screen.getByText('گلویم درد می‌کند')).toBeInTheDocument();
     // و همان متن، لینکِ خروج را می‌سازد
     const cta = screen.getByRole('link', { name: FAILURE_CTA });
-    expect(cta.getAttribute('href')).toBe(`/s/?text=${encodeURIComponent('گلویم درد می‌کند')}`);
+    expect(cta.getAttribute('href')).toBe(`/s/?text=${encodeURIComponent('گلویم درد می‌کند')}&ref=yara_chat_exit`);
     // هیچ اسپینری باقی نمی‌ماند
     expect(screen.queryByTestId('yara-busy')).not.toBeInTheDocument();
     // ⛔ هرگز حرفی از بودجه/هزینه

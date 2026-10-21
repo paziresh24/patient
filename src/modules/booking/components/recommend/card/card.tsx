@@ -32,10 +32,12 @@ interface RecommendCardProps {
   listOfDoctors: Recommends[];
   showMore?: ShowMore;
   clickRecommendEvent?: (id: string, elementName?: string, elementContent?: string) => void;
+  /** Called before navigating to `showMore.url` (analytics). */
+  onShowMoreClick?: () => void;
 }
 
 export const RecommendCard = (props: RecommendCardProps) => {
-  const { listOfDoctors, clickRecommendEvent, showMore } = props;
+  const { listOfDoctors, clickRecommendEvent, showMore, onShowMoreClick } = props;
   const router = useRouter();
 
   return (
@@ -68,7 +70,8 @@ export const RecommendCard = (props: RecommendCardProps) => {
               description: item.description,
               outline: item.outline,
               action: () => {
-                router.push(doctor.url);
+                // An action may carry its own destination (e.g. an online-visit invoice); default: the profile.
+                router.push(item.href ?? doctor.url);
               },
             }))}
             sendEventWhenClick={({ element, content }) => clickRecommendEvent?.(doctor.id, element, content)}
@@ -80,7 +83,10 @@ export const RecommendCard = (props: RecommendCardProps) => {
               'w-[15rem] min-w-[15rem] bg-primary rounded-md cursor-pointer flex justify-center items-center gap-1',
               showMore.className,
             )}
-            onClick={() => router.push(showMore.url)}
+            onClick={() => {
+              onShowMoreClick?.();
+              router.push(showMore.url);
+            }}
           >
             <Text className="text-white">{showMore.text}</Text>
             <BackIcon className="rotate-180 text-white" />

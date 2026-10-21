@@ -21,7 +21,6 @@ import useCustomize from '@/common/hooks/useCustomize';
 import useModal from '@/common/hooks/useModal';
 import usePdfGenerator from '@/common/hooks/usePdfGenerator';
 import usePwa, { APP_DOWNLOAD_SOURCE_KEY } from '@/common/hooks/usePwa';
-import useShare from '@/common/hooks/useShare';
 import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
 import { NotificationPermissionModal } from '@/common/components/atom/notificationPermissionModal';
 import { Fragment } from '@/common/fragment';
@@ -40,6 +39,8 @@ import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
+import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
+import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -69,6 +70,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
+import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
 import { AppFrame } from '@/modules/hamdast/appFrame';
@@ -158,7 +160,9 @@ const Receipt = () => {
     book_id: bookId as string,
     center_id: centerId as string,
     pincode: pincode as string,
-  });
+    // Receipt data is stable for a booked visit; without these the default
+    // react-query config refetches on every window focus/remount.
+  }, { refetchOnWindowFocus: false, staleTime: 60_000 });
 
 
 
@@ -184,7 +188,6 @@ const Receipt = () => {
   const { removeBookApi, centerMap } = useBookAction();
   const shouldShowRateAppModal = useFeatureIsOn('receipt:rate-app-modal');
   const rateAppModalInfo = useFeatureValue<any>('receipt:rate-app-info', {});
-  const share = useShare();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPednding = useUserInfoStore(state => state.pending);
   const serverTime = useGetServerTime();
@@ -745,7 +748,46 @@ const Receipt = () => {
     !turnStatus?.deletedTurn;
   const showSecondaryReceiptActions = showConsultSupportFallback || showOptionalButton || turnStatus.requestedTurn;
 
-  const handleRemoveBookTurn = () => {
+  const cancellationPolicy = getCancellationPolicyStatus.data?.data;
+  const isRefundChoiceOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
+  // سیاست لغو امروز فقط برای server_id≠1 گرفته می‌شود؛ با فلگ انتخاب مقصد، برای server_id=1 (مثل ویزیت آنلاین) هم.
+  const needsCancellationPolicy = bookDetailsData?.doctor?.server_id != 1 || isRefundChoiceOn;
+  // server_id≠1: همان شرط امروز. server_id=1 با فلگ: فقط وقتی واقعاً در حال گرفتن است (کوئری غیرفعال بی‌داده همیشه isLoading است).
+  const policyLoading =
+    bookDetailsData?.doctor?.server_id != 1
+      ? getCancellationPolicyStatus.isLoading
+      : isRefundChoiceOn && getCancellationPolicyStatus.isFetching;
+  // فلگ بعد از کلیک روشن شد (مثلاً لاگین وسط کار): سیاست را همان موقع بگیر.
+  useEffect(() => {
+    if (
+      removeModalProps.isOpen &&
+      bookDetailsData?.doctor?.server_id == 1 &&
+      isRefundChoiceOn &&
+      !getCancellationPolicyStatus.isFetched &&
+      !getCancellationPolicyStatus.isFetching
+    )
+      getCancellationPolicyStatus.refetch();
+  }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
+  const refundChoice = useRefundDestinationChoice({
+    bookId: bookId as string,
+    isOpen: removeModalProps.isOpen,
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
+    eligible:
+      !turnStatus.requestedTurn &&
+      getCancellationPolicyStatus.isSuccess &&
+      !!cancellationPolicy?.is_paid &&
+      !!cancellationPolicy?.refundable,
+  });
+
+  /** Saves the refund destination the patient picked; `false` = do not cancel. */
+  const commitRefundChoice = async () => {
+    if (await refundChoice.commit()) return true;
+    toast.error('ثبت مقصد استرداد انجام نشد. لطفاً دوباره تلاش کنید.');
+    return false;
+  };
+
+  const handleRemoveBookTurn = async () => {
+    if (!(await commitRefundChoice())) return;
     removeBookApi.mutate(
       {
         center_id: bookDetailsData.center_id,
@@ -839,8 +881,12 @@ const Receipt = () => {
     );
   };
 
-  const handleBookInPerson = () => {
+  const handleBookInPerson = async () => {
     setIsBookInPersonLoading(true);
+    if (!(await commitRefundChoice())) {
+      setIsBookInPersonLoading(false);
+      return;
+    }
     removeBookApi.mutate(
       {
         center_id: bookDetailsData.center_id,
@@ -898,7 +944,7 @@ const Receipt = () => {
   };
 
   const handleRemoveBookClick = () => {
-    if (bookDetailsData?.doctor?.server_id != 1) {
+    if (needsCancellationPolicy) {
       getCancellationPolicyStatus.remove();
       getCancellationPolicyStatus.refetch();
     }
@@ -909,12 +955,72 @@ const Receipt = () => {
     handleOpenRemoveModal();
   };
 
-  const handleShareAction = () => {
-    share({
-      text: `رسید نوبت ${doctorName} برای ${bookDetailsData?.patient?.name} ${bookDetailsData?.patient?.family}`,
-      title: 'رسیدنوبت',
-      url: bookDetailsData.share_url,
-    });
+  // The receipt short link builds only when the «لینک قبض نوبت» row is
+  // clicked; the built value stays in page state so later copies never call
+  // saman again.
+  const [receiptLink, setReceiptLink] = useState<{ status: 'idle' | 'building' | 'ready' | 'error'; url?: string }>({
+    status: 'idle',
+  });
+  const handleBuildReceiptLink = async () => {
+    if (receiptLink.status === 'building' || receiptLink.status === 'ready') return;
+    if (!bookDetailsData?.book_id) return;
+    setReceiptLink({ status: 'building' });
+    try {
+      const { data } = await getReceiptShareUrl({
+        book_id: bookId as string,
+        center_id: centerId as string,
+        ...(pincode ? { pincode: pincode as string } : {}),
+      });
+      const shareUrl = data?.share_url ?? data?.data?.share_url;
+      if (!shareUrl) {
+        splunkInstance('booking').sendEvent({
+          group: 'receipt_share',
+          type: 'share_link_failed',
+          event: {
+            book_id: bookDetailsData?.book_id,
+            center_id: centerId,
+            error_code: 'SHARE_URL_EMPTY',
+          },
+        });
+        setReceiptLink({ status: 'error' });
+        toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+        return;
+      }
+      splunkInstance('booking').sendEvent({
+        group: 'receipt_share',
+        type: 'share_link_created',
+        event: {
+          book_id: bookDetailsData?.book_id,
+          center_id: centerId,
+        },
+      });
+      setReceiptLink({ status: 'ready', url: shareUrl });
+      // The built link lands in the clipboard right away (same toast as the
+      // copyable rows). If the browser denies a delayed write, the row still
+      // shows the link and its copy icon is the manual path.
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        toast('کپی شد.', {
+          position: 'top-center',
+          className: '!bg-black !p-2 !text-white',
+          duration: 1000,
+        });
+      } catch {
+        // clipboard write rejected (no fresh gesture/permission) — ignore.
+      }
+    } catch {
+      splunkInstance('booking').sendEvent({
+        group: 'receipt_share',
+        type: 'share_link_failed',
+        event: {
+          book_id: bookDetailsData?.book_id,
+          center_id: centerId,
+          error_code: 'SHARE_URL_ERROR',
+        },
+      });
+      setReceiptLink({ status: 'error' });
+      toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+    }
   };
   const handleMyTrunButtonAction = () => {
     router.push({
@@ -1217,6 +1323,8 @@ const Receipt = () => {
 
             <BookInfo
               turnData={bookDetailsData}
+              receiptLinkData={receiptLink}
+              onBuildReceiptLink={handleBuildReceiptLink}
               loading={getReceiptDetails.isLoading}
               possibilityBeingVisited={possibilityBeingVisited}
               centerId={centerId?.toString()!}
@@ -1315,9 +1423,6 @@ const Receipt = () => {
                       <div className="flex space-s-3">
                         <Button block variant="secondary" onClick={pdfGenerator} disabled={isPdfGenerating}>
                           {isPdfGenerating ? 'در حال آماده‌سازی...' : 'دانلود رسید نوبت'}
-                        </Button>
-                        <Button block variant="secondary" onClick={handleShareAction}>
-                          اشتراک گذاری
                         </Button>
                       </div>
                       <div className="flex space-s-3">
@@ -1478,11 +1583,12 @@ const Receipt = () => {
             onConfirm={handleRemoveBookTurn}
             onBookInPerson={canShowBookInPersonBanner ? handleBookInPerson : undefined}
             reasons={onlineVisitCancelReasons}
-            isLoading={removeBookApi.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+            isLoading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
             isBookInPersonLoading={isBookInPersonLoading}
             showInPersonBanner={canShowBookInPersonBanner}
           >
-            {bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+            <RefundDestinationChoice choice={refundChoice} />
+            {!refundChoice.showChoice && bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
               <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
@@ -1498,7 +1604,8 @@ const Receipt = () => {
             title={turnStatus.requestedTurn ? 'آیا از لغو درخواست اطمینان دارید؟' : 'آیا از لغو نوبت اطمینان دارید؟'}
             {...removeModalProps}
           >
-            {bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
+            <RefundDestinationChoice choice={refundChoice} />
+            {!refundChoice.showChoice && bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.data?.data?.is_paid && (
               <Alert severity="warning" className="mb-4 flex items-center gap-3 p-3">
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
@@ -1513,7 +1620,7 @@ const Receipt = () => {
                 theme="error"
                 block
                 onClick={handleRemoveBookTurn}
-                loading={removeBookApi.isLoading || (bookDetailsData?.doctor?.server_id != 1 && getCancellationPolicyStatus.isLoading)}
+                loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
               >
                 {turnStatus.requestedTurn ? 'لغو درخواست' : 'لغو نوبت'}
               </Button>

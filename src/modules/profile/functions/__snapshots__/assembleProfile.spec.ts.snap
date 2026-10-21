@@ -152,12 +152,7 @@ exports[`assembleProfile with every piece equals the aggregator snapshot (client
     },
     "profile_backend": "legacy",
     "shouldFetchOnClient": false,
-    "similarLinks": [
-      {
-        "caption": "متخصص داخلی تهران",
-        "link": "/s/tehran/internal/",
-      },
-    ],
+    "similarLinks": [],
     "slug": "دکتر-تست-نمونه-0",
     "symptomes": [],
     "title": "تست نمونه، متخصص داخلی تهران، نوبت دهی آنلاین و شماره تلفن",

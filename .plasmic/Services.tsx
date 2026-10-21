@@ -11,6 +11,8 @@ import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineV
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
 import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
+import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { useCorporateProfilePrice } from '@/modules/corporate/livePrices';
 
 export interface ServicesProps extends DefaultServicesProps {}
 
@@ -30,6 +32,9 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
     userCenterId: props.service?.user_center_id != null ? String(props.service.user_center_id) : undefined,
   });
   const ctaButton = onlineVisitCtaButtonProps(freeturnMs);
+  const onlinePriceWithVat = useOnlineVisitPriceWithVat('profile');
+  // «ویزیت آنلاین سازمانی»: null for everyone but the one rolled-out account (corporate/rollout.ts)
+  const corporatePrice = useCorporateProfilePrice(isOnlineVisit ? props.service?.free_price : undefined, onlinePriceWithVat);
   const onlineAbsentFetcher =
     isOnlineVisit && slug
       ? { props: { url: onlineVisitAbsentScoreUrl(slug) } }
@@ -50,6 +55,7 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
       httpRestApiFetcher={onlineAbsentFetcher}
       waitingTimeInfo={hideConsultWaitingTime(props.waitingTimeInfo)}
       button={{ ...ctaButton, 'data-profile-booking-cta': 'online' } as any}
+      priceSlot={corporatePrice ?? undefined}
     />
   );
 }

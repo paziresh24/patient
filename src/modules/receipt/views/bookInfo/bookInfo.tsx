@@ -20,10 +20,13 @@ interface PaymentDetailsProps {
    * Hides legacy "days" so targeted doctors don't flash "تا ۳ روز" before GB turns on.
    */
   doctorProfilePending?: boolean;
+  /** On-demand receipt short link state + builder (row renders it in place). */
+  receiptLinkData?: { status: 'idle' | 'building' | 'ready' | 'error'; url?: string };
+  onBuildReceiptLink?: () => void;
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -94,9 +97,9 @@ export const BookInfo = (props: PaymentDetailsProps) => {
                 ? turnData.selected_online_visit_channel?.type
                 : turnData.doctor?.online_visit_channels?.[0]?.type,
               messengerList: messengers,
-              receiptLink: turnData?.share_url,
               centerId: centerId,
               bookId: bookId ?? turnData?.book_id,
+              receiptLink: receiptLinkData ? { ...receiptLinkData, onBuild: onBuildReceiptLink } : undefined,
               patientInfo: {
                 name: `${turnData?.patient?.name} ${turnData?.patient?.family}`,
                 cell: turnData?.patient?.cell,

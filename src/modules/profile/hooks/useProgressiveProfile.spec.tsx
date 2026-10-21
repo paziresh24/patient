@@ -57,7 +57,6 @@ jest.mock('@/modules/profile/functions/profilePieces', () => {
     fetchGallery: mockGate('gallery'),
     fetchPageView: mockGate('pv'),
     fetchOnlineServices: mockGate('online'),
-    fetchInternalLinks: mockGate('links'),
     fetchUserData: mockGate('user'),
     fetchWidgets: mockGate('widgets'),
     fetchBikoInsurance: mockGate('biko'),

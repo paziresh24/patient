@@ -1,44 +1,83 @@
 import { apiGatewayClient } from '@/common/apis/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+
+// قرارداد عین سوییچ «مراجعین من» در نلسون‌فرانت (services/bookListApi.ts، ۲۰۲۶-۱۰-۱۲).
+
+const ONLINE_VISIT_SERVICE_TYPE_ID = 8;
 
 export interface UserCenterService {
-  user_center_id: string;
-  active_booking?: boolean;
+  can_booking?: number | string;
+  service_type_id?: number | string;
+  [key: string]: unknown;
 }
 
-export interface UserCenterServicesResponse {
-  data?: UserCenterService[];
-}
-
-export const getUserCenterServices = async (params: { user_center_id: string; server_id: number }) => {
-  const { data } = await apiGatewayClient.get<UserCenterServicesResponse>('/v1/user-center-services', { params });
-  return data;
+const unwrapItems = <T>(data: unknown): T[] => {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === 'object') {
+    const obj = data as Record<string, unknown>;
+    if (Array.isArray(obj.items)) return obj.items as T[];
+    if (obj.data && typeof obj.data === 'object') {
+      const inner = obj.data as Record<string, unknown>;
+      if (Array.isArray(inner.items)) return inner.items as T[];
+      if (Array.isArray(inner.data)) return inner.data as T[];
+    }
+    if (Array.isArray(obj.data)) return obj.data as T[];
+  }
+  return [];
 };
 
-export const toggleOnlineVisitBooking = async (payload: { user_center_id: string; can_booking: '0' | '1' }) => {
-  const { data } = await apiGatewayClient.patch('/v1/canbookingon&off', payload);
-  return data;
+/**
+ * مسیر جنرال لوتولی — مسیر قدیمی /v1/user-center-services روی گیت‌وی حذف شده (۴۰۴)
+ * و سوییچ همیشه «غیرفعال» دیده می‌شد.
+ */
+export const getUserCenterServices = async (userCenterId: string): Promise<UserCenterService[]> => {
+  const { data } = await apiGatewayClient.get('/v1/luthuli/user-center-services', {
+    params: { user_center_id: userCenterId, server_id: 1 },
+  });
+  return unwrapItems<UserCenterService>(data);
 };
 
-export const useOnlineVisitServices = (userCenterId?: string) =>
+/** وضعیت on/off از ردیف service_type_id=8 — نه هر ردیفی که روی همان user_center هست */
+export const getOnlineVisitCanBooking = (services: UserCenterService[] | null | undefined): number => {
+  const online = services?.find(row => Number(row?.service_type_id) === ONLINE_VISIT_SERVICE_TYPE_ID);
+  return Number(online?.can_booking ?? 0);
+};
+
+export const useOnlineVisitStatus = (userCenterId?: string) =>
   useQuery(
     ['doctorHome', 'onlineVisitServices', userCenterId],
-    () => getUserCenterServices({ user_center_id: userCenterId!, server_id: 1 }),
+    async () => getOnlineVisitCanBooking(await getUserCenterServices(userCenterId!)),
     {
       enabled: !!userCenterId,
       staleTime: 60 * 1000,
     },
   );
 
-export const useToggleOnlineVisit = () => {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: toggleOnlineVisitBooking,
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries(['doctorHome', 'onlineVisitServices', variables.user_center_id]);
-    },
+/** تعداد نوبت‌های آینده — قبل از غیرفعال‌سازی مسیر قدیمی (برای پرسش لغو نوبت‌ها) */
+export const getOnlineVisitCountAfterDeactivation = async (userCenterId: string): Promise<number> => {
+  const { data: res } = await apiGatewayClient.get('/v1/Onlinevisit-doctor-appointments-after-deactivation-time', {
+    params: { user_center_id: userCenterId },
   });
+  const data = res?.data ?? res ?? {};
+  return Number(data.count_id ?? data.count ?? 0);
+};
+
+/** این سرویس سوییچ است: وضعیت «فعلی» را می‌گیرد و برعکسش می‌کند؛ read-back سرور ملاک است */
+export const toggleCanBooking = async (userCenterId: string, currentCanBooking: number): Promise<number> => {
+  const { data } = await apiGatewayClient.patch('/v1/canbookingon&off', {
+    can_booking: String(currentCanBooking),
+    user_center_id: userCenterId,
+  });
+  const rows = unwrapItems<{ can_booking?: number | string }>(data);
+  return Number(rows[0]?.can_booking ?? 0);
+};
+
+export const deleteBooksAfterDeactiveOnlineVisit = async (userCenterId: string): Promise<unknown> => {
+  const { data } = await apiGatewayClient.patch('/v1/delete-book-after-deactive-online-visit', {
+    can_booking: '0',
+    user_center_id: userCenterId,
+  });
+  return data;
 };
 
 // --- ov-booking-guard (پیایلوت: فقط پزشکانِ فلگ‌خورده — بک‌اند: لوتولی) ---
@@ -88,10 +127,10 @@ export const deleteBooksAfterDeactiveOnlineVisitGuarded = async (userCenterId: s
   return data;
 };
 
-/** بعد از تغییر از مسیر گارد، کش وضعیت (user-center-services) را هم تازه کن — مثل mutation مسیر قدیمی */
-export const useInvalidateOnlineVisitServices = () => {
+/** بعد از تغییر، read-back سرور را مستقیم در کش وضعیت بگذار (بدون رفت‌وبرگشت دوباره) */
+export const useSetOnlineVisitStatus = () => {
   const queryClient = useQueryClient();
 
-  return (userCenterId: string) =>
-    queryClient.invalidateQueries(['doctorHome', 'onlineVisitServices', userCenterId]);
+  return (userCenterId: string, canBooking: number) =>
+    queryClient.setQueryData(['doctorHome', 'onlineVisitServices', userCenterId], canBooking);
 };

@@ -5,6 +5,7 @@ import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import classNames from '@/common/utils/classNames';
 import {
+  getCallIdFromQuery,
   getHamiChatIdFromAppRoute,
   getHamiChatIdFromPath,
   getHamiPathFromUrl,
@@ -15,6 +16,7 @@ import {
   toAppChatsRouteFromHamiPath,
   toHamiIframeSrc,
   toHamiPathFromAppRoute,
+  withCallParam,
 } from '@/modules/hami/chatsRouting';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
@@ -91,7 +93,7 @@ export const ChatsPage = (props: any) => {
   useEffect(() => {
     if (!router.isReady) return;
 
-    const hamiPath = toHamiPathFromAppRoute(router.query.hami);
+    const hamiPath = withCallParam(toHamiPathFromAppRoute(router.query.hami), getCallIdFromQuery(router.query.call));
     const inChatDetail = isHamiChatDetailFromAppRoute(router.query.hami);
     setShowBottomNavigation(isHamiMainChatsUrl(hamiPath));
     setIsChatDetail(inChatDetail);

@@ -24,7 +24,6 @@ const full = {
   pageView: 15238,
   onlineServices: R.onlineServices,
   onlineChannels: R.onlineChannels,
-  internalLinks: R.internalLinks,
   userData: { user_id: 777 },
   widgets: { widgets: [], widgetsData: {} },
   bikoInsurance: null,
@@ -61,7 +60,7 @@ describe('assembleProfile', () => {
   });
 
   it('failed piece (null) yields the same empty value the aggregator used', () => {
-    const { props } = assembleProfile({ ...full, gallery: null, internalLinks: null } as any, ctx);
+    const { props } = assembleProfile({ ...full, gallery: null, fullProfile: null } as any, ctx);
     expect(props.media?.gallery ?? []).toEqual([]);
     expect(Array.isArray(props.similarLinks)).toBe(true);
   });

@@ -9,6 +9,7 @@ import {
   resolveApi,
   setUxIssueContext,
   startUxIssueRum,
+  timingFields,
   type UxIssuePayload,
 } from './uxIssue';
 
@@ -145,6 +146,33 @@ describe('UX issue detector — slow, failed and fine calls', () => {
     });
     expect(JSON.stringify(sent[0])).not.toContain('0912');
     expect(JSON.stringify(sent[0])).not.toContain('secret-token');
+  });
+
+  it('adds Resource Timing to a slow call so browser time can be told from network time', () => {
+    const getTiming = jest.fn((url, startedAt, endedAt) => ({ rt_start_delay: 40, rt_duration: 6000, rt_after: 10, rt_wait: 900 }));
+    const { detector, sent, advance } = setup({ getTiming });
+    const config = detector.onRequest({ baseURL: 'https://api.paziresh24.com', url: '/user/v1/book/book-9?x=1' });
+    advance(7000);
+    detector.onResponse({ config, status: 200, headers: {}, data: { status: 1 } });
+    expect(getTiming).toHaveBeenCalledWith('https://api.paziresh24.com/user/v1/book/book-9?x=1', 1000, 8000);
+    expect(sent[0]).toMatchObject({ event_type: 'slow_api', api: 'user_book', rt_start_delay: 40, rt_duration: 6000, rt_after: 10, rt_wait: 900 });
+    expect(JSON.stringify(sent[0])).not.toContain('book-9');
+  });
+
+  it('adds Resource Timing to a failed call, and sends the event without it when none is found', () => {
+    const { detector, sent, advance } = setup({ getTiming: () => undefined });
+    const config = detector.onRequest(bookConfig());
+    advance(30000);
+    detector.onError({ config, code: 'ECONNABORTED' });
+    expect(sent[0]).toMatchObject({ event_type: 'api_failed', reason: 'timeout', duration_ms: 30000 });
+    expect(sent[0]).not.toHaveProperty('rt_duration');
+  });
+
+  it('turns a Resource Timing entry into rt_* fields and leaves out what the browser hides', () => {
+    const hidden = { startTime: 1050, duration: 5000, responseEnd: 6050, domainLookupStart: 0, domainLookupEnd: 0, connectStart: 0, connectEnd: 0, secureConnectionStart: 0, requestStart: 0, responseStart: 0, serverTiming: [], nextHopProtocol: 'h2' };
+    expect(timingFields(hidden as any, 1000, 6100)).toEqual({ rt_start_delay: 50, rt_duration: 5000, rt_after: 50, rt_protocol: 'h2' });
+    const open = { ...hidden, domainLookupStart: 1050, domainLookupEnd: 1070, connectStart: 1070, connectEnd: 1370, secureConnectionStart: 1190, requestStart: 1370, responseStart: 5370, serverTiming: [{ name: 'total', duration: 282 }] };
+    expect(timingFields(open as any, 1000, 6100)).toMatchObject({ rt_dns: 20, rt_connect: 300, rt_tls: 180, rt_wait: 4000, rt_download: 680, rt_edge_total: 282 });
   });
 
   it('stays silent for a fast call', () => {

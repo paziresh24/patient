@@ -95,6 +95,8 @@ export type PlasmicServices__ArgsType = {
   seo?: any;
   onEvent?: () => void;
   onlineVisitButtonsToFactorDestinationB?: any;
+  /** Optional: replaces the online-visit price in the header (corporate coverage). */
+  priceSlot?: React.ReactNode;
 };
 type ArgPropType = keyof PlasmicServices__ArgsType;
 export const PlasmicServices__ArgProps = new Array<ArgPropType>(
@@ -106,6 +108,7 @@ export const PlasmicServices__ArgProps = new Array<ArgPropType>(
   'seo',
   'onEvent',
   'onlineVisitButtonsToFactorDestinationB',
+  'priceSlot',
 );
 
 export type PlasmicServices__OverridesType = {
@@ -126,6 +129,8 @@ export interface DefaultServicesProps {
   seo?: any;
   onEvent?: () => void;
   onlineVisitButtonsToFactorDestinationB?: any;
+  /** Optional: replaces the online-visit price in the header (corporate coverage). */
+  priceSlot?: React.ReactNode;
   type?: SingleChoiceArg<'onlineVisit'>;
   className?: string;
 }
@@ -239,7 +244,9 @@ function PlasmicServices__RenderFunc(props: {
             [sty.texttype_onlineVisit__uOdnm7QAlK]: hasVariant($state, 'type', 'onlineVisit'),
           })}
         >
-          {hasVariant($state, 'type', 'onlineVisit') ? (
+          {hasVariant($state, 'type', 'onlineVisit') && ($props as PlasmicServices__ArgsType).priceSlot ? (
+            ($props as PlasmicServices__ArgsType).priceSlot
+          ) : hasVariant($state, 'type', 'onlineVisit') ? (
             <React.Fragment>
               {(() => {
                 try {

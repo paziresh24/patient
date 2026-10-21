@@ -4,6 +4,7 @@ import { Center } from '@/common/types/doctorParams';
 import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
+import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
 
 type Filter = {
   items: {
@@ -150,6 +151,10 @@ export const useSearch = () => {
   // markup (which still reads `searchConsultResponse.search.result[...]`) keeps rendering byte-identical
   // output. `is_promoted` is stamped onto the card item itself so the generic result-card repeater can
   // branch its click analytics off `currentItem.is_promoted` without any new prop plumbing.
+  // «نوبت حضوری» filter: search-service already leaves out the promoted card and the online-visit
+  // button; the front-end only clears the price line it builds itself (functions/inPersonView.ts).
+  const inPersonView = isInPersonView(query.turn_type);
+
   const searchConsultResponseData = useMemo(() => {
     if (!promotedOnlineVisit) return {};
     const items = [
@@ -228,10 +233,12 @@ export const useSearch = () => {
 
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
+  const shownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
+
   return {
     isLanding,
     isLoading,
-    result,
+    result: shownResult,
     isSuccess: searchRequest.isSuccess,
     isError: searchRequest.isError,
     error: searchRequest.error,
@@ -248,6 +255,7 @@ export const useSearch = () => {
     selectedSubCategory,
     searchCity,
     isConsult,
+    isInPersonView: inPersonView,
     search,
     responseData: searchRequest?.data ?? {},
     searchConsultResponseData,

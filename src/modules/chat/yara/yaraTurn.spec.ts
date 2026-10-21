@@ -9,12 +9,18 @@ const res = (over: Partial<TurnResponse> = {}) => ({ mode: 'chat', ...over }) as
 
 describe('fallbackSearchUrl — the patient’s own words are the escape hatch', () => {
   it('کلِ جمله را encode می‌کند، نه فقط بخشی از آن', () => {
-    expect(fallbackSearchUrl('درد قفسه سینه دارم')).toBe('/s/?text=%D8%AF%D8%B1%D8%AF%20%D9%82%D9%81%D8%B3%D9%87%20%D8%B3%DB%8C%D9%86%D9%87%20%D8%AF%D8%A7%D8%B1%D9%85');
+    expect(fallbackSearchUrl('درد قفسه سینه دارم')).toBe('/s/?text=%D8%AF%D8%B1%D8%AF%20%D9%82%D9%81%D8%B3%D9%87%20%D8%B3%DB%8C%D9%86%D9%87%20%D8%AF%D8%A7%D8%B1%D9%85&ref=yara_chat_exit');
   });
 
   it('کاراکترهای خطرناکِ URL را نشت نمی‌دهد', () => {
     // verify-the-verifier: حذفِ encodeURIComponent این را قرمز می‌کند
-    expect(fallbackSearchUrl('a&b=c #d')).toBe('/s/?text=a%26b%3Dc%20%23d');
+    expect(fallbackSearchUrl('a&b=c #d')).toBe('/s/?text=a%26b%3Dc%20%23d&ref=yara_chat_exit');
+  });
+
+  it('با نشانِ یارا می‌رود تا جستجو همان مسیرِ کادرِ جستجو را بگیرد', () => {
+    // owner 2026-10-16: a search a patient reaches from inside the site gets the search-box route;
+    // a bare `/s/?text=` is answered by the old engine (no generic-search card style).
+    expect(new URL(fallbackSearchUrl('قلب'), 'https://www.paziresh24.com').searchParams.get('ref')).toBe('yara_chat_exit');
   });
 });
 

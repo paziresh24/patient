@@ -1,5 +1,7 @@
 import Alert from '@/common/components/atom/alert';
 import Skeleton from '@/common/components/atom/skeleton';
+import Copy from '@/common/components/atom/copy';
+import Text from '@/common/components/atom/text/text';
 import InfoIcon from '@/common/components/icons/info';
 import { WarningIcon } from '@/common/components/icons/warning';
 import { formatOnlineVisitPatientBookTime } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
@@ -34,7 +36,12 @@ interface TurnDetailsDataParam {
     /** When true, label is «مدت همراهی پزشک» instead of «مدت زمان گفت‌وگو». */
     useDoctorAccompanimentLabel?: boolean;
     centerName: string;
-    receiptLink?: string;
+    /** On-demand receipt short link — built only when the row is clicked. */
+    receiptLink?: {
+      status: 'idle' | 'building' | 'ready' | 'error';
+      url?: string;
+      onBuild?: () => void;
+    };
     centerPhone?: string;
     address?: string;
     centerId: string;
@@ -67,7 +74,6 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
     centerId,
     bookId,
     patientInfo,
-    receiptLink,
     rules,
     doctorPhone,
     durationConversation,
@@ -80,8 +86,51 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
     isDeleted,
     doctorName,
     channels,
-    service
+    service,
+    receiptLink
   } = data;
+
+  // The receipt short link builds only when the row is clicked; until then the
+  // value is a link-styled prompt, while building it is inert text, and once
+  // ready it is the short link itself with the copy affordance (RowText).
+  const receiptLinkRow = () => {
+    if (receiptLink?.status === 'ready') {
+      return {
+        id: 14,
+        name: 'لینک قبض نوبت',
+        value: receiptLink.url,
+        copyable: true,
+        shouldShow: true,
+        type: 'Text',
+        isBoldValue: false,
+      };
+    }
+    // Idle/error and building states render the SAME Copy atom as the ready
+    // state (identical DOM ⇒ identical row height); onClick replaces the copy
+    // handler so clicking starts the build, and while building the row is
+    // inert and dimmed.
+    const isBuilding = receiptLink?.status === 'building';
+    return {
+      id: 14,
+      name: 'لینک قبض نوبت',
+      value: createElement(
+        Copy,
+        {
+          value: receiptLink?.url ?? '',
+          className: isBuilding ? 'pointer-events-none opacity-60' : undefined,
+          onClick: () => !isBuilding && receiptLink?.onBuild?.(),
+        },
+        createElement(
+          Text,
+          { fontWeight: 'medium', fontSize: 'sm' },
+          isBuilding ? 'در حال ساخت لینک...' : 'کپی لینک قبض',
+        ),
+      ),
+      shouldShow: true,
+      type: 'Text',
+      isBoldValue: false,
+    };
+  };
 
   if (service?.service_type_id == 9) {
     const isOnlineVisit = centerType === CenterType.consult;
@@ -103,14 +152,7 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
         type: 'Text',
         isBoldValue: false,
       },
-      {
-        id: 4,
-        name: 'لینک قبض نوبت',
-        value: receiptLink,
-        copyable: true,
-        type: 'Text',
-        isBoldValue: false,
-      },
+      receiptLinkRow(),
       {
         id: 5,
         name: 'توضیحات',
@@ -304,15 +346,7 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
       type: 'Text',
       isBoldValue: false,
     },
-    {
-      id: 14,
-      name: 'لینک قبض نوبت',
-      value: receiptLink,
-      copyable: true,
-      shouldShow: centerType === CenterType.consult,
-      type: 'Text',
-      isBoldValue: false,
-    },
+    receiptLinkRow(),
     {
       id: 15,
       name: 'اطلاعات بیمار',

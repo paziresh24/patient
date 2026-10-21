@@ -13,6 +13,9 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useShare from '@/common/hooks/useShare';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
+import { useGetBookingInvoice } from '@/modules/receipt/apis/bookingInvoice';
+import { buildInvoiceSummary, KatibeInvoiceState } from '@/modules/receipt/utils/invoiceSummary';
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import md5 from 'md5';
 import { useRouter } from 'next/router';
@@ -26,6 +29,8 @@ const Invoice = () => {
   const share = useShare();
 
   const userId = useUserInfoStore(state => state.info.id);
+  const isLogin = useUserInfoStore(state => state.isLogin);
+  const isPaidAmountInvoiceOn = useFeatureIsOn('booking:invoice-paid-amount');
 
   const userPincode = (pincode as string) ?? (userId && md5(userId));
   const getReceiptDetails = useGetReceiptDetails({
@@ -35,6 +40,18 @@ const Invoice = () => {
   });
 
   const bookDetailsData = useMemo(() => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data, [getReceiptDetails.status]);
+
+  // Shared links (?pincode=) are opened by people who are not the payer: keep the legacy view.
+  const useKatibeAmounts = isPaidAmountInvoiceOn && isLogin && !pincode;
+  const getBookingInvoice = useGetBookingInvoice(bookId as string, useKatibeAmounts);
+  const katibeState: KatibeInvoiceState = !useKatibeAmounts
+    ? { status: 'off' }
+    : getBookingInvoice.isSuccess
+    ? { status: 'success', data: getBookingInvoice.data }
+    : getBookingInvoice.isError
+    ? { status: 'error' }
+    : { status: 'loading' };
+  const summary = buildInvoiceSummary(bookDetailsData?.services, centerId as string, katibeState);
 
   const bookInfo = [
     {
@@ -69,11 +86,11 @@ const Invoice = () => {
 
   return (
     <div className="relative flex-grow p-0 bg-white print:p-0 md:py-14">
-      {!isShowInvoice && (
+      {(!isShowInvoice || summary.blockedMessage) && (
         <div className="absolute inset-0 z-30 flex flex-col items-center justify-center space-y-4 bg-white/80">
           <ErrorIcon className="text-red-600" />
           <Text fontSize="lg" fontWeight="bold" className="text-red-600">
-            شرایط نمایش فاکتور وجود ندارد
+            {summary.blockedMessage ?? 'شرایط نمایش فاکتور وجود ندارد'}
           </Text>
         </div>
       )}
@@ -114,31 +131,51 @@ const Invoice = () => {
             </tr>
           </thead>
           <tbody>
-            {bookDetailsData.services?.map((item: any, index: number) => (
-              <tr key={item.id}>
-                {[
-                  index + 1,
-                  item.title,
-                  addCommas(item.service_free_price ?? 0),
-                  addCommas(item.discount ?? 0),
-                  addCommas(item.cost ?? 0),
-                ].map(col => (
-                  <td key={col} className="p-3 text-center border border-slate-200">
+            {summary.services.map((item, index) => (
+              <tr key={item.key}>
+                {[index + 1, item.title, addCommas(item.price), addCommas(item.discount), addCommas(item.final)].map((col, colIndex) => (
+                  <td key={colIndex} className="p-3 text-center border border-slate-200">
                     {col}
                   </td>
                 ))}
               </tr>
             ))}
+            {summary.extraRows.map(row => (
+              <tr key={row.key}>
+                <td colSpan={4} className="p-3 border text-end border-slate-200">
+                  {row.title}
+                </td>
+                <td className="p-3 text-center border border-slate-200">
+                  {row.amount < 0 ? `-${addCommas(-row.amount)}` : addCommas(row.amount)}
+                </td>
+              </tr>
+            ))}
             <tr>
               <td colSpan={4} className="p-3 font-bold border text-end border-slate-200">
-                جمع هزینه ها:
+                {summary.totalLabel}
               </td>
               <td className="p-3 font-bold text-center border border-slate-200">
-                {addCommas((bookDetailsData.services as any[])?.reduce((prev, current) => (prev += current.cost ?? 0), 0))}
+                {summary.loading ? <Loading /> : summary.total != null ? addCommas(summary.total) : '—'}
               </td>
             </tr>
+            {summary.note && (
+              <tr>
+                <td colSpan={5} className="p-3 text-sm text-center border border-slate-200">
+                  {summary.note}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
+        {summary.paymentRows.length > 0 && (
+          <div className="flex flex-col mt-4 space-y-1 text-sm md:text-base">
+            {summary.paymentRows.map(row => (
+              <div key={row.key} className="space-s-1">
+                <span>{row.title}</span>:<span className="font-semibold">{row.value}</span>
+              </div>
+            ))}
+          </div>
+        )}
         <div className="py-6 pe-11 text-end">
           <span>مهر و امضاء</span>
         </div>
@@ -155,7 +192,7 @@ const Invoice = () => {
           >
             اشتراک گذاری
           </Button>
-          <Button onClick={() => window.print()} size="sm" icon={<PrinterIcon className="w-5 h-5" />}>
+          <Button onClick={() => window.print()} disabled={summary.loading || !!summary.blockedMessage} size="sm" icon={<PrinterIcon className="w-5 h-5" />}>
             چاپ
           </Button>
         </div>

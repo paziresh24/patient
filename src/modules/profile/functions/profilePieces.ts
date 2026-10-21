@@ -9,7 +9,6 @@ import { getDoctorImage } from '@/common/apis/services/doctor/getDoctorImage';
 import { getDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import { getDoctorKeywordTags } from '@/common/apis/services/doctor/getDoctorKeywordTags';
 import { getDoctorInsuranceFromBiko } from '@/common/apis/services/biko/getDoctorInsurance';
-import { internalLinks } from '@/common/apis/services/profile/internalLinks';
 import { getReviews } from '@/common/apis/services/reviews/getReviews';
 import { CENTERS } from '@/common/types/centers';
 import { fetchDoctorGalleryFromDrprofile } from '@/modules/profile/utils/fetchDoctorGalleryFromDrprofile';
@@ -51,7 +50,6 @@ export type ProfilePieces = {
   pageView?: number | null;
   onlineServices?: any[] | null;
   onlineChannels?: string[];
-  internalLinks?: any[] | null;
   userData?: any | null;
   widgets?: { widgets: any[]; widgetsData: any };
   bikoInsurance?: any | null;
@@ -157,9 +155,6 @@ export const fetchOnlineServices = async (slug: string): Promise<{ services: any
     channels: c.status === 'fulfilled' ? (c.value as any) : [],
   };
 };
-
-export const fetchInternalLinks = (links: string[]): Promise<any[] | null> =>
-  links.length ? settled<any>(internalLinks({ links }), null) : Promise.resolve([]);
 
 export const fetchUserData = async (slug: string) => {
   try {
@@ -339,46 +334,4 @@ export const resolveExpertisesWithGroups = (p: ProfilePieces, expertises: any) =
           })),
   };
   return { expertisesWithGroups, normalizedGroupExpertises };
-};
-
-const getProdLikeRelatedSpecialityLinks = ({ centers, group_expertises }: any): string[] => {
-  const groups = (Array.isArray(group_expertises) ? group_expertises : []).filter((group: any) => {
-    const groupId = group?.group_id ?? group?.id;
-    return groupId !== 35;
-  });
-  const uniqueCitySlugs = (Array.isArray(centers) ? centers : [])
-    .filter((center: any) => center?.city_en_slug && String(center?.id) !== IGNORED_CENTER_ID)
-    .map((center: any) => center.city_en_slug)
-    .filter((slug: string, index: number, array: string[]) => array.indexOf(slug) === index);
-
-  const expertiseLinks: string[] = [];
-  const consultLinks: string[] = [];
-  const cityLinks: string[] = [];
-
-  groups.forEach((group: any) => {
-    const slug = group?.en_slug || group?.slug;
-    if (!slug) return;
-    expertiseLinks.push(`/s/ir/${slug}/`);
-    consultLinks.push(`/consult/${slug}/`);
-  });
-  uniqueCitySlugs.forEach(citySlug => {
-    cityLinks.push(`/s/${citySlug}/doctor/`, `/s/${citySlug}/center/`);
-  });
-
-  return Array.from(new Set([...expertiseLinks, ...cityLinks, ...consultLinks]));
-};
-
-/**
- * Same inputs as before: overwritten centers (online-service hydration only touches the consult
- * center's services, never city slugs) + group expertises normalized from the expertise piece.
- */
-export const resolveRelatedSpecialityLinks = (p: ProfilePieces): string[] => {
-  const { centers, expertises } = runOverwrite(p);
-  const { expertisesWithGroups, normalizedGroupExpertises } = resolveExpertisesWithGroups(p, expertises);
-  return getProdLikeRelatedSpecialityLinks({
-    centers,
-    group_expertises: expertisesWithGroups.group_expertises?.length
-      ? expertisesWithGroups.group_expertises
-      : normalizedGroupExpertises,
-  });
 };

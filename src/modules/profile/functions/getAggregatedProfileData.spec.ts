@@ -27,7 +27,6 @@ jest.mock('@/common/apis/services/doctor/getDoctorCenterServices', () => ({ getD
 jest.mock('@/common/apis/services/doctor/getDoctorOnlineChannels', () => ({ getDoctorOnlineChannels: jest.fn(async () => R.onlineChannels) }));
 jest.mock('@/common/apis/services/doctor/getDoctorKeywordTags', () => ({ getDoctorKeywordTags: jest.fn(async () => []) }));
 jest.mock('@/modules/profile/utils/fetchDoctorGalleryFromDrprofile', () => ({ fetchDoctorGalleryFromDrprofile: jest.fn(async () => R.gallery) }));
-jest.mock('@/common/apis/services/profile/internalLinks', () => ({ internalLinks: jest.fn(async () => R.internalLinks) }));
 jest.mock('@/common/apis/services/biko/getDoctorInsurance', () => ({ getDoctorInsuranceFromBiko: jest.fn(async () => R.bikoInsurance) }));
 jest.mock('@/modules/profile/functions/fetchDoctorCenterFacilities', () => ({ fetchDoctorCenterFacilitiesMap: jest.fn(async () => R.centerFacilities) }));
 jest.mock('./getProfileData', () => ({ getProfile: jest.fn(async () => ({ fullProfileData: null })) }));

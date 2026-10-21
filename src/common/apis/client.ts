@@ -194,6 +194,8 @@ export const drProfileClient = axios.create({
 
 export const samanClient = axios.create({
   baseURL: publicRuntimeConfig.SAMAN_BASE_URL ?? 'https://saman.paziresh24.com',
+  validateStatus: status => (status >= 200 && status < 300) || status === 423,
+  withCredentials: true,
   ...baseConfig,
 });
 
@@ -249,6 +251,22 @@ clinicClient.interceptors.response.use(
   err => {
     return Promise.reject(err);
   },
+);
+
+samanClient.interceptors.request.use(
+  config => {
+    if (getCookie('token')) {
+      (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
+    }
+    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
+      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    }
+    if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
+      (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    }
+    return config;
+  },
+  err => Promise.reject(err),
 );
 
 apiGatewayClient.interceptors.request.use(

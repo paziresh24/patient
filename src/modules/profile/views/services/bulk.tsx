@@ -3,9 +3,13 @@ import Card from '@/common/components/atom/card';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
-import NoBookingContact from '@/modules/samanBooking/NoBookingContact';
-import SubstituteDoctorsInline from '@/modules/samanBooking/SubstituteDoctorsInline';
+import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
+import type { JabazEntryProps } from '@/modules/jabaz/components/jabazEntry/jabazEntry';
+import dynamic from 'next/dynamic';
+
+// «جاباز» box: only the rollout user ever gets `jabaz` (see modules/jabaz/rollout), so nobody else downloads it.
+const JabazEntry = dynamic(() => import('@/modules/jabaz/components/jabazEntry/jabazEntry'), { ssr: false });
 
 interface BulkServiceProps {
   displayName: string;
@@ -13,10 +17,10 @@ interface BulkServiceProps {
   availableTime?: string;
   dcotorCity: string;
   inPersonCity?: string;
-  /** Profile centers — feed NoBookingContact (the doctor's own phone/address), shown above the substitutes. */
-  centers?: any[];
   /** Only show substitute when doctor has no bookable channel at all (online or in-person). Hidden when availableTime is set. */
   showSubstituteDoctor?: boolean;
+  /** «جاباز» box under the release time; only on the full-capacity state. */
+  jabaz?: JabazEntryProps;
 }
 
 export const BulkService = ({
@@ -25,8 +29,8 @@ export const BulkService = ({
   availableTime,
   dcotorCity,
   inPersonCity,
-  centers,
   showSubstituteDoctor = true,
+  jabaz,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
@@ -50,17 +54,16 @@ export const BulkService = ({
           </Text>
         </div>
       )}
+      {availableTime && jabaz && <JabazEntry {...jabaz} />}
       {shouldShowSubstitute && !customize.partnerKey && (
-        <>
-          <NoBookingContact centers={centers} displayName={displayName} />
-          <SubstituteDoctorsInline
-            displayName={displayName}
-            expertises={expertises}
-            doctorCity={dcotorCity}
-            inPersonCity={inPersonCity}
-            id="bulk-substitute-inline"
-          />
-        </>
+        <SubstituteDoctorButton
+          displayName={displayName}
+          expertises={expertises}
+          doctorCity={dcotorCity}
+          inPersonCity={inPersonCity}
+          buttonId="bulk-profile-button"
+          autoOpenDelay={6000}
+        />
       )}
       {shouldShowSubstitute && customize.partnerKey && (
         <PartnerSubstituteDoctorButton

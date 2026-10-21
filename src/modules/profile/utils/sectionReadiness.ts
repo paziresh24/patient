@@ -62,7 +62,7 @@ export function sectionReady(id: SectionId, p: ProfilePieces, seed: ProfileSeed 
     case 'insurance':
       return settled(p.bikoInsurance);
     case 'seo':
-      return settled(p.internalLinks);
+      return settled(p.fullProfile);
     case 'recommend':
       return settled(p.centers) && settled(p.expertise);
   }

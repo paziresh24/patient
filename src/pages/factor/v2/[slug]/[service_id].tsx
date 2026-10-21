@@ -16,9 +16,15 @@ import { useEffect, useMemo } from 'react';
 
 const Factor = () => {
   const {
-    query: { slug, service_id },
+    query: { slug, service_id, utm_source },
   } = useRouter();
   const doctorSlug = typeof slug === 'string' ? slug : '';
+  // Owner's call (2026-10-18): a patient arriving from the no-booking suggestion banner is paying
+  // for a doctor they did not originally search for, and the steepest drop in that funnel was right
+  // here (continue-to-payment → actually paying). A live "really online now" reassurance — scoped
+  // to only this referral, reusing the availability check this page already computes for everyone
+  // — targets that exact fear without changing the page for anyone else.
+  const fromSuggestionBanner = utm_source === 'online_visit_suggestion';
 
   // Record the whole online-visit invoice visit (not only from the login modal on) so
   // drop-offs before/at login can be reviewed in Clarity.
@@ -72,6 +78,12 @@ const Factor = () => {
       )}
       <div className="flex flex-col-reverse items-start w-full max-w-[1080px] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6 lg:px-6 lg:py-8 mb-[calc(6.25rem_+_env(safe-area-inset-bottom))] lg:mb-0">
         <div className="w-full min-w-0 z-10">
+          {fromSuggestionBanner && available && (
+            <div className="flex items-center gap-2 rounded-lg bg-green-50 border border-green-200 px-3.5 py-2.5 mb-3 mx-3 lg:mx-0">
+              <span className="w-2 h-2 rounded-full bg-green-600 flex-shrink-0" />
+              <span className="text-xs md:text-sm text-green-800 font-medium">این پزشک همین الان آنلاین و پاسخگوست</span>
+            </div>
+          )}
           <FactorWrapper
             key={`${doctorSlug}/${requestedServiceId}`}
             centerId={'5532'}

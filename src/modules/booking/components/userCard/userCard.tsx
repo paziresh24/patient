@@ -34,7 +34,21 @@ interface UserCardProps {
   editable?: boolean;
   /** Optional analytics hook (finalize page); no personal data is passed. */
   onTrack?: (type: string, event?: Record<string, unknown>) => void;
+  /** The account owner's card only: save the typed person as a family member instead of rewriting the account. */
+  onSaveAsOtherPerson?: (data: any) => Promise<boolean>;
+  /** The account owner's card only: open the "someone else" form. */
+  onOtherPerson?: () => void;
+  /** The account owner's card only: explain that the form writes to the login account. */
+  identityNotice?: boolean;
 }
+
+const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const normalizeDigits = (value?: string) =>
+  String(value ?? '')
+    .replace(/[۰-۹]/g, d => String(PERSIAN_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String(ARABIC_DIGITS.indexOf(d)))
+    .replace(/\D/g, '');
 
 const LoadingWrapper = ({ children }: { children: ReactNode }) => {
   return (
@@ -63,6 +77,9 @@ export const UserCard = (props: UserCardProps) => {
     editable,
     cell,
     onTrack,
+    onSaveAsOtherPerson,
+    onOtherPerson,
+    identityNotice,
   } = props;
 
   const editSubuser = useEditSubuser();
@@ -103,6 +120,15 @@ export const UserCard = (props: UserCardProps) => {
 
   const handleEditUser = async (data: any) => {
     if (type === 'user') {
+      // The account already belongs to someone with a national code: a different code is another
+      // person, not a correction. Save them as a family member; the account stays as it is.
+      const typed = normalizeDigits(data.national_code);
+      const own = normalizeDigits(nationalCode);
+      if (onSaveAsOtherPerson && own && typed && typed !== own) {
+        onTrack?.('user_edit_redirect_other_person', { user_type: type });
+        if (await onSaveAsOtherPerson(data)) handleClose();
+        return;
+      }
       try {
         const { is_foreigner, cell, ...userData } = data;
         await patchUser.mutateAsync({
@@ -200,7 +226,27 @@ export const UserCard = (props: UserCardProps) => {
   return (
     <>
       {loading ? <LoadingWrapper>{selectUser}</LoadingWrapper> : selectUser}
-      <Modal name="user-card" title="ویرایش کاربر" {...modalProps}>
+      <Modal name="user-card" title={type === 'user' && identityNotice ? 'اطلاعات حساب شما' : 'ویرایش کاربر'} {...modalProps}>
+        {type === 'user' && identityNotice && (
+          <div className="p-3 mb-4 space-y-2 text-sm leading-6 border rounded-lg bg-slate-50 border-slate-200 text-slate-700">
+            <Text fontSize="sm">
+              این اطلاعات روی <b>حساب ورود شما</b> ذخیره می‌شود و هر جا با این شماره وارد شوید دیده می‌شود.
+            </Text>
+            {onOtherPerson && (
+              <button
+                type="button"
+                className="font-medium text-primary"
+                onClick={() => {
+                  onTrack?.('user_edit_other_person_link', { user_type: type });
+                  handleClose();
+                  onOtherPerson();
+                }}
+              >
+                نوبت برای فرزند، همسر یا شخص دیگری است؟
+              </button>
+            )}
+          </div>
+        )}
         <PatinetProfileForm
           fields={fields as FormFields}
           defaultValues={{

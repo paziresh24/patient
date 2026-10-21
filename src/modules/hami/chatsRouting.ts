@@ -49,7 +49,22 @@ export const toHamiPathFromAppRoute = (hamiSegments?: string | string[]) => {
   return `/${segments.join('/')}`;
 };
 
-export const getHamiChatIdFromAppRoute = (hamiSegments?: string | string[]) => {
+/**
+ * The app opens an incoming call at /_/chats/<ticket>?call=<id>. Hami lives in an iframe, so the
+ * id has to be handed to it, or «answer» lands on a plain chat and the call is never picked up.
+ * Digits only: it ends up in the iframe URL.
+ */
+export const getCallIdFromQuery = (value: unknown) => {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return typeof raw === 'string' && /^\d{1,12}$/.test(raw) ? raw : null;
+};
+
+export const withCallParam = (hamiPath: string, callId: string | null) => {
+  if (!callId || !/^\/chats\/[^/?#]+\/?$/i.test(hamiPath)) return hamiPath;
+  return `${hamiPath}?call=${callId}`;
+};
+
+export const getHamiChatIdFromAppRoute =(hamiSegments?: string | string[]) => {
   const segments = Array.isArray(hamiSegments) ? hamiSegments : hamiSegments ? [hamiSegments] : [];
   if (segments.length !== 1 || segments[0] === 'stories') return null;
   return decodeURIComponent(segments[0]);

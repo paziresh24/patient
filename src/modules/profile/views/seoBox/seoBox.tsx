@@ -30,7 +30,7 @@ export const ProfileSeoBox = (props: ProfileSeoBoxProps) => {
       <div className="p-4 space-y-3 transition-all bg-white md:rounded-lg">
         <Opener openButtonText="مشاهده بیشتر" height={120} closeButtonText="مشاهده کمتر">
           {about && <Text fontSize="sm" as="div" className="leading-6" align="justify" dangerouslySetInnerHTML={{ __html: about }} />}
-          {similarLinks && (
+          {similarLinks && similarLinks.length > 0 && (
             <Accordion title="تخصص های مرتبط" className="mt-2">
               <MenuList className="flex !flex-row flex-wrap gap-x-14">
                 {similarLinks.map(({ name, url }) => (
