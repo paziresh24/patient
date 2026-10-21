@@ -21,6 +21,7 @@ import {
   JABAZ_HOLD_MINUTES,
   JABAZ_PRICE_TOMAN,
   JABAZ_ROUTES,
+  JABAZ_SMS_LIVE,
   JABAZ_SUBSCRIPTION_DAYS,
   JABAZ_SUPPORT_URL,
   faNumber,
@@ -32,28 +33,32 @@ import { joinQueue } from '../../queue';
 import type { JabazSubscription } from '../../types';
 import { isJabazRolloutSlug } from '../../rollout';
 import { useJabazStore } from '../../store/jabazStore';
-import * as scenes from '../scene/scenes';
-import { Scene } from '../shared';
 
 /**
  * What the patient gets, as outcomes (docs: booking-waitlist requirements §۱, §۴): the opening-minute rush
  * that feels like a lottery replaced by a fair order, a one-tap confirmation, a seat they can always see.
+ * Only what the service really does today (docs/jabaz/redesign/02-experience-design.md): a slot is reserved,
+ * the patient confirms it; SMS only once it really goes out (JABAZ_SMS_LIVE).
  */
 const DAY = 24 * 3600_000;
 
 const FEATURES = [
-  'دریافت خودکار نوبت به ترتیب صف',
-  `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت`,
+  'رزرو نوبت آزادشده برای شما، به ترتیب صف',
+  JABAZ_SMS_LIVE
+    ? `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت`
+    : `${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت رزروشده`,
   'ورود به صف دریافت نوبت پزشکان پرنوبت',
   'مشاهدهٔ جایگاه لحظه‌ای',
-  'پشتیبانی اختصاصی نوبت‌دهی، ۲۴ ساعته',
-  'بازگشت وجه در صورت عدم رضایت',
+  'پشتیبانی اختصاصی نوبت‌دهی پذیرش۲۴',
+  'امکان درخواست بازگشت وجه',
 ];
 
 const FAQ = [
   {
     q: 'نوبت چگونه به من می‌رسد؟',
-    a: 'نوبت‌هایی که برای پزشک باز یا لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، پیامکی با لینک تأیید برایتان ارسال می‌شود.',
+    a: JABAZ_SMS_LIVE
+      ? 'نوبت‌هایی که برای پزشک باز یا لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، پیامکی با لینک تأیید برایتان ارسال می‌شود.'
+      : 'نوبت‌هایی که برای پزشک باز یا لغو می‌شوند، به ترتیب صف برای اعضای صف رزرو می‌شود. نوبت شما که رسید، در «نوبت‌های من» نمایش داده می‌شود تا آن را تأیید کنید.',
   },
   {
     q: `اگر نوبت را در مهلت ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه تأیید نکنم، چه می‌شود؟`,
@@ -95,6 +100,8 @@ export const JabazCheckoutView = () => {
   const { handleOpenLoginModal } = useLoginModalContext();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [paying, setPaying] = useState(false);
+  /** Why the last payment did not go through, above the button (TP3b). */
+  const [failure, setFailure] = useState<string | null>(null);
   const [price, setPrice] = useState(JABAZ_PRICE_TOMAN);
   const realBilling = isRealBilling();
 
@@ -176,6 +183,7 @@ export const JabazCheckoutView = () => {
 
   const pay = async () => {
     setPaying(true);
+    setFailure(null);
     let paid: JabazSubscription | null = null;
     if (realBilling) {
       try {
@@ -194,8 +202,11 @@ export const JabazCheckoutView = () => {
       } catch (error) {
         setPaying(false);
         // Plus's own messages are Persian («موجودی…»، «برای خرید پلاس باید وارد شوید»); anything else gets ours
-        const message = error instanceof Error && /[؀-ۿ]/.test(error.message) ? error.message : 'پرداخت انجام نشد؛ دوباره تلاش کنید.';
-        toast.error(message, { duration: 10000 });
+        setFailure(
+          error instanceof Error && /[؀-ۿ]/.test(error.message)
+            ? error.message
+            : 'پرداخت انجام نشد. اگر مبلغی از حساب شما کسر شده باشد، حداکثر تا ۷۲ ساعت آینده بازگردانده می‌شود.',
+        );
         return;
       }
     }
@@ -210,12 +221,9 @@ export const JabazCheckoutView = () => {
   return (
     <div className="flex flex-col w-full gap-2 pb-28 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4 md:gap-3" data-testid="jabaz-checkout">
       <section className="flex flex-col gap-5 px-5 pt-5 pb-6 bg-white shadow-card md:rounded-lg">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div className="w-full px-4 pt-4 pb-2 rounded-xl bg-[#F5F8FF]">
-            <Scene svg={scenes.front} className="w-[232px] mx-auto" />
-          </div>
-          <h1 className="m-0 mt-2 text-[17px] font-bold text-[#2B2F33]">اشتراک یک‌ماهه</h1>
-          <p className="m-0 text-[13px] leading-[1.8] text-slate-500">ورود به صف دریافت نوبت برای پزشکان پرمراجعه</p>
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 text-xl font-extrabold leading-[1.6] text-slate-900">اشتراک یک‌ماهه</h1>
+          <p className="m-0 text-[13px] leading-[1.85] text-slate-500">ورود به صف دریافت نوبت برای پزشکان پرمراجعه</p>
         </div>
 
         <div className="overflow-hidden border-2 border-solid rounded-xl border-primary" data-testid="jabaz-plan">
@@ -244,6 +252,16 @@ export const JabazCheckoutView = () => {
               </li>
             ))}
           </ul>
+          <div className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4 border-0 border-t border-solid border-slate-100" data-testid="jabaz-plan-terms">
+            <span className="text-[13px] font-bold text-slate-800">پیش از پرداخت بدانید</span>
+            <span className="flex items-start gap-2 text-[13px] leading-[1.9] text-slate-700">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden className="mt-1 shrink-0 text-primary">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v5M12 8h.01" />
+              </svg>
+              مبلغ اشتراک شامل هزینهٔ ویزیت نیست؛ هزینهٔ ویزیت طبق روال همیشگی پزشک پرداخت می‌شود.
+            </span>
+          </div>
         </div>
       </section>
 
@@ -290,6 +308,11 @@ export const JabazCheckoutView = () => {
       </section>
 
       <footer className="fixed bottom-0 left-0 right-0 z-10 px-4 pt-3 pb-4 bg-white shadow-[0_-7px_25px_rgba(152,161,169,0.145)] md:max-w-md md:mx-auto">
+        {failure && (
+          <div className="p-3 mb-2.5 text-[13px] leading-[1.85] text-red-800 border border-solid rounded-lg bg-red-50 border-red-300" role="alert" data-testid="jabaz-pay-failed">
+            {failure}
+          </div>
+        )}
         <button
           type="button"
           onClick={handlePay}

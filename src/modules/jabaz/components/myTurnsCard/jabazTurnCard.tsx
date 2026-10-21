@@ -1,4 +1,7 @@
+import Alert from '@/common/components/atom/alert/alert';
+import Chips from '@/common/components/atom/chips/chips';
 import DropDown from '@/common/components/atom/dropDown';
+import Modal from '@/common/components/atom/modal/modal';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { ReceiptIcon } from '@/common/components/icons/receipt';
 import ThreeDotsIcon from '@/common/components/icons/threeDots';
@@ -6,12 +9,13 @@ import TrashIcon from '@/common/components/icons/trash';
 import useModal from '@/common/hooks/useModal';
 import useWebView from '@/common/hooks/useWebView';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
+import type { UserInfo } from '@/modules/login/store/userInfo';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { checkSubscription, isRealBilling } from '../../billing';
-import { JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
+import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faPrice } from '../../constants';
 import { bookingLink } from '../../functions/bookingLink';
 import { formatClock, formatDate, formatVisit } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
@@ -19,17 +23,26 @@ import { confirmQueueOffer, holdEnded, loadedUser, leaveQueue, passQueueOffer, u
 import { isJabazRolloutSlug } from '../../rollout';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazMembership } from '../../types';
+import JabazConfirmSheet from '../confirmSheet/confirmSheet';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
-import * as scenes from '../scene/scenes';
-import { DoctorAvatar, InfoRows, Note, OutlineButton, PrimaryButton, Scene, StatusChip, releaseText } from '../shared';
+import { DoctorAvatar, InfoRows, OutlineButton, PrimaryButton, releaseText } from '../shared';
 
-const Code = ({ value }: { value: string }) => <span dir="ltr">{digitsEnToFa(value)}</span>;
+const InfoIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden className="shrink-0 text-blue-600">
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 8h.01" />
+  </svg>
+);
 
-const Dot = ({ children }: { children: string }) => (
-  <span className="inline-flex items-center gap-1.5">
-    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-    {children}
-  </span>
+/** The site's warning Alert (amber, with its icon), as the appointment card uses it. */
+const WarningAlert = ({ children, testId }: { children: React.ReactNode; testId?: string }) => (
+  <Alert severity="warning" className="flex items-center gap-3 p-3 text-[13px] leading-[1.85]">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 text-amber-600">
+      <path d="M12 3.5l9 16H3z" />
+      <path d="M12 10v4M12 17h.01" />
+    </svg>
+    <span data-testid={testId}>{children}</span>
+  </Alert>
 );
 
 /** «۱۲:۴۸» left of the 15-minute hold; at zero the hold is gone and the seat moves to the end of the line. */
@@ -48,20 +61,12 @@ const useCountdown = (until?: string, onEnd?: () => void) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [until]);
   const total = Math.max(0, Math.floor(left / 1000));
-  return digitsEnToFa(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`);
+  return {
+    text: digitsEnToFa(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`),
+    /** the last two minutes: the number turns orange, nothing else changes */
+    urgent: total > 0 && total < 120,
+  };
 };
-
-/** The framed queue picture with its label row (TP5 family). */
-const Panel = ({ label, value, extra, svg }: { label: string; value: React.ReactNode; extra?: React.ReactNode; svg: string }) => (
-  <div className="flex flex-col gap-1.5 px-3 pt-3 pb-2 border border-solid rounded-xl bg-[#F5F8FF] border-[#DCE5FF]">
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="text-[13px] text-slate-600">{label}</span>
-      {value}
-    </div>
-    {extra}
-    <Scene svg={svg} className="w-[248px] self-center" />
-  </div>
-);
 
 /** One queue seat card (exported for the Sokan preview). */
 export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMembership; subscriptionKnown?: boolean }) => {
@@ -72,6 +77,7 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   const { handleOpenLoginModal } = useLoginModalContext();
   const [busy, setBusy] = useState<'confirm' | 'pass' | 'leave' | null>(null);
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
+  const { handleOpen: openPass, handleClose: closePass, modalProps: passProps } = useModal();
   const slug = seat.doctor.slug;
   // Plus is the source of truth for the subscription (this device may never have seen the purchase), so
   // «ended» is shown only once Plus has answered. A slot the service already holds for the patient is
@@ -80,20 +86,29 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   const expired = subscriptionKnown && !heldForPatient && !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
   const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
-  const release = releaseText(seat.doctor.releaseAt) ?? '—';
+  // the doctor's next release as the profile showed it; past or unknown (another device) → no row, not «—»
+  const release = releaseText(seat.doctor.releaseAt);
   const receipt = () => router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(slug)}`);
 
-  /** Books the held slot in the patient's own name; anything the clinic still asks goes to the regular form. */
-  const confirm = async () => {
+  const [changedNotice, setChangedNotice] = useState<string | null>(null);
+  const { handleOpen: openConfirmSheet, handleClose: closeConfirm, modalProps: confirmProps } = useModal();
+
+  /** «تأیید و ثبت نوبت»: signed in first, then the sheet that asks whose name the slot is booked in (TP5). */
+  const openConfirm = async () => {
+    const { isLogin } = await loadedUser();
+    if (!isLogin) {
+      handleOpenLoginModal({ state: true, postLogin: () => openConfirmSheet() });
+      return;
+    }
+    openConfirmSheet();
+  };
+
+  /** Books the held slot for the chosen person; anything the clinic still asks goes to the regular form. */
+  const confirm = async (person: UserInfo) => {
     if (busy) return;
     setBusy('confirm');
     try {
-      const { isLogin, info } = await loadedUser();
-      if (!isLogin) {
-        handleOpenLoginModal({ state: true, postLogin: () => void confirm() });
-        return;
-      }
-      const result = await confirmQueueOffer(seat, info, { formUrl: bookingLink, isWebView });
+      const result = await confirmQueueOffer(seat, person, { formUrl: bookingLink, isWebView });
       if (result.kind === 'done') {
         if (result.external) return void window.location.replace(result.url);
         return void router.replace(result.url);
@@ -102,6 +117,9 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
         if (result.message) toast.error(result.message, { duration: 8000 });
         return void router.push(result.url);
       }
+      closeConfirm();
+      // a different time was held instead: say it on the card, above the new time (TP4d)
+      if (result.kind === 'changed') return void setChangedNotice(result.message);
       toast.error(result.message, { duration: 8000 });
     } catch {
       // the held slot stays the patient's: the regular form books it the usual way
@@ -117,6 +135,9 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
     setBusy('pass');
     try {
       await passQueueOffer(seat);
+      closePass();
+      // the card then says «مهلت تأیید تمام شد» (the service reports both the same way): say what happened
+      toast.success('از این نوبت انصراف دادید و به انتهای صف منتقل شدید.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'انصراف انجام نشد؛ دوباره تلاش کنید.');
     } finally {
@@ -124,12 +145,23 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
     }
   };
 
+  // the site's own status chip (grey, as on every appointment card)
   const chip = {
-    waiting: <StatusChip tone="blue">صف انتظار</StatusChip>,
-    offered: <StatusChip tone="green">نوبت آزاد شد</StatusChip>,
-    missed: <StatusChip tone="gray">مهلت تأیید تمام شد</StatusChip>,
-    expired: <StatusChip tone="orange">اشتراک پایان یافته</StatusChip>,
+    waiting: 'صف انتظار',
+    offered: 'نوبت آزاد شد',
+    missed: 'مهلت تأیید تمام شد',
+    expired: 'اشتراک پایان یافته',
   }[state];
+
+  const waitingRows = (label: string) => (
+    <InfoRows
+      rows={[
+        { label, value: <span className="text-primary">نفر {faNumber(seat.position)} ام</span> },
+        { label: 'وضعیت:', value: 'در انتظار رسیدن نوبت' },
+        ...(release ? [{ label: 'بازگشایی بعدی نوبت‌ها:', value: release }] : []),
+      ]}
+    />
+  );
 
   const leaveButtons = (
     <div className="flex gap-3 pt-1">
@@ -143,19 +175,21 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   );
 
   return (
-    <article className="flex flex-col gap-3 p-4 bg-white shadow-card md:rounded-lg" data-testid="jabaz-turn-card" data-state={state}>
-      <div className="relative flex flex-col">
-        <div className="flex items-center w-[70%] gap-3">
-          <DoctorAvatar src={seat.doctor.avatar} name={seat.doctor.name} size={56} />
-          <div className="flex flex-col min-w-0 gap-1.5">
+    <article className="relative flex flex-col gap-2 p-4 bg-white shadow-card md:rounded-lg" data-testid="jabaz-turn-card" data-state={state}>
+      <div className="relative flex flex-col items-end">
+        <div className="flex items-center self-start w-9/12 gap-3">
+          <DoctorAvatar src={seat.doctor.avatar} name={seat.doctor.name} size={64} />
+          <div className="flex flex-col min-w-0">
             <span className="text-sm font-bold truncate">{seat.doctor.name}</span>
-            {seat.doctor.expertise && <span className="text-xs truncate text-slate-500">{seat.doctor.expertise}</span>}
+            {seat.doctor.expertise && <span className="mt-2 text-xs truncate">{seat.doctor.expertise}</span>}
           </div>
         </div>
-        <div className="absolute top-1.5 left-5">{chip}</div>
+        <Chips className="absolute mx-5 top-2" data-testid="jabaz-card-status">
+          {chip}
+        </Chips>
         <DropDown
           element={
-            <div className="absolute flex items-center justify-center w-8 h-8 -left-3 top-0.5 cursor-pointer" data-testid="jabaz-turn-menu">
+            <div className="absolute flex items-center justify-center w-8 h-8 -mx-3 cursor-pointer top-1" data-testid="jabaz-turn-menu">
               <ThreeDotsIcon color="#000" />
             </div>
           }
@@ -168,112 +202,110 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
 
       {state === 'waiting' && (
         <>
-          <Panel
-            label="جایگاه شما در صف"
-            value={<span className="text-xl font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>}
-            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
-          />
-          <InfoRows
-            rows={[
-              { label: 'وضعیت:', value: <Dot>در انتظار رسیدن نوبت</Dot> },
-              { label: 'بازگشایی بعدی نوبت‌ها:', value: release },
-              { label: 'اعتبار اشتراک:', value: `تا ${formatDate(subscription!.endsAt, true)}` },
-              { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
-            ]}
-          />
+          {waitingRows('جایگاه شما در صف:')}
+          {leaveButtons}
+        </>
+      )}
+
+      {state === 'missed' && (
+        <>
+          {waitingRows('جایگاه جدید شما در صف:')}
+          <WarningAlert testId="jabaz-missed-note">مهلت تأیید نوبت قبلی تمام شد و به انتهای صف منتقل شدید. اشتراک شما همچنان فعال است.</WarningAlert>
           {leaveButtons}
         </>
       )}
 
       {state === 'offered' && seat.offer && (
         <>
-          <Panel
-            label="نوبت برای شما رزرو شده است"
-            value={
-              <span className="flex items-baseline gap-1.5">
-                <span className="text-xs text-slate-500">زمان باقی‌مانده</span>
-                <span className="text-xl font-extrabold leading-tight text-primary" data-testid="jabaz-countdown">
-                  {countdown}
+          {changedNotice && (
+            <Alert severity="info" className="flex items-center gap-3 p-3 text-[13px] leading-[1.85]">
+              <InfoIcon />
+              <span data-testid="jabaz-offer-changed">{changedNotice}</span>
+            </Alert>
+          )}
+          <InfoRows
+            rows={[
+              { label: 'زمان نوبت پیشنهادی:', value: <span data-testid="jabaz-offer-visit">{formatVisit(seat.offer.visitAt)}</span> },
+              {
+                label: 'زمان باقی‌مانده برای تأیید:',
+                value: (
+                  <span className={countdown.urgent ? 'text-orange-700' : 'text-primary'} data-testid="jabaz-countdown">
+                    {countdown.text}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          <WarningAlert testId="jabaz-offer-consequence">
+            اگر تا ساعت {formatClock(seat.offer.holdExpiresAt)} تأیید نکنید، نوبت به نفر بعدی می‌رسد و شما به انتهای صف منتقل می‌شوید.
+          </WarningAlert>
+          <PrimaryButton chevron={false} testId="jabaz-confirm-offer" onClick={openConfirm} disabled={!!busy}>
+            تأیید و ثبت نوبت
+          </PrimaryButton>
+          <OutlineButton danger onClick={openPass} testId="jabaz-pass-offer">
+            انصراف از این نوبت
+          </OutlineButton>
+          <JabazConfirmSheet
+            isOpen={confirmProps.isOpen}
+            onClose={closeConfirm}
+            seat={seat}
+            countdown={countdown.text}
+            busy={busy === 'confirm'}
+            onConfirm={confirm}
+            onOtherPerson={() => router.push(bookingLink(seat))}
+          />
+          <Modal name="jabaz-pass" title="انصراف از این نوبت" isOpen={passProps.isOpen} onClose={closePass} bodyClassName="!p-0">
+            <div className="flex flex-col" data-testid="jabaz-pass-sheet">
+              <div className="flex flex-col gap-1.5 px-5 pt-4 pb-5">
+                <span className="text-[15px] font-bold">از این نوبت انصراف می‌دهید؟</span>
+                <span className="text-[13px] leading-[1.9] text-slate-500">
+                  نوبت {formatVisit(seat.offer.visitAt)} به نفر بعدی می‌رسد و شما به انتهای صف منتقل می‌شوید.
                 </span>
-              </span>
-            }
-            svg={scenes.front}
-          />
-          <InfoRows
-            rows={[
-              { label: 'زمان نوبت:', value: <span data-testid="jabaz-offer-visit">{formatVisit(seat.offer.visitAt)}</span> },
-              { label: 'مهلت تأیید:', value: `تا ساعت ${formatClock(seat.offer.holdExpiresAt)}` },
-              { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
-            ]}
-          />
-          <div className="flex flex-col gap-1 pt-1">
-            <PrimaryButton testId="jabaz-confirm-offer" onClick={confirm} loading={busy === 'confirm'} disabled={!!busy}>
-              تأیید و دریافت نوبت
-            </PrimaryButton>
-            <button
-              type="button"
-              onClick={pass}
-              disabled={!!busy}
-              data-testid="jabaz-pass-offer"
-              className="h-10 text-[13px] font-bold bg-transparent border-0 text-slate-500"
-            >
-              انصراف از این نوبت
-            </button>
-          </div>
-        </>
-      )}
-
-      {state === 'missed' && (
-        <>
-          <Panel
-            label="جایگاه جدید شما در صف"
-            value={<span className="text-xl font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>}
-            extra={
-              <span className="self-start inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold text-orange-700 rounded-full bg-orange-50">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" />
-                </svg>
-                مهلت تأیید تمام شد؛ به انتهای صف منتقل شدید
-              </span>
-            }
-            svg={seat.position <= 1 ? scenes.firstCompact : scenes.compact}
-          />
-          <InfoRows
-            rows={[
-              { label: 'بازگشایی بعدی نوبت‌ها:', value: release },
-              { label: 'کد پیگیری:', value: <Code value={seat.trackingCode} /> },
-            ]}
-          />
-          {leaveButtons}
+              </div>
+              <div className="flex gap-3 px-5 pt-3 pb-4 border-0 border-t border-solid border-slate-100">
+                <button
+                  type="button"
+                  onClick={closePass}
+                  className="flex-1 h-12 text-sm font-bold text-white border border-solid rounded-lg bg-primary border-primary"
+                >
+                  ماندن روی این نوبت
+                </button>
+                <button
+                  type="button"
+                  onClick={pass}
+                  disabled={busy === 'pass'}
+                  data-testid="jabaz-pass-confirm"
+                  className="flex-1 h-12 text-sm font-bold text-red-500 bg-white border border-red-500 border-solid rounded-lg disabled:opacity-70"
+                >
+                  انصراف
+                </button>
+              </div>
+            </div>
+          </Modal>
         </>
       )}
 
       {state === 'expired' && (
         <>
-          <Note tone="warning">اشتراک {JABAZ_NAME} شما به پایان رسیده است. برای ادامهٔ حضور در صف این پزشک، اشتراک را تمدید کنید.</Note>
-          <Panel
-            label="آخرین جایگاه شما در صف"
-            value={<span className="text-xl font-extrabold leading-tight text-slate-400">نفر {faNumber(seat.position)}</span>}
-            svg={scenes.faded}
-          />
           <InfoRows
             rows={[
-              { label: 'پایان اشتراک:', value: subscription ? formatDate(subscription.endsAt, true) : '—' },
-              { label: 'هزینهٔ تمدید یک‌ماهه:', value: <TomanPrice>{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice> },
+              { label: 'جایگاه شما در صف:', value: <span className="text-slate-400">نفر {faNumber(seat.position)} ام</span> },
+              ...(subscription ? [{ label: 'پایان اشتراک:', value: formatDate(subscription.endsAt, true) }] : []),
             ]}
           />
-          <div className="pt-1">
-            <PrimaryButton
-              testId="jabaz-renew"
-              onClick={() => {
-                setDraft(seat.doctor);
-                router.push(JABAZ_ROUTES.checkout);
-              }}
-            >
-              تمدید اشتراک
-            </PrimaryButton>
-          </div>
+          <WarningAlert testId="jabaz-expired-note">
+            اشتراک شما تمام شده است. جایگاه شما در صف محفوظ است، اما تا تمدید اشتراک نوبتی برایتان رزرو نمی‌شود.
+          </WarningAlert>
+          <PrimaryButton
+            chevron={false}
+            testId="jabaz-renew"
+            onClick={() => {
+              setDraft(seat.doctor);
+              router.push(JABAZ_ROUTES.checkout);
+            }}
+          >
+            تمدید اشتراک · <TomanPrice>{faPrice(JABAZ_PRICE_TOMAN)}</TomanPrice>
+          </PrimaryButton>
         </>
       )}
 

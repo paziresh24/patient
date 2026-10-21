@@ -12,14 +12,17 @@ export interface JabazDemand {
   text: string;
 }
 
-/** Shown while the service has not answered (not deployed yet, warming up the doctor, unreachable). */
+/**
+ * The old fixed line for «no answer yet». Not shown any more (the profile box shows only the service's own
+ * line): a fixed sentence would be a claim about a doctor without data. Kept for reference.
+ */
 export const JABAZ_DEMAND_FALLBACK = 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند';
 
 /**
  * The service's answer →
  * - `{ text }`: its line for this doctor
  * - `null`: it answered and says nothing for this doctor (easy to book, or no history) → no line
- * - `undefined`: no answer yet → the fallback line
+ * - `undefined`: no answer yet → no line yet
  */
 export const parseDemand = (body: any): JabazDemand | null | undefined => {
   if (!body || (body.status !== 'ready' && body.status !== 'stale')) return undefined;

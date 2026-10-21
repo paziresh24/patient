@@ -5,7 +5,17 @@ import ChevronIcon from '@/common/components/icons/chevron';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
 import { useEffect, useRef } from 'react';
-import { JABAZ_HOLD_MINUTES, JABAZ_NAME, JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SUBSCRIPTION_DAYS, JABAZ_SUPPORT_URL, faNumber, faPrice } from '../../constants';
+import {
+  JABAZ_HOLD_MINUTES,
+  JABAZ_NAME,
+  JABAZ_PRICE_TOMAN,
+  JABAZ_ROUTES,
+  JABAZ_SMS_LIVE,
+  JABAZ_SUBSCRIPTION_DAYS,
+  JABAZ_SUPPORT_URL,
+  faNumber,
+  faPrice,
+} from '../../constants';
 import { formatDate } from '../../functions/formatDateTime';
 import { useMounted } from '../../prototype';
 import { isJabazRolloutSlug } from '../../rollout';
@@ -13,17 +23,21 @@ import { leaveQueue, useQueueSync } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor, JabazSubscription } from '../../types';
 import JabazLeaveSheet from '../leaveSheet/leaveSheet';
-import * as scenes from '../scene/scenes';
-import { DoctorAvatar, Note, OutlineButton, Scene, SceneCaption, StatusChip, releaseText } from '../shared';
+import { DoctorAvatar, Note, OutlineButton, StatusChip, releaseText } from '../shared';
 
 const DAY = 24 * 3600_000;
 
 const DoctorHead = ({ doctor, divider }: { doctor: JabazDoctor; divider: string }) => (
   <div className={`flex items-center gap-2.5 px-4 py-3 border-0 border-b border-solid ${divider}`}>
     <DoctorAvatar src={doctor.avatar} name={doctor.name} size={40} />
-    <div className="flex flex-col min-w-0 gap-0.5">
+    <div className="flex flex-col flex-1 min-w-0 gap-0.5">
       <span className="text-sm font-bold truncate">دکتر {doctor.name}</span>
-      {doctor.expertise && <span className="text-xs truncate text-slate-500">{doctor.expertise}</span>}
+      {/* the clinic, one line («…» when long); the expertise only when the clinic is unknown */}
+      {(doctor.centerName || doctor.expertise) && (
+        <span className="text-xs truncate text-slate-500" data-testid="jabaz-receipt-clinic">
+          {doctor.centerName || doctor.expertise}
+        </span>
+      )}
     </div>
   </div>
 );
@@ -223,11 +237,9 @@ export const JabazReceiptView = () => {
           <div className="flex flex-col gap-3.5 p-4 bg-[#F5F8FF]">
             <div className="flex items-baseline gap-1.5">
               <span className="text-[13px] text-slate-600">جایگاه شما در صف:</span>
-              <span className="text-[26px] font-extrabold leading-tight text-primary">نفر {faNumber(seat.position)}</span>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Scene svg={seat.position <= 1 ? scenes.first : scenes.queueWithYou} />
-              <SceneCaption />
+              <span className="text-[26px] font-extrabold leading-tight text-primary" data-testid="jabaz-receipt-position">
+                نفر {faNumber(seat.position)} ام
+              </span>
             </div>
             {release && (
               <div className="flex items-center justify-between px-3 py-2.5 text-[13px] bg-white rounded-lg">
@@ -241,7 +253,9 @@ export const JabazReceiptView = () => {
 
       <section className="flex flex-col gap-4 p-5 bg-white shadow-card">
         <Note>
-          پیامک نوبت حاوی لینک تأیید است. نوبت تا {faNumber(JABAZ_HOLD_MINUTES)} دقیقه پس از ارسال پیامک برای شما رزرو می‌ماند.
+          {JABAZ_SMS_LIVE
+            ? `پیامک نوبت حاوی لینک تأیید است. نوبت تا ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه پس از ارسال پیامک برای شما رزرو می‌ماند.`
+            : `وقتی نوبتی برای شما رزرو شود، در «نوبت‌های من» نمایش داده می‌شود و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه برای تأیید آن فرصت دارید.`}
         </Note>
         {subscription && (showReceipt ? <PurchaseRow subscription={subscription} /> : <SubscriptionStatus subscription={subscription} />)}
         <div className="flex flex-col gap-3">

@@ -49,7 +49,7 @@ export const InfoRows = ({ rows }: { rows: { label: string; value: ReactNode }[]
   <div className="flex flex-col gap-3.5 px-4 py-3 text-sm rounded-md bg-[#F8FAFB]">
     {rows.map(row => (
       <div key={row.label} className="flex items-center justify-between gap-3">
-        <span className="text-slate-600">{row.label}</span>
+        <span className="text-slate-600 whitespace-nowrap">{row.label}</span>
         <span className="font-bold text-left">{row.value}</span>
       </div>
     ))}
