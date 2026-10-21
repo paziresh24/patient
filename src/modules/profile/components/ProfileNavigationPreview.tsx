@@ -202,7 +202,7 @@ export const ProfileNavigationPreview = () => {
   const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
   return (
     <div
-      className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#f2f3f5] pointer-events-none"
+      className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#F2F2F2] pointer-events-none"
       aria-hidden="true"
       data-profile-preview=""
     >

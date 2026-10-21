@@ -4,6 +4,7 @@ import Modal from '@/common/components/atom/modal/modal';
 import Text from '@/common/components/atom/text/text';
 import useResponsive from '@/common/hooks/useResponsive';
 import useWebView from '@/common/hooks/useWebView';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useModal from '@/common/hooks/useModal';
 import { CENTERS } from '@/common/types/centers';
 import { substituteCity } from '@/common/utils/substituteInPersonLine';
@@ -157,6 +158,7 @@ export const Services = ({
   const samanAvailability = jabazFullSaman ? { ...samanQuery, data: jabazFullSaman, isError: false } : samanQuery;
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
+  const isFloatingNav = useIsNewAppShell();
   const dontShowRateDetails = useFeatureIsOn('ravi_show_external_rate');
   // Owner rollout decision 2026-10-17, phase 1: only doctors with neither in-person nor online
   // booking (the `hasNoBooking && !showOnlineVisit` branch below) — the smallest, lowest-risk
@@ -572,12 +574,16 @@ export const Services = ({
 
       {isMobile && !inViewServices && !preview && (
         <div
-          className={classNames('fixed z-50 w-full p-3 bg-white border-t shadow-card border-slate-100', {
+          // Floating nav: the CTA floats too (same side margins as the pill, no docked white strip).
+          className={classNames('fixed z-50 w-full', {
+            'p-3 bg-white border-t shadow-card border-slate-100': !isFloatingNav,
+            'px-[clamp(12px,calc(20vw_-_52px),24px)] pb-2 pointer-events-none': isFloatingNav,
             'bottom-0': isWebView,
             'bottom-[calc(4rem_+_env(safe-area-inset-bottom))] follow-bottom-nav': !isWebView,
           })}
         >
           <Button
+            className={classNames({ 'pointer-events-auto !rounded-full shadow-[0_4px_16px_rgb(0_0_0_/_0.16)]': isFloatingNav })}
             onClick={() => scrollIntoViewWithOffset('#book-me', 90)}
             block
             disabled={samanLoaded && !canBookPresence && !showOnlineVisit}
