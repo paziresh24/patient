@@ -90,7 +90,6 @@ const sentTypes = () => mockSendEvent.mock.calls.map(([payload]) => payload.type
 const sent = (type: string) => mockSendEvent.mock.calls.map(([payload]) => payload).find(payload => payload.type === `profile_local_private_specialists-${type}`);
 
 beforeEach(() => {
-  window.localStorage.clear();
   mockSamanFull = {};
   mockPartnerKey = undefined;
   mockSearchError = false;
@@ -375,11 +374,7 @@ describe('Dr. Asilian tiers in the UI', () => {
     expect(onlineCard).toContain('href:/factor/v2/online-doc/svc-1/');
     await waitFor(() => expect(sent('view')).toBeDefined());
     expect(sent('view')?.event).toEqual(
-      expect.objectContaining({
-        shown_doctors: ['clinic-doc', 'online-doc', 'office-doc'],
-        shown_tiers: ['clinic', 'online', 'office'],
-        viewer_demoted: 0,
-      }),
+      expect.objectContaining({ shown_doctors: ['clinic-doc', 'online-doc', 'office-doc'], shown_tiers: ['clinic', 'online', 'office'] }),
     );
     fireEvent.click(screen.getByText('book online-doc'));
     expect(sent('click-doctor')?.event).toEqual(expect.objectContaining({ doctor: 'online-doc', position: 2, tier: 'online' }));
@@ -408,106 +403,5 @@ describe('Dr. Asilian tiers in the UI', () => {
     expect(cards.join()).toContain('office-doc');
     expect(cards.join()).not.toContain('online-doc');
     await waitFor(() => expect(sent('view')?.event?.shown_tiers).toEqual(cards.map(() => 'office')));
-  });
-});
-
-describe('Dr. Asilian: the card adapts to what this viewer ignores', () => {
-  const ASILIAN = 'دکتر-علی-اصیلیان';
-  const asilian = LOCAL_PRIVATE_SPECIALISTS[ASILIAN];
-  const KEY = `p24:local-specialists:${ASILIAN}`;
-  const derm = (slug: string, extra: Record<string, unknown> = {}) =>
-    hit(slug, {
-      display_expertise: 'متخصص بیماریهای پوست',
-      presence_freeturn: '1792500000',
-      satisfaction: 90,
-      rates_count: 100,
-      centers: [{ id: 'office', center_type: 1, city_name: 'اصفهان', map: { lat: 32.63, lon: 51.66 } }],
-      actions: [{ title: 'نوبت‌دهی', top_title: `<span>اولین نوبت: <b>${slug}</b></span>` }],
-      ...extra,
-    });
-  const onlineHit = (slug: string) =>
-    derm(slug, {
-      consult_active_booking: true,
-      consult_freeturn: 1792509900,
-      centers: [
-        { id: 'o', center_type: 1, city_name: 'اصفهان', map: { lat: 32.49, lon: 51.78 } },
-        { id: '5532', center_type: 3, city_name: 'تهران' },
-      ],
-      actions: [{ title: 'ویزیت آنلاین', top_title: '<span>پاسخ: <b>آنلاین</b></span>' }],
-    });
-  const status = (inPerson: boolean, onlineOk: boolean) => ({
-    in_person_availability: { booking_available: inPerson },
-    online_visit_availability: { booking_available: onlineOk },
-    centers: [],
-  });
-  const memory = () => JSON.parse(window.localStorage.getItem(KEY) ?? 'null');
-
-  beforeEach(() => {
-    mockSearchResult = [onlineHit('online-1'), onlineHit('online-2'), derm('office-1')];
-    mockPages = {};
-    mockAvailability = {};
-    mockSamanFull = { 'online-1': status(false, true), 'online-2': status(false, true), 'office-1': status(true, false) };
-  });
-
-  it('first visit: online; after two ignored online views: the office doctor; views are remembered', async () => {
-    let view = renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('online-1'));
-    await waitFor(() => expect(memory()?.tiers?.online).toBe(1));
-    expect(sent('view')?.event).toEqual(expect.objectContaining({ viewer_tier_skips: 0, viewer_prior_views: 0 }));
-    view.unmount();
-
-    view = renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('online-1'));
-    await waitFor(() => expect(memory()?.tiers?.online).toBe(2));
-    view.unmount();
-
-    mockSendEvent.mockReset();
-    renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('office-1 | دریافت نوبت از دکتر office-1'));
-    await waitFor(() =>
-      expect(sent('view')?.event).toEqual(expect.objectContaining({ shown_tiers: ['office'], viewer_tier_skips: 1 })),
-    );
-  });
-
-  it('a click resets that doctor and tier', async () => {
-    window.localStorage.setItem(KEY, JSON.stringify({ doctors: { 'online-1': 1 }, tiers: { online: 1 }, updatedAt: Date.now() }));
-    renderWith(<LocalPrivateSpecialistsRecommend config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(3));
-    fireEvent.click(screen.getByText('book online-1'));
-    expect(memory()?.doctors?.['online-1']).toBeUndefined();
-    expect(memory()?.tiers?.online).toBeUndefined();
-    expect(sent('click-doctor')?.event).toEqual(expect.objectContaining({ doctor: 'online-1', tier: 'online' }));
-  });
-
-  it('carousel: doctors this viewer ignored twice move to the end', async () => {
-    window.localStorage.setItem(KEY, JSON.stringify({ doctors: { 'online-1': 2 }, tiers: {}, updatedAt: Date.now() }));
-    renderWith(<LocalPrivateSpecialistsRecommend config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(3));
-    const cards = screen.getAllByTestId('recommend-card').map(card => card.textContent ?? '');
-    expect(cards[0]).toContain('online-2');
-    expect(cards[1]).toContain('office-1');
-    expect(cards[2]).toContain('online-1');
-    await waitFor(() => expect(sent('view')?.event).toEqual(expect.objectContaining({ viewer_demoted: 1 })));
-  });
-
-  it('broken or expired storage is ignored', async () => {
-    window.localStorage.setItem(KEY, '{not json');
-    const first = renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('online-1'));
-    first.unmount();
-    window.localStorage.setItem(KEY, JSON.stringify({ doctors: {}, tiers: { online: 5 }, updatedAt: Date.now() - 31 * 24 * 3600 * 1000 }));
-    renderWith(<LocalPrivateSpecialistSuggestion config={asilian} ownSlug={ASILIAN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('online-1'));
-  });
-
-  it('Dr. Taheri keeps no viewer memory', async () => {
-    mockSearchResult = [hit('bookable', { satisfaction: 95, rates_count: 200 })];
-    mockAvailability = { bookable: true };
-    mockSamanFull = {};
-    renderWith(<LocalPrivateSpecialistSuggestion config={LOCAL_PRIVATE_SPECIALISTS['دکتر-عبدالمجید-طاهری-0']} ownSlug="دکتر-عبدالمجید-طاهری-0" />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toBeInTheDocument());
-    await waitFor(() => expect(sent('view')).toBeDefined());
-    expect(window.localStorage.length).toBe(0);
-    expect(sent('view')?.event).not.toHaveProperty('viewer_tier_skips');
   });
 });

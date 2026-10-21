@@ -14,8 +14,6 @@ import type { LocalPrivateSpecialistsConfig } from './config';
  *
  *   view          shown_doctors (slugs, in display order), shown_count, bookable_count, candidate_count,
  *                 shown_tiers (tiered profiles: clinic | online | office per shown doctor)
- *                 tiered profiles also: viewer_tier_skips + viewer_prior_views (profile card: how many tiers
- *                 this viewer ignored before this one / how often they saw this doctor), viewer_demoted (carousel)
  *   empty         reason (`no_bookable` | `search_error`), candidate_count — the denominator for
  *                 "how often there was nobody to suggest"
  *   click-doctor  doctor (slug), position (1-based in display order), element, first_turn,

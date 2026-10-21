@@ -25,31 +25,6 @@ import {
   tierCandidates,
   uniqueByDoctorName,
 } from './rankLocalSpecialists';
-import {
-  ViewerMemory,
-  demoteIgnoredForViewer,
-  pickForViewer,
-  readViewerMemory,
-  recordViewerClick,
-  recordViewerViews,
-} from './viewerMemory';
-
-/** Carousel cards a phone shows without scrolling — the ones counted as seen for the viewer memory. */
-const CAROUSEL_VISIBLE = 2;
-
-/**
- * Tiered profiles adapt to the viewer (viewerMemory.ts). The memory is read once per mount, when the
- * list is ready, so recording this visit's views does not reshuffle what is already on screen.
- */
-const useViewerSnapshot = (active: boolean, ownSlug: string): ViewerMemory | null => {
-  const snapshot = useRef<ViewerMemory | null>(null);
-  if (active && !snapshot.current) snapshot.current = readViewerMemory(ownSlug);
-  return active ? snapshot.current : null;
-};
-
-const rememberClick = (adaptive: boolean, ownSlug: string, doctor: any) => {
-  if (adaptive) recordViewerClick(ownSlug, slugOf(doctor), doctor?._tier);
-};
 
 const searchPageUrl = (config: LocalPrivateSpecialistsConfig) => {
   const query = Object.entries(searchFilters(config))
@@ -189,9 +164,8 @@ const useLocalPrivateSpecialists = (
 /** `view`, once per mount, with the doctors actually on screen. */
 const useViewEvent = (
   shown: any[] | undefined,
-  extra: { bookable_count: number; candidate_count: number } & Record<string, unknown>,
+  extra: { bookable_count: number; candidate_count: number },
   track: (type: LocalSpecialistsEventType, fields?: Record<string, unknown>) => unknown,
-  onViewed?: (shown: any[]) => void,
 ) => {
   const sent = useRef(false);
   useEffect(() => {
@@ -203,7 +177,6 @@ const useViewEvent = (
       ...(shown.some(doctor => doctor?._tier) && { shown_tiers: shown.map(doctor => doctor?._tier ?? null) }),
       ...extra,
     });
-    onViewed?.(shown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
 };
@@ -219,22 +192,8 @@ interface Props {
  * this city's bookable private specialists and their first free turn right above «دریافت نوبت».
  */
 export const LocalPrivateSpecialistsRecommend = ({ config, ownSlug }: Props) => {
-  const { doctors: ranked, candidateCount, isLoading, hidden, track } = useLocalPrivateSpecialists(config, ownSlug, 'booking-full');
-  const adaptive = !!config.tiers;
-  const snapshot = useViewerSnapshot(adaptive && !isLoading && ranked.length > 0, ownSlug);
-  // Doctors this viewer already ignored move to the end of the carousel.
-  const { list: doctors, demoted } = useMemo(
-    () => (snapshot ? demoteIgnoredForViewer(ranked, ranked.map(slugOf), snapshot) : { list: ranked, demoted: 0 }),
-    [ranked, snapshot],
-  );
-  useViewEvent(
-    isLoading ? undefined : doctors,
-    { bookable_count: doctors.length, candidate_count: candidateCount, ...(adaptive && { viewer_demoted: demoted }) },
-    track,
-    adaptive
-      ? shown => recordViewerViews(ownSlug, shown.slice(0, CAROUSEL_VISIBLE).map(doctor => ({ slug: slugOf(doctor), tier: doctor._tier })))
-      : undefined,
-  );
+  const { doctors, candidateCount, isLoading, hidden, track } = useLocalPrivateSpecialists(config, ownSlug, 'booking-full');
+  useViewEvent(isLoading ? undefined : doctors, { bookable_count: doctors.length, candidate_count: candidateCount }, track);
   if (hidden) return null;
 
   const idOf = (doctor: any) => doctor.id ?? doctor.url;
@@ -242,7 +201,6 @@ export const LocalPrivateSpecialistsRecommend = ({ config, ownSlug }: Props) => 
     const position = doctors.findIndex(doctor => idOf(doctor) === id);
     if (position < 0) return;
     track('click-doctor', clickFields(doctors[position], position, element));
-    rememberClick(adaptive, ownSlug, doctors[position]);
   };
 
   return (
@@ -296,36 +254,18 @@ export const LocalPrivateSpecialistSuggestion = ({
   placement = 'profile',
 }: Props & { placement?: Extract<LocalSpecialistsPlacement, 'profile' | 'profile-open'> }) => {
   const { doctors, candidateCount, isLoading, hidden, track } = useLocalPrivateSpecialists(config, ownSlug, placement);
-  const adaptive = !!config.tiers;
-  const snapshot = useViewerSnapshot(adaptive && !isLoading && doctors.length > 0, ownSlug);
-  // Tiered profiles: the next tier/doctor once this viewer ignored the current one (viewerMemory.ts).
-  const { position, tierSkips } = useMemo(() => {
-    if (isLoading || !doctors.length) return { position: -1, tierSkips: 0 };
-    if (snapshot) {
-      const pick = pickForViewer(doctors, doctors.map(slugOf), snapshot);
-      return { position: pick.index, tierSkips: pick.tierSkips };
-    }
-    return { position: config.order === 'first-turn' ? 0 : random(0, Math.min(2, doctors.length - 1)), tierSkips: 0 };
-  }, [doctors, isLoading, config.order, snapshot]);
+  const position = useMemo(() => {
+    if (isLoading || !doctors.length) return -1;
+    return config.order === 'first-turn' ? 0 : random(0, Math.min(2, doctors.length - 1));
+  }, [doctors, isLoading, config.order]);
   const doctor = position >= 0 ? doctors[position] : undefined;
   const shown = useMemo(() => (doctor ? [doctor] : undefined), [doctor]);
-  useViewEvent(
-    shown,
-    {
-      bookable_count: doctors.length,
-      candidate_count: candidateCount,
-      ...(snapshot &&
-        doctor && { viewer_tier_skips: tierSkips, viewer_prior_views: snapshot.doctors[slugOf(doctor)] ?? 0 }),
-    },
-    track,
-    adaptive ? viewed => recordViewerViews(ownSlug, viewed.map(item => ({ slug: slugOf(item), tier: item._tier }))) : undefined,
-  );
+  useViewEvent(shown, { bookable_count: doctors.length, candidate_count: candidateCount }, track);
   const raviRate = useRaviCardRate(doctor ? slugOf(doctor) : undefined);
   if (hidden || !doctor) return null;
 
   const openDoctor = (element: string) => {
     track('click-doctor', clickFields(doctor, position, element));
-    rememberClick(adaptive, ownSlug, doctor);
     location.assign(element === 'button' ? actionHref(doctor) : doctor.url);
   };
   const openMore = () => {

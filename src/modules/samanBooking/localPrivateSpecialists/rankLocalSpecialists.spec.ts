@@ -2,6 +2,7 @@ import { LOCAL_PRIVATE_SPECIALISTS } from './config';
 import {
   assembleTiers,
   firstTurnLabel,
+  mixClinicAndOnline,
   hasIndexedInPersonTurn,
   rankLocalSpecialists,
   smoothedSatisfaction,
@@ -242,7 +243,7 @@ describe('Dr. Asilian tiers (clinic → online → office)', () => {
     expect(tiers.office.map(hit => hit.title)).toEqual(['clinic-a', 'office-near']);
   });
 
-  it('orders clinic → online → office', () => {
+  it('orders clinic (with online mixed in) → remaining online → office', () => {
     const tiers = {
       clinic: [doc('clinic-late', atClinic), doc('clinic-early', atClinic), doc('clinic-full', atClinic)],
       online: [doc('online-no-in-person', online()), doc('online-and-in-person', online({ satisfaction: 85 })), doc('online-closed', online())],
@@ -306,5 +307,25 @@ describe('Dr. Asilian tiers (clinic → online → office)', () => {
     const t = tierCandidates([doc('x', online())], LOCAL_PRIVATE_SPECIALISTS['دکتر-سعید-نوروزی-0']);
     expect(t.clinic).toEqual([]);
     expect(t.online).toEqual([]);
+  });
+});
+
+describe('mixClinicAndOnline', () => {
+  const c = (n: number) => Array.from({ length: n }, (_, i) => `c${i + 1}`);
+  const o = (n: number) => Array.from({ length: n }, (_, i) => `o${i + 1}`);
+
+  it('one online doctor after every two clinic doctors, at most two, then the remaining online ones', () => {
+    expect(mixClinicAndOnline(c(5), o(4))).toEqual(['c1', 'c2', 'o1', 'c3', 'c4', 'o2', 'c5', 'o3', 'o4']);
+  });
+
+  it('clinic always comes first', () => {
+    expect(mixClinicAndOnline(c(1), o(3))).toEqual(['c1', 'o1', 'o2', 'o3']);
+    expect(mixClinicAndOnline(c(3), o(1))).toEqual(['c1', 'c2', 'o1', 'c3']);
+  });
+
+  it('either list empty', () => {
+    expect(mixClinicAndOnline([], o(2))).toEqual(['o1', 'o2']);
+    expect(mixClinicAndOnline(c(3), [])).toEqual(['c1', 'c2', 'c3']);
+    expect(mixClinicAndOnline([], [])).toEqual([]);
   });
 });
