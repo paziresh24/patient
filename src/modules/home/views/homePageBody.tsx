@@ -108,7 +108,6 @@ const HomePageBody = ({
                 isMobile,
             })}
           />
-          {isLogin && !customize.partnerKey && <CorporateHomeEntry />}
           {!customize.partnerKey && (
             <div className="lg:w-[50rem] w-full">
               <Fragment2
@@ -129,6 +128,8 @@ const HomePageBody = ({
               <RecentSearch />
             </div>
           )}
+          {/* after the search history, not between it and the search box */}
+          {isLogin && !customize.partnerKey && <CorporateHomeEntry />}
           {showHealthAssistantsButton && (
             <div className="flex flex-col gap-3 w-full lg:w-[50rem]">
               <div className="flex items-center gap-5 w-full">

@@ -5,6 +5,8 @@
  */
 import { OrganizationLogo } from './components/organizationLogo';
 import { CorporateHomeNote, CorporateWelcome } from './components/personal';
+import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
+import { useRouter } from 'next/router';
 import { useCorporateMember } from './rollout';
 
 /** Header, after the Paziresh24 logo: the site's partner co-branding (dashed divider + partner logo). */
@@ -26,9 +28,23 @@ export const CorporateHomeEntry = () => {
   return <CorporateHomeNote plan={member.plan} />;
 };
 
-/** Top of the search results. */
+/**
+ * Top of the search results. «گفت‌وگو با پزشک» turns the same search (text, specialty, city) into its
+ * online-visit doctors, like the site's own consult banner; already there, the card has no button.
+ */
 export const CorporateSearchWelcome = ({ className }: { className?: string }) => {
   const member = useCorporateMember();
+  const { query } = useRouter();
+  const { changeRoute } = useSearchRouting();
   if (!member) return null;
-  return <CorporateWelcome plan={member.plan} firstName={member.firstName} className={className} />;
+  const isConsult = query.turn_type === 'consult';
+  return (
+    <CorporateWelcome
+      plan={member.plan}
+      firstName={member.firstName}
+      className={className}
+      onChat={isConsult ? undefined : () => changeRoute({ query: { turn_type: 'consult' } })}
+      showAction={!isConsult}
+    />
+  );
 };
