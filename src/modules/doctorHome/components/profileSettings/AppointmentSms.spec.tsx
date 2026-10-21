@@ -1,22 +1,27 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { AppointmentSmsSection } from './AppointmentSms';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AppointmentSmsSection, resetPendingSmsSwitches } from './AppointmentSms';
 
 const mockSave = jest.fn();
 const mockDelete = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
-const mockUpgrade = jest.fn();
 let mockQuery: Record<string, string> = {};
 
-const rules = [{ receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' }];
+const rules = [
+  { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
+];
 
 jest.mock('next/router', () => ({
   useRouter: () => ({ query: mockQuery, push: mockPush, back: mockBack }),
 }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
-jest.mock('@/common/components/layouts/appBar', () => ({ title }: { title: string }) => <h1>{title}</h1>);
-jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockUpgrade() }));
+jest.mock('@/common/components/layouts/appBar', () => ({ title, actionButton }: { title: string; actionButton?: React.ReactNode }) => (
+  <header>
+    <h1>{title}</h1>
+    {actionButton}
+  </header>
+));
 jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (selector: (state: unknown) => unknown) => selector({ info: { id: 7, name: 'علی', family: 'رضایی' } }),
 }));
@@ -54,25 +59,53 @@ const renderSection = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockQuery = {};
-  mockUpgrade.mockResolvedValue(true);
+  resetPendingSmsSwitches();
 });
 
-test('lists the doctor’s rules and opens the editor through the URL', async () => {
+test('groups the messages by who receives them, with one switch per event', async () => {
   renderSection();
-  expect(await screen.findByText('لغو نوبت، پیامک به بیمار')).toBeInTheDocument();
+  expect(await screen.findByText('پیامک نوبت به بیمار')).toBeInTheDocument();
+  expect(screen.getByText('پیامک نوبت به منشی')).toBeInTheDocument();
+  expect(screen.getByText('پیامک نوبت به خودتان')).toBeInTheDocument();
   expect(screen.getByText('نوبت شما لغو شد')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('پیامک خودکار جدید'));
-  expect(mockPush).toHaveBeenCalledWith({ query: { sms: 'new' } }, undefined, { shallow: true, scroll: false });
+  expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
+  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به بیمار')).not.toBeChecked();
+  expect(screen.getAllByText('یادآوری پیش از نوبت')).toHaveLength(1); // a reminder goes to the patient only
 });
 
-test('a new rule passes the Plus gate and saves event, receiver, text and attachments', async () => {
+test('a row opens the editor through the URL: the rule it has, or a new one for that event and receiver', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByText('نوبت شما لغو شد'));
+  expect(mockPush).toHaveBeenCalledWith({ query: { sms: '0' } }, undefined, { shallow: true, scroll: false });
+  fireEvent.click(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی').closest('[role="button"]') as HTMLElement);
+  expect(mockPush).toHaveBeenCalledWith({ query: { sms: 'new:submit-book:assistant' } }, undefined, { shallow: true, scroll: false });
+});
+
+test('switching a message on saves its default text; off deletes it', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
+  await waitFor(() =>
+    expect(mockSave).toHaveBeenCalledWith({
+      userId: 7,
+      event: 'submit-book',
+      receiver: 'assistant',
+      content: 'یک نوبت جدید ثبت شد',
+      tokens: ['patientname', 'booktime'],
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
+});
+
+test('a new rule saves event, receiver, text and attachments', async () => {
   mockQuery = { sms: 'new' };
   renderSection();
-  fireEvent.click(await screen.findByText('یادآور نوبت'));
-  expect(screen.getByText('یادآور نوبت فقط برای بیمار فرستاده می‌شود.')).toBeInTheDocument();
-  expect(screen.queryByText('منشی')).not.toBeInTheDocument();
-  expect(screen.getByDisplayValue('یادآوری نوبت')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('ذخیره'));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(await within(dialog).findByText('یادآور نوبت'));
+  expect(within(dialog).getByText('یادآور نوبت فقط برای بیمار فرستاده می‌شود.')).toBeInTheDocument();
+  expect(within(dialog).queryByText('منشی')).not.toBeInTheDocument();
+  expect(within(dialog).getByDisplayValue('یادآوری نوبت')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByLabelText('ذخیره'));
   await waitFor(() =>
     expect(mockSave).toHaveBeenCalledWith({
       userId: 7,
@@ -82,19 +115,7 @@ test('a new rule passes the Plus gate and saves event, receiver, text and attach
       tokens: ['patientname', 'booktime'],
     }),
   );
-  expect(mockUpgrade).toHaveBeenCalled();
   expect(mockBack).toHaveBeenCalled();
-});
-
-test('without Plus nothing is saved', async () => {
-  mockQuery = { sms: 'new' };
-  mockUpgrade.mockResolvedValue(false);
-  renderSection();
-  await screen.findByText('چه زمانی؟');
-  await waitFor(() => expect(screen.getByText('ذخیره').closest('button')).not.toBeDisabled());
-  fireEvent.click(screen.getByText('ذخیره'));
-  await waitFor(() => expect(mockUpgrade).toHaveBeenCalled());
-  expect(mockSave).not.toHaveBeenCalled();
 });
 
 test('editing keeps event and receiver, shows the preview and deletes after a second tap', async () => {
@@ -107,5 +128,13 @@ test('editing keeps event and receiver, shows the preview and deletes after a se
   expect(mockDelete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
   await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
-  expect(mockUpgrade).not.toHaveBeenCalled();
+});
+
+test('the switch flips at once even while the server is still answering', async () => {
+  mockSave.mockReturnValue(new Promise(() => {}));
+  renderSection();
+  const sw = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
+  expect(sw).not.toBeChecked();
+  fireEvent.click(sw);
+  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked());
 });

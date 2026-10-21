@@ -9,14 +9,8 @@ let mockPhone = { capable: true, enabled: false, settings: true };
 const prefs = {
   push_paused: false,
   quiet_hours: null,
-  channels: [
-    { id: 'appointments', name: 'نوبت‌ها', description: 'یادآور، تغییر و لغو نوبت', muted: false },
-    { id: 'test', name: '', description: '', muted: true },
-  ],
-  origins: [
-    { key: 'khedmat', muted: false },
-    { key: 'claude-e2e', muted: false },
-  ],
+  channels: [],
+  origins: [],
 };
 
 jest.mock('@/common/apis/services/notifications/inbox', () => ({
@@ -27,10 +21,8 @@ jest.mock('@/common/apis/services/notifications/inbox', () => ({
     return Promise.resolve(prefs);
   },
 }));
+jest.mock('./ChatSmsSection', () => ({ ChatSmsSection: () => null }));
 jest.mock('./AppointmentSms', () => ({ AppointmentSmsSection: () => null }));
-jest.mock('@/modules/hamdast/apis/appList', () => ({
-  useHamdastAppCatalog: () => ({ data: [{ app_key: 'khedmat', title: 'خدمات و تعرفه‌ها', icon: '' }] }),
-}));
 jest.mock('../../hooks/useNativePushPrompt', () => ({
   useNativePushPrompt: () => ({ outcome: null, enable: mockEnable, dismissOutcome: jest.fn() }),
 }));
@@ -54,33 +46,35 @@ beforeEach(() => {
   mockPhone = { capable: true, enabled: false, settings: true };
 });
 
-test('shows phone state, named categories and known apps only', async () => {
+test('inside the app without permission the switch is off and turning it on asks Android', async () => {
   renderPanel();
-  expect(await screen.findByText('نوبت‌ها')).toBeInTheDocument();
-  expect(screen.getByText('خدمات و تعرفه‌ها')).toBeInTheDocument();
-  expect(screen.queryByText('claude-e2e')).not.toBeInTheDocument();
-  expect(screen.getAllByText('خاموش')).toHaveLength(2); // phone + quiet hours
-  expect(screen.getByText('صدا و لرزش')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('روشن کردن اعلان‌ها'));
+  const receive = await screen.findByLabelText('دریافت اعلان‌ها');
+  expect(receive).not.toBeChecked();
+  expect(screen.getByText('برای روشن شدن، اجازهٔ اعلان لازم است')).toBeInTheDocument();
+  expect(screen.queryByText('صدا و لرزش')).not.toBeInTheDocument();
+  fireEvent.click(receive);
   expect(mockEnable).toHaveBeenCalled();
+  expect(mockUpdate).not.toHaveBeenCalled();
 });
 
-test('toggles send one-item patches to the service', async () => {
+test('with permission the switch is the account pause', async () => {
+  mockPhone = { capable: true, enabled: true, settings: true };
   renderPanel();
-  await screen.findByText('نوبت‌ها');
-  fireEvent.click(screen.getByLabelText('نوبت‌ها'));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ channel: { id: 'appointments', muted: true } }));
-  fireEvent.click(screen.getByLabelText('خدمات و تعرفه‌ها'));
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ origin: { key: 'khedmat', muted: true } }));
-  fireEvent.click(screen.getByText('توقف همهٔ اعلان‌ها'));
+  const receive = await screen.findByLabelText('دریافت اعلان‌ها');
+  expect(receive).toBeChecked();
+  expect(screen.getByText('صدا و لرزش')).toBeInTheDocument();
+  fireEvent.click(receive);
   await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ push_paused: true }));
-  fireEvent.click(screen.getAllByText('ساعت سکوت')[1]);
-  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ quiet_hours: { start: '23:00', end: '07:00' } }));
+  expect(mockEnable).not.toHaveBeenCalled();
 });
 
-test('outside the app the phone section is hidden', async () => {
+test('outside the app the switch only pauses and resumes the account', async () => {
   mockPhone = { capable: false, enabled: false, settings: false };
   renderPanel();
-  await screen.findByText('نوبت‌ها');
-  expect(screen.queryByText('اعلان‌ها روی این گوشی')).not.toBeInTheDocument();
+  const receive = await screen.findByLabelText('دریافت اعلان‌ها');
+  expect(receive).toBeChecked();
+  expect(screen.queryByText('صدا و لرزش')).not.toBeInTheDocument();
+  fireEvent.click(receive);
+  await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith({ push_paused: true }));
+  expect(mockEnable).not.toHaveBeenCalled();
 });
