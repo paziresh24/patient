@@ -17,6 +17,8 @@ interface InvoiceProps {
   priceText: string;
   tax?: string;
   discount?: string;
+  /** Paid by someone else (e.g. the patient's organization), shown like the discount row. Already left out of `totalPrice`. */
+  creditRows?: { label: string; amountRial: number }[];
   walletAmount?: number;
   totalPrice?: string;
   /** Extra wallet top-up in rial — when set, payable = invoice + extra (no partial-wallet subtract). */
@@ -39,6 +41,7 @@ export const Invoice = (props: InvoiceProps) => {
     walletAmount,
     tax,
     discount,
+    creditRows = [],
     totalPrice,
     extraWalletTopupRial = 0,
     showExtraWalletTopup = false,
@@ -161,6 +164,18 @@ export const Invoice = (props: InvoiceProps) => {
             </Text>
           </div>
         )}
+
+        {!loading &&
+          creditRows.map(row => (
+            <div key={row.label} className="flex items-center justify-between gap-4 text-green-700">
+              <Text fontWeight="medium" fontSize="xs">
+                {row.label}
+              </Text>
+              <Text fontWeight="medium" fontSize="xs">
+                <TomanPrice>{addCommas(Math.round(row.amountRial / 10))}</TomanPrice>
+              </Text>
+            </div>
+          ))}
 
         {!loading && showWalletRow && (
           <div className="flex flex-col gap-2">

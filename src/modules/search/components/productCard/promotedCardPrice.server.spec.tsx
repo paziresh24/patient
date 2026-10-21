@@ -12,6 +12,8 @@ import PlasmicSearchResults from '.plasmic/plasmic/paziresh_24_search/PlasmicSea
  * the page address, is left to the browser.
  */
 
+// Signed out: the corporate online-visit pieces (corporate/rollout.ts) stay off.
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), query: {}, asPath: '/s/tehran/', pathname: '/s/[[...params]]', isReady: true }),
 }));

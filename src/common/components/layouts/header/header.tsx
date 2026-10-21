@@ -28,6 +28,8 @@ import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 // Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
+// «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
+const CorporateHeaderMark = dynamic<{ size?: 'mobile' | 'desktop' }>(() => import('@/modules/corporate/live').then(m => m.CorporateHeaderMark), { ssr: false });
 import { useRouter } from 'next/router';
 import HamiBanner from './hamiBanner';
 import DoctorChatsHeaderLink from './components/doctorChatsHeaderLink';
@@ -97,6 +99,7 @@ const Header = (props: HeaderProps) => {
                 partnerLogo={customize.partnerLogo}
                 brandType={customize.headerBrandLogoType}
               />
+              {isLogin && !customize.showPartnerLogoInPrimaryPlace && <CorporateHeaderMark size="desktop" />}
             </div>
           )}
 
