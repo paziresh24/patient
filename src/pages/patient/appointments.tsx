@@ -6,7 +6,7 @@ import Loading from '@/components/atom/loading';
 import Skeleton from '@/components/atom/skeleton';
 import { Tab, Tabs } from '@/components/atom/tabs';
 
-import { useGetServerTime } from '@/common/apis/services/general/getServerTime';
+import { useServerNow } from '@/common/apis/services/general/getServerTime';
 import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -51,9 +51,8 @@ export const Appointments = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [type, setType] = useState<BookType>(query.type === 'book_request' ? 'book_request' : 'book');
   const { handleOpenLoginModal } = useLoginModalContext();
-  const serverTime = useGetServerTime();
   const university = useCustomize(state => state.customize?.partnerKey);
-  const currentTime = serverTime?.data?.data?.data.timestamp ?? Date.now();
+  const currentTime = useServerNow();
   const user = useUserInfoStore(state => state.info);
   const reviewedBookIdsQuery = useReviewedBookIds(user.id);
   const reviewedBookIds = useMemo(() => new Set(reviewedBookIdsQuery.data ?? []), [reviewedBookIdsQuery.data]);
@@ -221,7 +220,8 @@ export const Appointments = () => {
                 description: turn.comment ?? '',
                 respiteDeleteTurn: turn.respite_to_refund_after_delete ?? '',
                 notRefundable: turn.payment_status === 'paid' && turn.refundable === 0,
-                possibilityBeingVisited: !isAfterPastDaysFromTimestamp({ numberDay: 3, currentTime, timestamp: turn.from }),
+                possibilityBeingVisited:
+                  currentTime !== undefined && !isAfterPastDaysFromTimestamp({ numberDay: 3, currentTime, timestamp: turn.from }),
               }}
               location={{
                 lat: turn.center?.map?.lat,

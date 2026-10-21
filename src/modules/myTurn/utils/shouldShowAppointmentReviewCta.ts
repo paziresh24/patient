@@ -28,7 +28,9 @@ export const shouldShowAppointmentReviewCta = ({
 
   const start = toMillis(bookTimestamp);
   const now = toMillis(currentTime);
-  if (start != null && now != null && start > now) return false;
+  // Unknown time (server time not fetched yet): hide rather than guess.
+  if (now == null) return false;
+  if (start != null && start > now) return false;
 
   return true;
 };
