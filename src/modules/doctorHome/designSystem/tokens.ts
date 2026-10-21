@@ -2,7 +2,7 @@
  * Paziresh24 design tokens — aligned with tailwind.config + Plasmic DS
  * primary #3861fb · brand #3F3F79 · secondary #00acac · gray #F8FAFB
  */
-export const DOCTOR_HOME_PAGE_COLOR = '#F6F7F9';
+export const DOCTOR_HOME_PAGE_COLOR = '#F2F2F2';
 
 export const ds = {
   radius: {
@@ -14,7 +14,7 @@ export const ds = {
   shadow: {
     card: 'shadow-card',
     sm: 'shadow-sm',
-    workstation: 'shadow-[0_8px_32px_rgba(15,23,42,0.06)]',
+    workstation: 'shadow-[0_8px_32px_rgba(23,23,23,0.06)]',
   },
   /** Unified icon containers — bg-primary/5 + text-primary everywhere */
   icon: {
@@ -33,7 +33,7 @@ export const ds = {
   },
   surface: {
     pageColor: DOCTOR_HOME_PAGE_COLOR,
-    page: 'bg-[#F6F7F9]',
+    page: 'bg-[#F2F2F2]',
     card: 'bg-white border border-slate-100',
     muted: 'bg-slate-100',
     neutralSoft: 'bg-slate-50',
@@ -48,7 +48,7 @@ export const ds = {
     socialAccent: '!border-primary/15 !bg-primary/[0.03]',
     activeAccent: 'border-emerald-200/80',
     switcherTrack: 'border border-slate-200/80 bg-slate-100/80',
-    switcherTabActive: 'bg-white/95 shadow-[0_1px_2px_rgba(15,23,42,0.06)]',
+    switcherTabActive: 'bg-white/95 shadow-[0_1px_2px_rgba(23,23,23,0.06)]',
     iconCircle: 'bg-primary/5 text-primary',
     emptyState: 'rounded-xl bg-slate-50',
     feedCardSubtle: 'bg-white/70 backdrop-blur-sm',
@@ -57,9 +57,9 @@ export const ds = {
   },
   workstation: {
     page: 'md:bg-[#e9eaee]',
-    pageCanvas: 'bg-[#F6F7F9] md:bg-[#e9eaee]',
-    widget: 'rounded-3xl border-0 bg-white shadow-[0_12px_40px_rgba(15,23,42,0.08)]',
-    widgetSm: 'rounded-[1.375rem] border-0 bg-white shadow-[0_8px_28px_rgba(15,23,42,0.06)]',
+    pageCanvas: 'bg-[#F2F2F2] md:bg-[#e9eaee]',
+    widget: 'rounded-3xl border-0 bg-white shadow-[0_12px_40px_rgba(23,23,23,0.08)]',
+    widgetSm: 'rounded-[1.375rem] border-0 bg-white shadow-[0_8px_28px_rgba(23,23,23,0.06)]',
   },
   layout: {
     pageShell: 'mx-auto w-full max-w-lg px-4 md:max-w-screen-xl md:px-6',

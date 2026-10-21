@@ -219,7 +219,7 @@ export const JabazCheckoutView = () => {
   };
 
   return (
-    <div className="flex flex-col w-full gap-2 pb-28 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4 md:gap-3" data-testid="jabaz-checkout">
+    <div className="flex flex-col w-full gap-2 pb-28 bg-[#F2F2F2] md:max-w-md md:mx-auto md:pt-4 md:gap-3" data-testid="jabaz-checkout">
       <section className="flex flex-col gap-5 px-5 pt-5 pb-6 bg-white shadow-card md:rounded-lg">
         <div className="flex flex-col gap-1">
           <h1 className="m-0 text-xl font-extrabold leading-[1.6] text-slate-900">اشتراک یک‌ماهه</h1>
@@ -281,7 +281,7 @@ export const JabazCheckoutView = () => {
                 height="18"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#64748B"
+                stroke="#737373"
                 strokeWidth="2"
                 strokeLinecap="round"
                 aria-hidden

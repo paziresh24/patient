@@ -11,6 +11,7 @@ import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWit
 import Seo from '@/common/components/layouts/seo';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize from '@/common/hooks/useCustomize';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useShare from '@/common/hooks/useShare';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import { sendCenterProfileEvent, sendCenterProfileEventServer } from '@/modules/profile/events/nightBatEvents';
@@ -143,6 +144,7 @@ const CenterProfile = ({
   const { query, ...router } = useRouter();
   const share = useShare();
   const { customize } = useCustomize();
+  const isApp = useIsNewAppShell();
   const slug = (typeof query.slug === 'string' ? query.slug : initialSlug) as string;
   const addPageView = usePageView();
   const vicControlSentForSlugRef = useRef<string | null>(null);
@@ -665,7 +667,7 @@ const CenterProfile = ({
               </section>
             </ErrorBoundary>
           )}
-          {customize.showSeoBoxs && (
+          {customize.showSeoBoxs && !isApp && (
             <ErrorBoundary>
               <ProfileSeoBox about={about} />
             </ErrorBoundary>

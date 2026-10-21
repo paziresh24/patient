@@ -666,7 +666,7 @@ export const YaraChat = () => {
   );
 
   return (
-    <div ref={shell} dir="rtl" className="flex min-h-0 w-full flex-1 flex-col bg-[#f2f3f5] text-[#101828]">
+    <div ref={shell} dir="rtl" className="flex min-h-0 w-full flex-1 flex-col bg-[#F2F2F2] text-[#101828]">
 
       {/*
         `grid-rows-[minmax(0,1fr)]` عمدی است: ردیفِ پیش‌فرضِ grid ‏`auto` است و

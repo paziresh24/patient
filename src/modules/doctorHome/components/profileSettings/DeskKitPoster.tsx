@@ -20,7 +20,10 @@ type DeskKitPosterProps = {
 };
 
 /** Printable poster/card/story (ported from Nelson DeskKitPoster). `data-dk-poster` = export target. */
-export const DeskKitPoster = ({
+export /** The page font draws ASCII digits as Persian ones; URLs and the brand name stay Latin on the printed poster. */
+const LATIN_FONT = { fontFamily: "Roboto, system-ui, 'Segoe UI', sans-serif" } as const;
+
+const DeskKitPoster = ({
   content,
   format,
   doctorName,
@@ -39,14 +42,14 @@ export const DeskKitPoster = ({
     setPhotoFailed(false);
   }, [photoUrl]);
 
-  const monogram = doctorName.replace(/^دکتر\s*/, '').trim().charAt(0) || 'د';
+  const monogram =
+    doctorName
+      .replace(/^دکتر\s*/, '')
+      .trim()
+      .charAt(0) || 'د';
 
   return (
-    <div
-      data-dk-poster=""
-      className={classNames(styles.poster, styles[format], format !== 'a4' && styles.compact)}
-      dir="rtl"
-    >
+    <div data-dk-poster="" className={classNames(styles.poster, styles[format], format !== 'a4' && styles.compact)} dir="rtl">
       <header className={styles.header}>
         {photoUrl && !photoFailed ? (
           <img className={styles.photo} src={photoUrl} alt="" onError={() => setPhotoFailed(true)} />
@@ -71,13 +74,11 @@ export const DeskKitPoster = ({
           <img className={styles.qrImg} src={qrDataUrl} alt="" />
         </div>
         <p className={styles.qrCaption}>
-          {content === 'online'
-            ? 'برای دریافت نوبت ویزیت آنلاین، کد را اسکن کنید'
-            : 'برای دریافت نوبت حضوری، کد را اسکن کنید'}
+          {content === 'online' ? 'برای دریافت نوبت ویزیت آنلاین، کد را اسکن کنید' : 'برای دریافت نوبت حضوری، کد را اسکن کنید'}
         </p>
         {content === 'booking' && linkText ? (
           <p className={styles.qrLink}>
-            <bdi>{linkText}</bdi>
+            <bdi style={LATIN_FONT}>{linkText}</bdi>
           </p>
         ) : null}
       </div>
@@ -91,7 +92,7 @@ export const DeskKitPoster = ({
           </p>
         ) : null}
         <p className={styles.brand}>
-          <bdi>
+          <bdi style={LATIN_FONT}>
             <span className={styles.brandDot} aria-hidden="true" />
             paziresh24
           </bdi>

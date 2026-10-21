@@ -10,7 +10,7 @@ export const LegalSectionNav = ({ items, ariaLabel = 'فهرست بخش‌ها',
   <nav
     aria-label={ariaLabel}
     className={classNames(
-      'sticky top-0 z-10 -mx-4 border-b border-slate-200/80 bg-[#F2F3F5]/95 px-4 py-3 backdrop-blur-sm md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none',
+      'sticky top-0 z-10 -mx-4 border-b border-slate-200/80 bg-[#F2F2F2]/95 px-4 py-3 backdrop-blur-sm md:static md:mx-0 md:border-0 md:bg-transparent md:px-0 md:py-0 md:backdrop-blur-none',
       className,
     )}
   >

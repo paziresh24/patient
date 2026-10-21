@@ -133,7 +133,7 @@ export const YaraComposer = ({ busy, hasThread, draft, onSend }: YaraComposerPro
                   setFocused(false);
                   onSend(label);
                 }}
-                className="flex w-full items-center gap-2.5 border-0 border-t border-solid border-[#f2f3f5] px-3.5 py-2.5 text-right text-xs text-[#344054] transition-colors hover:bg-[#f7f8fa]"
+                className="flex w-full items-center gap-2.5 border-0 border-t border-solid border-[#F2F2F2] px-3.5 py-2.5 text-right text-xs text-[#344054] transition-colors hover:bg-[#f7f8fa]"
               >
                 <span className="min-w-0 flex-1 truncate">{label}</span>
               </button>
@@ -154,7 +154,7 @@ export const YaraComposer = ({ busy, hasThread, draft, onSend }: YaraComposerPro
             title="ارسال"
             disabled={!canSend}
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-[0.625rem] transition-colors ${
-              canSend ? 'bg-primary text-white hover:bg-[#2a4fd6]' : 'bg-[#f2f3f5] text-[#98a2b3]'
+              canSend ? 'bg-primary text-white hover:bg-[#2a4fd6]' : 'bg-[#F2F2F2] text-[#98a2b3]'
             }`}
           >
             <SendIcon />

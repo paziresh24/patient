@@ -343,13 +343,13 @@ const InsightCard = ({
       !isWorkstation &&
       !compact &&
       (item.href || item.onPress) &&
-      'hover:shadow-[0_10px_28px_rgba(15,23,42,0.08)]',
+      'hover:shadow-[0_10px_28px_rgba(23,23,23,0.08)]',
     !grouped &&
       !isWalletCard &&
       fullWidth &&
       isWorkstation &&
       (item.href || item.onPress) &&
-      'hover:shadow-[0_12px_36px_rgba(15,23,42,0.1)]',
+      'hover:shadow-[0_12px_36px_rgba(23,23,23,0.1)]',
   );
 
   const iconBoxClass = classNames(compact ? 'h-7 w-7' : 'h-6 w-6', 'shrink-0', ds.icon.containerTile);

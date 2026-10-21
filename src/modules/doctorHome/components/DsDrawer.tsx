@@ -145,7 +145,7 @@ const DesktopDrawerPanel = ({
             aria-label={accessibleLabel}
             className={classNames(
               'flex min-w-0 flex-1 flex-col overflow-hidden bg-white outline-none',
-              'rounded-2xl ring-1 ring-slate-200/80 shadow-[0_24px_64px_rgba(15,23,42,0.14)]',
+              'rounded-2xl ring-1 ring-slate-200/80 shadow-[0_24px_64px_rgba(23,23,23,0.14)]',
               'transition-[height] duration-300',
               expanded ? 'h-[calc(100dvh_-_2.5rem)]'
               : fullHeight ? 'h-[min(88dvh,calc(100dvh_-_2.5rem))]'

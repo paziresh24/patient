@@ -20,6 +20,8 @@ interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   titleLeading?: ReactNode;
   /** Collapsing title: hidden until true (profile pages reveal it once the page's own heading scrolls away). */
   titleRevealed?: boolean;
+  /** Settings-style bar (Telegram/Eitaa): 20px medium title. */
+  largeTitle?: boolean;
 }
 
 export const AppBar = ({
@@ -32,6 +34,7 @@ export const AppBar = ({
   actionButton,
   titleLeading,
   titleRevealed,
+  largeTitle,
   ...rest
 }: AppBarProps) => {
   const router = useRouter();
@@ -50,7 +53,12 @@ export const AppBar = ({
         // Once a collapsing title is in, content scrolls under the bar: a hairline separates them.
         isApp && titleRevealed && 'shadow-[0_1px_0_rgba(0,0,0,0.06)]',
         // New app: always shown — pages hide it on the website with `hidden pwa:!flex`.
-        isApp ? className?.split(' ').filter(c => c !== 'hidden').join(' ') : className,
+        isApp
+          ? className
+              ?.split(' ')
+              .filter(c => c !== 'hidden')
+              .join(' ')
+          : className,
       )}
       {...rest}
     >
@@ -62,7 +70,10 @@ export const AppBar = ({
           className={classNames(
             'cursor-pointer',
             isApp
-              ? classNames('flex h-12 w-12 items-center justify-center rounded-full active:bg-black/[0.06]', titleLeading ? 'me-0.5' : 'me-3')
+              ? classNames(
+                  'flex h-12 w-12 items-center justify-center rounded-full active:bg-black/[0.06]',
+                  titleLeading ? 'me-0.5' : 'me-3',
+                )
               : 'ml-2 -mr-3',
           )}
         >
@@ -103,12 +114,17 @@ export const AppBar = ({
         >
           {titleLeading}
           <Text
-            fontWeight={isApp ? 'medium' : 'bold'}
+            fontWeight={isApp ? 'semiBold' : 'bold'}
             fontSize="sm"
             className={classNames(
               'line-clamp-1',
               // collapsing (profile) titles are a step smaller than page titles
-              isApp && (titleRevealed !== undefined ? '!text-[14px] !leading-5 text-[#222]' : '!text-[16px] !leading-6 text-[#222]'),
+              isApp &&
+                (largeTitle
+                  ? '!text-[18px] !leading-7 text-[#222]'
+                  : titleRevealed !== undefined
+                  ? '!text-[16px] !leading-6 text-[#222]'
+                  : '!text-[18px] !leading-7 text-[#222]'),
             )}
           >
             {title}

@@ -290,7 +290,7 @@ export const JabazReceiptView = () => {
 
   if (failedDoctor) {
     return (
-      <div className="flex flex-col w-full gap-2 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4">
+      <div className="flex flex-col w-full gap-2 bg-[#F2F2F2] md:max-w-md md:mx-auto md:pt-4">
         <FailedReceipt doctor={failedDoctor} />
       </div>
     );
@@ -303,7 +303,7 @@ export const JabazReceiptView = () => {
   const subscriptionEnded = !!subscription && !isSubscriptionActive(subscription);
 
   return (
-    <div className="flex flex-col w-full gap-2 bg-[#F2F3F5] md:max-w-md md:mx-auto md:pt-4" data-testid="jabaz-receipt">
+    <div className="flex flex-col w-full gap-2 bg-[#F2F2F2] md:max-w-md md:mx-auto md:pt-4" data-testid="jabaz-receipt">
       <section className={`flex flex-col gap-5 px-5 pb-5 bg-white shadow-card ${joined ? 'pt-6' : 'pt-5'}`}>
         {joined && (
           <div className="flex flex-col items-center gap-2 text-center" data-testid="jabaz-receipt-joined">

@@ -1,6 +1,6 @@
 import Avatar from '@/common/components/atom/avatar';
 import Skeleton from '@/common/components/atom/skeleton';
-import { SettingsActionRow, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
+import { Latin, SettingsActionRow, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import useShare from '@/common/hooks/useShare';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -18,8 +18,7 @@ export type QrCodePanelProps = { onClose: () => void; onOpenDeskKit?: () => void
 
 const QR_SIZE = 240;
 
-const canvasToBlob = (canvas: HTMLCanvasElement) =>
-  new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+const canvasToBlob = (canvas: HTMLCanvasElement) => new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
 
 export const QrCodePanel = ({ onOpenDeskKit }: QrCodePanelProps) => {
   const user = useUserInfoStore(state => state.info);
@@ -131,12 +130,7 @@ export const QrCodePanel = ({ onOpenDeskKit }: QrCodePanelProps) => {
             <Skeleton w="2rem" h="0.875rem" rounded="md" />
           </div>
         ) : (
-          <SettingsRow
-            icon={Link2}
-            title={<bdi>{profileLink}</bdi>}
-            value="کپی"
-            onClick={() => void handleCopyLink()}
-          />
+          <SettingsRow icon={Link2} title={<Latin>{profileLink}</Latin>} value="کپی" onClick={() => void handleCopyLink()} />
         )}
       </SettingsSection>
 

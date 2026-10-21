@@ -757,7 +757,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </div>
       </Modal>
       {vpnHint.sheet}
-      <div className={`fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(15,23,42,0.16)] md:shadow-none ${hideInvoice ? 'hidden' : ''}`}>
+      <div className={`fixed bottom-0 right-0 z-30 flex items-center justify-between gap-6 w-full border-t border-slate-200 md:border-t-0 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] bg-slate-50 md:p-5 md:static md:rounded-lg lg:!bg-transparent lg:!p-0 lg:!rounded-none shadow-[0_-6px_20px_rgba(23,23,23,0.16)] md:shadow-none ${hideInvoice ? 'hidden' : ''}`}>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_INVOICE_EVENT))}

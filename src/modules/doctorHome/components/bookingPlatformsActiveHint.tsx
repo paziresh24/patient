@@ -35,7 +35,7 @@ export const BookingPlatformsActiveHint = ({
             width={16}
             height={16}
             className={classNames(
-              'relative h-4 w-4 rounded-full bg-white object-contain p-px shadow-[0_0_0_1px_rgba(15,23,42,0.06)]',
+              'relative h-4 w-4 rounded-full bg-white object-contain p-px shadow-[0_0_0_1px_rgba(23,23,23,0.06)]',
               index > 0 && '-ms-1',
             )}
             style={{ zIndex: platforms.length - index }}
@@ -47,7 +47,7 @@ export const BookingPlatformsActiveHint = ({
           <span
             key={platform.id}
             className={classNames(
-              'relative flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-[8px] font-bold text-slate-500 shadow-[0_0_0_1px_rgba(15,23,42,0.06)]',
+              'relative flex h-4 w-4 items-center justify-center rounded-full bg-slate-100 text-[8px] font-bold text-slate-500 shadow-[0_0_0_1px_rgba(23,23,23,0.06)]',
               index > 0 && '-ms-1',
             )}
             style={{ zIndex: platforms.length - index }}

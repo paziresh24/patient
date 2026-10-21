@@ -40,7 +40,7 @@ export const LegalPageLayout = ({
   const hasHeaderContent = Boolean(title || intro || headerExtra);
 
   return (
-    <div className="w-full min-h-full bg-[#F2F3F5]" lang={lang} dir={dir}>
+    <div className="w-full min-h-full bg-[#F2F2F2]" lang={lang} dir={dir}>
       <div className="mx-auto w-full max-w-3xl px-4 py-6 md:max-w-4xl md:px-6 md:py-8">
         <Breadcrumbs className={classNames(hasHeaderContent ? 'mb-4 md:mb-5' : 'mb-5 md:mb-6')} items={breadcrumbs} dir={dir ?? 'rtl'} />
 

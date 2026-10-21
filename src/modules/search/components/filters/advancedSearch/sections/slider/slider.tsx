@@ -14,7 +14,7 @@ const BarChart = ({ data, highlight }: any) => {
       {
         borderRadius: Number.MAX_VALUE,
         borderSkipped: false,
-        backgroundColor: data.map((_: any, i: number) => (i >= highlight[0] && i <= highlight[1] ? '#3861fb' : '#e2e8f0')),
+        backgroundColor: data.map((_: any, i: number) => (i >= highlight[0] && i <= highlight[1] ? '#3861fb' : '#e5e5e5')),
         hoverBackgroundColor: 'rgba(255,99,132,0.4)',
         data: data.map((item: any) => item.count),
       },

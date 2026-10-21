@@ -125,7 +125,7 @@ const CustomDocument: NextComponentType = (props: any) => {
         />
       </Head>
       <body
-        className={classNames('bg-[#f2f3f5] antialiased  pwa:select-none', {
+        className={classNames('bg-[#F2F2F2] antialiased  pwa:select-none', {
           'dont-fa-number-font': dir === 'ltr',
         })}
         style={{ direction: dir }}

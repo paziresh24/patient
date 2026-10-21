@@ -2,21 +2,14 @@ import { getDoctorMedicalCode } from '@/common/apis/services/doctor/getDoctorMed
 import { useDoctorExpertise } from '@/common/apis/services/doctor/getDoctorExpertise';
 import Skeleton from '@/common/components/atom/skeleton';
 import Switch from '@/common/components/atom/switch';
-import {
-  SettingsActionBar,
-  SettingsActionRow,
-  SettingsButton,
-  SettingsRadio,
-  SettingsRow,
-  SettingsSection,
-} from '@/common/components/settings/settingsList';
+import { Latin, SettingsActionRow, SettingsRadio, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery } from '@tanstack/react-query';
 import { toPng } from 'html-to-image';
 import { Check, Printer, Share } from 'lucide-react';
 import QRCode from 'qrcode';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { useOnlineVisitBookingInfo, useProfileShortLink } from '../../apis/profileShare';
@@ -38,10 +31,31 @@ const CONTENTS: Array<{ id: PosterContent; label: string }> = [
   { id: 'online', label: 'ویزیت آنلاین' },
 ];
 
-const FORMATS: Array<{ id: PosterFormat; label: string }> = [
-  { id: 'a4', label: 'پوستر (A4)' },
-  { id: 'a6', label: 'کارت (A6)' },
-  { id: 'story', label: 'استوری (۹:۱۶)' },
+const FORMATS: Array<{ id: PosterFormat; label: ReactNode }> = [
+  {
+    id: 'a4',
+    label: (
+      <>
+        پوستر (<Latin>A4</Latin>)
+      </>
+    ),
+  },
+  {
+    id: 'a6',
+    label: (
+      <>
+        کارت (<Latin>A6</Latin>)
+      </>
+    ),
+  },
+  {
+    id: 'story',
+    label: (
+      <>
+        استوری (<Latin>9:16</Latin>)
+      </>
+    ),
+  },
 ];
 
 const POSTER_MM: Record<PosterFormat, { w: number; h: number }> = {
@@ -148,11 +162,10 @@ export const DeskKitPanel = (_props: DeskKitPanelProps) => {
   const slug = user.provider?.slug?.trim();
   const { data: profileLink, isLoading: linkLoading } = useProfileShortLink(slug);
   const { data: expertises } = useDoctorExpertise(slug);
-  const { data: medicalCodeData } = useQuery(
-    ['doctorHome', 'medicalCode', slug],
-    () => getDoctorMedicalCode(slug!),
-    { enabled: !!slug, staleTime: Infinity },
-  );
+  const { data: medicalCodeData } = useQuery(['doctorHome', 'medicalCode', slug], () => getDoctorMedicalCode(slug!), {
+    enabled: !!slug,
+    staleTime: Infinity,
+  });
   const onlineUserCenterId = getOnlineVisitCenter(user)?.user_center_id;
   const { data: onlineInfo } = useOnlineVisitBookingInfo(slug, onlineUserCenterId ? String(onlineUserCenterId) : undefined);
 
@@ -487,15 +500,9 @@ export const DeskKitPanel = (_props: DeskKitPanelProps) => {
           ))}
         </SettingsSection>
 
-        <SettingsActionBar>
-          <SettingsButton onClick={() => void handlePrint()} disabled={!posterReady}>
-            <Printer size={18} aria-hidden />
-            چاپ یا ذخیرهٔ PDF
-          </SettingsButton>
-          <p className="px-4 pt-1.5 text-[12px] leading-[18px] text-[#8a8a8a]">
-            برای گرفتن فایل، در پنجرهٔ چاپ «ذخیره به‌صورت PDF» را انتخاب کنید.
-          </p>
-        </SettingsActionBar>
+        <SettingsSection footer="برای گرفتن فایل، در پنجرهٔ چاپ «ذخیره به‌صورت PDF» را انتخاب کنید.">
+          <SettingsActionRow icon={Printer} title="چاپ یا ذخیرهٔ PDF" onClick={() => void handlePrint()} disabled={!posterReady} />
+        </SettingsSection>
       </div>
 
       {/* Separate print copy straight under body so the drawer's scale/overflow can't clip it */}

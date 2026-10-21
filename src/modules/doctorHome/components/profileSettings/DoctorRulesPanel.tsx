@@ -138,11 +138,11 @@ const RulesSection = ({ title, rules }: { title: string; rules: Rule[] }) => (
       {rules.map((rule, index) => (
         // Inset divider from the text start, like settings rows.
         <li key={rule.title} className="ms-4 border-black/[0.08] py-2.5 pe-4 [&:not(:first-child)]:border-t">
-          <h4 className="text-[14px] font-medium leading-[22px] text-[#222]">
+          <h4 className="text-[15px] font-medium leading-[24px] text-[#222]">
             <span className="text-primary">{(index + 1).toLocaleString('fa-IR')}.</span> {rule.title}
           </h4>
           {rule.paragraphs.map(text => (
-            <p key={text} className="mt-0.5 text-[12px] leading-5 text-[#8a8a8a]">
+            <p key={text} className="mt-0.5 text-[13px] leading-[22px] text-[#767c86]">
               {text}
             </p>
           ))}
@@ -154,10 +154,10 @@ const RulesSection = ({ title, rules }: { title: string; rules: Rule[] }) => (
 
 export const DoctorRulesPanel = (_props: { onClose: () => void }) => (
   <div className="flex flex-1 flex-col gap-3 pb-4">
-    <p className="px-4 pt-1 text-[12px] leading-5 text-[#8a8a8a]">{INTRO}</p>
+    <p className="px-[18px] pt-1 text-[13px] leading-[22px] text-[#767c86]">{INTRO}</p>
     <RulesSection title="قوانین مربوط به پزشکان" rules={DOCTOR_RULES} />
     <RulesSection title="قوانین مربوط به بیماران" rules={PATIENT_RULES} />
-    <p className="px-4 text-[12px] leading-5 text-[#8a8a8a]">{FOOTER}</p>
+    <p className="px-[18px] text-[13px] leading-[22px] text-[#767c86]">{FOOTER}</p>
   </div>
 );
 

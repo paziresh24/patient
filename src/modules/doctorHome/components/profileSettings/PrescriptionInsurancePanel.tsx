@@ -56,7 +56,10 @@ const toCell = (value?: string) => {
 };
 const plain = (value: string, max: number) =>
   // eslint-disable-next-line no-control-regex -- strip control chars from free text
-  value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/<[^>]*>/g, '').slice(0, max);
+  value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/<[^>]*>/g, '')
+    .slice(0, max);
 
 /** Status value at the row end: accent when verified, muted otherwise. */
 const statusValue = (ready: boolean) => (ready ? 'احراز شده' : <span className="text-[#8a8a8a]">احراز نشده</span>);
@@ -327,10 +330,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
           sessionId: result.sessionId,
           rowKey: row.key,
           identifier: result.identifier,
-          hint:
-            result.kind === 'otp_reuse'
-              ? 'برای تکمیل احراز بیمه سلامت این مرکز، کد پیامک را وارد کنید.'
-              : result.hint,
+          hint: result.kind === 'otp_reuse' ? 'برای تکمیل احراز بیمه سلامت این مرکز، کد پیامک را وارد کنید.' : result.hint,
         });
         if (result.kind === 'otp_required') toast('کد پیامک ارسال شد؛ لطفاً کد را وارد کنید.');
         return;
@@ -445,12 +445,12 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
 
   return (
     <div className="flex flex-1 flex-col gap-3 pb-4">
-      <div className="flex items-start justify-between gap-3 px-4 pt-1 text-[12px] leading-[18px]">
-        <p className="text-[#8a8a8a]">یک‌بار احراز هویت کافی است تا زمان ویزیت بتوانید نسخه ثبت کنید.</p>
-        <span className={anyConnected ? 'shrink-0 text-primary' : 'shrink-0 text-[#8a8a8a]'}>
-          {anyConnected ? 'آماده' : 'نیاز به احراز'}
+      <p className="px-[18px] pt-1 text-[12.5px] leading-[19px] text-[#767c86]">
+        <span className={anyConnected ? 'font-medium text-primary' : 'font-medium text-[#222]'}>
+          {anyConnected ? 'آماده · ' : 'نیاز به احراز · '}
         </span>
-      </div>
+        یک‌بار احراز هویت کافی است تا زمان ویزیت بتوانید نسخه ثبت کنید.
+      </p>
 
       {loadError && (
         <SettingsSection footer={<ErrorText>{loadError}</ErrorText>}>
@@ -557,8 +557,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
           >
             {salamatRows.flatMap(row => {
               const form = salamatFormOf(row);
-              const setForm = (patch: Partial<SalamatForm>) =>
-                setSalamatForms(prev => ({ ...prev, [row.key]: { ...form, ...patch } }));
+              const setForm = (patch: Partial<SalamatForm>) => setSalamatForms(prev => ({ ...prev, [row.key]: { ...form, ...patch } }));
               const existingPw = pickBestSalamatRecordForIdentifiers(salamatRecords, row.identifiers)?.password;
               const header = (
                 <SettingsRow
@@ -566,7 +565,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
                   icon={row.isOfficeOnlineGroup ? HeartPulse : Building2}
                   iconColor={row.isOfficeOnlineGroup ? 'bg-green-600' : 'bg-teal-500'}
                   title={row.title}
-                  subtitle={row.subtitle}
+                  subtitle={row.subtitle && row.subtitle.trim() !== '-' ? row.subtitle : undefined}
                   value={statusValue(salamatStatusOf(row) === 'ready')}
                   onClick={() => toggle(row.key, () => hydrateSalamat(row, salamatRecords, defaults))}
                 />

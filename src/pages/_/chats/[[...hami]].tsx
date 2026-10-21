@@ -223,7 +223,7 @@ export const ChatsPage = (props: any) => {
         {recoveryMaskOn && (
           <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/95">
             <Loading />
-            <span className="mt-3 px-6 text-center text-[13px] font-medium leading-7 text-[#475569]">
+            <span className="mt-3 px-6 text-center text-[13px] font-medium leading-7 text-[#525252]">
               در حال انجام درخواست شما؛ نتیجه را همین‌جا اعلام می‌کنیم…
             </span>
           </div>

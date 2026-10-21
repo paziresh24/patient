@@ -26,7 +26,7 @@ export const FeedCard = ({ children, className, href, onClick, variant = 'surfac
         ds.radius.card,
         ds.layout.feedCardBody,
         variantStyles[variant],
-        (href || onClick) && 'cursor-pointer transition-all duration-200 active:scale-[0.99] hover:shadow-[0_2px_8px_rgba(15,23,42,0.08)]',
+        (href || onClick) && 'cursor-pointer transition-all duration-200 active:scale-[0.99] hover:shadow-[0_2px_8px_rgba(23,23,23,0.08)]',
         className,
       )}
       onClick={!href ? onClick : undefined}
