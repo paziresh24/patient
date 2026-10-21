@@ -14,6 +14,8 @@ const mockLoadResultsCode = jest.fn(
     }),
 );
 
+// Signed out: the corporate online-visit pieces (corporate/rollout.ts) stay off.
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
 jest.mock('next/router', () => ({ useRouter: () => ({ query: { params: ['tehran', 'cardiovascular'] } }) }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { CDN_BASE_URL: '' } }));
 jest.mock('@/common/hooks/useApplication', () => () => false);

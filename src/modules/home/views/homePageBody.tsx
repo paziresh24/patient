@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 import { ComponentType, useEffect, useState } from 'react';
 import getConfig from 'next/config';
 import { splunkInstance } from '@/common/services/splunk';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import PlasmicLocationSelectionScript from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript';
 import PlasmicRecentSearch from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch';
@@ -27,6 +28,8 @@ import PlasmicHomePageShortcuts from '../../../../.plasmic/plasmic/paziresh_24_s
 const { publicRuntimeConfig } = getConfig();
 const CentersList = dynamic(() => import('@/modules/home/components/centersList/centersList'));
 const Promote = dynamic(() => import('@/modules/home/components/promote'));
+// «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
+const CorporateHomeEntry = dynamic<{}>(() => import('@/modules/corporate/live').then(m => m.CorporateHomeEntry), { ssr: false });
 
 const HomePageBody = ({
   fragmentComponents,
@@ -44,6 +47,7 @@ const HomePageBody = ({
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
   const showPlasmicOnlineVisit = useFeatureIsOn('search_plasmic_online_visit');
   const showHealthAssistantsButton = useFeatureIsOn('home-page::health-assistants-button');
+  const isLogin = useUserInfoStore(state => state.isLogin);
 
   useEffect(() => {
     splunkInstance('homepage').sendEvent({
@@ -104,6 +108,7 @@ const HomePageBody = ({
                 isMobile,
             })}
           />
+          {isLogin && !customize.partnerKey && <CorporateHomeEntry />}
           {!customize.partnerKey && (
             <div className="lg:w-[50rem] w-full">
               <Fragment2

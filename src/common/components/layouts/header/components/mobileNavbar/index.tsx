@@ -15,6 +15,8 @@ import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
 // Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
+// «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
+const CorporateHeaderMark = dynamic<{ size?: 'mobile' | 'desktop' }>(() => import('@/modules/corporate/live').then(m => m.CorporateHeaderMark), { ssr: false });
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface MobileNavbarProps {
@@ -132,6 +134,7 @@ const MobileNavbar = (props: MobileNavbarProps) => {
             brandType={customize.headerBrandLogoType}
             size="mobile"
           />
+          {isLogin && shouldShowBrand && !customize.showPartnerLogoInPrimaryPlace && <CorporateHeaderMark />}
         </div>
 
         <div className="flex items-center space-s-3">

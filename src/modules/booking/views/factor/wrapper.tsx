@@ -24,6 +24,7 @@ import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
+import { CORPORATE_PAYMENT_METHOD } from '@/modules/corporate/components/factor';
 import useDiscount from '../../hooks/factor/useDiscount';
 import useInvoice from '../../hooks/factor/useInvoice';
 import { useFactorActionGuard } from '../../hooks/factor/useFactorActionGuard';
@@ -778,6 +779,11 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         <Button
           disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
           onClick={() => {
+            // «ویزیت آنلاین سازمانی» is shown to one account but not wired to a backend yet: nothing is booked.
+            if (selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) {
+              toast.error('پرداخت با اعتبار سازمانی هنوز فعال نیست. لطفاً روش پرداخت دیگری انتخاب کنید.');
+              return;
+            }
             const canProceed = createActionGuard();
             if (!canProceed()) return;
             if (centerId === CENTERS.CONSULT && typeof window !== 'undefined') {
@@ -818,6 +824,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         >
           {pendingPayment
             ? 'ادامهٔ پرداخت'
+            : selectedPaymentMethod === CORPORATE_PAYMENT_METHOD
+            ? 'شروع ویزیت'
             : centerId !== CENTERS.CONSULT
             ? 'پرداخت و ثبت نوبت'
             : !isTrustUi

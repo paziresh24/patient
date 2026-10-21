@@ -12,6 +12,8 @@ import PlasmicSearchResults from '.plasmic/plasmic/paziresh_24_search/PlasmicSea
  * only `consult_services[0].free_price`; the regular cards fell back to it, the promoted card did not.
  */
 
+// Signed out: the corporate online-visit pieces (corporate/rollout.ts) stay off.
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), query: {}, asPath: '/s/tehran/', pathname: '/s/[[...params]]', isReady: true }),
 }));

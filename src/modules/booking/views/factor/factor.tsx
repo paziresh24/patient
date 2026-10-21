@@ -14,6 +14,8 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import PaymentMethods from '../../components/factor/paymentMethods';
 import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modules/booking/constants/extraWalletTopup';
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
+import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
+import { useCorporateMember } from '@/modules/corporate/rollout';
 
 interface FactorProps {
   bookId: string;
@@ -110,11 +112,19 @@ export const Factor = (props: FactorProps) => {
     { payment_method: 'saman', title: 'درگاه پرداخت سامان', logo: 'https://apigw.paziresh24.com/katibe/files/payment-method/sep.svg', html_content: '', display_amount: '' },
   ];
   // Guests get exactly what the payment-methods API returns; the local list is only a fallback until it responds.
-  const paymentMethods = !paymentMethodsData ? guestPaymentMethods : apiPaymentMethods;
+  const basePaymentMethods = !paymentMethodsData ? guestPaymentMethods : apiPaymentMethods;
+  // «ویزیت آنلاین سازمانی»: the organization credit as the first payment method, for online visits of the
+  // one rolled-out account only (corporate/rollout.ts). Paying with it is refused in the wrapper for now.
+  const corporateMember = useCorporateMember();
+  const corporateMethod = corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
+  const paymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
+  const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
 
+  const [choseByUser, setChoseByUser] = useState(false);
   const handlePaymentMethodSelection = (paymentMethod: string) => {
+    setChoseByUser(true);
     setSelectedPaymentMethod(paymentMethod);
     onSelectionChange?.(paymentMethod, true);
   };
@@ -127,7 +137,13 @@ export const Factor = (props: FactorProps) => {
   const isPayingFullyFromWallet = isWalletMethodSelected && Number.isFinite(totalPriceRial) && walletBalanceRial >= totalPriceRial;
   const extraWalletTopupRial = extraWalletTopupEnabled && !isPayingFullyFromWallet ? tomanToRial(extraWalletTopupToman) : 0;
   const showExtraWalletTopup =
-    isExtraWalletTopupFeatureOn && isLogin && !loading && Number.isFinite(totalPriceRial) && totalPriceRial > 0 && !isPayingFullyFromWallet;
+    isExtraWalletTopupFeatureOn &&
+    isLogin &&
+    !loading &&
+    Number.isFinite(totalPriceRial) &&
+    totalPriceRial > 0 &&
+    !isPayingFullyFromWallet &&
+    !isCorporateSelected;
   const snappDisabledByExtraTopup = extraWalletTopupRial > 0;
   const disabledPaymentMethods = snappDisabledByExtraTopup
     ? paymentMethods.filter(m => isSnappPaymentMethod(m.payment_method)).map(m => m.payment_method)
@@ -159,6 +175,14 @@ export const Factor = (props: FactorProps) => {
     }
   }, [paymentMethods, selectedPaymentMethod, onSelectionChange, snappDisabledByExtraTopup, paymentMethodsFetching]);
 
+  // The credit shows up after mount (the account check is async): take it as the default unless the
+  // patient already picked a method themselves.
+  useEffect(() => {
+    if (!corporateMethod || choseByUser || selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) return;
+    setSelectedPaymentMethod(CORPORATE_PAYMENT_METHOD);
+    onSelectionChange?.(CORPORATE_PAYMENT_METHOD, false);
+  }, [!!corporateMethod, choseByUser, selectedPaymentMethod, onSelectionChange]);
+
   return (
     <div className="flex flex-col space-y-2 md:space-y-5">
       <PaymentMethods
@@ -182,14 +206,15 @@ export const Factor = (props: FactorProps) => {
           serviceFee={centerId === CENTERS.CONSULT ? 'پزشک پرداخت کرده' : 'رایگان'}
           priceText={centerId === CENTERS.CONSULT || !useKatibePaymentForEarnestFactor ? 'مبلغ ویزیت' : 'پیش پرداخت حق ویزیت (بیعانه)'}
           price={price}
-          totalPrice={totalPrice}
+          totalPrice={isCorporateSelected ? '0' : totalPrice}
+          creditRows={isCorporateSelected && totalPriceRial > 0 ? [{ label: 'کسر اعتبار سازمانی', amountRial: totalPriceRial }] : undefined}
           extraWalletTopupRial={extraWalletTopupRial}
           showExtraWalletTopup={showExtraWalletTopup}
           extraWalletTopupEnabled={extraWalletTopupEnabled}
           extraWalletTopupToman={extraWalletTopupToman}
           onExtraWalletTopupEnabledChange={onExtraWalletTopupEnabledChange}
           onExtraWalletTopupTomanChange={onExtraWalletTopupTomanChange}
-          walletAmount={balance?.data?.data?.balance}
+          walletAmount={isCorporateSelected ? undefined : balance?.data?.data?.balance}
           tax={tax}
           discount={discount}
           payment_description_html={payment_description_html || ''}

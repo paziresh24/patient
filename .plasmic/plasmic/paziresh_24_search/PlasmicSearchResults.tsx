@@ -1,5 +1,7 @@
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
+import { corporateCardPrice } from '@/modules/corporate/livePrices';
+import { useCorporateMember } from '@/modules/corporate/rollout';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -189,6 +191,8 @@ function PlasmicSearchResults__RenderFunc(props: {
 }) {
   // A/B: online-visit price shown with the invoice's 3% VAT for half the patients.
   const onlinePriceWithVat = useOnlineVisitPriceWithVat('search');
+  // «ویزیت آنلاین سازمانی»: null for everyone but the one rolled-out account (corporate/rollout.ts)
+  const corporateMember = useCorporateMember();
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
@@ -754,7 +758,7 @@ function PlasmicSearchResults__RenderFunc(props: {
               })()}
               price={(() => {
                 try {
-                  return onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat);
+                  return corporateCardPrice(onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat), $props.searchConsultResponse.search.result[0], onlinePriceWithVat, corporateMember);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -1659,7 +1663,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                   })()}
                   price={(() => {
                     try {
-                      return onlineVisitPriceLabel(currentItem, onlinePriceWithVat);
+                      return corporateCardPrice(onlineVisitPriceLabel(currentItem, onlinePriceWithVat), currentItem, onlinePriceWithVat, corporateMember);
                     } catch (e) {
                       if (
                         e instanceof TypeError ||

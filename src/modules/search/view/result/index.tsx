@@ -16,6 +16,7 @@ import { getImageUrl } from '@/common/utils/getImageUrl';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { isResultsCodeReady, loadResultsCode } from '../../functions/resultsCode';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 // LCP fix (DR-08 §۱۸, docs/dev-requests/dr-08-listing-pagespeed.md): this banner used to be
 // `ssr: false`, which meant the server sent nothing for it and its own text could not paint until
 // the chunk was downloaded and mounted. RUM (index=p24_web_vitals) showed that on 20% of mobile
@@ -28,6 +29,8 @@ import { isResultsCodeReady, loadResultsCode } from '../../functions/resultsCode
 // No loading placeholder: on a client navigation the banner is held back until the list is revealed
 // (see `hold` below), so a placeholder would only appear and then collapse (docs/performance.md §۳.۲۱).
 const ConsultBanner = dynamic(() => import('@/modules/search/components/consultBanner'), { loading: () => null });
+// «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
+const CorporateSearchWelcome = dynamic<{ className?: string }>(() => import('@/modules/corporate/live').then(m => m.CorporateSearchWelcome), { ssr: false });
 
 export const Result = ({ showConsultBanner = false }: { showConsultBanner?: boolean }) => {
   const {
@@ -38,6 +41,7 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
   const { changeRoute } = useSearchRouting();
   const city = useSearchStore(state => state.city);
   const geoLocation = useSearchStore(state => state.geoLocation);
+  const isLogin = useUserInfoStore(state => state.isLogin);
 
   // On a client navigation from another page the list's code (and the banner's) is not loaded yet.
   // Keep the loading skeleton until it is, instead of dropping to an empty column for a few frames
@@ -106,6 +110,7 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
       {!holdForCode && (result.length === 0 ? !isLoading : !isError) && (
         <SearchGlobalContextsProvider>
           <>
+            {isLogin && <CorporateSearchWelcome className="mb-3" />}
             <Fragment
               name="SearchResults"
               props={{
