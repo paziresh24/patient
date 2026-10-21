@@ -43,3 +43,9 @@ describe('shouldShowAppointmentReviewCta', () => {
     expect(shouldShowAppointmentReviewCta({ ...base, paymentStatus: PaymentStatus.refunded })).toBe(false);
   });
 });
+
+describe('shouldShowAppointmentReviewCta without server time', () => {
+  it('hides while the current time is unknown', () => {
+    expect(shouldShowAppointmentReviewCta({ ...base, currentTime: undefined })).toBe(false);
+  });
+});

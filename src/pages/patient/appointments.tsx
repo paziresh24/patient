@@ -6,6 +6,7 @@ import Loading from '@/components/atom/loading';
 import Skeleton from '@/components/atom/skeleton';
 import { Tab, Tabs } from '@/components/atom/tabs';
 
+import { useServerNow } from '@/common/apis/services/general/getServerTime';
 import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -13,7 +14,6 @@ import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize from '@/common/hooks/useCustomize';
-import { useServerClock } from '@/common/hooks/useServerClock';
 import { splunkInstance } from '@/common/services/splunk';
 import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTimestamp ';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
@@ -42,7 +42,7 @@ const JabazTestTools = dynamic(() => import('@/modules/jabaz/components/testTool
 
 type BookType = 'book' | 'book_request';
 
-export const Appointments = ({ serverTime }: { serverTime?: number }) => {
+export const Appointments = () => {
   const { query, ...router } = useRouter();
   const { t } = useTranslation('patient/appointments');
   const [page, setPage] = useState<number>(1);
@@ -52,8 +52,7 @@ export const Appointments = ({ serverTime }: { serverTime?: number }) => {
   const [type, setType] = useState<BookType>(query.type === 'book_request' ? 'book_request' : 'book');
   const { handleOpenLoginModal } = useLoginModalContext();
   const university = useCustomize(state => state.customize?.partnerKey);
-  // unix seconds by the patient server clock; undefined until a server render of this session gave it
-  const currentTime = useServerClock(serverTime);
+  const currentTime = useServerNow();
   const user = useUserInfoStore(state => state.info);
   const reviewedBookIdsQuery = useReviewedBookIds(user.id);
   const reviewedBookIds = useMemo(() => new Set(reviewedBookIdsQuery.data ?? []), [reviewedBookIdsQuery.data]);
@@ -276,12 +275,9 @@ Appointments.getLayout = function getLayout(page: ReactElement) {
 
 export const getServerSideProps = withCSR(
   withServerUtils(async (context: GetServerSidePropsContext) => {
-    // serverTime below is per request: this document must never be cached (useServerClock)
-    context.res.setHeader('Cache-Control', 'private, no-cache, no-store, max-age=0, must-revalidate');
     return {
       props: {
         query: context.query,
-        serverTime: Math.floor(Date.now() / 1000),
       },
     };
   }),
