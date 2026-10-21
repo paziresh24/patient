@@ -68,6 +68,7 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
+import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
 import { ProfileSectionTabs } from '@/modules/profile/components/ProfileSectionTabs';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 import { useRate } from '@/common/apis/services/reviews/rate';
@@ -304,6 +305,13 @@ const DoctorProfile = (props: any) => {
     finalUrl: doctorProfileLcpImageUrl,
     complete: progressive.complete,
   });
+
+  // The app bar's avatar follows the head's photo (the layout cannot see it on client navigations).
+  const setBarImage = useProfileBarImage(state => state.setImage);
+  useEffect(() => {
+    setBarImage(headImageUrl || undefined);
+  }, [headImageUrl, setBarImage]);
+  useEffect(() => () => setBarImage(undefined), [setBarImage]);
 
   const clientSeoJsonLds = useMemo(
     () =>
@@ -820,7 +828,6 @@ const DoctorProfile = (props: any) => {
               ))}
           <BookingHintsContext.Provider value={bookingHints}>
           <main
-            data-app-profile=""
             key={isClientShell ? currentSlug : information?.id}
             className="lg:py-10 pwa:pb-24"
             data-progressive={isClientShell ? '' : undefined}
@@ -887,6 +894,7 @@ const DoctorProfile = (props: any) => {
                 />
               )}
             </div>
+
 
             <ProfileSectionTabs />
 

@@ -20,7 +20,8 @@ const STICKY_OFFSET = 56 + 44;
  */
 export const ProfileSectionTabs = () => {
   const isApp = useIsNewAppShell();
-  const [available, setAvailable] = useState<string[]>([]);
+  // null until the first DOM read: the strip is drawn at once with all tabs, so it never pops in and pushes the page down.
+  const [available, setAvailable] = useState<string[] | null>(null);
   const [active, setActive] = useState<string>('');
   const lockUntil = useRef(0);
 
@@ -32,7 +33,7 @@ export const ProfileSectionTabs = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const ids = TABS.filter(tab => document.getElementById(tab.id)).map(tab => tab.id);
-        setAvailable(prev => (prev.join() === ids.join() ? prev : ids));
+        setAvailable(prev => (prev && prev.join() === ids.join() ? prev : ids));
       });
     };
     read();
@@ -45,7 +46,7 @@ export const ProfileSectionTabs = () => {
   }, [isApp]);
 
   useEffect(() => {
-    if (!isApp || !available.length) return;
+    if (!isApp || !available?.length) return;
     const onScroll = () => {
       if (Date.now() < lockUntil.current) return;
       let current = available[0];
@@ -69,15 +70,15 @@ export const ProfileSectionTabs = () => {
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - STICKY_OFFSET + 1, behavior: 'smooth' });
   }, []);
 
-  if (!isApp || available.length < 2) return null;
+  if (!isApp || (available && available.length < 2)) return null;
 
   return (
     <nav
       aria-label="بخش‌های پروفایل"
       className="sticky top-14 z-30 mb-3 flex h-11 w-full bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)] lg:hidden"
     >
-      {TABS.filter(tab => available.includes(tab.id)).map(tab => {
-        const selected = tab.id === active;
+      {TABS.filter(tab => !available || available.includes(tab.id)).map(tab => {
+        const selected = tab.id === (active || TABS[0].id);
         return (
           <button
             key={tab.id}

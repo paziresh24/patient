@@ -1,6 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
-import { ProfileIcon } from '../ProfileIcon';
 import { useQuery } from '@tanstack/react-query';
 import { Popover } from '@plasmicpkgs/radix-ui';
 import { classNames } from '@plasmicapp/react-web';
@@ -51,7 +49,6 @@ function DaySlots({ schedules, day }: { schedules: WorkhourSchedule[]; day: stri
 }
 
 export function BookingSchedulesView({ centerId, centerName, slug, className }: BookingSchedulesViewProps) {
-  const isApp = useIsNewAppShell();
   const [selectedServiceId, setSelectedServiceId] = useState('');
   const [serviceMenuOpen, setServiceMenuOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -121,7 +118,7 @@ export function BookingSchedulesView({ centerId, centerName, slug, className }: 
           className={classNames('__wab_instance', sty.button__o3I8D, localSty.scheduleTrigger)}
           outline
           showStartIcon
-          startIcon={isApp ? <ProfileIcon name="calendar" /> : <CalendarIcon className={classNames(projectcss.all, sty.svg__ieOcA)} role="img" />}
+          startIcon={<CalendarIcon className={classNames(projectcss.all, sty.svg__ieOcA)} role="img" />}
           onClick={() => setDialogOpen(true)}
           style={{ width: '100%', maxWidth: '100%', alignSelf: 'stretch' }}
         />

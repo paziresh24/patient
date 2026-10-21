@@ -774,7 +774,7 @@ html[data-floating-bottom-nav] [data-profile-toolbar-row] {
   position: fixed;
   top: 0;
   /* icon centres 28px from the edge, mirroring the back arrow */
-  left: 6px;
+  left: 10px;
   z-index: 41;
   width: auto;
   height: 3.5rem;
@@ -796,9 +796,11 @@ html[data-floating-bottom-nav] [data-profile-actions] > div > div {
 }
 html[data-floating-bottom-nav] [data-profile-actions] button,
 html[data-floating-bottom-nav] [data-profile-actions] [data-toolbar-item] {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  flex: none;
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
   display: flex;
@@ -827,7 +829,7 @@ html[data-floating-bottom-nav] [data-profile-view-count] {
   align-items: center;
   gap: 4px;
   height: 24px;
-  margin-inline: 4px;
+  margin: 0 0 0 6px;
   padding: 0 8px;
   border-radius: 9999px;
   background: #f2f3f5;
@@ -868,29 +870,6 @@ html[data-floating-bottom-nav] [data-profile-actions] button:has([data-bookmark-
   -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
   mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="black" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12.62 20.81c-.34.12-.9.12-1.24 0C8.48 19.82 2 15.69 2 8.69 2 5.6 4.49 3.1 7.56 3.1c1.82 0 3.43.88 4.44 2.24a5.53 5.53 0 0 1 4.44-2.24C19.51 3.1 22 5.6 22 8.69c0 7-6.48 11.13-9.38 12.12Z"/></svg>') center / contain no-repeat;
 }
-/* Profile hero (AppProfileHero, Airbnb «Meet your host» style) replaces the head's info card and rate pill. */
-html[data-floating-bottom-nav] [data-app-hero] {
-  display: flex !important;
-}
-/* …and the Plasmic head around it collapses to nothing (its toolbar row is fixed in the app bar). */
-html[data-floating-bottom-nav] [data-profile-head],
-html[data-floating-bottom-nav] [data-profile-head] > :first-child {
-  padding: 0 !important;
-  row-gap: 0 !important;
-  min-height: 0;
-  background: transparent;
-}
-html[data-floating-bottom-nav] [data-profile-info],
-html[data-floating-bottom-nav] [data-profile-rate] {
-  display: none !important;
-}
-/* Section tabs: the sticky ProfileSectionTabs replaces the head's own row; the head sits flush on it. */
-html[data-floating-bottom-nav] [data-profile-tabs] {
-  display: none !important;
-}
-html[data-floating-bottom-nav] [data-profile-head-wrap] {
-  margin-bottom: 0;
-}
 html[data-floating-bottom-nav][data-app-bar-collapsed] [data-profile-view-count] {
   opacity: 0;
   pointer-events: none;
@@ -899,10 +878,19 @@ html[data-floating-bottom-nav][data-app-bar-collapsed] [data-profile-view-count]
 html[data-floating-bottom-nav] [data-profile-toolbar-wrap] {
   margin-bottom: calc(-1 * var(--token-vMUQwr5Jto1d, 12px));
 }
-/* The profile head continues the bar's white surface: no rounded top corners (they left a grey seam). */
-html[data-floating-bottom-nav] [data-profile-head] {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+/* The head sits close under the app bar (its web top padding is for the site header). */
+html[data-floating-bottom-nav] [data-profile-head] > :first-child {
+  padding-top: 4px;
+}
+/* Section tabs: the sticky ProfileSectionTabs replaces the head's own row; the head sits flush on it. */
+html[data-floating-bottom-nav] [data-profile-tabs] {
+  display: none !important;
+}
+html[data-floating-bottom-nav] [data-profile-head-wrap] {
+  margin-bottom: 0;
+  /* The app bar is fixed on profiles (newAppHeaderBar): its 56px are reserved here, present from the first paint. */
+  padding-top: 3.5rem;
+  background: #fff;
 }
 /* Breadcrumbs are website navigation; the app has back + bottom nav. */
 html[data-floating-bottom-nav] [data-breadcrumbs] {
@@ -980,203 +968,5 @@ html[data-floating-bottom-nav][data-bottom-nav-hidden] .follow-bottom-nav {
     transform: none;
     opacity: 1;
   }
-}
-
-/* App doctor profile: approved 2026-10-15 mockup. Website styles stay outside this scope. */
-html[data-floating-bottom-nav] [data-app-profile] {
-  --profile-brand: #3861fb;
-  --profile-soft: #eef2ff;
-  --profile-line: #eceef1;
-  --profile-ink: #1f2937;
-  --profile-sub: #6b7280;
-  background: #f4f5f7;
-  color: var(--profile-ink);
-}
-html[data-floating-bottom-nav] body:has([data-app-profile]) {
-  background: #f4f5f7;
-}
-html[data-floating-bottom-nav] [data-app-profile] section[data-section-id],
-html[data-floating-bottom-nav] [data-app-profile] #about {
-  background: white;
-  border-radius: 16px;
-  margin: 0 12px 12px;
-  width: auto;
-  align-self: stretch;
-  padding: 16px;
-  box-shadow: none;
-}
-html[data-floating-bottom-nav] [data-app-profile] section[data-section-id]::before,
-html[data-floating-bottom-nav] [data-app-profile] #about::before {
-  content: none;
-}
-html[data-floating-bottom-nav] [data-app-profile] h2 {
-  padding: 0;
-  margin: 0 0 12px;
-  font-size: 16px !important;
-  line-height: 24px !important;
-  font-weight: 700 !important;
-  color: var(--profile-ink) !important;
-  background: transparent;
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me {
-  padding: 16px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-app-booking-options] {
-  gap: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-app-booking-options] > * {
-  margin-top: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me .shadow-card,
-html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card],
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] {
-  box-shadow: none;
-  border-radius: 0;
-  padding: 0 !important;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card] {
-  padding-top: 16px !important;
-  margin-top: 16px;
-  border-top: 1px solid var(--profile-line);
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me .border-b-2 {
-  border: 0;
-  padding: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-service-icon] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  color: var(--profile-brand);
-  background: var(--profile-soft);
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me ul {
-  border: 0;
-  padding: 0;
-  margin: 14px 0;
-  gap: 10px;
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me li {
-  gap: 8px;
-  align-items: center;
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me li svg {
-  width: 20px;
-  height: 20px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-app-service-card] > div:last-child {
-  padding: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] #book-me button {
-  min-height: 48px;
-  border-radius: 12px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-profile-booking-cta='presence']:not(:disabled) {
-  background: var(--profile-soft);
-  color: var(--profile-brand);
-  border-color: transparent;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-profile-booking-cta='presence'] * {
-  color: inherit;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox___4HQKm'] {
-  border: 0;
-  padding: 0;
-  gap: 8px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox___2Q2QS'] {
-  gap: 12px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__ue5AT'] {
-  font-size: 16px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__xv7Yc'] {
-  padding: 12px 0 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__qgc4H'] {
-  border: 0;
-  padding: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text___7Hl7X'],
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__jNh3G'] {
-  color: var(--profile-sub);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 20px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesWrapper_freeBox__mlKb3'] {
-  padding: 0 !important;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] {
-  display: flex;
-  flex-flow: row wrap;
-  gap: 8px;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  background: transparent !important;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] + [class*='PlasmicBookingAddressesCard_root'] {
-  border-top: 1px solid var(--profile-line);
-  margin-top: 16px;
-  padding-top: 16px !important;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_freeBox___0OFb'],
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_collapsible'] {
-  width: 100%;
-  flex: 0 0 100%;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button,
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] [class*='bookingSchedules'] {
-  width: auto !important;
-  min-height: 36px;
-  height: auto;
-  margin: 4px 0 0 !important;
-  padding: 6px 12px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
-  background: var(--profile-soft) !important;
-  color: var(--profile-brand) !important;
-  font-size: 12px;
-  gap: 6px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button * {
-  color: inherit !important;
-}
-html[data-floating-bottom-nav] [data-app-profile] [class*='PlasmicBookingAddressesCard_root'] button svg {
-  width: 18px;
-  height: 18px;
-}
-html[data-floating-bottom-nav] [data-app-profile] #about > div {
-  padding: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] #about .text-sm {
-  font-size: 14px;
-  line-height: 26px;
-}
-html[data-floating-bottom-nav] [data-app-profile] h2[data-rating-heading] {
-  font-size: 20px !important;
-  margin-bottom: 0;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-online-start] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 14px 0;
-  font-size: 14px;
-  line-height: 24px;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-online-start] svg {
-  color: var(--profile-brand);
-  width: 20px;
-  height: 20px;
-  flex: none;
-}
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='text__ynPq'],
-html[data-floating-bottom-nav] [data-app-profile] [data-new-online-visit-box] [class*='freeBox__lnM1'] img {
-  display: none;
 }
 

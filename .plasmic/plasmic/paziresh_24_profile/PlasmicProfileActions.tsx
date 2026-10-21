@@ -251,6 +251,7 @@ function PlasmicProfileActions__RenderFunc(props: {
                     }
                   })() ? (
                     <IconIcon
+                      data-bookmark-icon="off"
                       className={classNames(projectcss.all, sty.svg__oOJz)}
                       role={"img"}
                     />
@@ -269,6 +270,7 @@ function PlasmicProfileActions__RenderFunc(props: {
                     }
                   })() ? (
                     <Icon8Icon
+                      data-bookmark-icon="on"
                       className={classNames(projectcss.all, sty.svg__xvZLk)}
                       role={"img"}
                     />
@@ -366,6 +368,7 @@ function PlasmicProfileActions__RenderFunc(props: {
                   }
                 })() ? (
                   <IconIcon
+                    data-bookmark-icon="off"
                     className={classNames(projectcss.all, sty.svg___3MpXu)}
                     role={"img"}
                   />
@@ -384,6 +387,7 @@ function PlasmicProfileActions__RenderFunc(props: {
                   }
                 })() ? (
                   <Icon8Icon
+                    data-bookmark-icon="on"
                     className={classNames(projectcss.all, sty.svg__v4B9N)}
                     role={"img"}
                   />

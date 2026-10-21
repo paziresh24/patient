@@ -177,6 +177,7 @@ function PlasmicProfileHead__RenderFunc(props: {
       data-plasmic-name={"root"}
       data-plasmic-override={overrides.root}
       data-plasmic-root={true}
+      data-profile-head=""
       data-plasmic-for-node={forNode}
       className={classNames(
         projectcss.all,
@@ -188,9 +189,10 @@ function PlasmicProfileHead__RenderFunc(props: {
       )}
     >
       <div className={classNames(projectcss.all, sty.freeBox__zmn0Z)}>
-        <div className={classNames(projectcss.all, sty.freeBox__exjNw)}>
-          <div className={classNames(projectcss.all, sty.freeBox__tuVqM)}>
+        <div data-profile-toolbar-wrap="" className={classNames(projectcss.all, sty.freeBox__exjNw)}>
+          <div data-profile-toolbar-row="" className={classNames(projectcss.all, sty.freeBox__tuVqM)}>
             <div
+              data-profile-view-count=""
               data-plasmic-name={"viewCount"}
               data-plasmic-override={overrides.viewCount}
               className={classNames(projectcss.all, sty.viewCount)}
@@ -243,7 +245,7 @@ function PlasmicProfileHead__RenderFunc(props: {
                 role={"img"}
               />
             </div>
-            <div className={classNames(projectcss.all, sty.freeBox__m1Kw)}>
+            <div data-profile-actions="" className={classNames(projectcss.all, sty.freeBox__m1Kw)}>
               <ProfileActions
                 data-plasmic-name={"profileActions"}
                 data-plasmic-override={overrides.profileActions}
@@ -415,7 +417,7 @@ function PlasmicProfileHead__RenderFunc(props: {
           })}
         </div>
       </div>
-      <div className={classNames(projectcss.all, sty.freeBox__dtZp8)}>
+      <div data-profile-tabs="" className={classNames(projectcss.all, sty.freeBox__dtZp8)}>
         <Button
           children2={
             <div

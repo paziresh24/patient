@@ -1,6 +1,8 @@
 import Avatar from '@/common/components/atom/avatar';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
+import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
+import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import AppBar from './appBar';
 
 /**
@@ -69,14 +71,28 @@ const useCollapsedHeading = (enabled: boolean) => {
     let tries = 0;
     // The heading may render after this effect (client-fetched profile shell): look for it a while.
     const attach = () => {
-      // The app profile hero's name when present (the SEO h1 is hidden in the app), else the page h1.
-      const heading = document.querySelector<HTMLElement>('[data-collapse-anchor]') ?? document.querySelector('h1');
+      // The visible page's heading: kept-alive pages (search) stay in the DOM, hidden, with their own
+      // headings (a result card repeats the doctor's name) and must never be picked.
+      const heading = Array.from(document.querySelectorAll<HTMLElement>('[data-collapse-anchor], h1')).find(
+        el => el.getClientRects().length > 0,
+      );
       if (!heading) {
         if (tries++ < 300) frame = requestAnimationFrame(attach);
         return;
       }
       observer = new IntersectionObserver(
-        ([entry]) => setState({ text: heading.textContent?.trim() ?? '', hidden: !entry.isIntersecting && entry.boundingClientRect.top < 56 }),
+        ([entry]) => {
+          // A heading React replaced (skeleton -> real profile) reports "not intersecting" from the DOM it left:
+          // that is no scroll. Drop it and look for the live one.
+          if (!heading.isConnected) {
+            observer?.disconnect();
+            tries = 0;
+            setState({ text: '', hidden: false });
+            frame = requestAnimationFrame(attach);
+            return;
+          }
+          setState({ text: heading.textContent?.trim() ?? '', hidden: !entry.isIntersecting && entry.boundingClientRect.top < 56 });
+        },
         { rootMargin: '-56px 0px 0px 0px' },
       );
       observer.observe(heading);
@@ -97,8 +113,11 @@ export interface NewAppHeaderBarProps {
   image?: string;
 }
 
-export const NewAppHeaderBar = ({ title, backButton, image }: NewAppHeaderBarProps) => {
+export const NewAppHeaderBar = ({ title, backButton, image: layoutImage }: NewAppHeaderBarProps) => {
   const { pathname } = useRouter();
+  // The profile page's live photo beats the layout's (server-prop) one, which is the placeholder on client navigations.
+  const pageImage = useProfileBarImage(state => state.image);
+  const image = pageImage ?? (isDefaultDoctorProfileImage(layoutImage) ? undefined : layoutImage);
   const documentTitle = useDocumentTitle();
   const isTabRoot = isNewAppTabRoot(pathname);
   const isDetail = DETAIL_PAGES.has(pathname);
@@ -135,7 +154,9 @@ export const NewAppHeaderBar = ({ title, backButton, image }: NewAppHeaderBarPro
           ) : undefined
         }
         backButton={backButton ?? true}
-        className="print:hidden"
+        // Profile: out of the flow. The profile reserves the bar's 56px itself (globals.css), so the content
+        // never moves when the bar mounts a beat after it (client navigation from search).
+        className={pathname === '/dr/[slug]' ? 'print:hidden !fixed inset-x-0 top-0' : 'print:hidden'}
       />
     );
   }
