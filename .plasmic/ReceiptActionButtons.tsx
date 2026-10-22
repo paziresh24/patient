@@ -8,13 +8,16 @@ import {
 import { HTMLElementRefOf } from '@plasmicapp/react-web';
 import { hideLegacySupportAndDelayButtons } from './ReceiptActionButtons.hide';
 
-export interface ReceiptActionButtonsProps extends DefaultReceiptActionButtonsProps {}
+export interface ReceiptActionButtonsProps extends DefaultReceiptActionButtonsProps {
+  /** Hide Plasmic's own «لغو نوبت» (dialog3); the receipt page then shows the app's cancel modal instead. */
+  hideCancel?: boolean;
+}
 
 /**
  * Owned skeleton: hide legacy delay/support-for-this-book buttons without editing
  * auto-generated Plasmic (survives plasmic-sync). Receipt page adds «پشتیبانی».
  */
-function ReceiptActionButtons_(props: ReceiptActionButtonsProps, ref: HTMLElementRefOf<'div'>) {
+function ReceiptActionButtons_({ hideCancel, ...props }: ReceiptActionButtonsProps, ref: HTMLElementRefOf<'div'>) {
   const wrapRef = React.useRef<HTMLDivElement>(null);
 
   React.useLayoutEffect(() => {
@@ -32,7 +35,7 @@ function ReceiptActionButtons_(props: ReceiptActionButtonsProps, ref: HTMLElemen
 
   return (
     <div ref={wrapRef} data-receipt-action-buttons-owned="">
-      <PlasmicReceiptActionButtons root={{ ref }} {...props} />
+      <PlasmicReceiptActionButtons root={{ ref }} {...props} {...(hideCancel ? { dialog3: { render: () => null } } : {})} />
     </div>
   );
 }
