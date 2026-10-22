@@ -3,7 +3,7 @@
  * after a new deploy (old hashed files 404).
  *
  * Usage:
- *   const Page = lazyWithRetry(() => import("./Page.jsx"));
+ *   const Page = lazyWithRetry(() => import("<path-to-page>"));
  */
 
 import { lazy } from "react";
