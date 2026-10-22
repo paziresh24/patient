@@ -1,5 +1,6 @@
 import type { NextRouter } from 'next/router';
 import { isBuildCurrent } from './buildVersion';
+import { isNewApp } from './newAppShell';
 
 /**
  * Patient-facing routes (ordered by how likely the next tap is) whose page bundles (JS modules, CSS, skeleton code) are worth having on the device
@@ -64,11 +65,11 @@ const whenIdle = (task: () => void) => {
 };
 
 /**
- * Call once the first screen is interactive. Prefetches the main routes one at a time in idle time
+ * Call once the first screen is interactive. Does nothing outside the new app (the website is left alone). Prefetches the main routes one at a time in idle time
  * (so it never competes with the current page) and only once per page load.
  */
 export const warmAppShell = (router: Pick<NextRouter, 'prefetch'>) => {
-  if (typeof window === 'undefined' || warmed || process.env.NODE_ENV !== 'production' || shouldSkip()) return;
+  if (typeof window === 'undefined' || warmed || process.env.NODE_ENV !== 'production' || !isNewApp() || shouldSkip()) return;
   warmed = true;
 
   const queue = [...WARM_ROUTES];
