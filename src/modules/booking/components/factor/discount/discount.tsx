@@ -3,7 +3,7 @@ import Modal from '@/common/components/atom/modal';
 import Button from '@/common/components/atom/button';
 import TextField from '@/common/components/atom/textField';
 import classNames from '@/common/utils/classNames';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 
 interface DiscountProps {
@@ -17,6 +17,10 @@ export const Discount = (props: DiscountProps) => {
   const { errorMessage, status = 'default', onSubmit, loading } = props;
   const [code, setCode] = useState('');
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (status === 'successful') setOpen(false);
+  }, [status]);
 
   const handleSubmit = () => {
     if (!code) return toast.error('لطفا کد تخفیف را وارد کنید.');
