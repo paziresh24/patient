@@ -1,10 +1,8 @@
 /**
- * State of the patient's «جاباز» subscription and queue seats.
- *
- * There is no Jabaz backend yet: this store stands in for it so the whole flow (profile → sheet →
- * checkout → receipt → «نوبت‌های من» → leave) works end to end for the rollout user. It is kept in
- * localStorage so a reload keeps the seat. When the service exists these actions become API calls and
- * the shapes below are the contract to agree on. Payment is not wired yet: «پرداخت» succeeds at once.
+ * State of the patient's «جاباز» queue seats, a mirror of the queue service (dabbeh, ../queue.ts), and of
+ * the subscription as Plus answered it on this page. Seats are kept in localStorage so a reload shows them
+ * at once; the subscription is memory only (see `partialize`): Plus is asked again on every screen.
+ * Without the service (JABAZ_API_URL empty) the actions below run the whole flow on this device (prototype).
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -13,7 +11,8 @@ import type { JabazDoctor, JabazMembership, JabazSubscription } from '../types';
 
 const DAY = 24 * 3600_000;
 const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
-const code = () => String(Math.floor(1_000_000 + Math.random() * 8_999_999));
+/** Eight digits, the same as the queue service's tracking codes. */
+const code = () => String(Math.floor(10_000_000 + Math.random() * 90_000_000));
 
 /** Visit time of a released appointment: tomorrow 10:20 (sample until the service provides it). */
 const sampleVisitAt = () => {
@@ -30,6 +29,8 @@ interface JabazStore {
   /** Doctor picked in the sheet, waiting for checkout. */
   draft: JabazDoctor | null;
   subscription: JabazSubscription | null;
+  /** What Plus answered on this page: an active subscription, none, or not asked / not answered yet. */
+  plusAnswer: 'active' | 'none' | null;
   /** Queue seats by doctor slug. */
   memberships: Record<string, JabazMembership>;
   /** People already waiting for a doctor before the patient joins (test tool can set 0 = empty queue). */
@@ -70,6 +71,7 @@ export const useJabazStore = create<JabazStore>()(
     (set, get) => ({
       draft: null,
       subscription: null,
+      plusAnswer: null,
       memberships: {},
       queueAhead: JABAZ_QUEUE_AHEAD,
       setDraft: doctor => set({ draft: doctor }),
@@ -129,14 +131,25 @@ export const useJabazStore = create<JabazStore>()(
         set({ subscription: live, memberships: { ...get().memberships, [slug]: next } });
       },
       setQueueAhead: count => set({ queueAhead: Math.max(0, count) }),
-      setSubscription: subscription => set({ subscription }),
+      setSubscription: subscription => set({ subscription, plusAnswer: isSubscriptionActive(subscription) ? 'active' : 'none' }),
       endSubscription: () => {
         const sub = get().subscription;
-        if (sub && isSubscriptionActive(sub)) set({ subscription: { ...sub, endsAt: iso(-60_000) } });
+        // one seen active on this page keeps its dates («پایان اعتبار: …»), marked ended
+        set({ plusAnswer: 'none', subscription: sub && isSubscriptionActive(sub) ? { ...sub, endsAt: iso(-60_000) } : sub });
       },
       syncSeats: seats => set({ memberships: Object.fromEntries(seats.map(seat => [seat.doctor.slug, seat])) }),
-      reset: () => set({ draft: null, subscription: null, memberships: {}, queueAhead: JABAZ_QUEUE_AHEAD }),
+      reset: () => set({ draft: null, subscription: null, plusAnswer: null, memberships: {}, queueAhead: JABAZ_QUEUE_AHEAD }),
     }),
-    { name: 'jabaz-state', version: 1 },
+    {
+      name: 'jabaz-state',
+      version: 2,
+      // the subscription is never kept on the device: Plus alone says whether it is active, on every page
+      // (a copy left here once said «paid» or «ended» when Plus said otherwise)
+      partialize: state => ({ draft: state.draft, memberships: state.memberships, queueAhead: state.queueAhead }),
+      migrate: persisted => {
+        const { subscription: _dropped, ...rest } = (persisted ?? {}) as Partial<JabazStore>;
+        return rest as JabazStore;
+      },
+    },
   ),
 );

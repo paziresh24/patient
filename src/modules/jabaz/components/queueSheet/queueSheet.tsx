@@ -10,6 +10,7 @@ import { toast } from 'react-hot-toast';
 import { QueueApiError, isQueueApi } from '../../api';
 import { checkSubscription, isRealBilling } from '../../billing';
 import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, JABAZ_SMS_LIVE, faNumber, faSeat, faPrice } from '../../constants';
+import { formatReleaseLine } from '../../functions/formatReleaseAt';
 import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useJabazStore } from '../../store/jabazStore';
 import type { JabazDoctor } from '../../types';
@@ -129,11 +130,11 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
     new: join,
     empty: join,
     subscriber: join,
-    member: JABAZ_SMS_LIVE
-      ? 'اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما رزرو و پیامک می‌شود؛ وضعیت صف را از «نوبت‌های من» پیگیری کنید.'
-      : 'اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما رزرو می‌شود؛ وضعیت صف را از «نوبت‌های من» پیگیری کنید.',
+    member: `اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما ${reach}.`,
   }[mode];
   const clinic = doctor.centerName || doctor.expertise;
+  // the same line as the profile's full-capacity card
+  const releaseLine = formatReleaseLine(doctor.releaseAt);
 
   return (
     <Modal name="jabaz-queue" noHeader isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
@@ -168,12 +169,12 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
           </span>
           <p className="m-0 text-[13.5px] leading-[1.95] text-slate-600">{howItWorks}</p>
           {/* figures only once the service has said them — never a placeholder number, never an empty row */}
-          {(mode === 'member' || countKnown) && (
+          {(mode === 'member' || countKnown || releaseLine) && (
             <div
               className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 mt-3 text-[12.5px] text-slate-500"
               data-testid="jabaz-sheet-count"
             >
-              {mode === 'member' ? (
+              {!(mode === 'member' || countKnown) ? null : mode === 'member' ? (
                 <span>
                   جایگاه شما: <b className="text-[15px] font-extrabold text-primary">{faSeat(membership!.position)}</b>
                 </span>
@@ -183,6 +184,12 @@ export const JabazQueueSheet = ({ isOpen, onClose, doctor }: JabazQueueSheetProp
                 <span className="inline-flex items-center gap-1.5">
                   <ListIcon />
                   <b className="text-[15px] font-extrabold text-primary">{faNumber(queueAhead)} نفر</b> در صف
+                </span>
+              )}
+              {releaseLine && (
+                <span className="inline-flex items-center gap-1.5" data-testid="jabaz-sheet-release">
+                  <CalendarIcon />
+                  زمان اعلام نوبت های جدید: <b className="font-bold text-slate-700">{releaseLine}</b>
                 </span>
               )}
             </div>
@@ -219,6 +226,24 @@ const ListIcon = () => (
   >
     <path d="M9 6h11M9 12h11M9 18h11" />
     <path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" strokeWidth="2.6" />
+  </svg>
+);
+
+const CalendarIcon = () => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+    className="shrink-0 text-slate-400"
+  >
+    <rect x="4" y="5" width="16" height="15" rx="2.5" />
+    <path d="M4 10h16M9 3v4M15 3v4" />
   </svg>
 );
 

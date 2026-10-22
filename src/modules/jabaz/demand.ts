@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { JABAZ_ODDS_URL } from './constants';
+import { isJabazRolloutSlug } from './rollout';
 
 /**
  * The line above the queue box: the appointment-odds service's own sentence (the appointment-odds folder of repo Mohammadi/dabbeh,
@@ -13,10 +14,15 @@ export interface JabazDemand {
 }
 
 /**
- * The old fixed line for «no answer yet». Not shown any more (the profile box shows only the service's own
- * line): a fixed sentence would be a claim about a doctor without data. Kept for reference.
+ * The fixed line. Every other doctor gets only the service's own line (a fixed sentence would be a claim
+ * without data); the rollout profile (the owner's own test profile, no booking history) shows this one as if
+ * it were high-competition, while the service is still asked so its answer stays exercised.
  */
 export const JABAZ_DEMAND_FALLBACK = 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند';
+
+/** The line for this doctor: pinned on the rollout profile, otherwise the service's answer (see parseDemand). */
+export const demandFor = (slug: string, parsed: JabazDemand | null | undefined): JabazDemand | null | undefined =>
+  isJabazRolloutSlug(slug) ? { text: JABAZ_DEMAND_FALLBACK } : parsed;
 
 /**
  * The service's answer →
@@ -48,5 +54,5 @@ export const useJabazDemand = (slug: string, releaseAt: string | null | undefine
     return () => controller.abort();
   }, [slug, releaseAt]);
 
-  return parseDemand(body);
+  return demandFor(slug, parseDemand(body));
 };

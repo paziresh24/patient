@@ -10,7 +10,6 @@ import {
   JABAZ_HOLD_MINUTES,
   JABAZ_PRICE_TOMAN,
   JABAZ_ROUTES,
-  JABAZ_SMS_LIVE,
   JABAZ_SUBSCRIPTION_DAYS,
   JABAZ_SUPPORT_URL,
   faNumber,
@@ -82,10 +81,11 @@ const PurchaseModal = ({ subscription, isOpen, onClose }: { subscription: JabazS
  * TP4c — the subscription at a glance, on every visit after the first: plan, days left as a thin bar,
  * end date; the purchase receipt one tap away.
  */
-const SubscriptionStatus = ({ subscription, onRenew }: { subscription: JabazSubscription; onRenew: () => void }) => {
+const SubscriptionStatus = ({ subscription, onRenew }: { subscription: JabazSubscription | null; onRenew: () => void }) => {
   const { handleOpen, handleClose, modalProps } = useModal();
+  // null: Plus says there is no active subscription and its dates were not seen on this page
   const active = isSubscriptionActive(subscription);
-  const msLeft = new Date(subscription.endsAt).getTime() - Date.now();
+  const msLeft = subscription ? new Date(subscription.endsAt).getTime() - Date.now() : 0;
   const left = Math.min(JABAZ_SUBSCRIPTION_DAYS, Math.max(0, Math.ceil(msLeft / DAY)));
   const share = Math.min(1, Math.max(0, msLeft / (JABAZ_SUBSCRIPTION_DAYS * DAY)));
   return (
@@ -119,9 +119,7 @@ const SubscriptionStatus = ({ subscription, onRenew }: { subscription: JabazSubs
         </div>
       )}
       <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
-        <span>
-          {active ? 'اعتبار تا' : 'پایان اعتبار:'} {formatDate(subscription.endsAt, true)}
-        </span>
+        <span>{subscription ? `${active ? 'اعتبار تا' : 'پایان اعتبار:'} ${formatDate(subscription.endsAt, true)}` : ''}</span>
         {!active && (
           <button
             type="button"
@@ -143,7 +141,7 @@ const SubscriptionStatus = ({ subscription, onRenew }: { subscription: JabazSubs
           </button>
         )}
       </div>
-      <PurchaseModal subscription={subscription} isOpen={modalProps.isOpen} onClose={handleClose} />
+      {subscription && <PurchaseModal subscription={subscription} isOpen={modalProps.isOpen} onClose={handleClose} />}
     </div>
   );
 };
@@ -258,6 +256,7 @@ export const JabazReceiptView = () => {
   const membership = useJabazStore(state => (slug ? state.memberships[slug] : undefined));
   const draft = useJabazStore(state => state.draft);
   const subscription = useJabazStore(state => state.subscription);
+  const plusAnswer = useJabazStore(state => state.plusAnswer);
   const setSubscription = useJabazStore(state => state.setSubscription);
   const setDraft = useJabazStore(state => state.setDraft);
   const isLogin = useUserInfoStore(state => state.isLogin);
@@ -299,8 +298,8 @@ export const JabazReceiptView = () => {
   const seat = membership!;
   // just paid → the purchase receipt; joined with a subscription, or any later visit → the subscription status
   const showReceipt = joined && !seat.viaSubscription;
-  /** Paid once, ended now: nothing is reserved until renewal (the same words as the card in «نوبت‌های من»). */
-  const subscriptionEnded = !!subscription && !isSubscriptionActive(subscription);
+  /** Plus says the subscription is not active: nothing is reserved until renewal (same words as the card). */
+  const subscriptionEnded = plusAnswer === 'none' || (!!subscription && !isSubscriptionActive(subscription));
 
   return (
     <div className="flex flex-col w-full gap-2 bg-[#F2F2F2] md:max-w-md md:mx-auto md:pt-4" data-testid="jabaz-receipt">
@@ -342,15 +341,11 @@ export const JabazReceiptView = () => {
       <section className="flex flex-col gap-4 p-5 bg-white shadow-card">
         <Note tone={subscriptionEnded ? 'warning' : 'info'}>
           {subscriptionEnded
-            ? 'اشتراک شما تمام شده است. جایگاه شما در صف محفوظ است، اما تا تمدید اشتراک نوبتی برایتان رزرو نمی‌شود.'
-            : JABAZ_SMS_LIVE
-            ? `پیامک نوبت حاوی لینک تأیید است. نوبت تا ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه پس از ارسال پیامک برای شما رزرو می‌ماند.`
-            : `وقتی نوبتی برای شما رزرو شود، در «نوبت‌های من» نمایش داده می‌شود و ${faNumber(
-                JABAZ_HOLD_MINUTES,
-              )} دقیقه برای تأیید آن فرصت دارید.`}
+            ? 'اشتراک شما تمام شده است؛ تا تمدید آن، نوبتی برایتان رزرو نمی‌شود.'
+            : `پس از رزرو نوبت برای شما، ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه برای تأیید آن فرصت دارید.`}
         </Note>
-        {subscription &&
-          (showReceipt ? (
+        {(subscription || subscriptionEnded) &&
+          (showReceipt && subscription && !subscriptionEnded ? (
             <PurchaseRow subscription={subscription} />
           ) : (
             <SubscriptionStatus

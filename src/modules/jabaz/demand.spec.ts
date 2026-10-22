@@ -1,4 +1,6 @@
-import { parseDemand } from './demand';
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: jest.fn() }));
+
+import { JABAZ_DEMAND_FALLBACK, demandFor, parseDemand } from './demand';
 import taheri from './__fixtures__/demand-taheri.json';
 
 describe('jabaz demand line (appointment-odds service)', () => {
@@ -19,5 +21,15 @@ describe('jabaz demand line (appointment-odds service)', () => {
     expect(parseDemand(null)).toBeUndefined();
     expect(parseDemand({ status: 'warming_up' })).toBeUndefined();
     expect(parseDemand({ status: 'not_found' })).toBeUndefined();
+  });
+
+  it('pins the fixed line on the rollout profile only, whatever the service says', () => {
+    const pinned = { text: JABAZ_DEMAND_FALLBACK };
+    expect(demandFor('دکتر-محمد-محمدی-125', undefined)).toEqual(pinned);
+    expect(demandFor(encodeURIComponent('دکتر-محمد-محمدی-125'), null)).toEqual(pinned);
+    expect(demandFor('دکتر-محمد-محمدی-125', { text: 'بیشتر مراجعان، موفق به دریافت نوبت شدند' })).toEqual(pinned);
+    expect(demandFor('دکتر-دیگر-1', null)).toBeNull();
+    expect(demandFor('دکتر-دیگر-1', undefined)).toBeUndefined();
+    expect(demandFor('دکتر-دیگر-1', parseDemand(taheri))).toEqual(parseDemand(taheri));
   });
 });

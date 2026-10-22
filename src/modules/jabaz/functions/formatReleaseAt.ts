@@ -16,6 +16,27 @@ export interface ReleaseAtLabel {
  * Formats the next release of new appointments (Saman `nearest_available_time`, i.e. the product's
  * `next_release_at`) for the full-capacity card and the Jabaz widget. `null` for a missing or past time.
  */
+const DAY = 24 * 3600_000;
+
+/**
+ * «زمان اعلام نوبت های جدید» in the profile card's own words: «فردا ساعت ۰۷:۴۵», «امروز ساعت ۱۸:۳۰», or the
+ * day further away («شنبه ۲ آبان ساعت ۰۸:۰۰»). `daily`: a time kept from an earlier visit (a queue seat) that
+ * has passed moves on day by day to the next one — the doctor releases at the same clock every day.
+ */
+export const formatReleaseLine = (iso?: string | null, now: Date = new Date(), { daily = false } = {}): string | null => {
+  if (!iso) return null;
+  let at = new Date(iso).getTime();
+  if (!Number.isFinite(at)) return null;
+  if (daily && at <= now.getTime()) {
+    at += Math.ceil((now.getTime() - at) / DAY) * DAY;
+    if (at <= now.getTime()) at += DAY;
+  }
+  const label = formatReleaseAt(new Date(at).toISOString(), now);
+  if (!label) return null;
+  const when = label.relative === 'امروز' || label.relative === 'فردا' ? label.relative : label.day;
+  return `${when} ساعت ${label.clock}`;
+};
+
 export const formatReleaseAt = (iso?: string | null, now: Date = new Date()): ReleaseAtLabel | null => {
   if (!iso) return null;
   const at = moment(iso);
