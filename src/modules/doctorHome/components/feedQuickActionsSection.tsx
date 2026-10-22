@@ -33,6 +33,8 @@ import {
   timezoneCity,
 } from '../utils/quickSuggestions';
 import { extractFeedbackList } from '../utils/reviewWeekDelta';
+import { extractSanjeIndicators, pickSanjeSignals, type SanjeSignal } from '../utils/sanjeSignals';
+import { getGrowthOpportunitiesV2 } from '../apis/growthOpportunities';
 import { DsDrawer } from './DsDrawer';
 import { ClockIcon, ReviewsIcon, VacationIcon } from './icons';
 
@@ -41,7 +43,7 @@ const DISMISS_KEY = 'p24-doctor-home-quick-dismissed';
 /** پیشنهادهای مربوط به یک روز فقط همان روز پنهان می‌مانند؛ بقیه یک هفته. */
 const DISMISS_WEEK_MS = 7 * 86_400_000;
 
-type SuggestionId = 'day-off' | 'now-outside' | 'abroad' | 'long-absence' | 'complaints';
+type SuggestionId = 'day-off' | 'now-outside' | 'abroad' | 'long-absence' | 'complaints' | 'sanje';
 
 interface Suggestion {
   id: SuggestionId;
@@ -97,6 +99,65 @@ const useDaysSinceLastVisit = (userId: string | undefined) => {
     refetchOnWindowFocus: false,
   });
   return daysSince(activity.data?.previous_seen_at);
+};
+
+/** همان کوئری مسیر رشد (کلید و تابع یکسان) — درخواست تازه نمی‌زند، فقط شاخص‌ها را جدا می‌خواند. */
+const useSanjeSignals = (enabled: boolean) =>
+  useQuery(['doctorHome', 'growthPath', 'v3'], getGrowthOpportunitiesV2, {
+    enabled,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    select: data => pickSanjeSignals(extractSanjeIndicators(data)),
+  });
+
+const SANJE_REASON = 'از شاخص‌های صفحه‌ی «عملکرد من» شما.';
+
+/** متن هر سیگنال سنجه؛ همه به ساعت کاری/مرخصی ختم می‌شوند. */
+const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; body: string; reason: string } => {
+  switch (signal.kind) {
+    case 'inperson_absence':
+      return {
+        key: `inperson_absence:${signal.reports ?? 'x'}`,
+        title: 'بیماران گزارش داده‌اند ویزیت حضوری‌شان انجام نشد',
+        body: `${signal.reports ? `در ۳۰ روز گذشته ${PERSIAN_DIGITS(signal.reports)} بیمار` : 'در ۳۰ روز گذشته چند بیمار'} گزارش داده‌اند به مطب آمده‌اند و ویزیت نشده‌اند (معمولاً چون در آن ساعت در مطب نبوده‌اید).${signal.affectsRanking ? ' این گزارش‌ها رتبه‌ی شما در جستجو را پایین می‌آورد.' : ''} روزهایی که نیستید مرخصی ثبت کنید و ساعت کاری را با حضور واقعی‌تان یکی کنید.`,
+        reason: SANJE_REASON,
+      };
+    case 'online_absence':
+      return {
+        key: `online_absence:${signal.reports ?? 'x'}`,
+        title: 'چند ویزیت آنلاین «ناموفق» گزارش شده',
+        body: `${signal.reports ? `در ۳۰ روز گذشته ${PERSIAN_DIGITS(signal.reports)} بیمار` : 'چند بیمار'} ویزیت آنلاین را ناموفق علامت زده‌اند، معمولاً چون به‌موقع جواب نگرفته‌اند. ویزیت آنلاین را فقط در ساعت‌هایی فعال بگذارید که پاسخ‌گو هستید.`,
+        reason: SANJE_REASON,
+      };
+    case 'booking_calendar':
+      return {
+        key: 'booking_calendar',
+        title: 'تقویم نوبت‌دهی‌تان با حضورتان در مطب نمی‌خواند',
+        body: 'سامانه تشخیص داده تنظیمات تقویم نوبت‌دهی شما با حضور و فعالیت واقعی‌تان در مطب هماهنگ نیست. ساعت کاری را اصلاح کنید تا بیماران فقط برای وقتی نوبت بگیرند که هستید.',
+        reason: SANJE_REASON,
+      };
+    case 'in_person_waiting':
+      return {
+        key: `in_person_waiting:${signal.minutes}`,
+        title: `بیماران حضوری به‌طور میانگین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر می‌مانند`,
+        body: 'معطلی معمولاً یعنی ساعت کاری یا مدت هر نوبت با زمان واقعی حضور و ویزیت شما فرق دارد. ساعت شروع و مدت نوبت را با برنامه‌ی واقعی‌تان تنظیم کنید.',
+        reason: `میانگین زمان انتظاری که بیماران در نظرهایشان ثبت کرده‌اند؛ بالای ۳۰ دقیقه «نیاز به توجه» است.`,
+      };
+    case 'online_waiting':
+      return {
+        key: `online_waiting:${signal.minutes}`,
+        title: `بیماران ویزیت آنلاین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر جواب می‌مانند`,
+        body: 'ویزیت آنلاین را فقط در ساعت‌هایی روشن بگذارید که آماده‌ی گفتگو هستید و ساعت کاری آنلاین را با آن یکی کنید.',
+        reason: 'میانگین زمان انتظار از گزارش بیماران (با حداقل ۱۰ گزارش).',
+      };
+    case 'delay_followups':
+      return {
+        key: `delay:${signal.title}`,
+        title: 'بیماران برای تأخیر در پاسخ پیگیری ثبت کرده‌اند',
+        body: `${signal.title} ساعت کاری ویزیت آنلاین را به ساعت‌هایی محدود کنید که پاسخ‌گو هستید.`,
+        reason: SANJE_REASON,
+      };
+  }
 };
 
 const formatDayLabel = (isoDate: string) => {
@@ -204,6 +265,7 @@ export const FeedQuickActionsSection = () => {
     { enabled: isDoctor && !!slug, ...doctorHomeListQueryDefaults },
   );
 
+  const sanje = useSanjeSignals(isDoctor);
   const daysAway = useDaysSinceLastVisit(isDoctor ? userId : undefined);
   const [abroadZone, setAbroadZone] = useState<string | null>(null);
   useEffect(() => {
@@ -314,9 +376,31 @@ export const FeedQuickActionsSection = () => {
       });
     }
 
-    // ۵) گلایه‌ی بیماران از نبودن پزشک یا معطلی
+    // ۵) شاخص‌های «عملکرد من» (سنجه) — منبع اصلی گزارش‌های نبودن پزشک و معطلی؛ حداکثر دو تا
+    for (const signal of (sanje.data ?? []).slice(0, 2)) {
+      const copy = sanjeCopy(signal);
+      const online = signal.kind === 'online_absence' || signal.kind === 'online_waiting' || signal.kind === 'delay_followups';
+      list.push({
+        id: 'sanje',
+        dismissKey: `sanje:${copy.key}`,
+        tone: 'warn',
+        icon: <ReviewsIcon size="sm" />,
+        title: copy.title,
+        body: copy.body,
+        reason: copy.reason,
+        actions: [
+          { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('sanje') },
+          ...(online ? [] : [{ label: 'ثبت مرخصی', onClick: () => openVacationPanel('sanje'), variant: 'secondary' as const }]),
+        ],
+      });
+    }
+
+    // ۶) گلایه در متن/فرم نظرها — فقط وقتی سنجه حرفی درباره‌ی نبودن و معطلی ندارد
+    const sanjeCoversComplaints = (sanje.data ?? []).some(
+      signal => signal.kind === 'inperson_absence' || signal.kind === 'in_person_waiting',
+    );
     const complaints = summarizeComplaintReviews(extractFeedbackList(reviews.data), { days: 60 });
-    if (complaints.total > 0 && complaints.topCategory) {
+    if (!sanjeCoversComplaints && complaints.total > 0 && complaints.topCategory) {
       const parts = Object.entries(complaints.byCategory).map(
         ([key, count]) => `${PERSIAN_DIGITS(count ?? 0)} نفر «${complaintCategoryLabel(key as never)}»`,
       );
@@ -351,6 +435,7 @@ export const FeedQuickActionsSection = () => {
     abroadZone,
     daysAway,
     reviews.data,
+    sanje.data,
     isDismissed,
   ]);
 
