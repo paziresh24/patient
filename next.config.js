@@ -369,6 +369,9 @@ const nextConfig = {
       { source: '/patient/api/:path*', destination: '/api/:path*' },
       // The messenger's own router lives under /_ (see modules/hami/app/HamiApp). A hard load of any of its
       // pages must reach the same page as /_/chats; the browser URL stays as it is.
+      // Same-origin door to the messenger's backend (its CORS list only knows the old hami origins).
+      // Used when NEXT_PUBLIC_HAMI_BACKEND_API_URI=/hami-api; WebSockets cannot go through it.
+      { source: '/hami-api/:path*', destination: 'https://hami-back.paziresh24.com/api/external/:path*' },
       { source: '/_/stories', destination: '/_/chats/stories' },
       { source: '/_/stories/:path*', destination: '/_/chats/stories/:path*' },
       { source: '/_/chat-profile', destination: '/_/chats/chat-profile' },
