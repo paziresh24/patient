@@ -101,6 +101,7 @@ import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequ
 import { useBookingAddon } from '../hooks/useBookingAddon';
 import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
+import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -358,6 +359,8 @@ const BookingSteps = (props: BookingStepsProps) => {
 
     const centerId = defaultStep?.payload?.centerId ?? router.query.centerId?.toString();
     if (!centerId) return;
+    // «صف ثبت نوبت» (rollout profile only): the queue holds this slot (timeId) at a center Saman reports full
+    if (router.query.timeId && isDabbehRolloutSlug(slug)) return;
 
     const inList = enrichedCenters.some((c: any) => c.id === centerId);
     const available = isCenterBookingAvailable(centerId, samanAvailability.data);
