@@ -757,6 +757,12 @@ const Receipt = () => {
   const replacePlasmicCancel = isRefundChoiceOn && centerType === 'consult';
   const showAppCancelForOnlineVisit =
     replacePlasmicCancel && !!bookDetailsData && !bookDetailsData.is_deleted && bookDetailsData.book_status !== 'visited';
+  // دیالوگ لغو همین دکمه (ویزیت آنلاین، غیر از گفت‌وگوی متنی service_type_id=9): همان دیالوگ سادهٔ امروزِ Plasmic
+  // («آیا از لغو نوبت مطمئن هستید؟» + لغو/انصراف) به‌اضافهٔ فقط بخش انتخاب مقصد استرداد.
+  // عمداً بدون پیشنهاد نوبت حضوری و بدون انتخاب دلیل لغو: لغو Plasmic هیچ‌کدام را نداشت و لغو را به انتخاب دلیل
+  // وابسته نمی‌کرد؛ آوردنشان تصمیم محصولی دیگری است. اگر همکاری بعداً آن بخش‌ها را به این دیالوگ اضافه کرد،
+  // <RefundDestinationChoice> و commitRefundChoice در handleRemoveBookTurn را حفظ کند (انتخاب مقصد استرداد).
+  const isSimpleOnlineVisitCancel = replacePlasmicCancel && bookDetailsData?.services?.[0]?.service_type_id !== 9;
   // server_id≠1: همان شرط امروز. server_id=1 با فلگ: فقط وقتی واقعاً در حال گرفتن است (کوئری غیرفعال بی‌داده همیشه isLoading است).
   const policyLoading =
     bookDetailsData?.doctor?.server_id != 1
@@ -817,7 +823,8 @@ const Receipt = () => {
                   doctorName: doctorName,
                   expertise: bookDetailsData.doctor?.display_expertise,
                   trackingCode: bookDetailsData?.reference_code,
-                  reason: reasonDeleteTurn,
+                  // دیالوگ سادهٔ فلگ‌دار دلیل نمی‌پرسد؛ نشانه بجای null تا در Splunk جدا شود (بی‌فلگ: همان reasonDeleteTurn)
+                  reason: reasonDeleteTurn ?? (isSimpleOnlineVisitCancel ? 'refund_choice_simple_cancel' : reasonDeleteTurn),
                   isVisited: turnStatus.visitedTurn,
                 },
               });
@@ -1585,7 +1592,7 @@ const Receipt = () => {
             }
           />
         </div>
-        {centerId === CENTERS.CONSULT ? (
+        {centerId === CENTERS.CONSULT && !isSimpleOnlineVisitCancel ? (
           <OnlineVisitCancelModal
             modalProps={removeModalProps}
             title={turnStatus.notVisitedTurn ? 'لغو نوبت ویزیت آنلاین' : 'لطفا دلیل درخواست استرداد وجه را انتخاب کنید'}
@@ -1612,8 +1619,16 @@ const Receipt = () => {
             )}
           </OnlineVisitCancelModal>
         ) : (
+          // ویزیت آنلاین با فلگ refund-destination-choice هم از همین دیالوگ ساده می‌گذرد (isSimpleOnlineVisitCancel)؛
+          // بخش انتخاب مقصد استرداد (RefundDestinationChoice) را در هر تغییری در این دیالوگ نگه دارید.
           <Modal name="receipt-1"
-            title={turnStatus.requestedTurn ? 'آیا از لغو درخواست اطمینان دارید؟' : 'آیا از لغو نوبت اطمینان دارید؟'}
+            title={
+              turnStatus.requestedTurn
+                ? 'آیا از لغو درخواست اطمینان دارید؟'
+                : isSimpleOnlineVisitCancel
+                ? 'آیا از لغو نوبت مطمئن هستید؟'
+                : 'آیا از لغو نوبت اطمینان دارید؟'
+            }
             {...removeModalProps}
           >
             <RefundDestinationChoice choice={refundChoice} />
