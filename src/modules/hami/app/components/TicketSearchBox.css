@@ -36,7 +36,7 @@
   right: 11px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   pointer-events: none;
   transition: color 0.2s;
   display: inline-flex;
@@ -54,7 +54,7 @@
   font-size: 0.8125rem;
   font-family: inherit;
   background: rgba(255, 255, 255, 0.42);
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   outline: none;
   transition:
     border-color 0.2s ease,
@@ -86,7 +86,7 @@
   font-weight: 700;
   font-family: inherit;
   background: rgba(255, 255, 255, 0.28);
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -131,7 +131,7 @@
 }
 
 .ticket-search-box__input::placeholder {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .ticket-search-box__input:hover {
@@ -158,7 +158,7 @@
   border: 1px solid rgba(255, 255, 255, 0.45);
   background: rgba(255, 255, 255, 0.35);
   cursor: pointer;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   border-radius: 999px;
   display: flex;
   align-items: center;
@@ -169,7 +169,7 @@
 }
 
 .ticket-search-box__clear:hover {
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   background: rgba(255, 255, 255, 0.58);
 }
 

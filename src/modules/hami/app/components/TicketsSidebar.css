@@ -453,7 +453,7 @@
   margin: 0 0 2px 0;
   font-size: 1rem;
   font-weight: 700;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -465,14 +465,14 @@
   display: block;
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .tickets-sidebar__title {
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 
 /* برند – لوگو، حامی و پذیرش ۲۴ (هم‌اندازه با اسکلتون boot) */
@@ -779,7 +779,7 @@ a.header-user__item {
 }
 
 .tickets-sidebar__close:hover:not(:disabled) {
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 
 /* بنر «پروفایل خود را در حامی بسازید» / بنر فعال‌سازی دستیار هوشمند — جزیره شیشه‌ای زیر هدر */
@@ -856,7 +856,7 @@ a.header-user__item {
   margin: 0;
   font-size: 0.9rem;
   font-weight: 500;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   flex: 1;
   min-width: 0;
 }
@@ -897,14 +897,14 @@ a.header-user__item {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   cursor: pointer;
 }
 
 .tickets-sidebar__profile-banner-close:hover,
 .tickets-sidebar__smart-intake-banner-close:hover {
-  background: var(--color-bg-hover, #f3f4f6);
-  color: var(--color-text-primary, #1f2937);
+  background: var(--color-bg-hover, #f5f5f5);
+  color: var(--color-text-primary, #262626);
 }
 
 /* بنر دعوت به تنظیم پاسخ اتوماتیک – هماهنگ با بنر پروفایل */
@@ -915,13 +915,13 @@ a.header-user__item {
   gap: 12px;
   padding: 10px 14px;
   background: linear-gradient(135deg, rgba(56, 97, 251, 0.08) 0%, rgba(56, 97, 251, 0.02) 100%);
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  border-bottom: 1px solid var(--color-border, #e5e5e5);
 }
 
 .tickets-sidebar__auto-reply-banner-text {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--color-text-secondary, #4b5563);
+  color: var(--color-text-secondary, #525252);
   flex: 1;
   min-width: 0;
 }
@@ -937,8 +937,8 @@ a.header-user__item {
   padding: 7px 12px;
   border-radius: 999px;
   border: none;
-  background: #111827;
-  color: #f9fafb;
+  background: #171717;
+  color: #fafafa;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -959,13 +959,13 @@ a.header-user__item {
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   cursor: pointer;
 }
 
 .tickets-sidebar__auto-reply-banner-close:hover {
   background: rgba(0, 0, 0, 0.04);
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 
 /* List container – also used by ChatsList when className="tickets-sidebar__list".

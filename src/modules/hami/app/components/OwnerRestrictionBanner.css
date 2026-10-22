@@ -91,11 +91,11 @@
 [data-theme="dark"] .owner-restriction-banner {
   background:
     linear-gradient(rgba(250, 82, 82, 0.14), rgba(250, 82, 82, 0.14)),
-    #1f2937;
+    #262626;
 }
 
 [data-theme="dark"] .owner-trust-restricted-notice {
   background:
     linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)),
-    #1f2937;
+    #262626;
 }

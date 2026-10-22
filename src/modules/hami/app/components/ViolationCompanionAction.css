@@ -28,7 +28,7 @@
   border-radius: 999px;
   font-size: 0.6875rem;
   font-weight: 600;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   background: rgba(148, 163, 184, 0.12);
   border: 1px solid rgba(148, 163, 184, 0.18);
 }
@@ -104,13 +104,13 @@
   font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.35;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
 }
 
 .violation-companion__description {
   font-size: 0.75rem;
   line-height: 1.55;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
 }
 
 .violation-companion__switch {

@@ -407,7 +407,7 @@ button.hrd-row {
 .hr-chip-doc--denied {
   border: 1px solid #e2e8f0;
   background: #fff;
-  color: #374151;
+  color: #404040;
 }
 .hr-chip-doc--ask {
   color: #3861fb;
@@ -423,8 +423,8 @@ button.hrd-row {
   cursor: default;
 }
 .hr-chip-doc--denied {
-  color: #9ca3af;
-  background: #f3f4f6;
+  color: #a3a3a3;
+  background: #f5f5f5;
   border-color: transparent;
   cursor: default;
 }
@@ -465,8 +465,8 @@ button.hrd-row {
   line-height: 18px;
   font-weight: 600;
   text-align: center;
-  color: var(--hrp-sub, #6b7280);
-  background: var(--hrp-bg, #f3f4f6);
+  color: var(--hrp-sub, #737373);
+  background: var(--hrp-bg, #f5f5f5);
 }
 .hr-chip-doc__count {
   margin: 0;

@@ -529,7 +529,7 @@
   align-items: center;
   justify-content: center;
   min-height: 100%;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   font-size: 0.95rem;
 }
 
@@ -678,7 +678,7 @@
 }
 
 .message-item--system .message-timestamp {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .message-item__system-text {
@@ -758,13 +758,13 @@
 .message-item__quickchat-option-btn--dimmed {
   background: transparent;
   border-color: rgba(31, 36, 48, 0.08);
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   opacity: 0.7;
 }
 
 .message-item__quickchat-option-number {
   flex: none;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   font-size: 12px;
   font-weight: 600;
   min-width: 16px;
@@ -1234,7 +1234,7 @@
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%) !important;
   border: 1px solid rgba(99, 102, 241, 0.3) !important;
   border-inline-end: 3px solid rgba(129, 140, 248, 0.6) !important;
-  color: #e5e7eb !important;
+  color: #e5e5e5 !important;
 }
 
 [data-theme="dark"] .message-item--owner .message-item__bubble--media-only .forwarded-message {
@@ -1243,7 +1243,7 @@
 }
 
 [data-theme="dark"] .message-item--other .message-item__bubble--media-only .forwarded-message {
-  background: #1f2937;
+  background: #262626;
   color: #93c5fd;
 }
 
@@ -1254,13 +1254,13 @@
 
 [data-theme="dark"] .message-item--other .message-item__bubble--media-only .message-item__sender,
 [data-theme="dark"] .message-item--other .message-item__bubble--media-only .message-item__auto-reply-badge {
-  background: #1f2937;
+  background: #262626;
 }
 
 [data-theme="dark"] .message-item--private .message-item__bubble .message-item__content,
 [data-theme="dark"] .message-item--private .message-item__bubble .message-item__content *,
 [data-theme="dark"] .message-item--private .message-item__bubble .message-item__body {
-  color: #e5e7eb !important;
+  color: #e5e5e5 !important;
 }
 
 [data-theme="dark"] .message-item--private .message-item__sender {
@@ -1363,7 +1363,7 @@
   background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, rgba(22, 163, 74, 0.06) 100%) !important;
   border: 1px solid rgba(34, 197, 94, 0.35) !important;
   border-inline-start: 4px solid rgba(74, 222, 128, 0.6) !important;
-  color: #e5e7eb !important;
+  color: #e5e5e5 !important;
 }
 
 /* Must come after dark --auto-reply: smart items also have --auto-reply */
@@ -1372,7 +1372,7 @@
     linear-gradient(135deg, rgba(56, 97, 251, 0.18) 0%, rgba(14, 165, 160, 0.1) 100%) !important;
   border: 1px solid rgba(96, 165, 250, 0.35) !important;
   border-inline-start: 4px solid #60a5fa !important;
-  color: #e5e7eb !important;
+  color: #e5e5e5 !important;
 }
 
 .message-item--auto-reply .message-timestamp,
@@ -1446,7 +1446,7 @@
   font-size: 12px;
   font-weight: 600;
   margin-bottom: 4px;
-  color: var(--color-text-secondary, #4b5563);
+  color: var(--color-text-secondary, #525252);
 }
 
 /* Message body – matches .message-content */
@@ -1842,7 +1842,7 @@
 [data-theme="dark"] .quoted-message {
   background-color: #2a2a2a;
   border-right-color: #60a5fa;
-  color: #e5e7eb;
+  color: #e5e5e5;
 }
 
 [data-theme="dark"] .quoted-message:hover {
@@ -1854,11 +1854,11 @@
 }
 
 [data-theme="dark"] .quoted-message-header {
-  color: #9ca3af;
+  color: #a3a3a3;
 }
 
 [data-theme="dark"] .quoted-message-content {
-  color: #e5e7eb;
+  color: #e5e5e5;
 }
 
 [data-theme="dark"] .quoted-message-content .quote-quickchat-action-label {
@@ -1867,7 +1867,7 @@
 }
 
 [data-theme="dark"] .quoted-message-deleted {
-  color: #6b7280;
+  color: #737373;
 }
 
 /* Conversation quotes [QUOTE_USER] etc – matches .conversation-quote (support app) */
@@ -1954,7 +1954,7 @@
 
 .message-item__body .conversation-quote-ai .quote-content,
 .message-item__system-text .conversation-quote-ai .quote-content {
-  background-color: var(--color-bg-hover, #e5e7eb) !important;
+  background-color: var(--color-bg-hover, #e5e5e5) !important;
   color: var(--color-text-primary, #212529);
   border-bottom-left-radius: 4px;
 }
@@ -2113,7 +2113,7 @@
   border: none;
   padding: 4px 8px;
   cursor: pointer;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2149,7 +2149,7 @@
   border: none;
   padding: 4px 8px;
   cursor: pointer;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2262,14 +2262,14 @@
   margin: 0;
   font-size: 16px;
   font-weight: 700;
-  color: #111827;
+  color: #171717;
 }
 
 .external-link-modal__subtitle {
   margin: 0;
   line-height: 1.75;
   font-size: 14px;
-  color: #4b5563;
+  color: #525252;
 }
 
 .external-link-modal__domain {
@@ -2306,11 +2306,11 @@
 }
 
 [data-theme="dark"] .external-link-modal__title {
-  color: #f3f4f6;
+  color: #f5f5f5;
 }
 
 [data-theme="dark"] .external-link-modal__subtitle {
-  color: #d1d5db;
+  color: #d4d4d4;
 }
 
 [data-theme="dark"] .external-link-modal__domain {
@@ -2333,7 +2333,7 @@
 }
 
 .message-item--other .message-timestamp {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .message-item--owner .message-timestamp {
@@ -2359,8 +2359,8 @@
 }
 
 .message-timestamp .time-info-icon:hover {
-  color: var(--color-text-secondary, #6b7280);
-  background-color: var(--color-bg-hover, #f3f4f6);
+  color: var(--color-text-secondary, #737373);
+  background-color: var(--color-bg-hover, #f5f5f5);
   opacity: 1;
   transform: scale(1.1);
 }
@@ -2402,7 +2402,7 @@
 
 /* Optimistic message: spinner instead of green check until response */
 .message-status-pending {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2511,17 +2511,17 @@
 .message-date-separator__line {
   flex: 1;
   height: 1px;
-  background: linear-gradient(to right, transparent, var(--color-border, #e5e7eb), transparent);
+  background: linear-gradient(to right, transparent, var(--color-border, #e5e5e5), transparent);
 }
 
 .message-date-separator__text {
   font-size: 10px;
   font-weight: 500;
-  color: var(--color-text-secondary, #6b7280);
-  background-color: var(--color-bg-tertiary, #f9fafb);
+  color: var(--color-text-secondary, #737373);
+  background-color: var(--color-bg-tertiary, #fafafa);
   padding: 2px 8px;
   border-radius: 8px;
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border, #e5e5e5);
   white-space: nowrap;
 }
 
@@ -2801,7 +2801,7 @@
 
 .waveform-player-modern .voice-audio-to-text-btn:hover:not(:disabled) {
   background: rgba(15, 23, 42, 0.06);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .waveform-player-modern .voice-audio-to-text-btn:disabled {
@@ -2860,7 +2860,7 @@
 
 .waveform-player-modern .voice-speed-btn:hover {
   background: rgba(15, 23, 42, 0.1);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .waveform-player-modern .voice-download-btn {
@@ -2882,7 +2882,7 @@
 
 .waveform-player-modern .voice-download-btn:hover:not(:disabled) {
   background: rgba(15, 23, 42, 0.06);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .waveform-player-modern .voice-download-btn:disabled {
@@ -3001,7 +3001,7 @@
   border: none;
   border-radius: 3px;
   cursor: pointer;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   flex-shrink: 0;
   font-size: 10px;
   line-height: 1;
@@ -3042,12 +3042,12 @@
   border: none;
   border-radius: 4px;
   cursor: pointer;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   transition: color 0.2s, background 0.2s;
 }
 
 .message-feedback__trigger:hover {
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   background: rgba(0, 0, 0, 0.06);
 }
 
@@ -3321,7 +3321,7 @@
 .p24-link-card__text b {
   font-size: 13px;
   font-weight: 600;
-  color: #1f2937;
+  color: #262626;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3467,7 +3467,7 @@
 }
 
 .message-item--p24-system .message-item__system-bubble .message-timestamp {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   font-size: 10.5px;
 }
 

@@ -481,7 +481,7 @@
 }
 
 .story-viewer-visibility-badge--contacts {
-  color: #e5e7eb;
+  color: #e5e5e5;
   background: radial-gradient(circle at 30% 0%, rgba(75, 85, 99, 0.95), rgba(31, 41, 55, 0.98));
   border: 1px solid rgba(55, 65, 81, 0.95);
   box-shadow: 0 0 0 1px rgba(75, 85, 99, 0.9), 0 0 10px rgba(75, 85, 99, 0.5);
@@ -542,9 +542,9 @@
 }
 
 .story-viewer-action-btn--visibility-menu-contacts {
-  background: linear-gradient(135deg, #6b7280, #4b5563);
+  background: linear-gradient(135deg, #737373, #525252);
   border-color: rgba(55, 65, 81, 0.95);
-  color: #f9fafb;
+  color: #fafafa;
 }
 
 .story-viewer-action-btn--visibility-menu-doctors {
@@ -566,7 +566,7 @@
 }
 
 .story-viewer-visibility-option--contacts {
-  color: #9ca3af;
+  color: #a3a3a3;
 }
 
 .story-viewer-visibility-option--doctors {

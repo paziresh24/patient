@@ -11,10 +11,10 @@
   --hrp-card: #ffffff;
   --hrp-line: #eef0f3;
   --hrp-border: #e2e8f0;
-  --hrp-text: #111827;
-  --hrp-title: #1f2937;
-  --hrp-sub: #6b7280;
-  --hrp-faint: #9ca3af;
+  --hrp-text: #171717;
+  --hrp-title: #262626;
+  --hrp-sub: #737373;
+  --hrp-faint: #a3a3a3;
   --hrp-accent: var(--color-primary, #3861fb);
   --hrp-accent-text: #3861fb;
   --hrp-accent-soft: #eef2ff;
@@ -24,7 +24,7 @@
   --hrp-warn: #b45309;
   --hrp-warn-soft: rgba(245, 158, 11, 0.14);
   --hrp-danger: #e53935;
-  --hrp-chip-text: #374151;
+  --hrp-chip-text: #404040;
 }
 [data-theme="dark"] .hrp,
 [data-theme="dark"] .hrp-sheet,

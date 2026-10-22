@@ -1053,7 +1053,7 @@ html .chat-header.chat-header--compact .chat-header__actions {
   backdrop-filter: none !important;
 }
 html[data-theme="dark"] .chat-header.chat-header--compact {
-  background: #111827;
+  background: #171717;
 }
 html .chat-header.chat-header--compact .chat-header__info-pill {
   padding: 2px 4px;

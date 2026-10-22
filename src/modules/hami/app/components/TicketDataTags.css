@@ -105,7 +105,7 @@
 .ticket-data-tags__chip--tag:hover {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(56, 97, 251, 0.18);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .ticket-data-tags__chip--qr {
@@ -116,7 +116,7 @@
 .ticket-data-tags__chip--qr:hover {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(56, 97, 251, 0.18);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .ticket-data-tags__chip--button {
@@ -239,7 +239,7 @@
 .ticket-data-tags__chip--error,
 .ticket-data-tags__chip--empty {
   cursor: default;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   background: transparent;
 }
 .ticket-data-tags__chip--loading:hover,
@@ -264,7 +264,7 @@
 .ticket-data-tags__chip--refresh:hover {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(56, 97, 251, 0.18);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .ticket-data-tags__chip-toggle-box {
@@ -536,7 +536,7 @@
   display: block;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   margin-bottom: 4px;
 }
 
@@ -720,7 +720,7 @@
 .ticket-data-tags__chip--close:hover {
   background: rgba(255, 255, 255, 0.98);
   border-color: rgba(56, 97, 251, 0.2);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
   box-shadow: 0 2px 8px rgba(56, 97, 251, 0.12);
 }
 
@@ -739,22 +739,22 @@
 [data-theme="dark"] .ticket-data-tags__chip--tag {
   background: rgba(51, 65, 85, 0.55);
   border-color: rgba(255, 255, 255, 0.08);
-  color: #e5e7eb;
+  color: #e5e5e5;
 }
 [data-theme="dark"] .ticket-data-tags__chip--tag:hover {
   background: rgba(51, 65, 85, 0.78);
   border-color: rgba(56, 97, 251, 0.22);
-  color: #f9fafb;
+  color: #fafafa;
 }
 [data-theme="dark"] .ticket-data-tags__chip--qr {
   background: rgba(51, 65, 85, 0.55);
   border-color: rgba(255, 255, 255, 0.08);
-  color: #e5e7eb;
+  color: #e5e5e5;
 }
 [data-theme="dark"] .ticket-data-tags__chip--qr:hover {
   background: rgba(51, 65, 85, 0.78);
   border-color: rgba(56, 97, 251, 0.22);
-  color: #f9fafb;
+  color: #fafafa;
 }
 [data-theme="dark"] .ticket-data-tags__chip--button {
   background: rgba(51, 65, 85, 0.45);
@@ -801,7 +801,7 @@
 }
 
 [data-theme="dark"] .ticket-data-tags__group-label {
-  color: #9ca3af;
+  color: #a3a3a3;
 }
 
 [data-theme="dark"] .ticket-data-tags__divider {
@@ -934,7 +934,7 @@
 .ticket-data-tags__popover-title {
   font-size: 0.9375rem;
   font-weight: 800;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -959,7 +959,7 @@
 }
 .ticket-data-tags__popover-close:hover {
   background: rgba(255, 255, 255, 0.62);
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
 }
 .ticket-data-tags__popover-close:active {
   transform: scale(0.96);
@@ -976,7 +976,7 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.65;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -991,7 +991,7 @@
   gap: 10px;
   font-size: 0.875rem;
   line-height: 1.65;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 
 .ticket-data-tags__popover-paragraph {
@@ -1063,7 +1063,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  border-top: 1px solid var(--color-border, #e5e5e5);
   flex-shrink: 0;
 }
 
@@ -1103,7 +1103,7 @@
   gap: 8px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  border-top: 1px solid var(--color-border, #e5e5e5);
 }
 
 .ticket-data-tags__popover-btn-icon {
@@ -1141,11 +1141,11 @@
 }
 .ticket-data-tags__popover-btn--ghost {
   background: transparent;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
 }
 .ticket-data-tags__popover-btn--ghost:hover {
   background: rgba(100, 116, 139, 0.1);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 .ticket-data-tags__popover-btn--danger {
   background: rgba(220, 38, 38, 0.1);
@@ -1167,12 +1167,12 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--color-text-secondary, #4b5563);
+  color: var(--color-text-secondary, #525252);
 }
 .ticket-data-tags__edit-label input,
 .ticket-data-tags__edit-label textarea {
   padding: 8px 10px;
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border, #e5e5e5);
   border-radius: 8px;
   font-size: 13px;
   font-family: inherit;
@@ -1279,14 +1279,14 @@
 }
 
 [data-theme="dark"] .ticket-data-tags__popover-secondary-actions {
-  border-top-color: #4b5563;
+  border-top-color: #525252;
 }
 
 [data-theme="dark"] .ticket-data-tags__edit-label input,
 [data-theme="dark"] .ticket-data-tags__edit-label textarea {
-  border-color: #4b5563;
-  background: #111827;
-  color: #f9fafb;
+  border-color: #525252;
+  background: #171717;
+  color: #fafafa;
 }
 [data-theme="dark"] .ticket-data-tags__edit-label input:focus,
 [data-theme="dark"] .ticket-data-tags__edit-label textarea:focus {
@@ -1331,14 +1331,14 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 18px;
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  border-bottom: 1px solid var(--color-border, #e5e5e5);
   flex-shrink: 0;
 }
 .ticket-data-tags__modal-title {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 .ticket-data-tags__modal-close {
   display: inline-flex;
@@ -1350,13 +1350,13 @@
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
 .ticket-data-tags__modal-close:hover {
-  background: var(--color-bg-hover, #f3f4f6);
-  color: var(--color-text-primary, #111827);
+  background: var(--color-bg-hover, #f5f5f5);
+  color: var(--color-text-primary, #171717);
 }
 .ticket-data-tags__modal-body {
   flex: 1;
@@ -1369,7 +1369,7 @@
   display: flex;
   gap: 8px;
   padding: 12px 16px;
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  border-top: 1px solid var(--color-border, #e5e5e5);
   flex-shrink: 0;
 }
 
@@ -1378,7 +1378,7 @@
 .ticket-data-tags__modal-empty {
   text-align: center;
   padding: 24px;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   font-size: 14px;
 }
 .ticket-data-tags__modal-error {
@@ -1407,7 +1407,7 @@
 }
 .ticket-data-tags__modal-tag:hover {
   background: rgba(148, 163, 184, 0.28);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 .ticket-data-tags__modal-tag-label {
   font-weight: 600;
@@ -1447,28 +1447,28 @@
 }
 
 [data-theme="dark"] .ticket-data-tags__modal {
-  background: #1f2937;
+  background: #262626;
 }
 [data-theme="dark"] .ticket-data-tags__modal-header {
-  border-bottom-color: #4b5563;
+  border-bottom-color: #525252;
 }
 [data-theme="dark"] .ticket-data-tags__modal-footer {
-  border-top-color: #4b5563;
+  border-top-color: #525252;
 }
 [data-theme="dark"] .ticket-data-tags__modal-title {
-  color: #f9fafb;
+  color: #fafafa;
 }
 [data-theme="dark"] .ticket-data-tags__modal-close:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #f9fafb;
+  color: #fafafa;
 }
 [data-theme="dark"] .ticket-data-tags__modal-tag {
   background: rgba(148, 163, 184, 0.2);
-  color: #e5e7eb;
+  color: #e5e5e5;
 }
 [data-theme="dark"] .ticket-data-tags__modal-tag:hover {
   background: rgba(148, 163, 184, 0.35);
-  color: #f9fafb;
+  color: #fafafa;
 }
 
 [data-theme="dark"] .ticket-data-tags__chip-toggle-box {

@@ -262,7 +262,7 @@
 
 .easybook-paid-modal__close:hover {
   background: rgba(255, 255, 255, 0.62);
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
 }
 
 .easybook-paid-modal__close:active {
@@ -274,7 +274,7 @@
   padding: 16px;
   font-size: 0.875rem;
   line-height: 1.65;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   text-align: right;
 }
 

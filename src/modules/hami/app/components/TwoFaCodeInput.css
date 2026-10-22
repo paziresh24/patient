@@ -10,12 +10,12 @@
   width: 48px;
   height: 48px;
   box-sizing: border-box;
-  border: 2px solid var(--color-border-strong, #d1d5db);
+  border: 2px solid var(--color-border-strong, #d4d4d4);
   border-radius: 10px;
   font-size: 1.5rem;
   font-weight: 600;
   text-align: center;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   background: var(--color-bg-primary, #fff);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -28,7 +28,7 @@
 }
 
 .two-fa-code-input__box::placeholder {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .two-fa-code-input__box:disabled {

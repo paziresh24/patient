@@ -13,7 +13,7 @@
   background: var(--color-bg-primary, #fff);
   border-radius: 24px;
   padding: 32px 24px;
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border, #e5e5e5);
   box-shadow: 0 8px 32px rgba(56, 97, 251, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
 }
 
@@ -38,13 +38,13 @@
   font-size: 1.25rem;
   font-weight: 700;
   margin: 0 0 8px;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   text-align: center;
 }
 
 .two-fa-verify__desc {
   font-size: 0.9rem;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   margin: 0 0 24px;
   line-height: 1.6;
   text-align: center;
@@ -59,6 +59,6 @@
 
 .two-fa-verify__hint {
   font-size: 0.85rem;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   margin: 0;
 }

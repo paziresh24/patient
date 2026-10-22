@@ -533,7 +533,7 @@
 }
 
 .image-gallery-item .attachment-placeholder .placeholder-icon {
-  color: #9ca3af;
+  color: #a3a3a3;
   margin-bottom: 4px;
 }
 
@@ -544,7 +544,7 @@
 
 .image-gallery-item .attachment-placeholder .placeholder-text {
   font-size: 10px;
-  color: #6b7280;
+  color: #737373;
   font-weight: 500;
 }
 
@@ -672,13 +672,13 @@
 
 .video-attachment-placeholder .placeholder-icon,
 .video-attachment-error .placeholder-icon {
-  color: #9ca3af;
+  color: #a3a3a3;
 }
 
 .video-attachment-placeholder .placeholder-text,
 .video-attachment-error .placeholder-text {
   font-size: 13px;
-  color: #6b7280;
+  color: #737373;
   font-weight: 500;
 }
 

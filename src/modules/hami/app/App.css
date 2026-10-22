@@ -81,7 +81,7 @@
   }
 
   .app-window:has(.chat-page--list):not(:has(.chats-shell--split)) {
-    background: #f3f4f6;
+    background: #f5f5f5;
   }
 
   .app-window:has(.chats-shell--split) {

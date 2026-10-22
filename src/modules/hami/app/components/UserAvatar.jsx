@@ -6,7 +6,7 @@ import "./UserAvatar.css";
 
 /** Stable background color from user id (same palette as message list). */
 export function getAvatarColorForUser(userId) {
-  if (userId == null || userId === "") return "#6b7280";
+  if (userId == null || userId === "") return "#737373";
   const n = typeof userId === "number" ? userId : parseInt(String(userId), 10);
   const colors = [
     "#3b82f6", "#8b5cf6", "#ec4899", "#ef4444", "#f59e0b",

@@ -5,23 +5,23 @@
 :root {
   --viewport-height: 100dvh;
   /* Background */
-  --color-bg-primary: #e8ecf2;
+  --color-bg-primary: #f2f2f2;
   --color-bg-secondary: #ffffff;
-  --color-bg-tertiary: #f9fafb;
-  --color-bg-hover: #f1f3f5;
+  --color-bg-tertiary: #fafafa;
+  --color-bg-hover: #f5f5f5;
   /* Text */
-  --color-text-primary: #111827;
-  --color-text-secondary: #6b7280;
-  --color-text-tertiary: #9ca3af;
+  --color-text-primary: #171717;
+  --color-text-secondary: #737373;
+  --color-text-tertiary: #a3a3a3;
   --color-text-inverse: #ffffff;
   /* Border */
-  --color-border: #e5e7eb;
-  --color-border-light: #f3f4f6;
+  --color-border: #e5e5e5;
+  --color-border-light: #f5f5f5;
   --color-border-input: #ddd;
   /* Primary */
   --color-primary: #3861fb;
   --color-primary-hover: #547efc;
-  --color-primary-light: #e8ecf2;
+  --color-primary-light: #f2f2f2;
   /* Status */
   --color-success: #10b981;
   --color-error: #ef4444;
@@ -30,7 +30,7 @@
   --header-bg: var(--color-bg-secondary);
   --chat-bg: var(--color-bg-primary);
   /* Messenger wallpaper tokens (overridden on .chat-page) */
-  --messenger-wallpaper-base: #e8ecf2;
+  --messenger-wallpaper-base: #f2f2f2;
   --border: var(--color-border);
   --primary: var(--color-primary);
   --input-bg: var(--color-bg-tertiary);

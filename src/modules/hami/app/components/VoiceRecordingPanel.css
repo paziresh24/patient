@@ -102,7 +102,7 @@
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   flex-shrink: 0;
 }
 
@@ -320,7 +320,7 @@
   gap: 6px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-  color: #111827;
+  color: #171717;
   flex: none;
 }
 .voice-recording-panel--near-limit .voice-recording-panel__beta-time {
@@ -336,7 +336,7 @@
   align-items: center;
   justify-content: center;
   background: transparent;
-  color: #6b7280;
+  color: #737373;
   cursor: pointer;
 }
 .voice-recording-panel__beta-btn--stop {
@@ -366,5 +366,5 @@
   flex: none;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
-  color: #111827;
+  color: #171717;
 }

@@ -498,7 +498,7 @@
   background:
     radial-gradient(ellipse 720px 440px at 100% 0%, rgba(56, 97, 251, 0.14), transparent 66%),
     radial-gradient(ellipse 560px 380px at 0% 100%, rgba(56, 97, 251, 0.1), transparent 70%),
-    linear-gradient(180deg, #111827 0%, #0f172a 55%, #0b1224 100%);
+    linear-gradient(180deg, #171717 0%, #0f172a 55%, #0b1224 100%);
 }
 
 [data-theme="dark"] .login-modal__brand-text {

@@ -49,7 +49,7 @@
 .user-profile-card__loading {
   padding: 24px 0;
   text-align: center;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   font-size: 0.9rem;
   display: flex;
   align-items: center;
@@ -77,7 +77,7 @@
   margin: 0;
   font-size: 0.94rem;
   line-height: 1.65;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   white-space: pre-wrap;
 }
 
@@ -194,7 +194,7 @@
   margin: 0;
   font-size: 0.94rem;
   font-weight: 700;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
 }
 
 .user-profile-card__chats-list {
@@ -257,7 +257,7 @@
 .user-profile-card__chat-title {
   font-size: 0.92rem;
   font-weight: 700;
-  color: var(--color-text-primary, #1f2937);
+  color: var(--color-text-primary, #262626);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

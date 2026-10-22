@@ -96,7 +96,7 @@
 
 .file-download-pill:hover:not(:disabled) {
   background: rgba(15, 23, 42, 0.1);
-  color: var(--color-text-primary, #374151);
+  color: var(--color-text-primary, #404040);
 }
 
 .file-download-pill:disabled {

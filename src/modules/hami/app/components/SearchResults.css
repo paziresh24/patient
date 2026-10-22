@@ -57,7 +57,7 @@
 .search-results__empty-message {
   font-size: 0.875rem;
   font-weight: 800;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   text-align: center;
   margin: 0;
   line-height: 1.45;
@@ -66,7 +66,7 @@
 .search-results__empty-hint {
   font-size: 0.75rem;
   font-weight: 500;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   text-align: center;
   margin: 0;
   line-height: 1.5;
@@ -92,7 +92,7 @@
   position: relative;
   font-size: 0.625rem;
   font-weight: 800;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   margin: 0 var(--chat-list-island-margin-x, 10px) 5px;
   padding: 0 0 5px 8px;
   border: none;
@@ -155,7 +155,7 @@
 .search-results__section-header-label {
   flex: 1;
   min-width: 0;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   letter-spacing: 0.01em;
 }
 
@@ -166,7 +166,7 @@
   padding: 0 4px;
   border-radius: 999px;
   background: rgba(15, 23, 42, 0.05);
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   font-size: 0.5625rem;
   font-weight: 800;
   display: inline-flex;

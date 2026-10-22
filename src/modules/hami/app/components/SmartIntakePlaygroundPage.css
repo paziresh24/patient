@@ -250,7 +250,7 @@
   border: 1px solid rgba(148, 163, 184, 0.25);
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
   font-size: 0.88rem;
-  color: var(--color-text-secondary, #4b5563);
+  color: var(--color-text-secondary, #525252);
 }
 
 .si-sim__done-bar button {

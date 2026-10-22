@@ -5,7 +5,7 @@
 :root {
   --boot-shell-bg: #f2f3f5;
   --boot-shell-surface: #ffffff;
-  --boot-shell-border: #e5e7eb;
+  --boot-shell-border: #e5e5e5;
 
   --boot-skel-base: rgba(148, 163, 184, 0.22);
   --boot-skel-highlight: rgba(255, 255, 255, 0.58);

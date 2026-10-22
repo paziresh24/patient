@@ -75,7 +75,7 @@
 }
 
 .stories-strip-item--seen .stories-strip-label {
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .stories-strip-avatar {
@@ -89,7 +89,7 @@
   background-position: center;
   font-size: 18px;
   font-weight: 600;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   box-sizing: border-box;
 }
 
@@ -107,7 +107,7 @@
 .stories-strip-avatar-add {
   border: 2px dashed rgba(148, 163, 184, 0.45);
   font-size: 22px;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
 }
 
 .stories-strip-add {

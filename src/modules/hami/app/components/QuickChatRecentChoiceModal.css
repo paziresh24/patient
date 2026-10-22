@@ -12,7 +12,7 @@
   transform: translate(-50%, -50%);
   width: min(calc(100vw - 32px), 420px);
   background: var(--color-surface, #fff);
-  border: 1px solid var(--color-border, #e5e7eb);
+  border: 1px solid var(--color-border, #e5e5e5);
   border-radius: 16px;
   z-index: 1201;
   box-shadow: 0 20px 40px rgba(15, 23, 42, 0.18);
@@ -39,7 +39,7 @@
   margin: 0;
   font-size: 0.9375rem;
   font-weight: 700;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   line-height: 1.4;
 }
 
@@ -53,12 +53,12 @@
   border: none;
   border-radius: 10px;
   background: transparent;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   cursor: pointer;
 }
 
 .quick-chat-choice-modal__close:hover:not(:disabled) {
-  background: var(--color-surface-hover, #f3f4f6);
+  background: var(--color-surface-hover, #f5f5f5);
 }
 
 .quick-chat-choice-modal__close:disabled {
@@ -74,11 +74,11 @@
   margin: 0;
   font-size: 0.875rem;
   line-height: 1.7;
-  color: var(--color-text-secondary, #4b5563);
+  color: var(--color-text-secondary, #525252);
 }
 
 .quick-chat-choice-modal__ticket-title {
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   font-weight: 700;
 }
 

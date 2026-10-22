@@ -2,7 +2,7 @@
 .chat-page:not(.chat-page--list),
 .chat-page-skeleton,
 .chats-shell__wallpaper {
-  --messenger-wallpaper-base: #e8ecf2;
+  --messenger-wallpaper-base: #f2f2f2;
   --messenger-wallpaper-mid: #e2e7ef;
   --messenger-wallpaper-deep: #dce2eb;
   --messenger-blob-lavender: rgba(186, 168, 255, 0.42);
@@ -63,7 +63,7 @@
 
 /* Chats list – clean modern grey, mostly white */
 .chat-page--list {
-  --messenger-wallpaper-base: #f3f4f6;
+  --messenger-wallpaper-base: #f5f5f5;
   --messenger-wallpaper-mid: #eef0f3;
   --messenger-wallpaper-deep: #e9ebef;
   --chat-scrim-top-rgb: 249, 250, 251;

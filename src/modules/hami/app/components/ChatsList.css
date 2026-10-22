@@ -141,7 +141,7 @@
 .chats-list__empty {
   padding: 24px 16px;
   text-align: center;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   font-size: 0.875rem;
 }
 
@@ -435,7 +435,7 @@
 
 .chats-list .ticket-title {
   font-size: 12px;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
   margin: 0;
   flex: 1 1 0%;
   min-width: 0;
@@ -454,7 +454,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
-  color: var(--color-text-primary, #111827);
+  color: var(--color-text-primary, #171717);
 }
 
 .chats-list .ticket-people-wrap {
@@ -923,7 +923,7 @@
   min-width: var(--chat-list-time-width);
   font-size: 11px;
   font-weight: 400;
-  color: var(--color-text-tertiary, #9ca3af);
+  color: var(--color-text-tertiary, #a3a3a3);
   line-height: 1.2;
   text-align: left;
   direction: ltr;
@@ -954,7 +954,7 @@
 .chats-list .ticket-preview-text {
   font-size: 11px;
   font-weight: 400;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   line-height: 1.3;
   display: flex;
   align-items: center;
@@ -1080,7 +1080,7 @@
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  color: var(--color-text-secondary, #6b7280);
+  color: var(--color-text-secondary, #737373);
   line-height: 0;
 }
 
@@ -1163,7 +1163,7 @@
   gap: 10px;
   padding: 10px 12px;
   background: var(--color-bg, #fff);
-  border-bottom: 1px solid var(--color-border, #e5e7eb);
+  border-bottom: 1px solid var(--color-border, #e5e5e5);
 }
 .chats-select-bar__close {
   display: inline-flex;
@@ -1193,7 +1193,7 @@
   display: flex;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--color-bg, #fff);
-  border-top: 1px solid var(--color-border, #e5e7eb);
+  border-top: 1px solid var(--color-border, #e5e5e5);
   box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.06);
 }
 .chats-select-actions button {
