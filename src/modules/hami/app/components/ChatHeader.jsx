@@ -172,7 +172,7 @@ export default function ChatHeader({
   blockStatus = null,
   onBlockStatusChange,
 }) {
-  const vardast = useVardastBridge(ticket?.viewer_remote_id ?? null);
+  const vardast = useVardastBridge();
   const chatInfo = useChatInfo();
   // نوبت امروز یک خط زیر اسم
   const compactAppt =
