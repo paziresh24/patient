@@ -21,8 +21,6 @@ const WARM_ROUTES = [
   '/invoice/[centerId]/[bookId]',
   '/booking-queue/checkout',
   '/booking-queue/receipt',
-  '/jabaz/checkout',
-  '/jabaz/receipt',
   // Patient account
   '/patient',
   '/patient/appointments',

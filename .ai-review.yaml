@@ -11,8 +11,8 @@ review:
     # overflowed the review model's context window.
     - "plasmic.json"
     - "package-lock.json"
-    # Generated inline SVG scenes (jabaz) — one 366KB single-line-per-scene file overflowed the review model.
-    - "src/modules/jabaz/components/scene/scenes.ts"
+    # Generated inline SVG scenes (dabbeh) — one 366KB single-line-per-scene file overflowed the review model.
+    - "src/modules/dabbeh/components/scene/scenes.ts"
     - "yarn.lock"
     # Not reviewable code — design docs, e2e specs, recorded test output and unit tests. Large MRs
     # overflow the review model's context window (job 71345, 2026-09-29).
