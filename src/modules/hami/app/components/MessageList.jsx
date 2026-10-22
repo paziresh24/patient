@@ -564,7 +564,7 @@ const BUBBLE_TONE = {
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
   auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
   smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
-  p24: "border-none bg-slate-100 text-slate-600",
+  p24: "border-none bg-white text-slate-600",
 };
 
 function DateSeparator({ date }) {
@@ -574,7 +574,7 @@ function DateSeparator({ date }) {
   return (
     <div className="message-date-separator mb-1.5 mt-2 flex items-center gap-1.5 md:mb-2 md:mt-3 md:gap-2">
       <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
-      <span className="message-date-separator__text whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+      <span className="message-date-separator__text whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600">
         {label}
       </span>
       <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
@@ -1443,7 +1443,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             hasQuickChatAction
               ? "block max-w-[min(92%,360px)] rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
               : betaP24SenderEnabled
-                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-slate-100 px-3 py-1 text-center text-xs text-slate-600"
+                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-white px-3 py-1 text-center text-xs text-slate-600"
                 : "inline-flex max-w-[80%] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-center text-xs md:px-4 md:py-2.5 md:text-[13px]"
           )}
         >

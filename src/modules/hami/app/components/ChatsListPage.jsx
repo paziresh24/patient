@@ -4,7 +4,6 @@ import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../utils/pageTitle";
 import TicketsSidebar from "./TicketsSidebar";
 import cn from "@/common/utils/classNames";
 // shared wallpaper tokens (.chats-shell__wallpaper, .chat-page--list); move to the shared css registry, then drop this line
-import "../styles/messenger-wallpaper.css";
 
 // قاعده‌های پایه‌ی .chat-page از ChatPage.css (--chat-glass-radius، ارتفاع viewport، رنگ متن)
 const CHAT_PAGE_LIST_CLASS = cn(

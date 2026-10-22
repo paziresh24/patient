@@ -8,14 +8,12 @@ import "./utils/betaComposer";
 import "./api/client"; // fetch interceptor: 401 -> NEED_LOGIN_EVENT (login modal)
 import "./index.css";
 import "./App.css";
-import "./styles/edge-blur-scrim.css";
 import "./styles/motion.css";
 import "./styles/bootShellSync.css";
 import "./components/AppBootScreen.css";
 import "./styles/story-ring.css";
 import "./styles/avatar-online-dot.css";
 import "./styles/app-sheet-modal.css";
-import "./styles/settings-shell.css";
 import App from "./App.jsx";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import HamiStyles from "./HamiStyles";

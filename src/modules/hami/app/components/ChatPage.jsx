@@ -3267,7 +3267,7 @@ export default function ChatPage() {
           {showSmartIntakeTyping && <SmartIntakeTypingIndicator />}
           </div>
           <div
-          className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-2.5 pb-[calc(18px_+_env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:z-0 before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
+          className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:z-0 before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
           ref={composeRef}
         >
           {selectionMode ? (

@@ -1,10 +1,15 @@
 /*
  * ChatPage.jsx is styled with Tailwind. What is left here is only what other files rely on:
  *  - .chat-page base (ChatsListPage / ChatsShell / SmartIntakePlaygroundPage / skeleton / settings pages use it)
- *  - the messenger wallpaper import
  *  - the bottom-fade mask on .chat-page__list, which must out-rank ChatsShell.css / performance.css
  */
-@import "../styles/messenger-wallpaper.css";
+
+.chat-page,
+.chat-page-skeleton,
+.chats-shell__wallpaper {
+  /* the site's page grey; the messenger used to paint a pastel gradient here */
+  background-color: #f2f2f2;
+}
 
 .chat-page {
   --chat-glass-radius: 22px;

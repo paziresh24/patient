@@ -10,7 +10,6 @@ import TicketsSidebar from "./TicketsSidebar";
 import ChatsEmptyPane from "./ChatsEmptyPane";
 import cn from "@/common/utils/classNames";
 // shared wallpaper tokens (.chats-shell__wallpaper, .chat-page--list); move to the shared css registry, then drop this line
-import "../styles/messenger-wallpaper.css";
 
 // صفحه‌های تنظیمات که در پنل گفتگوی دسکتاپ پر می‌شوند (فرزند مستقیم main)
 const SETTINGS_PAGES = ".cl-settings,.auto-reply-page,.si-playground,.si-sim,.two-fa-page,.notif-settings-page,.quick-chat-page";

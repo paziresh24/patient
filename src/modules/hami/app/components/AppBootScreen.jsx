@@ -10,7 +10,6 @@ import { resolveSplitListPaneWidth } from "../utils/splitListPaneWidth";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import cn from "@/common/utils/classNames";
 // shared wallpaper tokens (.chats-shell__wallpaper, .chat-page--list); move to the shared css registry, then drop this line
-import "../styles/messenger-wallpaper.css";
 
 export default function AppBootScreen({ label = "در حال آماده‌سازی", showStories = true }) {
   const isDesktopSplit = useDesktopSplitLayout();
