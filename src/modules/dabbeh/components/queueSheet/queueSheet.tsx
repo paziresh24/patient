@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { QueueApiError, isQueueApi } from '../../api';
 import { checkSubscription, isRealBilling } from '../../billing';
-import { DABBEH_ROUTES, DABBEH_SMS_LIVE, faNumber, faSeat, faPrice } from '../../constants';
+import { DABBEH_ROUTES, faNumber, faSeat, faPrice } from '../../constants';
 import { formatReleaseLine } from '../../functions/formatReleaseAt';
 import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useDabbehStore } from '../../store/dabbehStore';
@@ -127,8 +127,8 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
 
   // one title for everyone not in this queue yet; only someone already in it reads where they stand
   const title = mode === 'member' ? 'شما در صف انتظار دریافت نوبت این پزشک هستید' : 'در صف انتظار دریافت نوبت این پزشک قرار بگیرید';
-  // what reaches the patient: the SMS only once it really goes out (DABBEH_SMS_LIVE); until then «نوبت‌های من»
-  const reach = DABBEH_SMS_LIVE ? 'رزرو و پیامک می‌شود' : 'رزرو می‌شود و در «نوبت‌های من» نمایش داده می‌شود';
+  // the team's approved wording (canvas TP2), as asked by the owner
+  const reach = 'رزرو و پیامک می‌شود';
   const join = `با رصد ۲۴ ساعته کنسلی‌ها و سهمیهٔ آیندهٔ پزشکان پرنوبت، اولین نوبت خالی به‌طور خودکار به ترتیب صف برای شما ${reach}.`;
   const howItWorks = {
     new: join,

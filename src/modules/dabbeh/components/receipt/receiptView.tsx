@@ -329,7 +329,6 @@ export const DabbehReceiptView = () => {
               <path d="M7.5 12.5l3 3 6-6.5" />
             </svg>
             <h1 className="m-0 mt-1 text-[17px] font-bold text-green-600">ورود شما در صف دریافت نوبت ثبت شد</h1>
-            <p className="m-0 text-[13px] leading-[1.8] text-slate-500">وضعیت صف را می‌توانید از «نوبت‌های من» پیگیری کنید.</p>
           </div>
         )}
 
