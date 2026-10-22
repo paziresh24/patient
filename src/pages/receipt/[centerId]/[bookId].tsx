@@ -752,6 +752,11 @@ const Receipt = () => {
   const isRefundChoiceOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
   // سیاست لغو امروز فقط برای server_id≠1 گرفته می‌شود؛ با فلگ انتخاب مقصد، برای server_id=1 (مثل ویزیت آنلاین) هم.
   const needsCancellationPolicy = bookDetailsData?.doctor?.server_id != 1 || isRefundChoiceOn;
+  // ویزیت آنلاین: «لغو نوبت» از Plasmic (ReceiptActionButtons) است و مستقیم deleteBook می‌زند.
+  // فقط با فلگ: دکمهٔ Plasmic پنهان و دکمهٔ لغو خود اپ (مودال انتخاب مقصد) جایش. بی‌فلگ: همان امروز.
+  const replacePlasmicCancel = isRefundChoiceOn && centerType === 'consult';
+  const showAppCancelForOnlineVisit =
+    replacePlasmicCancel && !!bookDetailsData && !bookDetailsData.is_deleted && bookDetailsData.book_status !== 'visited';
   // server_id≠1: همان شرط امروز. server_id=1 با فلگ: فقط وقتی واقعاً در حال گرفتن است (کوئری غیرفعال بی‌داده همیشه isLoading است).
   const policyLoading =
     bookDetailsData?.doctor?.server_id != 1
@@ -1368,6 +1373,7 @@ const Receipt = () => {
                           },
                           specialities: [],
                           currentUserId: user.id,
+                          hideCancel: replacePlasmicCancel,
                         }}
                         variants={{
                           type: 'visitOnline',
@@ -1406,11 +1412,17 @@ const Receipt = () => {
                       },
                       specialities: [],
                       currentUserId: user.id,
+                      hideCancel: replacePlasmicCancel,
                     }}
                     variants={{
                       type: 'visitOnline',
                     }}
                   />
+                  {showAppCancelForOnlineVisit && (
+                    <Button block variant="secondary" theme="error" icon={<TrashIcon />} onClick={handleRemoveBookClick}>
+                      لغو نوبت
+                    </Button>
+                  )}
                   <Button block size="sm" variant="secondary" onClick={handleOnlineVisitSupportClick}>
                     پشتیبانی
                   </Button>

@@ -61,7 +61,7 @@ export const Components: Record<string, FragmentEntry> = {
   // اسکلتِ خودمان — مخفی‌سازی «پیگیری تأخیر / پشتیبانی این نوبت» بدون دست‌کاری فایل auto-generated
   ReceiptActionButtons: {
     Component: dynamic(() =>
-      Promise.all([import('.plasmic/ReceiptActionButtons'), import('.plasmic/plasmic/paziresh_24/PlasmicReceiptActionButtons')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicReceiptActionButtons__ArgProps)),
+      Promise.all([import('.plasmic/ReceiptActionButtons'), import('.plasmic/plasmic/paziresh_24/PlasmicReceiptActionButtons')]).then(([c, a]) => withAllowedProps(c.default, a.PlasmicReceiptActionButtons__ArgProps, ['hideCancel'])),
     ),
     id: 'EifS7TB9I3zC',
     projectId: 'iDYgiKJB9Yi7CUB81stQBK',
