@@ -294,3 +294,30 @@ export const recentWaitingImproved = (items: Array<Record<string, unknown>>): bo
     .slice(0, RECENT_WAITING_SAMPLE);
   return recent.length === RECENT_WAITING_SAMPLE && recent.every(entry => entry.code === 0);
 };
+
+/**
+ * ترتیب کارت‌ها: هرچه زودتر به بیمار آسیب بزند بالاتر (عدد کمتر).
+ * ۱) بیمارانی که واقعاً پشت در مطب مانده‌اند (گزارش ویزیت ناموفق)
+ * ۲) پزشکِ احتمالاً خارج از کشور بدون مرخصی — بیمارانِ بعدی هم پشت در می‌مانند
+ * ۳) گلایه‌ی تازه‌ی بیماران از نبودن/معطلی
+ * ۴) تقویمِ ناهماهنگ با حضور
+ * ۵) همین الان / امروز و فردا خارج از ساعت کاری
+ * ۶) معطلیِ میانگین
+ * ۷) روزِ کوتاهِ جامانده، روزِ دورتر بی‌ساعت
+ * ۸) «مدتی است سر نزده‌اید» — یادآوریِ نرم
+ */
+export const suggestionPriority = (dismissKey: string, options: { daysAhead: number }): number => {
+  const [kind, detail = ''] = dismissKey.split(':');
+  if (kind === 'sanje') {
+    if (detail.startsWith('inperson_absence')) return 10;
+    if (detail.startsWith('booking_calendar')) return 40;
+    return 60;
+  }
+  if (kind === 'abroad') return 20;
+  if (kind === 'complaints') return 30;
+  if (kind === 'now-outside') return 50;
+  if (kind === 'day-off') return options.daysAhead <= 1 ? 55 : 80;
+  if (kind === 'short-day') return 70;
+  if (kind === 'long-absence') return 90;
+  return 100;
+};

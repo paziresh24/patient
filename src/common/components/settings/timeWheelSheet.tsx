@@ -9,11 +9,11 @@ import { createPortal } from 'react-dom';
 const ROW_H = 36;
 const VISIBLE_ROWS = 5;
 const SPACERS = (VISIBLE_ROWS - 1) / 2;
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+export const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+export const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const toFa = (value: string) => value.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-const Wheel = ({ items, value, onChange, label }: { items: string[]; value: string; onChange: (value: string) => void; label: string }) => {
+export const Wheel = ({ items, value, onChange, label }: { items: string[]; value: string; onChange: (value: string) => void; label: string }) => {
   const scroller = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const touching = useRef(false);
