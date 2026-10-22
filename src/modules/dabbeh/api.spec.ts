@@ -1,6 +1,6 @@
 jest.mock('./constants', () => ({ ...jest.requireActual('./constants'), DABBEH_API_URL: 'https://queue.test' }));
 
-import { QUEUE_CALL_TIMEOUT_MS, QueueApiError, queueApi, toMembership, type ServerSeat } from './api';
+import { QUEUE_CALL_TIMEOUT_MS, QueueApiError, queueApi, releaseAtFrom, toMembership, type ServerSeat } from './api';
 import { resetServerClock, serverNow } from './functions/serverClock';
 
 type FetchInit = Parameters<typeof fetch>[1];
@@ -61,5 +61,40 @@ describe('queue service calls', () => {
       },
     };
     expect(toMembership(seat, { slug: 's', name: 'x' }).offer).toMatchObject({ visitAt: undefined, visitLabel: 'فردا ساعت ۱۰:۲۰' });
+  });
+});
+
+describe('seat doctor details from the service', () => {
+  const base: ServerSeat = {
+    seat_id: 1,
+    slug: 'دکتر-محمد-محمدی-125',
+    queue_id: 1,
+    position: 2,
+    status: 'waiting',
+    tracking_code: '12345678',
+    joined_at: '2026-10-22T08:00:00Z',
+    offer: null,
+  };
+
+  it('take the name, office and release clock from the service, keeping what the device knew', () => {
+    const seat = { ...base, doctor: { name: 'محمد محمدی', center_name: 'توسعه دهندگان پذیرش24 - همدست' }, center_id: 'c1', release_time: '07:45' };
+    const { doctor } = toMembership(seat, { slug: base.slug, name: 'محمد محمدی 125', avatar: 'a.png', expertise: 'قلب' });
+    expect(doctor).toMatchObject({ name: 'محمد محمدی', centerName: 'توسعه دهندگان پذیرش24 - همدست', centerId: 'c1', avatar: 'a.png', expertise: 'قلب' });
+    expect(new Date(doctor.releaseAt!).toISOString().slice(11, 16)).toBe('04:15'); // 07:45 Tehran = 04:15 UTC
+  });
+
+  it('fall back to what the device knew when the service has nothing', () => {
+    const known = { slug: base.slug, name: 'محمد محمدی', centerName: 'مطب', releaseAt: '2026-10-23T04:15:00.000Z' };
+    expect(toMembership({ ...base, doctor: { name: null, center_name: null } }, known).doctor).toMatchObject(known);
+    expect(toMembership(base, known).doctor).toMatchObject(known);
+  });
+
+  it('read only real clocks, as today in Tehran', () => {
+    const noon = Date.parse('2026-10-22T09:00:00Z'); // 12:30 in Tehran
+    expect(releaseAtFrom('07:45', noon)).toBe('2026-10-22T04:15:00.000Z');
+    expect(releaseAtFrom('7:05', noon)).toBe('2026-10-22T03:35:00.000Z');
+    expect(releaseAtFrom('23:30', Date.parse('2026-10-22T21:00:00Z'))).toBe('2026-10-23T20:00:00.000Z'); // already the 23rd in Tehran
+    expect(releaseAtFrom('25:00', noon)).toBeNull();
+    expect(releaseAtFrom(null, noon)).toBeNull();
   });
 });

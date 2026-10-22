@@ -29,8 +29,25 @@ export interface ServerSeat {
   status: 'waiting' | 'offered' | 'missed';
   tracking_code: string;
   joined_at: string;
+  /** From the doctor's public profile, the same on every device (null fields when the profile was not read). */
+  doctor?: { name: string | null; center_name: string | null } | null;
+  center_id?: string;
+  /** The doctor's daily release clock, «HH:MM» Tehran time (set per queue in the admin panel). */
+  release_time?: string | null;
   offer: ServerOffer | null;
 }
+
+/**
+ * «07:45» (Tehran) → that clock today, as an ISO time; `formatReleaseLine(…, { daily: true })` moves it on
+ * to the next day once it has passed. Null for anything that is not a clock.
+ */
+export const releaseAtFrom = (releaseTime?: string | null, now = Date.now()): string | null => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(releaseTime ?? '').trim());
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
+  // Tehran is UTC+03:30 all year (no daylight saving since 2022)
+  const tehranDay = new Date(now + 210 * 60_000).toISOString().slice(0, 10);
+  return new Date(`${tehranDay}T${match[1].padStart(2, '0')}:${match[2]}:00+03:30`).toISOString();
+};
 
 export class QueueApiError extends Error {
   constructor(
@@ -86,9 +103,18 @@ export const queueApi = {
     call<{ booked: boolean }>(`/v1/offers/${offerId}/booked`, { method: 'POST', body: JSON.stringify({ book_id: bookId }), keepalive: true }),
 };
 
-/** The service's seat in the store's shape; doctor details stay those the patient joined from. */
+/**
+ * The service's seat in the store's shape. The doctor's name, office and release clock come from the service
+ * (right on every device); what this device knows from the profile visit fills the rest (photo, expertise).
+ */
 export const toMembership = (seat: ServerSeat, doctor: DabbehDoctor, viaSubscription = false): DabbehMembership => ({
-  doctor,
+  doctor: {
+    ...doctor,
+    name: seat.doctor?.name || doctor.name,
+    centerName: seat.doctor?.center_name || doctor.centerName,
+    centerId: doctor.centerId ?? seat.center_id,
+    releaseAt: releaseAtFrom(seat.release_time) ?? doctor.releaseAt ?? null,
+  },
   joinedAt: seat.joined_at,
   position: seat.position,
   trackingCode: seat.tracking_code,

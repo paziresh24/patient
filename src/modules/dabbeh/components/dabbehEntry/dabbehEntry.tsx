@@ -85,7 +85,8 @@ export const DabbehEntry = ({ doctor, doctorId, preview = false }: DabbehEntryPr
   // the service's own line for this doctor (no answer yet, or nothing to say → no line); pinned on the
   // rollout profile (see ../../demand.ts)
   const demandText = demand?.text ?? null;
-  const showDemand = !inQueue && !!demandText;
+  // always above the box, for everyone — in the queue too
+  const showDemand = !!demandText;
   if (!enabled) return null;
 
   return (
