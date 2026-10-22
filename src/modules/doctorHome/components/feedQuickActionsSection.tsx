@@ -282,6 +282,18 @@ export const FeedQuickActionsSection = () => {
   );
   const { fullDaySet } = useDoctorVacations(vacationTargets, selectedDate, selectedCenterId);
   const schedules = useDoctorWorkhourSchedules(isDoctor ? slug : undefined, scopedCenterIds);
+  /** ویزیت آنلاین و مراکز درمانی: فقط برای اینکه بدانیم آن روز/ساعت جای دیگری کار می‌کند. */
+  const otherCenterIds = useMemo(
+    () =>
+      (user?.provider?.centers ?? [])
+        .map((center: { id?: string }) => String(center.id ?? ''))
+        .filter((id: string) => id && !officeIds.has(id)),
+    [user, officeIds],
+  );
+  const otherSchedules = useDoctorWorkhourSchedules(
+    isDoctor && scopedCenterIds.length ? slug : undefined,
+    otherCenterIds,
+  );
 
   // همان کلید کوئری فید نظرات — درخواست تازه نمی‌زند
   const reviews = useGetReview(
@@ -340,7 +352,13 @@ export const FeedQuickActionsSection = () => {
 
     // ۱) روز انتخابی در ساعت کاری نیست
     const dayState = byCenter ? dayWorkhourState(byCenter, selectedDate) : null;
-    if (dayState?.state === 'short' && !isPast && !hasVacationOnSelected) {
+    // آن روز ویزیت آنلاین یا مرکز درمانی ساعت کاری دارد ⇒ نبودنِ مطب انتخاب خودش است، پیشنهاد نمی‌دهیم.
+    // تا ساعت مراکز دیگر نرسیده هم چیزی نمی‌گوییم (حدس نمی‌زنیم).
+    const otherByCenter = otherCenterIds.length ? otherSchedules.data : {};
+    const worksElsewhereOn = (isoDate: string) =>
+      !otherByCenter || Object.values(otherByCenter).some(items => schedulesOnDate(items, isoDate).length > 0);
+    const elsewhereSelected = worksElsewhereOn(selectedDate);
+    if (dayState?.state === 'short' && !isPast && !hasVacationOnSelected && !elsewhereSelected) {
       const weekday = moment(selectedDate, 'YYYY-MM-DD').locale('fa').format('dddd');
       list.push({
         id: 'day-off',
@@ -353,7 +371,7 @@ export const FeedQuickActionsSection = () => {
         actions: [{ label: 'اصلاح ساعت کاری', onClick: () => openWorkhours('day-off') }],
       });
     }
-    if (byCenter && !isPast && !hasVacationOnSelected && dayState?.state === 'off') {
+    if (byCenter && !isPast && !hasVacationOnSelected && dayState?.state === 'off' && !elsewhereSelected) {
       const weekday = moment(selectedDate, 'YYYY-MM-DD').locale('fa').format('dddd');
       list.push({
         id: 'day-off',
@@ -372,7 +390,16 @@ export const FeedQuickActionsSection = () => {
       const todaySchedules = Object.values(byCenter).flatMap(items => schedulesOnDate(items, today));
       const now = moment();
       const minute = now.hours() * 60 + now.minutes();
-      if (todaySchedules.length > 0 && now.hours() >= 7 && now.hours() < 22 && !isMinuteInSchedules(todaySchedules, minute)) {
+      const elsewhereNow =
+        !otherByCenter ||
+        isMinuteInSchedules(Object.values(otherByCenter).flatMap(items => schedulesOnDate(items, today)), minute);
+      if (
+        todaySchedules.length > 0 &&
+        now.hours() >= 7 &&
+        now.hours() < 22 &&
+        !isMinuteInSchedules(todaySchedules, minute) &&
+        !elsewhereNow
+      ) {
         const nowLabel = PERSIAN_DIGITS(now.format('HH:mm'));
         list.push({
           id: 'now-outside',
@@ -481,6 +508,8 @@ export const FeedQuickActionsSection = () => {
   }, [
     isDoctor,
     schedules.data,
+    otherSchedules.data,
+    otherCenterIds,
     selectedCenterId,
     centers,
     isPast,
