@@ -16,3 +16,9 @@ export const NEW_APP_SHELL_INLINE_SCRIPT = `(function(){try{var ls=window.localS
 
 export const isNewAppShell = () =>
   typeof document !== 'undefined' && document.documentElement.hasAttribute(NEW_APP_SHELL_ATTR);
+
+/**
+ * True inside the new Android app only (never on the website, in a browser tab or in an older app build).
+ * Reads the attribute the inline head script above has already set, so it is valid from the first effect on.
+ */
+export const isNewApp = () => typeof document !== 'undefined' && document.documentElement.hasAttribute(NEW_APP_SHELL_ATTR);

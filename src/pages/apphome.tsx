@@ -5,6 +5,7 @@ import { withCSR } from '@/common/hoc/withCsr';
 import useApplication from '@/common/hooks/useApplication';
 import { useDoctorHomeRedirectLoading } from '@/common/hooks/useDoctorHomeRedirectLoading';
 import { ensureAppLaunchShell } from '@/common/utils/appLaunchShell';
+import { warmAppShell } from '@/common/utils/warmAppShell';
 import { hideAppSplash, shouldRenderAppSplash } from '@/common/utils/appSplash';
 import { isDoctorDeviceCached, shouldRedirectCachedDoctorHome } from '@/common/utils/doctorDeviceCache';
 import { splunkInstance } from '@/common/services/splunk';
@@ -101,6 +102,7 @@ const Home = () => {
       },
     });
     router.prefetch('/s/[[...params]]');
+    warmAppShell(router);
   }, [showBootLoading, router, showHealthAssistantsButton]);
 
   if (showBootLoading) {

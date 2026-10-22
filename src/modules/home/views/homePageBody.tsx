@@ -1,3 +1,4 @@
+import { warmAppShell } from '@/common/utils/warmAppShell';
 import Logo from '@/common/components/atom/logo';
 import Text from '@/common/components/atom/text';
 import Button from '@/common/components/atom/button';
@@ -60,6 +61,7 @@ const HomePageBody = ({
       },
     });
     router.prefetch('/s/[[...params]]');
+    warmAppShell(router);
   }, []);
 
   return (

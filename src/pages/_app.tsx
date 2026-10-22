@@ -17,6 +17,7 @@ import type { AppProps as NextAppProps, NextWebVitalsMetric } from "next/app";
 import getConfig from "next/config";
 import { NextParsedUrlQuery } from "next/dist/server/request-meta";
 import Head from "next/head";
+import { useAppUpdate } from "@/common/hooks/useAppUpdate";
 import { NextRouter, useRouter } from "next/router";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
@@ -68,6 +69,7 @@ type AppProps = Omit<
 function MyApp(props: AppProps) {
   const { Component, pageProps, router } = props;
   useNetworkStatus();
+  useAppUpdate(router);
   const isApplication = useApplication();
   const { asPath } = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
