@@ -163,3 +163,16 @@ export async function updateNotificationPreferences(patch: NotificationPreferenc
   const { data } = await axios.patch<NotificationPreferences>(`${notificationsApiBase()}/me/preferences`, patch, sessionRequest());
   return data;
 }
+
+export type SurfaceActivity = {
+  /** آخرین بازدید پیش از جلسه‌ی فعلی، از هر دستگاهی؛ null یعنی بازدید قبلی‌ای ثبت نشده. */
+  previous_seen_at: string | null;
+  /** از کی بازدیدها ثبت می‌شود — غیبتِ قدیمی‌تر از این را نمی‌دانیم. */
+  tracking_since: string;
+};
+
+/** ثبت بازدید یک صفحه (مثل هوم پزشک) سمت سرور و گرفتن زمان بازدید قبلی. */
+export async function recordSurfaceActivity(surface: string): Promise<SurfaceActivity> {
+  const { data } = await axios.post<SurfaceActivity>(`${notificationsApiBase()}/me/activity`, { surface }, sessionRequest());
+  return data;
+}

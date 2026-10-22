@@ -94,4 +94,20 @@ describe('quickSuggestions — گلایه‌ی بیماران', () => {
     expect(summary.byCategory).toEqual({ absent: 1, waiting: 1 });
     expect(summary.sample).toBe('دکتر نیومد');
   });
+
+  it('فیلدهای فرم نظر (زمان انتظار و دلیل ویزیت‌نشدن) را بدون متن هم می‌شمارد', () => {
+    const now = new Date('2026-10-22T10:00:00Z');
+    const summary = summarizeComplaintReviews(
+      [
+        { created_at: '2026-10-20 10:00:00', waiting_time: 2, description: '' },
+        { created_at: '2026-10-19 10:00:00', waiting_time: 1, description: 'خوب بود' },
+        { created_at: '2026-10-18 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'عدم حضو پزشک' },
+        { created_at: '2026-10-17 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'بسته بودن مطب' },
+        { created_at: '2026-10-16 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'پشیمان شدم' },
+      ],
+      { days: 60, now },
+    );
+    expect(summary.byCategory).toEqual({ waiting: 1, absent: 2 });
+    expect(summary.sample).toBeUndefined();
+  });
 });

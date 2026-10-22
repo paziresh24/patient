@@ -117,6 +117,21 @@ export const classifyComplaint = (text: string): ComplaintCategoryKey | null => 
   return null;
 };
 
+/**
+ * فیلدهای ساختاریافته‌ی فرم نظر راوی بر متن مقدم‌اند:
+ * - visit_status=not_visited با دلیل «بسته بودن مطب» / «عدم حضو(ر) پزشک»
+ * - waiting_time: ۰ کمتر از نیم ساعت، ۱ کمتر از ۱ ساعت، ۲ بیشتر از ۱ ساعت، ۳ بیشتر
+ */
+export const LONG_WAIT_CODE = 2;
+
+const structuredComplaint = (item: Record<string, unknown>): ComplaintCategoryKey | null => {
+  const reasons = String(item.not_visited_reasons ?? '');
+  if (item.visit_status === 'not_visited' && /بسته\s*بودن\s*مطب|عدم\s*حضور?\s*پزشک/.test(reasons)) return 'absent';
+  const wait = item.waiting_time;
+  if (wait != null && wait !== '' && Number(wait) >= LONG_WAIT_CODE) return 'waiting';
+  return null;
+};
+
 export const summarizeComplaintReviews = (
   items: Array<Record<string, unknown>>,
   options: { days?: number; now?: Date } = {},
@@ -131,11 +146,11 @@ export const summarizeComplaintReviews = (
     const createdMs = parseFeedbackCreatedAt(getFeedbackCreatedAtValue(item))?.getTime() ?? NaN;
     if (!Number.isFinite(createdMs) || createdMs < since) continue;
     const text = reviewText(item);
-    const category = text ? classifyComplaint(text) : null;
+    const category = structuredComplaint(item) ?? (text ? classifyComplaint(text) : null);
     if (!category) continue;
     total += 1;
     byCategory[category] = (byCategory[category] ?? 0) + 1;
-    if (!sample) sample = text.length > 90 ? `${text.slice(0, 90)}…` : text;
+    if (!sample && text) sample = text.length > 90 ? `${text.slice(0, 90)}…` : text;
   }
 
   const topCategory =

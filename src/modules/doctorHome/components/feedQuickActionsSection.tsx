@@ -1,10 +1,11 @@
 import classNames from '@/common/utils/classNames';
 import { useGetReview } from '@/common/apis/services/reviews/getReviews';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useQueryClient } from '@tanstack/react-query';
+import { notificationsApiConfigured, recordSurfaceActivity } from '@/common/apis/services/notifications/inbox';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import moment from 'jalali-moment';
 import { X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import toast from 'react-hot-toast';
 import { submitVacation, useDoctorVacations, type SubmitVacationResult } from '../apis/vacations';
 import { useDoctorWorkhourSchedules } from '../apis/workhours';
@@ -35,7 +36,7 @@ import { extractFeedbackList } from '../utils/reviewWeekDelta';
 import { DsDrawer } from './DsDrawer';
 import { ClockIcon, ReviewsIcon, VacationIcon } from './icons';
 
-const LAST_VISIT_KEY = 'p24-doctor-home-last-visit';
+const ACTIVITY_SURFACE = 'doctor-home';
 const DISMISS_KEY = 'p24-doctor-home-quick-dismissed';
 /** پیشنهادهای مربوط به یک روز فقط همان روز پنهان می‌مانند؛ بقیه یک هفته. */
 const DISMISS_WEEK_MS = 7 * 86_400_000;
@@ -82,21 +83,20 @@ const useDismissed = () => {
   return { dismiss, isDismissed };
 };
 
-/** فاصله از ورود قبلی به هوم پزشک (روی همین دستگاه). مقدار قبلی یک بار خوانده و بعد به‌روز می‌شود. */
-const useDaysSinceLastVisit = (enabled: boolean) => {
-  const [days, setDays] = useState<number | null>(null);
-  const done = useRef(false);
-  useEffect(() => {
-    if (!enabled || done.current) return;
-    done.current = true;
-    try {
-      setDays(daysSince(localStorage.getItem(LAST_VISIT_KEY)));
-      localStorage.setItem(LAST_VISIT_KEY, new Date().toISOString());
-    } catch {
-      // private mode
-    }
-  }, [enabled]);
-  return days;
+/**
+ * فاصله از بازدید قبلی هوم پزشک — سمت سرور (سرویس اعلان‌ها)، از هر دستگاهی.
+ * بازدیدهای کمتر از ۶ ساعت فاصله یک جلسه‌اند، پس رفرش پیشنهاد را پنهان نمی‌کند.
+ * خطا یا نبودِ سابقه = نمی‌دانیم = پیشنهادی نمی‌دهیم (حدس روی یک دستگاه ممنوع).
+ */
+const useDaysSinceLastVisit = (userId: string | undefined) => {
+  const activity = useQuery(['doctorHomeActivity', userId], () => recordSurfaceActivity(ACTIVITY_SURFACE), {
+    enabled: !!userId && notificationsApiConfigured(),
+    staleTime: Infinity,
+    cacheTime: Infinity,
+    retry: 1,
+    refetchOnWindowFocus: false,
+  });
+  return daysSince(activity.data?.previous_seen_at);
 };
 
 const formatDayLabel = (isoDate: string) => {
@@ -204,7 +204,7 @@ export const FeedQuickActionsSection = () => {
     { enabled: isDoctor && !!slug, ...doctorHomeListQueryDefaults },
   );
 
-  const daysAway = useDaysSinceLastVisit(isDoctor);
+  const daysAway = useDaysSinceLastVisit(isDoctor ? userId : undefined);
   const [abroadZone, setAbroadZone] = useState<string | null>(null);
   useEffect(() => {
     let zone: string | undefined;
@@ -306,7 +306,7 @@ export const FeedQuickActionsSection = () => {
         icon: <ClockIcon size="sm" />,
         title: 'خوش برگشتید؛ برنامه‌تان هنوز درست است؟',
         body: 'در این مدت ممکن است ساعت حضورتان عوض شده یا روزهایی در پیش داشته باشید که نیستید. یک نگاه به ساعت کاری و مرخصی‌ها کافی است تا نوبت‌ها با برنامه‌ی واقعی شما بخواند.',
-        reason: `آخرین بار ${PERSIAN_DIGITS(daysAway)} روز پیش از این دستگاه وارد پنل شده بودید.`,
+        reason: `آخرین بار ${PERSIAN_DIGITS(daysAway)} روز پیش این صفحه را باز کرده بودید (با هر دستگاهی).`,
         actions: [
           { label: 'بررسی ساعت کاری', onClick: () => openWorkhours('long-absence') },
           { label: 'مرخصی‌ها', onClick: () => openVacationPanel('long-absence'), variant: 'secondary' },
@@ -326,8 +326,8 @@ export const FeedQuickActionsSection = () => {
         tone: 'warn',
         icon: <ReviewsIcon size="sm" />,
         title: 'چند بیمار از نبودن یا معطلی گلایه کرده‌اند',
-        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} نوشته‌اند. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
-        reason: complaints.sample ? `از نظر یک بیمار: «${complaints.sample}»` : 'بر اساس نظرهای ثبت‌شده‌ی بیماران.',
+        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} گزارش داده‌اند. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
+        reason: complaints.sample ? `از نظر یک بیمار: «${complaints.sample}»` : 'بر اساس فرم نظر بیماران (زمان انتظار و دلیل ویزیت‌نشدن).',
         actions: [
           { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('complaints') },
           { label: 'ثبت مرخصی', onClick: () => openVacationPanel('complaints'), variant: 'secondary' },
