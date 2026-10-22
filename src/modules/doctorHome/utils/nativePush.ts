@@ -52,6 +52,14 @@ export const isNativePushEnabled = () => typeof window !== 'undefined' && storag
 
 export const markNativePushEnabled = () => storage.set(ENABLED_KEY, '1');
 
+export const clearNativePushEnabled = () => {
+  try {
+    window.localStorage.removeItem(ENABLED_KEY);
+  } catch {
+    // storage blocked: nothing to clear
+  }
+};
+
 /** `code`: one-time hand-off code for when the app can't answer over the message channel. */
 export const nativePushEnableUrl = (returnPath: string, code?: string) => {
   const query = `enable?return=${encodeURIComponent(returnPath)}${code ? `&code=${code}` : ''}`;
