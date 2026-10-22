@@ -62,7 +62,30 @@ const getVacations = async (
     .filter(v => v.from > 0 && v.to > 0);
 };
 
-const dedupeVacations = (items: DoctorVacation[]): DoctorVacation[] => {
+export type SubmitVacationResult =
+  | { status: 'ok' }
+  | { status: 'conflict'; booksCount: number }
+  | { status: 'error'; message?: string };
+
+/**
+ * ثبت مرخصی برای یک مرکز — همان POST پنل پزشکان (drapp: /doctor/vacation/{center_id}).
+ * اگر در بازه نوبت باشد سرور BOOK_CONFLICT می‌دهد و هیچ مرخصی‌ای ثبت نمی‌شود؛ تصمیم لغو/جابه‌جایی
+ * نوبت‌ها با خود پزشک در صفحه‌ی مرخصی است، این‌جا خودکار کاری نمی‌کنیم.
+ */
+export const submitVacation = async (centerId: string, from: number, to: number): Promise<SubmitVacationResult> => {
+  try {
+    await paziresh24AppClient.post(`/V1/doctor/vacation/${centerId}`, { from, to });
+    return { status: 'ok' };
+  } catch (error) {
+    const data = (error as { response?: { data?: Record<string, any> } })?.response?.data;
+    if (data?.status === 'BOOK_CONFLICT') {
+      return { status: 'conflict', booksCount: Number(data?.data?.books_count ?? 0) };
+    }
+    return { status: 'error', message: typeof data?.message === 'string' ? data.message : undefined };
+  }
+};
+
+const dedupeVacations =(items: DoctorVacation[]): DoctorVacation[] => {
   const seen = new Set<string>();
   return items.filter(v => {
     const key = `${v.centerId}-${v.from}-${v.to}`;

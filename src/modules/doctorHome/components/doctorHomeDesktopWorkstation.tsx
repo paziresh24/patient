@@ -5,6 +5,7 @@ import { useDoctorHomeNotifications } from '../hooks/useDoctorHomeNotifications'
 import { FeedActionsSection } from './feedActionsSection';
 import { FeedAlertsSection } from './feedAlertsSection';
 import { FeedAppointmentsSection } from './feedAppointmentsSection';
+import { FeedQuickActionsSection } from './feedQuickActionsSection';
 import { FeedGreeting } from './feedGreeting';
 import { FeedGrowthPathSection } from './feedGrowthPathSection';
 import { FeedInsightSection } from './feedInsightSection';
@@ -32,6 +33,7 @@ export const DoctorHomeDesktopWorkstation = () => {
         <main aria-label="مراجعین" className="flex min-w-0 flex-col gap-4">
           <FeedGreeting hideDateStrip hideStats workstationLayout />
           <FeedAlertsSection />
+          <FeedQuickActionsSection />
           <FeedAppointmentsSection scheduleExpanded embedCenterStrip />
         </main>
       </FeedMotion>
