@@ -352,13 +352,14 @@ export const FeedQuickActionsSection = () => {
 
     // ۱) روز انتخابی در ساعت کاری نیست
     const dayState = byCenter ? dayWorkhourState(byCenter, selectedDate) : null;
-    // آن روز ویزیت آنلاین یا مرکز درمانی ساعت کاری دارد ⇒ نبودنِ مطب انتخاب خودش است، پیشنهاد نمی‌دهیم.
+    // فقط برای «جزو ساعت کاری مطب نیست»: آن روز ویزیت آنلاین یا مرکز درمانی ساعت کاری دارد ⇒
+    // نبودنِ مطب انتخاب خودش است (تصمیم owner ۲۰۲۶-۱۰-۲۲). بقیه‌ی پیشنهادها دست نمی‌خورند.
     // تا ساعت مراکز دیگر نرسیده هم چیزی نمی‌گوییم (حدس نمی‌زنیم).
     const otherByCenter = otherCenterIds.length ? otherSchedules.data : {};
     const worksElsewhereOn = (isoDate: string) =>
       !otherByCenter || Object.values(otherByCenter).some(items => schedulesOnDate(items, isoDate).length > 0);
     const elsewhereSelected = worksElsewhereOn(selectedDate);
-    if (dayState?.state === 'short' && !isPast && !hasVacationOnSelected && !elsewhereSelected) {
+    if (dayState?.state === 'short' && !isPast && !hasVacationOnSelected) {
       const weekday = moment(selectedDate, 'YYYY-MM-DD').locale('fa').format('dddd');
       list.push({
         id: 'day-off',
@@ -390,16 +391,7 @@ export const FeedQuickActionsSection = () => {
       const todaySchedules = Object.values(byCenter).flatMap(items => schedulesOnDate(items, today));
       const now = moment();
       const minute = now.hours() * 60 + now.minutes();
-      const elsewhereNow =
-        !otherByCenter ||
-        isMinuteInSchedules(Object.values(otherByCenter).flatMap(items => schedulesOnDate(items, today)), minute);
-      if (
-        todaySchedules.length > 0 &&
-        now.hours() >= 7 &&
-        now.hours() < 22 &&
-        !isMinuteInSchedules(todaySchedules, minute) &&
-        !elsewhereNow
-      ) {
+      if (todaySchedules.length > 0 && now.hours() >= 7 && now.hours() < 22 && !isMinuteInSchedules(todaySchedules, minute)) {
         const nowLabel = PERSIAN_DIGITS(now.format('HH:mm'));
         list.push({
           id: 'now-outside',
