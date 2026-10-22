@@ -1,0 +1,137 @@
+@import "../../styles/bootShellSync.css";
+
+.chats-list-skeleton {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chat-list-island-gap, 6px);
+  padding-bottom: 4px;
+  background: transparent;
+}
+
+.chats-list-skeleton__item {
+  display: flex;
+  align-items: flex-start;
+  flex-shrink: 0;
+  gap: var(--chat-skel-item-gap);
+  margin: 0 var(--chat-list-island-margin-x, 10px);
+  padding: var(--chat-skel-item-pad-y) var(--chat-skel-item-pad-x);
+  min-height: var(--chat-skel-item-min-h);
+  max-width: calc(100% - 2 * var(--chat-list-island-margin-x, 10px));
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--chat-list-island-border);
+  border-radius: var(--chat-list-island-radius, 18px);
+  background: var(--chat-list-island-bg);
+  box-shadow: var(--chat-list-island-shadow);
+  backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
+}
+
+.chats-list-skeleton__avatar {
+  width: var(--chat-skel-avatar-size);
+  height: var(--chat-skel-avatar-size);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.chats-list-skeleton__content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--chat-skel-content-gap);
+  padding-top: var(--chat-skel-content-pad-top);
+}
+
+.chats-list-skeleton__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--chat-skel-header-gap);
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.chats-list-skeleton__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: var(--chat-skel-title-w-1);
+  max-width: calc(100% - var(--chat-skel-time-w) - var(--chat-skel-header-gap));
+  height: var(--chat-skel-title-h);
+  border-radius: var(--boot-skel-line-radius);
+}
+
+.chats-list-skeleton__time {
+  flex: 0 0 auto;
+  width: var(--chat-skel-time-w);
+  height: var(--chat-skel-time-h);
+  border-radius: var(--boot-skel-line-radius);
+}
+
+.chats-list-skeleton__preview {
+  flex: 0 0 auto;
+  height: var(--chat-skel-preview-h);
+  width: var(--chat-skel-preview-w-1);
+  max-width: 100%;
+  border-radius: var(--boot-skel-line-radius);
+  align-self: flex-end;
+}
+
+.chats-list-skeleton__item:nth-child(2) .chats-list-skeleton__title {
+  width: var(--chat-skel-title-w-2);
+}
+
+.chats-list-skeleton__item:nth-child(2) .chats-list-skeleton__preview {
+  width: var(--chat-skel-preview-w-2);
+}
+
+.chats-list-skeleton__item:nth-child(3) .chats-list-skeleton__title {
+  width: var(--chat-skel-title-w-3);
+}
+
+.chats-list-skeleton__item:nth-child(4) .chats-list-skeleton__preview {
+  width: var(--chat-skel-preview-w-4);
+}
+
+.chats-list-skeleton__item:nth-child(5) .chats-list-skeleton__title {
+  width: var(--chat-skel-title-w-5);
+}
+
+/* دسکتاپ / لیست تمام‌صفحه — کارت‌های سفید روی پس‌زمینه خاکستری */
+.chat-page--list .chats-list-skeleton__item,
+.app-boot__list-pane .chats-list-skeleton__item,
+.tickets-sidebar--pane .chats-list-skeleton__item {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.06);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.chat-page--list .chats-list-skeleton__item:first-child,
+.app-boot__list-pane .chats-list-skeleton__item:first-child,
+.tickets-sidebar--pane .chats-list-skeleton__item:first-child {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 5px 14px rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="dark"] .chat-page--list .chats-list-skeleton__item,
+[data-theme="dark"] .app-boot__list-pane .chats-list-skeleton__item,
+[data-theme="dark"] .tickets-sidebar--pane .chats-list-skeleton__item {
+  background: linear-gradient(145deg, rgba(32, 36, 44, 0.98), rgba(26, 29, 36, 0.94));
+  border-color: rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}

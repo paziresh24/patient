@@ -1,0 +1,246 @@
+/* ErrorState – مدرن، فشرده، یک پنل نرم */
+
+.error-state {
+  color: var(--color-text-primary, #1e293b);
+}
+
+.error-state--page,
+.error-state--embedded {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  align-self: stretch;
+  width: 100%;
+  min-height: 0;
+  padding: 24px 20px;
+  box-sizing: border-box;
+}
+
+.error-state--embedded {
+  padding: 24px 16px;
+}
+
+.error-state__content {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--app-alert-radius, 22px);
+  background: var(--app-alert-error-bg);
+  border: 1px solid var(--app-alert-error-border);
+  box-shadow: var(--app-alert-error-shadow);
+  backdrop-filter: blur(14px) saturate(1.12);
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+}
+
+.error-state--embedded .error-state__content {
+  max-width: 340px;
+}
+
+.error-state__main {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: right;
+  width: 100%;
+}
+
+.error-state--page .error-state__main {
+  align-items: center;
+}
+
+.error-state__icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: var(--app-alert-error-color, #b91c1c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.error-state--page .error-state__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+
+.error-state__copy {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+  padding-top: 2px;
+}
+
+.error-state__title {
+  margin: 0 0 5px;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary, #0f172a);
+}
+
+.error-state--page .error-state__title {
+  font-size: 1.0625rem;
+}
+
+.error-state__message {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--color-text-secondary, #64748b);
+}
+
+.error-state--page .error-state__message {
+  font-size: 0.875rem;
+}
+
+.error-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.error-state__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-family: inherit;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    opacity 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
+  border: none;
+  white-space: nowrap;
+}
+
+.error-state__btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.error-state__btn--primary {
+  background: var(--color-primary, #3861fb);
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(56, 97, 251, 0.22);
+}
+
+.error-state__btn--primary:hover:not(:disabled) {
+  background: var(--color-primary-hover, #547efc);
+}
+
+.error-state__btn--primary:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.error-state__btn--ghost {
+  background: rgba(255, 255, 255, 0.35);
+  color: var(--color-text-secondary, #64748b);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.error-state__btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--color-text-primary, #1e293b);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+[dir="rtl"] .error-state__btn--ghost svg {
+  transform: scaleX(-1);
+}
+
+.error-state__spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: error-state-spin 0.75s linear infinite;
+}
+
+@keyframes error-state-spin {
+  to { transform: rotate(360deg); }
+}
+
+[data-theme="dark"] .error-state__content {
+  background: var(--app-alert-error-bg);
+  border-color: var(--app-alert-error-border);
+  box-shadow: var(--app-alert-error-shadow);
+}
+
+[data-theme="dark"] .error-state__icon {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: var(--app-alert-error-color, #fca5a5);
+}
+
+[data-theme="dark"] .error-state__actions {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .error-state__btn--ghost {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--color-text-secondary);
+}
+
+[data-theme="dark"] .error-state__btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-text-primary);
+}
+
+.chat-page > .error-state--page,
+.chats-list > .error-state--embedded {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+@media (max-width: 399px) {
+  .error-state--page,
+  .error-state--embedded {
+    padding: 20px 14px;
+  }
+
+  .error-state__content {
+    padding: 14px 14px;
+    border-radius: 14px;
+  }
+
+  .error-state__actions {
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .error-state__btn:active:not(:disabled) {
+    transform: none;
+  }
+}

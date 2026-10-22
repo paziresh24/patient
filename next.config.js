@@ -76,6 +76,17 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev }) => {
+    // Hami messenger stylesheets: injected only while the messenger is mounted (see the loader).
+    const cssRule = config.module.rules.find(rule => Array.isArray(rule.oneOf));
+    if (cssRule) {
+      cssRule.oneOf.unshift({
+        test: /\.css$/,
+        include: require('path').join(__dirname, 'src/modules/hami/app'),
+        sideEffects: true,
+        use: [{ loader: require('path').join(__dirname, 'scripts/webpack/hami-css-loader.js') }],
+      });
+    }
+
     config.module.rules.push({
       test: [/lib\/.*.tsx?/i],
       sideEffects: false,
@@ -356,6 +367,13 @@ const nextConfig = {
   async rewrites() {
     const rules = [
       { source: '/patient/api/:path*', destination: '/api/:path*' },
+      // The messenger's own router lives under /_ (see modules/hami/app/HamiApp). A hard load of any of its
+      // pages must reach the same page as /_/chats; the browser URL stays as it is.
+      { source: '/_/stories', destination: '/_/chats/stories' },
+      { source: '/_/stories/:path*', destination: '/_/chats/stories/:path*' },
+      { source: '/_/chat-profile', destination: '/_/chats/chat-profile' },
+      { source: '/_/chat-profile/:path*', destination: '/_/chats/chat-profile/:path*' },
+      { source: '/_/chat-health-record', destination: '/_/chats/chat-health-record' },
       // Call notification pages live in the notifications service; serving them on this origin
       // lets the Android app (TWA) open them without a browser bar.
       { source: '/calls/:path*', destination: 'https://notifications.paziresh24.com/calls/:path*' },

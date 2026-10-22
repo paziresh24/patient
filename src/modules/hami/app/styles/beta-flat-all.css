@@ -1,0 +1,276 @@
+/*
+ * صاف کردن همه‌ی برنامه به سبک تلگرام (۱۲ اکتبر ۲۰۲۶).
+ * طرح قدیمی شیشه‌ای بود: تاری، پس‌زمینه‌ی نیمه‌شفاف، شیب رنگ، سایه‌ی رنگی.
+ * این فایل آخر از همه بار می‌شود و فقط ظاهر را عوض می‌کند، نه رفتار را.
+ * محتوای خود کاربر (رنگ پس‌زمینه‌ی استوری) دست نمی‌خورد.
+ */
+
+/* ۱. رنگ‌های شیشه‌ای در همه‌ی برنامه صاف شوند، نه فقط داخل گفتگو */
+html.beta-flat {
+  --chat-glass-bg: #ffffff;
+  --chat-glass-border: #e2e8f0;
+  --chat-glass-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --messenger-wallpaper-image: none;
+  --messenger-header-fade: none;
+}
+
+/* ۲. هیچ‌جا تاری نباشد */
+html.beta-flat *,
+html.beta-flat *::before,
+html.beta-flat *::after {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* ۳. کارت‌ها و پنل‌ها: سفید ساده با خط نازک */
+html.beta-flat .chat-header__avatar-other-chats,
+html.beta-flat .message-item__system-bubble,
+html.beta-flat .message-list__connection-banner,
+html.beta-flat .message-list__easybook-banner,
+html.beta-flat .doc-card,
+html.beta-flat .attachment-error-state,
+html.beta-flat .intake-summary__shell,
+html.beta-flat .empty-chat-starter__card,
+html.beta-flat .reply-form__lock-hint,
+html.beta-flat .quick-reply-modal,
+html.beta-flat .ticket-data-tags__modal,
+html.beta-flat .ticket-data-tags__intake-panel,
+html.beta-flat .chat-page__notifications-banner,
+html.beta-flat .chat-page__auto-reply-banner,
+html.beta-flat .chat-page__tip-banner,
+html.beta-flat .chat-page__cannot-reopen,
+html.beta-flat .chat-page__approve-reopen,
+html.beta-flat .tickets-sidebar__auto-reply-banner,
+html.beta-flat .search-results__empty-card,
+html.beta-flat .external-push-strip,
+html.beta-flat .external-push-modal__content,
+html.beta-flat .pwa-update-banner__content,
+html.beta-flat .share-target-banner,
+html.beta-flat .glass-load-indicator,
+html.beta-flat .user-profile-card__chats-card,
+html.beta-flat .settings-hero,
+html.beta-flat .login-modal__card,
+html.beta-flat .login-modal__phone-summary-row,
+html.beta-flat .two-fa-verify__card,
+html.beta-flat .easybook-paid-modal,
+html.beta-flat .story-photo-rules-modal__card,
+html.beta-flat .error-state__content,
+html.beta-flat .story-block-modal__box,
+html.beta-flat .create-story__blocked-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
+  border-radius: 12px !important;
+}
+html.beta-flat .ticket-data-tags__popover--quick-chat,
+html.beta-flat .ticket-data-tags__popover--marham {
+  background: #ffffff !important;
+}
+
+/* منوهای بازشو: سفید با سایه‌ی ملایم، مثل منوی تلگرام */
+html.beta-flat .header-user__dropdown,
+html.beta-flat .ticket-actions-menu-dropdown,
+html.beta-flat .message-feedback__popover {
+  background: #ffffff !important;
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.04) !important;
+}
+
+/* تزئین‌های شیشه‌ای که دیگر لازم نیستند */
+html.beta-flat .external-push-strip::before,
+html.beta-flat .chats-shell__list::after,
+html.beta-flat .app-boot__list-pane::after,
+html.beta-flat .tickets-sidebar__top-overlay::before,
+html.beta-flat .tickets-sidebar__body::after,
+html.beta-flat [class$="__hero-glow"] {
+  display: none !important;
+}
+html.beta-flat .chat-page__compose::before {
+  background: transparent !important;
+}
+
+/* ۴. نوارهای بالا و پایین صفحه: سفید با خط جداکننده */
+html.beta-flat .chat-header__actions,
+html.beta-flat .tickets-sidebar__header-island,
+html.beta-flat .tickets-sidebar__actions-island,
+html.beta-flat .ticket-search-box__island,
+html.beta-flat .chat-page__selection-header,
+html.beta-flat .chat-page__selection-bar,
+html.beta-flat .global-audio-player-bar,
+html.beta-flat .cl-settings__topbar,
+html.beta-flat .cl-settings__footer,
+html.beta-flat .auto-reply-page__topbar,
+html.beta-flat .app-boot__header,
+html.beta-flat [class$="-page__topbar"] {
+  background: #ffffff !important;
+  box-shadow: none !important;
+  border-color: #e2e8f0 !important;
+}
+html.beta-flat .tickets-sidebar__header-island,
+html.beta-flat .tickets-sidebar__actions-island,
+html.beta-flat .ticket-search-box__island {
+  border-radius: 12px !important;
+}
+
+/* ۵. دکمه‌های اصلی: آبی یکدست، بدون شیب و سایه */
+html.beta-flat .message-item__quickchat-action-btn,
+html.beta-flat .ticket-link-button,
+html.beta-flat .chat-page__request-reopen-btn,
+html.beta-flat .chat-page__approve-reopen-btn,
+html.beta-flat .chat-page__notifications-banner-btn,
+html.beta-flat .chat-page__auto-reply-banner-btn,
+html.beta-flat .search-user-group__chat-btn,
+html.beta-flat .empty-chat-starter__send-btn,
+html.beta-flat .ticket-data-tags__marham-link,
+html.beta-flat .ticket-data-tags__marham-guest-btn,
+html.beta-flat .ticket-data-tags__quick-chat-guest-btn,
+html.beta-flat .pwa-update-banner__btn,
+html.beta-flat .header-user__badge,
+html.beta-flat .stories-strip-add-plus-badge,
+html.beta-flat .global-audio-player-bar__play,
+html.beta-flat .auto-reply-page__activate-btn {
+  background: #3861fb !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+/* ۶. دکمه‌های فرعی: بی‌رنگ */
+html.beta-flat .tickets-sidebar__btn,
+html.beta-flat .reply-form__tags-toggle,
+html.beta-flat .audio-to-text-btn,
+html.beta-flat .search-results__load-more-btn,
+html.beta-flat .ticket-search-box__clear,
+html.beta-flat .connection-status-bar__retry,
+html.beta-flat .external-push-strip-list-toggle,
+html.beta-flat .chat-page__tip-banner-close,
+html.beta-flat .chat-page__approve-reopen-btn--secondary,
+html.beta-flat .error-state__btn--ghost {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ۷. رنگ یکدست به جای شیب رنگ */
+html.beta-flat .chat-header__avatar,
+html.beta-flat .voice-track__upload-fill,
+html.beta-flat .attachment-gallery-progress__bar,
+html.beta-flat .voice-recording-panel__progress-fill,
+html.beta-flat .global-audio-player-bar__progress-fill,
+html.beta-flat .ticket-data-tags__page-spinner {
+  background-image: none !important;
+  background-color: #3861fb !important;
+}
+html.beta-flat .message-item--private .message-item__bubble {
+  background: #f5f3ff !important;
+}
+html.beta-flat .message-item--auto-reply .message-item__bubble {
+  background: #f0fdf4 !important;
+}
+html.beta-flat .message-item__auto-reply-badge--smart-intake,
+html.beta-flat .ticket-data-tags__chip--intake-summary,
+html.beta-flat .ticket-data-tags__chip--copilot-label,
+html.beta-flat .tickets-sidebar__title-icon,
+html.beta-flat .chats-empty-pane__logo-wrap,
+html.beta-flat .profile-card__icon--fancy,
+html.beta-flat .two-fa-verify__icon,
+html.beta-flat .empty-chat-starter__icon,
+html.beta-flat .chat-page-indicator--quick-chat,
+html.beta-flat .chat-page-indicator--reopen,
+html.beta-flat [class$="__hero-icon-wrap"] {
+  background: #eef2ff !important;
+  box-shadow: none !important;
+}
+html.beta-flat .chat-page-indicator--marham,
+html.beta-flat .easybook-paid-badge {
+  background: #ecfdf5 !important;
+  color: #166534 !important;
+  box-shadow: none !important;
+}
+html.beta-flat .connection-status-bar--offline,
+html.beta-flat .chat-page__delete-error,
+html.beta-flat .chat-page__refresh-error {
+  background: #fef2f2 !important;
+  box-shadow: none !important;
+}
+html.beta-flat .connection-status-bar--connecting,
+html.beta-flat .chat-page__offline-readonly {
+  background: #fffbeb !important;
+  box-shadow: none !important;
+}
+html.beta-flat .connection-status-bar--success {
+  background: #f0fdf4 !important;
+  box-shadow: none !important;
+}
+
+/* ۸. فهرست گفتگوها: بدون شیب روی ردیف انتخاب‌شده */
+html.beta-flat .chats-list .chats-list__item:hover {
+  background: #f8f8f8 !important;
+}
+html.beta-flat .chats-list .chats-list__item.selected,
+html.beta-flat .chats-list .chats-list__item.active,
+html.beta-flat .chats-list .chats-list__item.selected:hover {
+  background: #eef2ff !important;
+}
+
+/* ۹. جست‌وجو */
+html.beta-flat .ticket-search-box__input {
+  background: #f1f5f9 !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+html.beta-flat .ticket-search-box__input:focus {
+  background: #ffffff !important;
+  border-color: #3861fb !important;
+}
+html.beta-flat .ticket-search-box__scope--active {
+  background: #3861fb !important;
+  color: #ffffff !important;
+}
+
+/* ۱۰. صفحه‌ی ورود */
+html.beta-flat .login-modal__viewport,
+html.beta-flat .login-modal__backdrop,
+html.beta-flat .login-modal__boot-overlay,
+html.beta-flat .two-fa-verify,
+html.beta-flat .app-window {
+  background: #f8f8f8 !important;
+}
+html.beta-flat .login-modal__otp-cell {
+  background: #ffffff !important;
+  box-shadow: none !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+/* ۱۱. پرده‌ی پشت پنجره‌ها و صفحه‌هایی که از پایین بالا می‌آیند */
+html.beta-flat .asm-overlay,
+html.beta-flat .quick-reply-modal-overlay,
+html.beta-flat .ticket-data-tags__modal-overlay,
+html.beta-flat .ticket-data-tags__intake-overlay,
+html.beta-flat .easybook-paid-modal-overlay {
+  background: rgba(0, 0, 0, 0.4) !important;
+}
+html.beta-flat .asm-sheet,
+html.beta-flat .forward-destination-sheet-modal,
+html.beta-flat .reply-form-attach-sheet-modal {
+  background: #ffffff !important;
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.12) !important;
+  border: none !important;
+}
+
+/* ۱۲. دکمه‌های روی عکس و ویدیو: مشکی نیمه‌شفاف */
+html.beta-flat .image-gallery-download-btn,
+html.beta-flat .attachment-gallery-remove,
+html.beta-flat .upload-progress-ring,
+html.beta-flat .attachment-upload-overlay {
+  background: rgba(0, 0, 0, 0.5) !important;
+}
+
+/* ۱۳. نوار استوری‌ها */
+html.beta-flat .stories-strip-inner,
+html.beta-flat .stories-strip-item:hover {
+  box-shadow: none !important;
+}
+html.beta-flat .stories-strip-skeleton-ring {
+  background: #e2e8f0 !important;
+}

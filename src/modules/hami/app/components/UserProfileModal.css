@@ -1,0 +1,135 @@
+/* مودال پروفایل کاربر – تمام‌عرض با انیمیشن باز/بسته */
+
+@keyframes user-profile-modal-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes user-profile-modal-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes user-profile-modal-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes user-profile-modal-panel-out {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.user-profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.45);
+  will-change: opacity;
+}
+
+.user-profile-modal--entering {
+  animation: user-profile-modal-overlay-in 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.user-profile-modal--open {
+  opacity: 1;
+}
+
+.user-profile-modal--closing {
+  animation: user-profile-modal-overlay-out 280ms cubic-bezier(0.4, 0, 0.6, 1) both;
+  pointer-events: none;
+}
+
+.user-profile-modal__content {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  will-change: transform, opacity;
+}
+
+.user-profile-modal__content--entering {
+  animation: user-profile-modal-panel-in 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.user-profile-modal__content--open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.user-profile-modal__content--closing {
+  animation: user-profile-modal-panel-out 300ms cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+
+.user-profile-modal .user-profile-card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+@media (min-width: 769px) {
+  .user-profile-modal {
+    justify-content: flex-start;
+  }
+
+  .user-profile-modal__content {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .user-profile-modal__content {
+    max-width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-profile-modal--entering,
+  .user-profile-modal--open,
+  .user-profile-modal--closing,
+  .user-profile-modal__content--entering,
+  .user-profile-modal__content--open,
+  .user-profile-modal__content--closing {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .user-profile-modal--closing {
+    opacity: 0 !important;
+    transition: opacity 120ms ease;
+  }
+}

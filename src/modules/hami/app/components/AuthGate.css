@@ -1,0 +1,10 @@
+/** هنگام باز بودن مودال ورود روی اپ، تعامل غیرفعال و پس‌زمینه کمرنگ */
+.auth-gate__dimmed {
+  pointer-events: none;
+  user-select: none;
+  opacity: 0.72;
+  filter: saturate(0.88);
+  transition:
+    opacity var(--motion-duration-normal) var(--motion-ease),
+    filter var(--motion-duration-normal) var(--motion-ease);
+}

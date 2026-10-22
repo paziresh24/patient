@@ -1,0 +1,76 @@
+/* Mantine modals – liquid glass (confirm, alert, error dialogs) */
+
+.app-confirm-modal-content {
+  border-radius: 22px !important;
+  border: 1px solid var(--chat-glass-border, rgba(255, 255, 255, 0.48)) !important;
+  background: var(
+    --chat-glass-bg,
+    linear-gradient(145deg, rgba(255, 255, 255, 0.92), rgba(236, 246, 255, 0.84))
+  ) !important;
+  backdrop-filter: blur(14px) saturate(1.12) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(1.12) !important;
+  box-shadow:
+    0 2px 14px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72) !important;
+  overflow: hidden;
+}
+
+.app-confirm-modal-header {
+  padding: 18px 20px 14px !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  background: transparent !important;
+  min-height: auto !important;
+}
+
+.app-confirm-modal-title {
+  font-family: "IRANSansXV", Tahoma, sans-serif !important;
+  font-size: 1.0625rem !important;
+  font-weight: 800 !important;
+  color: var(--color-text-primary, #111827) !important;
+}
+
+.app-confirm-modal-body {
+  padding: 16px 20px 20px !important;
+  font-family: "IRANSansXV", Tahoma, sans-serif !important;
+  font-size: 0.875rem !important;
+  line-height: 1.65 !important;
+  color: var(--color-text-secondary, #64748b) !important;
+}
+
+.app-confirm-modal-close {
+  color: var(--color-text-secondary, #64748b) !important;
+  border-radius: 999px !important;
+}
+
+.app-confirm-modal-close:hover {
+  background: rgba(56, 97, 251, 0.1) !important;
+  color: var(--color-text-primary, #1e293b) !important;
+}
+
+[data-theme="dark"] .app-confirm-modal-content {
+  background: var(
+    --chat-glass-bg,
+    linear-gradient(145deg, rgba(30, 41, 59, 0.92), rgba(15, 23, 42, 0.84))
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .app-confirm-modal-header {
+  border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .app-confirm-modal-title {
+  color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .app-confirm-modal-body {
+  color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .app-confirm-modal-close:hover {
+  background: rgba(56, 97, 251, 0.16) !important;
+  color: #e2e8f0 !important;
+}

@@ -1,0 +1,13 @@
+export const APP_BASE_TITLE = "حامی";
+export const CHATS_LIST_PAGE_TITLE = `${APP_BASE_TITLE} | پیام‌ها`;
+
+export function setDocumentTitle(title) {
+  if (typeof document !== "undefined") {
+    document.title = title;
+  }
+}
+
+export function formatChatPageTitle(chatTitle) {
+  if (!chatTitle) return APP_BASE_TITLE;
+  return `${APP_BASE_TITLE} | ${chatTitle}`;
+}

@@ -1,0 +1,133 @@
+/* دکمه‌ی اشتراک: هم‌شکلِ دانلود، با رنگِ اصلیِ برنامه */
+.file-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  transition: background 0.15s, color 0.15s, opacity 0.15s;
+  color: var(--color-primary, #2563eb);
+  background: rgba(37, 99, 235, 0.1);
+}
+
+.file-share-btn:hover:not(:disabled) {
+  background: rgba(37, 99, 235, 0.18);
+}
+
+.file-share-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.file-share-btn--icon {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.file-share-btn--pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* روی نمایشگرِ تصویر و ویدیو، روی زمینه‌ی تیره */
+.file-share-btn--overlay {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+
+.file-share-btn--overlay:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.file-share-btn__spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: file-share-spin 0.7s linear infinite;
+}
+
+@keyframes file-share-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ردیفِ «دانلود» و «اشتراک» زیرِ سند */
+.file-actions-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  direction: rtl;
+}
+
+.file-download-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-text-secondary, #64748b);
+  background: rgba(15, 23, 42, 0.06);
+  transition: background 0.15s, color 0.15s;
+}
+
+.file-download-pill:hover:not(:disabled) {
+  background: rgba(15, 23, 42, 0.1);
+  color: var(--color-text-primary, #374151);
+}
+
+.file-download-pill:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* نمایشگرِ تصویر: کنارِ دکمه‌ی دانلود */
+.gallery-share-button {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: calc(64px + env(safe-area-inset-right, 0px));
+  z-index: 10002;
+}
+
+@media (max-width: 768px) {
+  .gallery-share-button {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    right: calc(56px + env(safe-area-inset-right, 0px));
+    width: 36px;
+    height: 36px;
+  }
+}
+
+.file-share-confirm__text {
+  margin: 0 0 16px;
+  line-height: 1.8;
+}
+
+.file-share-confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

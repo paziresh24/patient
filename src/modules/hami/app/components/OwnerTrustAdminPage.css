@@ -1,0 +1,162 @@
+/* Owner Trust admin – panel controls; shell from settings-shell.css */
+
+.ot-admin__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .ot-admin__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.ot-admin__case-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ot-admin__case-btn {
+  text-align: right;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--cl-line, rgba(15, 23, 42, 0.08));
+  background: var(--cl-surface, #fff);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ot-admin__case-btn:hover {
+  border-color: rgba(56, 97, 251, 0.35);
+}
+
+.ot-admin__case-btn.is-selected {
+  border: 2px solid var(--cl-primary, #3861fb);
+  box-shadow: 0 0 0 1px rgba(56, 97, 251, 0.12);
+}
+
+.ot-admin__case-btn-title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cl-text, #0f172a);
+}
+
+.ot-admin__case-btn-meta {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--cl-muted, #64748b);
+}
+
+.ot-admin__empty {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--cl-muted, #64748b);
+}
+
+.ot-admin__detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ot-admin__detail-row {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.ot-admin__detail-row strong {
+  font-weight: 700;
+}
+
+.ot-admin__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.ot-admin__btn {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-line, rgba(15, 23, 42, 0.08));
+  background: var(--cl-surface, #fff);
+  color: var(--cl-text, #0f172a);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ot-admin__btn:hover:not(:disabled) {
+  border-color: rgba(56, 97, 251, 0.35);
+}
+
+.ot-admin__btn--primary {
+  background: var(--cl-primary, #3861fb);
+  border-color: var(--cl-primary, #3861fb);
+  color: #fff;
+}
+
+.ot-admin__btn--danger {
+  background: #fef2f2;
+  border-color: rgba(220, 38, 38, 0.25);
+  color: #b91c1c;
+}
+
+.ot-admin__btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.ot-admin__list {
+  margin: 0;
+  padding-right: 18px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--cl-text, #0f172a);
+}
+
+.ot-admin__list li {
+  margin-bottom: 6px;
+}
+
+.ot-admin__exclusion-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ot-admin__input {
+  flex: 1 1 140px;
+  min-width: 120px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--cl-line, rgba(15, 23, 42, 0.08));
+  background: var(--cl-surface, #fff);
+  color: var(--cl-text, #0f172a);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.ot-admin__exclusion-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ot-admin__section-title {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.ot-admin__subheading {
+  margin: 12px 0 6px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}

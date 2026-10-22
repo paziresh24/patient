@@ -1,0 +1,285 @@
+/* ضبط پیام ویدیویی، چیدمان تلگرام */
+.vnr {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.vnr__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+[data-theme="dark"] .vnr__backdrop {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.vnr__stage {
+  position: absolute;
+  inset: 0 0 64px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.vnr__circle {
+  position: relative;
+  width: min(78vw, 300px);
+  aspect-ratio: 1;
+}
+
+.vnr__video {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #0f172a;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.25);
+}
+
+.vnr__video.is-mirrored {
+  transform: scaleX(-1);
+}
+
+.vnr__ring {
+  position: absolute;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
+  transform: rotate(-90deg);
+}
+
+.vnr__ring circle {
+  fill: none;
+  stroke: #3861fb;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+.vnr__flip {
+  pointer-events: auto;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.vnr__lock {
+  position: absolute;
+  right: 14px;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 40px;
+  padding: 10px 0;
+  border-radius: 20px;
+  background: #fff;
+  color: #707579;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+  animation: vnr-lock-bob 1.4s ease-in-out infinite;
+}
+
+@keyframes vnr-lock-bob {
+  50% { transform: translateY(-6px); }
+}
+
+.vnr__bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: calc(60px + env(safe-area-inset-bottom));
+  padding: 0 10px env(safe-area-inset-bottom);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  box-shadow: 0 -1px 0 rgba(15, 23, 42, 0.08);
+  color: #0f172a;
+}
+
+[data-theme="dark"] .vnr__bar,
+[data-theme="dark"] .vnr__lock {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+.vnr__bar.is-locked {
+  pointer-events: auto;
+}
+
+.vnr__hold,
+.vnr__send {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border: none;
+  border-radius: 50%;
+  background: #3861fb;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: scale(1.12);
+  box-shadow: 0 0 0 8px rgba(56, 97, 251, 0.18);
+}
+
+.vnr__send {
+  cursor: pointer;
+  transform: none;
+  box-shadow: none;
+}
+
+.vnr__middle {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.vnr__slide {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #707579;
+  font-size: 15px;
+  animation: vnr-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes vnr-slide {
+  50% { transform: translateX(6px); }
+}
+
+.vnr__cancel {
+  border: none;
+  background: none;
+  color: #3861fb;
+  font-size: 16px;
+  font-weight: 500;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.vnr__timer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+}
+
+.vnr__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e53935;
+  animation: vnr-blink 1s ease-in-out infinite;
+}
+
+@keyframes vnr-blink {
+  50% { opacity: 0.25; }
+}
+
+.vnr__canvas {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+/* نمایش پیام ویدیویی گرد در چت */
+.video-note-bubble {
+  position: relative;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #0f172a;
+  display: block;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.video-note-bubble video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.video-note-bubble__badge {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* پیام ویدیویی: کنترل‌ها به سبک تلگرام */
+.video-note-bubble__time {
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+.video-note-bubble__center {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.video-note-bubble__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.video-note-bubble__ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 5;
+}
+.video-note-bubble__ring-fill {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.video-note-bubble__ring-knob {
+  fill: #ffffff;
+}
+.video-note-bubble--started {
+  touch-action: none;
+}

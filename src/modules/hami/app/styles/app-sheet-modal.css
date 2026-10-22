@@ -1,0 +1,350 @@
+/**
+ * Shared sheet-modal language for:
+ * - chat lifecycle override
+ * - block user / report message (violation)
+ */
+
+:root {
+  --asm-primary: var(--color-primary, #3861fb);
+  --asm-danger: #dc2626;
+  --asm-danger-hover: #b91c1c;
+  --asm-text: #0f172a;
+  --asm-muted: #64748b;
+  --asm-line: rgba(15, 23, 42, 0.08);
+  --asm-bg: #fff;
+  --asm-bg-soft: color-mix(in srgb, #fff 92%, #f1f5f9);
+  --asm-radius-sheet: 20px;
+  --asm-radius-ctrl: 12px;
+  --asm-radius-card: 14px;
+  --modal-scroll-fade-bg: #fff;
+}
+
+[data-theme="dark"] {
+  --asm-text: #f1f5f9;
+  --asm-muted: #94a3b8;
+  --asm-line: rgba(248, 250, 252, 0.1);
+  --asm-bg: #121a2a;
+  --asm-bg-soft: color-mix(in srgb, #121a2a 88%, #1e293b);
+  --modal-scroll-fade-bg: #121a2a;
+}
+
+/* ── Overlay (custom sheets) ── */
+.asm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, 0.5);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  backdrop-filter: blur(2px);
+}
+
+@media (min-width: 560px) {
+  .asm-overlay {
+    align-items: center;
+    padding: 20px;
+  }
+}
+
+/* ── Sheet shell ── */
+.asm-sheet {
+  width: min(480px, 100%);
+  max-height: min(92dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--asm-text);
+  background: var(
+    --chat-glass-bg,
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(244, 248, 255, 0.92))
+  );
+  border: 1px solid var(--chat-glass-border, rgba(255, 255, 255, 0.48));
+  border-radius: var(--asm-radius-sheet) var(--asm-radius-sheet) 0 0;
+  box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.18);
+  backdrop-filter: blur(14px) saturate(1.12);
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  padding: 16px 16px 0;
+  --modal-scroll-fade-bg: #f7f9fc;
+}
+
+@media (min-width: 560px) {
+  .asm-sheet {
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.2);
+    padding: 18px 20px 0;
+  }
+}
+
+[data-theme="dark"] .asm-sheet {
+  background: var(
+    --chat-glass-bg,
+    linear-gradient(145deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.92))
+  );
+  border-color: rgba(255, 255, 255, 0.1);
+  --modal-scroll-fade-bg: #1a2336;
+}
+
+/* ── Compact identity / title header ── */
+.asm-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.asm-header__lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.asm-header__media {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.asm-header__media.user-avatar-root {
+  font-size: 0.95rem;
+}
+
+.asm-header__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.asm-header__icon--primary {
+  background: rgba(56, 97, 251, 0.12);
+  border: 1px solid rgba(56, 97, 251, 0.28);
+  color: var(--asm-primary);
+}
+
+.asm-header__icon--danger,
+.asm-header__icon--report,
+.asm-header__icon--block {
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: var(--asm-danger);
+}
+
+.asm-header__text {
+  min-width: 0;
+}
+
+.asm-header__title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--asm-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asm-header__subtitle {
+  margin: 2px 0 0;
+  font-size: 0.75rem;
+  color: var(--asm-muted);
+  line-height: 1.4;
+}
+
+.asm-header__close {
+  border: none;
+  background: rgba(15, 23, 42, 0.05);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--asm-muted);
+  flex-shrink: 0;
+}
+
+[data-theme="dark"] .asm-header__close {
+  background: rgba(248, 250, 252, 0.08);
+}
+
+/* Sticky action footer — 2-button sheets (block / report)
+   RTL: first cell = start (right) → primary */
+.asm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 8px;
+  flex-shrink: 0;
+  margin-top: 0;
+  padding: 12px 0 max(14px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--asm-line);
+  background: transparent;
+}
+
+.asm-btn {
+  border: 1px solid var(--asm-line);
+  background: color-mix(in srgb, var(--asm-bg) 70%, transparent);
+  border-radius: var(--asm-radius-ctrl);
+  padding: 11px 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--asm-text);
+  min-width: 0;
+  width: 100%;
+  white-space: nowrap;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.asm-btn--primary {
+  background: var(--asm-primary);
+  border-color: var(--asm-primary);
+  color: #fff;
+}
+
+.asm-btn--primary:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.asm-btn--danger {
+  background: var(--asm-danger);
+  border-color: var(--asm-danger);
+  color: #fff;
+}
+
+.asm-btn--danger:hover:not(:disabled) {
+  background: var(--asm-danger-hover);
+  border-color: var(--asm-danger-hover);
+}
+
+.asm-btn--ghost {
+  background: transparent;
+}
+
+.asm-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Shared content cards (match lifecycle sections) */
+.asm-sheet__scroll {
+  margin-inline: -2px;
+  padding-inline: 2px;
+}
+
+.asm-sheet__scroll .modal-scroll-region__viewport {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+
+.asm-card {
+  padding: 12px;
+  border-radius: var(--asm-radius-card);
+  border: 1px solid var(--asm-line);
+  background: var(--asm-bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.asm-card__hint {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--asm-muted);
+}
+
+.asm-section-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--asm-muted);
+}
+
+
+.asm-chip {
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  background: rgba(56, 97, 251, 0.1);
+  color: var(--asm-primary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.asm-chip--danger {
+  background: rgba(220, 38, 38, 0.08);
+  color: #b91c1c;
+}
+
+.asm-chip--soft {
+  background: rgba(148, 163, 184, 0.12);
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.asm-preview {
+  border-radius: var(--asm-radius-ctrl);
+  border: 1px solid var(--asm-line);
+  background: var(--asm-bg-soft);
+  padding: 0.55rem 0.7rem;
+}
+
+.asm-preview__label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--asm-muted);
+  margin-bottom: 0.25rem;
+}
+
+.asm-preview__body {
+  font-size: 0.8125rem;
+  color: var(--asm-text);
+  line-height: 1.55;
+  max-height: 5.2em;
+  overflow: hidden;
+}
+
+.asm-section-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--asm-muted);
+  margin-bottom: 0.125rem;
+}
+
+.asm-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--asm-radius-ctrl);
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 0.85rem;
+  border: 1px solid rgba(185, 28, 28, 0.15);
+}
+
+[data-theme="dark"] .asm-chip--soft {
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .asm-error {
+  background: rgba(127, 29, 29, 0.28);
+  border-color: rgba(248, 113, 113, 0.24);
+  color: #fecaca;
+}

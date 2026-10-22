@@ -1,0 +1,152 @@
+import {
+  withPazireshAvatarThumbParam,
+  withoutPazireshAvatarThumbParam,
+  isPazireshPicUrl,
+  PAZIRESH_PIC_LOAD_TIMEOUT_MS,
+} from "./pazireshAvatarUrl";
+import { getCachedAvatarBlob, setCachedAvatarBlob } from "./pazireshAvatarCache";
+
+/** Keep below the browser's per-host connection limit (~6). */
+const MAX_CONCURRENT_LOADS = 4;
+
+/** @type {Map<string, { status: 'pending', promise: Promise<string|null> } | { status: 'ok', src: string } | { status: 'fail' }>} */
+const memoryCache = new Map();
+
+/** @type {Map<string, string>} */
+const blobUrlBySource = new Map();
+
+/** @type {Array<{ url: string, resolve: (result: string|null) => void }>} */
+const queue = [];
+let activeLoads = 0;
+
+function blobUrlFor(url, blob) {
+  const existing = blobUrlBySource.get(url);
+  if (existing) return existing;
+  const blobUrl = URL.createObjectURL(blob);
+  blobUrlBySource.set(url, blobUrl);
+  return blobUrl;
+}
+
+function drainQueue() {
+  while (activeLoads < MAX_CONCURRENT_LOADS && queue.length > 0) {
+    const job = queue.shift();
+    if (!job) break;
+    activeLoads += 1;
+    runNetworkLoad(job.url)
+      .then((result) => {
+        job.resolve(result);
+      })
+      .finally(() => {
+        activeLoads -= 1;
+        drainQueue();
+      });
+  }
+}
+
+async function fetchAvatarBlob(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      credentials: "omit",
+      cache: "force-cache",
+    });
+    window.clearTimeout(timer);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return blob.size > 0 ? blob : null;
+  } catch {
+    window.clearTimeout(timer);
+    return null;
+  }
+}
+
+function runImageLoad(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    let settled = false;
+
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      img.src = "";
+      resolve(result);
+    };
+
+    const timer = window.setTimeout(() => finish(null), PAZIRESH_PIC_LOAD_TIMEOUT_MS);
+
+    img.onload = () => finish(url);
+    img.onerror = () => finish(null);
+    img.src = url;
+  });
+}
+
+async function runNetworkLoad(url) {
+  const blob = await fetchAvatarBlob(url, PAZIRESH_PIC_LOAD_TIMEOUT_MS);
+  if (blob) {
+    await setCachedAvatarBlob(url, blob);
+    return blobUrlFor(url, blob);
+  }
+
+  return runImageLoad(url);
+}
+
+function enqueueNetworkLoad(url) {
+  return new Promise((resolve) => {
+    queue.push({ url, resolve });
+    drainQueue();
+  });
+}
+
+async function loadFromDiskOrNetwork(url) {
+  const cachedBlob = await getCachedAvatarBlob(url);
+  if (cachedBlob) {
+    return blobUrlFor(url, cachedBlob);
+  }
+  return enqueueNetworkLoad(url);
+}
+
+/**
+ * Load a pic.paziresh24.com avatar through local cache + shared network queue.
+ * Returns a blob URL (from IndexedDB) or the remote URL on success, or null on failure.
+ * Non-paziresh URLs are returned unchanged.
+ * @param {string|null|undefined} rawUrl
+ * @returns {Promise<string|null>}
+ */
+export function loadPazireshPicUrl(rawUrl, { skipThumb = false } = {}) {
+  if (rawUrl == null || typeof rawUrl !== "string" || !rawUrl.trim()) {
+    return Promise.resolve(null);
+  }
+
+  const trimmed = rawUrl.trim();
+  let url = trimmed;
+  if (isPazireshPicUrl(trimmed)) {
+    url = skipThumb
+      ? withoutPazireshAvatarThumbParam(trimmed)
+      : withPazireshAvatarThumbParam(trimmed);
+  }
+  if (!url || !isPazireshPicUrl(url)) {
+    return Promise.resolve(url || trimmed);
+  }
+
+  const cached = memoryCache.get(url);
+  if (cached?.status === "ok") return Promise.resolve(cached.src);
+  if (cached?.status === "fail") return Promise.resolve(null);
+  if (cached?.status === "pending") return cached.promise;
+
+  const promise = loadFromDiskOrNetwork(url).then((result) => {
+    if (result) {
+      memoryCache.set(url, { status: "ok", src: result });
+    } else {
+      memoryCache.set(url, { status: "fail" });
+    }
+    return result;
+  });
+
+  memoryCache.set(url, { status: "pending", promise });
+  return promise;
+}

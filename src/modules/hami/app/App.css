@@ -1,0 +1,148 @@
+/* App layout – full viewport with centered window on wide screens */
+.app-layout {
+  --app-shell-bg: linear-gradient(165deg, #eef2f8 0%, #e7edf6 38%, #e4ebf7 100%);
+  --app-shell-glow-a: radial-gradient(ellipse 64% 42% at 8% 6%, rgba(167, 194, 255, 0.26), transparent 72%);
+  --app-shell-glow-b: radial-gradient(ellipse 58% 38% at 94% 92%, rgba(188, 159, 255, 0.22), transparent 70%);
+  min-height: 100dvh;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background: var(--app-shell-bg);
+  position: relative;
+  isolation: isolate;
+}
+
+.app-layout::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--app-shell-glow-a), var(--app-shell-glow-b);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Content window – full viewport on all breakpoints */
+.app-window > .external-push-preview-anchor {
+  position: relative;
+  z-index: 5;
+  padding: max(8px, env(safe-area-inset-top, 0px)) 12px 0;
+  box-sizing: border-box;
+}
+
+#user-profile-modal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 10100;
+  pointer-events: none;
+}
+
+#user-profile-modal-root:not(:empty) {
+  pointer-events: auto;
+}
+
+@media (max-width: 319px) {
+  .app-layout {
+    height: 100%;
+    min-height: 100%;
+    overflow: hidden;
+  }
+
+  .app-window {
+    height: 100%;
+    min-height: 100%;
+  }
+}
+
+@media (min-width: 1081px) {
+  .app-layout {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 640px 420px at 18% 12%, rgba(196, 178, 255, 0.22), transparent 70%),
+      radial-gradient(ellipse 560px 380px at 82% 88%, rgba(164, 205, 255, 0.18), transparent 72%),
+      linear-gradient(165deg, #d5dbe4 0%, #c8d0db 100%);
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  .app-window {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  .app-window:has(.chat-page--list):not(:has(.chats-shell--split)) {
+    background: #f3f4f6;
+  }
+
+  .app-window:has(.chats-shell--split) {
+    background: transparent;
+  }
+
+  .app-window .motion-page,
+  .app-window .chat-page,
+  .app-window .chats-shell--split {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
+@media (max-width: 1080px) {
+  .app-layout {
+    overflow: hidden;
+  }
+
+  .app-window {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(245, 248, 255, 0.08) 100%);
+  }
+}
+
+html.app-native-shell,
+body.app-native-shell {
+  background: #e9eef8;
+}
+
+html.app-native-shell #root {
+  background: transparent;
+}
+
+html.app-native-shell .app-layout {
+  --app-shell-bg: linear-gradient(168deg, #edf2fa 0%, #e6edf8 44%, #e4ecf8 100%);
+}
+
+/* 2FA verify overlay when a request returns 403 needTwoFa */
+.app-two-fa-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.app-two-fa-overlay__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+.app-two-fa-overlay__content {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 360px;
+  border-radius: 16px;
+  overflow: hidden;
+}

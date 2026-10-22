@@ -1,0 +1,648 @@
+import { toBrowserPath } from "../utils/hamiPaths";
+import { ENV } from "../env";
+/**
+ * Fetch and refetch a single ticket by id from URL params.
+ * Uses GET /api/tickets/:id with credentials.
+ * Subscribes to WebSocket for real-time new_message updates.
+ * Caches ticket data in IndexedDB for fast display on revisit / offline.
+ */
+
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { getApiUrl, getWebSocketUrl } from "../api/client";
+import { fetchBlockStatus } from "../api/blockUser";
+import {
+  sendMarkRead,
+  subscribeToConnectionRestored,
+  subscribeToConnectionStatus,
+  subscribeToTicket,
+  publishLocalMessagesRead,
+} from "../api/wsShared";
+import { isBrowserOffline } from "../utils/offline";
+import { loadTicketFromNetwork, waitForTicketPrefetch } from "../utils/prefetchTicket";
+import { readTicketCache, readTicketCacheSync, saveTicketCache } from "../utils/ticketCache";
+import { deriveCanChangeFeedback } from "../utils/messageFeedback";
+import { deriveBlockStatusFromEvent } from "../utils/blockStatus";
+import {
+  publishTicketListUpdateFromMessage,
+  publishTicketListUpdateFromMessages,
+} from "../utils/ticketListUpdate";
+
+/** Stub/list cache or ticket without API hydration — keep loading until full fetch. */
+export function isPartialTicketCache(cached) {
+  if (!cached) return false;
+  if (cached._listStub) return true;
+  if (cached.viewer_remote_id == null) return true;
+  if ((cached.contents || []).length > 0) return false;
+  // Empty chat is only complete after a successful API hydration.
+  return !cached._hydrated;
+}
+
+function loadingFromCache(cached) {
+  if (!cached) return true;
+  return isPartialTicketCache(cached);
+}
+
+function getInitialTicketState(ticketId) {
+  if (!ticketId) {
+    return { ticket: null, messages: [], hasOlder: false, loading: false };
+  }
+  const cached = readTicketCacheSync(ticketId);
+  if (cached) {
+    return {
+      ticket: cached,
+      messages: cached.contents || [],
+      hasOlder: Boolean(cached.contents_has_older),
+      loading: loadingFromCache(cached),
+    };
+  }
+  return { ticket: null, messages: [], hasOlder: false, loading: true };
+}
+
+export function useTicket(ticketId) {
+  const [initial] = useState(() => getInitialTicketState(ticketId));
+  const [ticket, setTicket] = useState(initial.ticket);
+  const [loading, setLoading] = useState(initial.loading);
+  const [error, setError] = useState(null);
+  const [messages, setMessages] = useState(initial.messages);
+  const [hasOlder, setHasOlder] = useState(initial.hasOlder);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [blockStatus, setBlockStatus] = useState(null);
+  const isFetchingRef = useRef(false);
+  const fetchingForRef = useRef(null);
+  const ticketRef = useRef(null);
+  const messagesRef = useRef([]);
+
+  useEffect(() => {
+    ticketRef.current = ticket;
+  }, [ticket]);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  const refreshBlockStatus = useCallback(async () => {
+    if (!ticketId) return;
+    try {
+      const status = await fetchBlockStatus(ticketId);
+      setBlockStatus(status);
+    } catch {
+      setBlockStatus(null);
+    }
+  }, [ticketId]);
+
+  useEffect(() => {
+    if (!ticket?.id) {
+      setBlockStatus(null);
+      return;
+    }
+    refreshBlockStatus();
+  }, [ticket?.id, refreshBlockStatus]);
+
+  const markReadDebounceRef = useRef(null);
+  const lastMarkReadSentRef = useRef({ ticketId: null, at: 0 });
+  const MARK_READ_DEBOUNCE_MS = 2500;
+
+  const flushMarkRead = useCallback(
+    (force = false) => {
+      const id = ticketId ? parseInt(ticketId, 10) : null;
+      if (!id || isNaN(id)) return;
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+
+      const viewerId = Number(ticketRef.current?.viewer_remote_id ?? 0);
+      if (!viewerId) return;
+
+      const now = Date.now();
+      if (
+        !force &&
+        lastMarkReadSentRef.current.ticketId === id &&
+        now - lastMarkReadSentRef.current.at < MARK_READ_DEBOUNCE_MS
+      ) {
+        return;
+      }
+
+      lastMarkReadSentRef.current = { ticketId: id, at: now };
+      sendMarkRead(id);
+      publishLocalMessagesRead(id);
+    },
+    [ticketId]
+  );
+
+  const ackVisibleMessagesAsRead = useCallback(
+    (force = false) => {
+      if (force) {
+        if (markReadDebounceRef.current) {
+          clearTimeout(markReadDebounceRef.current);
+          markReadDebounceRef.current = null;
+        }
+        flushMarkRead(true);
+        return;
+      }
+
+      if (markReadDebounceRef.current) return;
+      markReadDebounceRef.current = setTimeout(() => {
+        markReadDebounceRef.current = null;
+        flushMarkRead(false);
+      }, 350);
+    },
+    [flushMarkRead]
+  );
+
+  // Persist ticket to IndexedDB whenever we have valid ticket data
+  useEffect(() => {
+    if (!ticketId || !ticket?.id) return;
+    const toCache = {
+      ...ticket,
+      contents: messages,
+      contents_has_older: hasOlder,
+    };
+    if (isPartialTicketCache(toCache)) return;
+    delete toCache._listStub;
+    void saveTicketCache(ticketId, toCache);
+  }, [ticketId, ticket, messages, hasOlder]);
+
+  // When ticketId changes: reset fetch lock and show cached data immediately
+  useEffect(() => {
+    isFetchingRef.current = false;
+    fetchingForRef.current = null;
+    setError(null);
+    if (!ticketId) {
+      setTicket(null);
+      setMessages([]);
+      setHasOlder(false);
+      setLoading(false);
+      return;
+    }
+    const cached = readTicketCacheSync(ticketId);
+    if (cached) {
+      setTicket(cached);
+      setMessages(cached.contents || []);
+      setHasOlder(Boolean(cached.contents_has_older));
+      setLoading(loadingFromCache(cached));
+    } else {
+      setTicket(null);
+      setMessages([]);
+      setHasOlder(false);
+      setLoading(true);
+      let cancelled = false;
+      readTicketCache(ticketId).then((fromIdb) => {
+        if (cancelled || !fromIdb) return;
+        setTicket(fromIdb);
+        setMessages(fromIdb.contents || []);
+        setHasOlder(Boolean(fromIdb.contents_has_older));
+        setLoading(loadingFromCache(fromIdb));
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+  }, [ticketId]);
+
+  const fetchTicket = useCallback(
+    async (forceRefetch = false) => {
+      if (!ticketId) {
+        setLoading(false);
+        return;
+      }
+      if (isFetchingRef.current && !forceRefetch && fetchingForRef.current === ticketId) return;
+      isFetchingRef.current = true;
+      fetchingForRef.current = ticketId;
+      setError(null);
+
+      const cached = !forceRefetch ? readTicketCacheSync(ticketId) : null;
+      if (cached) {
+        setTicket(cached);
+        setMessages(cached.contents || []);
+        setHasOlder(Boolean(cached.contents_has_older));
+        setLoading(loadingFromCache(cached));
+      } else if (!forceRefetch) {
+        const fromIdb = await readTicketCache(ticketId);
+        if (fromIdb) {
+          setTicket(fromIdb);
+          setMessages(fromIdb.contents || []);
+          setHasOlder(Boolean(fromIdb.contents_has_older));
+          setLoading(loadingFromCache(fromIdb));
+        } else {
+          setLoading(true);
+        }
+      } else {
+        setLoading(true);
+      }
+
+      let hasCompleteCache = false;
+      if (!forceRefetch) {
+        const freshCached =
+          cached ||
+          readTicketCacheSync(ticketId) ||
+          (await readTicketCache(ticketId));
+        if (freshCached && !isPartialTicketCache(freshCached)) {
+          const hydrated = { ...freshCached, _hydrated: true };
+          delete hydrated._listStub;
+          setTicket(hydrated);
+          setMessages(hydrated.contents || []);
+          setHasOlder(Boolean(hydrated.contents_has_older));
+          setLoading(false);
+          hasCompleteCache = true;
+        }
+      }
+
+      if (!hasCompleteCache) {
+        await waitForTicketPrefetch(ticketId);
+
+        if (!forceRefetch) {
+          const freshCached =
+            readTicketCacheSync(ticketId) || (await readTicketCache(ticketId));
+          if (freshCached && !isPartialTicketCache(freshCached)) {
+            const hydrated = { ...freshCached, _hydrated: true };
+            delete hydrated._listStub;
+            setTicket(hydrated);
+            setMessages(hydrated.contents || []);
+            setHasOlder(Boolean(hydrated.contents_has_older));
+            setLoading(false);
+            hasCompleteCache = true;
+          }
+        }
+      }
+
+      if (isBrowserOffline()) {
+        const offlineCached =
+          readTicketCacheSync(ticketId) || (await readTicketCache(ticketId, { includeStale: true }));
+        if (offlineCached) {
+          setTicket(offlineCached);
+          setMessages(offlineCached.contents || []);
+          setHasOlder(Boolean(offlineCached.contents_has_older));
+          setError(null);
+        } else {
+          setError({ message: "اتصال اینترنت برقرار نیست و این گفتگو ذخیره نشده است." });
+        }
+        setLoading(false);
+        isFetchingRef.current = false;
+        fetchingForRef.current = null;
+        return;
+      }
+
+      try {
+        const result = await loadTicketFromNetwork(ticketId);
+
+        if (!result) {
+          setError({ message: "خطا در دریافت گفتگو." });
+          return;
+        }
+
+        if ("mergedInto" in result && result.mergedInto) {
+          window.location.replace(toBrowserPath(`/chats/${result.mergedInto}`));
+          return;
+        }
+
+        if ("error" in result && result.error) {
+          if (result.error.status === 404 || result.error.status === 403) {
+            setTicket(null);
+          }
+          setError(result.error);
+          return;
+        }
+
+        if ("ticket" in result && result.ticket) {
+          const ticketData = {
+            ...result.ticket,
+            _hydrated: true,
+          };
+          delete ticketData._listStub;
+          setTicket(ticketData);
+          const initialMessages = ticketData.contents || [];
+          setMessages(initialMessages);
+          setHasOlder(Boolean(ticketData.contents_has_older));
+        } else {
+          setError({ message: "خطا در دریافت گفتگو." });
+        }
+      } catch (err) {
+        const hint = ENV.DEV
+          ? " (لوکال: گواهی بکند را به Trusted Root اضافه کنید — support-messaging-chat-backend/certs/README.md)"
+          : "";
+        const loadError = {
+          message: "ارتباط با سرور برقرار نشد." + hint,
+        };
+        const fallback = await readTicketCache(ticketId, { includeStale: true });
+        if (fallback) {
+          setTicket(fallback);
+          setMessages(fallback.contents || []);
+          setHasOlder(Boolean(fallback.contents_has_older));
+          if (isPartialTicketCache(fallback)) {
+            setError(loadError);
+          } else {
+            setError(null);
+          }
+        } else {
+          setError(loadError);
+        }
+      } finally {
+        setLoading(false);
+        if (fetchingForRef.current === ticketId) {
+          isFetchingRef.current = false;
+          fetchingForRef.current = null;
+        }
+      }
+    },
+    [ticketId]
+  );
+
+  useEffect(() => {
+    if (!ticketId) {
+      setLoading(false);
+      setTicket(null);
+      setMessages([]);
+      setHasOlder(false);
+      return;
+    }
+    fetchTicket();
+  }, [ticketId, fetchTicket]);
+
+  // WebSocket: یک اتصال مشترک؛ subscribe به سرور می‌رسد و با remount بسته نمی‌شود
+  useEffect(() => {
+    const id = ticketId ? parseInt(ticketId, 10) : null;
+    if (!id || isNaN(id)) return;
+
+    const wsUrl = getWebSocketUrl();
+    const unsub = subscribeToTicket(wsUrl, id, (payload) => {
+      if (!payload) return;
+      if (payload.type === "new_message" && payload.message) {
+        const { message } = payload;
+        setTicket((prev) => {
+          if (!prev) return prev;
+          const contents = prev.contents || [];
+          if (contents.some((m) => m.id === message.id)) return prev;
+          return { ...prev, contents: [...contents, message] };
+        });
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === message.id)) return prev;
+          publishTicketListUpdateFromMessage(id, message, { event: "new_message" });
+          return [...prev, message];
+        });
+        const viewerId = Number(ticketRef.current?.viewer_remote_id ?? 0);
+        const senderId = Number(message.sender_remote_id ?? message.user?.remote_id ?? message.user?.id ?? 0);
+        const isIncoming = !!viewerId && !!senderId && senderId !== viewerId;
+        const isDocumentVisible =
+          typeof document === "undefined" || document.visibilityState === "visible";
+        if (isIncoming && isDocumentVisible) {
+          sendMarkRead(id);
+        }
+      } else if (payload.type === "message_updated" && payload.message) {
+        const { message } = payload;
+        setTicket((prev) => {
+          if (!prev) return prev;
+          const contents = prev.contents || [];
+          return {
+            ...prev,
+            contents: contents.map((m) =>
+              m && m.id === message.id
+                ? {
+                    ...m,
+                    ...message,
+                    quoted_message: message.quoted_message ?? m.quoted_message,
+                    show_report_prompt:
+                      message.offensive_content_detected === false
+                        ? false
+                        : message.show_report_prompt ?? m.show_report_prompt,
+                  }
+                : m
+            ),
+          };
+        });
+        setMessages((prev) => {
+          const next = prev.map((m) =>
+            m && m.id === message.id
+              ? {
+                  ...m,
+                  ...message,
+                  quoted_message: message.quoted_message ?? m.quoted_message,
+                  show_report_prompt:
+                    message.offensive_content_detected === false
+                      ? false
+                      : message.show_report_prompt ?? m.show_report_prompt,
+                }
+              : m
+          );
+          const last = next[next.length - 1];
+          if (last?.id === message.id) {
+            publishTicketListUpdateFromMessage(id, message, { event: "message_updated" });
+          }
+          return next;
+        });
+      } else if (payload.type === "message_deleted" && payload.messageId) {
+        const { messageId } = payload;
+        setTicket((prev) => {
+          if (!prev) return prev;
+          const contents = prev.contents || [];
+          return {
+            ...prev,
+            contents: contents.filter((m) => !(m && m.id === messageId)),
+          };
+        });
+        setMessages((prev) => {
+          const next = prev.filter((m) => !(m && m.id === messageId));
+          publishTicketListUpdateFromMessages(id, next, { event: "message_deleted" });
+          return next;
+        });
+      } else if (payload.type === "messages_read" && Array.isArray(payload.messageIds)) {
+        const { messageIds, read_at } = payload;
+        const readAtValue = read_at || new Date().toISOString();
+        setMessages((prev) =>
+          prev.map((m) =>
+            m && m.id && messageIds.includes(m.id)
+              ? { ...m, read_at: m.read_at || readAtValue }
+              : m
+          )
+        );
+        setTicket((prev) => {
+          if (!prev) return prev;
+          const contents = prev.contents || [];
+          const updated = contents.map((m) =>
+            m && m.id && messageIds.includes(m.id)
+              ? { ...m, read_at: m.read_at || readAtValue }
+              : m
+          );
+          return { ...prev, contents: updated };
+        });
+      } else if (payload.type === "message_feedback_updated" && payload.messageId) {
+        const { messageId, feedback_emoji, satisfaction, feedback_updated_at } = payload;
+        const nextFeedbackUpdatedAt = feedback_updated_at || null;
+        const can_change_feedback = deriveCanChangeFeedback(nextFeedbackUpdatedAt);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m && m.id === messageId
+              ? {
+                  ...m,
+                  feedback_emoji: feedback_emoji,
+                  satisfaction: typeof satisfaction === "number" ? satisfaction : m.satisfaction ?? null,
+                  feedback_updated_at: nextFeedbackUpdatedAt || m.feedback_updated_at || null,
+                  can_change_feedback,
+                }
+              : m
+          )
+        );
+        setTicket((prev) => {
+          if (!prev) return prev;
+          const contents = prev.contents || [];
+          const updated = contents.map((m) =>
+            m && m.id === messageId
+              ? {
+                  ...m,
+                  feedback_emoji: feedback_emoji,
+                  satisfaction: typeof satisfaction === "number" ? satisfaction : m.satisfaction ?? null,
+                  feedback_updated_at: nextFeedbackUpdatedAt || m.feedback_updated_at || null,
+                  can_change_feedback,
+                }
+              : m
+          );
+          return { ...prev, contents: updated };
+        });
+      } else if (payload.type === "pinned_message_updated") {
+        setTicket((prev) => (prev ? { ...prev, pinned_message: payload.pinned_message || null } : prev));
+      } else if (payload.type === "block_status_updated") {
+        const viewerRemoteId = ticketRef.current?.viewer_remote_id;
+        if (viewerRemoteId == null) {
+          refreshBlockStatus();
+          return;
+        }
+        const nextStatus = deriveBlockStatusFromEvent(payload, viewerRemoteId);
+        if (nextStatus) {
+          setBlockStatus(nextStatus);
+        }
+      }
+    });
+
+    return unsub;
+  }, [ticketId, refreshBlockStatus]);
+
+  const lastIncomingMessageId = useMemo(() => {
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const msg = messages[i];
+      if (!msg?.id || msg.isOptimistic) continue;
+      return msg.id;
+    }
+    return null;
+  }, [messages]);
+
+  useEffect(() => {
+    if (!ticketId) return undefined;
+
+    const handleVisibilityOrFocus = () => {
+      ackVisibleMessagesAsRead(true);
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", handleVisibilityOrFocus);
+    }
+
+    ackVisibleMessagesAsRead(true);
+
+    return () => {
+      if (markReadDebounceRef.current) {
+        clearTimeout(markReadDebounceRef.current);
+        markReadDebounceRef.current = null;
+      }
+      flushMarkRead(true);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", handleVisibilityOrFocus);
+      }
+    };
+  }, [ticketId, ackVisibleMessagesAsRead, flushMarkRead]);
+
+  // After ticket/messages load or change, mark visible messages as read (GET no longer sets read_at).
+  useEffect(() => {
+    if (!ticketId || loading) return;
+    if (!ticket?.viewer_remote_id) return;
+    ackVisibleMessagesAsRead(false);
+  }, [
+    ticketId,
+    ticket?.viewer_remote_id,
+    loading,
+    messages.length,
+    lastIncomingMessageId,
+    ackVisibleMessagesAsRead,
+  ]);
+
+  // Retry after WS reconnect — mark_read ممکن است قبل از identify رد شده باشد.
+  useEffect(() => {
+    const retryAck = () => {
+      if (!ticketId || loading) return;
+      if (!ticketRef.current?.viewer_remote_id) return;
+      ackVisibleMessagesAsRead(true);
+    };
+
+    const unsubStatus = subscribeToConnectionStatus((status) => {
+      if (status.state === "connected") retryAck();
+    });
+    const unsubRestored = subscribeToConnectionRestored(retryAck);
+
+    return () => {
+      unsubStatus();
+      unsubRestored();
+    };
+  }, [ticketId, loading, ackVisibleMessagesAsRead]);
+
+  const loadOlderMessages = useCallback(async () => {
+    if (!ticketId || !messages.length || !hasOlder || loadingOlder) return;
+
+    const oldestMessageId = messages[0]?.id;
+    if (!oldestMessageId) return;
+
+    try {
+      setLoadingOlder(true);
+      const url = getApiUrl(
+        `/tickets/${ticketId}/messages?before_id=${oldestMessageId}`
+      );
+      const res = await fetch(url, {
+        method: "GET",
+        credentials: "include",
+      });
+      const data = await res.json();
+
+      if (!res.ok || data.status !== "OK" || !data.data) {
+        return;
+      }
+
+      const older = data.data.messages || [];
+      if (!older.length) {
+        setHasOlder(Boolean(data.data.has_older));
+        return;
+      }
+
+      setMessages((prev) => [...older, ...prev]);
+      setHasOlder(Boolean(data.data.has_older));
+
+      setTicket((prev) => {
+        if (!prev) return prev;
+        const current = prev.contents || [];
+        // جلوگیری از تکراری شدن پیام‌ها
+        const currentIds = new Set(current.map((m) => m.id));
+        const dedupOlder = older.filter((m) => !currentIds.has(m.id));
+        return { ...prev, contents: [...dedupOlder, ...current] };
+      });
+    } catch (_err) {
+      // در صورت خطا فقط ساکت می‌مانیم؛ UI خراب نمی‌شود
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [ticketId, messages, hasOlder, loadingOlder]);
+
+  return {
+    ticket,
+    loading,
+    error,
+    messages,
+    hasOlder,
+    loadingOlder,
+    loadOlderMessages,
+    refetchTicket: () => fetchTicket(true),
+    setPinnedMessageLocal: (pinned) =>
+      setTicket((prev) => (prev ? { ...prev, pinned_message: pinned || null } : prev)),
+    blockStatus,
+    refreshBlockStatus,
+  };
+}

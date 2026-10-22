@@ -1,0 +1,205 @@
+/* برگه‌ی پیوست به سبک تلگرام */
+.tg-attach {
+  --tga-bg: #f1f2f6;
+  --tga-card: #ffffff;
+  --tga-text: #0f172a;
+  --tga-sub: #64748b;
+  --tga-sep: rgba(15, 23, 42, 0.08);
+  --tga-accent: var(--color-accent, #2481cc);
+  --tga-accent-soft: rgba(36, 129, 204, 0.14);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+  background: var(--tga-bg);
+  color: var(--tga-text);
+}
+
+[data-theme="dark"] .tg-attach {
+  --tga-bg: #0f1419;
+  --tga-card: #1c2430;
+  --tga-text: #e2e8f0;
+  --tga-sub: #94a3b8;
+  --tga-sep: rgba(255, 255, 255, 0.07);
+  --tga-accent-soft: rgba(96, 165, 250, 0.18);
+}
+
+/* پس‌زمینه‌ی مودال همان رنگ برگه باشد */
+.reply-form-attach-sheet-modal:has(.tg-attach) {
+  background: transparent !important;
+  border: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  overflow: hidden;
+}
+
+.tg-attach__handle {
+  width: 36px;
+  height: 4px;
+  margin: 8px auto 6px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.4);
+  flex-shrink: 0;
+}
+
+.tg-attach__content {
+  flex: 1 1 auto;
+  min-height: 150px;
+  overflow-y: auto;
+  padding: 6px 12px calc(92px + env(safe-area-inset-bottom, 0px));
+}
+
+.tg-attach__card {
+  background: var(--tga-card);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+
+.tg-attach__section-title {
+  margin: 4px 14px 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tga-accent);
+}
+
+.tg-attach__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 14px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  position: relative;
+}
+.tg-attach__row + .tg-attach__row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline-start: 66px;
+  inset-inline-end: 0;
+  height: 1px;
+  background: var(--tga-sep);
+}
+.tg-attach__row:active:not(:disabled) {
+  background: var(--tga-sep);
+}
+.tg-attach__row:disabled {
+  cursor: default;
+}
+
+.tg-attach__row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.tg-attach__row-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tg-attach__row-sub {
+  font-size: 0.8125rem;
+  color: var(--tga-sub);
+  margin-top: 1px;
+}
+
+.tg-attach__round {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+}
+.tg-attach__round--green { background: #34c759; }
+.tg-attach__round--yellow { background: #f5a623; }
+.tg-attach__round--blue { background: #2f8fe6; }
+.tg-attach__round--red { background: #ef4444; }
+
+.tg-attach__tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  direction: ltr;
+}
+.tg-attach__tile--pdf { background: #e5484d; }
+.tg-attach__tile--audio { background: #f5a623; }
+.tg-attach__tile--doc { background: #2f6fe6; }
+.tg-attach__tile--other { background: #8b95a5; }
+
+.tg-attach__spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--tga-accent-soft);
+  border-top-color: var(--tga-accent);
+  animation: tg-attach-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes tg-attach-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* نوار شناور پایین */
+.tg-attach__nav {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--tga-card);
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+}
+[data-theme="dark"] .tg-attach__nav {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.tg-attach__tab {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px 5px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tga-sub);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tg-attach__tab.is-active {
+  background: var(--tga-accent-soft);
+  color: var(--tga-accent);
+}
+
+/* فقط نوار، بدون محتوا: جا برای خود نوار */
+.tg-attach--bare {
+  min-height: calc(86px + env(safe-area-inset-bottom, 0px));
+}

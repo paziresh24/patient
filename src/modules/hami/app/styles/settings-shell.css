@@ -1,0 +1,253 @@
+/**
+ * Shared settings-page shell — keep Notification / Quick Chat / Auto Reply /
+ * Two Factor / Chat Lifecycle visually aligned.
+ */
+
+:root {
+  --settings-bg: var(--color-bg-primary, #eef1f8);
+  --settings-surface: #ffffff;
+  --settings-text: var(--color-text-primary, #0f172a);
+  --settings-muted: var(--color-text-secondary, #64748b);
+  --settings-line: rgba(15, 23, 42, 0.08);
+  --settings-primary: var(--color-primary, #3861fb);
+  --settings-radius-card: 20px;
+  --settings-radius-ctrl: 12px;
+  --settings-max: 560px;
+}
+
+[data-theme="dark"] {
+  --settings-bg: var(--color-bg-primary, #0b1220);
+  --settings-surface: #121a2a;
+  --settings-text: #f1f5f9;
+  --settings-muted: #94a3b8;
+  --settings-line: rgba(248, 250, 252, 0.1);
+}
+
+.cl-settings,
+.auto-reply-page,
+.two-fa-page,
+.notif-settings-page,
+.quick-chat-page {
+  min-height: var(--viewport-height, 100dvh);
+  background: var(--settings-bg);
+  color: var(--settings-text);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+@media (max-width: 768px) {
+  .cl-settings,
+  .auto-reply-page,
+  .two-fa-page,
+  .notif-settings-page,
+  .quick-chat-page {
+    height: var(--viewport-height, 100dvh);
+    max-height: var(--viewport-height, 100dvh);
+  }
+}
+
+.cl-settings__topbar,
+.auto-reply-page__topbar,
+.two-fa-page__topbar,
+.notif-settings-page__topbar,
+.quick-chat-page__topbar {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--settings-line);
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+[data-theme="dark"] .cl-settings__topbar,
+[data-theme="dark"] .auto-reply-page__topbar,
+[data-theme="dark"] .two-fa-page__topbar,
+[data-theme="dark"] .notif-settings-page__topbar,
+[data-theme="dark"] .quick-chat-page__topbar {
+  background: rgba(18, 26, 42, 0.88);
+  border-bottom-color: var(--settings-line);
+}
+
+.cl-settings__back,
+.auto-reply-page__topbar-back,
+.two-fa-page__topbar-back,
+.notif-settings-page__back,
+.quick-chat-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  background: none;
+  color: var(--settings-muted);
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.cl-settings__back:hover,
+.auto-reply-page__topbar-back:hover,
+.two-fa-page__topbar-back:hover,
+.notif-settings-page__back:hover,
+.quick-chat-page__back:hover {
+  background: rgba(56, 97, 251, 0.08);
+  color: var(--settings-primary);
+}
+
+.cl-settings__scroll,
+.auto-reply-page__content,
+.two-fa-page__content,
+.notif-settings-page__content,
+.quick-chat-page__content {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  width: 100%;
+  max-width: var(--settings-max);
+  margin: 0 auto;
+  padding: 20px 16px max(40px, env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+
+.cl-settings__scroll > *,
+.auto-reply-page__content > *,
+.two-fa-page__content > *,
+.notif-settings-page__content > *,
+.quick-chat-page__content > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+/* Shared blue hero */
+.settings-hero,
+.notif-settings-page__hero,
+.quick-chat-page__hero,
+.cl-settings__hero--banner,
+.auto-reply-page__hero,
+.two-fa-page__hero {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 24px 20px 22px;
+  background: linear-gradient(145deg, #3861fb 0%, #5b7cfa 48%, #7c93ff 100%);
+  color: #fff;
+  box-shadow: 0 16px 40px rgba(56, 97, 251, 0.28);
+  isolation: isolate;
+}
+
+.settings-hero__glow,
+.notif-settings-page__hero-glow,
+.quick-chat-page__hero-glow,
+.cl-settings__hero-glow,
+.auto-reply-page__hero-glow,
+.two-fa-page__hero-glow {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  top: -70px;
+  inset-inline-start: -50px;
+  pointer-events: none;
+}
+
+.settings-hero__icon,
+.notif-settings-page__hero-icon-wrap,
+.quick-chat-page__hero-icon-wrap,
+.cl-settings__hero-icon,
+.auto-reply-page__hero-icon,
+.two-fa-page__hero-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  margin-bottom: 12px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.settings-hero__title,
+.notif-settings-page__hero-title,
+.quick-chat-page__hero-title,
+.cl-settings__hero-title,
+.auto-reply-page__hero-title,
+.two-fa-page__hero-title {
+  position: relative;
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: #fff;
+}
+
+.settings-hero__lead,
+.notif-settings-page__hero-lead,
+.quick-chat-page__hero-lead,
+.cl-settings__hero-lead,
+.auto-reply-page__hero-lead,
+.two-fa-page__hero-lead {
+  position: relative;
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 40ch;
+}
+
+/* Surface cards */
+.cl-settings__card,
+.auto-reply-page__section,
+.two-fa-page__section,
+.notif-settings-page__toggle-card,
+.quick-chat-page__toggle-card,
+.quick-chat-page__steps,
+.quick-chat-page__note,
+.notif-settings-page__note,
+.auto-reply-page__intro-card,
+.two-fa-page__intro-card,
+.two-fa-page__status-card {
+  background: var(--settings-surface);
+  border: 1px solid var(--settings-line);
+  border-radius: var(--settings-radius-card);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+[data-theme="dark"] .cl-settings__card,
+[data-theme="dark"] .auto-reply-page__section,
+[data-theme="dark"] .two-fa-page__section,
+[data-theme="dark"] .notif-settings-page__toggle-card,
+[data-theme="dark"] .quick-chat-page__toggle-card,
+[data-theme="dark"] .quick-chat-page__steps,
+[data-theme="dark"] .quick-chat-page__note,
+[data-theme="dark"] .notif-settings-page__note,
+[data-theme="dark"] .auto-reply-page__intro-card,
+[data-theme="dark"] .two-fa-page__intro-card,
+[data-theme="dark"] .two-fa-page__status-card {
+  background: var(--settings-surface);
+  border-color: var(--settings-line);
+  box-shadow: none;
+}

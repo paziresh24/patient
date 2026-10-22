@@ -1,0 +1,423 @@
+/**
+ * Motion system – tokens + reusable animations (phase 1)
+ * Extend in future phases via new modifiers / primitives, not one-off keyframes.
+ */
+
+:root {
+  --motion-duration-instant: 100ms;
+  --motion-duration-fast: 160ms;
+  --motion-duration-normal: 220ms;
+  --motion-duration-slow: 320ms;
+  --motion-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --motion-ease-in-out: cubic-bezier(0.4, 0, 0.6, 1);
+  --motion-distance-sm: 8px;
+  --motion-distance-md: 16px;
+  --motion-distance-lg: 24px;
+}
+
+/* ── Page transitions (route changes) ── */
+
+@keyframes motion-page-enter-default {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes motion-page-enter-forward {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-distance-md));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes motion-page-enter-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-distance-md) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.motion-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: var(--viewport-height, 100dvh);
+  animation: motion-page-enter-default var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.motion-page--forward.motion-page--chat {
+  animation-name: motion-page-enter-forward;
+  animation-duration: var(--motion-duration-slow);
+}
+
+.motion-page--back.motion-page--list {
+  animation-name: motion-page-enter-back;
+  animation-duration: var(--motion-duration-slow);
+}
+
+.motion-page--forward.motion-page--settings,
+.motion-page--forward.motion-page--stories {
+  animation-name: motion-page-enter-forward;
+}
+
+/* Desktop split layout: no slide between list and chat */
+@media (min-width: 1081px) {
+  .motion-page--desktop-split,
+  .motion-page--desktop-split.motion-page--forward.motion-page--chat,
+  .motion-page--desktop-split.motion-page--back.motion-page--list {
+    animation: none;
+  }
+}
+
+/* ── Content reveal (skeleton → real content) ── */
+
+@keyframes motion-content-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.motion-content-enter {
+  animation: motion-content-enter var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.motion-fade-in {
+  animation: motion-content-enter var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+/* ── Overlays & modals ── */
+
+@keyframes motion-overlay-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes motion-modal-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px)) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes motion-sheet-enter {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes motion-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.motion-overlay-enter {
+  animation: motion-overlay-enter var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.motion-modal-enter {
+  animation: motion-modal-enter var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.motion-sheet-enter {
+  animation: motion-sheet-enter var(--motion-duration-slow) var(--motion-ease-out) both;
+}
+
+.motion-slide-down {
+  animation: motion-slide-down var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.motion-pop-in {
+  animation: motion-pop-in var(--motion-duration-fast) var(--motion-ease-out) both;
+}
+
+/* ── Messages (optimistic / new outgoing only) ── */
+
+@keyframes motion-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-item--appearing {
+  animation: motion-message-enter var(--motion-duration-fast) var(--motion-ease-out) both;
+}
+
+/* ── Interactive press feedback (Telegram/WhatsApp style) ── */
+
+.motion-interactive {
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-ease),
+    color var(--motion-duration-fast) var(--motion-ease),
+    border-color var(--motion-duration-fast) var(--motion-ease),
+    box-shadow var(--motion-duration-fast) var(--motion-ease),
+    transform var(--motion-duration-instant) var(--motion-ease),
+    opacity var(--motion-duration-fast) var(--motion-ease);
+}
+
+.motion-interactive:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ── Search panel ── */
+
+@keyframes motion-search-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes motion-search-item-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.motion-search-enter {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  animation: motion-search-enter var(--motion-duration-slow) var(--motion-ease-out) both;
+}
+
+.motion-search-stagger {
+  animation: motion-search-item-enter var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+/* ── Images: thumbnails + fullscreen gallery ── */
+
+@keyframes image-thumb-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes gallery-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gallery-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes gallery-content-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gallery-content-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.image-gallery-overlay--entering,
+.image-gallery-overlay--open {
+  animation: gallery-overlay-in var(--motion-duration-normal) var(--motion-ease-out) both;
+}
+
+.image-gallery-overlay--closing {
+  animation: gallery-overlay-out var(--motion-duration-normal) var(--motion-ease-in-out) both;
+  pointer-events: none;
+}
+
+.image-gallery-overlay--entering .gallery-image-container,
+.image-gallery-overlay--open .gallery-image-container,
+.image-gallery-overlay--entering .gallery-zoom-wrapper,
+.image-gallery-overlay--open .gallery-zoom-wrapper {
+  animation: gallery-content-in var(--motion-duration-slow) var(--motion-ease-out) both;
+}
+
+.image-gallery-overlay--closing .gallery-image-container,
+.image-gallery-overlay--closing .gallery-zoom-wrapper {
+  animation: gallery-content-out var(--motion-duration-normal) var(--motion-ease-in-out) both;
+}
+
+.image-gallery-item.is-thumb-loading::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    #dbe1ea 0%,
+    #eef2f7 45%,
+    #dbe1ea 90%
+  );
+  background-size: 200% 100%;
+  animation: image-thumb-shimmer 1.25s ease-in-out infinite;
+}
+
+.image-gallery-item.is-thumb-loaded::before {
+  opacity: 0;
+  transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+}
+
+.image-gallery-item .gallery-image-thumb {
+  opacity: 0;
+  transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+}
+
+.image-gallery-item.is-thumb-loaded .gallery-image-thumb {
+  opacity: 1;
+}
+
+.gallery-image-full {
+  opacity: 0;
+  transition: opacity var(--motion-duration-normal) var(--motion-ease-out);
+}
+
+.gallery-image-full.is-revealed {
+  opacity: 1;
+}
+
+.gallery-image-placeholder--shimmer {
+  position: relative;
+  width: min(72vw, 420px);
+  height: min(52vh, 360px);
+  min-height: 200px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.14) 45%,
+    rgba(255, 255, 255, 0.06) 90%
+  );
+  background-size: 200% 100%;
+  animation: image-thumb-shimmer 1.35s ease-in-out infinite;
+}
+
+/* ── Reduced motion ── */
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-page__list--pre-reveal {
+    opacity: 1;
+  }
+
+  .chat-page__list {
+    transition: none;
+  }
+
+  .motion-page,
+  .motion-content-enter,
+  .motion-fade-in,
+  .motion-overlay-enter,
+  .motion-modal-enter,
+  .motion-sheet-enter,
+  .motion-slide-down,
+  .motion-pop-in,
+  .motion-search-enter,
+  .motion-search-stagger,
+  .message-item--appearing,
+  .image-gallery-overlay--entering,
+  .image-gallery-overlay--open,
+  .image-gallery-overlay--closing,
+  .image-gallery-overlay--entering .gallery-image-container,
+  .image-gallery-overlay--open .gallery-image-container,
+  .image-gallery-overlay--closing .gallery-image-container,
+  .image-gallery-overlay--entering .gallery-zoom-wrapper,
+  .image-gallery-overlay--open .gallery-zoom-wrapper,
+  .image-gallery-overlay--closing .gallery-zoom-wrapper {
+    animation: none !important;
+  }
+
+  .image-gallery-item.is-thumb-loading::before,
+  .gallery-image-placeholder--shimmer {
+    animation: none;
+  }
+
+  .image-gallery-item .gallery-image-thumb,
+  .gallery-image-full {
+    opacity: 1;
+    transition: none;
+  }
+
+  .motion-interactive:active:not(:disabled) {
+    transform: none;
+  }
+}

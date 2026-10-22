@@ -1,0 +1,216 @@
+/* Conversation wallpaper – soft mesh, slightly colorful */
+.chat-page:not(.chat-page--list),
+.chat-page-skeleton,
+.chats-shell__wallpaper {
+  --messenger-wallpaper-base: #e8ecf2;
+  --messenger-wallpaper-mid: #e2e7ef;
+  --messenger-wallpaper-deep: #dce2eb;
+  --messenger-blob-lavender: rgba(186, 168, 255, 0.42);
+  --messenger-blob-sky: rgba(148, 198, 255, 0.4);
+  --messenger-blob-mint: rgba(152, 228, 200, 0.34);
+  --messenger-blob-blush: rgba(255, 182, 200, 0.3);
+  --messenger-blob-peach: rgba(255, 204, 168, 0.26);
+  --messenger-pattern-fine: rgba(100, 116, 139, 0.052);
+  --messenger-pattern-soft: rgba(148, 163, 184, 0.032);
+  --messenger-pattern-fine-size: 20px;
+  --messenger-pattern-soft-size: 40px;
+  --messenger-grid-size: 32px;
+  --messenger-line-color: rgba(100, 116, 139, 0.022);
+  --messenger-line-diagonal: rgba(100, 116, 139, 0.014);
+  --chat-scrim-top-rgb: 236, 240, 246;
+  --chat-scrim-mid-rgb: 230, 235, 243;
+  --chat-scrim-soft-rgb: 224, 230, 239;
+  --chat-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.58), rgba(248, 250, 253, 0.44));
+  --chat-glass-border: rgba(255, 255, 255, 0.55);
+  --chat-glass-shadow:
+    0 3px 14px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --chat-page-pattern-fine: var(--messenger-pattern-fine);
+  --chat-page-pattern-soft: var(--messenger-pattern-soft);
+  --chat-page-pattern-fine-size: var(--messenger-pattern-fine-size);
+  --chat-page-pattern-soft-size: var(--messenger-pattern-soft-size);
+  --messenger-wallpaper-image:
+    radial-gradient(ellipse 540px 400px at 94% 2%, var(--messenger-blob-lavender), transparent 66%),
+    radial-gradient(ellipse 500px 380px at 6% 98%, var(--messenger-blob-mint), transparent 68%),
+    radial-gradient(ellipse 440px 340px at 80% 90%, var(--messenger-blob-sky), transparent 70%),
+    radial-gradient(ellipse 380px 300px at 12% 16%, var(--messenger-blob-blush), transparent 72%),
+    linear-gradient(
+      168deg,
+      #f0f3f8 0%,
+      var(--messenger-wallpaper-mid) 42%,
+      var(--messenger-wallpaper-deep) 100%
+    );
+  --messenger-wallpaper-size: auto;
+  --messenger-wallpaper-position: 0 0;
+  --messenger-header-fade: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 62%,
+    rgba(var(--chat-scrim-soft-rgb), 0.1) 84%,
+    rgba(var(--chat-scrim-soft-rgb), 0) 100%
+  );
+  background-color: var(--messenger-wallpaper-base);
+  background-image: var(--messenger-wallpaper-image);
+  background-size: var(--messenger-wallpaper-size);
+  background-position: var(--messenger-wallpaper-position);
+}
+
+/* دسکتاپ split: والپیپر فقط روی shell، نه روی ChatPage داخل detail */
+.chats-shell--split.chats-shell__wallpaper .chats-shell__detail .chat-page:not(.chat-page--list) {
+  background-color: transparent;
+  background-image: none;
+}
+
+/* Chats list – clean modern grey, mostly white */
+.chat-page--list {
+  --messenger-wallpaper-base: #f3f4f6;
+  --messenger-wallpaper-mid: #eef0f3;
+  --messenger-wallpaper-deep: #e9ebef;
+  --chat-scrim-top-rgb: 249, 250, 251;
+  --chat-scrim-mid-rgb: 245, 246, 248;
+  --chat-scrim-soft-rgb: 241, 243, 245;
+  --chat-glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.9));
+  --chat-glass-border: rgba(0, 0, 0, 0.06);
+  --chat-glass-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --chat-list-island-bg: #ffffff;
+  --chat-list-island-border: rgba(0, 0, 0, 0.06);
+  --chat-list-island-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+  background-color: var(--messenger-wallpaper-base);
+  background-image:
+    radial-gradient(ellipse 720px 420px at 50% -8%, rgba(255, 255, 255, 0.92), transparent 62%),
+    linear-gradient(
+      180deg,
+      #fafbfc 0%,
+      var(--messenger-wallpaper-mid) 48%,
+      var(--messenger-wallpaper-deep) 100%
+    );
+}
+
+[data-theme="dark"] .chat-page:not(.chat-page--list),
+[data-theme="dark"] .chat-page-skeleton,
+[data-theme="dark"] .chats-shell__wallpaper {
+  --messenger-wallpaper-base: #0f1419;
+  --messenger-wallpaper-mid: #121820;
+  --messenger-wallpaper-deep: #0c1016;
+  --messenger-blob-lavender: rgba(130, 100, 220, 0.2);
+  --messenger-blob-sky: rgba(60, 130, 220, 0.18);
+  --messenger-blob-mint: rgba(45, 170, 130, 0.14);
+  --messenger-blob-blush: rgba(210, 90, 130, 0.11);
+  --messenger-blob-peach: rgba(220, 140, 70, 0.1);
+  --messenger-pattern-fine: rgba(148, 163, 184, 0.07);
+  --messenger-pattern-soft: rgba(148, 163, 184, 0.038);
+  --messenger-line-color: rgba(148, 163, 184, 0.035);
+  --messenger-line-diagonal: rgba(148, 163, 184, 0.022);
+  --chat-scrim-top-rgb: 15, 20, 25;
+  --chat-scrim-mid-rgb: 18, 24, 32;
+  --chat-scrim-soft-rgb: 22, 28, 38;
+  --chat-glass-bg: linear-gradient(145deg, rgba(30, 41, 59, 0.62), rgba(15, 23, 42, 0.52));
+  --chat-glass-border: rgba(255, 255, 255, 0.1);
+  --chat-glass-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --messenger-wallpaper-image:
+    radial-gradient(circle, var(--messenger-pattern-fine) 0.55px, transparent 0.65px),
+    radial-gradient(circle, var(--messenger-pattern-soft) 0.45px, transparent 0.55px),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0,
+      transparent calc(var(--messenger-grid-size) - 1px),
+      var(--messenger-line-color) calc(var(--messenger-grid-size) - 1px),
+      var(--messenger-line-color) var(--messenger-grid-size)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(var(--messenger-grid-size) - 1px),
+      var(--messenger-line-color) calc(var(--messenger-grid-size) - 1px),
+      var(--messenger-line-color) var(--messenger-grid-size)
+    ),
+    repeating-linear-gradient(
+      122deg,
+      transparent 0,
+      transparent 22px,
+      var(--messenger-line-diagonal) 22px,
+      var(--messenger-line-diagonal) 23px
+    ),
+    radial-gradient(ellipse 540px 400px at 94% 2%, var(--messenger-blob-lavender), transparent 66%),
+    radial-gradient(ellipse 500px 380px at 6% 98%, var(--messenger-blob-mint), transparent 68%),
+    radial-gradient(ellipse 440px 340px at 80% 90%, var(--messenger-blob-sky), transparent 70%),
+    radial-gradient(ellipse 380px 300px at 12% 16%, var(--messenger-blob-blush), transparent 72%),
+    radial-gradient(ellipse 320px 260px at 50% 44%, var(--messenger-blob-peach), transparent 76%),
+    linear-gradient(
+      168deg,
+      #141a22 0%,
+      var(--messenger-wallpaper-mid) 42%,
+      var(--messenger-wallpaper-deep) 100%
+    );
+  --messenger-wallpaper-size:
+    var(--messenger-pattern-fine-size) var(--messenger-pattern-fine-size),
+    var(--messenger-pattern-soft-size) var(--messenger-pattern-soft-size),
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
+    auto;
+  --messenger-wallpaper-position:
+    0 0,
+    calc(var(--messenger-pattern-soft-size) / 2) calc(var(--messenger-pattern-soft-size) / 2),
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0,
+    0 0;
+  --messenger-header-fade: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 62%,
+    rgba(var(--chat-scrim-soft-rgb), 0.14) 84%,
+    rgba(var(--chat-scrim-soft-rgb), 0) 100%
+  );
+  background-color: var(--messenger-wallpaper-base);
+  background-image: var(--messenger-wallpaper-image);
+  background-size: var(--messenger-wallpaper-size);
+  background-position: var(--messenger-wallpaper-position);
+}
+
+[data-theme="dark"] .chat-page--list {
+  --messenger-wallpaper-base: #111318;
+  --messenger-wallpaper-mid: #14161c;
+  --messenger-wallpaper-deep: #0e1014;
+  --chat-scrim-top-rgb: 17, 19, 24;
+  --chat-scrim-mid-rgb: 20, 22, 28;
+  --chat-scrim-soft-rgb: 24, 26, 32;
+  --chat-glass-bg: linear-gradient(145deg, rgba(28, 32, 40, 0.96), rgba(22, 25, 32, 0.92));
+  --chat-glass-border: rgba(255, 255, 255, 0.08);
+  --chat-glass-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --chat-list-island-bg: linear-gradient(145deg, rgba(32, 36, 44, 0.98), rgba(26, 29, 36, 0.94));
+  --chat-list-island-border: rgba(255, 255, 255, 0.07);
+  --chat-list-island-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background-color: var(--messenger-wallpaper-base);
+  background-image:
+    radial-gradient(ellipse 720px 420px at 50% -8%, rgba(255, 255, 255, 0.04), transparent 62%),
+    linear-gradient(
+      180deg,
+      #16181e 0%,
+      var(--messenger-wallpaper-mid) 48%,
+      var(--messenger-wallpaper-deep) 100%
+    );
+}
+
+/* Header overlay scrim: see edge-blur-scrim.css */

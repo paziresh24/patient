@@ -1,0 +1,250 @@
+/**
+ * Progressive edge blur scrims (Telegram-like).
+ * Strongest at top/bottom safe areas, fading smoothly into content.
+ */
+
+:root {
+  --hami-edge-blur-amount: 14px;
+  --hami-edge-blur-saturate: 1.1;
+  --hami-edge-top-height: calc(env(safe-area-inset-top, 0px) + 76px);
+  --hami-edge-bottom-fade-above: 12px;
+  /* Blur strip above compose — only a short fade, not full compose height */
+  --hami-edge-compose-fade-above: 24px;
+  --hami-edge-bottom-height: calc(
+    env(safe-area-inset-bottom, 0px) + var(--compose-height, 120px) + var(--hami-edge-bottom-fade-above)
+  );
+  --hami-edge-mask-top: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 18%,
+    rgba(0, 0, 0, 0.78) 42%,
+    rgba(0, 0, 0, 0.34) 68%,
+    transparent 100%
+  );
+  --hami-edge-mask-bottom-compose: linear-gradient(
+    to top,
+    #000 0%,
+    #000 22%,
+    rgba(0, 0, 0, 0.72) 44%,
+    rgba(0, 0, 0, 0.28) 68%,
+    transparent 100%
+  );
+  --hami-edge-mask-bottom: linear-gradient(
+    to top,
+    #000 0%,
+    #000 18%,
+    rgba(0, 0, 0, 0.78) 42%,
+    rgba(0, 0, 0, 0.34) 68%,
+    transparent 100%
+  );
+}
+
+/* ── Chat page: top header scrim ── */
+.chat-page:not(.chat-page--list) .chat-page__top-overlay::before,
+.chat-page-skeleton .chat-page-skeleton__top-overlay::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--hami-edge-top-height);
+  bottom: auto;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--chat-scrim-top-rgb), 0.5) 0%,
+    rgba(var(--chat-scrim-mid-rgb), 0.28) 36%,
+    rgba(var(--chat-scrim-soft-rgb), 0.1) 68%,
+    transparent 100%
+  );
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .chat-page:not(.chat-page--list) .chat-page__top-overlay::before,
+  .chat-page-skeleton .chat-page-skeleton__top-overlay::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    -webkit-mask-image: var(--hami-edge-mask-top);
+    mask-image: var(--hami-edge-mask-top);
+  }
+}
+
+/* ── Chat page: bottom compose scrim ── */
+.chat-page:not(.chat-page--list) .chat-page__compose::before {
+  top: calc(-1 * var(--hami-edge-compose-fade-above));
+  bottom: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    transparent 10%,
+    rgba(var(--chat-scrim-soft-rgb), 0.06) 32%,
+    rgba(var(--chat-scrim-mid-rgb), 0.24) 62%,
+    rgba(var(--chat-scrim-top-rgb), 0.48) 100%
+  );
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .chat-page:not(.chat-page--list) .chat-page__compose::before {
+    backdrop-filter: blur(var(--hami-edge-blur-amount)) saturate(var(--hami-edge-blur-saturate));
+    -webkit-backdrop-filter: blur(var(--hami-edge-blur-amount)) saturate(var(--hami-edge-blur-saturate));
+    -webkit-mask-image: var(--hami-edge-mask-bottom-compose);
+    mask-image: var(--hami-edge-mask-bottom-compose);
+  }
+}
+
+/* ── Chats list: top header scrim ── */
+.tickets-sidebar--fullpage .tickets-sidebar__top-overlay::before,
+.tickets-sidebar--pane .tickets-sidebar__top-overlay::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--tickets-sidebar-header-height, 64px) + env(safe-area-inset-top, 0px) + 20px);
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(var(--chat-scrim-top-rgb), 0.72) 0%,
+    rgba(var(--chat-scrim-mid-rgb), 0.38) 42%,
+    rgba(var(--chat-scrim-soft-rgb), 0.12) 72%,
+    transparent 100%
+  );
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .tickets-sidebar--fullpage .tickets-sidebar__top-overlay::before,
+  .tickets-sidebar--pane .tickets-sidebar__top-overlay::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    -webkit-mask-image: var(--hami-edge-mask-top);
+    mask-image: var(--hami-edge-mask-top);
+  }
+}
+
+/* ── Chats list: bottom edge scrim (native app only) ── */
+.tickets-sidebar--fullpage .tickets-sidebar__body {
+  position: relative;
+}
+
+html.app-native-shell .tickets-sidebar--fullpage .tickets-sidebar__body::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--hami-edge-bottom-height);
+  z-index: 12;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    rgba(var(--chat-scrim-top-rgb), 0.62) 0%,
+    rgba(var(--chat-scrim-mid-rgb), 0.3) 40%,
+    rgba(var(--chat-scrim-soft-rgb), 0.08) 72%,
+    transparent 100%
+  );
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  html.app-native-shell .tickets-sidebar--fullpage .tickets-sidebar__body::after {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    -webkit-mask-image: var(--hami-edge-mask-bottom);
+    mask-image: var(--hami-edge-mask-bottom);
+  }
+}
+
+.tickets-sidebar--fullpage .tickets-sidebar__list,
+.tickets-sidebar--fullpage .tickets-sidebar__search-results {
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
+
+.tickets-sidebar--fullpage .tickets-sidebar__list {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 24px,
+    #000 calc(100% - 32px),
+    transparent 100%
+  );
+}
+
+/* ── Stories: safe areas only (no edge blur scrim — controls stay crisp on top) ── */
+.story-viewer-progress-wrap {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.story-viewer-close {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+}
+
+.story-viewer__author--fixed {
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+}
+
+/* Capacitor Android: status bar overlay — author/close sit below system chrome */
+html.app-native-shell .story-viewer-close {
+  top: calc(18px + env(safe-area-inset-top, 0px) + 36px);
+}
+
+html.app-native-shell .story-viewer__author--fixed {
+  top: calc(16px + env(safe-area-inset-top, 0px) + 36px);
+}
+
+.story-viewer-bottom-bar {
+  bottom: calc(38px + env(safe-area-inset-bottom, 0px));
+  left: calc(16px + env(safe-area-inset-left, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+}
+
+.create-story__header {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+}
+
+.create-story__footer,
+.create-story__format-bar {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+}
+
+.stories-page {
+  min-height: var(--viewport-height, 100dvh);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+}
+
+/* ── Settings / profile pages: safe-area top bars ── */
+.quick-chat-page__topbar,
+.auto-reply-page__topbar,
+.two-fa-page__topbar {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-left: calc(12px + env(safe-area-inset-left, 0px));
+  padding-right: calc(12px + env(safe-area-inset-right, 0px));
+}
+
+/* Desktop framed window: header scrim stays gradient-only; compose keeps blur fade */
+@media (min-width: 1081px) {
+  .app-window .chat-page__top-overlay::before,
+  .app-window .chat-page-skeleton__top-overlay::before,
+  .app-window .tickets-sidebar--fullpage .tickets-sidebar__top-overlay::before,
+  .tickets-sidebar--pane .tickets-sidebar__top-overlay::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

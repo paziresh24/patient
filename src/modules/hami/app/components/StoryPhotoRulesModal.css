@@ -1,0 +1,85 @@
+.story-photo-rules-modal__header .mantine-Modal-title {
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #8a1c12;
+}
+
+.story-photo-rules-modal__content {
+  border-radius: 16px;
+  border: 1px solid #e8b4ae;
+  box-shadow: 0 12px 40px rgba(138, 28, 18, 0.18);
+}
+
+.story-photo-rules-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.story-photo-rules-modal__intro {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  font-weight: 600;
+  color: #7a241c;
+  background: #fff1ef;
+  border: 1px solid #f0c4be;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.story-photo-rules-modal__progress {
+  margin-top: 2px;
+}
+
+.story-photo-rules-modal__progress .mantine-Progress-section {
+  background: #c0392b;
+}
+
+.story-photo-rules-modal__step-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #9b2c22;
+  letter-spacing: 0.01em;
+}
+
+.story-photo-rules-modal__card {
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fff8f7 0%, #ffefec 100%);
+  border: 1px solid #e29a92;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+}
+
+.story-photo-rules-modal__title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #8a1c12;
+}
+
+.story-photo-rules-modal__text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.85;
+  color: #3d1f1b;
+  font-weight: 500;
+}
+
+.story-photo-rules-modal__actions {
+  display: flex;
+  justify-content: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.story-photo-rules-modal__actions .mantine-Button-root[data-variant="filled"],
+.story-photo-rules-modal__actions button[data-variant="filled"] {
+  background: #b83227;
+}
+
+.story-photo-rules-modal__actions .mantine-Button-root[data-variant="filled"]:hover,
+.story-photo-rules-modal__actions button[data-variant="filled"]:hover {
+  background: #9c2a21;
+}

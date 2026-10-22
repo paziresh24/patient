@@ -1,0 +1,133 @@
+/**
+ * Violation / block / report content — denser cards matching lifecycle sheet.
+ */
+
+.violation-sheet .violation-sheet__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.violation-action-modal__reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.violation-action-modal__section-label,
+.asm-card .asm-section-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--asm-muted);
+  margin-bottom: 0.1rem;
+}
+
+.violation-action-modal__reason-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  color: var(--asm-text);
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--asm-line);
+  background: color-mix(in srgb, var(--asm-bg) 80%, transparent);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.violation-action-modal__reason-item span {
+  font-size: 0.84rem;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.violation-action-modal__reason-item input[type="radio"] {
+  margin: 0;
+  accent-color: var(--asm-danger);
+  flex-shrink: 0;
+}
+
+.violation-action-modal__reason-item:hover {
+  background-color: rgba(220, 38, 38, 0.04);
+}
+
+.violation-action-modal__reason-item:has(input:checked) {
+  background-color: rgba(254, 242, 242, 0.75);
+  border-color: rgba(220, 38, 38, 0.4);
+}
+
+.violation-action-modal__preview {
+  border-radius: var(--asm-radius-ctrl);
+  border: 1px solid var(--asm-line);
+  background: color-mix(in srgb, var(--asm-bg) 80%, transparent);
+  padding: 0.5rem 0.65rem;
+}
+
+.violation-action-modal__preview-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--asm-muted);
+  margin-bottom: 0.2rem;
+}
+
+.violation-action-modal__preview-body {
+  font-size: 0.8rem;
+  color: var(--asm-text);
+  line-height: 1.45;
+  max-height: 4.4em;
+  overflow: hidden;
+}
+
+.violation-action-modal__notice {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--asm-muted);
+}
+
+/* Legacy button classes (external-link modal) */
+.violation-action-modal__btn {
+  border: 1px solid var(--asm-line);
+  background: color-mix(in srgb, var(--asm-bg) 70%, transparent);
+  border-radius: var(--asm-radius-ctrl);
+  padding: 11px 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--asm-text);
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.violation-action-modal__btn--secondary {
+  background: color-mix(in srgb, var(--asm-bg) 70%, transparent);
+  color: var(--asm-text);
+}
+
+.violation-action-modal__btn--primary {
+  background: var(--asm-danger);
+  border-color: var(--asm-danger);
+  color: #fff;
+}
+
+.violation-action-modal__btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.violation-action-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--asm-line);
+}
+
+[data-theme="dark"] .violation-action-modal__reason-item:has(input:checked) {
+  background-color: rgba(127, 29, 29, 0.22);
+  border-color: rgba(248, 113, 113, 0.28);
+}

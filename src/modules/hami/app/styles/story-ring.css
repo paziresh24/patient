@@ -1,0 +1,105 @@
+/* Story ring — حلقه با padding (بدون mask) برای لبهٔ یکدست روی همهٔ مانیتورها */
+
+.hami-story-ring {
+  --hami-story-ring-pad: 3px;
+  position: relative;
+  border: none;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  flex-shrink: 0;
+  padding: var(--hami-story-ring-pad);
+  line-height: 0;
+  width: fit-content;
+  height: fit-content;
+}
+
+/* برتری بر display:inline-block در ChatsList و مشابه */
+.chats-list .ticket-avatar-wrap.hami-story-ring,
+.chat-header__avatar-wrap.hami-story-ring,
+.story-viewer-liker-avatar-wrap.hami-story-ring {
+  display: inline-grid;
+  place-items: center;
+}
+
+.hami-story-ring--unseen {
+  background: conic-gradient(
+    from 0deg,
+    #feda75,
+    #fa7e1e,
+    #d62976,
+    #962fbf,
+    #4f5bd5,
+    #feda75
+  );
+}
+
+.hami-story-ring--seen {
+  background: #9ca3af;
+}
+
+.hami-story-ring .user-avatar-root,
+.hami-story-ring .ticket-avatar,
+.hami-story-ring .stories-strip-avatar,
+.hami-story-ring .story-viewer-liker-avatar,
+.hami-story-ring .chat-header__avatar,
+.hami-story-ring img {
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center center;
+  aspect-ratio: 1 / 1;
+  display: block;
+  border: none;
+  box-shadow: none;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin: 0;
+  justify-self: center;
+  align-self: center;
+}
+
+.hami-story-ring .user-avatar-img-layer {
+  object-position: center center;
+}
+
+/* لبهٔ داخلی تمیز؛ border داخل box تا آواتار در مرکز بماند */
+.hami-story-ring--unseen > :not(.avatar-online-dot),
+.hami-story-ring--seen > :not(.avatar-online-dot) {
+  box-sizing: border-box;
+  border: 1px solid var(--hami-story-ring-inner-edge, var(--color-bg-primary, #f2f3f5));
+}
+
+/* وقتی wrap اندازهٔ ثابت دارد (مثلاً آواتار دوتایی)، اندازه در ChatsList.css تنظیم می‌شود */
+
+[data-theme="dark"] .hami-story-ring--unseen > :not(.avatar-online-dot),
+[data-theme="dark"] .hami-story-ring--seen > :not(.avatar-online-dot) {
+  --hami-story-ring-inner-edge: var(--color-bg-primary, #1a1a1a);
+}
+
+.chat-header .hami-story-ring--unseen > :not(.avatar-online-dot),
+.chat-header .hami-story-ring--seen > :not(.avatar-online-dot) {
+  --hami-story-ring-inner-edge: #fff;
+}
+
+/* Chat header wraps the avatar in a button — inner edge belongs on the circle, not the square button */
+.chat-header .hami-story-ring--unseen > .chat-header__user-avatar-btn,
+.chat-header .hami-story-ring--seen > .chat-header__user-avatar-btn {
+  border: none;
+  border-radius: 50%;
+  overflow: visible;
+}
+
+.chat-header .hami-story-ring--unseen .chat-header__user-avatar-btn .chat-header__avatar,
+.chat-header .hami-story-ring--seen .chat-header__user-avatar-btn .chat-header__avatar,
+.chat-header .hami-story-ring--unseen .chat-header__user-avatar-btn .user-avatar-root,
+.chat-header .hami-story-ring--seen .chat-header__user-avatar-btn .user-avatar-root {
+  box-sizing: border-box;
+  border: 1px solid var(--hami-story-ring-inner-edge, #fff);
+}
+
+.hami-story-ring .avatar-online-dot {
+  z-index: 2;
+}
+
+/* اندازهٔ ثابت آواتارهای لیست چت در ChatsList.css تنظیم می‌شود */

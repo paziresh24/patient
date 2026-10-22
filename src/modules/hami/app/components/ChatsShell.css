@@ -1,0 +1,285 @@
+@import "../styles/messenger-wallpaper.css";
+
+.chats-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.chats-shell--split {
+  --chats-shell-inner-radius: 14px;
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.chats-shell--split.chats-shell__wallpaper {
+  background-attachment: scroll;
+}
+
+/* والپیپر فقط روی shell — ChatPage شفاف بماند تا گوشه گرد هماهنگ بماند */
+.chats-shell--split.chats-shell__wallpaper .chats-shell__detail .chat-page:not(.chat-page--list) {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+.chats-shell--split .chats-shell__detail .chat-page__body,
+.chats-shell--split .chats-shell__detail .chat-page__list {
+  background: transparent;
+}
+
+/* اسکرین پایین compose — همان محوی موبایل در پنل گفتگوی دسکتاپ */
+.chats-shell--split .chats-shell__detail .chat-page__list {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.chats-shell__list {
+  flex: 0 0 var(--chats-list-pane-width, 380px);
+  width: var(--chats-list-pane-width, 380px);
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overflow-x: clip;
+  background: transparent;
+  position: relative;
+  z-index: 2;
+  border-start-end-radius: var(--chats-shell-inner-radius);
+  border-end-end-radius: var(--chats-shell-inner-radius);
+  isolation: isolate;
+  contain: layout paint;
+}
+
+.chats-shell__resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  inset-inline-end: -5px;
+  width: 10px;
+  z-index: 12;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+.chats-shell__resize-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.1);
+  transition: background 0.15s ease, width 0.15s ease;
+  pointer-events: none;
+}
+
+.chats-shell__resize-handle:hover::before,
+.chats-shell__resize-handle:focus-visible::before,
+.chats-shell--resizing .chats-shell__resize-handle::before {
+  width: 2px;
+  background: rgba(56, 97, 251, 0.55);
+}
+
+.chats-shell__resize-handle:focus-visible {
+  outline: none;
+}
+
+.chats-shell__resize-handle:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(56, 97, 251, 0.35);
+}
+
+.chats-shell--resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.chats-shell--resizing .chats-shell__list,
+.chats-shell--resizing .chats-shell__detail {
+  pointer-events: none;
+}
+
+body.chats-shell-resize-active {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+body.chats-shell-resize-active * {
+  cursor: col-resize !important;
+}
+
+/* پس‌زمینه خاکستری لیست */
+.chats-shell__list::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #f3f4f6;
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+  pointer-events: none;
+}
+
+/* خط جداکننده روی لبه — بالاتر از محتوا تا زیر خط نرود */
+.chats-shell__list::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  border-inline-end: 1px solid rgba(15, 23, 42, 0.09);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.52);
+  border-start-end-radius: inherit;
+  border-end-end-radius: inherit;
+}
+
+.chats-shell__list > *:not(.chats-shell__resize-handle) {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.chats-shell__list .chat-page--list {
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  background: transparent !important;
+  background-image: none !important;
+}
+
+.chats-shell__list .tickets-sidebar--pane {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding-inline-end: 0;
+}
+
+.chats-shell__list .header-user__dropdown {
+  max-width: min(260px, calc(100% - 12px));
+}
+
+.chats-shell__list .stories-strip,
+.chats-shell__list .stories-strip-inner {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.chats-shell__detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  background: transparent;
+}
+
+.chats-shell__detail .chat-page {
+  position: absolute;
+  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  background: transparent !important;
+  background-image: none !important;
+}
+
+.chats-shell__list .chat-page {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+.chats-shell__detail .chats-empty-pane {
+  background: transparent;
+}
+
+/* Settings pages fill the conversation pane on desktop split */
+.chats-shell--split .chats-shell__detail > .cl-settings,
+.chats-shell--split .chats-shell__detail > .auto-reply-page,
+.chats-shell--split .chats-shell__detail > .si-playground,
+.chats-shell--split .chats-shell__detail > .si-sim,
+.chats-shell--split .chats-shell__detail > .two-fa-page,
+.chats-shell--split .chats-shell__detail > .notif-settings-page,
+.chats-shell--split .chats-shell__detail > .quick-chat-page {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--chats-shell-inner-radius, 14px);
+}
+
+.chats-shell--split .chats-shell__detail > .cl-settings .cl-settings__scroll,
+.chats-shell--split .chats-shell__detail > .auto-reply-page .auto-reply-page__content,
+.chats-shell--split .chats-shell__detail > .two-fa-page .two-fa-page__content,
+.chats-shell--split .chats-shell__detail > .notif-settings-page .notif-settings-page__content,
+.chats-shell--split .chats-shell__detail > .quick-chat-page .quick-chat-page__content {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.chats-shell--split.chats-shell--settings .chats-shell__detail {
+  background: var(--color-bg-primary, #f2f3f5);
+  border-radius: var(--chats-shell-inner-radius, 14px);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .chats-shell--split.chats-shell--settings .chats-shell__detail {
+  background: var(--color-bg-primary, #0b1220);
+}
+
+[data-theme="dark"] .chats-shell__list::before {
+  background: #1a1f2e;
+}
+
+[data-theme="dark"] .chats-shell__list::after {
+  border-inline-end-color: rgba(255, 255, 255, 0.1);
+  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.22);
+}
+
+[data-theme="dark"] .chats-shell__resize-handle::before {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .chats-shell__resize-handle:hover::before,
+[data-theme="dark"] .chats-shell__resize-handle:focus-visible::before,
+[data-theme="dark"] .chats-shell--resizing .chats-shell__resize-handle::before {
+  background: rgba(147, 180, 255, 0.65);
+}
+
+@media (min-width: 1400px) {
+  .chats-shell--split {
+    --chats-shell-inner-radius: 16px;
+  }
+}

@@ -1,0 +1,39 @@
+.connection-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--color-text-secondary, #707579);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.connection-line__spinner {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border: 1.6px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: connection-line-spin 0.9s linear infinite;
+}
+@keyframes connection-line-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-line__spinner { animation-duration: 2.4s; }
+}
+.connection-line__retry {
+  margin-inline-start: 4px;
+  padding: 2px 4px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-primary, #3390ec);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.connection-line__retry:disabled { opacity: 0.6; cursor: progress; }
+/* بالای فهرست گفتگوها: جای عنوان «پیام‌ها» */
+.connection-line--title { font-size: 16px; }
+.connection-line--title .connection-line__spinner { width: 13px; height: 13px; }
