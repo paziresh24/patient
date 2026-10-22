@@ -13,11 +13,13 @@ import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload } from "../api/attachments";
 import { playNewMessageBeep } from "../utils/playNewMessageBeep";
 import { publishLocalTicketListPatch } from "../utils/ticketListUpdate";
-import { showErrorToast, showSuccessToast, showWarningToast } from "../utils/notifications";
+import toast from "react-hot-toast";
+import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
+import Button from "@/common/components/atom/button";
 import { copyMessageTextsToClipboard } from "../utils/copyMessageText";
 import { ExternalPushPreviewAnchor } from "./GlobalExternalAlerts";
 import ForwardDestinationSheet from "./ForwardDestinationSheet";
-import { modals, openConfirmModal } from "../utils/modals";
 import { releaseOutboundSend } from "../utils/pendingOutboundImageCache";
 import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocalCache";
 import {
@@ -334,6 +336,55 @@ import { setTicketPinnedMessage } from "../api/pinnedMessage";
 import "./ChatPageIndicators.css";
 import "./ChatPage.css";
 
+// react-hot-toast replacements for the old Mantine notification helpers
+function showErrorToast(message) {
+  if (!message) return;
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+}
+function showSuccessToast(message) {
+  if (!message) return;
+  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, { duration: 2500 });
+}
+function showWarningToast(message) {
+  if (!message) return;
+  toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+}
+
+const GLASS_SHADOW_AMBER = "shadow-[0_4px_16px_rgba(245,158,11,0.1),inset_0_1px_0_rgba(255,255,255,0.65)]";
+const REOPEN_BTN =
+  "mt-1 cursor-pointer rounded-full border border-white/20 bg-primary px-3.5 py-2 text-[0.8125rem] font-bold text-white shadow-[0_3px_12px_rgba(56,97,251,0.28)] transition [font-family:inherit] enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70";
+const REOPEN_BTN_SECONDARY = "border-slate-200 bg-transparent text-slate-500 shadow-none";
+const APPROVE_BTN =
+  "cursor-pointer rounded-full border border-white/20 bg-gradient-to-br from-emerald-400 to-green-600 px-3.5 py-2 text-[0.8125rem] font-bold text-white shadow-[0_3px_12px_rgba(34,197,94,0.24)] transition enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70";
+const APPROVE_BTN_SECONDARY =
+  "border-white/50 bg-none bg-white/40 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] enabled:hover:bg-white/60";
+const BANNER_SLOT = "mx-2.5 mb-2 box-border w-[calc(100%_-_20px)] max-w-[calc(100%_-_20px)]";
+const ICON_BTN =
+  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/45 bg-white/35 transition hover:bg-white/55 active:scale-[0.96]";
+const NOTIF_BANNER = classNames(
+  "chat-page__notifications-banner flex min-h-[34px] shrink-0 items-center gap-2 rounded-[14px] border border-blue-300/40 bg-gradient-to-br from-white/95 to-sky-50/85 py-[5px] pe-2 ps-1.5 backdrop-blur-[12px] shadow-[0_2px_10px_rgba(56,97,251,0.08),inset_0_1px_0_rgba(255,255,255,0.72)]",
+  BANNER_SLOT
+);
+const NOTIF_ICON =
+  "inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-white/45 bg-white/35 text-primary backdrop-blur-[8px] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]";
+const NOTIF_TEXT =
+  "m-0 min-w-0 flex-1 text-[0.72rem] font-semibold leading-[1.35] text-slate-900 max-[380px]:text-[0.68rem]";
+const NOTIF_BTN =
+  "chat-page__notifications-banner-btn inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-white/20 bg-primary px-[9px] py-1 text-[0.68rem] font-bold text-white shadow-[0_1px_6px_rgba(56,97,251,0.22)] transition enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-wait disabled:opacity-70 max-[380px]:px-[7px]";
+const NOTIF_CLOSE = classNames(ICON_BTN, "text-slate-500 hover:text-slate-900 [&_svg]:pointer-events-none [&_svg]:block");
+const GLASS_BAR =
+  "rounded-[var(--chat-glass-radius,22px)] border border-[color:var(--chat-glass-border,rgba(15,23,42,0.08))] backdrop-blur-[16px] [background:var(--chat-glass-bg,rgba(255,255,255,0.82))] [box-shadow:var(--chat-glass-shadow,0_8px_32px_rgba(15,23,42,0.08))]";
+const SEL_BAR_BTN =
+  "inline-flex min-h-11 min-w-[120px] cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary px-5 text-[15px] font-semibold text-white enabled:hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45";
+const SEL_BAR_BTN_SECONDARY =
+  "border-[1.5px] border-primary bg-transparent text-primary enabled:hover:bg-primary/10 enabled:hover:brightness-100";
+const PINNED_BAR =
+  "chat-page__pinned-bar mt-1.5 flex items-center gap-1 rounded-[14px] border border-slate-200 bg-white py-1 pe-1 ps-1.5 [direction:rtl]";
+const PINNED_MAIN =
+  "flex min-w-0 flex-1 cursor-pointer items-stretch gap-2 border-0 bg-transparent px-1.5 py-0.5 text-start [font:inherit]";
+const PINNED_CLOSE =
+  "flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400";
+
 function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -420,15 +471,29 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
               ? "امکان ارسال پیام جدید برای شما وجود ندارد. می‌توانید درخواست باز کردن گفتگو را ارسال کنید تا در صورت تایید، گفتگو باز شود."
               : "این گفتگو قدیمی است و امکان بازگشایی ندارد.";
 
-  const stateClass = reopenRequested
-    ? "chat-page__cannot-reopen--pending"
-    : hasAssignee && allowReopen
-      ? "chat-page__cannot-reopen--closed"
-      : "chat-page__cannot-reopen--legacy";
+  const stateKind = reopenRequested ? "pending" : hasAssignee && allowReopen ? "closed" : "legacy";
+  const stateClass = `chat-page__cannot-reopen--${stateKind}`;
 
   return (
-    <div className={`chat-page__cannot-reopen ${stateClass}`}>
-      <div className="chat-page__cannot-reopen-icon" aria-hidden="true">
+    <div
+      className={classNames(
+        "chat-page__cannot-reopen flex w-full items-start gap-3 rounded-[var(--chat-glass-radius,22px)] border px-3.5 py-3 text-start backdrop-blur-[14px]",
+        GLASS_SHADOW_AMBER,
+        stateKind === "pending" &&
+          "border-blue-300/50 bg-gradient-to-br from-white/95 to-sky-50/85 shadow-[0_4px_16px_rgba(56,97,251,0.1),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        stateKind === "closed" && "border-amber-200/55 bg-gradient-to-br from-amber-50/95 to-amber-100/80",
+        stateKind === "legacy" &&
+          "border-slate-300/55 bg-gradient-to-br from-white/90 to-slate-100/85 shadow-[0_4px_16px_rgba(100,116,139,0.08),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        stateClass
+      )}
+    >
+      <div
+        className={classNames(
+          "inline-flex size-[38px] shrink-0 items-center justify-center rounded-xl border border-white/45 bg-white/35 backdrop-blur-[8px] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]",
+          stateKind === "pending" ? "text-primary" : stateKind === "legacy" ? "text-slate-500" : "text-amber-600"
+        )}
+        aria-hidden="true"
+      >
         {reopenRequested ? (
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
@@ -441,11 +506,11 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
           </svg>
         )}
       </div>
-      <div className="chat-page__cannot-reopen-body">
-        <p className="chat-page__cannot-reopen-title">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+        <p className="m-0 text-sm font-semibold leading-[1.4] text-slate-800">
           {reopenRequested ? "درخواست بازگشایی ارسال شد" : blockedTitle}
         </p>
-        <p className="chat-page__cannot-reopen-text">
+        <p className="m-0 text-[13px] leading-[1.65] text-slate-500">
           {reopenRequested
             ? "پس از تایید ایشان، می‌توانید پیام جدید ارسال کنید."
             : blockedText}
@@ -453,7 +518,7 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
         {hasAssignee && !reopenRequested && allowReopen && !showReasonInput && (
           <button
             type="button"
-            className="chat-page__request-reopen-btn"
+            className={classNames("chat-page__request-reopen-btn", REOPEN_BTN)}
             onClick={handleRequestReopen}
             disabled={loading}
           >
@@ -461,18 +526,18 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
           </button>
         )}
         {showReasonInput && (
-          <div className="chat-page__reopen-reason">
+          <div className="mt-1 flex w-full flex-col gap-2">
             <textarea
-              className="chat-page__reopen-reason-input"
+              className="min-h-[72px] w-full resize-y rounded-[10px] border border-slate-200 px-3 py-2.5 text-sm [font-family:inherit]"
               rows={3}
               placeholder="دلیل درخواست بازگشایی را بنویسید..."
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-            <div className="chat-page__reopen-reason-actions">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                className="chat-page__request-reopen-btn"
+                className={classNames("chat-page__request-reopen-btn", REOPEN_BTN)}
                 onClick={handleSubmitReason}
                 disabled={loading}
               >
@@ -480,7 +545,7 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
               </button>
               <button
                 type="button"
-                className="chat-page__request-reopen-btn chat-page__request-reopen-btn--secondary"
+                className={classNames("chat-page__request-reopen-btn", REOPEN_BTN, REOPEN_BTN_SECONDARY)}
                 onClick={() => {
                   setShowReasonInput(false);
                   setError(null);
@@ -492,7 +557,7 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
             </div>
           </div>
         )}
-        {error && <p className="chat-page__cannot-reopen-error">{error}</p>}
+        {error && <p className="m-0 text-xs text-red-600">{error}</p>}
       </div>
     </div>
   );
@@ -549,17 +614,17 @@ function ApproveReopenSection({ ticket, ticketId, onApproveSuccess }) {
   };
 
   return (
-    <div className="chat-page__approve-reopen">
-      <p>آغاز کننده گفتگو می‌خواهد برای شما پیامی بفرستد.</p>
+    <div className="chat-page__approve-reopen flex w-full flex-col items-center gap-2.5 rounded-[var(--chat-glass-radius,22px)] border border-green-300/45 bg-gradient-to-br from-green-50/95 to-green-100/80 px-3.5 py-3 text-center backdrop-blur-[14px] shadow-[0_4px_16px_rgba(34,197,94,0.1),inset_0_1px_0_rgba(255,255,255,0.65)]">
+      <p className="m-0 text-[13px] text-slate-800">آغاز کننده گفتگو می‌خواهد برای شما پیامی بفرستد.</p>
       {reason && (
-        <p className="chat-page__approve-reopen-reason">
+        <p className="m-0 mb-2 rounded-[10px] bg-slate-50 px-3 py-2.5 text-[13px] leading-normal text-slate-800">
           <strong>دلیل:</strong> {reason}
         </p>
       )}
-      <div className="chat-page__approve-reopen-actions">
+      <div className="flex flex-wrap justify-center gap-2.5">
         <button
           type="button"
-          className="chat-page__approve-reopen-btn"
+          className={classNames("chat-page__approve-reopen-btn", APPROVE_BTN)}
           onClick={handleApprove}
           disabled={loading || rejecting}
         >
@@ -567,14 +632,14 @@ function ApproveReopenSection({ ticket, ticketId, onApproveSuccess }) {
         </button>
         <button
           type="button"
-          className="chat-page__approve-reopen-btn chat-page__approve-reopen-btn--secondary"
+          className={classNames("chat-page__approve-reopen-btn chat-page__approve-reopen-btn--secondary", APPROVE_BTN, APPROVE_BTN_SECONDARY)}
           onClick={handleReject}
           disabled={loading || rejecting}
         >
           {rejecting ? "در حال رد..." : "نه نیازی نیست"}
         </button>
       </div>
-      {error && <p className="chat-page__approve-reopen-error">{error}</p>}
+      {error && <p className="m-0 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
@@ -1058,6 +1123,9 @@ export default function ChatPage() {
     setEditingMessage({ id: message?.id, body, quoted_message: qMsg });
   }, []);
 
+  const [forwardSheet, setForwardSheet] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+
   const handleForwardMessage = useCallback(
     (messageOrMessages) => {
       const list = Array.isArray(messageOrMessages) ? messageOrMessages : [messageOrMessages];
@@ -1065,39 +1133,7 @@ export default function ChatPage() {
       if (!valid.length) return;
       const cached = loadTicketsSidebarCacheFromStorage({ allowStale: true });
       const initialRecentTickets = Array.isArray(cached?.tickets) ? cached.tickets : [];
-      modals.open({
-        modalId: "forward-destination",
-        dir: "rtl",
-        centered: true,
-        yOffset: 0,
-        withCloseButton: false,
-        padding: 0,
-        closeOnClickOutside: true,
-        transitionProps: { transition: "pop", duration: 220 },
-        overlayProps: {
-          backgroundOpacity: 0.45,
-          blur: 6,
-          color: "#0f172a",
-        },
-        classNames: {
-          root: "forward-destination-sheet-modal__root",
-          inner: "forward-destination-sheet-modal__inner",
-          content: "forward-destination-sheet-modal",
-          body: "forward-destination-sheet-modal__body",
-        },
-        children: (
-          <ForwardDestinationSheet
-            messages={valid}
-            excludeTicketId={id}
-            currentUserRemoteId={currentUserRemoteId}
-            initialRecentTickets={initialRecentTickets}
-            onClose={() => modals.closeAll()}
-            onForwarded={({ ticketId }) => {
-              if (ticketId != null) navigate(`/chats/${ticketId}`);
-            }}
-          />
-        ),
-      });
+      setForwardSheet({ messages: valid, initialRecentTickets });
     },
     [id, currentUserRemoteId, navigate]
   );
@@ -1687,33 +1723,29 @@ export default function ChatPage() {
   const handleDeleteSelectedMessages = useCallback(() => {
     const targets = selectedDeletable;
     if (!targets.length) return;
-    openConfirmModal({
-      title: targets.length === 1 ? "حذف پیام" : `حذف ${targets.length} پیام`,
-      children:
-        targets.length === 1
-          ? "این پیام برای هر دو طرف حذف می‌شود."
-          : "این پیام‌ها برای هر دو طرف حذف می‌شوند.",
-      labels: { confirm: "حذف", cancel: "انصراف" },
-      confirmProps: { color: "red" },
-      onConfirm: async () => {
-        let failed = 0;
-        for (const m of targets) {
-          try {
-            const res = await fetch(getApiUrl(`/messages/${m.id}`), {
-              method: "DELETE",
-              credentials: "include",
-            });
-            if (!res.ok) failed += 1;
-          } catch {
-            failed += 1;
-          }
-        }
-        await refetchTicket();
-        handleExitSelectionMode();
-        if (failed) showErrorToast(`${failed} پیام حذف نشد.`);
-      },
-    });
-  }, [selectedDeletable, refetchTicket, handleExitSelectionMode]);
+    setDeleteConfirm({ targets });
+  }, [selectedDeletable]);
+
+  const confirmDeleteSelectedMessages = useCallback(async () => {
+    const targets = deleteConfirm?.targets || [];
+    setDeleteConfirm(null);
+    if (!targets.length) return;
+    let failed = 0;
+    for (const m of targets) {
+      try {
+        const res = await fetch(getApiUrl(`/messages/${m.id}`), {
+          method: "DELETE",
+          credentials: "include",
+        });
+        if (!res.ok) failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    await refetchTicket();
+    handleExitSelectionMode();
+    if (failed) showErrorToast(`${failed} پیام حذف نشد.`);
+  }, [deleteConfirm, refetchTicket, handleExitSelectionMode]);
 
   const handleCopySelectedMessages = useCallback(async () => {
     const selected = mergedMessages.filter(
@@ -2835,7 +2867,10 @@ export default function ChatPage() {
 
   if (!id) {
     return (
-      <div className="chat-page chat-page--empty" dir="rtl">
+      <div
+        className="chat-page chat-page--empty flex h-[var(--viewport-height,100dvh)] min-h-0 items-center justify-center p-4 text-center max-[319px]:h-full max-[319px]:min-h-full"
+        dir="rtl"
+      >
         <ErrorState
           status={400}
           message="شناسه چت را در آدرس وارد کنید. مثال: /chats/123"
@@ -2894,7 +2929,10 @@ export default function ChatPage() {
   return (
       <div
         ref={chatPageRef}
-        className={`chat-page${showFullSkeleton ? " chat-page-skeleton" : ""}${betaCompactTopEnabled && !showFullSkeleton ? " chat-page--fade-bottom" : ""}`}
+        className={classNames("chat-page", {
+          "chat-page-skeleton": showFullSkeleton,
+          "chat-page--fade-bottom": betaCompactTopEnabled && !showFullSkeleton,
+        })}
         dir="rtl"
         aria-busy={showFullSkeleton || showMessagesSkeleton || undefined}
         style={{
@@ -2916,12 +2954,15 @@ export default function ChatPage() {
           </>
         ) : (
           <>
-        <div className="chat-page__top-overlay" ref={topOverlayRef}>
+        <div
+          className="chat-page__top-overlay pointer-events-none absolute inset-x-0 top-0 z-20 [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1] [&>.external-push-preview-anchor]:mx-2.5 [&>.external-push-preview-anchor]:mb-2 [&>.external-push-preview-anchor]:box-border [&>.external-push-preview-anchor]:w-[calc(100%_-_20px)] [&>.external-push-preview-anchor]:max-w-[calc(100%_-_20px)]"
+          ref={topOverlayRef}
+        >
         {selectionMode ? (
-          <div className="chat-page__selection-header" dir="rtl">
+          <div className={classNames("chat-page__selection-header mx-2 flex min-h-14 items-center gap-3 px-3 py-2", GLASS_BAR)} dir="rtl">
             <button
               type="button"
-              className="chat-page__selection-header-btn"
+              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 hover:bg-slate-900/[0.06]"
               onClick={handleExitSelectionMode}
               aria-label="لغو انتخاب"
             >
@@ -2930,12 +2971,12 @@ export default function ChatPage() {
                 <line x1="6" y1="6" x2="18" y2="18" />
               </svg>
             </button>
-            <span className="chat-page__selection-header-count">
+            <span className="flex-1 text-center text-[15px] font-semibold text-slate-900">
               {selectedCount.toLocaleString("fa-IR")} انتخاب شده
             </span>
             <button
               type="button"
-              className="chat-page__selection-header-btn chat-page__selection-header-btn--text"
+              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 hover:bg-slate-900/[0.06] text-sm font-semibold !text-primary"
               onClick={handleSelectAllForwardable}
             >
               همه
@@ -2971,17 +3012,17 @@ export default function ChatPage() {
           void apptDismissed;
           if (dismissed) return null;
           return (
-            <div className="chat-page__pinned-bar" role="region" aria-label="نوبت امروز">
-              <button type="button" className="chat-page__pinned-main" onClick={() => openChatInfoSheet()}>
-                <span className="chat-page__pinned-accent" aria-hidden />
-                <span className="chat-page__pinned-text">
-                  <b>نوبت امروز</b>
-                  <span>ساعت {appt.time}</span>
+            <div className={PINNED_BAR} role="region" aria-label="نوبت امروز">
+              <button type="button" className={PINNED_MAIN} onClick={() => openChatInfoSheet()}>
+                <span className="w-[3px] flex-none rounded-sm bg-primary" aria-hidden />
+                <span className="flex min-w-0 flex-col">
+                  <b className="text-xs font-semibold text-primary">نوبت امروز</b>
+                  <span className="truncate text-[13px] text-slate-700">ساعت {appt.time}</span>
                 </span>
               </button>
               <button
                 type="button"
-                className="chat-page__pinned-close"
+                className={PINNED_CLOSE}
                 aria-label="بستن تا آخر امروز"
                 onClick={() => {
                   try {
@@ -3016,12 +3057,12 @@ export default function ChatPage() {
           <ChatInfoCoachMarks ready={!!ticket} otherName={otherPersonName} />
         )}
         {ticket?.pinned_message ? (
-          <div className="chat-page__pinned-bar" role="region" aria-label="پیام سنجاق‌شده">
-            <button type="button" className="chat-page__pinned-main" onClick={jumpToPinnedMessage}>
-              <span className="chat-page__pinned-accent" aria-hidden />
-              <span className="chat-page__pinned-text">
-                <b>پیام سنجاق‌شده</b>
-                <span>
+          <div className={PINNED_BAR} role="region" aria-label="پیام سنجاق‌شده">
+            <button type="button" className={PINNED_MAIN} onClick={jumpToPinnedMessage}>
+              <span className="w-[3px] flex-none rounded-sm bg-primary" aria-hidden />
+              <span className="flex min-w-0 flex-col">
+                <b className="text-xs font-semibold text-primary">پیام سنجاق‌شده</b>
+                <span className="truncate text-[13px] text-slate-700">
                   {ticket.pinned_message.body ||
                     (ticket.pinned_message.has_attachments ? "پیوست" : "پیام")}
                 </span>
@@ -3030,7 +3071,7 @@ export default function ChatPage() {
             {viewerIsParticipant ? (
               <button
                 type="button"
-                className="chat-page__pinned-close"
+                className={PINNED_CLOSE}
                 onClick={() => handleSetPinnedMessage(null)}
                 aria-label="برداشتن سنجاق"
                 title="برداشتن سنجاق"
@@ -3043,20 +3084,26 @@ export default function ChatPage() {
           </div>
         ) : null}
         {deleteError && (
-          <div className="chat-page__delete-error" role="alert">
+          <div
+            className={classNames(
+              "chat-page__delete-error flex shrink-0 items-center justify-between gap-2 rounded-[var(--app-alert-radius,var(--chat-glass-radius,22px))] border border-[color:var(--app-alert-error-border)] px-3.5 py-2.5 text-[0.8125rem] font-semibold leading-[1.45] text-[color:var(--app-alert-error-color)] backdrop-blur-[14px] [background:var(--app-alert-error-bg)] [box-shadow:var(--app-alert-error-shadow)]",
+              BANNER_SLOT
+            )}
+            role="alert"
+          >
             {deleteError}
-            <button type="button" className="chat-page__delete-error-dismiss" onClick={() => setDeleteError(null)} aria-label="بستن">
+            <button type="button" className={classNames(ICON_BTN, "text-[1.1rem] leading-none text-inherit")} onClick={() => setDeleteError(null)} aria-label="بستن">
               ×
             </button>
           </div>
         )}
         {showNotificationsBanner && (
           <div
-            className="chat-page__notifications-banner"
+            className={NOTIF_BANNER}
             role="region"
             aria-label="از دریافت پیام‌های جدید با خبر شوید"
           >
-            <div className="chat-page__notifications-banner-icon" aria-hidden="true">
+            <div className={NOTIF_ICON} aria-hidden="true">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="14"
@@ -3072,19 +3119,19 @@ export default function ChatPage() {
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
             </div>
-            <p className="chat-page__notifications-banner-text">
+            <p className={NOTIF_TEXT}>
               از دریافت پیام‌های جدید با خبر شوید
             </p>
             <button
               type="button"
-              className="chat-page__notifications-banner-btn"
+              className={NOTIF_BTN}
               onClick={handleEnableNotifications}
             >
               فعال‌سازی
             </button>
             <button
               type="button"
-              className="chat-page__notifications-banner-close"
+              className={NOTIF_CLOSE}
               onClick={dismissNotificationsBanner}
               aria-label="بستن"
               title="بستن"
@@ -3109,11 +3156,11 @@ export default function ChatPage() {
         )}
         {showSmsNotificationsBanner && (
           <div
-            className="chat-page__notifications-banner"
+            className={NOTIF_BANNER}
             role="region"
             aria-label="خاموش کردن اطلاع‌رسانی پیامکی"
           >
-            <div className="chat-page__notifications-banner-icon" aria-hidden="true">
+            <div className={NOTIF_ICON} aria-hidden="true">
               <svg
                 xmlns="http://www.w3.org/2000/svg"
                 width="14"
@@ -3128,12 +3175,12 @@ export default function ChatPage() {
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
               </svg>
             </div>
-            <p className="chat-page__notifications-banner-text">
+            <p className={NOTIF_TEXT}>
               پوش نوتیفیکیشن فعال است؛ برای جلوگیری از اطلاع‌رسانی دوگانه می‌توانید پیامک را خاموش کنید.
             </p>
             <button
               type="button"
-              className="chat-page__notifications-banner-btn"
+              className={NOTIF_BTN}
               onClick={handleDisableSmsNotifications}
               disabled={smsDisabling}
             >
@@ -3141,7 +3188,7 @@ export default function ChatPage() {
             </button>
             <button
               type="button"
-              className="chat-page__notifications-banner-close"
+              className={NOTIF_CLOSE}
               onClick={dismissSmsNotificationsBanner}
               aria-label="بستن"
               title="بستن"
@@ -3166,11 +3213,11 @@ export default function ChatPage() {
         )}
         <ExternalPushPreviewAnchor variant="chat" />
         </div>
-        <div className="chat-page__body">
+        <div className="chat-page__body absolute inset-0 z-[1] overflow-hidden">
           {showScrollToBottom && (
             <button
               type="button"
-              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive"
+              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive absolute bottom-[calc(var(--compose-height,150px)_+_8px)] start-5 z-10 flex size-11 cursor-pointer items-center justify-center overflow-visible rounded-full border border-white/60 bg-[rgba(253,254,255,0.9)] text-slate-500 shadow-[0_4px_24px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] transition hover:border-white/70 hover:bg-[rgba(251,252,255,0.85)] hover:text-primary hover:shadow-[0_4px_24px_rgba(56,97,251,0.15)]"
               onClick={() => {
                 // کادر تازه (beta): اگر پیام تازه آمده، به اولینش برو
                 const key = betaNewBelow.firstKey;
@@ -3192,14 +3239,18 @@ export default function ChatPage() {
                 <path d="M19 12l-7 7-7-7" />
               </svg>
               {betaNewBelow.count > 0 ? (
-                <span className="chat-page__scroll-badge">
+                <span className="absolute -top-1.5 -start-1 min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] text-white">
                   {betaNewBelow.count > 99 ? "99+" : betaNewBelow.count.toLocaleString("fa-IR")}
                 </span>
               ) : null}
             </button>
           )}
           <div
-            className={`chat-page__list scrollbar-auto-hide${isListScrolling ? " scrollbar-auto-hide--active" : ""}${!messagesRevealed && mergedMessages.length > 0 ? " chat-page__list--pre-reveal" : ""}`}
+            className={classNames(
+              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-2.5 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [transition:opacity_var(--motion-duration-fast,160ms)_var(--motion-ease-out,ease-out)] [&>.message-list]:mt-auto",
+              { "scrollbar-auto-hide--active": isListScrolling },
+              { "chat-page__list--pre-reveal opacity-0": !messagesRevealed && mergedMessages.length > 0 }
+            )}
             ref={listRef}
             onScroll={handleScroll}
           >
@@ -3225,7 +3276,7 @@ export default function ChatPage() {
             )}
             {loadingOlder && (
             <GlassLoadIndicator
-              className="chat-page__older-loader"
+              className="chat-page__older-loader mx-auto mb-2.5 flex justify-center"
               size="sm"
               label="در حال بارگذاری پیام‌های قبلی"
             />
@@ -3281,12 +3332,15 @@ export default function ChatPage() {
           )}
           {showSmartIntakeTyping && <SmartIntakeTypingIndicator />}
           </div>
-          <div className="chat-page__compose" ref={composeRef}>
+          <div
+          className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-2.5 pb-[calc(18px_+_env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:z-0 before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
+          ref={composeRef}
+        >
           {selectionMode ? (
-            <div className="chat-page__selection-bar" dir="rtl">
+            <div className={classNames("chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 px-4 py-2.5", GLASS_BAR)} dir="rtl">
               <button
                 type="button"
-                className="chat-page__selection-bar-btn chat-page__selection-bar-btn--secondary"
+                className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY)}
                 disabled={selectedCount === 0}
                 onClick={handleCopySelectedMessages}
               >
@@ -3299,7 +3353,7 @@ export default function ChatPage() {
               {selectedDeletable.length > 0 && (
                 <button
                   type="button"
-                  className="chat-page__selection-bar-btn chat-page__selection-bar-btn--secondary chat-page__selection-bar-btn--danger"
+                  className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY, "border-red-600/50 text-red-600")}
                   onClick={handleDeleteSelectedMessages}
                 >
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -3312,7 +3366,7 @@ export default function ChatPage() {
               )}
               <button
                 type="button"
-                className="chat-page__selection-bar-btn"
+                className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN)}
                 disabled={selectedCount === 0}
                 onClick={handleForwardSelectedMessages}
               >
@@ -3327,7 +3381,7 @@ export default function ChatPage() {
             </div>
           ) : (
           <>
-          <div className="chat-page__compose-island-row">
+          <div className="flex w-full min-w-0 flex-row items-stretch gap-2 [&_.ticket-data-tags__wrapper]:min-w-0 [&_.ticket-data-tags__wrapper]:flex-1">
             {!tagsIslandCollapsed &&
               (showEasybookPaidInHeader || showQuickChatInChat || showMarhamInChat) && (
                 <ChatPageComposeIndicators
@@ -3472,6 +3526,48 @@ export default function ChatPage() {
             }
           />
         )}
+        <Modal
+          isOpen={!!forwardSheet}
+          onClose={() => setForwardSheet(null)}
+          noHeader
+          noLine
+          name="forward-destination"
+          className="h-[min(88vh,680px)] md:h-[min(78vh,560px)] md:w-[28rem]"
+          bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
+        >
+          {forwardSheet && (
+            <ForwardDestinationSheet
+              messages={forwardSheet.messages}
+              excludeTicketId={id}
+              currentUserRemoteId={currentUserRemoteId}
+              initialRecentTickets={forwardSheet.initialRecentTickets}
+              onClose={() => setForwardSheet(null)}
+              onForwarded={({ ticketId }) => {
+                if (ticketId != null) navigate(`/chats/${ticketId}`);
+              }}
+            />
+          )}
+        </Modal>
+        <Modal
+          isOpen={!!deleteConfirm}
+          onClose={() => setDeleteConfirm(null)}
+          name="delete-messages"
+          title={deleteConfirm?.targets?.length === 1 ? "حذف پیام" : `حذف ${deleteConfirm?.targets?.length || 0} پیام`}
+        >
+          <p className="m-0 mb-5 text-sm leading-7 text-slate-700">
+            {deleteConfirm?.targets?.length === 1
+              ? "این پیام برای هر دو طرف حذف می‌شود."
+              : "این پیام‌ها برای هر دو طرف حذف می‌شوند."}
+          </p>
+          <div className="flex gap-3">
+            <Button theme="error" className="flex-1" onClick={confirmDeleteSelectedMessages}>
+              حذف
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={() => setDeleteConfirm(null)}>
+              انصراف
+            </Button>
+          </div>
+        </Modal>
         <EasybookPaidInfoModal open={paidInfoOpen} onClose={() => setPaidInfoOpen(false)} />
         <QuickChatInfoModal
           open={quickChatInfoOpen}

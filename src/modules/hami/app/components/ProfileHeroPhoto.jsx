@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { isPazireshPicUrl, withoutPazireshAvatarThumbParam } from "../utils/pazireshAvatarUrl";
 import { loadPazireshPicUrl } from "../utils/pazireshAvatarLoader";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import classNames from "@/common/utils/classNames";
 import { getAvatarColorForUser, getAvatarInitials } from "./UserAvatar";
 
 /**
@@ -58,19 +59,19 @@ export default function ProfileHeroPhoto({
   const showFallback = !displaySrc || failed || !loaded;
 
   return (
-    <div className={`profile-hero-photo ${className}`.trim()}>
+    <div className={classNames("absolute inset-0", className)}>
       <div
-        className="profile-hero-photo__fallback"
+        className="absolute inset-0 flex size-full items-center justify-center transition-opacity duration-[350ms]"
         style={{ backgroundColor: bg, opacity: showFallback ? 1 : 0 }}
         aria-hidden={!showFallback}
       >
-        <span className="profile-hero-photo__initials">{initials}</span>
+        <span className="text-[1.9rem] font-bold text-white/90">{initials}</span>
       </div>
       {displaySrc && !failed && (
         <img
           src={displaySrc}
           alt={alt}
-          className="profile-hero-photo__img"
+          className="absolute inset-0 size-full object-cover object-top transition-opacity duration-[350ms]"
           style={{ opacity: loaded ? 1 : 0 }}
           decoding="async"
           onLoad={() => setLoaded(true)}

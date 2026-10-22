@@ -12,7 +12,9 @@ import AppSheetModal from "../AppSheetModal";
 import { DEFAULT_SCOPE, normalizeScope } from "../../api/healthRecord";
 import { formatRecordDate } from "./formatRecordDate";
 import { toPersianDigits } from "../../utils/persianDate";
-import "./healthRecordPage.css";
+import Button from "@/common/components/atom/button";
+import SiteSwitch from "@/common/components/atom/switch";
+import { cn, HR } from "./hrUi";
 
 const TOGGLES = [
   ["visits", "ویزیت‌ها", null],
@@ -24,14 +26,13 @@ const TOGGLES = [
 
 function Switch({ label, sub, checked, onChange }) {
   return (
-    <label className="hrp-switch hrs-switch">
-      <span className="hrs-switch__text">
+    <div className={HR.switchRow}>
+      <span className={cn(HR.hrsSwitchText, "cursor-pointer")} onClick={() => onChange(!checked)}>
         <span>{label}</span>
-        {sub && <span className="hrs-sub">{sub}</span>}
+        {sub && <span className={HR.hrsSub}>{sub}</span>}
       </span>
-      <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span className="hrp-switch__track" aria-hidden />
-    </label>
+      <SiteSwitch role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </div>
   );
 }
 
@@ -125,11 +126,11 @@ export default function HealthRecordScopeSheet({
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className="hrp-sheet"
+      className={HR.sheet}
       header={
-        <div className="hrp-sheet__head">
-          <div className="hrp-sheet__title">{who} چه ببیند؟</div>
-          <button type="button" className="hrp-icon-btn hrp-sheet__close" onClick={onClose} aria-label="بستن">
+        <div className={HR.sheetHead}>
+          <div className={HR.sheetTitle}>{who} چه ببیند؟</div>
+          <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
@@ -137,22 +138,22 @@ export default function HealthRecordScopeSheet({
         </div>
       }
       footer={
-        <div className="hrp-sheet__foot">
-          <button type="button" className="hr-btn hr-btn--primary hrs-confirm" disabled={busy} onClick={() => onConfirm?.(draft)}>
+        <div className={HR.sheetFoot}>
+          <Button block disabled={busy} onClick={() => onConfirm?.(draft)}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="hrs" dir="rtl">
-        <div className="hrs-group">
+      <div className={HR.hrs} dir="rtl">
+        <div className={HR.hrsGroup}>
           {TOGGLES.map(([k, label, sub]) => (
             <Switch key={k} label={label} sub={sub} checked={Boolean(draft[k])} onChange={set(k)} />
           ))}
         </div>
 
         {total > 0 && (
-          <div className="hrs-group">
+          <div className={HR.hrsGroup}>
             <Switch
               label="موارد مشخص را پنهان کن"
               sub={hidden.size ? `${toPersianDigits(String(hidden.size))} مورد پنهان` : null}
@@ -165,20 +166,20 @@ export default function HealthRecordScopeSheet({
             {pick && (
               <>
                 {total > 8 && (
-                  <input className="hrp-input hrs-search" type="search" placeholder="جست‌وجو در پرونده" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input className={cn(HR.input, HR.hrsSearch)} type="search" placeholder="جست‌وجو در پرونده" value={q} onChange={(e) => setQ(e.target.value)} />
                 )}
-                {shownGroups.length === 0 && <p className="hrs-note">چیزی پیدا نشد.</p>}
+                {shownGroups.length === 0 && <p className={HR.hrsNote}>چیزی پیدا نشد.</p>}
                 {shownGroups.map((g) => (
-                  <div key={g.key} className="hrs-cat">
-                    <div className="hrs-cat__title">{g.label}</div>
-                    <ul className="hrs-visits">
+                  <div key={g.key}>
+                    <div className={HR.hrsCatTitle}>{g.label}</div>
+                    <ul className={HR.hrsVisits}>
                       {g.items.map((i) => (
                         <li key={i.ref}>
-                          <label className={`hrs-visit${i.child ? " hrs-visit--child" : ""}`}>
-                            <input type="checkbox" checked={hidden.has(i.ref)} onChange={() => toggle(i.ref)} />
-                            <span className="hrs-visit__main">
-                              <span className="hrs-visit__title">{i.title}</span>
-                              {i.sub && <span className="hrs-sub">{i.sub}</span>}
+                          <label className={cn(HR.hrsVisit, i.child && HR.hrsVisitChild)}>
+                            <input className={HR.hrsCheck} type="checkbox" checked={hidden.has(i.ref)} onChange={() => toggle(i.ref)} />
+                            <span className={HR.hrsVisitMain}>
+                              <span className={HR.hrsVisitTitle}>{i.title}</span>
+                              {i.sub && <span className={HR.hrsSub}>{i.sub}</span>}
                             </span>
                           </label>
                         </li>
@@ -190,7 +191,7 @@ export default function HealthRecordScopeSheet({
             )}
           </div>
         )}
-        <p className="hrs-note">هر وقت خواستید از صفحه‌ی پرونده عوضش کنید.</p>
+        <p className={HR.hrsNote}>هر وقت خواستید از صفحه‌ی پرونده عوضش کنید.</p>
       </div>
     </AppSheetModal>
   );

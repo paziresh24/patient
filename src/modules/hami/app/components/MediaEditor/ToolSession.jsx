@@ -10,6 +10,22 @@ import {
   canvasToFile,
   makeCanvas,
 } from "./imageOps";
+import classNames from "@/common/utils/classNames";
+
+const TAP = "[-webkit-tap-highlight-color:transparent]";
+const TEXT_BTN = `cursor-pointer rounded-[10px] border-0 bg-transparent px-2.5 py-2 text-[15px] disabled:opacity-40 ${TAP}`;
+const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[18px] border-0 bg-white/[.12] px-3.5 py-[7px] text-[13px] disabled:opacity-[.35] ${TAP}`;
+const ROW = "flex flex-wrap justify-center gap-2";
+const EMPTY = "text-center text-sm text-white/60";
+// گوشه‌های کادر برش در دستگاه مختصات تصویر هستند، پس عمداً چپ/راست فیزیکی
+const HANDLE_BASE =
+  "absolute h-7 w-7 touch-none after:absolute after:h-[18px] after:w-[18px] after:border-white after:content-['']";
+const HANDLE = {
+  tl: "-left-2 -top-2 cursor-nwse-resize after:left-1.5 after:top-1.5 after:border-l-4 after:border-t-4",
+  tr: "-right-2 -top-2 cursor-nesw-resize after:right-1.5 after:top-1.5 after:border-r-4 after:border-t-4",
+  bl: "-bottom-2 -left-2 cursor-nesw-resize after:bottom-1.5 after:left-1.5 after:border-b-4 after:border-l-4",
+  br: "-bottom-2 -right-2 cursor-nwse-resize after:bottom-1.5 after:right-1.5 after:border-b-4 after:border-r-4",
+};
 
 const COLORS = ["#ffffff", "#111111", "#ef4444", "#facc15", "#3b82f6"];
 const RATIOS = [
@@ -363,27 +379,27 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
   const pct = (v, total) => `${(v / total) * 100}%`;
 
   return (
-    <div className="me-session">
-      <div className="me-topbar">
-        <button type="button" className="me-textbtn" onClick={onCancel}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-2">
+        <button type="button" className={TEXT_BTN} onClick={onCancel}>
           انصراف
         </button>
-        <span className="me-title">{TITLES[tool]}</span>
-        <button type="button" className="me-textbtn me-textbtn--primary" onClick={apply} disabled={!base || busy}>
+        <span className="text-[15px] font-semibold">{TITLES[tool]}</span>
+        <button type="button" className={classNames(TEXT_BTN, "font-bold text-primary")} onClick={apply} disabled={!base || busy}>
           {busy ? "…" : "تأیید"}
         </button>
       </div>
 
-      <div className="me-stage me-stage--session" ref={stageRef}>
+      <div className="relative m-3 flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden" ref={stageRef}>
         {error ? (
-          <div className="me-empty">این تصویر قابل ویرایش نیست.</div>
+          <div className={EMPTY}>این تصویر قابل ویرایش نیست.</div>
         ) : !base ? (
-          <div className="me-empty">در حال بارگذاری…</div>
+          <div className={EMPTY}>در حال بارگذاری…</div>
         ) : (
-          <div className="me-canvas-wrap">
+          <div className="relative inline-flex max-h-full max-w-full">
             <canvas
               ref={canvasRef}
-              className={`me-canvas me-canvas--${tool}`}
+              className={classNames("block max-h-full max-w-full touch-none", (tool === "draw" || tool === "blur") && "cursor-crosshair")}
               style={displaySize}
               onPointerDown={onCanvasDown}
               onPointerMove={onCanvasMove}
@@ -391,9 +407,9 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
               onPointerCancel={onCanvasUp}
             />
             {tool === "crop" && rect && (
-              <div className="me-crop-layer" onPointerMove={onCropMove} onPointerUp={onCropUp} onPointerCancel={onCropUp}>
+              <div className="absolute inset-0 touch-none" onPointerMove={onCropMove} onPointerUp={onCropUp} onPointerCancel={onCropUp}>
                 <div
-                  className="me-crop-box"
+                  className="absolute cursor-move touch-none border-[1.5px] border-white shadow-[0_0_0_9999px_rgba(0,0,0,.55)]"
                   style={{
                     left: pct(rect.x, base.width),
                     top: pct(rect.y, base.height),
@@ -402,16 +418,22 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
                   }}
                   onPointerDown={onCropDown("move")}
                 >
-                  <span className="me-crop-grid" />
+                  <span className="pointer-events-none absolute inset-0">
+                    <i className="absolute inset-y-0 left-[33.3%] w-px bg-white/35" />
+                    <i className="absolute inset-y-0 left-[66.6%] w-px bg-white/35" />
+                    <i className="absolute inset-x-0 top-[33.3%] h-px bg-white/35" />
+                    <i className="absolute inset-x-0 top-[66.6%] h-px bg-white/35" />
+                  </span>
                   {["tl", "tr", "bl", "br"].map((h) => (
-                    <span key={h} className={`me-crop-handle me-crop-handle--${h}`} onPointerDown={onCropDown(h)} />
+                    <span key={h} className={classNames(HANDLE_BASE, HANDLE[h])} onPointerDown={onCropDown(h)} />
                   ))}
                 </div>
               </div>
             )}
             {textAt && (
-              <div className="me-text-input" style={{ left: pct(textAt.x, base.width), top: pct(textAt.y, base.height) }}>
+              <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pct(textAt.x, base.width), top: pct(textAt.y, base.height) }}>
                 <input
+                  className="min-w-[120px] select-text rounded-lg border border-white/50 bg-black/55 px-2.5 py-1.5 text-base font-bold outline-none [-webkit-user-select:text]"
                   autoFocus
                   dir="auto"
                   value={textValue}
@@ -434,20 +456,20 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
         )}
       </div>
 
-      <div className="me-session-controls">
+      <div className="flex shrink-0 flex-col gap-2.5 bg-slate-900/90 px-3 pb-3.5 pt-2.5 min-[900px]:mx-auto min-[900px]:w-full min-[900px]:max-w-[640px] min-[900px]:rounded-[14px]">
         {tool === "crop" && (
-          <div className="me-row">
+          <div className={ROW}>
             {RATIOS.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                className={`me-pill ${ratio === r.id ? "is-active" : ""}`}
+                className={classNames(PILL, ratio === r.id && "bg-primary")}
                 onClick={() => pickRatio(r.id)}
               >
                 {r.label}
               </button>
             ))}
-            <button type="button" className="me-pill" onClick={rotate} aria-label="چرخش">
+            <button type="button" className={PILL} onClick={rotate} aria-label="چرخش">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                 <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
                 <path d="M3 3v5h5" />
@@ -459,29 +481,29 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
 
         {tool === "draw" && (
           <>
-            <div className="me-row">
+            <div className={ROW}>
               {COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
-                  className={`me-swatch ${color === c ? "is-active" : ""}`}
+                  className={classNames("h-[30px] w-[30px] cursor-pointer rounded-full border-2 border-white/35 p-0", color === c && "border-white ring-2 ring-primary")}
                   style={{ background: c }}
                   onClick={() => setColor(c)}
                   aria-label="رنگ"
                 />
               ))}
             </div>
-            <div className="me-row">
+            <div className={ROW}>
               {[
                 ["pen", "قلم"],
                 ["arrow", "فلش"],
                 ["text", "متن"],
               ].map(([id, label]) => (
-                <button key={id} type="button" className={`me-pill ${mode === id ? "is-active" : ""}`} onClick={() => setMode(id)}>
+                <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary")} onClick={() => setMode(id)}>
                   {label}
                 </button>
               ))}
-              <button type="button" className="me-pill" disabled={!ops.length} onClick={() => setOps((o) => o.slice(0, -1))}>
+              <button type="button" className={PILL} disabled={!ops.length} onClick={() => setOps((o) => o.slice(0, -1))}>
                 برگرداندن
               </button>
             </div>
@@ -489,16 +511,16 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
         )}
 
         {tool === "blur" && (
-          <div className="me-row">
+          <div className={ROW}>
             {[
               ["brush", "قلم"],
               ["rect", "کادر"],
             ].map(([id, label]) => (
-              <button key={id} type="button" className={`me-pill ${mode === id ? "is-active" : ""}`} onClick={() => setMode(id)}>
+              <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary")} onClick={() => setMode(id)}>
                 {label}
               </button>
             ))}
-            <button type="button" className="me-pill" disabled={!ops.length} onClick={() => setOps((o) => o.slice(0, -1))}>
+            <button type="button" className={PILL} disabled={!ops.length} onClick={() => setOps((o) => o.slice(0, -1))}>
               برگرداندن
             </button>
           </div>
@@ -511,9 +533,10 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
               ["contrast", "کنتراست", -100, 100],
               ["sharpness", "وضوح", 0, 100],
             ].map(([key, label, min, max]) => (
-              <label key={key} className="me-slider">
-                <span>{label}</span>
+              <label key={key} className="flex items-center gap-3 text-[13px]">
+                <span className="w-16 shrink-0">{label}</span>
                 <input
+                  className="flex-1 accent-primary"
                   type="range"
                   min={min}
                   max={max}
@@ -522,10 +545,10 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
                 />
               </label>
             ))}
-            <div className="me-row">
+            <div className={ROW}>
               <button
                 type="button"
-                className={`me-pill ${adj.levels ? "is-active" : ""}`}
+                className={classNames(PILL, adj.levels && "bg-primary")}
                 onClick={() =>
                   setAdj((a) => (a.levels ? { ...a, levels: null } : { ...a, levels: computeAutoLevels(base) }))
                 }
@@ -535,7 +558,7 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
               </button>
               <button
                 type="button"
-                className="me-pill"
+                className={PILL}
                 onClick={() => setAdj({ brightness: 0, contrast: 0, sharpness: 0, levels: null })}
               >
                 بازنشانی

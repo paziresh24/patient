@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useVoiceCall } from "./voiceCallContext";
 import { chatPathAfterCall } from "./callRoom";
-import CallScreenShell from "./CallScreenShell";
+import CallScreenShell, { vcBtn } from "./CallScreenShell";
 
 const NEVER_STARTED_MS = 10000;
 
@@ -87,11 +87,11 @@ export default function CallRoomPage() {
         photo={photo}
       >
         {over && (
-          <div className="vc-screen__done">
-            <button type="button" className="vc-btn vc-btn--primary" onClick={() => navigate(chatPathAfterCall(ticketRef.current), { replace: true })}>
+          <div className="relative z-[2] mb-6 flex w-full max-w-[360px] flex-col gap-2.5">
+            <button type="button" className={vcBtn({ primary: true, onScreen: true })} onClick={() => navigate(chatPathAfterCall(ticketRef.current), { replace: true })}>
               رفتن به گفتگو
             </button>
-            <button type="button" className="vc-btn" onClick={closeRoom}>
+            <button type="button" className={vcBtn({ onScreen: true })} onClick={closeRoom}>
               بستن
             </button>
           </div>

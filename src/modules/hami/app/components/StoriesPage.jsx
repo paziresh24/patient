@@ -3,13 +3,12 @@
  */
 
 import StoriesStrip from "./StoriesStrip";
-import "./StoriesPage.css";
 
 export default function StoriesPage() {
   return (
     <div className="stories-page" dir="rtl">
       <StoriesStrip />
-      <p className="stories-page-hint">روی هر استوری کلیک کنید تا مشاهده شود.</p>
+      <p className="m-0 px-4 py-3 text-sm text-slate-500">روی هر استوری کلیک کنید تا مشاهده شود.</p>
     </div>
   );
 }

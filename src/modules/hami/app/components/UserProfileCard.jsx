@@ -17,6 +17,7 @@ import HealthRecordProfileSection from "./healthRecord/HealthRecordProfileSectio
 import "./UserProfileCard.css";
 import "./ProfilePage.css";
 import { toUserMessage } from "../utils/userMessage";
+import classNames from "@/common/utils/classNames";
 
 export default function UserProfileCard({
   userId,
@@ -180,7 +181,13 @@ export default function UserProfileCard({
 
   return (
     <div
-      className={`user-profile-card user-profile-card--${layout}`}
+      className={classNames(
+        "user-profile-card flex flex-col bg-slate-100",
+        `user-profile-card--${layout}`,
+        layout === "page"
+          ? "min-h-[var(--viewport-height,100dvh)]"
+          : "min-h-0 w-full min-w-0 max-w-none overflow-hidden"
+      )}
       role={layout === "page" ? undefined : "dialog"}
       aria-label="پروفایل کاربر"
       dir="rtl"
@@ -225,8 +232,8 @@ export default function UserProfileCard({
       />
 
       {loading && (
-        <div className="user-profile-card__body user-profile-card__body--loading">
-          <div className="user-profile-card__loading">
+        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+          <div className="flex items-center justify-center gap-2.5 py-6 text-center text-sm text-slate-400">
             <span className="profile-page__loading-dot" />
             <span>در حال بارگذاری...</span>
           </div>
@@ -234,30 +241,32 @@ export default function UserProfileCard({
       )}
 
       {error && (
-        <div className="user-profile-card__body user-profile-card__body--loading">
-          <div className="user-profile-card__error">{error}</div>
+        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+          <div className="user-profile-card__error flex w-full items-center justify-center text-center">{error}</div>
         </div>
       )}
 
       {!loading && !error && (
-        <div className="user-profile-card__body">
+        <div className="user-profile-card__body relative z-[1] flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
           {bodyTags}
 
           {hasBio && (
-            <section className="user-profile-card__bio-card">
+            <section className="user-profile-card__bio-card rounded-2xl bg-white px-4 pb-3 pt-3.5 shadow-card">
               <p
-                className={`user-profile-card__bio-text${
-                  !isCurrentUser && !longExpanded ? " user-profile-card__bio-text--clamped" : ""
-                }`}
+                className={classNames(
+                  "user-profile-card__bio-text m-0 whitespace-pre-wrap text-[0.94rem] leading-[1.65] text-slate-800",
+                  !isCurrentUser && !longExpanded && "user-profile-card__bio-text--clamped line-clamp-4"
+                )}
               >
                 {longText}
               </p>
               {!isCurrentUser && longText.length > 140 && (
                 <button
                   type="button"
-                  className={`user-profile-card__bio-toggle${
-                    longExpanded ? " user-profile-card__bio-toggle--expanded" : ""
-                  }`}
+                  className={classNames(
+                    "user-profile-card__bio-toggle mt-2 flex w-full cursor-pointer items-center justify-center border-none bg-transparent pb-0 pt-0.5 text-slate-400",
+                    longExpanded && "user-profile-card__bio-toggle--expanded [&_svg]:rotate-180"
+                  )}
                   onClick={() => setLongExpanded((value) => !value)}
                   aria-label={longExpanded ? "جمع‌کردن" : "ادامه مطلب"}
                 >

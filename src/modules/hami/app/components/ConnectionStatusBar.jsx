@@ -7,7 +7,26 @@ import {
   subscribeToConnectionStatus,
   subscribeToConnectionSyncing,
 } from "../api/wsShared";
-import "./ConnectionStatusBar.css";
+import cn from "@/common/utils/classNames";
+
+const VARIANT_STYLES = {
+  offline: {
+    bar: "border-red-200/55 text-red-700 [background:linear-gradient(145deg,rgba(255,251,251,0.94),rgba(254,226,226,0.82))] shadow-[0_4px_18px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    dot: "bg-red-500",
+  },
+  error: {
+    bar: "border-red-200/55 text-red-700 [background:linear-gradient(145deg,rgba(255,251,251,0.94),rgba(254,226,226,0.82))] shadow-[0_4px_18px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    dot: "bg-red-500",
+  },
+  connecting: {
+    bar: "border-yellow-300/45 text-yellow-700 [background:linear-gradient(145deg,rgba(255,253,245,0.94),rgba(254,249,195,0.82))] shadow-[0_4px_18px_rgba(234,179,8,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    dot: "bg-yellow-600",
+  },
+  success: {
+    bar: "border-green-300/45 text-green-700 [background:linear-gradient(145deg,rgba(247,254,249,0.94),rgba(220,252,231,0.82))] shadow-[0_4px_18px_rgba(34,197,94,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    dot: "bg-green-600",
+  },
+};
 
 const SUCCESS_VISIBLE_MS = 2800;
 const AUTO_RETRY_INITIAL_MS = 5000;
@@ -292,21 +311,39 @@ export default function ConnectionStatusBar({ placement = "fixed", showOnly = nu
   if (showOnly != null && view.variant !== showOnly) return null;
   if (placement === "fixed" && view.variant === "offline") return null;
 
+  const styles = VARIANT_STYLES[view.variant] || VARIANT_STYLES.connecting;
+  const isFixed = placement === "fixed";
+
   return (
     <div
-      className={`connection-status-bar connection-status-bar--${view.variant} connection-status-bar--${placement}${placement === "fixed" ? " motion-slide-down" : ""}`}
+      className={cn(
+        "box-border flex min-h-9 items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-[0.8125rem] font-semibold leading-[1.35]",
+        styles.bar,
+        isFixed
+          ? "motion-slide-down fixed inset-x-3 top-[max(10px,env(safe-area-inset-top))] z-[100200] mx-auto w-fit max-w-[min(560px,calc(100%-24px))] will-change-[transform,opacity] backdrop-blur-[14px] max-[480px]:inset-x-2.5 max-[480px]:max-w-[calc(100%-20px)] max-[480px]:px-3 max-[480px]:py-[7px] max-[480px]:text-xs"
+          : "static m-0 w-full max-w-none justify-start rounded-[var(--chat-glass-radius,12px)] text-start [.tickets-sidebar__list-top>&]:mx-2.5 [.tickets-sidebar__list-top>&]:mb-1.5 [.tickets-sidebar__list-top>&]:shrink-0 [.chat-page__compose_&]:pointer-events-auto [.chat-page__compose_&]:shrink-0"
+      )}
       role="status"
       aria-live="polite"
     >
       <span
-        className={`connection-status-bar__indicator${view.loading ? " connection-status-bar__indicator--spin" : ""}`}
+        className={cn(
+          "shrink-0 rounded-full",
+          view.loading
+            ? "h-3.5 w-3.5 border-2 border-current border-t-transparent bg-transparent animate-[spin_0.7s_linear_infinite]"
+            : cn("h-2 w-2", styles.dot)
+        )}
         aria-hidden="true"
       />
-      <span className="connection-status-bar__message">{view.message}</span>
+      <span className="min-w-0 text-center">{view.message}</span>
       {view.showRetry && (
         <button
           type="button"
-          className={`connection-status-bar__retry${retrying ? " connection-status-bar__retry--loading" : ""}`}
+          className={cn(
+            "ms-0.5 shrink-0 cursor-pointer rounded-full border border-white/45 bg-white/35 px-[11px] py-1 font-[inherit] text-[0.72rem] font-bold text-inherit backdrop-blur-[8px] transition-[background-color,transform] duration-150",
+            "enabled:hover:bg-white/55 enabled:active:scale-[0.97] disabled:cursor-default",
+            retrying && "border-transparent bg-white/45"
+          )}
           onClick={handleRetry}
           disabled={retrying}
           aria-busy={retrying || undefined}

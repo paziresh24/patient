@@ -11,7 +11,6 @@ import { healthRecordMarker } from "../../api/healthRecord";
 import { fetchSharedItem } from "../../api/healthRecordShare";
 import { MEASUREMENT } from "../../api/healthRecordStandalone";
 import { toPersianDigits } from "../../utils/persianDate";
-import { showErrorToast } from "../../utils/notifications";
 import { toUserMessage } from "../../utils/userMessage";
 import { RecordThumb } from "./HealthRecordBits";
 import { EntryIcon } from "./HealthRecordIcons";
@@ -19,8 +18,7 @@ import { useHealthRecordGallery } from "./HealthRecordGallery";
 import { formatRecordDate } from "./formatRecordDate";
 import MeasurementTrend from "./MeasurementTrend";
 import VisitSummary from "./VisitSummary";
-import "./healthRecord.css";
-import "./healthRecordPage.css";
+import { cn, HR, notifyError } from "./hrUi";
 
 const fa = (v) => toPersianDigits(String(v ?? ""));
 const abs = (path) => (!path ? null : /^(https?:|data:|blob:)/.test(path) ? path : getApiUrl(path));
@@ -46,7 +44,7 @@ function Sparkline({ points }) {
   const span = max - min || 1;
   const d = vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * (W - 4) + 2).toFixed(1)},${(H - 3 - ((v - min) / span) * (H - 6)).toFixed(1)}`).join(" ");
   return (
-    <svg className="hr-share-card__spark" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+    <svg className={HR.shareSpark} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
       <path d={d} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -57,30 +55,30 @@ function Preview({ marker }) {
   if (marker.item_kind === "file" && p.thumbnail_url) {
     const url = abs(p.thumbnail_url);
     return (
-      <span className="hr-share-card__thumb">
+      <span className={HR.shareThumb}>
         <RecordThumb item={{ url, thumbnailUrl: url, kind: p.file_kind }} />
       </span>
     );
   }
   if (marker.item_kind === "visit")
     return (
-      <span className="hr-share-card__line">
+      <span className={HR.shareLine}>
         {[p.doctor_name ? `دکتر ${p.doctor_name}` : null, p.assessment].filter(Boolean).join(" · ")}
       </span>
     );
   if (marker.item_kind === "rx")
     return (
-      <span className="hr-share-card__line">
+      <span className={HR.shareLine}>
         {(p.drugs || []).join("، ")}
         {p.count > (p.drugs || []).length ? ` و ${fa(p.count - p.drugs.length)} مورد دیگر` : ""}
       </span>
     );
   if (marker.item_kind === "measurement_type")
     return (
-      <span className="hr-share-card__measure">
+      <span className={HR.shareMeasure}>
         <span>
-          <span className="hr-share-card__value">{pointText(p.latest)}</span>
-          <span className="hr-share-card__unit"> {MEASUREMENT[p.type]?.unit || ""}</span>
+          <span className={HR.shareValue}>{pointText(p.latest)}</span>
+          <span className={HR.shareUnit}> {MEASUREMENT[p.type]?.unit || ""}</span>
         </span>
         <Sparkline points={p.points} />
       </span>
@@ -95,7 +93,7 @@ function SharedItemBody({ data, gallery }) {
     const url = abs(it.download_url);
     const thumb = abs(it.thumbnail_url) || url;
     return (
-      <button type="button" className="hr-share-open__image" onClick={() => gallery.open([{ id: data.share_id, url }], 0)}>
+      <button type="button" className={HR.shareOpenImage} onClick={() => gallery.open([{ id: data.share_id, url }], 0)}>
         <RecordThumb item={{ url, thumbnailUrl: thumb, kind: it.file_kind }} />
       </button>
     );
@@ -103,7 +101,7 @@ function SharedItemBody({ data, gallery }) {
   if (data.kind === "visit") return <VisitSummary entry={{ id: data.share_id, date: data.date, doctorName: it.doctor_name, summary: it.summary || {} }} />;
   if (data.kind === "rx")
     return (
-      <ul className="hr-share-open__list">
+      <ul className={HR.shareOpenList}>
         {(it.drugs || []).map((d, i) => (
           <li key={i}>{d}</li>
         ))}
@@ -123,7 +121,7 @@ function SharedItemBody({ data, gallery }) {
     d.status === "resolved" ? "خوب شده" : null,
   ].filter(Boolean);
   return (
-    <div className="hr-share-open__text">
+    <div className={HR.shareOpenText}>
       {lines.map((l, i) => (
         <p key={i}>{l}</p>
       ))}
@@ -153,7 +151,7 @@ export default function HealthRecordShareCard({ message, isMine, ticketId, initi
       setData(await fetchSharedItem(ticketId ?? message.ticket_id, marker.share_id));
     } catch (err) {
       setOpen(false);
-      showErrorToast(toUserMessage(err?.message, "این مورد باز نشد."));
+      notifyError(toUserMessage(err?.message, "این مورد باز نشد."));
     } finally {
       setLoading(false);
     }
@@ -162,37 +160,37 @@ export default function HealthRecordShareCard({ message, isMine, ticketId, initi
   const sub = ["از پرونده‌ی سلامت", formatRecordDate(marker.item_date)].filter(Boolean).join(" · ");
   const head = (
     <>
-      <span className="hr-share-card__icon">
+      <span className={cn(HR.shareIcon, revoked && HR.shareIconRevoked)}>
         <EntryIcon kind={ICON[marker.item_kind] || "note"} />
       </span>
-      <span className="hr-share-card__main">
-        <span className="hr-share-card__title">{marker.title}</span>
-        <span className="hr-share-card__sub">{sub}</span>
+      <span className={HR.shareMain}>
+        <span className={HR.shareTitle}>{marker.title}</span>
+        <span className={HR.shareSub}>{sub}</span>
       </span>
     </>
   );
 
   return (
-    <div className={`hr-share-card${revoked ? " is-revoked" : ""}`} dir="rtl">
+    <div className={HR.shareCard} dir="rtl">
       {canOpen ? (
-        <button type="button" className="hr-share-card__hit" onClick={openItem}>
+        <button type="button" className={HR.shareHit} onClick={openItem}>
           {head}
         </button>
       ) : (
-        <div className="hr-share-card__hit">{head}</div>
+        <div className={HR.shareHit}>{head}</div>
       )}
       {!revoked && <Preview marker={marker} />}
-      {revoked && <div className="hr-share-card__faint">دیگر در دسترس نیست</div>}
-      {isMine && !revoked && <div className="hr-share-card__faint">فقط همین مورد را می‌بیند</div>}
+      {revoked && <div className={HR.shareFaint}>دیگر در دسترس نیست</div>}
+      {isMine && !revoked && <div className={HR.shareFaint}>فقط همین مورد را می‌بیند</div>}
       {canOpen && (
         <AppSheetModal
           open={open}
           onClose={() => setOpen(false)}
-          className="hrp-sheet"
+          className={HR.sheet}
           header={
-            <div className="hrp-sheet__head">
-              <div className="hrp-sheet__title">{marker.title}</div>
-              <button type="button" className="hrp-icon-btn hrp-sheet__close" onClick={() => setOpen(false)} aria-label="بستن">
+            <div className={HR.sheetHead}>
+              <div className={HR.sheetTitle}>{marker.title}</div>
+              <button type="button" className={HR.iconBtn} onClick={() => setOpen(false)} aria-label="بستن">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                   <path d="M6 6l12 12M18 6 6 18" />
                 </svg>
@@ -200,10 +198,10 @@ export default function HealthRecordShareCard({ message, isMine, ticketId, initi
             </div>
           }
         >
-          <div className="hrs hr-share-open" dir="rtl">
-            <p className="hrs-note hrs-note--top">{sub}</p>
-            {loading || !data ? <p className="hrs-note">در حال باز کردن…</p> : <SharedItemBody data={data} gallery={gallery} />}
-            <p className="hrs-note">بیمار فقط همین مورد را برای شما فرستاده است.</p>
+          <div className={HR.hrs} dir="rtl">
+            <p className={cn(HR.hrsNote, HR.hrsNoteTop)}>{sub}</p>
+            {loading || !data ? <p className={HR.hrsNote}>در حال باز کردن…</p> : <SharedItemBody data={data} gallery={gallery} />}
+            <p className={HR.hrsNote}>بیمار فقط همین مورد را برای شما فرستاده است.</p>
           </div>
         </AppSheetModal>
       )}

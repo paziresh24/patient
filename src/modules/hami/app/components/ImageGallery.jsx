@@ -3,10 +3,23 @@ import { createPortal } from "react-dom";
 import { fixMojibake } from "../utils/fixMojibake";
 import { getCachedImage, setCachedImage } from "../utils/imageCache";
 import { fetchAttachmentBlob, getHttpSourceUrl } from "../utils/fetchAttachmentBlob";
-import { showErrorToast } from "../utils/notifications";
+import toast from "react-hot-toast";
+import { toUserMessage } from "../utils/userMessage";
+import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
-import "./ImageGallery.css";
+
+const showErrorToast = (message) => {
+  if (!message) return;
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+};
+
+/* Marker classes are kept where styles/motion.css (entry/exit animations, thumb fade) or FileShareButton.css look them up. */
+const NATIVE = "[html.app-native-shell_&]";
+const ROUND_BTN =
+  "z-[10002] flex cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_12px_rgba(0,0,0,0.5)] transition-[background-color,border-color,opacity] duration-200 hover:border-white/50 hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/30 disabled:hover:bg-black/55 [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+const NAV_BTN =
+  "fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_16px_rgba(0,0,0,0.5)] transition-[background-color,opacity,border-color] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px] [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
 
 function getDownloadFilename(attachment) {
   let filename = attachment?.name || attachment?.filename || "image";
@@ -505,7 +518,7 @@ export default function ImageGallery({
 
   const galleryContent = (
     <div
-      className={`image-gallery-overlay image-gallery-overlay--${overlayPhase}`}
+      className={`image-gallery-overlay image-gallery-overlay--${overlayPhase} fixed inset-0 !z-[10000] isolate flex cursor-pointer items-center justify-center bg-black/[0.92] p-2 md:p-3`}
       onMouseDown={handleOverlayMouseDown}
       onClick={handleBackdropClick}
       onTouchStart={handleOverlayTouchStart}
@@ -515,7 +528,12 @@ export default function ImageGallery({
       ref={galleryRef}
     >
       <button
-        className="gallery-close-button motion-interactive"
+        className={classNames(
+          "gallery-close-button motion-interactive fixed h-9 w-9 md:h-10 md:w-10",
+          ROUND_BTN,
+          "left-[calc(10px+env(safe-area-inset-left,0px))] top-[calc(10px+env(safe-area-inset-top,0px))] md:left-[calc(12px+env(safe-area-inset-left,0px))] md:top-[calc(12px+env(safe-area-inset-top,0px))]",
+          "[html.app-native-shell_&]:top-[calc(10px+env(safe-area-inset-top,0px)+36px)] md:[html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]"
+        )}
         onClick={(e) => {
           e.stopPropagation();
           requestClose();
@@ -549,7 +567,11 @@ export default function ImageGallery({
 
       {canOpenMessageActions && (
         <button
-          className="gallery-more-button motion-interactive"
+          className={classNames(
+            "gallery-more-button motion-interactive fixed h-10 w-10",
+            ROUND_BTN,
+            "right-[calc(12px+env(safe-area-inset-right,0px))] top-[calc(12px+env(safe-area-inset-top,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]"
+          )}
           onClick={(e) => {
             e.stopPropagation();
             onOpenMessageActions(currentImage, e);
@@ -582,7 +604,11 @@ export default function ImageGallery({
       />
 
       <button
-        className="gallery-download-button motion-interactive"
+        className={classNames(
+          "gallery-download-button motion-interactive fixed h-9 w-9 md:h-10 md:w-10",
+          ROUND_BTN,
+          "bottom-[calc(12px+env(safe-area-inset-bottom,0px))] right-[calc(12px+env(safe-area-inset-right,0px))] md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:right-[calc(16px+env(safe-area-inset-right,0px))]"
+        )}
         onClick={(e) => {
           e.stopPropagation();
           handleDownload();
@@ -593,7 +619,7 @@ export default function ImageGallery({
         type="button"
       >
         {isDownloading ? (
-          <span className="gallery-download-spinner" aria-hidden="true" />
+          <span className="h-5 w-5 animate-[spin_0.8s_linear_infinite] rounded-full border-2 border-white/25 border-t-white" aria-hidden="true" />
         ) : (
           <svg
             width="22"
@@ -632,7 +658,7 @@ export default function ImageGallery({
         <>
           <button
             type="button"
-            className="gallery-nav-button prev-button"
+            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
             onClick={(e) => {
               e.stopPropagation();
               onPrev();
@@ -658,7 +684,7 @@ export default function ImageGallery({
           </button>
           <button
             type="button"
-            className="gallery-nav-button next-button"
+            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
             onClick={(e) => {
               e.stopPropagation();
               onNext();
@@ -686,9 +712,9 @@ export default function ImageGallery({
       )}
 
       {isLoading && (
-        <div className="gallery-image-container gallery-image-container--loading" onClick={handleContentClick}>
+        <div className="gallery-image-container pointer-events-none relative z-[2] flex max-h-[min(98dvh,100%)] max-w-[min(98vw,100%)] flex-col items-center justify-center" onClick={handleContentClick}>
           <div
-            className="gallery-image-placeholder gallery-image-placeholder--shimmer"
+            className="gallery-image-placeholder--shimmer"
             aria-label="در حال بارگذاری تصویر"
             role="status"
           />
@@ -698,7 +724,7 @@ export default function ImageGallery({
       {resolvedSrc && !imageLoadFailed && (
         <div
           ref={zoomWrapperRef}
-          className="gallery-zoom-wrapper"
+          className="gallery-zoom-wrapper pointer-events-auto fixed inset-0 z-[1] flex cursor-grab touch-none select-none items-center justify-center overflow-hidden active:cursor-grabbing"
           onClick={handleContentClick}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
@@ -714,7 +740,10 @@ export default function ImageGallery({
             src={resolvedSrc}
             referrerPolicy="no-referrer"
             alt={cleanName || "تصویر پیوست"}
-            className={`gallery-image gallery-image-full${imageRevealed ? " is-revealed" : ""}`}
+            className={classNames(
+              "gallery-image-full pointer-events-none h-auto max-h-[calc(100dvh-16px)] w-auto max-w-[100vw] rounded-md object-contain shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:max-h-[100dvh]",
+              imageRevealed && "is-revealed shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+            )}
             onLoad={handleImageLoad}
             onError={handleImageError}
             style={{
@@ -727,9 +756,9 @@ export default function ImageGallery({
       )}
 
       {!isLoading && imageLoadFailed && (
-        <div className="gallery-image-container" onClick={handleContentClick}>
-          <div className="gallery-image-placeholder">
-            <div className="placeholder-icon">
+        <div className="gallery-image-container pointer-events-auto relative z-[2] flex max-h-[min(98dvh,100%)] max-w-[min(98vw,100%)] flex-col items-center justify-center" onClick={handleContentClick}>
+          <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-md bg-white/5 text-neutral-400">
+            <div className="mb-4">
               <svg
                 width="48"
                 height="48"
@@ -755,7 +784,7 @@ export default function ImageGallery({
                 />
               </svg>
             </div>
-            <div className="placeholder-text">تصویر در دسترس نیست</div>
+            <div className="text-lg font-medium">تصویر در دسترس نیست</div>
           </div>
         </div>
       )}

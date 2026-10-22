@@ -1,7 +1,5 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import "./TicketDataTags.css";
-import "./NotificationPermissionGuideModal.css";
 
 function detectBrowserGuide() {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
@@ -99,27 +97,28 @@ export default function NotificationPermissionGuideModal({
 
   return createPortal(
     <div
-      className="ticket-data-tags__popover-overlay"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
       onClick={confirming ? undefined : onClose}
       aria-hidden="true"
     >
       <div
-        className="ticket-data-tags__popover notification-permission-guide"
+        className="notification-permission-guide w-full max-w-[360px] overflow-hidden rounded-[14px] bg-white shadow-card sm:max-w-[420px]"
+        dir="rtl"
         role="dialog"
         aria-labelledby="notification-permission-guide-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="ticket-data-tags__popover-header">
+        <div className="flex items-center gap-2 px-4 pb-2 pt-4">
           <span
             id="notification-permission-guide-title"
-            className="ticket-data-tags__popover-title"
+            className="min-w-0 flex-1 text-[16px] font-semibold leading-7 text-[#222]"
           >
             {isBlocked ? "اعلان‌ها در مرورگر مسدود شده" : "فعال‌سازی اعلان در مرورگر"}
           </span>
           {!confirming && (
             <button
               type="button"
-              className="ticket-data-tags__popover-close"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#6d7883] active:bg-black/[0.06]"
               onClick={onClose}
               aria-label="بستن"
             >
@@ -138,21 +137,21 @@ export default function NotificationPermissionGuideModal({
             </button>
           )}
         </div>
-        <div className="ticket-data-tags__popover-body">
+        <div className="px-4 pb-4">
           {isBlocked ? (
             <>
-              <p className="notification-permission-guide__lead">
+              <p className="mb-3 text-[14px] leading-7 text-[#222]">
                 اجازه اعلان برای این سایت رد شده است. برای فعال‌سازی در{" "}
                 <strong>{browserGuide.name}</strong> این مراحل را انجام دهید:
               </p>
-              <ol className="notification-permission-guide__steps">
+              <ol className="mb-3 list-decimal ps-5 text-[13.5px] leading-7 text-[#767c86] [&>li+li]:mt-1.5">
                 {browserGuide.blockedSteps.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>
               <button
                 type="button"
-                className="ticket-data-tags__quick-chat-guest-btn"
+                className="mt-4 flex h-12 w-full items-center justify-center rounded-[12px] bg-primary text-[15px] font-medium text-white active:opacity-85"
                 onClick={onClose}
               >
                 متوجه شدم
@@ -160,10 +159,10 @@ export default function NotificationPermissionGuideModal({
             </>
           ) : (
             <>
-              <p className="notification-permission-guide__lead">
+              <p className="mb-3 text-[14px] leading-7 text-[#222]">
                 برای دریافت اعلان پیام‌های جدید، مرورگر از شما اجازه می‌خواهد.
               </p>
-              <ol className="notification-permission-guide__steps">
+              <ol className="mb-3 list-decimal ps-5 text-[13.5px] leading-7 text-[#767c86] [&>li+li]:mt-1.5">
                 <li>روی «ادامه و فعال‌سازی» بزنید.</li>
                 <li>
                   در پنجره‌ای که مرورگر نشان می‌دهد، «اجازه دادن» یا «Allow» را
@@ -174,11 +173,13 @@ export default function NotificationPermissionGuideModal({
                   آیکون قفل یا اعلان باشد.
                 </li>
               </ol>
-              <p className="notification-permission-guide__note">{browserGuide.promptNote}</p>
-              <div className="notification-permission-guide__actions">
+              <p className="mb-4 rounded-xl bg-primary/5 px-3 py-2 text-[12.5px] leading-[22px] text-[#767c86]">
+                {browserGuide.promptNote}
+              </p>
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
-                  className="notification-permission-guide__confirm-btn"
+                  className="flex h-12 w-full items-center justify-center rounded-[12px] bg-primary text-[15px] font-medium text-white transition-opacity active:opacity-85 disabled:cursor-wait disabled:opacity-60"
                   onClick={onConfirm}
                   disabled={confirming}
                 >
@@ -186,7 +187,7 @@ export default function NotificationPermissionGuideModal({
                 </button>
                 <button
                   type="button"
-                  className="notification-permission-guide__cancel-btn"
+                  className="flex h-11 w-full items-center justify-center rounded-[12px] text-[15px] font-medium text-primary active:bg-black/[0.06] disabled:opacity-50"
                   onClick={onClose}
                   disabled={confirming}
                 >

@@ -12,8 +12,22 @@ import {
 } from "../utils/pushNotificationSettings";
 import { showErrorToast, showSuccessToast, showWarningToast } from "../utils/notifications";
 import NotificationPermissionGuideModal from "./NotificationPermissionGuideModal";
-import "./NotificationSettingsPage.css";
+import classNames from "@/common/utils/classNames";
+import { SettingsPage, SettingsCard, SwitchRow, Note, SettingsLoading } from "./settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
+
+function StatusPill({ loading, on, children }) {
+  return (
+    <span
+      className={classNames(
+        "shrink-0 rounded-full px-3 py-0.5 text-[12px] font-semibold",
+        !loading && on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export default function NotificationSettingsPage() {
   const navigate = useNavigate();
@@ -182,140 +196,80 @@ export default function NotificationSettingsPage() {
   })();
 
   return (
-    <div className="notif-settings-page" dir="rtl">
-      <header className="notif-settings-page__topbar">
-        <button
-          type="button"
-          className="notif-settings-page__back"
-          aria-label="بازگشت"
-          onClick={() => navigate(-1)}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          <span>بازگشت</span>
-        </button>
-      </header>
-
-      <main className="notif-settings-page__content">
-        <section className="notif-settings-page__hero" aria-labelledby="notif-settings-title">
-          <div className="notif-settings-page__hero-glow" aria-hidden />
-          <div className="notif-settings-page__hero-icon-wrap" aria-hidden>
-            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-            </svg>
-          </div>
-          <h1 id="notif-settings-title" className="notif-settings-page__hero-title">
-            تنظیمات اطلاع‌رسانی
-          </h1>
-          <p className="notif-settings-page__hero-lead">
-            نحوه دریافت اعلان برای پیام‌های جدید در حامی را مدیریت کنید.
-          </p>
-        </section>
+    <>
+      <SettingsPage
+        title="تنظیمات اطلاع‌رسانی"
+        onBack={() => navigate(-1)}
+        className="notif-settings-page"
+        as="main"
+      >
+        <p className="px-1 text-[13px] leading-[22px] text-[#767c86]">
+          نحوه دریافت اعلان برای پیام‌های جدید در حامی را مدیریت کنید.
+        </p>
 
         {error && (
-          <div className="notif-settings-page__error" role="alert">
+          <Note tone="error" role="alert">
             {error}
-          </div>
+          </Note>
         )}
 
         {loading ? (
-          <div className="notif-settings-page__loading">
-            <span className="notif-settings-page__loading-dot" />
-            <span>در حال بارگذاری...</span>
-          </div>
+          <SettingsLoading />
         ) : (
           <>
-            <section className="notif-settings-page__toggle-card" aria-labelledby="push-toggle-title">
-              <div className="notif-settings-page__toggle-main">
-                <div className="notif-settings-page__toggle-text">
-                  <h2 id="push-toggle-title" className="notif-settings-page__toggle-title">
-                    <span>اعلان درون‌برنامه‌ای</span>
-                  </h2>
-                  <p className="notif-settings-page__toggle-desc">{pushDesc}</p>
-                </div>
-                <span
-                  className={`notif-settings-page__status-pill ${
-                    pushLoading ? "is-loading" : pushEnabled ? "is-on" : "is-off"
-                  }`}
-                >
+            <SettingsCard title="اعلان درون‌برنامه‌ای" aria-labelledby="push-toggle-title">
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 flex-1 text-[12.5px] leading-5 text-[#767c86]">{pushDesc}</p>
+                <StatusPill loading={pushLoading} on={pushEnabled}>
                   {pushLoading ? "..." : !pushSupported ? "ناموجود" : pushEnabled ? "فعال" : "غیرفعال"}
-                </span>
+                </StatusPill>
               </div>
+              <SwitchRow
+                title={pushSaving ? "در حال ذخیره..." : pushEnabled ? "روشن" : "خاموش"}
+                label={
+                  pushEnabled
+                    ? "غیرفعال کردن اعلان درون‌برنامه‌ای"
+                    : "فعال کردن اعلان درون‌برنامه‌ای"
+                }
+                checked={pushEnabled}
+                saving={pushSaving}
+                disabled={pushLoading || pushSaving || !pushSupported}
+                onChange={handlePushToggle}
+              />
+            </SettingsCard>
 
-              <div className="notif-settings-page__toggle-row">
-                <button
-                  type="button"
-                  className={`notif-settings-page__switch ${pushEnabled ? "is-on" : ""}`}
-                  onClick={handlePushToggle}
-                  disabled={pushLoading || pushSaving || !pushSupported}
-                  aria-pressed={pushEnabled}
-                  aria-label={
-                    pushEnabled
-                      ? "غیرفعال کردن اعلان درون‌برنامه‌ای"
-                      : "فعال کردن اعلان درون‌برنامه‌ای"
-                  }
-                >
-                  <span className="notif-settings-page__switch-thumb" />
-                </button>
-                <span className="notif-settings-page__switch-label">
-                  {pushSaving ? "در حال ذخیره..." : pushEnabled ? "روشن" : "خاموش"}
-                </span>
-                {pushSaving && <span className="notif-settings-page__switch-spinner" aria-hidden />}
-              </div>
-            </section>
-
-            <section className="notif-settings-page__toggle-card" aria-labelledby="sms-toggle-title">
-              <div className="notif-settings-page__toggle-main">
-                <div className="notif-settings-page__toggle-text">
-                  <h2 id="sms-toggle-title" className="notif-settings-page__toggle-title">
-                    اطلاع‌رسانی پیامکی
-                  </h2>
-                  <p className="notif-settings-page__toggle-desc">{smsDesc}</p>
-                </div>
-                <span
-                  className={`notif-settings-page__status-pill ${
-                    smsLoading ? "is-loading" : smsEnabled ? "is-on" : "is-off"
-                  }`}
-                >
+            <SettingsCard title="اطلاع‌رسانی پیامکی" aria-labelledby="sms-toggle-title">
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 flex-1 text-[12.5px] leading-5 text-[#767c86]">{smsDesc}</p>
+                <StatusPill loading={smsLoading} on={smsEnabled}>
                   {smsLoading ? "..." : smsEnabled ? "فعال" : "غیرفعال"}
-                </span>
+                </StatusPill>
               </div>
+              <SwitchRow
+                title={smsSaving ? "در حال ذخیره..." : smsEnabled ? "روشن" : "خاموش"}
+                label={smsEnabled ? "غیرفعال کردن اطلاع‌رسانی پیامکی" : "فعال کردن اطلاع‌رسانی پیامکی"}
+                checked={smsEnabled}
+                saving={smsSaving}
+                disabled={smsLoading || smsSaving}
+                onChange={handleSmsToggle}
+              />
+            </SettingsCard>
 
-              <div className="notif-settings-page__toggle-row">
-                <button
-                  type="button"
-                  className={`notif-settings-page__switch ${smsEnabled ? "is-on" : ""}`}
-                  onClick={handleSmsToggle}
-                  disabled={smsLoading || smsSaving}
-                  aria-pressed={smsEnabled}
-                  aria-label={smsEnabled ? "غیرفعال کردن اطلاع‌رسانی پیامکی" : "فعال کردن اطلاع‌رسانی پیامکی"}
-                >
-                  <span className="notif-settings-page__switch-thumb" />
-                </button>
-                <span className="notif-settings-page__switch-label">
-                  {smsSaving ? "در حال ذخیره..." : smsEnabled ? "روشن" : "خاموش"}
-                </span>
-                {smsSaving && <span className="notif-settings-page__switch-spinner" aria-hidden />}
-              </div>
-            </section>
-
-            <section className="notif-settings-page__note" aria-label="نکات">
-              <div className="notif-settings-page__note-icon" aria-hidden>
+            <Note aria-label="نکات" className="flex items-start gap-2">
+              <span className="mt-0.5 shrink-0 text-primary" aria-hidden>
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <circle cx="12" cy="12" r="10" />
                   <path d="M12 16v-4M12 8h.01" />
                 </svg>
-              </div>
-              <p className="notif-settings-page__note-text">
+              </span>
+              <p>
                 اعلان درون‌برنامه‌ای و پیامک مستقل از هم هستند. می‌توانید هر کدام را جداگانه روشن یا خاموش کنید.
                 اطلاع‌رسانی پیامکی به‌صورت پیش‌فرض روشن است.
               </p>
-            </section>
+            </Note>
           </>
         )}
-      </main>
+      </SettingsPage>
 
       <NotificationPermissionGuideModal
         open={guideOpen}
@@ -327,6 +281,6 @@ export default function NotificationSettingsPage() {
         }}
         onConfirm={handleConfirmEnablePush}
       />
-    </div>
+    </>
   );
 }

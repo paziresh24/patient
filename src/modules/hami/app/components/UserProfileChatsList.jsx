@@ -4,6 +4,10 @@ import { fetchTicketsWithPerson } from "../utils/fetchTicketsWithPerson";
 import { formatPersianDateSmart } from "../utils/persianDate";
 import { toPersianDigits } from "../utils/persianDate";
 import { getChatListPreviewPlainText } from "../utils/chatListPreview";
+import cn from "@/common/utils/classNames";
+
+const CARD_CLASS =
+  "overflow-hidden rounded-[18px] border border-white/50 bg-white/90 shadow-card backdrop-blur-[12px]";
 
 function getTicketTitle(ticket) {
   return ticket?.title?.trim() || `گفتگو #${ticket.id}`;
@@ -90,14 +94,15 @@ export default function UserProfileChatsList({
   const hasTickets = tickets.length > 0;
 
   return (
-    <section className="user-profile-card__chats-group" aria-label="گفتگوهای مشترک">
-      <header className="user-profile-card__group-header">
-        <span className="user-profile-card__group-title">گفتگوهای مشترک</span>
+    <section className="flex flex-col gap-2" aria-label="گفتگوهای مشترک">
+      <header className="flex items-center justify-between gap-2 px-1 pb-0 pt-0.5">
+        <span className="text-[0.82rem] font-bold text-slate-500">گفتگوهای مشترک</span>
         {!loading && (
           <span
-            className={`user-profile-card__group-count${
-              !hasTickets ? " user-profile-card__group-count--muted" : ""
-            }`}
+            className={cn(
+              "inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-[0.72rem] font-bold",
+              hasTickets ? "bg-primary/10 text-primary" : "bg-slate-400/15 text-slate-400"
+            )}
           >
             {toPersianDigits(tickets.length)}
           </span>
@@ -105,19 +110,19 @@ export default function UserProfileChatsList({
       </header>
 
       {loading ? (
-        <div className="user-profile-card__chats-card user-profile-card__chats-card--loading">
-          <span className="profile-page__loading-dot" aria-hidden />
+        <div className={cn(CARD_CLASS, "flex items-center justify-center gap-2.5 px-4 py-[22px] text-[0.85rem] text-slate-400")}>
+          <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />
           <span>در حال بارگذاری گفتگوهای مشترک...</span>
         </div>
       ) : !hasTickets ? (
-        <div className="user-profile-card__chats-card user-profile-card__chats-card--empty">
-          <div className="user-profile-card__chats-empty-icon" aria-hidden>
+        <div className={cn(CARD_CLASS, "flex flex-col items-center justify-center gap-1.5 px-[22px] pb-[26px] pt-7 text-center")}>
+          <div className="mb-1 flex size-[54px] items-center justify-center rounded-full border border-primary/10 bg-gradient-to-br from-primary/15 to-primary/5 text-primary" aria-hidden>
             <SharedChatsEmptyIcon />
           </div>
-          <p className="user-profile-card__chats-empty-title">گفتگوی مشترکی ندارید</p>
+          <p className="m-0 text-[0.94rem] font-bold text-slate-800">گفتگوی مشترکی ندارید</p>
         </div>
       ) : (
-        <div className="user-profile-card__chats-list">
+        <div className="flex flex-col gap-1.5">
           {tickets.map((ticket) => {
             const isActive =
               currentTicketId != null && Number(currentTicketId) === Number(ticket.id);
@@ -126,15 +131,20 @@ export default function UserProfileChatsList({
               <button
                 key={ticket.id}
                 type="button"
-                className={`user-profile-card__chat-row${isActive ? " is-active" : ""}`}
+                className={cn(
+                  "flex w-full cursor-pointer items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-start backdrop-blur-[10px] transition duration-150 active:scale-[0.995]",
+                  isActive
+                    ? "border-primary/20 bg-blue-100/90 shadow-[0_2px_14px_rgba(56,97,251,0.12)]"
+                    : "border-white/40 bg-white/80 shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-white/90 hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)]"
+                )}
                 onClick={() => handleSelect(ticket.id)}
               >
-                <div className="user-profile-card__chat-main">
-                  <span className="user-profile-card__chat-title">{getTicketTitle(ticket)}</span>
-                  <span className="user-profile-card__chat-preview">{getTicketPreview(ticket)}</span>
+                <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                  <span className="truncate text-[0.92rem] font-bold text-slate-800">{getTicketTitle(ticket)}</span>
+                  <span className="truncate text-[0.8rem] leading-[1.45] text-slate-500">{getTicketPreview(ticket)}</span>
                 </div>
                 {timeLabel ? (
-                  <span className="user-profile-card__chat-time">{timeLabel}</span>
+                  <span className="shrink-0 whitespace-nowrap pt-0.5 text-[0.72rem] text-slate-400">{timeLabel}</span>
                 ) : null}
               </button>
             );

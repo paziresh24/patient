@@ -1,8 +1,10 @@
+import classNames from "@/common/utils/classNames";
+
 /** آیکن «تبدیل صوت به متن» — حرف «آ» با فلش، مثل دکمه‌ی تلگرام */
 export default function AudioToTextIcon({ size = 16, className = "" }) {
   return (
     <span
-      className={`audio-to-text-glyph${className ? ` ${className}` : ""}`}
+      className={classNames("audio-to-text-glyph inline-flex items-center gap-px font-bold leading-none", className)}
       style={{ fontSize: Math.round(size * 0.9) }}
       aria-hidden
     >

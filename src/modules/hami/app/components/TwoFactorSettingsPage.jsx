@@ -12,7 +12,14 @@ import {
 } from "../api/twoFa";
 import { showSuccessToast, showErrorToast } from "../utils/notifications";
 import TwoFaCodeInput from "./TwoFaCodeInput";
-import "./TwoFactorSettingsPage.css";
+import {
+  SettingsPage,
+  SettingsCard,
+  Note,
+  ActionButton,
+  TextButton,
+  SettingsLoading,
+} from "./settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
 
 export default function TwoFactorSettingsPage() {
@@ -112,187 +119,128 @@ export default function TwoFactorSettingsPage() {
     }
   };
 
+  const pageProps = {
+    title: "احراز هویت دو مرحله‌ای",
+    onBack: () => navigate(-1),
+    className: "two-fa-page",
+  };
+
   if (loading) {
     return (
-      <div className="two-fa-page" dir="rtl">
-        <header className="two-fa-page__topbar">
-          <button
-            type="button"
-            className="two-fa-page__topbar-back"
-            aria-label="بازگشت"
-            onClick={() => navigate(-1)}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span className="two-fa-page__topbar-back-text">بازگشت</span>
-          </button>
-        </header>
-        <div className="two-fa-page__loading">
-          <span className="two-fa-page__loading-dot" />
-          <span>در حال بارگذاری...</span>
-        </div>
-      </div>
+      <SettingsPage {...pageProps}>
+        <SettingsLoading />
+      </SettingsPage>
     );
   }
 
-  return (
-    <div className="two-fa-page" dir="rtl">
-      <header className="two-fa-page__topbar">
-        <button
-          type="button"
-          className="two-fa-page__topbar-back"
-          aria-label="بازگشت"
-          onClick={() => navigate(-1)}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          <span className="two-fa-page__topbar-back-text">بازگشت</span>
-        </button>
-      </header>
+  const codeLabel = "px-1 text-center text-[13.5px] leading-[24px] text-[#222]";
 
+  return (
+    <SettingsPage {...pageProps}>
       {error && (
-        <div className="two-fa-page__error" role="alert">
+        <Note tone="error" role="alert">
           {error}
-        </div>
+        </Note>
       )}
 
-      <div className="two-fa-page__content">
-        <div className="two-fa-page__hero">
-          <div className="two-fa-page__hero-glow" aria-hidden />
-          <div className="two-fa-page__hero-icon" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h1 className="two-fa-page__hero-title">احراز هویت دو مرحله‌ای</h1>
-          <p className="two-fa-page__hero-lead">
-            علاوه بر ورود به حساب، در هر بار ورود به حامی کد یک‌بارمصرف اپ احراز هویت را وارد کنید.
-          </p>
-        </div>
+      <p className="px-1 text-[13px] leading-[22px] text-[#767c86]">
+        علاوه بر ورود به حساب، در هر بار ورود به حامی کد یک‌بارمصرف اپ احراز هویت را وارد کنید.
+      </p>
 
-        {enabled ? (
-          <section className="two-fa-page__section two-fa-page__section--enabled">
-            <div className="two-fa-page__status-card">
-              <div className="two-fa-page__status-icon" aria-hidden>
-                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </div>
-              <div className="two-fa-page__status-badge">فعال</div>
-              <p className="two-fa-page__status-text">احراز هویت دو مرحله‌ای برای این حساب روشن است.</p>
+      {enabled ? (
+        <SettingsCard>
+          <div className="flex flex-col items-center gap-2 pt-3 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600" aria-hidden>
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-6 w-6">
+                <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
             </div>
-            {!disablePhase ? (
-              <div className="two-fa-page__disable-wrap">
-                <button
-                  type="button"
-                  className="two-fa-page__btn two-fa-page__btn--danger"
-                  onClick={handleStartDisable}
-                >
-                  غیرفعال‌سازی
-                </button>
-              </div>
-            ) : (
-              <div className="two-fa-page__code-block">
-                <p className="two-fa-page__code-label">کد شش رقمی اپ احراز هویت را وارد کنید</p>
-                <TwoFaCodeInput
-                  onSubmit={handleConfirmDisable}
-                  disabled={disableSubmitting}
-                  error={disableCodeError}
-                  aria-label="کد برای غیرفعال‌سازی"
-                />
-                {disableSubmitting && (
-                  <p className="two-fa-page__code-hint">در حال بررسی...</p>
-                )}
-                <button
-                  type="button"
-                  className="two-fa-page__btn two-fa-page__btn--secondary"
-                  onClick={handleCancelDisable}
-                  disabled={disableSubmitting}
-                >
-                  انصراف
-                </button>
-              </div>
-            )}
-          </section>
-        ) : (
-          <section className="two-fa-page__section">
-            {!setupPhase && (
-              <div className="two-fa-page__enable-wrap">
-                <button
-                  type="button"
-                  className="two-fa-page__btn two-fa-page__btn--primary two-fa-page__btn--cta"
-                  onClick={handleStartSetup}
-                >
-                  فعال‌سازی احراز هویت دو مرحله‌ای
-                </button>
-              </div>
-            )}
-            {setupPhase === "loading" && (
-              <div className="two-fa-page__loading-inline">
-                <span className="two-fa-page__loading-dot" />
-                <span>در حال آماده‌سازی...</span>
-              </div>
-            )}
-            {setupPhase === "qr" && (
-              <div className="two-fa-page__setup">
-                <p className="two-fa-page__setup-desc">
-                  با اپلیکیشن احراز هویت (مثل Google Authenticator یا Authy) کد QR زیر را اسکن کنید یا کلید متنی را دستی وارد کنید.
-                </p>
-                {qrDataUrl && (
-                  <div className="two-fa-page__qr-wrap">
-                    <img src={qrDataUrl} alt="کد QR ورود دومرحله‌ای" className="two-fa-page__qr" width={200} height={200} />
+            <div className="rounded-full bg-emerald-50 px-3 py-0.5 text-[12px] font-semibold text-emerald-700">فعال</div>
+            <p className="text-[13.5px] leading-[24px] text-[#222]">احراز هویت دو مرحله‌ای برای این حساب روشن است.</p>
+          </div>
+          {!disablePhase ? (
+            <ActionButton variant="plain" className="!text-red-500" onClick={handleStartDisable}>
+              غیرفعال‌سازی
+            </ActionButton>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <p className={codeLabel}>کد شش رقمی اپ احراز هویت را وارد کنید</p>
+              <TwoFaCodeInput
+                onSubmit={handleConfirmDisable}
+                disabled={disableSubmitting}
+                error={disableCodeError}
+                aria-label="کد برای غیرفعال‌سازی"
+              />
+              {disableSubmitting && (
+                <p className="text-center text-[13px] text-[#767c86]">در حال بررسی...</p>
+              )}
+              <ActionButton variant="plain" onClick={handleCancelDisable} disabled={disableSubmitting}>
+                انصراف
+              </ActionButton>
+            </div>
+          )}
+        </SettingsCard>
+      ) : (
+        <SettingsCard>
+          {!setupPhase && (
+            <ActionButton onClick={handleStartSetup}>
+              فعال‌سازی احراز هویت دو مرحله‌ای
+            </ActionButton>
+          )}
+          {setupPhase === "loading" && (
+            <SettingsLoading>در حال آماده‌سازی...</SettingsLoading>
+          )}
+          {setupPhase === "qr" && (
+            <div className="flex flex-col gap-3">
+              <p className="text-[13px] leading-[24px] text-[#767c86]">
+                با اپلیکیشن احراز هویت (مثل Google Authenticator یا Authy) کد QR زیر را اسکن کنید یا کلید متنی را دستی وارد کنید.
+              </p>
+              {qrDataUrl && (
+                <div className="flex justify-center">
+                  <img src={qrDataUrl} alt="کد QR ورود دومرحله‌ای" className="rounded-xl border border-slate-200 bg-white p-2" width={200} height={200} />
+                </div>
+              )}
+              {secretBase32 && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-[12.5px] text-[#767c86]">کلید متنی (در صورت نبود QR):</span>
+                  <div className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                    <code className="min-w-0 flex-1 break-all text-[13px] text-[#222]" dir="ltr">{secretBase32}</code>
+                    <TextButton
+                      className="shrink-0"
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(secretBase32);
+                          setSecretCopied(true);
+                          showSuccessToast("کلید کپی شد.");
+                          setTimeout(() => setSecretCopied(false), 2000);
+                        } catch {
+                          showErrorToast("کپی انجام نشد.");
+                        }
+                      }}
+                      aria-label="کپی کلید"
+                    >
+                      {secretCopied ? "کپی شد" : "کپی"}
+                    </TextButton>
                   </div>
-                )}
-                {secretBase32 && (
-                  <div className="two-fa-page__secret-wrap">
-                    <span className="two-fa-page__secret-label">کلید متنی (در صورت نبود QR):</span>
-                    <div className="two-fa-page__secret-row">
-                      <code className="two-fa-page__secret">{secretBase32}</code>
-                      <button
-                        type="button"
-                        className="two-fa-page__secret-copy"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(secretBase32);
-                            setSecretCopied(true);
-                            showSuccessToast("کلید کپی شد.");
-                            setTimeout(() => setSecretCopied(false), 2000);
-                          } catch {
-                            showErrorToast("کپی انجام نشد.");
-                          }
-                        }}
-                        aria-label="کپی کلید"
-                      >
-                        {secretCopied ? "کپی شد" : "کپی"}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <p className="two-fa-page__code-label">کد شش رقمی نمایش‌داده‌شده در اپ را وارد کنید</p>
-                <TwoFaCodeInput
-                  onSubmit={handleVerifySetup}
-                  disabled={setupSubmitting}
-                  error={setupCodeError}
-                  aria-label="کد برای فعال‌سازی"
-                />
-                {setupSubmitting && (
-                  <p className="two-fa-page__code-hint">در حال بررسی...</p>
-                )}
-                <button
-                  type="button"
-                  className="two-fa-page__btn two-fa-page__btn--secondary"
-                  onClick={() => setSetupPhase(null)}
-                  disabled={setupSubmitting}
-                >
-                  انصراف
-                </button>
-              </div>
-            )}
-          </section>
-        )}
-      </div>
-    </div>
+                </div>
+              )}
+              <p className={codeLabel}>کد شش رقمی نمایش‌داده‌شده در اپ را وارد کنید</p>
+              <TwoFaCodeInput
+                onSubmit={handleVerifySetup}
+                disabled={setupSubmitting}
+                error={setupCodeError}
+                aria-label="کد برای فعال‌سازی"
+              />
+              {setupSubmitting && (
+                <p className="text-center text-[13px] text-[#767c86]">در حال بررسی...</p>
+              )}
+              <ActionButton variant="plain" onClick={() => setSetupPhase(null)} disabled={setupSubmitting}>
+                انصراف
+              </ActionButton>
+            </div>
+          )}
+        </SettingsCard>
+      )}
+    </SettingsPage>
   );
 }

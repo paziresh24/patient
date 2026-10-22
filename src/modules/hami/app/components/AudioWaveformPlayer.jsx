@@ -5,8 +5,36 @@ import { usePointerSeek } from "../utils/usePointerSeek";
 import AudioToTextIcon from "./AudioToTextIcon";
 import UploadProgressRing from "./UploadProgressRing";
 import { useAudioDuration } from "../utils/audioDurationProbe";
-import { showErrorToast } from "../utils/notifications";
+import toast from "react-hot-toast";
+import { toUserMessage } from "../utils/userMessage";
+import classNames from "@/common/utils/classNames";
 import FileShareButton from "./FileShareButton";
+
+const showErrorToast = (message) => {
+  if (!message) return;
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+};
+
+/* compact-voice-player stays a class: MessageList.jsx closest() uses it to skip the actions menu */
+const PLAYER_ROOT =
+  "compact-voice-player relative flex w-full min-w-[200px] max-w-full items-center gap-[7px] rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none md:min-w-[220px]";
+const PLAY_BTN =
+  "m-0 box-border flex h-9 w-9 min-w-9 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-[#547efc] enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70 md:h-[34px] md:w-[34px] md:min-w-[34px]";
+const PLAY_SPINNER =
+  "inline-block h-3 w-3 animate-[spin_0.6s_linear_infinite] rounded-full border-2 border-white/40 border-t-white";
+const TRACK = "voice-track flex min-w-[56px] flex-[1_1_56px] items-center md:min-w-[72px] md:basis-[72px]";
+const WAVE_WRAPPER = "relative h-[22px] min-h-[22px] min-w-0 flex-1 overflow-hidden rounded";
+const PLACEHOLDER_BARS_BOX =
+  "absolute inset-0 box-border flex h-full min-h-[22px] items-center justify-start gap-px overflow-hidden rounded p-0";
+const PLACEHOLDER_BAR = "min-h-[3px] w-px shrink-0 rounded-[1px] bg-blue-500/35";
+const TIME_INFO =
+  "voice-time-info min-w-[2.35rem] shrink-0 text-left text-[11px] font-medium leading-none text-slate-500 [.message-item--owner_&]:text-blue-500";
+const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1";
+const ACTION_BTN =
+  "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-[9px] border-0 bg-primary/15 p-0 font-[inherit] text-primary transition-colors enabled:hover:bg-primary/25 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
+const ACTION_SPINNER =
+  "absolute inset-0 animate-[spin_1.2s_linear_infinite] rounded-[9px] border-[1.5px] border-dashed border-primary";
+const GLYPH = "inline-flex items-center gap-px font-bold leading-none";
 
 const formatTime = (seconds) => {
   if (seconds == null || isNaN(seconds) || !isFinite(seconds)) return "0:00";
@@ -39,7 +67,7 @@ function AudioDownloadButton({ onDownload }) {
   return (
     <button
       type="button"
-      className="voice-audio-to-text-btn voice-audio-to-text-btn--icon voice-download-btn"
+      className={ACTION_BTN}
       onClick={async (e) => {
         e.stopPropagation();
         if (busy) return;
@@ -57,7 +85,7 @@ function AudioDownloadButton({ onDownload }) {
       title="دانلود"
       aria-label={busy ? "در حال دانلود" : "دانلود"}
     >
-      {busy ? <span className="voice-audio-to-text-spinner" aria-hidden /> : null}
+      {busy ? <span className={ACTION_SPINNER} aria-hidden /> : null}
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
         <path d="M12 4v11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -151,9 +179,7 @@ function RemoteAudioWaveformPlayer({
 
   return (
     <div
-      className={`compact-voice-player waveform-player-modern waveform-player-remote ${
-        isActive ? "waveform-player-remote--active" : ""
-      } ${isUploading ? "waveform-player-modern--uploading" : ""} ${className}`.trim()}
+      className={classNames(PLAYER_ROOT, isUploading && "waveform-player-modern--uploading", className)}
       dir="ltr"
     >
       {isUploading ? (
@@ -167,7 +193,11 @@ function RemoteAudioWaveformPlayer({
       ) : (
         <button
           type="button"
-          className={`voice-play-btn ${isPlaying ? "playing" : ""} ${isLoading ? "voice-play-btn-loading" : ""}`}
+          className={classNames(
+            PLAY_BTN,
+            isLoading && "disabled:opacity-90",
+            isActive && isPlaying && "shadow-[0_0_0_2px_rgba(59,130,246,0.25)]"
+          )}
           onClick={(e) => {
             e.stopPropagation();
             onPlayPause?.(attachmentKey);
@@ -176,7 +206,7 @@ function RemoteAudioWaveformPlayer({
           aria-label={isLoading ? "در حال بارگذاری" : isPlaying ? "توقف" : "پخش"}
         >
           {isLoading ? (
-            <span className="voice-play-btn-spinner" aria-hidden="true" />
+            <span className={PLAY_SPINNER} aria-hidden="true" />
           ) : isPlaying ? (
             <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -190,10 +220,10 @@ function RemoteAudioWaveformPlayer({
         </button>
       )}
 
-      <div className={`voice-track${isUploading ? " voice-track--uploading" : ""}`}>
+      <div className={classNames(TRACK, isUploading && "voice-track--uploading relative")}>
         <div
           ref={wrapperRef}
-          className={`audio-waveform-wrapper${isActive && typeof onSeek === "function" ? " audio-waveform-wrapper--seekable" : ""}`}
+          className={classNames(WAVE_WRAPPER, isActive && typeof onSeek === "function" && "cursor-pointer touch-none")}
           {...(isActive && typeof onSeek === "function" ? seekPointerProps : {})}
           role={isActive && typeof onSeek === "function" ? "slider" : undefined}
           aria-label={isActive && typeof onSeek === "function" ? "پیشرفت پخش" : undefined}
@@ -205,17 +235,14 @@ function RemoteAudioWaveformPlayer({
               : undefined
           }
         >
-          <div
-            className="audio-waveform-placeholder audio-waveform-placeholder-bars"
-            aria-hidden="true"
-          >
+          <div className={PLACEHOLDER_BARS_BOX} aria-hidden="true">
             {placeholderBars.map((h, i) => (
-              <span key={i} className="audio-waveform-placeholder-bar" style={{ height: `${h}%` }} />
+              <span key={i} className={PLACEHOLDER_BAR} style={{ height: `${h}%` }} />
             ))}
           </div>
           {isActive ? (
             <div
-              className="waveform-player-remote__progress"
+              className="pointer-events-none absolute inset-y-0 left-0 w-full origin-left rounded-[4px] bg-blue-500/[0.14] will-change-transform"
               style={{ transform: `scaleX(${progressRatio})` }}
               aria-hidden
             />
@@ -230,12 +257,12 @@ function RemoteAudioWaveformPlayer({
         ) : null}
       </div>
 
-      <span className="voice-time-info" dir="ltr">
-        <span className="voice-time-display">{formatTime(displayTimeSec)}</span>
+      <span className={TIME_INFO} dir="ltr">
+        <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
       </span>
 
       {(showAudioToText || typeof onDownload === "function" || typeof onShare === "function") && (
-        <div className="voice-inline-actions">
+        <div className={INLINE_ACTIONS}>
           {typeof onDownload === "function" && <AudioDownloadButton onDownload={onDownload} />}
           {typeof onShare === "function" && (
             <FileShareButton onShare={onShare} confirmRecording={shareNeedsConfirm} />
@@ -243,7 +270,7 @@ function RemoteAudioWaveformPlayer({
           {showAudioToText && (
           <button
             type="button"
-            className="voice-audio-to-text-btn voice-audio-to-text-btn--icon"
+            className={ACTION_BTN}
             onClick={() => onAudioToText?.(attachmentKey)}
             disabled={audioToTextLoading}
             title="تبدیل به متن و افزودن به پیام"
@@ -251,8 +278,8 @@ function RemoteAudioWaveformPlayer({
           >
             {audioToTextLoading ? (
               <>
-                <span className="voice-audio-to-text-spinner" aria-hidden />
-                <span className="audio-to-text-glyph" aria-hidden>آ</span>
+                <span className={ACTION_SPINNER} aria-hidden />
+                <span className={GLYPH} aria-hidden>آ</span>
               </>
             ) : (
               <AudioToTextIcon size={15} />
@@ -423,16 +450,12 @@ export default function AudioWaveformPlayer({
 
   return (
     <div
-      className={`compact-voice-player waveform-player-modern ${
-        isPlaceholder ? "waveform-player-placeholder" : ""
-      } ${className}`.trim()}
+      className={classNames(PLAYER_ROOT, className)}
       dir="ltr"
     >
       <button
         type="button"
-        className={`voice-play-btn ${playing ? "playing" : ""} ${
-          isLoading ? "voice-play-btn-loading" : ""
-        }`}
+        className={classNames(PLAY_BTN, isLoading && "disabled:opacity-90")}
         onClick={(e) => {
           e.stopPropagation();
           onPlayPause?.(attachmentKey);
@@ -443,7 +466,7 @@ export default function AudioWaveformPlayer({
         }
       >
         {isLoading ? (
-          <span className="voice-play-btn-spinner" aria-hidden="true" />
+          <span className={PLAY_SPINNER} aria-hidden="true" />
         ) : playing ? (
           <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
             <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -456,32 +479,29 @@ export default function AudioWaveformPlayer({
         )}
       </button>
 
-      <div className="voice-track">
-        <div ref={wrapperRef} className="audio-waveform-wrapper">
-          <div ref={containerRef} className="audio-waveform-container" />
+      <div className={TRACK}>
+        <div ref={wrapperRef} className={WAVE_WRAPPER}>
+          <div ref={containerRef} className="h-full min-h-[22px] w-full overflow-hidden rounded" />
           {isPlaceholder && (
-            <div
-              className="audio-waveform-placeholder audio-waveform-placeholder-bars"
-              aria-hidden="true"
-            >
+            <div className={PLACEHOLDER_BARS_BOX} aria-hidden="true">
               {placeholderBars.map((h, i) => (
-                <span key={i} className="audio-waveform-placeholder-bar" style={{ height: `${h}%` }} />
+                <span key={i} className={PLACEHOLDER_BAR} style={{ height: `${h}%` }} />
               ))}
             </div>
           )}
         </div>
       </div>
 
-      <span className="voice-time-info" dir="ltr">
+      <span className={TIME_INFO} dir="ltr">
         {isPlaceholder || isLoading ? (
-          <span className="voice-time-placeholder">—:——</span>
+          <span className="tabular-nums text-slate-400">—:——</span>
         ) : (
-          <span className="voice-time-display">{formatTime(displayTimeSec)}</span>
+          <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
         )}
       </span>
 
       {(showAudioToText || typeof onDownload === "function" || typeof onShare === "function") && (
-        <div className="voice-inline-actions">
+        <div className={INLINE_ACTIONS}>
           {typeof onDownload === "function" && <AudioDownloadButton onDownload={onDownload} />}
           {typeof onShare === "function" && (
             <FileShareButton onShare={onShare} confirmRecording={shareNeedsConfirm} />
@@ -489,7 +509,7 @@ export default function AudioWaveformPlayer({
           {showAudioToText && (
           <button
             type="button"
-            className="voice-audio-to-text-btn voice-audio-to-text-btn--icon"
+            className={ACTION_BTN}
             onClick={() => onAudioToText?.(attachmentKey)}
             disabled={audioToTextLoading}
             title="تبدیل به متن و افزودن به پیام"
@@ -497,8 +517,8 @@ export default function AudioWaveformPlayer({
           >
             {audioToTextLoading ? (
               <>
-                <span className="voice-audio-to-text-spinner" aria-hidden />
-                <span className="audio-to-text-glyph" aria-hidden>آ</span>
+                <span className={ACTION_SPINNER} aria-hidden />
+                <span className={GLYPH} aria-hidden>آ</span>
               </>
             ) : (
               <AudioToTextIcon size={15} />

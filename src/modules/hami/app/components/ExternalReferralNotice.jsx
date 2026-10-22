@@ -25,9 +25,9 @@ export default function ExternalReferralNotice({ refreshKey = 0 }) {
   if (!status || !status.notice) return null;
 
   return (
-    <div className="ext-ref-notice" role="note" aria-live="polite" dir="rtl">
-      <div className="ext-ref-notice__title">توجه</div>
-      <p className="ext-ref-notice__text">{status.notice.text}</p>
+    <div className="mb-4 rounded-xl border border-[#e2c15a] bg-[#fff6d6] px-4 py-3.5 text-[#5c3b00]" role="note" aria-live="polite" dir="rtl">
+      <div className="mb-1 text-[0.95rem] font-bold">توجه</div>
+      <p className="m-0 text-sm leading-[1.9]">{status.notice.text}</p>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { getVoiceCallEligibility, voiceCallReasonText } from "../api/voiceCall";
 import { showWarningToast } from "../utils/notifications";
 import { openSafeCall, useSafeCallAvailable, useVoiceCall } from "./voiceCallContext";
 import VoiceCallChooser from "./VoiceCallChooser";
-import "./voiceCall.css";
 
 // این دلیل‌ها یعنی تماس امن هم مثل تماس داخل‌برنامه‌ای نباید کار کند
 const SAFE_CALL_BLOCKING_REASONS = new Set(["ticket_closed", "outside_working_hours", "on_vacation"]);
@@ -97,7 +96,7 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
     <>
       <button
         type="button"
-        className="chat-header__btn chat-header__btn--voice-call"
+        className="chat-header__btn chat-header__btn--voice-call aria-disabled:opacity-45"
         aria-disabled={disabled}
         aria-haspopup="dialog"
         aria-label={label}

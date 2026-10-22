@@ -4,13 +4,12 @@ import paziresh24LogoUrl from "../../assets/paziresh24-logo.webp";
 export default function Paziresh24Logo({ className = "", size = 22 }) {
   return (
     <img
-      className={className}
+      className={`object-contain ${className}`}
       src={paziresh24LogoUrl}
       width={size}
       height={size}
       alt="پذیرش۲۴"
       draggable={false}
-      style={{ objectFit: "contain" }}
     />
   );
 }

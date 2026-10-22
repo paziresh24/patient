@@ -29,31 +29,13 @@ export default class AppErrorBoundary extends Component {
       <div
         dir="rtl"
         role="alert"
-        style={{
-          minHeight: "100vh",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 16,
-          padding: 24,
-          textAlign: "center",
-          fontFamily: "IRANSansXV, Tahoma, sans-serif",
-        }}
+        className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center"
       >
-        <p style={{ margin: 0 }}>صفحه درست باز نشد.</p>
+        <p className="m-0">صفحه درست باز نشد.</p>
         <button
           type="button"
           onClick={() => window.location.reload()}
-          style={{
-            padding: "10px 20px",
-            borderRadius: 999,
-            border: "none",
-            background: "#3861fb",
-            color: "#fff",
-            font: "inherit",
-            cursor: "pointer",
-          }}
+          className="cursor-pointer rounded-full border-none bg-primary px-5 py-2.5 text-white"
         >
           بارگذاری دوباره
         </button>

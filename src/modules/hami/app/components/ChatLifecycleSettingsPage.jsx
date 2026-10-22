@@ -10,7 +10,17 @@ import {
 } from "../api/chatLifecycleSettings";
 import { showSuccessToast, showErrorToast } from "../utils/notifications";
 import VoiceCallSettingsCard from "../voiceCall/VoiceCallSettingsCard";
-import "./ChatLifecycleSettingsPage.css";
+import classNames from "@/common/utils/classNames";
+import {
+  SettingsPage,
+  SettingsCard,
+  SwitchRow,
+  Note,
+  ActionButton,
+  TextButton,
+  SettingsLoading,
+} from "./settings/SettingsShell";
+import { SettingsRadio } from "@/common/components/settings/settingsList";
 import { toUserMessage } from "../utils/userMessage";
 
 const FIELDS = [
@@ -100,20 +110,21 @@ function NumberField({
     onChange(next);
   };
 
+  const stepperBtn =
+    "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-[#222] active:bg-slate-200 disabled:opacity-40";
+
   return (
-    <div className={`cl-settings__field${disabled ? " is-disabled" : ""}`}>
-      <div className="cl-settings__field-head">
-        <label htmlFor={id}>{label}</label>
-        {isCustom && !disabled && (
-          <button type="button" className="cl-settings__reset" onClick={onReset}>
-            برگرد به پیش‌فرض
-          </button>
-        )}
+    <div className={classNames("flex flex-col gap-2", disabled && "opacity-60")}>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-[14px] font-medium leading-6 text-[#222]">
+          {label}
+        </label>
+        {isCustom && !disabled && <TextButton onClick={onReset}>برگرد به پیش‌فرض</TextButton>}
       </div>
-      <div className="cl-settings__stepper" dir="ltr">
+      <div className="flex items-center gap-2" dir="ltr">
         <button
           type="button"
-          className="cl-settings__stepper-btn"
+          className={stepperBtn}
           aria-label="کم کردن"
           disabled={disabled || base <= min}
           onClick={() => bump(-step)}
@@ -122,13 +133,13 @@ function NumberField({
             <path d="M5 12h14" />
           </svg>
         </button>
-        <div className="cl-settings__stepper-mid">
+        <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 focus-within:border-primary">
           <input
             id={id}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            className="cl-settings__stepper-input"
+            className="min-w-0 flex-1 bg-transparent text-center text-[16px] text-[#222] outline-none placeholder:text-[#a3a3a3]"
             placeholder={String(placeholder ?? "")}
             value={displayValue}
             disabled={disabled}
@@ -145,11 +156,11 @@ function NumberField({
               onChange(Math.max(min, n));
             }}
           />
-          {unit && <span className="cl-settings__stepper-unit">{unit}</span>}
+          {unit && <span className="shrink-0 text-[13px] text-[#8a8a8a]">{unit}</span>}
         </div>
         <button
           type="button"
-          className="cl-settings__stepper-btn"
+          className={stepperBtn}
           aria-label="زیاد کردن"
           disabled={disabled}
           onClick={() => bump(step)}
@@ -159,34 +170,21 @@ function NumberField({
           </svg>
         </button>
       </div>
-      {hint && <p className="cl-settings__hint">{hint}</p>}
+      {hint && <p className="text-[12.5px] leading-5 text-[#767c86]">{hint}</p>}
     </div>
   );
 }
 
-function SwitchRow({ id, label, hint, checked, onChange, onReset, isCustom }) {
+function LifecycleSwitchRow({ id, label, hint, checked, onChange, onReset, isCustom }) {
   return (
-    <div className="cl-settings__switch-row">
-      <div className="cl-settings__switch-text">
-        <label htmlFor={id}>{label}</label>
-        {hint && <p>{hint}</p>}
-        {isCustom && (
-          <button type="button" className="cl-settings__reset" onClick={onReset}>
-            برگرد به پیش‌فرض
-          </button>
-        )}
-      </div>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        className={`cl-settings__switch${checked ? " is-on" : ""}`}
-        onClick={() => onChange(!checked)}
-      >
-        <span className="cl-settings__switch-knob" />
-      </button>
-    </div>
+    <SwitchRow
+      title={label}
+      desc={hint}
+      label={label}
+      checked={checked}
+      onChange={onChange}
+      extra={isCustom ? <TextButton className="mt-1" onClick={onReset}>برگرد به پیش‌فرض</TextButton> : null}
+    />
   );
 }
 
@@ -290,223 +288,177 @@ export default function ChatLifecycleSettingsPage() {
     }
   };
 
+  const pageProps = {
+    title: "بستن گفتگو",
+    onBack: () => navigate(-1),
+    className: "cl-settings",
+  };
+
   if (loading) {
     return (
-      <div className="cl-settings" dir="rtl">
-        <header className="cl-settings__topbar">
-          <button type="button" className="cl-settings__back" onClick={() => navigate(-1)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            بازگشت
-          </button>
-        </header>
-        <div className="cl-settings__loading">
-          <span className="cl-settings__loading-dot" />
-          در حال بارگذاری...
-        </div>
-      </div>
+      <SettingsPage {...pageProps}>
+        <SettingsLoading />
+      </SettingsPage>
     );
   }
 
   return (
-    <div className="cl-settings" dir="rtl">
-      <header className="cl-settings__topbar">
-        <button type="button" className="cl-settings__back" onClick={() => navigate(-1)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          بازگشت
-        </button>
-      </header>
+    <SettingsPage
+      {...pageProps}
+      footer={
+        <ActionButton onClick={handleSave} disabled={saving || !dirty} loading={saving}>
+          {saving ? "در حال ذخیره..." : "ذخیره"}
+        </ActionButton>
+      }
+    >
+      <p className="px-1 text-[13px] leading-[22px] text-[#767c86]">
+        مشخص کنید گفتگوها کی بسته شوند و بعد از آن طرف مقابل چه کاری بتواند انجام دهد.
+      </p>
+      <p className="px-1 text-[13px] font-medium leading-[22px] text-[#222]" aria-live="polite">
+        {summaryLine}
+      </p>
 
-      <div className="cl-settings__scroll">
-        <div className="cl-settings__hero cl-settings__hero--banner">
-          <div className="cl-settings__hero-glow" aria-hidden />
-          <div className="cl-settings__hero-icon" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <h1 className="cl-settings__hero-title">بستن گفتگو</h1>
-          <p className="cl-settings__hero-lead">
-            مشخص کنید گفتگوها کی بسته شوند و بعد از آن طرف مقابل چه کاری بتواند انجام دهد.
-          </p>
+      {error && (
+        <Note tone="error" role="alert">
+          {error}
+        </Note>
+      )}
+
+      <SettingsCard title="۱. بستن خودکار" desc="زمان از شروع گفتگو حساب می‌شود.">
+        <NumberField
+          id="auto_close_hours"
+          label="گفتگو بعد از چند ساعت بسته شود؟"
+          hint={(() => {
+            const hours = Number(lifetime);
+            if (!Number.isFinite(hours) || hours <= 0) {
+              return "از لحظهٔ شروع گفتگو حساب می‌شود. فعلاً قابل تغییر نیست.";
+            }
+            if (hours % 24 === 0) {
+              return `از لحظهٔ شروع گفتگو. ${hours} ساعت = ${hours / 24} روز. فعلاً قابل تغییر نیست.`;
+            }
+            const approxDays = Math.round((hours / 24) * 10) / 10;
+            return `از لحظهٔ شروع گفتگو. ${hours} ساعت ≈ ${approxDays} روز. فعلاً قابل تغییر نیست.`;
+          })()}
+          value={lifetime}
+          placeholder={defaults.auto_close_hours}
+          min={1}
+          unit="ساعت"
+          step={1}
+          onChange={() => {}}
+          onReset={() => {}}
+          isCustom={false}
+          disabled
+        />
+
+        <NumberField
+          id="auto_close_idle_hours"
+          label="چقدر از آخرین پیام گذشته باشد؟"
+          hint="وقت بستن که رسید، اگر از آخرین پیام کمتر از این گذشته باشد، صبر می‌کند و بعد می‌بندد."
+          value={form.auto_close_idle_hours}
+          placeholder={defaults.auto_close_idle_hours}
+          min={0}
+          unit="ساعت"
+          onChange={(v) => setField("auto_close_idle_hours", v)}
+          onReset={() => inheritField("auto_close_idle_hours")}
+          isCustom={form.auto_close_idle_hours != null}
+        />
+      </SettingsCard>
+
+      <SettingsCard title="۲. بعد از بستن گفتگو" desc="اگر طرف مقابل بخواهد دوباره پیام بدهد چه شود؟">
+        <div className="flex flex-col gap-2" role="radiogroup" aria-label="رفتار بعد از بستن">
+          {MODE_CARDS.map((card) => {
+            const selected = mode === card.value;
+            return (
+              <button
+                key={card.value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={classNames(
+                  "flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start transition-colors active:bg-black/[0.04]",
+                  selected ? "border-primary bg-primary/5" : "border-slate-200 bg-white"
+                )}
+                onClick={() => setField("closed_chat_mode", card.value)}
+              >
+                <span
+                  className={classNames(
+                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full",
+                    selected ? "bg-primary text-white" : "bg-slate-100 text-[#6d7883]"
+                  )}
+                >
+                  <ModeIcon type={card.icon} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <strong className="text-[15px] font-medium leading-6 text-[#222]">{card.title}</strong>
+                  <span className="text-[12.5px] leading-5 text-[#767c86]">{card.hint}</span>
+                </span>
+                <SettingsRadio checked={selected} />
+              </button>
+            );
+          })}
         </div>
-        <p className="cl-settings__summary" aria-live="polite">
-          {summaryLine}
-        </p>
-
-        {error && (
-          <div className="cl-settings__error" role="alert">
-            {error}
-          </div>
+        {form.closed_chat_mode != null && (
+          <TextButton className="self-start" onClick={() => inheritField("closed_chat_mode")}>
+            بازگشت به حالت پیش‌فرض
+          </TextButton>
         )}
 
-        <section className="cl-settings__card">
-          <div className="cl-settings__card-head">
-            <span className="cl-settings__step">۱</span>
-            <div>
-              <h2>بستن خودکار</h2>
-              <p>زمان از شروع گفتگو حساب می‌شود.</p>
-            </div>
-          </div>
-
+        {mode === "DIRECT_REPLY" && (
           <NumberField
-            id="auto_close_hours"
-            label="گفتگو بعد از چند ساعت بسته شود؟"
-            hint={(() => {
-              const hours = Number(lifetime);
-              if (!Number.isFinite(hours) || hours <= 0) {
-                return "از لحظهٔ شروع گفتگو حساب می‌شود. فعلاً قابل تغییر نیست.";
-              }
-              if (hours % 24 === 0) {
-                return `از لحظهٔ شروع گفتگو. ${hours} ساعت = ${hours / 24} روز. فعلاً قابل تغییر نیست.`;
-              }
-              const approxDays = Math.round((hours / 24) * 10) / 10;
-              return `از لحظهٔ شروع گفتگو. ${hours} ساعت ≈ ${approxDays} روز. فعلاً قابل تغییر نیست.`;
-            })()}
-            value={lifetime}
-            placeholder={defaults.auto_close_hours}
+            id="closed_reply_days_limit"
+            label="تا چند روز بعد از بستن بتواند پیام بفرستد؟"
+            hint="بعد از این مدت دیگر پیام قبول نمی‌شود و باید گفتگوی تازه بسازد."
+            value={form.closed_reply_days_limit}
+            placeholder={defaults.closed_reply_days_limit}
             min={1}
-            unit="ساعت"
-            step={1}
-            onChange={() => {}}
-            onReset={() => {}}
-            isCustom={false}
-            disabled
+            unit="روز"
+            onChange={(v) => setField("closed_reply_days_limit", v)}
+            onReset={() => inheritField("closed_reply_days_limit")}
+            isCustom={form.closed_reply_days_limit != null}
           />
+        )}
 
+        {mode === "REQUEST_ONLY" && (
           <NumberField
-            id="auto_close_idle_hours"
-            label="چقدر از آخرین پیام گذشته باشد؟"
-            hint="وقت بستن که رسید، اگر از آخرین پیام کمتر از این گذشته باشد، صبر می‌کند و بعد می‌بندد."
-            value={form.auto_close_idle_hours}
-            placeholder={defaults.auto_close_idle_hours}
-            min={0}
-            unit="ساعت"
-            onChange={(v) => setField("auto_close_idle_hours", v)}
-            onReset={() => inheritField("auto_close_idle_hours")}
-            isCustom={form.auto_close_idle_hours != null}
+            id="closed_reply_days_limit"
+            label="تا چند روز بعد از بستن بتواند درخواست بدهد؟"
+            hint="بعد از این مدت دیگر درخواست قبول نمی‌شود."
+            value={form.closed_reply_days_limit}
+            placeholder={defaults.closed_reply_days_limit}
+            min={1}
+            unit="روز"
+            onChange={(v) => setField("closed_reply_days_limit", v)}
+            onReset={() => inheritField("closed_reply_days_limit")}
+            isCustom={form.closed_reply_days_limit != null}
           />
-        </section>
+        )}
 
-        <section className="cl-settings__card">
-          <div className="cl-settings__card-head">
-            <span className="cl-settings__step">۲</span>
-            <div>
-              <h2>بعد از بستن گفتگو</h2>
-              <p>اگر طرف مقابل بخواهد دوباره پیام بدهد چه شود؟</p>
-            </div>
-          </div>
-
-          <div className="cl-settings__modes" role="radiogroup" aria-label="رفتار بعد از بستن">
-            {MODE_CARDS.map((card) => {
-              const selected = mode === card.value;
-              return (
-                <button
-                  key={card.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  className={`cl-settings__mode${selected ? " is-selected" : ""}`}
-                  onClick={() => setField("closed_chat_mode", card.value)}
-                >
-                  <span className="cl-settings__mode-icon">
-                    <ModeIcon type={card.icon} />
-                  </span>
-                  <span className="cl-settings__mode-body">
-                    <strong>{card.title}</strong>
-                    <span>{card.hint}</span>
-                  </span>
-                  <span className="cl-settings__mode-check" aria-hidden>
-                    {selected ? "✓" : ""}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {form.closed_chat_mode != null && (
-            <button
-              type="button"
-              className="cl-settings__reset cl-settings__reset--block"
-              onClick={() => inheritField("closed_chat_mode")}
-            >
-              بازگشت به حالت پیش‌فرض
-            </button>
-          )}
-
-          {mode === "DIRECT_REPLY" && (
-            <NumberField
-              id="closed_reply_days_limit"
-              label="تا چند روز بعد از بستن بتواند پیام بفرستد؟"
-              hint="بعد از این مدت دیگر پیام قبول نمی‌شود و باید گفتگوی تازه بسازد."
-              value={form.closed_reply_days_limit}
-              placeholder={defaults.closed_reply_days_limit}
-              min={1}
-              unit="روز"
-              onChange={(v) => setField("closed_reply_days_limit", v)}
-              onReset={() => inheritField("closed_reply_days_limit")}
-              isCustom={form.closed_reply_days_limit != null}
+        {mode === "REQUEST_ONLY" && (
+          <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-3">
+            <p className="text-[13px] font-semibold text-primary">تنظیمات درخواست</p>
+            <LifecycleSwitchRow
+              id="require_reopen_reason"
+              label="از او دلیل بپرس"
+              hint="باید بنویسد چرا می‌خواهد دوباره حرف بزند."
+              checked={!!requireReason}
+              onChange={(v) => setField("require_reopen_reason", v)}
+              onReset={() => inheritField("require_reopen_reason")}
+              isCustom={form.require_reopen_reason != null}
             />
-          )}
-
-          {mode === "REQUEST_ONLY" && (
-            <NumberField
-              id="closed_reply_days_limit"
-              label="تا چند روز بعد از بستن بتواند درخواست بدهد؟"
-              hint="بعد از این مدت دیگر درخواست قبول نمی‌شود."
-              value={form.closed_reply_days_limit}
-              placeholder={defaults.closed_reply_days_limit}
-              min={1}
-              unit="روز"
-              onChange={(v) => setField("closed_reply_days_limit", v)}
-              onReset={() => inheritField("closed_reply_days_limit")}
-              isCustom={form.closed_reply_days_limit != null}
+            <LifecycleSwitchRow
+              id="allow_reopen_after_rejection"
+              label="اگر رد کردید، باز هم بتواند درخواست بدهد"
+              hint="اگر خاموش باشد، بعد از یک‌بار رد دیگر درخواست نمی‌گیرد."
+              checked={!!allowRetry}
+              onChange={(v) => setField("allow_reopen_after_rejection", v)}
+              onReset={() => inheritField("allow_reopen_after_rejection")}
+              isCustom={form.allow_reopen_after_rejection != null}
             />
-          )}
+          </div>
+        )}
+      </SettingsCard>
 
-          {mode === "REQUEST_ONLY" && (
-            <div className="cl-settings__subpanel">
-              <p className="cl-settings__subpanel-title">تنظیمات درخواست</p>
-              <SwitchRow
-                id="require_reopen_reason"
-                label="از او دلیل بپرس"
-                hint="باید بنویسد چرا می‌خواهد دوباره حرف بزند."
-                checked={!!requireReason}
-                onChange={(v) => setField("require_reopen_reason", v)}
-                onReset={() => inheritField("require_reopen_reason")}
-                isCustom={form.require_reopen_reason != null}
-              />
-              <SwitchRow
-                id="allow_reopen_after_rejection"
-                label="اگر رد کردید، باز هم بتواند درخواست بدهد"
-                hint="اگر خاموش باشد، بعد از یک‌بار رد دیگر درخواست نمی‌گیرد."
-                checked={!!allowRetry}
-                onChange={(v) => setField("allow_reopen_after_rejection", v)}
-                onReset={() => inheritField("allow_reopen_after_rejection")}
-                isCustom={form.allow_reopen_after_rejection != null}
-              />
-            </div>
-          )}
-        </section>
-
-        <VoiceCallSettingsCard />
-
-        <div className="cl-settings__footer-spacer" />
-      </div>
-
-      <div className={`cl-settings__footer${dirty ? " is-dirty" : ""}`}>
-        <button
-          type="button"
-          className="cl-settings__save"
-          onClick={handleSave}
-          disabled={saving || !dirty}
-        >
-          {saving ? "در حال ذخیره..." : "ذخیره"}
-        </button>
-      </div>
-    </div>
+      <VoiceCallSettingsCard />
+    </SettingsPage>
   );
 }

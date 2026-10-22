@@ -15,7 +15,14 @@ import {
   normalizePlaybook,
   DEFAULT_COMPLETION_MESSAGE,
 } from "../utils/smartIntakePlaybook";
-import "./AutoReplySettingsPage.css";
+import {
+  SettingsPage,
+  SettingsCard,
+  Note,
+  TextArea,
+  ActionButton,
+  SettingsLoading,
+} from "./settings/SettingsShell";
 import ExternalReferralNotice from "./ExternalReferralNotice";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -440,327 +447,313 @@ export default function SmartAssistantSettingsPage() {
     return () => clearTimeout(timer);
   }, [report, smartIntakeEnabled, extracting, saveSmartIntakeNow]);
 
+  const pageProps = {
+    title: "دستیار هوشمند",
+    onBack: () => navigate(-1),
+    className: "auto-reply-page",
+  };
+
   if (loading) {
     return (
-      <div className="auto-reply-page" dir="rtl">
-        <header className="auto-reply-page__topbar">
-          <button
-            type="button"
-            className="auto-reply-page__topbar-back"
-            aria-label="بازگشت"
-            onClick={() => navigate(-1)}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span className="auto-reply-page__topbar-back-text">بازگشت</span>
-          </button>
-        </header>
-        <div className="auto-reply-page__loading">
-          <span className="auto-reply-page__loading-dot" />
-          <span>در حال بارگذاری...</span>
-        </div>
-      </div>
+      <SettingsPage {...pageProps}>
+        <SettingsLoading />
+      </SettingsPage>
     );
   }
 
   const showReport = smartIntakeEnabled && report && !extracting;
 
-  return (
-    <div className="auto-reply-page" dir="rtl">
-      <header className="auto-reply-page__topbar">
-        <button
-          type="button"
-          className="auto-reply-page__topbar-back"
-          aria-label="بازگشت"
-          onClick={() => navigate(-1)}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          <span className="auto-reply-page__topbar-back-text">بازگشت</span>
-        </button>
-      </header>
-
-      {error && (
-        <div className="auto-reply-page__error" role="alert">
-          {error}
-        </div>
-      )}
-
-      <div className="auto-reply-page__content">
-        <div className="auto-reply-page__hero auto-reply-page__hero--modern">
-          <div className="auto-reply-page__hero-glow" aria-hidden />
-          <div className="auto-reply-page__hero-icon" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h1 className="auto-reply-page__hero-title">دستیار هوشمند</h1>
-          <p className="auto-reply-page__hero-lead">
-            یک دستیار خودکار که در ابتدای گفتگو، سوال‌های اولیه‌ای مثل علت مراجعه و علائم را از بیمار می‌پرسد تا وقتی شما وارد چت شدید، اطلاعات لازم آماده باشد.
-          </p>
-        </div>
-
-        <ExternalReferralNotice scope="settings" refreshKey={extRefKey} />
-        <section className="auto-reply-page__section auto-reply-page__section--smart auto-reply-page__section--card">
-          <div className="si-head">
-            <div>
-              <h2 className="auto-reply-page__section-title">دستیار هوشمند</h2>
-              <p className="auto-reply-page__section-desc">
-                یک دستیار خودکار که در ابتدای گفتگو، سوال‌های اولیه‌ای مثل علت مراجعه و علائم را از بیمار می‌پرسد تا وقتی شما وارد چت شدید، اطلاعات لازم آماده باشد. تشخیص و ادامه درمان همچنان با شماست.
-              </p>
-            </div>
-            {smartIntakeEnabled && !extracting && (
-              <span className="si-status-pill is-on">فعال</span>
-            )}
-          </div>
-
-          {!smartIntakeEnabled && !extracting && (
-            <div className="si-activate-panel">
-              <p className="si-activate-panel__text">
-                برای فعال‌سازی، دکمه زیر را بزنید. سیستم از روی گفتگوهای اخیر شما پیشنهاد می‌سازد و خودکار ذخیره می‌کند؛ هر زمان بخواهید می‌توانید ویرایش کنید.
-              </p>
-              <button
-                type="button"
-                className="si-activate-btn"
-                onClick={handleActivate}
-              >
-                فعال‌سازی دستیار هوشمند
-              </button>
-            </div>
-          )}
-
-          {extracting && (
-            <div className="si-cinema" role="status" aria-live="polite" aria-busy="true">
-              <div className="si-cinema__orb" aria-hidden>
-                <span className="si-cinema__ring" />
-                <span className="si-cinema__ring si-cinema__ring--2" />
-                <span className="si-cinema__core" />
-              </div>
-              <ol className="si-cinema__stages">
-                {EXTRACTION_STAGES.map((stage, i) => {
-                  const done = i < extractStage;
-                  const active = i === extractStage;
-                  const isLast = i === EXTRACTION_STAGES.length - 1;
-                  return (
-                    <li
-                      key={stage.id}
-                      className={`si-cinema__stage${done ? " is-done" : ""}${
-                        active ? " is-active" : ""
-                      }`}
-                    >
-                      <span className="si-cinema__stage-dot" aria-hidden />
-                      <div>
-                        <strong>{stage.label}</strong>
-                        <span>
-                          {active && isLast ? extractHint : stage.detail}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-              <div className="si-cinema__progress" aria-hidden>
-                <div
-                  className="si-cinema__progress-bar"
-                  style={{ width: `${Math.max(6, Math.min(100, extractProgress))}%` }}
-                />
-              </div>
-              <p className="si-cinema__footer">
-                لطفاً صفحه را نبندید؛ در حال آماده‌سازی هستیم.
-              </p>
-            </div>
-          )}
-
-          {showReport && (
-            <>
-              <div
-                className="si-report"
-                role="region"
-                aria-label="گزارش دستیار هوشمند"
-              >
-                <header className="si-report__hero">
-                  <div className="si-report__hero-icon" aria-hidden>
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-                  <div className="si-report__hero-copy">
-                    <p className="si-report__eyebrow">پیشنهاد اختصاصی شما آماده است</p>
-                    <h3 className="si-report__hero-title">دستورالعمل دستیار هوشمند</h3>
-                    <p className="si-report__hero-lead">
-                      این متن از گفتگوهای اخیر شما ساخته و ذخیره شده. هر بخش را ویرایش کنید؛ تغییرات خودکار ذخیره می‌شوند.
-                    </p>
-                    <p
-                      className={`si-report__save-status is-${siSaveState}`}
-                      aria-live="polite"
-                    >
-                      {siSaveState === "saving" && "در حال ذخیره…"}
-                      {siSaveState === "saved" && "ذخیره شد"}
-                      {siSaveState === "error" && "خطا در ذخیره"}
-                      {siSaveState === "idle" && smartIntakeEnabled && "ویرایش‌ها خودکار ذخیره می‌شوند"}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className="si-report__refresh"
-                    onClick={handleActivate}
-                    disabled={!smartIntakeEnabled || extracting}
-                    title="استخراج مجدد"
-                    aria-label="استخراج مجدد"
-                  >
-                    <svg
-                      className={extracting ? "is-spinning" : undefined}
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      aria-hidden
-                    >
-                      <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
-                      <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                </header>
-
-                <section className="si-report__block">
-                  <div className="si-report__block-head">
-                    <span className="si-report__block-num" aria-hidden>۱</span>
-                    <div>
-                      <h4 className="si-report__block-title">توضیح کوتاه</h4>
-                      <p className="si-report__block-desc">خلاصه اینکه دستیار چه کاری باید انجام دهد</p>
-                    </div>
-                  </div>
-                  <textarea
-                    id="si-report-summary"
-                    ref={summaryEditorRef}
-                    className="si-report__editor si-report__editor--auto"
-                    value={report.summary_reasoning || ""}
-                    onChange={(e) => {
-                      updateReport({ summary_reasoning: e.target.value });
-                      autosizeTextarea(e.currentTarget);
-                    }}
-                    onInput={(e) => autosizeTextarea(e.currentTarget)}
-                    rows={1}
-                    placeholder="مثلاً: در ابتدای گفتگو علت مراجعه و علائم اصلی را بپرس…"
-                  />
-                </section>
-
-                <section className="si-report__block">
-                  <div className="si-report__block-head">
-                    <span className="si-report__block-num" aria-hidden>۲</span>
-                    <div>
-                      <h4 className="si-report__block-title">موضوعاتی که باید پرسیده شود</h4>
-                      <p className="si-report__block-desc">هر موضوع را ویرایش یا حذف کنید</p>
-                    </div>
-                  </div>
-                  <ul className="si-report__chips">
-                    {(report.topics || []).map((topic, i) => (
-                      <li key={`topic-${i}`} className="si-report__chip">
-                        <input
-                          className="si-report__chip-input"
-                          value={topic}
-                          onChange={(e) => updateTopicAt(i, e.target.value)}
-                          placeholder="موضوع جدید"
-                          enterKeyHint="done"
-                        />
-                        <button
-                          type="button"
-                          className="si-report__chip-remove"
-                          onClick={() => removeTopicAt(i)}
-                          aria-label="حذف موضوع"
-                        >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-                            <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
-                          </svg>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <button type="button" className="si-report__add-btn" onClick={addTopic}>
-                    <span aria-hidden>+</span>
-                    افزودن موضوع
-                  </button>
-                </section>
-
-                <section className="si-report__block">
-                  <div className="si-report__block-head">
-                    <span className="si-report__block-num" aria-hidden>۳</span>
-                    <div>
-                      <h4 className="si-report__block-title">نکات مهم برای دستیار</h4>
-                      <p className="si-report__block-desc">دستورهای کوتاه و واضح بنویسید</p>
-                    </div>
-                  </div>
-                  <ul className="si-report__notes">
-                    {(report.notes || []).map((note, i) => (
-                      <li key={`note-${i}`} className="si-report__note">
-                        <span className="si-report__note-bullet" aria-hidden />
-                        <textarea
-                          className="si-report__note-input"
-                          value={note}
-                          onChange={(e) => updateNoteAt(i, e.target.value)}
-                          onInput={(e) => {
-                            const el = e.currentTarget;
-                            el.style.height = "auto";
-                            el.style.height = `${Math.max(52, el.scrollHeight)}px`;
-                          }}
-                          rows={2}
-                          placeholder="مثلاً: اگر درد قفسه سینه گفت، فوراً به اورژانس ارجاع بده"
-                        />
-                        <button
-                          type="button"
-                          className="si-report__note-remove"
-                          onClick={() => removeNoteAt(i)}
-                          aria-label="حذف نکته"
-                        >
-                          حذف
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <button type="button" className="si-report__add-btn" onClick={addNote}>
-                    <span aria-hidden>+</span>
-                    افزودن نکته
-                  </button>
-                </section>
-
-                <p className="si-report__hint">
-                  ویرایش‌های این بخش به‌صورت خودکار ذخیره می‌شوند و نیازی به دکمه ذخیره جداگانه نیست.
-                </p>
-              </div>
-
-              <div className="si-actions">
-                <Link
-                  to="/chats/settings/auto-reply/playground"
-                  state={{ playbook: report ? reportToPlaybook(report, playbook) : playbook }}
-                  className="si-actions__playground"
-                >
-                  <span className="si-actions__playground-icon" aria-hidden>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M8 5.5v13l11-6.5-11-6.5z" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                  <span className="si-actions__playground-text">
-                    <strong>آزمایش در شبیه‌ساز</strong>
-                    <em>گفتگو را مثل چت واقعی تست کنید</em>
-                  </span>
-                </Link>
-                <button
-                  type="button"
-                  className="si-actions__deactivate"
-                  onClick={handleDeactivate}
-                  disabled={!smartIntakeEnabled || extracting}
-                >
-                  غیرفعال‌سازی
-                </button>
-              </div>
-            </>
-          )}
-        </section>
+  const blockClass = "flex flex-col gap-3 border-t border-black/[0.08] px-4 py-4 first:border-t-0";
+  const blockHead = (num, title, desc) => (
+    <div className="flex items-start gap-3">
+      <span
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[12px] font-semibold text-primary"
+        aria-hidden
+      >
+        {num}
+      </span>
+      <div>
+        <h4 className="text-[15px] font-semibold leading-6 text-[#222]">{title}</h4>
+        <p className="text-[12.5px] leading-5 text-[#767c86]">{desc}</p>
       </div>
     </div>
+  );
+  const addBtnClass =
+    "flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-primary/40 text-[14px] font-medium text-primary active:bg-primary/5";
+  const saveStatusColor = {
+    saving: "text-primary",
+    saved: "text-emerald-600",
+    error: "text-red-600",
+    idle: "text-[#767c86]",
+  }[siSaveState];
+
+  return (
+    <SettingsPage {...pageProps}>
+      {error && (
+        <Note tone="error" role="alert">
+          {error}
+        </Note>
+      )}
+
+      <ExternalReferralNotice scope="settings" refreshKey={extRefKey} />
+      <SettingsCard
+        title="دستیار هوشمند"
+        desc="یک دستیار خودکار که در ابتدای گفتگو، سوال‌های اولیه‌ای مثل علت مراجعه و علائم را از بیمار می‌پرسد تا وقتی شما وارد چت شدید، اطلاعات لازم آماده باشد. تشخیص و ادامه درمان همچنان با شماست."
+        bodyClassName="gap-4"
+      >
+        {smartIntakeEnabled && !extracting && (
+          <span className="self-start rounded-full bg-emerald-50 px-3 py-1 text-[12px] font-semibold text-emerald-700">
+            فعال
+          </span>
+        )}
+
+        {!smartIntakeEnabled && !extracting && (
+          <div className="flex flex-col gap-3">
+            <p className="text-[13px] leading-[22px] text-[#767c86]">
+              برای فعال‌سازی، دکمه زیر را بزنید. سیستم از روی گفتگوهای اخیر شما پیشنهاد می‌سازد و خودکار ذخیره می‌کند؛ هر زمان بخواهید می‌توانید ویرایش کنید.
+            </p>
+            <ActionButton onClick={handleActivate}>فعال‌سازی دستیار هوشمند</ActionButton>
+          </div>
+        )}
+
+        {extracting && (
+          <div
+            className="overflow-hidden rounded-2xl bg-slate-50 px-4 pb-4 pt-5"
+            role="status"
+            aria-live="polite"
+            aria-busy="true"
+          >
+            <div className="relative mx-auto mb-4 h-[84px] w-[84px]" aria-hidden>
+              <span className="absolute inset-0 animate-[spin_4s_linear_infinite] rounded-full border-2 border-primary/30" />
+              <span className="absolute inset-[10px] animate-[spin_2.6s_linear_infinite_reverse] rounded-full border-2 border-secondary/40" />
+              <span className="absolute inset-6 animate-pulse rounded-full bg-primary shadow-[0_0_22px_rgba(56,97,251,0.28)]" />
+            </div>
+            <ol className="m-0 grid list-none gap-2.5 p-0">
+              {EXTRACTION_STAGES.map((stage, i) => {
+                const done = i < extractStage;
+                const active = i === extractStage;
+                const isLast = i === EXTRACTION_STAGES.length - 1;
+                return (
+                  <li
+                    key={stage.id}
+                    className={`flex items-start gap-2.5 rounded-xl px-3 py-2.5 transition-all duration-300 ${
+                      done
+                        ? "bg-emerald-50 opacity-100"
+                        : active
+                          ? "bg-primary/10 opacity-100"
+                          : "translate-y-1 bg-white opacity-50"
+                    }`}
+                  >
+                    <span
+                      className={`mt-1.5 block h-2.5 w-2.5 shrink-0 rounded-full ${
+                        done
+                          ? "bg-emerald-500"
+                          : active
+                            ? "animate-pulse bg-primary shadow-[0_0_0_4px_rgba(56,97,251,0.16)]"
+                            : "bg-slate-400"
+                      }`}
+                      aria-hidden
+                    />
+                    <div>
+                      <strong className="mb-0.5 block text-[14px] font-semibold text-[#222]">{stage.label}</strong>
+                      <span className="block min-h-[1.5em] text-[12.5px] leading-5 text-[#767c86]">
+                        {active && isLast ? extractHint : stage.detail}
+                      </span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="mt-3.5 h-2 overflow-hidden rounded-full bg-primary/10" aria-hidden>
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-500"
+                style={{ width: `${Math.max(6, Math.min(100, extractProgress))}%` }}
+              />
+            </div>
+            <p className="mt-2.5 text-center text-[12.5px] text-[#767c86]">
+              لطفاً صفحه را نبندید؛ در حال آماده‌سازی هستیم.
+            </p>
+          </div>
+        )}
+
+        {showReport && (
+          <>
+            <div
+              className="-mx-4 flex flex-col"
+              role="region"
+              aria-label="گزارش دستیار هوشمند"
+            >
+              <header className="flex items-start gap-3 px-4 pb-4">
+                <div
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
+                  aria-hidden
+                >
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
+                  </svg>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12px] font-semibold text-primary">پیشنهاد اختصاصی شما آماده است</p>
+                  <h3 className="text-[16px] font-semibold leading-7 text-[#222]">دستورالعمل دستیار هوشمند</h3>
+                  <p className="text-[12.5px] leading-5 text-[#767c86]">
+                    این متن از گفتگوهای اخیر شما ساخته و ذخیره شده. هر بخش را ویرایش کنید؛ تغییرات خودکار ذخیره می‌شوند.
+                  </p>
+                  <p
+                    className={`mt-2 text-[12.5px] font-medium ${saveStatusColor}`}
+                    aria-live="polite"
+                  >
+                    {siSaveState === "saving" && "در حال ذخیره…"}
+                    {siSaveState === "saved" && "ذخیره شد"}
+                    {siSaveState === "error" && "خطا در ذخیره"}
+                    {siSaveState === "idle" && smartIntakeEnabled && "ویرایش‌ها خودکار ذخیره می‌شوند"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-primary active:bg-black/[0.06] disabled:opacity-40"
+                  onClick={handleActivate}
+                  disabled={!smartIntakeEnabled || extracting}
+                  title="استخراج مجدد"
+                  aria-label="استخراج مجدد"
+                >
+                  <svg
+                    className={extracting ? "animate-spin" : undefined}
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    aria-hidden
+                  >
+                    <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
+                    <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </header>
+
+              <section className={blockClass}>
+                {blockHead("۱", "توضیح کوتاه", "خلاصه اینکه دستیار چه کاری باید انجام دهد")}
+                <TextArea
+                  id="si-report-summary"
+                  ref={summaryEditorRef}
+                  className="min-h-[44px] resize-none overflow-hidden"
+                  value={report.summary_reasoning || ""}
+                  onChange={(e) => {
+                    updateReport({ summary_reasoning: e.target.value });
+                    autosizeTextarea(e.currentTarget);
+                  }}
+                  onInput={(e) => autosizeTextarea(e.currentTarget)}
+                  rows={1}
+                  placeholder="مثلاً: در ابتدای گفتگو علت مراجعه و علائم اصلی را بپرس…"
+                />
+              </section>
+
+              <section className={blockClass}>
+                {blockHead("۲", "موضوعاتی که باید پرسیده شود", "هر موضوع را ویرایش یا حذف کنید")}
+                <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                  {(report.topics || []).map((topic, i) => (
+                    <li
+                      key={`topic-${i}`}
+                      className="flex min-w-0 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 ps-3 pe-1"
+                    >
+                      <input
+                        className="min-w-[96px] max-w-full flex-1 bg-transparent py-1.5 text-[14px] text-[#222] outline-none placeholder:text-[#a3a3a3]"
+                        value={topic}
+                        onChange={(e) => updateTopicAt(i, e.target.value)}
+                        placeholder="موضوع جدید"
+                        enterKeyHint="done"
+                      />
+                      <button
+                        type="button"
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#767c86] active:bg-black/[0.06]"
+                        onClick={() => removeTopicAt(i)}
+                        aria-label="حذف موضوع"
+                      >
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+                          <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
+                        </svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className={addBtnClass} onClick={addTopic}>
+                  <span aria-hidden>+</span>
+                  افزودن موضوع
+                </button>
+              </section>
+
+              <section className={blockClass}>
+                {blockHead("۳", "نکات مهم برای دستیار", "دستورهای کوتاه و واضح بنویسید")}
+                <ul className="m-0 flex list-none flex-col gap-2 p-0">
+                  {(report.notes || []).map((note, i) => (
+                    <li key={`note-${i}`} className="flex items-start gap-2">
+                      <span className="mt-[18px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
+                      <TextArea
+                        className="min-h-[52px] flex-1"
+                        value={note}
+                        onChange={(e) => updateNoteAt(i, e.target.value)}
+                        onInput={(e) => {
+                          const el = e.currentTarget;
+                          el.style.height = "auto";
+                          el.style.height = `${Math.max(52, el.scrollHeight)}px`;
+                        }}
+                        rows={2}
+                        placeholder="مثلاً: اگر درد قفسه سینه گفت، فوراً به اورژانس ارجاع بده"
+                      />
+                      <button
+                        type="button"
+                        className="mt-2 shrink-0 text-[13px] text-red-500 active:opacity-70"
+                        onClick={() => removeNoteAt(i)}
+                        aria-label="حذف نکته"
+                      >
+                        حذف
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className={addBtnClass} onClick={addNote}>
+                  <span aria-hidden>+</span>
+                  افزودن نکته
+                </button>
+              </section>
+
+              <p className="px-4 pt-1 text-[12px] leading-5 text-[#8a8a8a]">
+                ویرایش‌های این بخش به‌صورت خودکار ذخیره می‌شوند و نیازی به دکمه ذخیره جداگانه نیست.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Link
+                to="/chats/settings/auto-reply/playground"
+                state={{ playbook: report ? reportToPlaybook(report, playbook) : playbook }}
+                className="flex items-center gap-3 rounded-xl bg-primary/5 px-3.5 py-3 text-primary active:bg-primary/10"
+              >
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10"
+                  aria-hidden
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M8 5.5v13l11-6.5-11-6.5z" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <strong className="text-[15px] font-semibold">آزمایش در شبیه‌ساز</strong>
+                  <em className="text-[12.5px] not-italic text-[#767c86]">گفتگو را مثل چت واقعی تست کنید</em>
+                </span>
+              </Link>
+              <button
+                type="button"
+                className="h-11 rounded-xl text-[14px] font-medium text-red-500 active:bg-red-50 disabled:opacity-50"
+                onClick={handleDeactivate}
+                disabled={!smartIntakeEnabled || extracting}
+              >
+                غیرفعال‌سازی
+              </button>
+            </div>
+          </>
+        )}
+      </SettingsCard>
+    </SettingsPage>
   );
 }

@@ -7,7 +7,16 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAutoReplySettings, updateAutoReplySettings } from "../api/autoReply";
 import { showSuccessToast, showErrorToast } from "../utils/notifications";
-import "./AutoReplySettingsPage.css";
+import {
+  SettingsPage,
+  SettingsCard,
+  SwitchRow,
+  Note,
+  TextArea,
+  Select,
+  ActionButton,
+  SettingsLoading,
+} from "./settings/SettingsShell";
 import ExternalReferralNotice from "./ExternalReferralNotice";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -100,183 +109,108 @@ export default function AutoReplySettingsPage() {
     }
   };
 
+  const pageProps = {
+    title: "پاسخ اتوماتیک",
+    onBack: () => navigate(-1),
+    className: "auto-reply-page",
+  };
+
   if (loading) {
     return (
-      <div className="auto-reply-page" dir="rtl">
-        <header className="auto-reply-page__topbar">
-          <button
-            type="button"
-            className="auto-reply-page__topbar-back"
-            aria-label="بازگشت"
-            onClick={() => navigate(-1)}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m15 18-6-6 6-6" />
-            </svg>
-            <span className="auto-reply-page__topbar-back-text">بازگشت</span>
-          </button>
-        </header>
-        <div className="auto-reply-page__loading">
-          <span className="auto-reply-page__loading-dot" />
-          <span>در حال بارگذاری...</span>
-        </div>
-      </div>
+      <SettingsPage {...pageProps}>
+        <SettingsLoading />
+      </SettingsPage>
     );
   }
 
   const startSectionDisabled = smartIntakeEnabled;
 
   return (
-    <div className="auto-reply-page" dir="rtl">
-      <header className="auto-reply-page__topbar">
-        <button
-          type="button"
-          className="auto-reply-page__topbar-back"
-          aria-label="بازگشت"
-          onClick={() => navigate(-1)}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          <span className="auto-reply-page__topbar-back-text">بازگشت</span>
-        </button>
-      </header>
-
+    <SettingsPage {...pageProps}>
       {error && (
-        <div className="auto-reply-page__error" role="alert">
+        <Note tone="error" role="alert">
           {error}
-        </div>
+        </Note>
       )}
 
-      <div className="auto-reply-page__content">
-        <div className="auto-reply-page__hero auto-reply-page__hero--modern">
-          <div className="auto-reply-page__hero-glow" aria-hidden />
-          <div className="auto-reply-page__hero-icon" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </div>
-          <h1 className="auto-reply-page__hero-title">پاسخ اتوماتیک</h1>
-          <p className="auto-reply-page__hero-lead">
-            پاسخ ثابت شروع گفتگو، یا پیام هنگام عدم حضور را در یک نگاه تنظیم کنید.
-          </p>
-        </div>
+      <p className="px-1 text-[13px] leading-[22px] text-[#767c86]">
+        پاسخ ثابت شروع گفتگو، یا پیام هنگام عدم حضور را در یک نگاه تنظیم کنید.
+      </p>
 
-        <ExternalReferralNotice refreshKey={extRefKey} />
+      <ExternalReferralNotice refreshKey={extRefKey} />
 
-        <section
-          className={`auto-reply-page__section auto-reply-page__section--card${
-            startSectionDisabled ? " is-disabled" : ""
-          }`}
-        >
-          <h2 className="auto-reply-page__section-title">پاسخ ثابت در شروع گفتگو</h2>
-          <p className="auto-reply-page__section-desc">
-            با ساخت گفتگو (و پس از اختصاص به شما)، این متن ثابت به کاربر ارسال می‌شود.
-          </p>
-          {startSectionDisabled && (
-            <div className="auto-reply-page__mutex-notice" role="status">
-              دستیار هوشمند فعال است؛ پاسخ ثابت شروع گفتگو غیرفعال می‌ماند تا تداخل ایجاد نشود.
+      <SettingsCard
+        title="پاسخ ثابت در شروع گفتگو"
+        desc="با ساخت گفتگو (و پس از اختصاص به شما)، این متن ثابت به کاربر ارسال می‌شود."
+        className={startSectionDisabled ? "opacity-60" : undefined}
+      >
+        {startSectionDisabled && (
+          <Note tone="warn" role="status">
+            دستیار هوشمند فعال است؛ پاسخ ثابت شروع گفتگو غیرفعال می‌ماند تا تداخل ایجاد نشود.
+          </Note>
+        )}
+        <SwitchRow
+          title="فعال"
+          checked={conversationStartEnabled && !smartIntakeEnabled}
+          disabled={startSectionDisabled}
+          onChange={setConversationStartEnabled}
+        />
+        {conversationStartEnabled && !smartIntakeEnabled && (
+          <>
+            <Note role="status" aria-label="راهنما">
+              در این بخش می‌توانید خود را معرفی کنید و سوالات ضروری برای شروع گفتگو را از کاربر بپرسید.
+            </Note>
+            <TextArea
+              value={conversationStartMessage}
+              onChange={(e) => setConversationStartMessage(e.target.value)}
+              placeholder="متن پاسخ در شروع گفتگو"
+              rows={4}
+            />
+          </>
+        )}
+      </SettingsCard>
+
+      <SettingsCard
+        title="پاسخ در صورت عدم پاسخگویی"
+        desc="اگر کاربر پیام فرستاده و بعد از زمان مشخصی پاسخی از شما دریافت نکند، این متن ارسال می‌شود. ممکن است این پیام با یک تا دو دقیقه تأخیر به گفتگو اضافه شود."
+      >
+        <SwitchRow title="فعال" checked={noResponseEnabled} onChange={setNoResponseEnabled} />
+        {noResponseEnabled && (
+          <>
+            <Note role="status" aria-label="راهنما">
+              در این بخش می‌توانید توضیحی در مورد دلیل عدم پاسخگویی خود ارائه دهید، کاربر را به صبوری دعوت کنید یا راه‌هایی برای ارتباط در این شرایط پیشنهاد دهید.
+            </Note>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[13px] font-medium text-[#222]" htmlFor="auto-reply-minutes">
+                ارسال پیام بعد از
+              </label>
+              <Select
+                id="auto-reply-minutes"
+                value={noResponseMinutes}
+                onChange={(e) => setNoResponseMinutes(e.target.value)}
+              >
+                <option value="">بازه زمانی را انتخاب کنید</option>
+                <option value="10">۱۰ دقیقه</option>
+                <option value="30">۳۰ دقیقه</option>
+                <option value="60">۱ ساعت</option>
+                <option value="120">۲ ساعت</option>
+                <option value="300">۵ ساعت</option>
+                <option value="1440">۲۴ ساعت</option>
+              </Select>
             </div>
-          )}
-          <label className="auto-reply-page__checkbox">
-            <input
-              type="checkbox"
-              checked={conversationStartEnabled && !smartIntakeEnabled}
-              disabled={startSectionDisabled}
-              onChange={(e) => setConversationStartEnabled(e.target.checked)}
+            <TextArea
+              value={noResponseMessage}
+              onChange={(e) => setNoResponseMessage(e.target.value)}
+              placeholder="متن پاسخ در صورت عدم پاسخگویی"
+              rows={4}
             />
-            <span>فعال</span>
-          </label>
-          {conversationStartEnabled && !smartIntakeEnabled && (
-            <>
-              <div className="auto-reply-page__guide" role="status" aria-label="راهنما">
-                <span className="auto-reply-page__guide-icon" aria-hidden>
-                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
-                </span>
-                <p className="auto-reply-page__guide-text">
-                  در این بخش می‌توانید خود را معرفی کنید و سوالات ضروری برای شروع گفتگو را از کاربر بپرسید.
-                </p>
-              </div>
-              <textarea
-                className="auto-reply-page__textarea"
-                value={conversationStartMessage}
-                onChange={(e) => setConversationStartMessage(e.target.value)}
-                placeholder="متن پاسخ در شروع گفتگو"
-                rows={4}
-              />
-            </>
-          )}
-        </section>
+          </>
+        )}
+      </SettingsCard>
 
-        <section className="auto-reply-page__section auto-reply-page__section--card">
-          <h2 className="auto-reply-page__section-title">پاسخ در صورت عدم پاسخگویی</h2>
-          <p className="auto-reply-page__section-desc">
-            اگر کاربر پیام فرستاده و بعد از زمان مشخصی پاسخی از شما دریافت نکند، این متن ارسال می‌شود. ممکن است این پیام با یک تا دو دقیقه تأخیر به گفتگو اضافه شود.
-          </p>
-          <label className="auto-reply-page__checkbox">
-            <input
-              type="checkbox"
-              checked={noResponseEnabled}
-              onChange={(e) => setNoResponseEnabled(e.target.checked)}
-            />
-            <span>فعال</span>
-          </label>
-          {noResponseEnabled && (
-            <>
-              <div className="auto-reply-page__guide" role="status" aria-label="راهنما">
-                <span className="auto-reply-page__guide-icon" aria-hidden>
-                  <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
-                </span>
-                <p className="auto-reply-page__guide-text">
-                  در این بخش می‌توانید توضیحی در مورد دلیل عدم پاسخگویی خود ارائه دهید، کاربر را به صبوری دعوت کنید یا راه‌هایی برای ارتباط در این شرایط پیشنهاد دهید.
-                </p>
-              </div>
-              <div className="auto-reply-page__minutes-wrap">
-                <label className="auto-reply-page__minutes-label" htmlFor="auto-reply-minutes">
-                  ارسال پیام بعد از
-                </label>
-                <div className="auto-reply-page__minutes-select-wrap">
-                  <span className="auto-reply-page__minutes-icon" aria-hidden>
-                    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z" fill="currentColor"/></svg>
-                  </span>
-                  <select
-                    id="auto-reply-minutes"
-                    className="auto-reply-page__minutes-input"
-                    value={noResponseMinutes}
-                    onChange={(e) => setNoResponseMinutes(e.target.value)}
-                  >
-                    <option value="">بازه زمانی را انتخاب کنید</option>
-                    <option value="10">۱۰ دقیقه</option>
-                    <option value="30">۳۰ دقیقه</option>
-                    <option value="60">۱ ساعت</option>
-                    <option value="120">۲ ساعت</option>
-                    <option value="300">۵ ساعت</option>
-                    <option value="1440">۲۴ ساعت</option>
-                  </select>
-                </div>
-              </div>
-              <textarea
-                className="auto-reply-page__textarea"
-                value={noResponseMessage}
-                onChange={(e) => setNoResponseMessage(e.target.value)}
-                placeholder="متن پاسخ در صورت عدم پاسخگویی"
-                rows={4}
-              />
-            </>
-          )}
-        </section>
-
-        <div className="auto-reply-page__actions">
-          <button
-            type="button"
-            className="auto-reply-page__save-btn"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            {saving ? "در حال ذخیره..." : "ذخیره پاسخ‌های اتوماتیک"}
-          </button>
-        </div>
-      </div>
-    </div>
+      <ActionButton onClick={handleSave} disabled={saving}>
+        {saving ? "در حال ذخیره..." : "ذخیره پاسخ‌های اتوماتیک"}
+      </ActionButton>
+    </SettingsPage>
   );
 }

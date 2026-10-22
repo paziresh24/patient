@@ -249,7 +249,7 @@ export default function GlobalAudioPlayerEngine() {
   return (
     <div
       ref={containerRef}
-      className="global-audio-player-engine"
+      className="global-audio-player-engine pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0"
       aria-hidden="true"
     />
   );

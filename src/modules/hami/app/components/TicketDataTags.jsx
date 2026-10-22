@@ -3,19 +3,74 @@ import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { Loader } from "@mantine/core";
+import toast from "react-hot-toast";
+import classNames from "@/common/utils/classNames";
 import { getApiUrl } from "../api/client";
 import { getAssigneeEligibility } from "../api/assigneeEligibility";
-import { openConfirmModal, showAlert, modals } from "../utils/modals";
-import { showSuccessToast, showErrorToast, showWarningToast } from "../utils/notifications";
 import { fetchTicketDataWithCache } from "../utils/ticketDataStorage";
 import IntakeSummaryCard from "./IntakeSummaryCard";
 import DoctorHealthRecordChip from "./healthRecord/DoctorHealthRecordChip";
 import { OPEN_SAFE_CALL_EVENT, setSafeCallAvailable } from "../voiceCall/voiceCallContext";
-import "./TicketDataTags.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const MAX_TAG_VALUE_LENGTH = 100;
+
+// پیام‌های کوتاه با react-hot-toast (جایگزین Mantine notifications)
+function showSuccessToast(message) {
+  if (!message) return;
+  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, { duration: 2500 });
+}
+function showErrorToast(message) {
+  if (!message) return;
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+}
+function showWarningToast(message) {
+  if (!message) return;
+  toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500, icon: "⚠" });
+}
+
+// کلاس‌هایی که برای چشمک زدنِ چیپِ تطبیق‌داده‌شده با classList اضافه/حذف می‌شوند
+// (ticket-data-tags__chip--highlight-blink نشانه است؛ بقیه Tailwind هستند)
+const BLINK_CLASSES = [
+  "ticket-data-tags__chip--highlight-blink",
+  "border-primary",
+  "ring-1",
+  "ring-primary",
+  "animate-[pulse_0.8s_ease-in-out_3]",
+];
+
+// DoctorHealthRecordChip (فایل دیگر) کلاس ticket-data-tags__chip را می‌گیرد و شکل پایه‌اش را از آن می‌خواست؛
+// همین شکل پایه از اینجا به آن چیپ می‌رسد، بدون دست‌زدن به رنگ/وزن (که خودش دارد)
+const HR_CHIP_BASE =
+  "[&_.hr-chip-doc]:inline-flex [&_.hr-chip-doc]:shrink-0 [&_.hr-chip-doc]:items-center [&_.hr-chip-doc]:whitespace-nowrap [&_.hr-chip-doc]:rounded-full [&_.hr-chip-doc]:border [&_.hr-chip-doc]:px-[9px] [&_.hr-chip-doc]:py-1 [&_.hr-chip-doc]:text-[10px] md:[&_.hr-chip-doc]:px-[11px] md:[&_.hr-chip-doc]:py-[5px] md:[&_.hr-chip-doc]:text-[11px]";
+
+// چیپ‌ها (ticket-data-tags__chip برای closest() و DoctorHealthRecordChip می‌ماند)
+const CHIP =
+  "ticket-data-tags__chip inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-[9px] py-1 text-[10px] font-medium transition-colors duration-200 active:scale-[0.98] md:px-[11px] md:py-[5px] md:text-[11px] [font-feature-settings:'ss02']";
+const CHIP_SOFT = "border-primary/10 bg-white text-slate-600 hover:border-primary/20 hover:text-slate-800";
+const CHIP_ACTION = "border-primary/20 bg-primary/10 font-semibold text-primary hover:border-primary/30 hover:bg-primary/15";
+const CHIP_LINK = "border-primary/20 bg-white text-primary hover:border-primary/30 hover:bg-primary/5";
+const CHIP_STATIC = "cursor-default bg-transparent text-slate-500 active:scale-100";
+
+// ردیف‌های فهرست داخل صفحه‌ی پایین (مثل منوی تلگرام)
+const SHEET_ROW =
+  "flex min-h-12 w-full items-center justify-start gap-4 border-0 bg-transparent px-5 text-[15px] font-normal text-slate-900 hover:bg-slate-500/10 disabled:text-primary disabled:hover:bg-transparent";
+const INFO_ROW =
+  "flex w-full items-center gap-2.5 border-0 bg-transparent px-4 py-2.5 text-start text-[13.5px]";
+const EDIT_FIELD =
+  "rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 md:text-[13px]";
+
+function Spinner({ className }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={classNames(
+        "inline-block shrink-0 animate-spin rounded-full border-2 border-primary/25 border-t-primary",
+        className
+      )}
+    />
+  );
+}
 
 const BOOK_SAFE_CALL_BASE = "https://apigw.paziresh24.com/v1/book-safe-call";
 const MARHAM_SAFE_CALL_BASE =
@@ -251,7 +306,7 @@ const allowedTags = new Set([
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="ticket-data-tags__popover-link"
+      className="text-primary"
     >
       {children}
     </a>
@@ -267,18 +322,18 @@ const allowedTags = new Set([
         <button
           key={key}
           type="button"
-          className="ticket-data-tags__popover-image-button"
+          className="group relative block cursor-zoom-in overflow-hidden rounded-[10px] border-0 bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           onClick={() => onImageClick?.(images, imageIndex)}
           aria-label="نمایش تصویر در گالری"
         >
           <img
-            className="ticket-data-tags__popover-image"
+            className="block h-auto w-full max-w-full rounded-[10px] bg-slate-400/10 object-contain transition duration-200 group-hover:scale-[1.01] group-hover:brightness-90"
             src={src}
             alt=""
             loading="lazy"
           />
-          <span className="ticket-data-tags__popover-image-overlay" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <span className="pointer-events-none absolute inset-0 inline-flex items-center justify-center gap-2 bg-gradient-to-t from-slate-900/55 to-slate-900/20 text-xs font-semibold text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true">
+            <svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M15 3h6v6" />
               <path d="M9 21H3v-6" />
               <path d="M21 3l-7 7" />
@@ -299,7 +354,7 @@ const allowedTags = new Set([
       .filter(Boolean);
 
     return (
-      <p key={key} className="ticket-data-tags__popover-paragraph">
+      <p key={key} className="m-0 whitespace-pre-wrap break-words">
         {children}
       </p>
     );
@@ -413,6 +468,8 @@ export default function TicketDataTags({
   const [bookSafeCallLoading, setBookSafeCallLoading] = useState(null); // uuid when loading
   const [pageRefreshing, setPageRefreshing] = useState(false);
   const [canAccessAssigneeSettings, setCanAccessAssigneeSettings] = useState(false);
+  const [confirmDialog, setConfirmDialog] = useState(null); // { title, message, confirmLabel, cancelLabel, danger?, keepOpen?, onConfirm }
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const scrollRef = useRef(null);
   const lastMatchedEditorTextRef = useRef("");
 
@@ -585,8 +642,7 @@ export default function TicketDataTags({
     }
     // تماس: اگر کاربر «تماس» تایپ کرد، دکمه تماس امن را highlight کن
     const bookSafeCallBtn = infoButtons.find(
-      (b) => b.type === "bookSafeCall" || b.type === "marhamSafeCall"
-    );
+      (b) => b.type === "bookSafeCall" || b.type === "marhamSafeCall");
     if (bookSafeCallBtn) {
       const tamassNorm = normalizeForMatch("تماس");
       if (
@@ -614,9 +670,9 @@ export default function TicketDataTags({
     const el = document.querySelector(selector);
     if (!el) return;
     el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-    el.classList.add("ticket-data-tags__chip--highlight-blink");
+    el.classList.add(...BLINK_CLASSES);
     const t = setTimeout(() => {
-      el.classList.remove("ticket-data-tags__chip--highlight-blink");
+      el.classList.remove(...BLINK_CLASSES);
       setHighlightTarget(null);
     }, 2400); // ~۳×۴۰۰ms
     return () => clearTimeout(t);
@@ -631,7 +687,7 @@ export default function TicketDataTags({
       setTimeout(() => setCopiedToClipboard(false), 1500);
     } catch (err) {
       console.error("Copy failed:", err);
-      showAlert({ title: "خطا", message: "کپی انجام نشد" });
+      showErrorToast("کپی انجام نشد");
     }
   }, []);
 
@@ -882,19 +938,21 @@ export default function TicketDataTags({
     } else if (item.type === "bookSafeCall" && item.uuid) {
       const name = getOtherUserDisplayName();
       const uuid = item.uuid;
-      openConfirmModal({
+      setConfirmDialog({
         title: "تماس",
-        children: `با ${name} تماس گرفته شود؟`,
-        labels: { confirm: "تماس", cancel: "لغو" },
+        message: `با ${name} تماس گرفته شود؟`,
+        confirmLabel: "تماس",
+        cancelLabel: "لغو",
         onConfirm: () => handleBookSafeCall(uuid),
       });
     } else if (item.type === "marhamSafeCall" && item.uuid) {
       const name = getOtherUserDisplayName();
       const uuid = item.uuid;
-      openConfirmModal({
+      setConfirmDialog({
         title: "تماس",
-        children: `با ${name} تماس گرفته شود؟`,
-        labels: { confirm: "تماس", cancel: "لغو" },
+        message: `با ${name} تماس گرفته شود؟`,
+        confirmLabel: "تماس",
+        cancelLabel: "لغو",
         onConfirm: () => handleMarhamSafeCall(uuid),
       });
     }
@@ -1020,12 +1078,13 @@ export default function TicketDataTags({
     const qrId = popover?.qrId;
     if (!qrId || popover?.type !== "qr") return;
     setPopover(null);
-    openConfirmModal({
+    setConfirmDialog({
       title: "حذف پاسخ سریع",
-      children: "آیا از حذف این پاسخ سریع اطمینان دارید؟",
-      labels: { confirm: "حذف", cancel: "انصراف" },
-      confirmProps: { color: "red" },
-      closeOnConfirm: false,
+      message: "آیا از حذف این پاسخ سریع اطمینان دارید؟",
+      confirmLabel: "حذف",
+      cancelLabel: "انصراف",
+      danger: true,
+      keepOpen: true,
       onConfirm: async () => {
         try {
           const res = await fetch(getApiUrl(`/quick-replies/${qrId}`), {
@@ -1036,17 +1095,38 @@ export default function TicketDataTags({
             setQuickReplies((prev) => prev.filter((p) => p.id !== qrId));
             setPopover(null);
             clearQuickReplyCache();
-            modals.closeAll();
+            setConfirmDialog(null);
           } else {
             const err = await res.json().catch(() => ({}));
-            showAlert({ title: "خطا", message: toUserMessage(err?.message, "خطا در حذف پاسخ سریع") });
+            showErrorToast(toUserMessage(err?.message, "خطا در حذف پاسخ سریع"));
           }
         } catch (err) {
           console.error("Failed to delete quick reply:", err);
-          showAlert({ title: "خطا", message: "خطا در اتصال به سرور" });
+          showErrorToast("خطا در اتصال به سرور");
         }
       },
     });
+  };
+
+  useEffect(() => {
+    if (!confirmDialog) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setConfirmDialog(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [confirmDialog]);
+
+  const runConfirm = async () => {
+    const d = confirmDialog;
+    if (!d || confirmBusy) return;
+    if (!d.keepOpen) setConfirmDialog(null);
+    setConfirmBusy(true);
+    try {
+      await d.onConfirm?.();
+    } finally {
+      setConfirmBusy(false);
+    }
   };
 
   useEffect(() => {
@@ -1090,21 +1170,30 @@ export default function TicketDataTags({
   return (
     <>
       <div
-        className={`ticket-data-tags__wrapper${!isOpen ? " ticket-data-tags--hidden" : ""}`}
+        className={classNames(
+          "ticket-data-tags__wrapper relative flex w-full min-w-0 shrink-0 flex-col items-end gap-1 md:gap-1.5",
+          !isOpen && "!hidden")}
         aria-label="ابزارهای گفتگو"
       >
         {pageRefreshing && (
-          <div className="ticket-data-tags__page-spinner" aria-live="polite" aria-label="در حال به‌روزرسانی اطلاعات گفتگو">
-            <Loader size="sm" />
+          <div
+            className="pointer-events-none absolute start-2 top-2 z-[2] inline-flex size-6 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm md:start-2.5 md:top-2.5 md:size-7"
+            aria-live="polite"
+            aria-label="در حال به‌روزرسانی اطلاعات گفتگو"
+          >
+            <Spinner className="size-4" />
           </div>
         )}
-        <div className="ticket-data-tags">
-        <div className="ticket-data-tags__scroll-wrap scrollbar-auto-hide" ref={scrollRef}>
-          <div className="ticket-data-tags__chips">
+        <div className="ticket-data-tags flex w-full min-w-0 shrink-0 flex-row items-center rounded-2xl border border-slate-200 bg-white px-1.5 py-[5px] text-[9px] text-slate-500 shadow-[0_1px_2px_rgba(15,23,42,0.06)] [font-feature-settings:'ss02'] md:rounded-[18px] md:px-2 md:py-1.5 md:text-[10px]">
+        <div
+          className="scrollbar-auto-hide min-w-0 flex-1 overflow-y-hidden overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          ref={scrollRef}
+        >
+          <div className={classNames("inline-flex flex-nowrap items-center gap-[5px] px-0.5 py-px md:gap-1.5 md:px-1 md:py-0.5", HR_CHIP_BASE)}>
             {showIntakeSummary && (
               <button
                 type="button"
-                className="ticket-data-tags__chip ticket-data-tags__chip--intake-summary"
+                className={classNames(CHIP, "gap-[5px] border-primary/30 bg-primary/10 font-bold text-blue-700 hover:border-primary/40 hover:bg-primary/15")}
                 onClick={() => setIntakeSummaryOpen(true)}
                 title="خلاصه دستیار"
                 aria-label="خلاصه دستیار"
@@ -1117,7 +1206,7 @@ export default function TicketDataTags({
             )}
             <DoctorHealthRecordChip ticketId={ticketId} />
             {tagsLoading && (
-              <span className="ticket-data-tags__chip ticket-data-tags__chip--loading">
+              <span className={classNames(CHIP, CHIP_STATIC)}>
                 در حال بارگیری اطلاعات...
               </span>
             )}
@@ -1125,7 +1214,7 @@ export default function TicketDataTags({
               <>
                 <button
                   type="button"
-                  className="ticket-data-tags__chip ticket-data-tags__chip--refresh"
+                  className={classNames(CHIP, CHIP_SOFT, "gap-1 md:gap-1.5")}
                   onClick={() => fetchTicketData(true)}
                   title="تلاش مجدد"
                   aria-label="تلاش مجدد"
@@ -1138,13 +1227,13 @@ export default function TicketDataTags({
                   </svg>
                   تلاش مجدد
                 </button>
-                <span className="ticket-data-tags__chip ticket-data-tags__chip--error">
+                <span className={classNames(CHIP, CHIP_STATIC, "text-red-600")}>
                   {infoError}
                 </span>
               </>
             )}
             {showTagsEmptyState && (
-                <span className="ticket-data-tags__chip ticket-data-tags__chip--empty">
+                <span className={classNames(CHIP, CHIP_STATIC)}>
                   موردی یافت نشد
                 </span>
               )}
@@ -1157,11 +1246,12 @@ export default function TicketDataTags({
     <button
       key={t.key}
       type="button"
-      className={`ticket-data-tags__chip ${
+      className={classNames(
+        CHIP,
         isLong
-          ? "ticket-data-tags__chip--button"
-          : "ticket-data-tags__chip--tag"
-      }`}
+          ? CHIP_LINK
+          : classNames(CHIP_SOFT, "select-none [-webkit-touch-callout:none]")
+      )}
       data-tag-key={t.key}
       data-clarity-mask="True"
       onClick={() => handleTagClick({ type: "tag", ...t })}
@@ -1177,7 +1267,7 @@ export default function TicketDataTags({
                     <button
                       key={btn.key}
                       type="button"
-                      className="ticket-data-tags__chip ticket-data-tags__chip--button"
+                      className={classNames(CHIP, CHIP_LINK, bookSafeCallLoading === btn.uuid && "gap-1 md:gap-1.5")}
                       data-tag-key={btn.key}
                       data-loading={bookSafeCallLoading === btn.uuid ? "" : undefined}
                       onClick={() =>
@@ -1192,7 +1282,7 @@ export default function TicketDataTags({
                     >
                       {bookSafeCallLoading === btn.uuid ? (
                         <>
-                          <Loader size="xs" />
+                          <Spinner className="size-3" />
                           <span>در حال ارسال...</span>
                         </>
                       ) : (
@@ -1203,7 +1293,7 @@ export default function TicketDataTags({
                     <button
                       key={btn.key}
                       type="button"
-                      className="ticket-data-tags__chip ticket-data-tags__chip--button"
+                      className={classNames(CHIP, CHIP_LINK)}
                       onClick={() =>
                         handleTagClick({
                           type: "button",
@@ -1222,10 +1312,10 @@ export default function TicketDataTags({
             {showQrSection && !betaQuickReplyEnabled && (
               <>
                 {((!tagsLoading && (hasTags || hasButtons)) || hasQr) && (
-                  <span className="ticket-data-tags__divider" aria-hidden="true" />
+                  <span className="mx-0.5 h-[13px] w-px shrink-0 bg-primary/15 md:h-[18px]" aria-hidden="true" />
                 )}
                 {qrLoading && !hasQr && (
-                  <span className="ticket-data-tags__chip ticket-data-tags__chip--loading">
+                  <span className={classNames(CHIP, CHIP_STATIC)}>
                     در حال بارگیری پاسخ‌های سریع...
                   </span>
                 )}
@@ -1233,7 +1323,7 @@ export default function TicketDataTags({
                   <button
                     key={`qr-${qr.id}`}
                     type="button"
-                    className="ticket-data-tags__chip ticket-data-tags__chip--qr"
+                    className={classNames(CHIP, CHIP_SOFT)}
                     data-qr-id={qr.id}
                     onClick={() =>
                       handleTagClick({
@@ -1252,7 +1342,7 @@ export default function TicketDataTags({
                 {departmentId && (
                   <button
                     type="button"
-                    className="ticket-data-tags__add-qr-btn ticket-data-tags__chip"
+                    className={classNames(CHIP, CHIP_ACTION, "ticket-data-tags__add-qr-btn")}
                     onClick={() => {
                       let editorContent = "";
                       const responseHandler = (e) => {
@@ -1275,12 +1365,14 @@ export default function TicketDataTags({
             {typeof sendOnEnter === "boolean" && onToggleSendOnEnter && (
               <button
                 type="button"
-                className="ticket-data-tags__chip ticket-data-tags__chip--button ticket-data-tags__chip--send-enter"
+                className={classNames(CHIP, CHIP_LINK, "gap-[7px]")}
                 onClick={onToggleSendOnEnter}
                 title="ارسال پیام با کلید Enter"
               >
                 <span
-                  className={`ticket-data-tags__chip-toggle-box${sendOnEnter ? " is-on" : ""}`}
+                  className={classNames(
+                    "inline-flex size-3.5 shrink-0 items-center justify-center rounded border border-slate-400/55 text-slate-400 transition-colors duration-200",
+                    sendOnEnter && "border-primary bg-primary/10 text-primary")}
                   aria-hidden="true"
                 >
                   {sendOnEnter && (
@@ -1307,9 +1399,12 @@ export default function TicketDataTags({
             {showCopilotToggle && (
               <button
                 type="button"
-                className={`ticket-data-tags__chip ticket-data-tags__chip--copilot-toggle${
-                  clinicalCopilotEnabled ? " is-on" : ""
-                }`}
+                className={classNames(
+                  CHIP,
+                  "gap-1.5 font-semibold enabled:hover:border-primary/30 disabled:cursor-wait disabled:opacity-65",
+                  clinicalCopilotEnabled
+                    ? "border-emerald-500/35 bg-emerald-50 text-emerald-700"
+                    : "border-slate-300/60 bg-slate-50 text-slate-500")}
                 onClick={onToggleClinicalCopilot}
                 disabled={copilotToggleSaving}
                 title={
@@ -1329,9 +1424,9 @@ export default function TicketDataTags({
                 }
               >
                 <span
-                  className={`ticket-data-tags__chip-toggle-box${
-                    clinicalCopilotEnabled ? " is-on" : ""
-                  }`}
+                  className={classNames(
+                    "inline-flex size-3.5 shrink-0 items-center justify-center rounded border border-slate-400/55 text-slate-400 transition-colors duration-200",
+                    clinicalCopilotEnabled && "border-primary bg-primary/10 text-primary")}
                   aria-hidden="true"
                 >
                   {clinicalCopilotEnabled && (
@@ -1358,7 +1453,7 @@ export default function TicketDataTags({
             {canAccessAssigneeSettings && (
               <Link
                 to="/chats/settings/auto-reply"
-                className="ticket-data-tags__chip ticket-data-tags__chip--auto-reply-settings"
+                className={classNames(CHIP, CHIP_ACTION, "gap-1 no-underline md:gap-1.5")}
                 title="تنظیمات پاسخ اتوماتیک"
                 aria-label="تنظیمات پاسخ اتوماتیک"
               >
@@ -1372,7 +1467,7 @@ export default function TicketDataTags({
             {canAccessAssigneeSettings && (
               <Link
                 to="/chats/settings/smart-assistant"
-                className="ticket-data-tags__chip ticket-data-tags__chip--auto-reply-settings"
+                className={classNames(CHIP, CHIP_ACTION, "gap-1 no-underline md:gap-1.5")}
                 title="تنظیمات دستیار هوشمند"
                 aria-label="تنظیمات دستیار هوشمند"
               >
@@ -1385,7 +1480,7 @@ export default function TicketDataTags({
             {canAccessAssigneeSettings && (
               <Link
                 to="/chats/settings/chat-lifecycle"
-                className="ticket-data-tags__chip ticket-data-tags__chip--auto-reply-settings"
+                className={classNames(CHIP, CHIP_ACTION, "gap-1 no-underline md:gap-1.5")}
                 title="تنظیمات بستن گفتگو"
                 aria-label="تنظیمات بستن گفتگو"
               >
@@ -1399,12 +1494,14 @@ export default function TicketDataTags({
             {onClose && (
               <button
                 type="button"
-                className="ticket-data-tags__chip ticket-data-tags__chip--close"
+                className={classNames(
+                  CHIP,
+                  "size-8 min-h-8 min-w-8 justify-center gap-0 rounded-full border-slate-200 bg-white p-0 text-slate-500 shadow-[0_1px_6px_rgba(56,97,251,0.08)] hover:border-primary/20 hover:text-slate-800 md:size-[34px] md:min-h-[34px] md:min-w-[34px] md:p-0")}
                 onClick={onClose}
                 title="بستن"
                 aria-label="بستن"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg className="size-[17px] shrink-0 md:size-[18px]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18" />
                   <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -1419,12 +1516,12 @@ export default function TicketDataTags({
         showIntakeSummary &&
         createPortal(
           <div
-            className="ticket-data-tags__intake-overlay"
+            className="fixed inset-0 z-[1200] flex animate-doctor-backdrop-in items-end justify-center bg-black/40 p-3 md:items-center"
             onClick={() => setIntakeSummaryOpen(false)}
             role="presentation"
           >
             <div
-              className="ticket-data-tags__intake-panel"
+              className="max-h-[min(70vh,520px)] w-[min(440px,100%)] overflow-auto rounded-xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
               role="dialog"
               aria-modal="true"
               aria-label="خلاصه دستیار"
@@ -1441,12 +1538,12 @@ export default function TicketDataTags({
           document.body
         )}
 
-      {/* Popover */}
+      {/* Popover: صفحه‌ی پایین، مثل منوی تلگرام */}
       {popover &&
         popover.type !== "button" &&
         createPortal(
           <div
-            className="ticket-data-tags__popover-overlay"
+            className="fixed inset-0 z-[10000] flex animate-doctor-backdrop-in items-end justify-center bg-black/40"
             onClick={() => {
               setPopover(null);
               setEditingQr(null);
@@ -1454,16 +1551,16 @@ export default function TicketDataTags({
             aria-hidden="true"
           >
             <div
-              className="ticket-data-tags__popover"
+              className="ticket-data-tags__popover flex max-h-[min(78vh,560px)] w-full max-w-[480px] animate-doctor-content-in flex-col overflow-hidden rounded-t-[14px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_16px_rgba(0,0,0,0.12)]"
               role="dialog"
               aria-label={popover.title}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="ticket-data-tags__popover-header">
-                <span className="ticket-data-tags__popover-title">{popover.title}</span>
+              <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4">
+                <span className="truncate text-sm font-medium text-slate-500">{popover.title}</span>
                 <button
                   type="button"
-                  className="ticket-data-tags__popover-close"
+                  className="hidden"
                   onClick={() => {
                     setPopover(null);
                     setEditingQr(null);
@@ -1476,12 +1573,13 @@ export default function TicketDataTags({
                   </svg>
                 </button>
               </div>
-              <div className="ticket-data-tags__popover-body">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-1.5">
                 {popover.type === "qr" && editingQr ? (
-                  <div className="ticket-data-tags__popover-edit-form">
-                    <label className="ticket-data-tags__edit-label">
+                  <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
                       عنوان
                       <input
+                        className={EDIT_FIELD}
                         type="text"
                         value={editingQr.shortcut}
                         onChange={(e) =>
@@ -1490,9 +1588,10 @@ export default function TicketDataTags({
                         placeholder="عنوان"
                       />
                     </label>
-                    <label className="ticket-data-tags__edit-label">
+                    <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
                       متن
                       <textarea
+                        className={EDIT_FIELD}
                         value={editingQr.content}
                         onChange={(e) =>
                           setEditingQr((p) => ({ ...p, content: e.target.value }))
@@ -1502,25 +1601,25 @@ export default function TicketDataTags({
                       />
                     </label>
                     {editQrError && (
-                      <p className="ticket-data-tags__popover-error">{editQrError}</p>
+                      <p className="m-0 text-[13px] font-semibold leading-normal text-red-600">{editQrError}</p>
                     )}
                   </div>
                 ) : (
                   popoverAllowedHtml ? (
-                    <div className="ticket-data-tags__popover-rich-content">
+                    <div className="flex flex-col gap-2.5 text-[13px] leading-[1.6] text-slate-900 md:text-sm md:leading-[1.65]">
                       {popoverAllowedHtml.nodes}
                     </div>
                   ) : (
-                    <p className="ticket-data-tags__popover-value">{popover.value}</p>
+                    <p className="m-0 whitespace-pre-wrap break-words text-[17px] leading-[1.65] text-slate-900">{popover.value}</p>
                   )
                 )}
               </div>
-              <div className="ticket-data-tags__popover-actions">
+              <div className="flex shrink-0 flex-col border-t border-slate-200 pb-2 pt-1">
                 {popover.type === "qr" && editingQr ? (
                   <>
                     <button
                       type="button"
-                      className="ticket-data-tags__popover-btn ticket-data-tags__popover-btn--primary"
+                      className={classNames(SHEET_ROW, "font-semibold text-primary")}
                       onClick={handleUpdateQuickReply}
                       disabled={editQrSaving}
                     >
@@ -1528,7 +1627,7 @@ export default function TicketDataTags({
                     </button>
                     <button
                       type="button"
-                      className="ticket-data-tags__popover-btn ticket-data-tags__popover-btn--secondary"
+                      className={SHEET_ROW}
                       onClick={() => {
                         setEditingQr(null);
                         setEditQrError(null);
@@ -1539,13 +1638,13 @@ export default function TicketDataTags({
                   </>
                 ) : (
                   <>
-                    <div className="ticket-data-tags__popover-primary-row">
+                    <div className="flex flex-col items-stretch">
                       <button
                         type="button"
-                        className="ticket-data-tags__popover-add"
+                        className={SHEET_ROW}
                         onClick={() => handleAddToText(popover.value, popover.qrId)}
                       >
-                        <svg className="ticket-data-tags__popover-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="size-[22px] shrink-0 text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                           <polyline points="14 2 14 8 20 8" />
                           <line x1="12" y1="11" x2="12" y2="17" />
@@ -1556,11 +1655,11 @@ export default function TicketDataTags({
                       {popover.type === "tag" && (
                         <button
                           type="button"
-                          className="ticket-data-tags__popover-btn ticket-data-tags__popover-btn--secondary"
+                          className={SHEET_ROW}
                           onClick={() => handleCopyToClipboard(popover.value)}
                           disabled={copiedToClipboard}
                         >
-                          <svg className="ticket-data-tags__popover-btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <svg className="size-[22px] shrink-0 text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                           </svg>
@@ -1569,10 +1668,10 @@ export default function TicketDataTags({
                       )}
                     </div>
                     {popover.type === "qr" && (
-                      <div className="ticket-data-tags__popover-secondary-actions">
+                      <div className="flex flex-col items-stretch">
                         <button
                           type="button"
-                          className="ticket-data-tags__popover-btn ticket-data-tags__popover-btn--ghost"
+                          className={SHEET_ROW}
                           onClick={() =>
                             setEditingQr({
                               id: popover.qrId,
@@ -1585,7 +1684,7 @@ export default function TicketDataTags({
                         </button>
                         <button
                           type="button"
-                          className="ticket-data-tags__popover-btn ticket-data-tags__popover-btn--danger"
+                          className={classNames(SHEET_ROW, "text-red-600")}
                           onClick={handleDeleteQuickReply}
                         >
                           حذف
@@ -1602,13 +1701,19 @@ export default function TicketDataTags({
 
       {infoSheet &&
         createPortal(
-          <div className="chat-info-overlay" onClick={() => setInfoSheet(null)} role="presentation">
-            <div className="chat-info-sheet" role="dialog" aria-label="اطلاعات گفتگو" dir="rtl" onClick={(e) => e.stopPropagation()}>
-              <div className="chat-info-sheet__grab" />
+          <div className="fixed inset-0 z-[10045] flex items-end justify-center bg-black/35" onClick={() => setInfoSheet(null)} role="presentation">
+            <div
+              className="max-h-[80vh] w-full max-w-[520px] animate-doctor-content-in overflow-y-auto rounded-t-2xl bg-white pb-[max(14px,env(safe-area-inset-bottom))] pt-2 text-slate-900"
+              role="dialog"
+              aria-label="اطلاعات گفتگو"
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mx-auto mb-2 h-1 w-9 rounded-sm bg-slate-200" />
               {infoSheet.peerName ? (
                 <button
                   type="button"
-                  className="chat-info-sheet__row chat-info-sheet__link"
+                  className={INFO_ROW + " cursor-pointer text-primary"}
                   onClick={() => {
                     setInfoSheet(null);
                     window.dispatchEvent(new Event("openOtherPersonProfile"));
@@ -1617,28 +1722,28 @@ export default function TicketDataTags({
                   مشاهده‌ی پروفایل {infoSheet.peerName}
                 </button>
               ) : null}
-              <div className="chat-info-sheet__sec">اطلاعات نوبت</div>
+              <div className="px-4 pb-1 pt-3 text-xs text-slate-500">اطلاعات نوبت</div>
               {tagsLoading ? (
-                <div className="chat-info-sheet__muted">در حال بارگیری...</div>
+                <div className="px-4 py-2.5 text-[12.5px] text-slate-500">در حال بارگیری...</div>
               ) : infoError ? (
-                <button type="button" className="chat-info-sheet__row chat-info-sheet__link" onClick={() => fetchTicketData(true)}>
+                <button type="button" className={INFO_ROW + " cursor-pointer text-primary"} onClick={() => fetchTicketData(true)}>
                   بارگیری نشد. دوباره تلاش کنید
                 </button>
               ) : infoTags.length === 0 ? (
-                <div className="chat-info-sheet__muted">اطلاعاتی برای این گفتگو نیست.</div>
+                <div className="px-4 py-2.5 text-[12.5px] text-slate-500">اطلاعاتی برای این گفتگو نیست.</div>
               ) : (
                 infoTags.map((tg) => (
-                  <div key={tg.key} className="chat-info-sheet__row">
-                    <span className="chat-info-sheet__k">{tg.label}</span>
+                  <div key={tg.key} className={INFO_ROW}>
+                    <span className="w-24 flex-none text-xs text-slate-500">{tg.label}</span>
                     {/* اطلاعات شخصی نوبت (مثل کد ملی) در ضبط Clarity پوشانده می‌شود */}
-                    <span className="chat-info-sheet__v" data-clarity-mask="True">
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-clarity-mask="True">
                       {tg.label === "کد ملی"
                         ? String(tg.value ?? "").replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])
                         : tg.value}
                     </span>
                     <button
                       type="button"
-                      className="chat-info-sheet__a chat-info-sheet__icon"
+                      className="inline-flex flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-1.5 text-xs text-primary hover:bg-primary/10"
                       onClick={() => handleCopyToClipboard(tg.value)}
                       aria-label={`کپی ${tg.label}`}
                       title="کپی"
@@ -1653,11 +1758,11 @@ export default function TicketDataTags({
               )}
               {infoButtons.some((b) => b.type === "button" && b.url) && (
                 <>
-                  <div className="chat-info-sheet__sec">پیوندها</div>
+                  <div className="px-4 pb-1 pt-3 text-xs text-slate-500">پیوندها</div>
                   {infoButtons
                     .filter((b) => b.type === "button" && b.url)
                     .map((b, i) => (
-                      <a key={`l-${i}`} className="chat-info-sheet__row chat-info-sheet__link" href={b.url} target="_blank" rel="noopener noreferrer">
+                      <a key={`l-${i}`} className={INFO_ROW + " cursor-pointer text-primary"} href={b.url} target="_blank" rel="noopener noreferrer">
                         {b.label || b.title || "باز کردن"}
                       </a>
                     ))}
@@ -1665,10 +1770,10 @@ export default function TicketDataTags({
               )}
               {showIntakeSummary && (
                 <>
-                  <div className="chat-info-sheet__sec">پذیرش هوشمند</div>
+                  <div className="px-4 pb-1 pt-3 text-xs text-slate-500">پذیرش هوشمند</div>
                   <button
                     type="button"
-                    className="chat-info-sheet__row chat-info-sheet__link"
+                    className={INFO_ROW + " cursor-pointer text-primary"}
                     onClick={() => {
                       setInfoSheet(null);
                       setIntakeSummaryOpen(true);
@@ -1678,7 +1783,7 @@ export default function TicketDataTags({
                   </button>
                 </>
               )}
-              <div style={{ padding: "6px 12px 0" }}>
+              <div className={classNames("px-3 pt-1.5", HR_CHIP_BASE)}>
                 <DoctorHealthRecordChip ticketId={ticketId} />
               </div>
             </div>
@@ -1689,31 +1794,37 @@ export default function TicketDataTags({
       {showAddQrModal &&
         createPortal(
           <div
-            className="qr-sheet-overlay"
+            className="fixed inset-0 z-[10050] flex items-end justify-center bg-black/40"
             onClick={(e) => {
               if (e.target === e.currentTarget) setShowAddQrModal(false);
             }}
           >
-            <div className="qr-sheet" role="dialog" aria-label={addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"} dir="rtl">
-              <div className="qr-sheet__bar">
-                <button type="button" className="qr-sheet__cancel" onClick={() => setShowAddQrModal(false)}>
+            <div
+              className="w-full max-w-[520px] animate-doctor-content-in rounded-t-2xl bg-white pb-[max(14px,env(safe-area-inset-bottom))] text-slate-900"
+              role="dialog"
+              aria-label={addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}
+              dir="rtl"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                <button type="button" className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-sm text-slate-500" onClick={() => setShowAddQrModal(false)}>
                   انصراف
                 </button>
-                <span className="qr-sheet__title">{addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}</span>
+                <span className="text-[15px] font-semibold">{addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}</span>
                 <button
                   type="button"
-                  className="qr-sheet__save"
+                  className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-sm font-semibold text-primary disabled:cursor-default disabled:text-slate-300"
                   onClick={handleCreateQuickReply}
                   disabled={addQrSaving || !addQrForm.shortcut?.trim() || !addQrForm.content?.trim()}
                 >
                   {addQrSaving ? "…" : "ذخیره"}
                 </button>
               </div>
-              <label className="qr-sheet__field">
-                <span className="qr-sheet__label">میانبر</span>
-                <span className="qr-sheet__shortcut">
-                  <span className="qr-sheet__slash" aria-hidden>/</span>
+              <label className="block px-4 pt-3.5">
+                <span className="mb-1.5 block text-xs text-slate-500">میانبر</span>
+                <span className="flex items-center border-b-2 border-primary pb-1">
+                  <span className="me-0.5 text-[17px] font-bold text-primary" aria-hidden>/</span>
                   <input
+                    className="min-w-0 flex-1 border-0 bg-transparent py-0.5 text-base text-inherit outline-none"
                     type="text"
                     value={addQrForm.shortcut}
                     onChange={(e) =>
@@ -1725,10 +1836,10 @@ export default function TicketDataTags({
                   />
                 </span>
               </label>
-              <label className="qr-sheet__field">
-                <span className="qr-sheet__label">متن پیام</span>
+              <label className="block px-4 pt-3.5">
+                <span className="mb-1.5 block text-xs text-slate-500">متن پیام</span>
                 <textarea
-                  className="qr-sheet__message"
+                  className="box-border block w-full resize-none rounded-[14px] border-0 bg-slate-50 px-3 py-2.5 text-[15px] leading-[1.8] text-inherit outline-none"
                   value={addQrForm.content}
                   onChange={(e) => setAddQrForm((p) => ({ ...p, content: e.target.value }))}
                   placeholder="متنی که با این میانبر داخل خانه‌ی پیام می‌نشیند"
@@ -1736,12 +1847,54 @@ export default function TicketDataTags({
                 />
               </label>
               {addQrError ? (
-                <p className="qr-sheet__error">{addQrError}</p>
+                <p className="m-0 px-4 pt-2.5 text-xs leading-[1.8] text-red-600">{addQrError}</p>
               ) : (
-                <p className="qr-sheet__hint">
+                <p className="m-0 px-4 pt-2.5 text-xs leading-[1.8] text-slate-500 [&_b]:text-primary">
                   در هر گفتگو با نوشتن <b>/{addQrForm.shortcut?.trim() || "میانبر"}</b> همین متن داخل خانه‌ی پیام می‌نشیند.
                 </p>
               )}
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* تأیید (تماس / حذف پاسخ سریع) — جایگزین @mantine/modals */}
+      {confirmDialog &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[10100] flex animate-doctor-backdrop-in items-center justify-center bg-black/40 p-4"
+            onClick={() => setConfirmDialog(null)}
+            role="presentation"
+          >
+            <div
+              className="w-full max-w-[360px] animate-doctor-scale-in rounded-xl bg-white p-5 shadow-card"
+              role="alertdialog"
+              aria-modal="true"
+              aria-label={confirmDialog.title}
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mb-2 text-base font-bold text-slate-900">{confirmDialog.title}</div>
+              <div className="text-sm leading-[1.7] text-slate-600">{confirmDialog.message}</div>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  className="h-10 cursor-pointer rounded-lg border-0 bg-transparent px-4 text-sm font-medium text-slate-600 hover:bg-slate-100"
+                  onClick={() => setConfirmDialog(null)}
+                >
+                  {confirmDialog.cancelLabel}
+                </button>
+                <button
+                  type="button"
+                  className={classNames(
+                    "h-10 cursor-pointer rounded-lg border-0 px-4 text-sm font-semibold text-white disabled:opacity-60",
+                    confirmDialog.danger ? "bg-red-600 hover:bg-red-700" : "bg-primary hover:bg-[#2f55e6]")}
+                  onClick={runConfirm}
+                  disabled={confirmBusy}
+                >
+                  {confirmDialog.confirmLabel}
+                </button>
+              </div>
             </div>
           </div>,
           document.body

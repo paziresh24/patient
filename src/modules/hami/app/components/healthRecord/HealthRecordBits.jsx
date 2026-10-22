@@ -5,15 +5,15 @@
 import { FOLDER_LABEL, HEALTH_RECORD_KINDS, KIND_LABEL } from "../../api/healthRecord";
 import { useState } from "react";
 import AppSheetModal from "../AppSheetModal";
-import "./healthRecord.css";
+import { cn, HR } from "./hrUi";
 
 export function HealthRecordFileLine({ item, onOpen }) {
   if (!item) return null;
   return (
-    <div className="hr-file-line">
+    <div className={HR.fileLine}>
       <span>در پرونده: {KIND_LABEL[item.kind] || "پرونده"}</span>
       <span aria-hidden> · </span>
-      <button type="button" className="hr-file-line__open" onClick={onOpen}>
+      <button type="button" className={HR.fileLineOpen} onClick={onOpen}>
         دیدن
       </button>
     </div>
@@ -69,15 +69,14 @@ export function MoveToFolderSheet({ open, item, onPick, onClose }) {
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className="hr-move-sheet"
-      header={<div className="hr-sheet__title">جابه‌جا در پرونده</div>}
+      header={<div className={HR.moveTitle}>جابه‌جا در پرونده</div>}
     >
-      <div className="hr-move-sheet__list">
+      <div className={HR.moveList}>
         {HEALTH_RECORD_KINDS.map((kind) => (
           <button
             key={kind}
             type="button"
-            className={`hr-move-sheet__item${item?.kind === kind ? " is-current" : ""}`}
+            className={cn(HR.moveItem, item?.kind === kind && HR.moveItemCurrent)}
             onClick={() => onPick(kind)}
             disabled={item?.kind === kind}
           >

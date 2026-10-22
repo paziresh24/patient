@@ -17,12 +17,77 @@ import { formatRecordDate, formatShortDate, isMedicationActive } from "./formatR
 import { toJalali, JALALI_MONTHS } from "../../utils/jalali";
 import MeasurementTrend from "./MeasurementTrend";
 import { useHealthRecordGallery } from "./HealthRecordGallery";
-import { showErrorToast, showSuccessToast } from "../../utils/notifications";
 import { editVisitSummary, MEASUREMENT, restoreVisitSummary } from "../../api/healthRecordStandalone";
-import "./healthRecord.css";
-import "./healthRecordPage.css";
-import "./doctorHealthRecord.css";
 import { toUserMessage } from "../../utils/userMessage";
+import Button from "@/common/components/atom/button";
+import { cn, HR, notifyError, notifySuccess } from "./hrUi";
+
+/** Tailwind classes of the doctor's panel (replaces doctorHealthRecord.css). */
+const D = {
+  overlay: "fixed inset-0 z-[1200] flex items-end justify-center bg-slate-900/35 md:items-stretch md:justify-start",
+  sheet:
+    "h-[min(92vh,100%)] w-full overflow-hidden rounded-t-[18px] bg-white shadow-[0_-8px_30px_rgba(15,23,42,0.18)] md:h-full md:w-[min(480px,100%)] md:rounded-none md:shadow-[0_0_30px_rgba(15,23,42,0.2)]",
+  root: "flex h-full flex-col bg-white text-sm leading-[1.8] text-slate-900",
+  scroll: "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1",
+  head: "flex items-center gap-3 border-b border-slate-100 px-4 pb-3 pt-3.5",
+  avatar: "flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-50 text-base font-bold text-slate-500",
+  headMain: "min-w-0 flex-1",
+  headName: "truncate text-[15px] font-bold text-slate-800",
+  headSub: "text-[12.5px] text-slate-500",
+  iconBtn: "flex h-9 w-9 flex-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-50",
+  brief: "border-b border-slate-100 pb-4 pt-3.5",
+  briefLabel: "mb-0.5 text-xs text-slate-400",
+  briefText: "m-0 leading-[2] text-slate-800",
+  allergy: "mt-2.5 inline-block rounded-full bg-red-600/[0.08] px-3 py-0.5 text-[12.5px] font-semibold text-red-600",
+  search: "mb-3 mt-3.5 flex h-10 items-center gap-2 rounded-[10px] bg-slate-50 px-3 text-slate-400 focus-within:ring-1 focus-within:ring-primary",
+  searchInput: "min-w-0 flex-1 border-0 bg-transparent text-[13px] text-slate-900 outline-none placeholder:text-slate-400 focus:outline-none",
+  tabs: "mb-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+  tab: "flex-none rounded-full border border-slate-100 px-2.5 py-[3px] text-[13px] text-slate-500",
+  tabOn: "border-primary bg-primary/10 font-semibold text-primary",
+  tabN: "ms-0.5 text-slate-400",
+  tabNOn: "text-inherit",
+  list: "m-0 list-none p-0 [&>li+li]:border-t [&>li+li]:border-slate-100",
+  row: "flex w-full items-center gap-2.5 py-3 text-start text-inherit",
+  rowMain: "flex min-w-0 flex-1 flex-col",
+  rowTitle: "truncate text-slate-800",
+  rowTitleMuted: "text-slate-500",
+  rowSub: "text-xs text-slate-400",
+  chev: "flex-none text-slate-400",
+  measure: "flex items-center gap-2 text-slate-800",
+  spark: "text-slate-400",
+  fold: "mt-1.5 py-2 text-[12.5px] text-slate-500",
+  visit: "pt-1.5",
+  field: "border-b border-slate-100 py-2.5",
+  fieldLabel: "text-xs text-slate-400",
+  fieldLabelWarn: "font-semibold text-amber-700",
+  fieldBody: "text-slate-800",
+  faint: "mt-3 text-[11.5px] text-slate-400",
+  editLinks: "mt-3.5 flex gap-4",
+  link: "p-0 text-[13px] text-primary",
+  linkQuiet: "text-slate-500",
+  files: "pb-1.5 pt-2.5 [&+&]:border-t [&+&]:border-slate-100",
+  filesTitle: "mb-2 text-xs text-slate-400",
+  grid: "grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2.5",
+  file: "flex flex-col gap-1 p-0",
+  fileImg: "relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] bg-slate-50 text-slate-400 [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
+  filePdf: "absolute bottom-1.5 start-1.5 rounded-md bg-white px-1.5 text-[10px] font-bold text-slate-500",
+  fileDate: "text-center text-[11px] text-slate-400",
+  note: "mt-[18px] text-center text-[11px] text-slate-400",
+  empty: "mt-[18px] py-7 text-center text-[13px] text-slate-400",
+  partial: "mt-2 flex items-center gap-1.5 text-xs text-slate-400",
+  risk: "mt-2.5 text-[12.5px] leading-[1.9] text-slate-900",
+  riskPill: "me-2 inline-block rounded-full bg-amber-500/15 px-2.5 py-px font-semibold text-amber-700",
+  riskPillNone: "bg-slate-50 text-slate-400",
+  facts: "mt-2 block text-[12.5px] text-slate-900",
+  // chat-tools chip states. "hr-chip-doc" is kept as a class: TicketDataTags.jsx styles the chip through it.
+  chip: "gap-[5px]",
+  chipOpen: "!border-primary/30 font-bold !text-primary",
+  chipAsk: "!border-primary/30 !bg-white !text-primary disabled:opacity-60",
+  chipWait: "cursor-default !border-transparent !bg-amber-500/10 !text-amber-700",
+  chipDenied: "cursor-default !border-transparent !bg-slate-100 !text-slate-400",
+  chipDot: "h-1.5 w-1.5 animate-pulse rounded-full bg-current",
+  chipCount: "inline-block min-w-[18px] rounded-full bg-primary/10 px-1.5 text-center text-[11px] font-semibold leading-4 text-inherit",
+};
 
 const NL = String.fromCharCode(10);
 const lines = (v) => (Array.isArray(v) ? v.join(NL) : "");
@@ -50,23 +115,23 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
     setBusy(true);
     try {
       const out = await fn();
-      showSuccessToast(done);
+      notifySuccess(done);
       setOpen(false);
       onSaved?.(out);
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     } finally {
       setBusy(false);
     }
   };
   if (!open) {
     return (
-      <div className="hrd-edit-links">
-        <button type="button" className="hrd-link" onClick={() => setOpen(true)}>
+      <div className={D.editLinks}>
+        <button type="button" className={D.link} onClick={() => setOpen(true)}>
           اصلاح خلاصه
         </button>
         {entry.editedByDoctor && (
-          <button type="button" className="hrd-link hrd-link--quiet" disabled={busy} onClick={() => run(() => restoreVisitSummary(ticketId), "متن اصلی برگشت.")}>
+          <button type="button" className={cn(D.link, D.linkQuiet)} disabled={busy} onClick={() => run(() => restoreVisitSummary(ticketId), "متن اصلی برگشت.")}>
             برگشت به متن اصلی
           </button>
         )}
@@ -74,27 +139,26 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
     );
   }
   return (
-    <div className="hrp-doc-edit">
-      <label className="hrp-field">
-        <span className="hrp-field__label">شکایت اصلی</span>
-        <input className="hrp-input" value={form.chief_complaint} onChange={set("chief_complaint")} />
+    <div className={HR.docEdit}>
+      <label className={HR.field}>
+        <span className={HR.fieldLabel}>شکایت اصلی</span>
+        <input className={HR.input} value={form.chief_complaint} onChange={set("chief_complaint")} />
       </label>
-      <label className="hrp-field">
-        <span className="hrp-field__label">نظر پزشک</span>
-        <textarea className="hrp-input hrp-textarea" rows={3} value={form.doctor_assessment} onChange={set("doctor_assessment")} />
+      <label className={HR.field}>
+        <span className={HR.fieldLabel}>نظر پزشک</span>
+        <textarea className={cn(HR.input, HR.textarea)} rows={3} value={form.doctor_assessment} onChange={set("doctor_assessment")} />
       </label>
-      <label className="hrp-field">
-        <span className="hrp-field__label">داروها (هر خط یکی)</span>
-        <textarea className="hrp-input hrp-textarea" rows={3} value={form.meds} onChange={set("meds")} />
+      <label className={HR.field}>
+        <span className={HR.fieldLabel}>داروها (هر خط یکی)</span>
+        <textarea className={cn(HR.input, HR.textarea)} rows={3} value={form.meds} onChange={set("meds")} />
       </label>
-      <label className="hrp-field">
-        <span className="hrp-field__label">توصیه‌ها (هر خط یکی)</span>
-        <textarea className="hrp-input hrp-textarea" rows={3} value={form.advice} onChange={set("advice")} />
+      <label className={HR.field}>
+        <span className={HR.fieldLabel}>توصیه‌ها (هر خط یکی)</span>
+        <textarea className={cn(HR.input, HR.textarea)} rows={3} value={form.advice} onChange={set("advice")} />
       </label>
-      <div className="hrp-actions">
-        <button
-          type="button"
-          className="hr-btn hr-btn--primary hr-btn--small"
+      <div className={HR.actions}>
+        <Button
+          size="sm"
           disabled={busy}
           onClick={() =>
             run(
@@ -109,10 +173,10 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
           }
         >
           ذخیره
-        </button>
-        <button type="button" className="hr-btn hr-btn--small" onClick={() => setOpen(false)}>
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setOpen(false)}>
           انصراف
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -126,7 +190,7 @@ const LockIcon = () => (
 );
 
 const Chevron = () => (
-  <svg className="hrd-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+  <svg className={D.chev} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
     <path d="m15 6-6 6 6 6" />
   </svg>
 );
@@ -233,18 +297,18 @@ function Sparkline({ values }) {
     .map((v, i) => `${(W - (i * W) / (values.length - 1)).toFixed(1)},${(H - 2 - ((v - min) * (H - 4)) / (max - min || 1)).toFixed(1)}`)
     .reverse();
   return (
-    <svg className="hrd-spark" width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
-      <polyline points={pts.join(" ")} />
+    <svg className={D.spark} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
+      <polyline points={pts.join(" ")} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
 
-function Row({ title, sub, onClick, aside }) {
+function Row({ title, sub, onClick, aside, muted = false }) {
   const inner = (
     <>
-      <span className="hrd-row__main">
-        <span className="hrd-row__title">{title}</span>
-        {sub && <span className="hrd-row__sub">{sub}</span>}
+      <span className={D.rowMain}>
+        <span className={cn(D.rowTitle, muted && D.rowTitleMuted)}>{title}</span>
+        {sub && <span className={D.rowSub}>{sub}</span>}
       </span>
       {aside}
       {onClick && <Chevron />}
@@ -253,11 +317,11 @@ function Row({ title, sub, onClick, aside }) {
   return (
     <li>
       {onClick ? (
-        <button type="button" className="hrd-row" onClick={onClick}>
+        <button type="button" className={D.row} onClick={onClick}>
           {inner}
         </button>
       ) : (
-        <div className="hrd-row">{inner}</div>
+        <div className={D.row}>{inner}</div>
       )}
     </li>
   );
@@ -274,24 +338,24 @@ function Header({ patient, onClose, onBack, title, sub, sessionNumber = null }) 
   const name = onBack ? title : p.name || "پرونده‌ی سلامت";
   const line = onBack ? sub : dot(...facts);
   return (
-    <header className="hrd-head">
+    <header className={D.head}>
       {onBack ? (
-        <button type="button" className="hrd-icon-btn" onClick={onBack} aria-label="برگشت">
+        <button type="button" className={D.iconBtn} onClick={onBack} aria-label="برگشت">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="m9 6 6 6-6 6" />
           </svg>
         </button>
       ) : (
-        <span className="hrd-avatar" aria-hidden>
+        <span className={D.avatar} aria-hidden>
           {String(p.name || "؟").trim().charAt(0)}
         </span>
       )}
-      <div className="hrd-head__main">
-        <div className="hrd-head__name">{name}</div>
-        {line && <div className="hrd-head__sub">{line}</div>}
+      <div className={D.headMain}>
+        <div className={D.headName}>{name}</div>
+        {line && <div className={D.headSub}>{line}</div>}
       </div>
       {onClose && (
-        <button type="button" className="hrd-icon-btn" onClick={onClose} aria-label="بستن">
+        <button type="button" className={D.iconBtn} onClick={onClose} aria-label="بستن">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
@@ -307,9 +371,9 @@ function Lines({ items }) {
 
 function Field({ label, tone, children }) {
   return (
-    <div className={`hrd-field${tone ? ` hrd-field--${tone}` : ""}`}>
-      <div className="hrd-field__label">{label}</div>
-      <div className="hrd-field__body">{children}</div>
+    <div className={D.field}>
+      <div className={cn(D.fieldLabel, tone === "warn" && D.fieldLabelWarn)}>{label}</div>
+      <div className={D.fieldBody}>{children}</div>
     </div>
   );
 }
@@ -334,7 +398,7 @@ function VisitView({ entry, ticketId, onChanged }) {
   const open = list(s.open_issues);
   const mine = ticketId != null && String(entry.ticketId) === String(ticketId);
   return (
-    <div className="hrd-visit">
+    <div className={D.visit}>
       {complaint.length > 0 && (
         <Field label="شکایت">
           <Lines items={uniq(complaint)} />
@@ -362,7 +426,7 @@ function VisitView({ entry, ticketId, onChanged }) {
           <Lines items={open} />
         </Field>
       )}
-      {entry.editedByDoctor && <div className="hrd-faint">اصلاح‌شده توسط پزشک</div>}
+      {entry.editedByDoctor && <div className={D.faint}>اصلاح‌شده توسط پزشک</div>}
       {mine && <DoctorSummaryEditor ticketId={ticketId} entry={entry} onSaved={onChanged} />}
     </div>
   );
@@ -371,13 +435,13 @@ function VisitView({ entry, ticketId, onChanged }) {
 const bookingTitle = (d) => (d?.online ? "ویزیت آنلاین" : "نوبت حضوری");
 
 function VisitsTab({ rec, onOpen }) {
-  if (!rec.visits.length && !rec.bookings.length) return <div className="hrd-empty">ویزیتی ثبت نشده.</div>;
+  if (!rec.visits.length && !rec.bookings.length) return <div className={D.empty}>ویزیتی ثبت نشده.</div>;
   const rows = [
     ...rec.visits.map((s) => ({ date: s.date, chat: s })),
     ...rec.bookings.map((b) => ({ date: b.record_date, booking: b })),
   ].sort((a, b) => new Date(b.date) - new Date(a.date));
   return (
-    <ul className="hrd-list">
+    <ul className={D.list}>
       {rows.map(({ chat: s, booking: b }) =>
         s ? (
           <Row key={s.id} title={visitTitle(s)} sub={dot(formatRecordDate(s.date), doctor(s.doctorName), s.memberLabel ? `درباره‌ی ${s.memberLabel}` : null)} onClick={() => onOpen(s)} />
@@ -399,8 +463,8 @@ function ERxList({ list }) {
   if (!list.length) return null;
   return (
     <>
-      <div className="hrd-fold">نسخه‌های الکترونیک</div>
-      <ul className="hrd-list">
+      <div className={D.fold}>نسخه‌های الکترونیک</div>
+      <ul className={D.list}>
         {list.map((p) => (
           <Row
             key={`rx${p.id}`}
@@ -423,24 +487,24 @@ const medSub = (m) => dot(sinceText(m.data?.start_date || m.record_date), medSou
 
 function MedsTab({ rec }) {
   const [showPast, setShowPast] = useState(false);
-  if (!rec.activeMeds.length && !rec.pastMeds.length && !rec.eRx.length) return <div className="hrd-empty">دارویی ثبت نشده.</div>;
+  if (!rec.activeMeds.length && !rec.pastMeds.length && !rec.eRx.length) return <div className={D.empty}>دارویی ثبت نشده.</div>;
   return (
     <>
       <ERxList list={rec.eRx} />
-      <ul className="hrd-list">
+      <ul className={D.list}>
         {rec.activeMeds.map((m) => (
           <Row key={m.id} title={medTitle(m)} sub={medSub(m)} />
         ))}
       </ul>
       {rec.pastMeds.length > 0 && (
         <>
-          <button type="button" className="hrd-fold" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>
+          <button type="button" className={D.fold} onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>
             مصرف‌شده ({fa(rec.pastMeds.length)})
           </button>
           {showPast && (
-            <ul className="hrd-list hrd-list--past">
+            <ul className={D.list}>
               {rec.pastMeds.map((m) => (
-                <Row key={m.id} title={medTitle(m)} sub={medSub(m)} />
+                <Row key={m.id} muted title={medTitle(m)} sub={medSub(m)} />
               ))}
             </ul>
           )}
@@ -451,9 +515,9 @@ function MedsTab({ rec }) {
 }
 
 function MeasuresTab({ rec, onOpen }) {
-  if (!rec.measurements.length) return <div className="hrd-empty">شاخصی ثبت نشده.</div>;
+  if (!rec.measurements.length) return <div className={D.empty}>شاخصی ثبت نشده.</div>;
   return (
-    <ul className="hrd-list">
+    <ul className={D.list}>
       {rec.measurements.map((m) => (
         <Row
           key={m.type}
@@ -461,7 +525,7 @@ function MeasuresTab({ rec, onOpen }) {
           sub={formatRecordDate(m.last.record_date)}
           onClick={() => onOpen(m.type)}
           aside={
-            <span className="hrd-measure">
+            <span className={D.measure}>
               <Sparkline values={m.series} />
               <b>{measureValue(m.type, m.last.data)}</b>
             </span>
@@ -473,18 +537,18 @@ function MeasuresTab({ rec, onOpen }) {
 }
 
 function FilesTab({ view, rec, onOpenFile }) {
-  if (!rec.kinds.length) return <div className="hrd-empty">تصویری ثبت نشده.</div>;
+  if (!rec.kinds.length) return <div className={D.empty}>تصویری ثبت نشده.</div>;
   return rec.kinds.map((kind) => (
-    <section key={kind} className="hrd-files">
-      <div className="hrd-files__title">{KIND_TITLE[kind]}</div>
-      <div className="hrd-grid">
+    <section key={kind} className={D.files}>
+      <div className={D.filesTitle}>{KIND_TITLE[kind]}</div>
+      <div className={D.grid}>
         {view.folders[kind].map((item) => (
-          <button key={item.id} type="button" className="hrd-file" onClick={() => onOpenFile(kind, item)}>
-            <span className="hrd-file__img">
+          <button key={item.id} type="button" className={D.file} onClick={() => onOpenFile(kind, item)}>
+            <span className={D.fileImg}>
               <RecordThumb item={{ ...item, kind }} />
-              {item.mimetype === "application/pdf" && <span className="hrd-file__pdf">PDF</span>}
+              {item.mimetype === "application/pdf" && <span className={D.filePdf}>PDF</span>}
             </span>
-            <span className="hrd-file__date">{formatRecordDate(item.recordDate)}</span>
+            <span className={D.fileDate}>{formatRecordDate(item.recordDate)}</span>
           </button>
         ))}
       </div>
@@ -525,9 +589,9 @@ const RISK_TEXT = { none: "نشانه‌ای گزارش نشده", low: "کم", 
 function RiskLine({ risk }) {
   const text = risk ? dot(RISK_TEXT[risk.level] || null, risk.notes ? fa(risk.notes) : null, risk.date ? formatShortDate(risk.date) : null) : null;
   return (
-    <div className="hrd-risk">
-      <span className={`hrd-risk__pill${risk ? "" : " is-none"}`}>بررسی خطر</span>
-      <span className="hrd-risk__text">{text || "بررسی خطر ثبت نشده"}</span>
+    <div className={D.risk}>
+      <span className={cn(D.riskPill, !risk && D.riskPillNone)}>بررسی خطر</span>
+      <span>{text || "بررسی خطر ثبت نشده"}</span>
     </div>
   );
 }
@@ -544,7 +608,7 @@ function SessionView({ entry }) {
   const said = uniq([...list(s.topics), ...list(s.interventions)]).slice(0, 5);
   const risk = s.risk && s.risk.level && s.risk.level !== "unknown" ? s.risk : null;
   return (
-    <div className="hrd-visit">
+    <div className={D.visit}>
       {topic && <Field label="موضوع جلسه">{fa(topic)}</Field>}
       {s.mood_affect && <Field label="حال بیمار">{fa(s.mood_affect)}</Field>}
       {said.length > 0 && <Field label="آنچه گفته شد">{fa(said.join("، "))}</Field>}
@@ -562,9 +626,9 @@ function SessionView({ entry }) {
 }
 
 function SessionsTab({ rec, onOpen }) {
-  if (!rec.sessions.length) return <div className="hrd-empty">جلسه‌ای ثبت نشده.</div>;
+  if (!rec.sessions.length) return <div className={D.empty}>جلسه‌ای ثبت نشده.</div>;
   return (
-    <ul className="hrd-list">
+    <ul className={D.list}>
       {rec.sessions.map((s) => (
         <Row key={s.id} title={sessionTitle(s)} sub={dot(formatRecordDate(s.date), s.doctorName)} onClick={() => onOpen(s)} />
       ))}
@@ -574,23 +638,23 @@ function SessionsTab({ rec, onOpen }) {
 
 function PlainList({ items, empty, past = [], pastLabel }) {
   const [showPast, setShowPast] = useState(false);
-  if (!items.length && !past.length) return <div className="hrd-empty">{empty}</div>;
+  if (!items.length && !past.length) return <div className={D.empty}>{empty}</div>;
   return (
     <>
-      <ul className="hrd-list">
+      <ul className={D.list}>
         {items.map((x) => (
           <Row key={x} title={fa(x)} />
         ))}
       </ul>
       {past.length > 0 && (
         <>
-          <button type="button" className="hrd-fold" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>
+          <button type="button" className={D.fold} onClick={() => setShowPast((v) => !v)} aria-expanded={showPast}>
             {pastLabel} ({fa(past.length)})
           </button>
           {showPast && (
-            <ul className="hrd-list hrd-list--past">
+            <ul className={D.list}>
               {past.map((x) => (
-                <Row key={x} title={fa(x)} />
+                <Row key={x} muted title={fa(x)} />
               ))}
             </ul>
           )}
@@ -606,7 +670,7 @@ function PsychMedsTab({ rec }) {
     <>
       <MedsTab rec={rec} />
       {rec.prescribed.length > 0 && (
-        <ul className="hrd-list">
+        <ul className={D.list}>
           {rec.prescribed.map((p) => (
             <Row key={p.key} title={fa(p.drug)} sub={dot(formatRecordDate(p.date), "نسخه")} />
           ))}
@@ -691,9 +755,9 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
   if (screen?.session) {
     const s = screen.session;
     return (
-      <div className="hrd" dir="rtl">
+      <div className={D.root} dir="rtl">
         <Header onBack={() => setScreen(null)} onClose={onClose} title={sessionTitle(s)} sub={dot(formatRecordDate(s.date), s.doctorName)} />
-        <div className="hrd-scroll">
+        <div className={D.scroll}>
           <SessionView entry={s} />
         </div>
       </div>
@@ -703,9 +767,9 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
   if (screen?.visit) {
     const s = screen.visit;
     return (
-      <div className="hrd" dir="rtl">
+      <div className={D.root} dir="rtl">
         <Header onBack={() => setScreen(null)} onClose={onClose} title={visitTitle(s)} sub={dot(formatRecordDate(s.date), doctor(s.doctorName))} />
-        <div className="hrd-scroll">
+        <div className={D.scroll}>
           <VisitView entry={s} ticketId={ticketId} onChanged={onChanged} />
         </div>
       </div>
@@ -714,63 +778,63 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
   if (screen?.measure) {
     const m = rec.measurements.find((x) => x.type === screen.measure);
     return (
-      <div className="hrd" dir="rtl">
+      <div className={D.root} dir="rtl">
         <Header onBack={() => setScreen(null)} onClose={onClose} title={MEASUREMENT[screen.measure].label} sub={MEASUREMENT[screen.measure].unit} />
-        <div className="hrd-scroll">{m && <MeasurementTrend entries={m.all} />}</div>
+        <div className={D.scroll}>{m && <MeasurementTrend entries={m.all} className="mt-3" />}</div>
       </div>
     );
   }
 
   return (
-    <div className="hrd" dir="rtl">
+    <div className={D.root} dir="rtl">
       <Header patient={view.patient} onClose={onClose} sessionNumber={psych ? view.sessionNumber : null} />
-      <div className="hrd-scroll">
+      <div className={D.scroll}>
         {empty ? (
-          <div className="hrd-empty">پرونده‌ی این بیمار هنوز خالی است.</div>
+          <div className={D.empty}>پرونده‌ی این بیمار هنوز خالی است.</div>
         ) : (
           <>
             {(view.patientBrief || rec.allergies.length > 0 || psych || view.partial) && (
-              <section className="hrd-brief">
+              <section className={D.brief}>
                 {view.patientBrief && (
                   <>
-                    <div className="hrd-brief__label">خلاصه‌ی بیمار</div>
-                    <p className="hrd-brief__text">{fa(view.patientBrief)}</p>
+                    <div className={D.briefLabel}>خلاصه‌ی بیمار</div>
+                    <p className={D.briefText}>{fa(view.patientBrief)}</p>
                   </>
                 )}
                 {view.partial && (
-                  <div className="hrd-partial">
+                  <div className={D.partial}>
                     <EyeOffIcon />
                     بیمار بخشی از پرونده را نشان داده
                   </div>
                 )}
                 {psych && <RiskLine risk={view.risk} />}
-                {psych && rec.conditions.length > 0 && <span className="hrd-facts">بیماری‌ها: {rec.conditions.join("، ")}</span>}
-                {rec.allergies.length > 0 && <span className="hrd-allergy">حساسیت: {rec.allergies.join("، ")}</span>}
+                {psych && rec.conditions.length > 0 && <span className={D.facts}>بیماری‌ها: {rec.conditions.join("، ")}</span>}
+                {rec.allergies.length > 0 && <span className={D.allergy}>حساسیت: {rec.allergies.join("، ")}</span>}
               </section>
             )}
-            <label className="hrd-search">
+            <label className={D.search}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" />
               </svg>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={psych ? "جست‌وجو در پرونده: «اضطراب»، «خواب»، «تمرین تنفس»…" : "جست‌وجو در پرونده: «TSH»، «سونو»، «متفورمین»…"} aria-label="جست‌وجو در پرونده" />
+              <input className={D.searchInput} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={psych ? "جست‌وجو در پرونده: «اضطراب»، «خواب»، «تمرین تنفس»…" : "جست‌وجو در پرونده: «TSH»، «سونو»، «متفورمین»…"} aria-label="جست‌وجو در پرونده" />
             </label>
             {results ? (
               results.length ? (
-                <ul className="hrd-list">
+                <ul className={D.list}>
                   {results.map((x) => (
                     <Row key={x.key} title={x.title} sub={x.sub} onClick={x.go ? () => go(x.go) : undefined} />
                   ))}
                 </ul>
               ) : (
-                <div className="hrd-empty">چیزی پیدا نشد.</div>
+                <div className={D.empty}>چیزی پیدا نشد.</div>
               )
             ) : (
               <>
-                <div className="hrd-tabs" role="tablist">
+                <div className={D.tabs} role="tablist">
                   {tabs.map(([id, label]) => (
-                    <button key={id} type="button" role="tab" aria-selected={tab === id} className={`hrd-tab${tab === id ? " is-on" : ""}`} onClick={() => setTab(id)}>
-                      {label} <span className="hrd-tab__n">{fa(counts[id])}</span>
+                    <button key={id} type="button" role="tab" aria-selected={tab === id} className={cn(D.tab, tab === id && D.tabOn)} onClick={() => setTab(id)}>
+                      {label} <span className={cn(D.tabN, tab === id && D.tabNOn)}>{fa(counts[id])}</span>
                     </button>
                   ))}
                 </div>
@@ -783,7 +847,7 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
                 {tab === "files" && <FilesTab view={view} rec={rec} onOpenFile={openFile} />}
               </>
             )}
-            <p className="hrd-note">خودکار ساخته شده و ممکن است کامل نباشد</p>
+            <p className={D.note}>خودکار ساخته شده و ممکن است کامل نباشد</p>
           </>
         )}
       </div>
@@ -796,31 +860,31 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
 export function DoctorHealthRecordChipFace({ status, itemCount = 0, busy = false, onAsk, onOpen }) {
   if (status === "granted") {
     return (
-      <button type="button" className="ticket-data-tags__chip hr-chip-doc hr-chip-doc--open" onClick={onOpen}>
+      <button type="button" className={cn("ticket-data-tags__chip hr-chip-doc", D.chip, D.chipOpen)} onClick={onOpen}>
         <FolderIcon kind="prescription" size={12} />
         <span>پرونده</span>
-        <span className="hr-chip-doc__count">{toPersianDigits(String(itemCount))}</span>
+        <span className={D.chipCount}>{toPersianDigits(String(itemCount))}</span>
       </button>
     );
   }
   if (status === "requested") {
     return (
-      <span className="ticket-data-tags__chip hr-chip-doc hr-chip-doc--wait">
-        <span className="hr-chip-doc__dot" aria-hidden />
+      <span className={cn("ticket-data-tags__chip hr-chip-doc", D.chip, D.chipWait)}>
+        <span className={D.chipDot} aria-hidden />
         <span>در انتظار اجازه‌ی بیمار</span>
       </span>
     );
   }
   if (status === "denied") {
     return (
-      <span className="ticket-data-tags__chip hr-chip-doc hr-chip-doc--denied">
+      <span className={cn("ticket-data-tags__chip hr-chip-doc", D.chip, D.chipDenied)}>
         <LockIcon />
         <span>پرونده · بیمار اجازه نداد</span>
       </span>
     );
   }
   return (
-    <button type="button" className="ticket-data-tags__chip hr-chip-doc hr-chip-doc--ask" onClick={onAsk} disabled={busy}>
+    <button type="button" className={cn("ticket-data-tags__chip hr-chip-doc", D.chip, D.chipAsk)} onClick={onAsk} disabled={busy}>
       <LockIcon />
       <span>پرونده · درخواست از بیمار</span>
     </button>
@@ -859,7 +923,7 @@ export default function DoctorHealthRecordChip({ ticketId }) {
       const out = await requestHealthRecordAccess(ticketId);
       setView((v) => ({ ...v, status: out?.status || "requested" }));
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     } finally {
       setBusy(false);
     }
@@ -871,8 +935,8 @@ export default function DoctorHealthRecordChip({ ticketId }) {
       {open &&
         view.status === "granted" &&
         createPortal(
-          <div className="hrd-overlay" onClick={() => setOpen(false)} role="presentation">
-            <div className="hrd-sheet hr-panel-shell" role="dialog" aria-modal="true" aria-label="پرونده‌ی سلامت" onClick={(e) => e.stopPropagation()}>
+          <div className={D.overlay} onClick={() => setOpen(false)} role="presentation">
+            <div className={D.sheet} role="dialog" aria-modal="true" aria-label="پرونده‌ی سلامت" onClick={(e) => e.stopPropagation()}>
               <DoctorHealthRecordPanel view={view} onClose={() => setOpen(false)} ticketId={ticketId} onChanged={load} />
             </div>
           </div>,

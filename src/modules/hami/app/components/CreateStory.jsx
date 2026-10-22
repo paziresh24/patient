@@ -6,16 +6,16 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { createStory, fetchStoryPostCapability } from "../api/stories";
 import { fetchAuthMe, getUserRemoteId } from "../api/authMe";
-import { ActionIcon, TextInput, Textarea, Modal } from "@mantine/core";
-import { useDisclosure } from "@mantine/hooks";
-import { notifications } from "@mantine/notifications";
+import toast from "react-hot-toast";
+import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
+import TextField from "@/common/components/atom/textField";
 import StoryPhotoRulesModal from "./StoryPhotoRulesModal";
 import {
   STORY_PHOTO_RULES,
   needsStoryPhotoRulesAck,
   markStoryPhotoRulesAcked,
 } from "../utils/storyPhotoRules";
-import "./CreateStory.css";
 import { toUserMessage } from "../utils/userMessage";
 
 /** استخراج دامنه از آدرس برای نمایش عنوان دکمه وقتی عنوان خالی است */
@@ -151,30 +151,106 @@ function blockDurationLabel(duration) {
   return null;
 }
 
+const ROOT_CLS =
+  "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-[#e8e8e8] h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-[linear-gradient(165deg,#1a1b2e_0%,#16213e_40%,#0f3460_100%)]";
+const HEADER_CLS = "flex items-center justify-between gap-3 pb-3 pt-[calc(12px+env(safe-area-inset-top,0px))] ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 min-w-0";
+const HEADER_TITLE_CLS = "flex-1 min-w-0 text-center text-base font-semibold tracking-[0.02em] opacity-95 truncate";
+const ICON_BTN_CLS =
+  "inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-lg border-0 bg-transparent cursor-pointer text-white/85 hover:text-white hover:bg-white/10 transition-colors";
+const SEND_BTN_CLS =
+  "inline-flex items-center justify-center shrink-0 rounded-full border-0 bg-primary text-white cursor-pointer shadow-[0_6px_22px_rgba(59,130,246,0.45)] hover:scale-[1.06] hover:shadow-[0_8px_26px_rgba(59,130,246,0.55)] transition-[transform,box-shadow] duration-200 disabled:cursor-default";
+const MODAL_ICON_BTN_CLS =
+  "inline-flex items-center justify-center shrink-0 w-9 h-9 rounded-lg border-0 cursor-pointer transition-colors";
+const SPINNER_CLS = "inline-block w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin";
+
+const CANVAS_BG = [
+  "bg-[rgba(20,25,45,0.9)]",
+  "bg-[linear-gradient(160deg,#3d1526_0%,#2a0f1a_50%,#1c0a12_100%)]",
+  "bg-[#0d0d0d] bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[length:20px_20px]",
+  "bg-[linear-gradient(160deg,#2c1810_0%,#1f120c_50%,#181008_100%)]",
+  "bg-[rgba(28,22,42,0.92)] bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[length:18px_18px]",
+  "bg-[linear-gradient(160deg,#0f2e22_0%,#0d261c_50%,#0a1f16_100%)]",
+  "bg-[#1a1a1a] bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(255,255,255,0.03)_2px,rgba(255,255,255,0.03)_4px)]",
+  "bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[length:16px_16px]",
+];
+
+const SWATCH_BG = [
+  "bg-[rgba(20,25,45,0.95)]",
+  "bg-[linear-gradient(160deg,#3d1526,#1c0a12)]",
+  "bg-[#0d0d0d]",
+  "bg-[linear-gradient(160deg,#2c1810,#181008)]",
+  "bg-[rgba(28,22,42,0.95)] bg-[radial-gradient(circle,rgba(255,255,255,0.06)_1px,transparent_1px)] bg-[length:8px_8px]",
+  "bg-[linear-gradient(160deg,#0f2e22,#0a1f16)]",
+  "bg-[#1a1a1a] bg-[repeating-linear-gradient(0deg,transparent,transparent_1px,rgba(255,255,255,0.05)_1px,rgba(255,255,255,0.05)_2px)]",
+  "bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)] bg-[length:6px_6px]",
+];
+
+const TEXT_SIZE_CLS = { small: "text-[0.8rem]", medium: "text-[0.95rem]", large: "text-[1.25rem]" };
+const SIZE_BTN_FONT = { small: "text-xs", medium: "text-[0.95rem]", large: "text-[1.2rem]" };
+
+const PLACEHOLDER_CLS =
+  "flex flex-col items-center justify-center gap-2.5 p-7 border-2 border-dashed border-white/35 rounded-2xl bg-black/50 backdrop-blur-[10px] text-white text-[0.9rem] cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.25)] transition-colors hover:border-white/55 hover:bg-black/65";
+const PLACEHOLDER_SMALL_CLS =
+  "!flex-row !px-4 !py-2.5 !gap-1.5 !text-[0.85rem] !bg-black/55 !border-solid !border-white/25 hover:!bg-black/70 hover:!border-white/40";
+
+function StoryHeader({ title, onBack, children }) {
+  return (
+    <header className={HEADER_CLS}>
+      <button type="button" className={ICON_BTN_CLS} onClick={onBack} aria-label="بازگشت">
+        {Icons.back}
+      </button>
+      <span className={HEADER_TITLE_CLS}>{title}</span>
+      <div className="flex items-center gap-1.5 shrink-0" aria-hidden={children ? undefined : true}>
+        {children}
+      </div>
+    </header>
+  );
+}
+
+function SendButton({ submitting, onClick, className }) {
+  return (
+    <button
+      type="button"
+      disabled={submitting}
+      onClick={onClick}
+      aria-label="انتشار"
+      aria-busy={submitting || undefined}
+      className={classNames(SEND_BTN_CLS, className)}
+    >
+      {submitting ? <span className={SPINNER_CLS} aria-hidden /> : Icons.send}
+    </button>
+  );
+}
+
 function CreateStoryBlockedView({ block, onBack }) {
   const duration = blockDurationLabel(block?.duration);
   return (
-    <div className="create-story__blocked">
-      <div className="create-story__blocked-card">
-        <span className="create-story__blocked-icon" aria-hidden>
+    <div className="flex flex-col items-center justify-center flex-1 gap-4 px-5 pt-7 pb-16 text-center">
+      <div className="w-[min(100%,22rem)] px-5 py-[22px] rounded-[18px] border border-[rgba(232,93,76,0.35)] shadow-[0_16px_40px_rgba(0,0,0,0.28)] bg-[radial-gradient(120%_80%_at_100%_0%,rgba(232,93,76,0.2),transparent_55%),rgba(0,0,0,0.32)]">
+        <span
+          className="inline-flex items-center justify-center w-[52px] h-[52px] mb-2.5 rounded-2xl text-[#ff9b8f] bg-[rgba(232,93,76,0.18)] border border-[rgba(232,93,76,0.32)]"
+          aria-hidden
+        >
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="10" />
             <path d="m4.9 4.9 14.2 14.2" />
           </svg>
         </span>
-        <p className="create-story__blocked-badge">محدودیت انتشار استوری</p>
-        <h2 className="create-story__blocked-title">امکان ساخت استوری برای شما غیرفعال است</h2>
-        <div className="create-story__blocked-reason-box">
-          <span className="create-story__blocked-reason-label">دلیل:</span>
-          <p className="create-story__blocked-reason">
+        <p className="m-0 mb-2 text-[0.76rem] font-extrabold tracking-[0.02em] text-[#ff9b8f]">محدودیت انتشار استوری</p>
+        <h2 className="m-0 mb-3.5 text-[1.12rem] font-extrabold leading-[1.55] text-[#ffe8e5]">امکان ساخت استوری برای شما غیرفعال است</h2>
+        <div className="text-start px-3.5 py-3 rounded-xl bg-white/[0.06] border border-white/[0.08]">
+          <span className="block mb-1.5 text-[0.78rem] font-bold text-white/55">دلیل:</span>
+          <p className="m-0 max-w-full text-[0.95rem] leading-[1.75] text-white/90 whitespace-pre-wrap">
             {block?.reason?.trim() || "مدیر انتشار استوری را برای شما محدود کرده است."}
           </p>
         </div>
-        {duration && (
-          <p className="create-story__blocked-meta">مدت محدودیت: {duration}</p>
-        )}
+        {duration && <p className="m-0 mt-3 text-[0.86rem] text-white/55">مدت محدودیت: {duration}</p>}
       </div>
-      <button type="button" className="create-story__blocked-back" onClick={onBack}>
+      <button
+        type="button"
+        className="mt-1 px-[22px] py-2.5 border-0 rounded-xl bg-white/[0.12] text-white font-[inherit] cursor-pointer hover:bg-white/20"
+        onClick={onBack}
+      >
         بازگشت
       </button>
     </div>
@@ -183,9 +259,9 @@ function CreateStoryBlockedView({ block, onBack }) {
 
 function CreateStoryAccessLoading() {
   return (
-    <div className="create-story__blocked create-story__blocked--loading">
-      <div className="create-story__blocked-spinner" aria-hidden />
-      <p className="create-story__blocked-loading-text">در حال بررسی دسترسی…</p>
+    <div className="flex flex-col items-center justify-center flex-1 gap-3.5 px-5 pt-7 pb-16 text-center">
+      <div className="w-9 h-9 rounded-full border-[3px] border-white/15 border-t-white/85 animate-spin" aria-hidden />
+      <p className="m-0 text-[0.92rem] text-white/65">در حال بررسی دسترسی…</p>
     </div>
   );
 }
@@ -247,12 +323,16 @@ export default function CreateStory() {
   const [buttonUrl, setButtonUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const [textModalOpen, { open: openTextModal, close: closeTextModal }] = useDisclosure(false);
+  const [textModalOpen, setTextModalOpen] = useState(false);
+  const openTextModal = useCallback(() => setTextModalOpen(true), []);
+  const closeTextModal = useCallback(() => setTextModalOpen(false), []);
   const [editingTextIndex, setEditingTextIndex] = useState(null);
   const [editingTextValue, setEditingTextValue] = useState("");
   const [editingTextFormat, setEditingTextFormat] = useState(() => ({ bold: false, align: false, size: "medium" }));
 
-  const [buttonModalOpen, { open: openButtonModal, close: closeButtonModal }] = useDisclosure(false);
+  const [buttonModalOpen, setButtonModalOpen] = useState(false);
+  const openButtonModal = useCallback(() => setButtonModalOpen(true), []);
+  const closeButtonModal = useCallback(() => setButtonModalOpen(false), []);
   const [backgroundIndex, setBackgroundIndex] = useState(0);
 
   const [userRemoteId, setUserRemoteId] = useState(null);
@@ -302,7 +382,7 @@ export default function CreateStory() {
     const labelTrimmed = buttonLabel.trim();
     let url = buttonUrl.trim();
     if (labelTrimmed && !url) {
-      notifications.show({ message: "برای دکمه حتماً لینک وارد کنید", color: "red" });
+      toast.error("برای دکمه حتماً لینک وارد کنید");
       return;
     }
     if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
@@ -316,10 +396,10 @@ export default function CreateStory() {
         image: image || undefined,
         background: backgroundIndex,
       });
-      notifications.show({ message: "استوری منتشر شد", color: "green" });
+      toast.success("استوری منتشر شد");
       navigate("/chats");
     } catch (err) {
-      notifications.show({ message: toUserMessage(err?.message, "خطا در انتشار"), color: "red" });
+      toast.error(toUserMessage(err?.message, "خطا در انتشار"));
     } finally {
       setSubmitting(false);
     }
@@ -428,7 +508,7 @@ export default function CreateStory() {
   const handlePublish = async () => {
     if (isStoryCreationBlocked) return;
     if (!hasContent) {
-      notifications.show({ message: "متن، عکس یا دکمه اضافه کنید", color: "orange" });
+      toast("متن، عکس یا دکمه اضافه کنید");
       return;
     }
     if (image && needsStoryPhotoRulesAck(userRemoteId)) {
@@ -443,14 +523,8 @@ export default function CreateStory() {
 
   if (access.loading) {
     return (
-      <div className="create-story" dir="rtl">
-        <header className="create-story__header">
-          <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => navigate(-1)} aria-label="بازگشت">
-            {Icons.back}
-          </ActionIcon>
-          <span className="create-story__header-title">افزودن استوری</span>
-          <div className="create-story__header-actions" aria-hidden />
-        </header>
+      <div className={ROOT_CLS} dir="rtl">
+        <StoryHeader title="افزودن استوری" onBack={() => navigate(-1)} />
         <CreateStoryAccessLoading />
       </div>
     );
@@ -458,14 +532,8 @@ export default function CreateStory() {
 
   if (isStoryCreationBlocked) {
     return (
-      <div className="create-story" dir="rtl">
-        <header className="create-story__header">
-          <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => navigate(-1)} aria-label="بازگشت">
-            {Icons.back}
-          </ActionIcon>
-          <span className="create-story__header-title">افزودن استوری</span>
-          <div className="create-story__header-actions" aria-hidden />
-        </header>
+      <div className={ROOT_CLS} dir="rtl">
+        <StoryHeader title="افزودن استوری" onBack={() => navigate(-1)} />
         <CreateStoryBlockedView block={access.block} onBack={() => navigate(-1)} />
       </div>
     );
@@ -473,130 +541,136 @@ export default function CreateStory() {
 
   if (!access.canPost) return null;
 
-  return (
-    <div className="create-story" dir="rtl">
-      <header className="create-story__header">
-        <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => navigate(-1)} aria-label="بازگشت">
-          {Icons.back}
-        </ActionIcon>
-        <span className="create-story__header-title">استوری جدید</span>
-        <div className="create-story__header-actions">
-          <ActionIcon variant="subtle" color="gray" size="lg" onClick={addTextBlock} aria-label="متن">
-            {Icons.text}
-          </ActionIcon>
-          {!imagePreview && (
-            <ActionIcon variant="subtle" color="gray" size="lg" onClick={() => fileInputRef.current?.click()} aria-label="عکس">
-              {Icons.image}
-            </ActionIcon>
-          )}
-          <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="create-story__file-input" />
-          {!(buttonLabel.trim() || buttonUrl.trim()) && (
-            <ActionIcon variant="subtle" color="gray" size="lg" onClick={openButtonEditor} aria-label="دکمه / لینک">
-              {Icons.link}
-            </ActionIcon>
-          )}
-          {canPublish && (
-            <ActionIcon
-              size="lg"
-              radius="xl"
-              variant="filled"
-              color="blue"
-              loading={submitting}
-              onClick={handlePublish}
-              aria-label="انتشار"
-              className="create-story__send-btn create-story__send-btn--header"
-            >
-              {Icons.send}
-            </ActionIcon>
-          )}
-        </div>
-      </header>
+  const hasButton = !!(buttonLabel.trim() || buttonUrl.trim());
+  const isEditingExisting = editingTextIndex !== null && editingTextIndex < textBlocks.length;
 
-      <div className="create-story__canvas-wrap">
-        <div className={`create-story__canvas create-story__canvas--bg-${backgroundIndex}`}>
+  return (
+    <div className={ROOT_CLS} dir="rtl">
+      <StoryHeader title="استوری جدید" onBack={() => navigate(-1)}>
+        <button type="button" className={ICON_BTN_CLS} onClick={addTextBlock} aria-label="متن">
+          {Icons.text}
+        </button>
+        {!imagePreview && (
+          <button type="button" className={ICON_BTN_CLS} onClick={() => fileInputRef.current?.click()} aria-label="عکس">
+            {Icons.image}
+          </button>
+        )}
+        <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageChange} className="absolute w-0 h-0 opacity-0 pointer-events-none" />
+        {!hasButton && (
+          <button type="button" className={ICON_BTN_CLS} onClick={openButtonEditor} aria-label="دکمه / لینک">
+            {Icons.link}
+          </button>
+        )}
+        {canPublish && <SendButton submitting={submitting} onClick={handlePublish} className="w-10 h-10" />}
+      </StoryHeader>
+
+      <div className="flex items-center justify-center flex-[1_1_0] w-full min-h-0 px-4 pt-3 pb-2 box-border">
+        <div
+          className={classNames(
+            "relative flex flex-col w-[min(320px,100%)] max-w-full max-h-full min-h-0 h-auto aspect-[9/16] overflow-hidden rounded-[20px] border border-white/10 shadow-[0_20px_50px_rgba(0,0,0,0.35)]",
+            CANVAS_BG[backgroundIndex],
+          )}
+        >
           {imagePreview && (
             <>
-              <div className="create-story__canvas-image">
+              <div className="absolute inset-0">
                 <div
-                  className="create-story__canvas-image-bg"
+                  className="absolute inset-[-20%] bg-cover bg-center blur-[24px] scale-110"
                   style={{ backgroundImage: `url(${imagePreview})` }}
                   aria-hidden
                 />
-                <img src={imagePreview} alt="" />
+                <img src={imagePreview} alt="" className="relative z-[1] block w-full h-full object-contain" />
               </div>
-              <button type="button" className="create-story__canvas-image-remove" onClick={removeImage} aria-label="حذف عکس">
+              <button
+                type="button"
+                className="absolute top-3 start-3 z-10 flex items-center justify-center w-9 h-9 rounded-full border-2 border-white/50 bg-black/60 backdrop-blur-[8px] text-white cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-black/80 hover:border-white/80"
+                onClick={removeImage}
+                aria-label="حذف عکس"
+              >
                 {Icons.close}
               </button>
             </>
           )}
-          <div className="create-story__canvas-texts">
+          <div className="relative z-[1] flex flex-col justify-center flex-1 gap-3 p-5">
             {textBlocks.map((block, i) => {
               const b = normalizeBlock(block);
-              const cls = [
-                "create-story__text-block",
-                b.bold && "create-story__text-block--bold",
-                b.align && "create-story__text-block--center",
-                b.size && `create-story__text-block--${b.size}`,
-              ].filter(Boolean).join(" ");
               return (
-                <div key={i} className={cls} onClick={() => editTextBlock(i)}>
-                  <span>{b.text || "متن"}</span>
+                <div
+                  key={i}
+                  className={classNames(
+                    "px-[18px] py-3.5 rounded-[14px] bg-black/50 backdrop-blur-[10px] text-white leading-normal cursor-pointer border border-white/15 shadow-[0_2px_12px_rgba(0,0,0,0.2)] transition-[background-color,transform] duration-150 hover:bg-black/65 hover:scale-[1.01]",
+                    b.size && TEXT_SIZE_CLS[b.size],
+                    b.align && "text-center",
+                  )}
+                  onClick={() => editTextBlock(i)}
+                >
+                  <span className={classNames("whitespace-pre-wrap break-words", b.bold && "font-bold", b.align && "block")}>{b.text || "متن"}</span>
                 </div>
               );
             })}
-            {textBlocks.length === 0 && !imagePreview && !(buttonLabel.trim() || buttonUrl.trim()) && (
-              <div className="create-story__canvas-placeholders">
-                <button type="button" className="create-story__canvas-placeholder" onClick={addTextBlock}>
-                  <span>{Icons.text}</span>
+            {textBlocks.length === 0 && !imagePreview && !hasButton && (
+              <div className="flex flex-col w-full gap-3">
+                <button type="button" className={PLACEHOLDER_CLS} onClick={addTextBlock}>
+                  <span className="opacity-80">{Icons.text}</span>
                   <span>اضافه کردن متن</span>
                 </button>
-                <button type="button" className="create-story__canvas-placeholder" onClick={() => fileInputRef.current?.click()}>
-                  <span>{Icons.image}</span>
+                <button type="button" className={PLACEHOLDER_CLS} onClick={() => fileInputRef.current?.click()}>
+                  <span className="opacity-80">{Icons.image}</span>
                   <span>اضافه کردن عکس</span>
                 </button>
-                <button type="button" className="create-story__canvas-placeholder" onClick={openButtonEditor}>
-                  <span>{Icons.link}</span>
+                <button type="button" className={PLACEHOLDER_CLS} onClick={openButtonEditor}>
+                  <span className="opacity-80">{Icons.link}</span>
                   <span>اضافه کردن دکمه</span>
                 </button>
               </div>
             )}
-            {(textBlocks.length > 0 || imagePreview || buttonLabel.trim() || buttonUrl.trim()) && (
-              <div className="create-story__canvas-placeholders create-story__canvas-placeholders--inline">
-                <button type="button" className="create-story__canvas-placeholder create-story__canvas-placeholder--small" onClick={addTextBlock}>
-                  <span>{Icons.text}</span>
+            {(textBlocks.length > 0 || imagePreview || hasButton) && (
+              <div className="flex flex-row flex-wrap justify-center w-full gap-2 mt-2">
+                <button type="button" className={classNames(PLACEHOLDER_CLS, PLACEHOLDER_SMALL_CLS)} onClick={addTextBlock}>
+                  <span className="opacity-80 w-5 h-5 [&_svg]:w-[18px] [&_svg]:h-[18px]">{Icons.text}</span>
                   <span>متن</span>
                 </button>
                 {!imagePreview && (
-                  <button type="button" className="create-story__canvas-placeholder create-story__canvas-placeholder--small" onClick={() => fileInputRef.current?.click()}>
-                    <span>{Icons.image}</span>
+                  <button type="button" className={classNames(PLACEHOLDER_CLS, PLACEHOLDER_SMALL_CLS)} onClick={() => fileInputRef.current?.click()}>
+                    <span className="opacity-80 w-5 h-5 [&_svg]:w-[18px] [&_svg]:h-[18px]">{Icons.image}</span>
                     <span>عکس</span>
                   </button>
                 )}
-                {!(buttonLabel.trim() || buttonUrl.trim()) && (
-                  <button type="button" className="create-story__canvas-placeholder create-story__canvas-placeholder--small" onClick={openButtonEditor}>
-                    <span>{Icons.link}</span>
+                {!hasButton && (
+                  <button type="button" className={classNames(PLACEHOLDER_CLS, PLACEHOLDER_SMALL_CLS)} onClick={openButtonEditor}>
+                    <span className="opacity-80 w-5 h-5 [&_svg]:w-[18px] [&_svg]:h-[18px]">{Icons.link}</span>
                     <span>دکمه</span>
                   </button>
                 )}
               </div>
             )}
           </div>
-          {(buttonLabel.trim() || buttonUrl.trim()) && (
-            <button type="button" className="create-story__canvas-button-pill" onClick={openButtonEditor}>
+          {hasButton && (
+            <button
+              type="button"
+              className="absolute bottom-5 left-1/2 -translate-x-1/2 z-[2] px-6 py-3 rounded-full bg-primary text-white text-[0.9rem] font-semibold border border-white/20 shadow-[0_4px_14px_rgba(59,130,246,0.5),0_2px_8px_rgba(0,0,0,0.25)]"
+              onClick={openButtonEditor}
+            >
               {buttonLabel.trim() || getDomainFromUrl(buttonUrl)}
             </button>
           )}
         </div>
       </div>
 
-      <footer className="create-story__footer">
-        <div className="create-story__bg-picker" aria-label="انتخاب پس‌زمینه">
-          <div className="create-story__bg-swatches">
+      <footer className="flex flex-row items-center justify-center w-full gap-3 pt-2.5 pb-[calc(16px+env(safe-area-inset-bottom,0px))] md:pb-6 ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 box-border">
+        <div className="flex flex-col items-center" aria-label="انتخاب پس‌زمینه">
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
               <button
                 key={idx}
                 type="button"
-                className={`create-story__bg-swatch create-story__bg-swatch--${idx} ${backgroundIndex === idx ? "create-story__bg-swatch--active" : ""}`}
+                className={classNames(
+                  "w-8 h-8 p-0 rounded-full border-2 cursor-pointer transition-[transform,border-color,box-shadow] duration-150 hover:scale-110",
+                  SWATCH_BG[idx],
+                  backgroundIndex === idx
+                    ? "border-[rgba(59,130,246,0.9)] shadow-[0_0_0_2px_rgba(59,130,246,0.4)]"
+                    : "border-white/30 hover:border-white/50",
+                )}
                 onClick={() => setBackgroundIndex(idx)}
                 aria-label={`پس‌زمینه ${idx + 1}`}
                 title={`پس‌زمینه ${idx + 1}`}
@@ -604,77 +678,67 @@ export default function CreateStory() {
             ))}
           </div>
         </div>
-        {canPublish && (
-          <ActionIcon
-            size="xl"
-            radius="xl"
-            variant="filled"
-            color="blue"
-            loading={submitting}
-            onClick={handlePublish}
-            aria-label="انتشار"
-            className="create-story__send-btn"
-          >
-            {Icons.send}
-          </ActionIcon>
-        )}
+        {canPublish && <SendButton submitting={submitting} onClick={handlePublish} className="w-12 h-12" />}
       </footer>
 
       <Modal
-        opened={textModalOpen}
+        isOpen={textModalOpen}
         onClose={() => { closeTextModal(); setEditingTextIndex(null); }}
-        title={editingTextIndex !== null && editingTextIndex < textBlocks.length ? "ویرایش متن" : "متن جدید"}
-        size="sm"
-        classNames={{ header: "create-story-modal-header", content: "create-story-modal-content" }}
+        title={isEditingExisting ? "ویرایش متن" : "متن جدید"}
       >
-        <div className="create-story-modal-body">
-          <Textarea
+        <div className="flex flex-col gap-3 text-slate-900">
+          <TextField
+            multiLine
+            rows={4}
+            className="resize-none"
             placeholder="متن را بنویسید... (حداکثر ۱۵۰ کاراکتر، Enter برای خط بعد)"
             value={editingTextValue}
             onChange={(e) => {
               const raw = e.target.value;
               if (raw.length > MAX_TEXT_BLOCK_LENGTH) {
                 setEditingTextValue(raw.slice(0, MAX_TEXT_BLOCK_LENGTH));
-                notifications.show({ message: TEXT_LIMIT_MESSAGE, color: "orange" });
+                toast(TEXT_LIMIT_MESSAGE);
               } else {
                 setEditingTextValue(raw);
               }
             }}
-            minRows={3}
-            autosize
             autoFocus
             data-autofocus
           />
-          <div className="create-story__text-char-count" aria-live="polite">
+          <div className="text-xs text-slate-500 text-end" aria-live="polite">
             {editingTextValue.length} / {MAX_TEXT_BLOCK_LENGTH}
           </div>
-          <div className="create-story__format-bar">
-            <ActionIcon
-              variant={editingTextFormat.bold ? "filled" : "subtle"}
-              color={editingTextFormat.bold ? "dark" : "gray"}
-              size="md"
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={classNames(MODAL_ICON_BTN_CLS, editingTextFormat.bold ? "bg-slate-900 text-white" : "bg-transparent text-slate-600 hover:bg-slate-100")}
               onClick={() => setEditingTextFormat((f) => ({ ...f, bold: !f.bold }))}
               aria-label="بولد"
               title="بولد"
             >
               {Icons.bold}
-            </ActionIcon>
-            <ActionIcon
-              variant={editingTextFormat.align ? "filled" : "subtle"}
-              color={editingTextFormat.align ? "dark" : "gray"}
-              size="md"
+            </button>
+            <button
+              type="button"
+              className={classNames(MODAL_ICON_BTN_CLS, editingTextFormat.align ? "bg-slate-900 text-white" : "bg-transparent text-slate-600 hover:bg-slate-100")}
               onClick={() => setEditingTextFormat((f) => ({ ...f, align: !f.align }))}
               aria-label="وسط‌چین"
               title="وسط‌چین"
             >
               {Icons.center}
-            </ActionIcon>
-            <div className="create-story__size-btns">
-              {(["small", "medium", "large"]).map((sz) => (
+            </button>
+            <div className="flex items-center gap-1.5 ms-auto">
+              {["small", "medium", "large"].map((sz) => (
                 <button
                   key={sz}
                   type="button"
-                  className={`create-story__size-btn create-story__size-btn--${sz} ${editingTextFormat.size === sz ? "create-story__size-btn--active" : ""}`}
+                  className={classNames(
+                    "flex items-center justify-center w-9 h-9 rounded-[10px] border font-[inherit] cursor-pointer transition-colors",
+                    SIZE_BTN_FONT[sz],
+                    editingTextFormat.size === sz
+                      ? "bg-primary border-primary text-white"
+                      : "bg-white border-slate-300 text-slate-900 hover:bg-slate-100",
+                  )}
                   onClick={() => setEditingTextFormat((f) => ({ ...f, size: sz }))}
                   aria-label={sz === "small" ? "کوچک" : sz === "medium" ? "متوسط" : "بزرگ"}
                   title={sz === "small" ? "کوچک" : sz === "medium" ? "متوسط" : "بزرگ"}
@@ -684,50 +748,48 @@ export default function CreateStory() {
               ))}
             </div>
           </div>
-          <div className="create-story-modal-actions">
-            {editingTextIndex !== null && editingTextIndex < textBlocks.length && (
-              <ActionIcon variant="subtle" color="red" onClick={() => removeTextBlock(editingTextIndex)} aria-label="حذف">
+          <div className="flex items-center justify-end gap-2.5">
+            {isEditingExisting && (
+              <button
+                type="button"
+                className={classNames(MODAL_ICON_BTN_CLS, "bg-transparent text-red-600 hover:bg-red-50")}
+                onClick={() => removeTextBlock(editingTextIndex)}
+                aria-label="حذف"
+              >
                 {Icons.delete}
-              </ActionIcon>
+              </button>
             )}
-            <ActionIcon variant="filled" color="blue" onClick={saveTextBlock} aria-label="ذخیره">
+            <button type="button" className={classNames(MODAL_ICON_BTN_CLS, "bg-primary text-white")} onClick={saveTextBlock} aria-label="ذخیره">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
                 <polyline points="17 21 17 13 7 13 7 21" />
                 <polyline points="7 3 7 8 15 8" />
               </svg>
-            </ActionIcon>
+            </button>
           </div>
         </div>
       </Modal>
 
-      <Modal
-        opened={buttonModalOpen}
-        onClose={closeButtonModal}
-        title="دکمه / لینک"
-        size="sm"
-        classNames={{ header: "create-story-modal-header", content: "create-story-modal-content" }}
-      >
-        <div className="create-story-modal-body">
-          <TextInput
+      <Modal isOpen={buttonModalOpen} onClose={closeButtonModal} title="دکمه / لینک">
+        <div className="flex flex-col gap-3 text-slate-900">
+          <TextField
             placeholder="متن دکمه (مثلاً: مشاهده بیشتر)"
             value={buttonLabel}
             onChange={(e) => setButtonLabel(e.target.value)}
-            mb="sm"
           />
-          <TextInput
+          <TextField
             placeholder="لینک (مثال: https://example.com)"
             value={buttonUrl}
             onChange={(e) => setButtonUrl(e.target.value)}
-            error={linkError}
+            error={!!linkError}
           />
-          <div className="create-story-modal-actions" style={{ marginTop: 16 }}>
+          <div className="flex items-center justify-end gap-2.5 mt-1">
             {(!buttonLabel.trim() || buttonUrl.trim()) && (
-            <ActionIcon variant="filled" color="blue" onClick={saveButton} aria-label="تأیید">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </ActionIcon>
+              <button type="button" className={classNames(MODAL_ICON_BTN_CLS, "bg-primary text-white")} onClick={saveButton} aria-label="تأیید">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </button>
             )}
           </div>
         </div>

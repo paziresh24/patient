@@ -2,10 +2,24 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { fixMojibake } from "../utils/fixMojibake";
 import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
-import { showErrorToast } from "../utils/notifications";
+import toast from "react-hot-toast";
+import { toUserMessage } from "../utils/userMessage";
+import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
-import "./VideoModal.css";
+
+const showErrorToast = (message) => {
+  if (!message) return;
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
+};
+
+const TOOL_BTN =
+  "fixed z-[10002] flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_12px_rgba(0,0,0,0.5)] transition-[background-color,border-color,opacity] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+const NAV_BTN =
+  "motion-interactive fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_16px_rgba(0,0,0,0.5)] transition-[background-color,opacity,border-color] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px] [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+const TOP_POS = "top-[calc(12px+env(safe-area-inset-top,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]";
+const PLAYER_ICON_BTN =
+  "flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/[0.08] text-white transition-colors duration-[180ms] hover:bg-white/[0.16]";
 
 const OVERLAY_CLOSE_MS = 220;
 const CONTROLS_HIDE_MS = 2800;
@@ -322,7 +336,11 @@ export default function VideoModal({
   const content = (
     <div
       ref={overlayRef}
-      className={`video-modal-overlay video-modal-overlay--${overlayPhase}`}
+      className={classNames(
+        "fixed inset-0 z-[10000] isolate flex cursor-pointer items-center justify-center bg-black/[0.92] p-2 opacity-0 transition-opacity duration-[220ms] md:p-3",
+        overlayPhase !== "entering" && "opacity-100",
+        overlayPhase === "closing" && "pointer-events-none"
+      )}
       onClick={handleBackdropClick}
       onKeyDown={handleKeyDown}
       tabIndex={0}
@@ -332,7 +350,12 @@ export default function VideoModal({
     >
       <button
         type="button"
-        className="video-modal-toolbar-btn video-modal-close motion-interactive"
+        className={classNames(
+          "motion-interactive",
+          TOOL_BTN,
+          TOP_POS,
+          "end-[calc(12px+env(safe-area-inset-right,0px))]"
+        )}
         onClick={(e) => {
           e.stopPropagation();
           requestClose();
@@ -348,7 +371,12 @@ export default function VideoModal({
       {canOpenMessageActions && (
         <button
           type="button"
-          className="video-modal-toolbar-btn video-modal-more motion-interactive"
+          className={classNames(
+            "motion-interactive",
+            TOOL_BTN,
+            TOP_POS,
+            "start-[calc(12px+env(safe-area-inset-left,0px))]"
+          )}
           onClick={(e) => {
             e.stopPropagation();
             onOpenMessageActions(currentVideo, e);
@@ -367,14 +395,18 @@ export default function VideoModal({
       <FileShareButton
         variant="overlay"
         iconSize={20}
-        className="video-modal-toolbar-btn video-modal-share motion-interactive"
+        className="motion-interactive fixed bottom-[calc(16px+env(safe-area-inset-bottom,0px))] end-[calc(64px+env(safe-area-inset-right,0px))] z-[10002]"
         disabled={isLoading || hasError || !src}
         onShare={handleShare}
       />
 
       <button
         type="button"
-        className="video-modal-toolbar-btn video-modal-download motion-interactive"
+        className={classNames(
+          "motion-interactive",
+          TOOL_BTN,
+          "bottom-[calc(16px+env(safe-area-inset-bottom,0px))] end-[calc(16px+env(safe-area-inset-right,0px))]"
+        )}
         onClick={(e) => {
           e.stopPropagation();
           handleDownload();
@@ -384,7 +416,7 @@ export default function VideoModal({
         title="دانلود"
       >
         {isDownloading ? (
-          <span className="video-modal-download-spinner" aria-hidden />
+          <span className="h-5 w-5 animate-[spin_0.8s_linear_infinite] rounded-full border-2 border-white/25 border-t-white" aria-hidden />
         ) : (
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
             <path
@@ -416,7 +448,7 @@ export default function VideoModal({
         <>
           <button
             type="button"
-            className="video-modal-nav prev-button motion-interactive"
+            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
             onClick={(e) => {
               e.stopPropagation();
               onPrev();
@@ -430,7 +462,7 @@ export default function VideoModal({
           </button>
           <button
             type="button"
-            className="video-modal-nav next-button motion-interactive"
+            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
             onClick={(e) => {
               e.stopPropagation();
               onNext();
@@ -445,16 +477,16 @@ export default function VideoModal({
         </>
       )}
 
-      <div className="video-modal-stage" onClick={handleContentClick}>
+      <div className="pointer-events-auto relative z-[2] flex max-h-[min(92dvh,100%)] w-[min(98vw,1200px)] cursor-default items-center justify-center" onClick={handleContentClick}>
         {src && !hasError ? (
           <div
-            className={`video-player${showControls ? " video-player--controls-visible" : ""}`}
+            className="relative max-h-[min(88dvh,100%)] w-full overflow-hidden rounded-[10px] bg-black shadow-[0_24px_80px_rgba(0,0,0,0.45)] md:rounded-[14px]"
             dir="ltr"
             onClick={handlePlayerSurfaceClick}
           >
             <video
               ref={videoRef}
-              className="video-player__media"
+              className="block max-h-[min(88dvh,100%)] w-full bg-black object-contain"
               src={src}
               playsInline
               preload="auto"
@@ -469,15 +501,15 @@ export default function VideoModal({
             />
 
             {isLoading && (
-              <div className="video-player__loading" aria-hidden>
-                <span className="video-player__spinner" />
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25" aria-hidden>
+                <span className="h-[42px] w-[42px] animate-[spin_0.8s_linear_infinite] rounded-full border-[3px] border-white/20 border-t-white" />
               </div>
             )}
 
             {!isPlaying && !isLoading && (
               <button
                 type="button"
-                className="video-player__center-play"
+                className="video-player__center-play pointer-events-auto absolute inset-0 z-[4] m-auto flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-0 bg-black/55 text-white shadow-[0_8px_32px_rgba(0,0,0,0.35)] backdrop-blur-[8px] transition duration-[180ms] hover:scale-105 hover:bg-black/70 active:scale-[0.97] md:h-[72px] md:w-[72px]"
                 onClick={togglePlay}
                 aria-label="پخش"
               >
@@ -487,12 +519,17 @@ export default function VideoModal({
               </button>
             )}
 
-            <div className="video-player__chrome">
-              <div className="video-player__top-fade" aria-hidden />
-              <div className="video-player__bottom-bar">
+            <div
+              className={classNames(
+                "pointer-events-none absolute inset-0 z-[2] flex flex-col justify-end opacity-0 transition-opacity duration-[220ms]",
+                showControls && "opacity-100"
+              )}
+            >
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-black/45 to-transparent" aria-hidden />
+              <div className="video-player__bottom-bar pointer-events-auto relative flex flex-row items-center gap-2 bg-gradient-to-t from-black/[0.72] via-black/[0.15] via-70% to-transparent px-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-3.5 [direction:ltr] md:gap-2.5 md:px-4">
                 <button
                   type="button"
-                  className="video-player__icon-btn"
+                  className={PLAYER_ICON_BTN}
                   onClick={togglePlay}
                   aria-label={isPlaying ? "توقف" : "پخش"}
                 >
@@ -510,7 +547,7 @@ export default function VideoModal({
 
                 <div
                   ref={progressRef}
-                  className="video-player__progress"
+                  className="flex h-5 min-w-0 flex-auto cursor-pointer items-center"
                   onClick={handleProgressClick}
                   role="slider"
                   aria-label="پیشرفت پخش"
@@ -519,25 +556,25 @@ export default function VideoModal({
                   aria-valuenow={currentTime}
                   tabIndex={0}
                 >
-                  <div className="video-player__progress-track">
+                  <div className="relative h-1 w-full rounded-full bg-white/[0.22]">
                     <div
-                      className="video-player__progress-fill"
+                      className="absolute inset-y-0 left-0 rounded-[inherit] bg-gradient-to-r from-blue-400 to-blue-500 transition-[width] duration-[80ms] ease-linear"
                       style={{ width: `${progressPercent}%` }}
                     />
                     <div
-                      className="video-player__progress-thumb"
+                      className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_6px_rgba(0,0,0,0.35)]"
                       style={{ left: `${progressPercent}%` }}
                     />
                   </div>
                 </div>
 
-                <span className="video-player__time">
+                <span className="flex-none whitespace-nowrap text-xs tabular-nums text-white/90 [@media(max-width:768px)]:hidden">
                   {formatVideoTime(currentTime)} / {formatVideoTime(duration)}
                 </span>
 
                 <button
                   type="button"
-                  className="video-player__icon-btn"
+                  className={PLAYER_ICON_BTN}
                   onClick={toggleMute}
                   aria-label={isMuted ? "صدا روشن" : "بی‌صدا"}
                 >
@@ -558,14 +595,14 @@ export default function VideoModal({
             </div>
           </div>
         ) : (
-          <div className="video-modal-placeholder">
-            <div className="video-modal-placeholder-icon" aria-hidden>
+          <div className="flex min-h-[220px] min-w-[min(92vw,480px)] flex-col items-center justify-center gap-3 rounded-[14px] bg-white/5 p-6">
+            <div className="text-white/55" aria-hidden>
               <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
                 <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="2" />
                 <path d="M10 9l6 3-6 3V9z" fill="currentColor" />
               </svg>
             </div>
-            <span className="video-modal-placeholder-text">ویدیو در دسترس نیست</span>
+            <span className="text-[15px] text-white/65">ویدیو در دسترس نیست</span>
           </div>
         )}
       </div>

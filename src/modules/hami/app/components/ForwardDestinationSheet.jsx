@@ -11,6 +11,7 @@ import { SearchResultsWithoutRouter } from "./SearchResults";
 import { ChatsListWithoutRouter } from "./ChatsList";
 import GlassLoadIndicator from "./GlassLoadIndicator";
 import "./ForwardDestinationSheet.css";
+import classNames from "@/common/utils/classNames";
 import { toUserMessage } from "../utils/userMessage";
 
 const SEARCH_SCOPE_USERS = "users";
@@ -303,16 +304,16 @@ export default function ForwardDestinationSheet({
   }, [searchResult, searchLoadingMore, searchNoMore, searchScope]);
 
   return (
-    <div className="forward-destination-sheet" dir="rtl">
-      <div className="forward-destination-sheet__header">
-        <div className="forward-destination-sheet__header-text">
-          <h2 className="forward-destination-sheet__title">
+    <div className="forward-destination-sheet relative flex h-full max-h-full min-h-0 w-full flex-auto flex-col overflow-hidden bg-transparent" dir="rtl">
+      <div className="forward-destination-sheet__header flex shrink-0 items-start justify-between gap-3 border-b border-slate-900/[0.08] px-4 pb-3 pt-4">
+        <div className="forward-destination-sheet__header-text min-w-0">
+          <h2 className="forward-destination-sheet__title m-0 text-base font-semibold text-slate-900 [[data-theme=dark]_&]:text-slate-100">
             {forwardCount > 1 ? `بازارسال ${forwardCount} پیام` : "بازارسال به گفتگو"}
           </h2>
         </div>
         <button
           type="button"
-          className="forward-destination-sheet__close"
+          className="forward-destination-sheet__close inline-flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-slate-900/5 text-slate-500 enabled:hover:bg-slate-900/10 [[data-theme=dark]_&]:bg-white/5 [[data-theme=dark]_&]:text-slate-400"
           onClick={onClose}
           aria-label="بستن"
           disabled={forwardingTicketId != null}
@@ -324,8 +325,8 @@ export default function ForwardDestinationSheet({
         </button>
       </div>
 
-      <div className="forward-destination-sheet__search">
-        <div className="forward-destination-sheet__search-row">
+      <div className="forward-destination-sheet__search shrink-0 px-3 pb-0 pt-1.5">
+        <div className="forward-destination-sheet__search-row flex items-center gap-2 [&_.ticket-search-box]:min-w-0 [&_.ticket-search-box]:flex-1 [&_.ticket-search-box]:p-0">
           <TicketSearchBox
             ref={searchBoxRef}
             initialQuery={searchResult?.query}
@@ -362,11 +363,12 @@ export default function ForwardDestinationSheet({
           />
           <button
             type="button"
-            className={`forward-destination-sheet__scope-toggle${
+            className={classNames(
+              "forward-destination-sheet__scope-toggle inline-flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border shadow-[0_1px_2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
               searchScope === SEARCH_SCOPE_TITLES
-                ? " forward-destination-sheet__scope-toggle--titles"
-                : ""
-            }`}
+                ? "forward-destination-sheet__scope-toggle--titles border-primary/25 bg-primary/10 text-primary"
+                : "border-slate-900/[0.12] bg-white/70 text-slate-500 enabled:hover:border-primary/30 enabled:hover:bg-white/95 enabled:hover:text-primary"
+            )}
             onClick={handleToggleSearchScope}
             aria-label={scopeMeta.toggleLabel}
             title={scopeMeta.toggleLabel}
@@ -388,16 +390,16 @@ export default function ForwardDestinationSheet({
         </div>
       </div>
 
-      <div className="forward-destination-sheet__list" ref={listRef}>
+      <div className="forward-destination-sheet__list flex min-h-0 flex-1 basis-0 flex-col overflow-hidden pb-3 pt-1 [&_.search-results]:min-h-0 [&_.search-results]:flex-1 [&_.search-results]:basis-0 [&_.search-results]:overflow-y-auto [&_.search-results]:px-1" ref={listRef}>
         {searchLoading && isSearchActive ? (
-          <div className="forward-destination-sheet__loading">
+          <div className="forward-destination-sheet__loading flex items-center justify-center px-4 py-8">
             <GlassLoadIndicator size="md" label="در حال جستجو" />
           </div>
         ) : isSearchActive ? (
           !hasResults ? (
-            <div className="forward-destination-sheet__empty">
-              <p className="forward-destination-sheet__empty-title">{scopeMeta.emptyTitle}</p>
-              <p className="forward-destination-sheet__empty-hint">عبارت دیگری امتحان کنید</p>
+            <div className="forward-destination-sheet__empty flex flex-col items-center justify-center px-5 pb-9 pt-7 text-center text-slate-500 [[data-theme=dark]_&]:text-slate-400">
+              <p className="forward-destination-sheet__empty-title m-0 text-[0.9rem] font-semibold text-slate-900 [[data-theme=dark]_&]:text-slate-100">{scopeMeta.emptyTitle}</p>
+              <p className="forward-destination-sheet__empty-hint mb-0 mt-1.5 text-[0.78rem] font-medium">عبارت دیگری امتحان کنید</p>
             </div>
           ) : (
             <SearchResultsWithoutRouter
@@ -414,7 +416,7 @@ export default function ForwardDestinationSheet({
           )
         ) : (
           <>
-            <p className="forward-destination-sheet__section-label">آخرین گفتگوها</p>
+            <p className="forward-destination-sheet__section-label m-0 shrink-0 px-4 pb-2 pt-1 text-[0.72rem] font-semibold text-slate-500 [[data-theme=dark]_&]:text-slate-400">آخرین گفتگوها</p>
             <ChatsListWithoutRouter
               tickets={recentTickets}
               loading={recentLoading && recentTickets.length === 0}
@@ -423,7 +425,7 @@ export default function ForwardDestinationSheet({
               onSelectTicket={handleSelectTicket}
               onRetry={fetchRecentTickets}
               listRef={recentListRef}
-              className="forward-destination-sheet__chats-list scrollbar-auto-hide"
+              className="forward-destination-sheet__chats-list scrollbar-auto-hide flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto overflow-x-hidden px-1 [-webkit-overflow-scrolling:touch]"
               currentUserRemoteId={currentUserRemoteId}
             />
           </>
@@ -431,7 +433,7 @@ export default function ForwardDestinationSheet({
       </div>
 
       {forwardingTicketId != null && (
-        <div className="forward-destination-sheet__busy" aria-live="polite">
+        <div className="forward-destination-sheet__busy absolute inset-0 z-[2] flex items-center justify-center bg-white/80 backdrop-blur-[2px] [[data-theme=dark]_&]:bg-slate-900/80" aria-live="polite">
           <GlassLoadIndicator size="sm" label="در حال بازارسال…" />
         </div>
       )}

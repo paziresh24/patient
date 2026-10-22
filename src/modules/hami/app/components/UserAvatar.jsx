@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { withPazireshAvatarThumbParam, isPazireshPicUrl } from "../utils/pazireshAvatarUrl";
 import { loadPazireshPicUrl } from "../utils/pazireshAvatarLoader";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
-import "./UserAvatar.css";
+import cn from "@/common/utils/classNames";
 
 /** Stable background color from user id (same palette as message list). */
 export function getAvatarColorForUser(userId) {
@@ -118,12 +118,12 @@ export default function UserAvatar({
   return (
     <div
       ref={rootRef}
-      className={`user-avatar-root ${className}`.trim()}
+      className={cn("user-avatar-root relative block shrink-0 overflow-hidden box-border", className)}
       style={{ borderRadius, ...style }}
       {...rest}
     >
       <span
-        className="user-avatar-initials-layer"
+        className="user-avatar-initials-layer pointer-events-none absolute inset-0 z-0 flex items-center justify-center rounded-[inherit] font-semibold text-white transition-opacity duration-200 [font-size:inherit]"
         aria-hidden
         style={{ backgroundColor: bg, opacity: showInitials ? 1 : 0 }}
       >
@@ -133,7 +133,7 @@ export default function UserAvatar({
         <img
           src={displaySrc}
           alt={safeAlt}
-          className={`user-avatar-img-layer ${imgClassName}`.trim()}
+          className={cn("user-avatar-img-layer pointer-events-none absolute inset-0 z-[1] h-full w-full rounded-[inherit] object-cover transition-opacity duration-200", imgClassName)}
           style={{ opacity: loaded ? 1 : 0 }}
           decoding="async"
           onLoad={() => setLoaded(true)}

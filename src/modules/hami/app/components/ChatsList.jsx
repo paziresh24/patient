@@ -37,10 +37,11 @@ import { formatPreviewForList, getPreview } from "../utils/chatListPreview.js";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
 import "../utils/betaComposer"; // ظاهر طرح تازه، همان جای قبلی تا ترتیب CSS عوض نشود
 import GlassLoadIndicator from "./GlassLoadIndicator";
-import { showNotification } from "@mantine/notifications";
+import toast from "react-hot-toast";
+import cn from "@/common/utils/classNames";
+import "./ChatsList.css"; // only the .hami-selecting header rule, see the file
 import { bulkSetTicketsSeen } from "../utils/ticketSeenBulk";
 import { showErrorToast } from "../utils/notifications";
-import "./ChatsList.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -57,15 +58,38 @@ function shouldSkipTicketActionsMenuForEventTarget(target) {
   if (!target?.closest) return false;
   if (
     target.closest(
-      "a, button:not(.ticket-avatar-click-wrap), textarea, input, select, [role='link']"
+      "a, button:not([data-avatar-btn]), textarea, input, select, [role='link']"
     )
   ) {
     return true;
   }
   const roleButton = target.closest("[role='button']");
-  return !!(roleButton && !roleButton.classList.contains("chats-list__item"));
+  return !!(roleButton && !roleButton.hasAttribute("data-chat-row"));
 }
 const CHAT_LIST_AVATAR_SIZE = 46;
+
+// Sizes live in CSS vars set on the list root (phone-first: 46 / 42 / 38px). Fallbacks keep the avatar
+// sane when it renders outside the list (the ChatPeek portal).
+const LIST_ROOT_VARS =
+  "[--chat-list-avatar-size:46px] [--chat-list-avatar-dual-width:69px] [--chat-list-item-pad-y:11px] [--chat-list-item-pad-x:11px] [--chat-list-item-gap:10px] [--chat-list-content-gap:2px] [--chat-list-time-width:4.35em] [--hami-story-ring-pad:3px] " +
+  "[--chat-list-avatar-story-outer:calc(var(--chat-list-avatar-size)_+_2_*_var(--hami-story-ring-pad))] " +
+  "[@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-size:42px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-dual-width:63px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-y:10px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-x:10px] " +
+  "[@media(max-width:360px)]:[--chat-list-avatar-size:38px] [@media(max-width:360px)]:[--chat-list-avatar-dual-width:57px] [@media(max-width:360px)]:[--chat-list-item-pad-y:9px] [@media(max-width:360px)]:[--chat-list-item-pad-x:8px] [@media(max-width:360px)]:[--chat-list-item-gap:8px]";
+
+const ROW_BASE =
+  "relative flex min-h-[56px] [@media(max-width:360px)]:min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
+  // thin separator that starts after the avatar, like Telegram
+  "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:h-px after:bg-slate-100 after:content-[''] " +
+  "[@media(hover:hover)_and_(pointer:fine)]:[contain-intrinsic-size:auto_62px] [@media(hover:hover)_and_(pointer:fine)]:[contain:layout_style_paint] [@media(hover:hover)_and_(pointer:fine)]:[content-visibility:auto]";
+
+const SELECT_ACTION_BTN =
+  "flex flex-1 cursor-pointer flex-col items-center gap-1 border-0 bg-transparent px-1 pb-3 pt-2.5 text-[13px] font-semibold text-primary [font-family:inherit] disabled:cursor-progress disabled:opacity-50";
+const INDICATOR =
+  "ms-1 inline-flex shrink-0 items-center gap-[3px] rounded-none border-0 bg-transparent p-0 align-middle shadow-none transition-[opacity,transform] duration-100 hover:opacity-[0.72] active:scale-[0.98] [font-family:inherit]";
+const STATUS_ICONS = "ms-auto inline-flex shrink-0 items-center gap-[5px]";
+const PREVIEW_TEXT =
+  "line-clamp-1 min-w-0 flex-1 break-words leading-[1.3] [font-feature-settings:'ss02'] [overflow-wrap:anywhere] [&_.mention-symbol]:mx-0.5 [&_.mention-symbol]:inline [&_.mention-symbol]:font-medium [&_.mention-symbol]:text-primary [&_.quickchat-preview-action]:font-bold [&_.quickchat-preview-action]:underline [&_.quickchat-preview-action]:underline-offset-2";
+const ATTACH_ICON = "inline-flex shrink-0 items-center leading-[0] text-slate-500 [&_svg]:size-3.5";
 
 function toPersianDigits(str) {
   return String(str ?? "").replace(/\d/g, (d) => PERSIAN_DIGITS[parseInt(d, 10)]);
@@ -184,9 +208,9 @@ function getFileTypeFromAttachment(attachment) {
   return "other";
 }
 
-function TicketPreviewAudioIcon() {
+function TicketPreviewAudioIcon({ className = "" }) {
   return (
-    <span className="ticket-preview-attachment-icon ticket-preview-attachment-icon--audio" aria-hidden>
+    <span className={cn(ATTACH_ICON, className)} aria-hidden>
       <svg
         width="16"
         height="16"
@@ -223,11 +247,10 @@ function attachmentPreviewLabel(attachment) {
 function AttachmentIcon({ attachment }) {
   if (!attachment) return null;
   const fileType = getFileTypeFromAttachment(attachment);
-  const iconClass = "ticket-preview-attachment-icon";
   switch (fileType) {
     case "image":
       return (
-        <span className={`${iconClass} ${iconClass}--image`} aria-hidden>
+        <span className={ATTACH_ICON} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 16L8 12L11 15L15 10L20 14" />
             <rect x="3" y="3" width="18" height="18" rx="3" />
@@ -238,7 +261,7 @@ function AttachmentIcon({ attachment }) {
       return <TicketPreviewAudioIcon />;
     case "video":
       return (
-        <span className={`${iconClass} ${iconClass}--video`} aria-hidden>
+        <span className={ATTACH_ICON} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M23 7L16 12L23 17V7Z" />
             <rect x="1" y="5" width="15" height="14" rx="2" />
@@ -247,7 +270,7 @@ function AttachmentIcon({ attachment }) {
       );
     case "pdf":
       return (
-        <span className={`${iconClass} ${iconClass}--pdf`} aria-hidden>
+        <span className={ATTACH_ICON} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
             <path d="M14 2V8H20" />
@@ -259,7 +282,7 @@ function AttachmentIcon({ attachment }) {
       );
     case "document":
       return (
-        <span className={`${iconClass} ${iconClass}--document`} aria-hidden>
+        <span className={ATTACH_ICON} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
             <path d="M14 2V8H20" />
@@ -268,7 +291,7 @@ function AttachmentIcon({ attachment }) {
       );
     default:
       return (
-        <span className={`${iconClass} ${iconClass}--other`} aria-hidden>
+        <span className={ATTACH_ICON} aria-hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
             <path d="M14 2V8H20" />
@@ -278,12 +301,34 @@ function AttachmentIcon({ attachment }) {
   }
 }
 
+// Avatar wrappers: `ring` means a story ring (shared .hami-story-ring supplies the gradient, padding and
+// inline-grid); the ring is bigger than the avatar so the avatar keeps its own size inside it.
+const AVATAR_WRAP = {
+  single: "relative box-border inline-flex size-[var(--chat-list-avatar-size,46px)] shrink-0 items-center justify-center overflow-visible",
+  singleRing: "relative box-border shrink-0 !size-[var(--chat-list-avatar-story-outer,52px)]",
+  dual: "absolute inset-0 box-border size-full overflow-visible",
+  dualRing: "relative box-border !size-full",
+};
+const AVATAR_IMG = {
+  single: "box-border size-full overflow-hidden rounded-full font-bold text-white shadow-[0_1px_4px_rgba(0,0,0,0.12)] group-hover/av:brightness-95",
+  ring: "box-border !size-[var(--chat-list-avatar-size,46px)] max-h-[var(--chat-list-avatar-size,46px)] max-w-[var(--chat-list-avatar-size,46px)] overflow-hidden rounded-full group-hover/av:brightness-95",
+  dual: "absolute inset-0 box-border size-full overflow-hidden rounded-full border-2 border-white font-bold text-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] group-hover/av:brightness-95",
+};
+const AVATAR_DOT =
+  "avatar-online-dot pointer-events-none absolute z-[2] box-border size-2.5 rounded-full border-2 border-white bg-green-500";
+const AVATAR_BTN = "group/av cursor-pointer border-0 bg-transparent p-0";
+const AVATAR_BTN_SINGLE = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-size,46px)]";
+const AVATAR_BTN_SINGLE_RING = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-story-outer,52px)]";
+const AVATAR_BTN_DUAL = "absolute top-0 size-[var(--chat-list-avatar-size,46px)] overflow-visible";
+const AVATAR_BTN_DUAL_RING = "absolute top-0 size-[var(--chat-list-avatar-story-outer,52px)] overflow-visible";
+
 /** یک آواتار (با تصویر یا حرف اول و رنگ). storyRing: 'unseen' | 'seen' | null برای بوردر استوری. */
 function TicketUserAvatar({
   user,
   avatarImages,
   size = CHAT_LIST_AVATAR_SIZE,
-  className = "",
+  // "single" | "dual-front" | "dual-back": where this avatar sits in the list row
+  variant = "single",
   isOnline = false,
   storyRing = null,
 }) {
@@ -291,19 +336,37 @@ function TicketUserAvatar({
   const url = user.hide_avatar
     ? null
     : avatarImages[user.remote_id] ?? getPazireshAvatarUrl(user.remote_id);
-  const wrapClass = storyRingWrapClass(storyRing, "ticket-avatar-wrap");
+  const dual = variant !== "single";
+  const wrapClass = storyRingWrapClass(
+    storyRing,
+    dual ? (storyRing ? AVATAR_WRAP.dualRing : AVATAR_WRAP.dual) : storyRing ? AVATAR_WRAP.singleRing : AVATAR_WRAP.single
+  );
   return (
     <div className={wrapClass}>
       <UserAvatar
         remoteId={user.remote_id}
         fullName={getUserDisplayName(user)}
         avatarUrl={url}
-        className={`ticket-avatar ${className}`.trim()}
+        className={storyRing ? AVATAR_IMG.ring : dual ? AVATAR_IMG.dual : AVATAR_IMG.single}
         style={{
           fontSize: size <= 24 ? 10 : size <= 36 ? 14 : 18,
         }}
       />
-      {isOnline && <span className="avatar-online-dot" aria-hidden />}
+      {isOnline && (
+        <span
+          className={cn(
+            AVATAR_DOT,
+            variant === "dual-back"
+              ? "bottom-0 start-0 shadow-[0_1px_3px_rgba(0,0,0,0.2)]"
+              : dual
+                ? "bottom-0 end-0"
+                : storyRing
+                  ? "bottom-[var(--hami-story-ring-pad,3px)] end-[var(--hami-story-ring-pad,3px)]"
+                  : "bottom-0 end-0"
+          )}
+          aria-hidden
+        />
+      )}
     </div>
   );
 }
@@ -618,23 +681,24 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
       avatarImages[searchParticipant.remote_id] ??
       getPazireshAvatarUrl(searchParticipant.remote_id);
     const avatarNode = (
-      <div className="ticket-avatar-wrap">
+      <div className={AVATAR_WRAP.single}>
         <UserAvatar
           remoteId={searchParticipant.remote_id}
           fullName={getUserDisplayName(searchParticipant)}
           avatarUrl={avatarUrl}
-          className="ticket-avatar"
+          className={AVATAR_IMG.single}
           style={{ fontSize: 18 }}
         />
       </div>
     );
     if (!onAvatarClick) {
-      return <div className="ticket-avatar-click-wrap">{avatarNode}</div>;
+      return <div className={cn(AVATAR_BTN, AVATAR_BTN_SINGLE)}>{avatarNode}</div>;
     }
     return (
       <button
         type="button"
-        className="ticket-avatar-click-wrap"
+        data-avatar-btn
+        className={cn(AVATAR_BTN, AVATAR_BTN_SINGLE)}
         onClick={(e) => {
           e.stopPropagation();
           onAvatarClick(searchParticipant.remote_id, {
@@ -668,7 +732,7 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
     const firstUser = ticket.owner || ticket.assignee;
     const neutralUser = firstUser ?? { full_name: neutralLabel };
     return (
-      <div className="ticket-avatar-wrap">
+      <div className={AVATAR_WRAP.single}>
         <UserAvatar
           remoteId={firstUser?.remote_id ?? ticket.id}
           fullName={neutralLabel}
@@ -679,7 +743,7 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
                 ? (avatarImages[firstUser.remote_id] ?? null)
                 : null
           }
-          className="ticket-avatar"
+          className={AVATAR_IMG.single}
           style={{ fontSize: 16, visibility: neutralUser ? undefined : "hidden" }}
         />
       </div>
@@ -687,11 +751,21 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
   }
 
   if (isNeither && ticket.owner && ticket.assignee) {
+    const ownerRing = getStoryRing(storyAvatarStates, ticket.owner?.remote_id);
+    const assigneeRing = getStoryRing(storyAvatarStates, ticket.assignee?.remote_id);
     return (
-      <div className="ticket-avatar-dual">
+      <div
+        className={cn(
+          "relative w-[var(--chat-list-avatar-dual-width,69px)] shrink-0 overflow-visible",
+          ownerRing || assigneeRing
+            ? "h-[var(--chat-list-avatar-story-outer,52px)]"
+            : "h-[var(--chat-list-avatar-size,46px)]"
+        )}
+      >
         <button
           type="button"
-          className="ticket-avatar-click-wrap"
+          data-avatar-btn
+          className={cn(AVATAR_BTN, ownerRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "start-0 z-[2]")}
           onClick={(e) => {
             e.stopPropagation();
             onAvatarClick?.(ticket.owner?.remote_id, {
@@ -700,11 +774,12 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
           }}
           aria-label="مشاهده پروفایل"
         >
-          <TicketUserAvatar user={ticket.owner} avatarImages={avatarImages} size={CHAT_LIST_AVATAR_SIZE} className="ticket-avatar-owner" isOnline={isOnline(ticket.owner?.remote_id)} storyRing={getStoryRing(storyAvatarStates, ticket.owner?.remote_id)} />
+          <TicketUserAvatar user={ticket.owner} avatarImages={avatarImages} size={CHAT_LIST_AVATAR_SIZE} variant="dual-front" isOnline={isOnline(ticket.owner?.remote_id)} storyRing={ownerRing} />
         </button>
         <button
           type="button"
-          className="ticket-avatar-click-wrap"
+          data-avatar-btn
+          className={cn(AVATAR_BTN, assigneeRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "start-[calc(var(--chat-list-avatar-dual-width,69px)_-_var(--chat-list-avatar-size,46px))] z-[1]")}
           onClick={(e) => {
             e.stopPropagation();
             onAvatarClick?.(ticket.assignee?.remote_id, {
@@ -713,7 +788,7 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
           }}
           aria-label="مشاهده پروفایل"
         >
-          <TicketUserAvatar user={ticket.assignee} avatarImages={avatarImages} size={CHAT_LIST_AVATAR_SIZE} className="ticket-avatar-assignee" isOnline={isOnline(ticket.assignee?.remote_id)} storyRing={getStoryRing(storyAvatarStates, ticket.assignee?.remote_id)} />
+          <TicketUserAvatar user={ticket.assignee} avatarImages={avatarImages} size={CHAT_LIST_AVATAR_SIZE} variant="dual-back" isOnline={isOnline(ticket.assignee?.remote_id)} storyRing={assigneeRing} />
         </button>
       </div>
     );
@@ -724,12 +799,12 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
     /* وقتی کاربر owner است و assignee نداریم، یا assignee است و owner نداریم، آواتار/نام خودش را نشان ندهیم */
     const neutralLabel = getTicketTitle(ticket);
     return (
-      <div className="ticket-avatar-wrap">
+      <div className={AVATAR_WRAP.single}>
         <UserAvatar
           remoteId={ticket.id}
           fullName={neutralLabel}
           avatarUrl={null}
-          className="ticket-avatar"
+          className={AVATAR_IMG.single}
           style={{ fontSize: 16 }}
         />
       </div>
@@ -740,7 +815,8 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
   return onAvatarClick ? (
     <button
       type="button"
-      className="ticket-avatar-click-wrap"
+      data-avatar-btn
+      className={cn(AVATAR_BTN, storyRing ? AVATAR_BTN_SINGLE_RING : AVATAR_BTN_SINGLE)}
       onClick={(e) => {
         e.stopPropagation();
         onAvatarClick(userToShow?.remote_id, {
@@ -834,17 +910,18 @@ function ChatsListContent({
         ? (list.length > 1 ? `${n} گفتگو خوانده شد` : "خوانده شد")
         : (list.length > 1 ? `${n} گفتگو خوانده‌نشده شد` : "خوانده‌نشده شد");
       // برگرداندن فقط برای «خوانده‌نشده»؛ تیکِ خوانده‌شدن را نمی‌شود از طرفِ مقابل پس گرفت
-      showNotification({
-        className: "app-success-toast",
-        autoClose: 4000,
-        message:
+      toast.success(
+        (t) =>
           !seen && withUndo ? (
-            <span className="seen-undo-toast">
+            <span className="flex w-full items-center gap-3">
               <span>{text}</span>
               <button
                 type="button"
-                className="seen-undo-toast__btn"
-                onClick={() => setTicketsSeen(list, true, { withUndo: false })}
+                className="ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary [font-family:inherit]"
+                onClick={() => {
+                  toast.dismiss(t.id);
+                  setTicketsSeen(list, true, { withUndo: false });
+                }}
               >
                 برگرداندن
               </button>
@@ -852,7 +929,8 @@ function ChatsListContent({
           ) : (
             text
           ),
-      });
+        { duration: 4000 }
+      );
     } catch (err) {
       showErrorToast(toUserMessage(err?.message, "انجام نشد. دوباره تلاش کنید."));
       refreshTicketsList();
@@ -1036,7 +1114,7 @@ function ChatsListContent({
 
       const touch = e.touches[0];
       const state = longPressStateRef.current;
-      const onAvatar = !!e.target.closest?.(".ticket-avatar-wrapper");
+      const onAvatar = !!e.target.closest?.("[data-chat-avatar]");
       clearTicketLongPress();
       state.startX = touch.clientX;
       state.startY = touch.clientY;
@@ -1094,7 +1172,13 @@ function ChatsListContent({
 
   return (
     <div
-      className={`chats-list${openMenuTicketId != null ? " chats-list--menu-open" : ""}${selectionMode ? " chats-list--selecting" : ""} ${className}`.trim()}
+      className={cn(
+        "chats-list bg-white pb-1 [contain:layout_style]",
+        LIST_ROOT_VARS,
+        // an error state fills the list instead of stacking under the stories strip
+        "has-[>.error-state--embedded]:flex has-[>.error-state--embedded]:min-h-0 has-[>.error-state--embedded]:flex-col",
+        className
+      )}
       ref={listRef}
       onScroll={onScroll}
       aria-busy={showInitialSkeleton || undefined}
@@ -1103,7 +1187,7 @@ function ChatsListContent({
         typeof document !== "undefined" &&
         createPortal(
           <div
-            className="ticket-actions-menu-backdrop"
+            className="fixed inset-0 z-[10040] touch-none bg-slate-900/10 animate-[doctor-backdrop-in_0.14s_ease]"
             onPointerDown={handleBackdropPointerDown}
             onClick={(e) => {
               e.preventDefault();
@@ -1115,18 +1199,22 @@ function ChatsListContent({
           document.body
         )}
       {selectionMode && (
-        <div className="chats-select-bar" role="toolbar" aria-label="گفتگوهای انتخاب‌شده">
-          <button type="button" className="chats-select-bar__close" onClick={exitSelection} aria-label="لغو انتخاب">
+        <div
+          className="sticky top-0 z-20 flex items-center gap-2.5 bg-primary p-3.5 text-white [@media(max-width:768px)]:fixed [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:pt-[calc(14px+env(safe-area-inset-top,0px))]"
+          role="toolbar"
+          aria-label="گفتگوهای انتخاب‌شده"
+        >
+          <button type="button" className="inline-flex cursor-pointer rounded-lg border-0 bg-transparent p-1 text-white" onClick={exitSelection} aria-label="لغو انتخاب">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
-          <span className="chats-select-bar__count">
+          <span className="text-lg font-bold">
             {selectedIds.size.toLocaleString("fa-IR")} انتخاب شده
           </span>
           <button
             type="button"
-            className="chats-select-bar__all"
+            className="ms-auto cursor-pointer border-0 bg-transparent text-sm font-semibold text-white [font-family:inherit]"
             onClick={() =>
               setSelectedIds((prev) =>
                 prev.size === tickets.length ? new Set() : new Set(tickets.map((t) => t.id))
@@ -1140,17 +1228,21 @@ function ChatsListContent({
       {selectionMode &&
         typeof document !== "undefined" &&
         createPortal(
-          <div className="chats-select-actions" role="toolbar" aria-label="کار روی انتخاب‌شده‌ها">
-            <button type="button" disabled={selectionBusy} onClick={() => runSelectionAction("read")}>
+          <div
+            className="fixed bottom-0 end-0 start-0 z-[10040] flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] [@media(min-width:768px)]:end-auto [@media(min-width:768px)]:w-[var(--chats-list-pane-width,380px)]"
+            role="toolbar"
+            aria-label="کار روی انتخاب‌شده‌ها"
+          >
+            <button type="button" className={SELECT_ACTION_BTN} disabled={selectionBusy} onClick={() => runSelectionAction("read")}>
               <IconMarkRead />
               خوانده شد
             </button>
-            <button type="button" disabled={selectionBusy} onClick={() => runSelectionAction("unread")}>
+            <button type="button" className={SELECT_ACTION_BTN} disabled={selectionBusy} onClick={() => runSelectionAction("unread")}>
               <IconMarkUnread />
               خوانده‌نشده
             </button>
             {onArchiveToggle && (
-              <button type="button" disabled={selectionBusy} onClick={() => runSelectionAction("archive")}>
+              <button type="button" className={SELECT_ACTION_BTN} disabled={selectionBusy} onClick={() => runSelectionAction("archive")}>
                 <IconArchiveSmall />
                 {archiveView ? "برگرداندن" : "بایگانی"}
               </button>
@@ -1174,7 +1266,9 @@ function ChatsListContent({
         />
       )}
       {!loading && !error && tickets.length === 0 && (
-        <div className="chats-list__empty">گفتگویی یافت نشد.</div>
+        <div className="shrink-0 px-4 py-6 text-center text-sm text-slate-500 [@media(max-width:420px)]:px-3 [@media(max-width:420px)]:py-4 [@media(max-width:420px)]:text-[13px]">
+          گفتگویی یافت نشد.
+        </div>
       )}
       {!error && tickets.length > 0 &&
         tickets.map((ticket) => {
@@ -1201,6 +1295,8 @@ function ChatsListContent({
           const isPinned = !!ticket.is_pinned;
           const isMarkedUnread = !isSelected && ticket.marked_unread === true && displayUnreadCount === 0;
           const isChecked = selectedIds.has(ticket.id);
+          const isSelectedRow = !!isSelected && !selectionMode;
+          const isHighlighted = isSelectedRow || isActive;
           const isPinning = pinningTicketId === ticket.id;
           const isClosed = ticketStatus === 5;
           const isMenuOpen = openMenuTicketId === ticket.id;
@@ -1214,7 +1310,17 @@ function ChatsListContent({
               key={ticket.id}
               role="button"
               tabIndex={0}
-              className={`chats-list__item modern-ticket-item ${isSelected && !selectionMode ? "selected" : ""} ${isActive ? "active" : ""} ${isPinned ? "pinned" : ""}${isChecked ? " is-checked" : ""}`}
+              data-chat-row
+              className={cn(
+                ROW_BASE,
+                // مثل تلگرام: ردیف انتخاب‌شده/منتظر پاسخ روشن، و روی ردیف‌های دیگر hover فقط با ماوس
+                isHighlighted
+                  ? "bg-indigo-50"
+                  : isChecked
+                    ? "bg-primary/[0.12]"
+                    : "bg-white [@media(hover:hover)]:hover:bg-slate-50",
+                openMenuTicketId != null && "pointer-events-none"
+              )}
               aria-pressed={selectionMode ? isChecked : undefined}
               onPointerDown={(e) => {
                 if (isListOpenBlocked()) {
@@ -1316,7 +1422,13 @@ function ChatsListContent({
                 />
               )}
               {selectionMode && (
-                <span className={`ticket-select-circle${isChecked ? " is-on" : ""}`} aria-hidden>
+                <span
+                  className={cn(
+                    "me-2.5 flex size-[22px] flex-none items-center justify-center self-center rounded-full border-2 text-white transition-colors duration-150",
+                    isChecked ? "border-primary bg-primary" : "border-slate-300"
+                  )}
+                  aria-hidden
+                >
                   {isChecked && (
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M5 12.5l4.5 4.5L19 7" />
@@ -1324,7 +1436,7 @@ function ChatsListContent({
                   )}
                 </span>
               )}
-              <div className="ticket-avatar-wrapper">
+              <div className="relative flex shrink-0 items-center justify-center" data-chat-avatar>
                 <TicketListAvatar
                   ticket={ticket}
                   currentUserRemoteId={currentUserRemoteId}
@@ -1341,25 +1453,31 @@ function ChatsListContent({
                   }}
                 />
               </div>
-              <div className="ticket-content">
-                <div className="ticket-header">
-                  <div className="ticket-title-row">
-                    <h3 className="ticket-title">
-                      <span className="ticket-title-text" title={rowParts.conversationTitle}>
+              <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-xs leading-tight [@media(max-width:420px)]:text-[11px]">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate",
+                          isSelectedRow ? "font-extrabold text-primary" : "font-bold text-slate-900"
+                        )}
+                        title={rowParts.conversationTitle}
+                      >
                         {rowParts.conversationTitle}
                       </span>
                       {isReopenPending && (
                         <span
-                          className="chat-page-indicator chat-page-indicator--reopen chat-page-indicator--list"
+                          className={cn(INDICATOR, "cursor-default text-amber-700")}
                           title="درخواست بازگشایی گفتگو"
                         >
-                          <span className="chat-page-indicator__text">درخواست بازگشایی</span>
+                          <span className="whitespace-nowrap text-[10px] font-semibold leading-[1.2] tracking-[-0.01em]">درخواست بازگشایی</span>
                         </span>
                       )}
                       {isMarhamTicket(ticket) && (
                         <button
                           type="button"
-                          className="chat-page-indicator chat-page-indicator--marham chat-page-indicator--list"
+                          className={cn(INDICATOR, "cursor-pointer text-green-700")}
                           title="مَرهَم — نمایش اطلاعات"
                           aria-label="مَرهَم — نمایش اطلاعات"
                           onClick={(e) => {
@@ -1371,7 +1489,7 @@ function ChatsListContent({
                             }
                           }}
                         >
-                          <span className="chat-page-indicator__marham-icon" aria-hidden>
+                          <span className="shrink-0 text-[11px] leading-none" aria-hidden>
                             ❣
                           </span>
                         </button>
@@ -1379,7 +1497,7 @@ function ChatsListContent({
                       {!isMarhamTicket(ticket) && isQuickChatTicket(ticket) && (
                         <button
                           type="button"
-                          className="chat-page-indicator chat-page-indicator--quick-chat chat-page-indicator--list chat-page-indicator--list-icon"
+                          className={cn(INDICATOR, "cursor-pointer leading-[0] text-primary")}
                           title="گفت‌وگوی سریع — نمایش اطلاعات"
                           aria-label="گفت‌وگوی سریع — نمایش اطلاعات"
                           onClick={(e) => {
@@ -1391,17 +1509,28 @@ function ChatsListContent({
                             }
                           }}
                         >
-                          <QuickChatIcon className="chat-page-indicator__icon" size={12} />
+                          <QuickChatIcon className="block shrink-0 text-primary opacity-90" size={12} />
                         </button>
                       )}
                     </h3>
-                    <div className="ticket-header-right">
+                    <div className="flex shrink-0 items-center gap-[5px]">
                       {isPinned && !hideNames && (
-                        <span className="ticket-pin-indicator" title="سنجاق شده" aria-label="سنجاق شده">
+                        <span
+                          className="inline-flex shrink-0 items-center justify-center leading-[0] text-primary [&_svg]:size-3"
+                          title="سنجاق شده"
+                          aria-label="سنجاق شده"
+                        >
                           <IconPin filled />
                         </span>
                       )}
-                      <span className="ticket-time">{time}</span>
+                      <span
+                        className={cn(
+                          "w-[var(--chat-list-time-width,4.35em)] min-w-[var(--chat-list-time-width,4.35em)] flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-[11px] leading-[1.2] [direction:ltr] [font-feature-settings:'ss02'] [@media(max-width:420px)]:text-[10px]",
+                          isSelectedRow ? "font-semibold text-primary/70" : "font-normal text-slate-400"
+                        )}
+                      >
+                        {time}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1423,22 +1552,31 @@ function ChatsListContent({
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
-                    <div className="ticket-preview-text">
+                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-[11px] font-normal leading-[1.3] text-slate-500 [@media(max-width:420px)]:text-[10px]">
                       {peopleLine && (
-                        <span className="ticket-people-wrap" title={peopleLine}>
-                          <span className="ticket-people-text">{peopleLine}</span>
+                        <span
+                          className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
+                          title={peopleLine}
+                        >
+                          <span className="min-w-0 truncate align-middle text-[10px] font-medium text-slate-500">{peopleLine}</span>
                           {showPeopleSep && (
-                            <span className="ticket-people-sep" aria-hidden="true">
+                            <span className="mx-1 shrink-0 select-none text-[10px] leading-none text-slate-400" aria-hidden="true">
                               ·
                             </span>
                           )}
                         </span>
                       )}
                       {typingStatus ? (
-                        <span className={`ticket-preview-typing-status ticket-preview-typing-status--${typingStatus}`} aria-live="polite">
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-semibold",
+                            typingStatus === "typing" ? "bg-teal-600/[0.14] text-teal-600" : "bg-red-600/[0.14] text-red-600"
+                          )}
+                          aria-live="polite"
+                        >
                           {typingStatus === "typing" && (
                             <>
-                              <span className="ticket-preview-typing-icon" aria-hidden>
+                              <span className="inline-flex shrink-0" aria-hidden>
                                 <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
                               </span>
                               در حال نوشتن...
@@ -1446,14 +1584,14 @@ function ChatsListContent({
                           )}
                           {typingStatus === "recording" && (
                             <>
-                              <TicketPreviewAudioIcon />
+                              <TicketPreviewAudioIcon className="text-red-600" />
                               در حال ضبط صدا...
                             </>
                           )}
                         </span>
                       ) : (
-                        <div className="ticket-preview-text__clip">
-                          {ticket.last_message_owner ? <span className="ticket-preview-sender">شما:</span> : null}
+                        <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+                          {ticket.last_message_owner ? <span className="me-1 shrink-0 text-primary">شما:</span> : null}
                           {betaP24SenderEnabled &&
                           !ticket.last_message_owner &&
                           isPaziresh24SystemMessage({
@@ -1461,7 +1599,7 @@ function ChatsListContent({
                             auto_reply_kind: ticket.last_message_auto_reply_kind,
                             created_at: ticket.last_message_created_at,
                           }) ? (
-                            <span className="ticket-preview-sender">پذیرش۲۴:</span>
+                            <span className="me-1 shrink-0 text-primary">پذیرش۲۴:</span>
                           ) : null}
                           {ticket.last_message_attachment && (
                             <AttachmentIcon attachment={ticket.last_message_attachment} />
@@ -1469,30 +1607,30 @@ function ChatsListContent({
                           {(formattedPreview.html || getPreview(rawPreview)) ? (
                             formattedPreview.html ? (
                               <span
-                                className="ticket-preview-text-content"
+                                className={PREVIEW_TEXT}
                                 dangerouslySetInnerHTML={{ __html: formattedPreview.html }}
                               />
                             ) : (
-                              <span className="ticket-preview-text-content">{getPreview(rawPreview)}</span>
+                              <span className={PREVIEW_TEXT}>{getPreview(rawPreview)}</span>
                             )
                           ) : ticket.last_message_attachment ? (
-                            <span className="ticket-preview-text-content ticket-preview-attachment-label">
+                            <span className={cn(PREVIEW_TEXT, "text-primary")}>
                               {attachmentPreviewLabel(ticket.last_message_attachment)}
                             </span>
                           ) : (
-                            <span className="ticket-preview-text-content ticket-preview-text-spacer" aria-hidden />
+                            <span className="block min-h-[1.3em] min-w-0 flex-1" aria-hidden />
                           )}
                         </div>
                       )}
                       {isMarkedUnread && (
-                        <span className="ticket-status-icons">
-                          <span className="ticket-marked-unread-dot" aria-label="خوانده‌نشده" />
+                        <span className={STATUS_ICONS}>
+                          <span className="inline-block size-3 rounded-full bg-primary" aria-label="خوانده‌نشده" />
                         </span>
                       )}
                       {displayUnreadCount > 0 && (
-                        <span className="ticket-status-icons">
+                        <span className={STATUS_ICONS}>
                           <span
-                            className="active-indicator-badge"
+                            className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary px-[5px] text-[11px] font-bold leading-none text-white [font-feature-settings:'ss02']"
                             aria-label={`${displayUnreadCount} پیام خوانده‌نشده`}
                           >
                             {displayUnreadCount > 99 ? "99+" : displayUnreadCount}
@@ -1507,11 +1645,11 @@ function ChatsListContent({
           );
         })}
       {!error && tickets.length > 0 && loadingMore && (
-        <div className="chats-list__load-more">
+        <div className="flex w-full shrink-0 items-center justify-center pb-3 pt-2">
           <GlassLoadIndicator label="در حال بارگذاری گفتگوها" />
         </div>
       )}
-      {!error && tickets.length > 0 && <div ref={sentinelRef} className="chats-list__sentinel" aria-hidden />}
+      {!error && tickets.length > 0 && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}
       <QuickChatInfoModal
         open={!!quickChatInfoTicket}
         onClose={() => setQuickChatInfoTicket(null)}

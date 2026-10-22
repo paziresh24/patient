@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
+import classNames from "@/common/utils/classNames";
 import { getQuickChatStatus, updateQuickChatStatus } from "../api/quickChat";
 import {
   QUICK_CHAT_HERO_LEAD,
@@ -10,7 +11,6 @@ import {
   QUICK_CHAT_LIST_GUEST_INFO,
 } from "../constants/quickChatCopy";
 import QuickChatIcon from "./QuickChatIcon";
-import "./TicketDataTags.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const MARHAM_SERVICE_ID = 36;
@@ -26,6 +26,14 @@ function canManageQuickChatStatus(ticket, currentUserRemoteId) {
   return Number(ticket.assignee.remote_id) === Number(currentUserRemoteId);
 }
 
+const MODAL_TITLE = (
+  <span className="inline-flex items-center gap-2 text-primary">
+    <QuickChatIcon className="shrink-0" size={17} />
+    <span>گفت‌وگوی سریع</span>
+  </span>
+);
+const VALUE_CLS = "m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800";
+
 export function isQuickChatAssigneeViewer(ticket, currentUserRemoteId) {
   return canManageQuickChatStatus(ticket, currentUserRemoteId);
 }
@@ -40,37 +48,19 @@ export function QuickChatGuestInfoModal({ open, onClose }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
-
-  return createPortal(
-    <div className="ticket-data-tags__popover-overlay" onClick={onClose} aria-hidden="true">
-      <div
-        className="ticket-data-tags__popover ticket-data-tags__popover--quick-chat"
-        role="dialog"
-        aria-label="اطلاعات گفت‌وگوی سریع"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="ticket-data-tags__popover-header">
-          <span className="ticket-data-tags__popover-title ticket-data-tags__quick-chat-title">
-            <QuickChatIcon className="ticket-data-tags__quick-chat-modal-icon" size={17} />
-            <span>گفت‌وگوی سریع</span>
-          </span>
-          <button type="button" className="ticket-data-tags__popover-close" onClick={onClose} aria-label="بستن">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div className="ticket-data-tags__popover-body">
-          <p className="ticket-data-tags__popover-value">{QUICK_CHAT_LIST_GUEST_INFO}</p>
-          <button type="button" className="ticket-data-tags__quick-chat-guest-btn" onClick={onClose}>
-            متوجه شدم
-          </button>
-        </div>
+  return (
+    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+      <div dir="rtl" role="dialog" aria-label="اطلاعات گفت‌وگوی سریع">
+        <p className={VALUE_CLS}>{QUICK_CHAT_LIST_GUEST_INFO}</p>
+        <button
+          type="button"
+          className="mt-4 block w-full cursor-pointer rounded-[14px] border border-white/20 bg-primary px-3.5 py-[11px] text-sm font-bold text-white shadow-[0_2px_10px_rgba(56,97,251,0.22)] transition hover:brightness-[1.03] active:scale-[0.98]"
+          onClick={onClose}
+        >
+          متوجه شدم
+        </button>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }
 
@@ -131,87 +121,75 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
     }
   }, [quickChatStatus, quickChatStatusSaving]);
 
-  if (!open) return null;
+  const statusLoading = quickChatStatusLoading || quickChatStatus == null;
 
-  return createPortal(
-    <div className="ticket-data-tags__popover-overlay" onClick={onClose} aria-hidden="true">
-      <div
-        className="ticket-data-tags__popover ticket-data-tags__popover--quick-chat"
-        role="dialog"
-        aria-label="اطلاعات گفت‌وگوی سریع"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="ticket-data-tags__popover-header">
-          <span className="ticket-data-tags__popover-title ticket-data-tags__quick-chat-title">
-            <QuickChatIcon className="ticket-data-tags__quick-chat-modal-icon" size={17} />
-            <span>گفت‌وگوی سریع</span>
-          </span>
-          <button type="button" className="ticket-data-tags__popover-close" onClick={onClose} aria-label="بستن">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div className="ticket-data-tags__popover-body">
-          <p className="ticket-data-tags__popover-value">{QUICK_CHAT_TICKET_CONTEXT}</p>
-          <p className="ticket-data-tags__popover-value">{QUICK_CHAT_HERO_LEAD}</p>
+  return (
+    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+      <div dir="rtl" role="dialog" aria-label="اطلاعات گفت‌وگوی سریع">
+        <p className={VALUE_CLS}>{QUICK_CHAT_TICKET_CONTEXT}</p>
+        <p className={classNames(VALUE_CLS, "mt-2.5")}>{QUICK_CHAT_HERO_LEAD}</p>
 
-          {showStatusControls && (
-            <div className="ticket-data-tags__quick-chat-status-row">
-              <div className="ticket-data-tags__quick-chat-status-copy">
-                <strong className="ticket-data-tags__quick-chat-status-label">وضعیت سرویس</strong>
-                <p className="ticket-data-tags__quick-chat-status-desc">
-                  {quickChatStatusLoading || quickChatStatus == null
-                    ? "در حال بررسی..."
-                    : quickChatStatus
-                      ? QUICK_CHAT_STATUS_ENABLED_DESC
-                      : QUICK_CHAT_STATUS_DISABLED_DESC}
-                </p>
-              </div>
-              <span
-                className={`ticket-data-tags__quick-chat-status ${
-                  quickChatStatusLoading || quickChatStatus == null
-                    ? "is-loading"
-                    : quickChatStatus
-                      ? "is-on"
-                      : "is-off"
-                }`}
-              >
-                {quickChatStatusLoading || quickChatStatus == null
-                  ? "در حال بررسی"
+        {showStatusControls && (
+          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-[1_1_160px]">
+              <strong className="mb-1 block text-[0.8125rem] font-bold text-slate-900">وضعیت سرویس</strong>
+              <p className="m-0 text-[0.8125rem] leading-[1.6] text-slate-600">
+                {statusLoading
+                  ? "در حال بررسی..."
                   : quickChatStatus
-                    ? "فعال"
-                    : "غیرفعال"}
-              </span>
-              <div className="ticket-data-tags__quick-chat-toggle-wrap">
-                <button
-                  type="button"
-                  className={`ticket-data-tags__quick-chat-toggle ${quickChatStatus ? "is-on" : ""}`}
-                  onClick={handleToggleQuickChatStatus}
-                  disabled={quickChatStatusLoading || quickChatStatusSaving || quickChatStatus == null}
-                  aria-pressed={!!quickChatStatus}
-                  aria-label="تغییر وضعیت گفت‌وگوی سریع"
-                >
-                  <span className="ticket-data-tags__quick-chat-toggle-thumb" />
-                </button>
-                {quickChatStatusSaving && (
-                  <span className="ticket-data-tags__quick-chat-toggle-spinner" aria-label="در حال به‌روزرسانی" />
-                )}
-              </div>
+                    ? QUICK_CHAT_STATUS_ENABLED_DESC
+                    : QUICK_CHAT_STATUS_DISABLED_DESC}
+              </p>
             </div>
-          )}
+            <span
+              className={classNames(
+                "inline-flex items-center rounded-full border px-2.5 py-[5px] text-xs font-bold",
+                statusLoading
+                  ? "border-blue-200 bg-blue-100 text-blue-900"
+                  : quickChatStatus
+                    ? "border-green-300 bg-green-100 text-green-800"
+                    : "border-red-200 bg-red-100 text-red-700"
+              )}
+            >
+              {statusLoading ? "در حال بررسی" : quickChatStatus ? "فعال" : "غیرفعال"}
+            </span>
+            <div className="inline-flex items-center gap-2">
+              <button
+                type="button"
+                className={classNames(
+                  "h-[34px] w-[58px] cursor-pointer rounded-full border-0 p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-70",
+                  quickChatStatus ? "bg-primary" : "bg-slate-300"
+                )}
+                onClick={handleToggleQuickChatStatus}
+                disabled={quickChatStatusLoading || quickChatStatusSaving || quickChatStatus == null}
+                aria-pressed={!!quickChatStatus}
+                aria-label="تغییر وضعیت گفت‌وگوی سریع"
+              >
+                <span
+                  className={classNames(
+                    "block h-[26px] w-[26px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.2)] transition-transform",
+                    quickChatStatus ? "-translate-x-6" : "translate-x-0"
+                  )}
+                />
+              </button>
+              {quickChatStatusSaving && (
+                <span
+                  className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary"
+                  aria-label="در حال به‌روزرسانی"
+                />
+              )}
+            </div>
+          </div>
+        )}
 
-          <p className="ticket-data-tags__quick-chat-note">{QUICK_CHAT_NOTE}</p>
+        <p className="m-0 mt-3.5 rounded-[14px] border border-blue-300/35 bg-blue-50/60 px-3 py-[11px] text-[0.8125rem] leading-[1.65] text-slate-600">
+          {QUICK_CHAT_NOTE}
+        </p>
 
-          {quickChatStatusError && (
-            <p className="ticket-data-tags__popover-error" style={{ marginTop: 8 }}>
-              {quickChatStatusError}
-            </p>
-          )}
-        </div>
+        {quickChatStatusError && (
+          <p className="m-0 mt-2 text-[0.8125rem] font-semibold leading-normal text-red-600">{quickChatStatusError}</p>
+        )}
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

@@ -4,12 +4,6 @@
  */
 import { useEffect, useState } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
-import { MantineProvider } from "@mantine/core";
-import { ModalsProvider } from "@mantine/modals";
-import { Notifications } from "@mantine/notifications";
-// In a cascade layer, so the site's own (unlayered) CSS always wins over Mantine's reset.
-import "@mantine/core/styles.layer.css";
-import "@mantine/notifications/styles.layer.css";
 import "./utils/betaComposer";
 import "./api/client"; // fetch interceptor: 401 -> NEED_LOGIN_EVENT (login modal)
 import "./index.css";
@@ -20,7 +14,6 @@ import "./styles/bootShellSync.css";
 import "./components/AppBootScreen.css";
 import "./styles/story-ring.css";
 import "./styles/avatar-online-dot.css";
-import "./MantineModals.css";
 import "./styles/app-sheet-modal.css";
 import "./styles/settings-shell.css";
 import App from "./App.jsx";
@@ -40,16 +33,6 @@ function RouteReporter({ onRouteChange }) {
   }, [pathname, onRouteChange]);
   return null;
 }
-
-const modalClassNames = {
-  header: "app-confirm-modal-header",
-  title: "app-confirm-modal-title",
-  body: "app-confirm-modal-body",
-  content: "app-confirm-modal-content",
-  close: "app-confirm-modal-close",
-};
-
-const theme = { dir: "rtl", fontFamily: "inherit" };
 
 export default function HamiApp({ onRouteChange }) {
   const [ready, setReady] = useState(false);
@@ -76,17 +59,12 @@ export default function HamiApp({ onRouteChange }) {
     <>
       <HamiStyles />
       <div className="hami-root">
-        <MantineProvider theme={theme}>
-          <Notifications position="bottom-center" dir="rtl" zIndex={100100} />
-          <ModalsProvider modalProps={{ classNames: modalClassNames, radius: "md", size: "sm" }}>
-            <BrowserRouter basename={HAMI_MOUNT} unstable_useTransitions={false}>
-              <RouteReporter onRouteChange={onRouteChange} />
-              <AppErrorBoundary>
-                <App />
-              </AppErrorBoundary>
-            </BrowserRouter>
-          </ModalsProvider>
-        </MantineProvider>
+        <BrowserRouter basename={HAMI_MOUNT} unstable_useTransitions={false}>
+          <RouteReporter onRouteChange={onRouteChange} />
+          <AppErrorBoundary>
+            <App />
+          </AppErrorBoundary>
+        </BrowserRouter>
       </div>
     </>
   );

@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { getVoiceCallSettings, updateVoiceCallSettings } from "../api/voiceCall";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
+import { SettingsCard, SwitchRow } from "../components/settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
 
 export default function VoiceCallSettingsCard() {
@@ -41,30 +42,15 @@ export default function VoiceCallSettingsCard() {
   };
 
   return (
-    <section className="cl-settings__card">
-      <div className="cl-settings__card-head">
-        <div>
-          <h2>تماس صوتی</h2>
-          <p>تماس‌ها برای پیگیری کیفیت ضبط می‌شوند.</p>
-        </div>
-      </div>
-      <div className="cl-settings__switch-row">
-        <div className="cl-settings__switch-text">
-          <label htmlFor="voice_call_patient_can_call">بیمار بتواند تماس بگیرد</label>
-          <p>اگر خاموش باشد، فقط شما می‌توانید تماس بگیرید.</p>
-        </div>
-        <button
-          id="voice_call_patient_can_call"
-          type="button"
-          role="switch"
-          aria-checked={value}
-          disabled={saving}
-          className={`cl-settings__switch${value ? " is-on" : ""}`}
-          onClick={toggle}
-        >
-          <span className="cl-settings__switch-knob" />
-        </button>
-      </div>
-    </section>
+    <SettingsCard title="تماس صوتی" desc="تماس‌ها برای پیگیری کیفیت ضبط می‌شوند.">
+      <SwitchRow
+        title="بیمار بتواند تماس بگیرد"
+        desc="اگر خاموش باشد، فقط شما می‌توانید تماس بگیرید."
+        label="بیمار بتواند تماس بگیرد"
+        checked={!!value}
+        disabled={saving}
+        onChange={toggle}
+      />
+    </SettingsCard>
   );
 }

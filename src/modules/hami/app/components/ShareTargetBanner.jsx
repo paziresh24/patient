@@ -5,7 +5,6 @@ import {
   getShareTargetSummary,
   SHARE_TARGET_CHANGED_EVENT,
 } from "../utils/shareTarget";
-import "./ShareTargetBanner.css";
 
 export default function ShareTargetBanner() {
   const [pending, setPending] = useState(() => getPendingShare());
@@ -26,13 +25,13 @@ export default function ShareTargetBanner() {
 
   return (
     <div
-      className="share-target-banner motion-slide-down"
+      className="share-target-banner motion-slide-down mx-3 mt-2.5 rounded-[14px] bg-primary/10 shadow-card"
       role="status"
       aria-live="polite"
       aria-label="محتوای اشتراک‌گذاری‌شده"
     >
-      <div className="share-target-banner__content">
-        <span className="share-target-banner__icon" aria-hidden="true">
+      <div className="flex items-center gap-2.5 px-3.5 py-3">
+        <span className="inline-flex shrink-0 text-primary" aria-hidden="true">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             width="18"
@@ -49,14 +48,14 @@ export default function ShareTargetBanner() {
             <line x1="12" y1="2" x2="12" y2="15" />
           </svg>
         </span>
-        <p className="share-target-banner__text">
+        <p className="min-w-0 flex-1 text-[13.5px] leading-[22px] text-slate-800">
           {summary
             ? `${summary} برای ارسال آماده است — یک گفت‌وگو انتخاب کنید.`
             : "محتوای اشتراک‌گذاری‌شده آماده ارسال است — یک گفت‌وگو انتخاب کنید."}
         </p>
         <button
           type="button"
-          className="share-target-banner__dismiss"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/[0.08] text-[18px] leading-none text-slate-600 active:bg-black/[0.14]"
           onClick={handleDismiss}
           aria-label="لغو اشتراک‌گذاری"
         >

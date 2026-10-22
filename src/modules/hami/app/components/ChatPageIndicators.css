@@ -1,29 +1,8 @@
-/* نوار badgeهای موبایل — داخل top-overlay، زیر هدر */
-.chat-page-indicators-float {
-  display: none;
-  position: relative;
-  z-index: 1;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0 10px 8px;
-  pointer-events: none;
-}
-
-@media (max-width: 768px) {
-  .chat-page-indicators-float {
-    display: flex;
-  }
-}
-
-.chat-page-indicators-float .chat-page-indicator,
-.chat-page-indicators-float .easybook-paid-badge {
-  pointer-events: auto;
-}
-
+/*
+ * فقط چیزی که هنوز فایل‌های دیگر لازم دارند (ChatsList.jsx / SearchResults / EasybookPaidIndicator):
+ * نشان‌های ردیف لیست و «بازگشایی»، و پایه‌ی رنگ‌ها. نشان‌های هدر/نوار نوشتن در
+ * ChatPageIndicators.jsx با Tailwind نوشته شده‌اند. با تبدیل ChatsList این فایل حذف می‌شود.
+ */
 .chat-page-indicator {
   display: inline-flex;
   align-items: center;
@@ -60,35 +39,11 @@
 }
 
 .chat-page-indicator--quick-chat {
-  border: 1px solid rgba(56, 97, 251, 0.24);
-  background: linear-gradient(135deg, rgba(239, 246, 255, 1) 0%, rgba(219, 234, 254, 0.98) 100%);
   color: #3861fb;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.95),
-    0 1px 5px rgba(56, 97, 251, 0.14);
-}
-
-.chat-page-indicator--quick-chat:hover {
-  border-color: rgba(56, 97, 251, 0.38);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.95),
-    0 2px 8px rgba(56, 97, 251, 0.18);
 }
 
 .chat-page-indicator--marham {
-  border: 1px solid rgba(22, 163, 74, 0.24);
-  background: linear-gradient(135deg, rgba(240, 253, 244, 1) 0%, rgba(220, 252, 231, 0.98) 100%);
   color: #15803d;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.95),
-    0 1px 5px rgba(22, 163, 74, 0.14);
-}
-
-.chat-page-indicator--marham:hover {
-  border-color: rgba(22, 163, 74, 0.38);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.95),
-    0 2px 8px rgba(22, 163, 74, 0.18);
 }
 
 .chat-page-indicator--reopen {
@@ -148,6 +103,23 @@ span.chat-page-indicator {
   opacity: 0.88;
 }
 
+[data-theme="dark"] .chat-page-indicator--quick-chat {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .chat-page-indicator--marham {
+  color: #bbf7d0;
+}
+
+[data-theme="dark"] .chat-page-indicator--reopen {
+  border-color: rgba(252, 211, 77, 0.28);
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.98) 0%, rgba(92, 38, 5, 0.96) 100%);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.92),
+    0 1px 5px rgba(0, 0, 0, 0.22);
+  color: #fcd34d;
+}
+
 [data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--quick-chat,
 [data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--marham,
 [data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--reopen {
@@ -172,8 +144,7 @@ span.chat-page-indicator {
   color: #93c5fd;
 }
 
-/* موبایل: pill شیشه‌ای داخل نوار هدر */
-.chat-page-indicator--float,
+/* «پرداخت شده» در نوار شناور موبایل (EasybookPaidStrip) */
 .easybook-paid-badge--float {
   gap: 5px;
   padding: 5px 11px;
@@ -184,347 +155,9 @@ span.chat-page-indicator {
     inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
-.chat-page-indicator--quick-chat.chat-page-indicator--float {
-  border-color: rgba(56, 97, 251, 0.28);
-  background: linear-gradient(145deg, rgba(239, 246, 255, 0.88), rgba(219, 234, 254, 0.72));
-  box-shadow:
-    0 2px 10px rgba(56, 97, 251, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.chat-page-indicator--quick-chat.chat-page-indicator--float:hover {
-  border-color: rgba(56, 97, 251, 0.4);
-  box-shadow:
-    0 3px 12px rgba(56, 97, 251, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
-}
-
-.chat-page-indicator--marham.chat-page-indicator--float {
-  border-color: rgba(22, 163, 74, 0.28);
-  background: linear-gradient(145deg, rgba(240, 253, 244, 0.88), rgba(220, 252, 231, 0.72));
-  box-shadow:
-    0 2px 10px rgba(22, 163, 74, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.chat-page-indicator--marham.chat-page-indicator--float:hover {
-  border-color: rgba(22, 163, 74, 0.4);
-  box-shadow:
-    0 3px 12px rgba(22, 163, 74, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
-}
-
-@media (min-width: 501px) {
-  .chat-page-indicator--pill {
-    gap: 5px;
-    padding: 3px 10px;
-  }
-
-  .chat-page-indicator--pill .chat-page-indicator__text {
-    font-size: 11px;
-  }
-}
-
-@media (min-width: 769px) {
-  .chat-page-indicator--pill {
-    gap: 4px;
-    padding: 2px 10px;
-  }
-
-  .chat-page-indicator--pill .chat-page-indicator__text {
-    font-size: 10px;
-  }
-}
-
-[data-theme="dark"] .chat-page-indicator--quick-chat {
-  border-color: rgba(56, 97, 251, 0.28);
-  background: linear-gradient(135deg, rgba(15, 30, 70, 0.98) 0%, rgba(20, 40, 90, 0.96) 100%);
-  box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.92),
-    0 1px 5px rgba(0, 0, 0, 0.22);
-  color: #93c5fd;
-}
-
-[data-theme="dark"] .chat-page-indicator--marham {
-  border-color: rgba(34, 197, 94, 0.28);
-  background: linear-gradient(135deg, rgba(7, 41, 24, 0.98) 0%, rgba(11, 56, 35, 0.96) 100%);
-  box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.92),
-    0 1px 5px rgba(0, 0, 0, 0.22);
-  color: #bbf7d0;
-}
-
-[data-theme="dark"] .chat-page-indicator--reopen {
-  border-color: rgba(252, 211, 77, 0.28);
-  background: linear-gradient(135deg, rgba(69, 26, 3, 0.98) 0%, rgba(92, 38, 5, 0.96) 100%);
-  box-shadow:
-    0 0 0 1px rgba(15, 23, 42, 0.92),
-    0 1px 5px rgba(0, 0, 0, 0.22);
-  color: #fcd34d;
-}
-
-[data-theme="dark"] .chat-page-indicator--float,
 [data-theme="dark"] .easybook-paid-badge--float {
   border-color: rgba(255, 255, 255, 0.12);
   box-shadow:
     0 2px 10px rgba(0, 0, 0, 0.2),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="dark"] .chat-page-indicator--quick-chat.chat-page-indicator--float {
-  background: linear-gradient(145deg, rgba(15, 30, 70, 0.82), rgba(20, 40, 90, 0.68));
-}
-
-[data-theme="dark"] .chat-page-indicator--marham.chat-page-indicator--float {
-  background: linear-gradient(145deg, rgba(7, 41, 24, 0.82), rgba(11, 56, 35, 0.68));
-}
-
-.ticket-data-tags__marham-guest-btn {
-  display: block;
-  width: 100%;
-  margin-top: 16px;
-  padding: 11px 14px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 14px;
-  background: linear-gradient(145deg, #22c55e, #15803d);
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 700;
-  font-family: inherit;
-  cursor: pointer;
-  transition: filter 0.15s ease, transform 0.12s ease;
-  box-shadow: 0 2px 10px rgba(22, 163, 74, 0.22);
-}
-
-.ticket-data-tags__marham-guest-btn:hover {
-  filter: brightness(1.03);
-}
-
-.ticket-data-tags__marham-guest-btn:active {
-  transform: scale(0.98);
-}
-
-/* ── Compose dock: کنار جزیره tags ── */
-@keyframes compose-indicators-enter {
-  from {
-    opacity: 0;
-    transform: translateX(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes compose-toggle-badge-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.4) translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-.chat-page-compose-indicators {
-  display: flex;
-  flex-shrink: 0;
-}
-
-.chat-page-compose-indicators--dock {
-  flex-direction: column;
-  justify-content: center;
-  align-self: center;
-  gap: 6px;
-  animation: compose-indicators-enter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.chat-page-compose-indicators--dock .chat-page-compose-indicators__item {
-  display: flex;
-}
-
-.chat-page-compose-indicators--dock .chat-page-indicator,
-.chat-page-compose-indicators--dock .easybook-paid-badge {
-  gap: 5px;
-  padding: 5px 11px;
-  overflow: hidden;
-  transition:
-    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-    padding 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    gap 0.35s ease,
-    border-radius 0.35s ease,
-    transform 0.28s cubic-bezier(0.34, 1.35, 0.64, 1),
-    box-shadow 0.28s ease;
-}
-
-.chat-page-compose-indicators--dock .chat-page-indicator__text,
-.chat-page-compose-indicators--dock .easybook-paid-badge__text {
-  display: inline-block;
-  max-width: 120px;
-  opacity: 1;
-  overflow: hidden;
-  white-space: nowrap;
-  transition:
-    max-width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.32s ease,
-    margin 0.35s ease;
-}
-
-.chat-page-compose-indicators--dock.is-compact:not(.has-expanded) .chat-page-indicator,
-.chat-page-compose-indicators--dock.is-compact:not(.has-expanded) .easybook-paid-badge {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  padding: 0;
-  gap: 0;
-  justify-content: center;
-  border-radius: 50%;
-}
-
-.chat-page-compose-indicators--dock.is-compact:not(.has-expanded) .chat-page-indicator__text,
-.chat-page-compose-indicators--dock.is-compact:not(.has-expanded) .easybook-paid-badge__text {
-  max-width: 0;
-  opacity: 0;
-  margin-inline: 0;
-}
-
-.chat-page-compose-indicators--dock .chat-page-compose-indicators__item.is-user-expanded .chat-page-indicator,
-.chat-page-compose-indicators--dock .chat-page-compose-indicators__item.is-user-expanded .easybook-paid-badge {
-  width: auto;
-  height: auto;
-  min-width: 0;
-  padding: 6px 12px;
-  gap: 5px;
-  border-radius: 999px;
-  transform: scale(1.08);
-  box-shadow:
-    0 4px 18px rgba(15, 23, 42, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
-}
-
-.chat-page-compose-indicators--dock .chat-page-compose-indicators__item.is-user-expanded .chat-page-indicator__text,
-.chat-page-compose-indicators--dock .chat-page-compose-indicators__item.is-user-expanded .easybook-paid-badge__text {
-  max-width: 120px;
-  opacity: 1;
-}
-
-/* variant compose — pill شیشه‌ای */
-.chat-page-indicator--compose,
-.easybook-paid-badge--compose {
-  gap: 5px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.52);
-  box-shadow:
-    0 2px 10px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.chat-page-indicator--quick-chat.chat-page-indicator--compose {
-  border-color: rgba(56, 97, 251, 0.28);
-  background: linear-gradient(145deg, rgba(239, 246, 255, 0.88), rgba(219, 234, 254, 0.72));
-  box-shadow:
-    0 2px 10px rgba(56, 97, 251, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.chat-page-indicator--marham.chat-page-indicator--compose {
-  border-color: rgba(22, 163, 74, 0.28);
-  background: linear-gradient(145deg, rgba(240, 253, 244, 0.88), rgba(220, 252, 231, 0.72));
-  box-shadow:
-    0 2px 10px rgba(22, 163, 74, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.easybook-paid-badge--compose {
-  border-color: rgba(34, 197, 94, 0.28);
-  background: linear-gradient(145deg, rgba(240, 253, 244, 0.88), rgba(220, 252, 231, 0.72));
-  box-shadow:
-    0 2px 10px rgba(34, 197, 94, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-[data-theme="dark"] .chat-page-indicator--compose,
-[data-theme="dark"] .easybook-paid-badge--compose {
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-[data-theme="dark"] .chat-page-indicator--quick-chat.chat-page-indicator--compose {
-  background: linear-gradient(145deg, rgba(15, 30, 70, 0.82), rgba(20, 40, 90, 0.68));
-}
-
-[data-theme="dark"] .chat-page-indicator--marham.chat-page-indicator--compose {
-  background: linear-gradient(145deg, rgba(7, 41, 24, 0.82), rgba(11, 56, 35, 0.68));
-}
-
-[data-theme="dark"] .easybook-paid-badge--compose {
-  background: linear-gradient(145deg, rgba(7, 41, 24, 0.82), rgba(11, 56, 35, 0.68));
-}
-
-/* toggle: آیکن‌های کوچک روی دکمه سه‌نقطه */
-.chat-page-compose-indicators--toggle {
-  position: absolute;
-  inset-inline-end: -4px;
-  top: -22px;
-  flex-direction: row-reverse;
-  align-items: center;
-  gap: 4px;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-compose-indicators__item {
-  pointer-events: auto;
-  animation: compose-toggle-badge-pop 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-compose-indicators__item:nth-child(1) {
-  animation-delay: 0.04s;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-compose-indicators__item:nth-child(2) {
-  animation-delay: 0.1s;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-compose-indicators__item:nth-child(3) {
-  animation-delay: 0.16s;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-indicator,
-.chat-page-compose-indicators--toggle .easybook-paid-badge {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  padding: 0;
-  gap: 0;
-  border-radius: 50%;
-  justify-content: center;
-  box-shadow:
-    0 2px 8px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-
-.chat-page-compose-indicators--toggle .chat-page-indicator__text,
-.chat-page-compose-indicators--toggle .easybook-paid-badge__text {
-  display: none;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-indicator__icon {
-  width: 12px;
-  height: 12px;
-}
-
-.chat-page-compose-indicators--toggle .easybook-paid-badge__check {
-  width: 14px;
-  height: 14px;
-  font-size: 9px;
-}
-
-.chat-page-compose-indicators--toggle .chat-page-indicator__marham-icon {
-  font-size: 10px;
 }

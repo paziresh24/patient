@@ -1,23 +1,22 @@
 /** نمایش ساختاریافته‌ی خلاصه‌ی یک ویزیت برای پزشک. */
 
 import { formatRecordDate } from "./formatRecordDate";
-import "./healthRecord.css";
-import "./healthRecordPage.css";
+import { cn, HR } from "./hrUi";
 
 const list = (v) => (Array.isArray(v) ? v.filter((x) => x != null && String(x).trim() !== "") : []);
 
 function Section({ title, tone, children }) {
   return (
-    <div className={`hr-sum__section${tone ? ` hr-sum__section--${tone}` : ""}`}>
-      <div className="hr-sum__label">{title}</div>
-      <div className="hr-sum__body">{children}</div>
+    <div className={tone === "warn" ? HR.sumWarn : tone === "insight" ? HR.sumInsight : undefined}>
+      <div className={cn(HR.sumLabel, tone === "warn" && HR.sumWarnLabel, tone === "insight" && HR.sumInsightLabel)}>{title}</div>
+      <div className={HR.sumBody}>{children}</div>
     </div>
   );
 }
 
 function Bullets({ items }) {
   return (
-    <ul className="hr-sum__list">
+    <ul className={HR.sumList}>
       {items.map((x, i) => (
         <li key={i}>{x}</li>
       ))}
@@ -51,13 +50,13 @@ export default function VisitSummary({ entry }) {
   const subject = s.subject && s.subject !== "patient" ? s.subject_label || "یکی از نزدیکان" : null;
 
   return (
-    <article className="hr-sum">
-      <header className="hr-sum__head">
+    <article className={HR.sum}>
+      <header className={HR.sumHead}>
         <span>{entry.doctorName ? `دکتر ${entry.doctorName}` : "ویزیت"}</span>
-        <span className="hr-muted">{formatRecordDate(entry.date)}</span>
+        <span className={HR.muted}>{formatRecordDate(entry.date)}</span>
       </header>
-      {entry.editedByDoctor && <span className="hrp-badge hrp-badge--edited">اصلاح‌شده توسط پزشک</span>}
-      {subject && <div className="hr-muted">درباره‌ی: {subject}</div>}
+      {entry.editedByDoctor && <span className={cn(HR.badge, HR.badgeKind.edited)}>اصلاح‌شده توسط پزشک</span>}
+      {subject && <div className={HR.muted}>درباره‌ی: {subject}</div>}
       {s.chief_complaint && <Section title="شکایت اصلی">{s.chief_complaint}</Section>}
       {historyText && <Section title="شرح">{historyText}</Section>}
       {(present.length > 0 || absent.length > 0) && (
@@ -66,7 +65,7 @@ export default function VisitSummary({ entry }) {
             <Bullets items={present.map((x) => (x.detail ? `${x.name}: ${x.detail}` : x.name))} />
           )}
           {absent.length > 0 && (
-            <div className="hr-muted">ندارد: {absent.map((x) => x.name).join("، ")}</div>
+            <div className={HR.muted}>ندارد: {absent.map((x) => x.name).join("، ")}</div>
           )}
         </Section>
       )}

@@ -7,11 +7,11 @@
 import { useEffect, useMemo, useState } from "react";
 import AppSheetModal from "../AppSheetModal";
 import { fetchShareTargets, setItemVisibility, shareItem } from "../../api/healthRecordShare";
-import { showErrorToast, showSuccessToast } from "../../utils/notifications";
+import Button from "@/common/components/atom/button";
+import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
 import { getAvatarColorForUser, getAvatarInitials } from "../UserAvatar";
 import { formatRecordDate } from "./formatRecordDate";
-import "./healthRecordPage.css";
 
 export const EyeOffIcon = ({ size = 15 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -36,7 +36,7 @@ const CloseIcon = () => (
 /** دکمه‌ی «⋮» کنار هر مورد. */
 export function ItemMenuButton({ onClick }) {
   return (
-    <button type="button" className="hrp-icon-btn hrp-item-menu" aria-label="کارهای این مورد" onClick={onClick}>
+    <button type="button" className={cn(HR.iconBtn, HR.itemMenu)} aria-label="کارهای این مورد" onClick={onClick}>
       <MoreIcon />
     </button>
   );
@@ -45,7 +45,7 @@ export function ItemMenuButton({ onClick }) {
 /** نشان کوچک «از همه‌ی پزشک‌ها پنهان است» در پرونده‌ی خود بیمار. */
 export function HiddenMark() {
   return (
-    <span className="hrp-hidden-mark" title="از پزشک‌ها پنهان است" aria-label="از پزشک‌ها پنهان است">
+    <span className={HR.hiddenMark} title="از پزشک‌ها پنهان است" aria-label="از پزشک‌ها پنهان است">
       <EyeOffIcon size={14} />
     </span>
   );
@@ -53,9 +53,9 @@ export function HiddenMark() {
 
 function SheetHead({ title, onClose }) {
   return (
-    <div className="hrp-sheet__head">
-      <div className="hrp-sheet__title">{title}</div>
-      <button type="button" className="hrp-icon-btn hrp-sheet__close" onClick={onClose} aria-label="بستن">
+    <div className={HR.sheetHead}>
+      <div className={HR.sheetTitle}>{title}</div>
+      <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
         <CloseIcon />
       </button>
     </div>
@@ -76,17 +76,17 @@ export function ItemActionsSheet({ open, item, shares = [], onClose, onSend, onH
     if (open) setMore(!onSend);
   }
   const row = (key, title, onClick, danger = false) => (
-    <li key={key}>
-      <button type="button" className="hrp-row hrp-row--button" onClick={onClick}>
-        <span className="hrp-row__main">
-          <span className={`hrp-row__title${danger ? " hrp-danger-text" : ""}`}>{title}</span>
+    <li key={key} className={HR.groupSheetItem}>
+      <button type="button" className={HR.rowButton} onClick={onClick}>
+        <span className={HR.rowMain}>
+          <span className={cn(HR.rowTitle, danger && HR.dangerText)}>{title}</span>
         </span>
       </button>
     </li>
   );
   return (
-    <AppSheetModal open={open} onClose={onClose} className="hrp-sheet" header={<SheetHead title={item?.title || "این مورد"} onClose={onClose} />}>
-      <ul className="hrp-group hrp-group--sheet">
+    <AppSheetModal open={open} onClose={onClose} className={HR.sheet} header={<SheetHead title={item?.title || "این مورد"} onClose={onClose} />}>
+      <ul className={HR.groupSheet}>
         {onSend && row("send", "فرستادن برای پزشک", onSend)}
         {!more && row("more", "بیشتر…", () => setMore(true))}
         {more && onSend && row("hide", "پنهان از پزشک‌ها", onHide)}
@@ -136,10 +136,10 @@ export function SendToDoctorSheet({ open, item, onClose, onSent }) {
     setBusy(true);
     try {
       await shareItem(item.ref, picked.ticket_id);
-      showSuccessToast(`برای ${doctorLabel(picked.name)} فرستاده شد.`);
+      notifySuccess(`برای ${doctorLabel(picked.name)} فرستاده شد.`);
       onSent?.(picked);
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "فرستاده نشد."));
+      notifyError(toUserMessage(err?.message, "فرستاده نشد."));
     } finally {
       setBusy(false);
     }
@@ -149,28 +149,28 @@ export function SendToDoctorSheet({ open, item, onClose, onSent }) {
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className="hrp-sheet"
+      className={HR.sheet}
       header={<SheetHead title="برای چه کسی بفرستم؟" onClose={onClose} />}
       footer={
-        <div className="hrp-sheet__foot">
-          <button type="button" className="hr-btn hr-btn--primary hrs-confirm" disabled={!picked || busy} onClick={send}>
+        <div className={HR.sheetFoot}>
+          <Button block disabled={!picked || busy} onClick={send}>
             {busy ? "در حال فرستادن…" : "فرستادن"}
-          </button>
+          </Button>
         </div>
       }
     >
-      <div className="hrs" dir="rtl">
-        {item?.title && <p className="hrs-note hrs-note--top">{item.title}</p>}
-        {(targets?.length || 0) > 6 && <input className="hrp-input hrs-search" type="search" placeholder="جست‌وجوی نام پزشک" value={q} onChange={(e) => setQ(e.target.value)} />}
-        {targets == null && <p className="hrs-note">در حال باز کردن…</p>}
-        {targets != null && targets.length === 0 && <p className="hrs-note">هنوز با پزشکی گفتگو نکرده‌اید.</p>}
-        <ul className="hrs-visits" role="radiogroup">
+      <div className={HR.hrs} dir="rtl">
+        {item?.title && <p className={cn(HR.hrsNote, HR.hrsNoteTop)}>{item.title}</p>}
+        {(targets?.length || 0) > 6 && <input className={cn(HR.input, HR.hrsSearch)} type="search" placeholder="جست‌وجوی نام پزشک" value={q} onChange={(e) => setQ(e.target.value)} />}
+        {targets == null && <p className={HR.hrsNote}>در حال باز کردن…</p>}
+        {targets != null && targets.length === 0 && <p className={HR.hrsNote}>هنوز با پزشکی گفتگو نکرده‌اید.</p>}
+        <ul className={HR.hrsVisits} role="radiogroup">
           {shown.map((t) => (
             <li key={t.provider_remote_id}>
-              <label className="hrs-visit">
-                <input type="radio" name="hr-send-target" checked={picked?.provider_remote_id === t.provider_remote_id} onChange={() => setPicked(t)} />
+              <label className={HR.hrsVisit}>
+                <input className={HR.hrsCheck} type="radio" name="hr-send-target" checked={picked?.provider_remote_id === t.provider_remote_id} onChange={() => setPicked(t)} />
                 <span
-                  className="hrp-mini-avatar hrs-avatar"
+                  className={cn(HR.miniAvatar, HR.hrsAvatar)}
                   style={{
                     background: getAvatarColorForUser(t.provider_remote_id),
                   }}
@@ -178,15 +178,15 @@ export function SendToDoctorSheet({ open, item, onClose, onSent }) {
                 >
                   {getAvatarInitials(t.name || "پ")}
                 </span>
-                <span className="hrs-visit__main">
-                  <span className="hrs-visit__title">{doctorLabel(t.name)}</span>
-                  {t.last_at && <span className="hrs-sub">آخرین گفتگو {formatRecordDate(t.last_at)}</span>}
+                <span className={HR.hrsVisitMain}>
+                  <span className={HR.hrsVisitTitle}>{doctorLabel(t.name)}</span>
+                  {t.last_at && <span className={HR.hrsSub}>آخرین گفتگو {formatRecordDate(t.last_at)}</span>}
                 </span>
               </label>
             </li>
           ))}
         </ul>
-        <p className="hrs-note">پیامی در گفتگو با همین پزشک فرستاده می‌شود و فقط همین مورد را می‌بیند.</p>
+        <p className={HR.hrsNote}>پیامی در گفتگو با همین پزشک فرستاده می‌شود و فقط همین مورد را می‌بیند.</p>
       </div>
     </AppSheetModal>
   );
@@ -217,10 +217,10 @@ export function HideFromDoctorsSheet({ open, item, grants = [], current, onClose
     setBusy(true);
     try {
       await setItemVisibility(item.ref, target);
-      showSuccessToast(target === "none" ? "دوباره دیده می‌شود." : "پنهان شد.");
+      notifySuccess(target === "none" ? "دوباره دیده می‌شود." : "پنهان شد.");
       onSaved?.(target);
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     } finally {
       setBusy(false);
     }
@@ -232,59 +232,59 @@ export function HideFromDoctorsSheet({ open, item, grants = [], current, onClose
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className="hrp-sheet"
+      className={HR.sheet}
       header={<SheetHead title="پنهان از پزشک‌ها" onClose={onClose} />}
       footer={
-        <div className="hrp-sheet__foot hrs-foot">
-          <button type="button" className="hr-btn hr-btn--primary hrs-confirm" disabled={!canSave || busy} onClick={() => save(mode === "all" ? "all" : ids)}>
+        <div className={cn(HR.sheetFoot, HR.hrsFoot)}>
+          <Button block disabled={!canSave || busy} onClick={() => save(mode === "all" ? "all" : ids)}>
             پنهان کن
-          </button>
+          </Button>
           {hiddenNow && (
-            <button type="button" className="hr-btn hrs-confirm" disabled={busy} onClick={() => save("none")}>
+            <Button block variant="secondary" disabled={busy} onClick={() => save("none")}>
               دوباره نشان بده
-            </button>
+            </Button>
           )}
         </div>
       }
     >
-      <div className="hrs" dir="rtl">
-        {item?.title && <p className="hrs-note hrs-note--top">{item.title}</p>}
-        <ul className="hrs-visits" role="radiogroup">
+      <div className={HR.hrs} dir="rtl">
+        {item?.title && <p className={cn(HR.hrsNote, HR.hrsNoteTop)}>{item.title}</p>}
+        <ul className={HR.hrsVisits} role="radiogroup">
           <li>
-            <label className="hrs-visit">
-              <input type="radio" name="hr-hide-mode" checked={mode === "all"} onChange={() => setMode("all")} />
-              <span className="hrs-visit__main">
-                <span className="hrs-visit__title">همه‌ی پزشک‌ها</span>
-                <span className="hrs-sub">پزشک‌هایی که بعداً اجازه بگیرند هم نمی‌بینند</span>
+            <label className={HR.hrsVisit}>
+              <input className={HR.hrsCheck} type="radio" name="hr-hide-mode" checked={mode === "all"} onChange={() => setMode("all")} />
+              <span className={HR.hrsVisitMain}>
+                <span className={HR.hrsVisitTitle}>همه‌ی پزشک‌ها</span>
+                <span className={HR.hrsSub}>پزشک‌هایی که بعداً اجازه بگیرند هم نمی‌بینند</span>
               </span>
             </label>
           </li>
           {grants.length > 0 && (
             <li>
-              <label className="hrs-visit">
-                <input type="radio" name="hr-hide-mode" checked={mode === "some"} onChange={() => setMode("some")} />
-                <span className="hrs-visit__main">
-                  <span className="hrs-visit__title">فقط پزشک‌های مشخص</span>
+              <label className={HR.hrsVisit}>
+                <input className={HR.hrsCheck} type="radio" name="hr-hide-mode" checked={mode === "some"} onChange={() => setMode("some")} />
+                <span className={HR.hrsVisitMain}>
+                  <span className={HR.hrsVisitTitle}>فقط پزشک‌های مشخص</span>
                 </span>
               </label>
             </li>
           )}
         </ul>
         {mode === "some" && (
-          <ul className="hrs-visits hrs-visits--nested">
+          <ul className={cn(HR.hrsVisits, HR.hrsVisitsNested)}>
             {grants.map((g) => (
               <li key={g.id}>
-                <label className="hrs-visit">
-                  <input type="checkbox" checked={ids.includes(g.id)} onChange={() => toggle(g.id)} />
-                  <span className="hrs-visit__main">
-                    <span className="hrs-visit__title">{doctorLabel(g.grantee_name)}</span>
+                <label className={HR.hrsVisit}>
+                  <input className={HR.hrsCheck} type="checkbox" checked={ids.includes(g.id)} onChange={() => toggle(g.id)} />
+                  <span className={HR.hrsVisitMain}>
+                    <span className={HR.hrsVisitTitle}>{doctorLabel(g.grantee_name)}</span>
                   </span>
                 </label>
               </li>
             ))}
           </ul>
         )}
-        <p className="hrs-note">در پرونده‌ی خودتان سر جایش می‌ماند.</p>
+        <p className={HR.hrsNote}>در پرونده‌ی خودتان سر جایش می‌ماند.</p>
       </div>
     </AppSheetModal>
   );

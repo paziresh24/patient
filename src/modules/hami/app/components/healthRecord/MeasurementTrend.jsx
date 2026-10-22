@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toPersianDigits } from "../../utils/persianDate";
 import { MEASUREMENT } from "../../api/healthRecordStandalone";
 import { formatRecordDate, formatShortDate } from "./formatRecordDate";
+import { cn, HR } from "./hrUi";
+
+const LINE = { fill: "none", stroke: "currentColor", strokeWidth: 2.2, strokeLinejoin: "round", strokeLinecap: "round" };
+const DOT = { fill: "white", stroke: "currentColor", strokeWidth: 2 };
 
 const H = 168;
 const PAD = { top: 14, bottom: 26, right: 40, left: 18 };
@@ -32,7 +36,7 @@ function useWidth() {
 
 const valueText = (bp, d) => toPersianDigits(bp ? `${d.systolic} روی ${d.diastolic}` : `${d.value}`);
 
-export default function MeasurementTrend({ entries, compact = false }) {
+export default function MeasurementTrend({ entries, compact = false, className }) {
   const types = Object.keys(MEASUREMENT).filter((t) => entries.some((e) => e.data?.type === t));
   const [type, setType] = useState(types[0]);
   const [hover, setHover] = useState(null);
@@ -58,50 +62,50 @@ export default function MeasurementTrend({ entries, compact = false }) {
   const shown = hover != null ? points[hover] : last;
 
   return (
-    <div className="hrp-trend">
-      <div className="hrp-trend__head">
-        <span className="hrp-trend__title">{compact ? `روند ${MEASUREMENT[active].label}` : MEASUREMENT[active].label}</span>
-        <span className="hrp-trend__value">
-          <b>{valueText(bp, shown.d)}</b>
-          <span className="hrp-row__meta"> · {formatRecordDate(shown.t)}</span>
+    <div className={cn(HR.trend, className)}>
+      <div className={HR.trendHead}>
+        <span className={HR.trendTitle}>{compact ? `روند ${MEASUREMENT[active].label}` : MEASUREMENT[active].label}</span>
+        <span>
+          <b className={HR.trendValue}>{valueText(bp, shown.d)}</b>
+          <span className={HR.rowMeta}> · {formatRecordDate(shown.t)}</span>
         </span>
       </div>
       {types.length > 1 && (
-        <div className="hrp-chips hrp-chips--small">
+        <div className={cn(HR.chipsBase, HR.chipsFree)}>
           {types.map((t) => (
-            <button key={t} type="button" className={`hrp-chip${active === t ? " is-on" : ""}`} onClick={() => { setType(t); setHover(null); }}>
+            <button key={t} type="button" className={cn(HR.chip, HR.chipSmall, active === t && HR.chipOn)} onClick={() => { setType(t); setHover(null); }}>
               {MEASUREMENT[t].label}
             </button>
           ))}
         </div>
       )}
-      <div ref={ref} className="hrp-trend__plot">
-        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="hrp-trend__svg" role="img" aria-label={`نمودار ${MEASUREMENT[active].label}`} onMouseLeave={() => setHover(null)}>
+      <div ref={ref} className={HR.trendPlot}>
+        <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className={HR.trendSvg} role="img" aria-label={`نمودار ${MEASUREMENT[active].label}`} onMouseLeave={() => setHover(null)}>
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={PAD.left - 6} x2={W - PAD.right + 6} y1={y(v)} y2={y(v)} className="hrp-trend__grid" />
-              <text x={W - 2} y={y(v) + 4} className="hrp-trend__tick" textAnchor="end">
+              <line x1={PAD.left - 6} x2={W - PAD.right + 6} y1={y(v)} y2={y(v)} className="text-slate-100" stroke="currentColor" strokeWidth="1" />
+              <text x={W - 2} y={y(v) + 4} className={HR.trendTick} textAnchor="end">
                 {toPersianDigits(v)}
               </text>
             </g>
           ))}
           {xLabels.map((i) => (
-            <text key={i} x={x(i)} y={H - 6} className="hrp-trend__tick" textAnchor={points.length === 1 ? "middle" : i === 0 ? "end" : i === points.length - 1 ? "start" : "middle"}>
+            <text key={i} x={x(i)} y={H - 6} className={HR.trendTick} textAnchor={points.length === 1 ? "middle" : i === 0 ? "end" : i === points.length - 1 ? "start" : "middle"}>
               {formatShortDate(points[i].t)}
             </text>
           ))}
           {bp ? (
             <>
-              <path d={line((p) => p.d.systolic)} className="hrp-trend__line" />
-              <path d={line((p) => p.d.diastolic)} className="hrp-trend__line hrp-trend__line--2" />
+              <path d={line((p) => p.d.systolic)} {...LINE} className="text-primary" />
+              <path d={line((p) => p.d.diastolic)} {...LINE} className="text-emerald-500" />
             </>
           ) : (
-            <path d={line((p) => p.d.value)} className="hrp-trend__line" />
+            <path d={line((p) => p.d.value)} {...LINE} className="text-primary" />
           )}
           {points.map((p, i) => (
             <g key={p.t + i}>
-              <circle cx={x(i)} cy={y(bp ? p.d.systolic : p.d.value)} r={hover === i ? 5 : 3.5} className="hrp-trend__dot" />
-              {bp && <circle cx={x(i)} cy={y(p.d.diastolic)} r={hover === i ? 5 : 3.5} className="hrp-trend__dot hrp-trend__dot--2" />}
+              <circle cx={x(i)} cy={y(bp ? p.d.systolic : p.d.value)} r={hover === i ? 5 : 3.5} {...DOT} className="text-primary" />
+              {bp && <circle cx={x(i)} cy={y(p.d.diastolic)} r={hover === i ? 5 : 3.5} {...DOT} className="text-emerald-500" />}
               <rect
                 x={x(i) - 16}
                 y={0}
@@ -118,9 +122,9 @@ export default function MeasurementTrend({ entries, compact = false }) {
         </svg>
       </div>
       {bp && (
-        <div className="hrp-trend__legend">
-          <span className="hrp-trend__key" /> بالا
-          <span className="hrp-trend__key hrp-trend__key--2" /> پایین
+        <div className={HR.trendLegend}>
+          <span className={HR.trendKey} /> بالا
+          <span className={cn(HR.trendKey, HR.trendKey2)} /> پایین
         </div>
       )}
     </div>

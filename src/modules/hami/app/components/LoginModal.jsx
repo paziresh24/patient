@@ -3,15 +3,10 @@
  */
 import { useState, useCallback, useRef, useLayoutEffect, useEffect } from "react";
 import { createPortal } from "react-dom";
-import {
-  Stack,
-  TextInput,
-  PasswordInput,
-  Button,
-  Text,
-  Anchor,
-  Loader,
-} from "@mantine/core";
+import Button from "@/common/components/atom/button";
+import TextField from "@/common/components/atom/textField";
+import Loading from "@/common/components/atom/loading";
+import classNames from "@/common/utils/classNames";
 import {
   gozargahRegister,
   gozargahResetPassword,
@@ -20,7 +15,6 @@ import {
 } from "../api/gozargahAuth";
 import { normalizeIranianCell, normalizeDigitsToEnglish, formatIranianMobileDisplay } from "../utils/phoneDigits";
 import { showSuccessToast, showErrorToast } from "../utils/notifications";
-import "./LoginModal.css";
 
 function parseJsonSafe(res) {
   return res
@@ -272,180 +266,152 @@ export default function LoginModal({ opened = true, onSuccess }) {
 
   return createPortal(
     <div
-      className="login-modal"
+      className="fixed inset-x-0 z-[10003] box-border overflow-hidden isolate top-[var(--visual-viewport-offset-y,0px)] h-[var(--viewport-height,100dvh)]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="login-modal-title"
       aria-busy={enteringApp || undefined}
     >
-      <div className="login-modal__backdrop" aria-hidden="true" />
-      <div className="login-modal__viewport" ref={viewportRef}>
-        <div className="login-modal__card">
-          <header className="login-modal__header">
-            <div className="login-modal__title-group">
-              <div className="login-modal__brand" id="login-modal-title">
-                <img
-                  src="/hami-logo.svg"
-                  alt="حامی"
-                  className="login-modal__brand-logo"
-                  width={24}
-                  height={24}
-                  decoding="async"
-                />
-                <span className="login-modal__brand-text">حامی</span>
-                <span className="login-modal__brand-tag">پذیرش ۲۴</span>
-              </div>
+      <div className="absolute inset-0 z-0 pointer-events-none bg-slate-900/60" aria-hidden="true" />
+      <div
+        className="relative z-[1] flex h-full min-h-0 w-full flex-col items-stretch justify-end overflow-hidden overscroll-contain md:items-center md:justify-center md:p-6 [.keyboard-visible_&]:overflow-y-auto [.keyboard-visible_&]:overflow-x-hidden"
+        ref={viewportRef}
+      >
+        <div className="relative flex min-h-0 w-full max-h-[min(var(--viewport-height,100dvh),92dvh)] flex-col overflow-hidden rounded-t-xl bg-white shadow-card animate-[doctor-sheet-in_0.32s_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none md:max-h-[min(calc(var(--viewport-height,100dvh)-48px),92dvh)] md:w-[28rem] md:max-w-full md:rounded-lg [.keyboard-visible_&]:max-h-none">
+          <div className="mx-auto mt-4 h-1 w-11 shrink-0 rounded-full bg-slate-300 md:hidden" aria-hidden="true" />
+          <header className="flex shrink-0 justify-center px-5 pb-2 pt-4">
+            <div className="inline-flex min-w-0 items-center gap-1.5" id="login-modal-title">
+              <img src="/hami-logo.svg" alt="حامی" className="h-6 w-6 shrink-0 rounded-md object-contain" width={24} height={24} decoding="async" />
+              <span className="text-sm font-black leading-none text-slate-800">حامی</span>
+              <span className="whitespace-nowrap rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white">پذیرش ۲۴</span>
             </div>
           </header>
 
-          <div className="login-modal__body">
-            <div className="login-modal__stage">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3 [.keyboard-visible_&]:overflow-y-visible">
+            <div className="relative min-h-[4rem]">
               {step === "phone" && (
-                <form onSubmit={handlePhoneSubmit}>
-                  <Stack gap="lg" className="login-modal__form-stack login-modal__phone-step">
-                    <Text size="sm" c="dimmed" className="login-modal__lead">
-                      برای ادامه، شماره تلفن همراه خود را وارد کنید.
-                    </Text>
-                    <TextInput
-                      ref={phoneInputRef}
-                      label="شماره تلفن همراه"
-                      size="lg"
-                      placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷۸"
-                      value={phoneDisplay}
-                      onChange={handlePhoneChange}
-                      onFocus={handleFieldFocus}
-                      type="tel"
-                      inputMode="numeric"
-                      autoComplete="tel-national"
-                      enterKeyHint="next"
-                      dir="ltr"
-                      disabled={prepLoading}
-                      aria-invalid={phoneInvalid}
-                      classNames={{
-                        input: `login-modal__input-ltr${phoneInvalid ? " login-modal__input--invalid" : ""}`,
-                      }}
-                    />
-                    <Button
-                      type="submit"
-                      fullWidth
-                      loading={prepLoading}
-                      size="lg"
-                      radius="md"
-                      classNames={{ root: "login-modal__primary-btn" }}
-                    >
-                      ادامه
-                    </Button>
-                  </Stack>
+                <form onSubmit={handlePhoneSubmit} className="flex flex-col space-y-5">
+                  <p className="m-0 text-center text-sm leading-relaxed text-slate-500 md:text-start [.keyboard-visible_&]:hidden">
+                    برای ادامه، شماره تلفن همراه خود را وارد کنید.
+                  </p>
+                  <TextField
+                    ref={phoneInputRef}
+                    label="شماره تلفن همراه"
+                    placeholder="مثلاً ۰۹۱۲۱۲۳۴۵۶۷۸"
+                    value={phoneDisplay}
+                    onChange={handlePhoneChange}
+                    onFocus={handleFieldFocus}
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    enterKeyHint="next"
+                    dir="ltr"
+                    disabled={prepLoading}
+                    error={phoneInvalid}
+                    className="text-left tabular-nums [unicode-bidi:isolate]"
+                  />
+                  <Button type="submit" block loading={prepLoading}>
+                    ادامه
+                  </Button>
                 </form>
               )}
 
               {step === "credential" && (
-                <form onSubmit={handleCredentialSubmit}>
-                  <Stack gap="lg" className="login-modal__form-stack">
-                    <div className="login-modal__phone-summary-row">
-                      <Text size="sm" c="dimmed" lineClamp={1} className="login-modal__phone-summary">
-                        <span dir="ltr">{cellDisplay}</span>
-                      </Text>
-                      <Anchor
-                        component="button"
-                        type="button"
-                        size="sm"
-                        fw={500}
-                        c="#3861fb"
-                        underline="never"
-                        className="login-modal__edit-phone"
-                        onClick={goEditPhone}
-                        disabled={loginLoading || enteringApp}
-                      >
-                        ویرایش
-                      </Anchor>
-                    </div>
+                <form onSubmit={handleCredentialSubmit} className="flex flex-col space-y-5">
+                  <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                    <p className="m-0 line-clamp-1 min-w-0 flex-1 text-sm font-semibold tabular-nums text-slate-700">
+                      <span dir="ltr">{cellDisplay}</span>
+                    </p>
+                    <button
+                      type="button"
+                      className="shrink-0 rounded-full px-2.5 py-1 text-[13px] font-medium text-primary hover:bg-primary/10 disabled:text-slate-400 disabled:hover:bg-transparent"
+                      onClick={goEditPhone}
+                      disabled={loginLoading || enteringApp}
+                    >
+                      ویرایش
+                    </button>
+                  </div>
 
-                    {hasStaticPassword ? (
-                      <div className="login-modal__field-block">
-                        <PasswordInput
-                          ref={passwordInputRef}
-                          label="رمز عبور"
-                          description="رمز ثابت این حساب را وارد کنید."
-                          size="lg"
-                          placeholder="رمز خود را وارد کنید"
-                          value={passwordValue}
-                          onChange={(e) => {
-                            setPasswordValue(e.target.value);
-                          }}
-                          onFocus={handleFieldFocus}
-                          autoComplete="current-password"
-                          enterKeyHint="done"
-                          disabled={loginLoading || enteringApp}
-                          radius="md"
-                          classNames={{
-                            wrapper: "login-modal__password-ltr",
-                            innerInput: "login-modal__input-ltr",
-                          }}
-                        />
-                      </div>
-                    ) : (
-                      <div className="login-modal__field-block login-modal__field-block--otp">
-                        <Text size="sm" fw={600} className="login-modal__field-label">
-                          کد پیامک‌شده
-                        </Text>
-                        <Text size="sm" c="dimmed" className="login-modal__field-hint">
-                          کد چهار رقمی ارسال‌شده را وارد کنید.
-                        </Text>
-                        <div className="login-modal__otp-zone" dir="ltr">
-                          <div className="login-modal__otp-shell">
-                            <input
-                              ref={otpInputRef}
-                              className="login-modal__otp-native"
-                              type="text"
-                              inputMode="numeric"
-                              autoComplete="one-time-code"
-                              enterKeyHint="done"
-                              maxLength={4}
-                              value={otpValue}
-                              onChange={handleOtpChange}
-                              onFocus={handleFieldFocus}
-                              disabled={loginLoading || enteringApp}
-                              aria-label="کد تأیید چهار رقمی"
-                              dir="ltr"
-                            />
-                            <div className="login-modal__otp-cells" aria-hidden>
-                              {[0, 1, 2, 3].map((i) => (
-                                <div
-                                  key={i}
-                                  className={`login-modal__otp-cell ${
-                                    otpValue.length === i ? "login-modal__otp-cell--active" : ""
-                                  } ${otpValue.length > i ? "login-modal__otp-cell--filled" : ""}`}
-                                >
-                                  <span dir="ltr">{otpValue[i] ?? "\u00a0"}</span>
-                                </div>
-                              ))}
-                            </div>
+                  {hasStaticPassword ? (
+                    <TextField
+                      ref={passwordInputRef}
+                      type="password"
+                      label="رمز عبور"
+                      helperText="رمز ثابت این حساب را وارد کنید."
+                      placeholder="رمز خود را وارد کنید"
+                      value={passwordValue}
+                      onChange={(e) => {
+                        setPasswordValue(e.target.value);
+                      }}
+                      onFocus={handleFieldFocus}
+                      autoComplete="current-password"
+                      enterKeyHint="done"
+                      disabled={loginLoading || enteringApp}
+                      dir="ltr"
+                      className="text-left [unicode-bidi:isolate]"
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-2.5">
+                      <p className="m-0 text-sm font-semibold text-slate-800">کد پیامک‌شده</p>
+                      <p className="m-0 text-sm leading-normal text-slate-500 [.keyboard-visible_&]:hidden">
+                        کد چهار رقمی ارسال‌شده را وارد کنید.
+                      </p>
+                      <div className="w-full [unicode-bidi:isolate]" dir="ltr">
+                        <div className="relative mx-auto mt-1 w-full max-w-full md:max-w-[16rem]">
+                          <input
+                            ref={otpInputRef}
+                            className="absolute inset-0 z-[2] h-full w-full cursor-text border-none text-left text-[16px] opacity-0"
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="one-time-code"
+                            enterKeyHint="done"
+                            maxLength={4}
+                            value={otpValue}
+                            onChange={handleOtpChange}
+                            onFocus={handleFieldFocus}
+                            disabled={loginLoading || enteringApp}
+                            aria-label="کد تأیید چهار رقمی"
+                            dir="ltr"
+                          />
+                          <div className="pointer-events-none relative z-[1] grid grid-cols-4 items-stretch gap-2.5" dir="ltr" aria-hidden>
+                            {[0, 1, 2, 3].map((i) => (
+                              <div
+                                key={i}
+                                className={classNames(
+                                  "flex min-h-[52px] w-full items-center justify-center rounded-lg border bg-white text-xl font-semibold tabular-nums text-slate-800 transition-colors motion-reduce:transition-none [.keyboard-visible_&]:min-h-[46px]",
+                                  otpValue.length === i
+                                    ? "border-primary ring-2 ring-primary/20"
+                                    : otpValue.length > i
+                                      ? "border-primary/40"
+                                      : "border-slate-300",
+                                )}
+                              >
+                                <span dir="ltr">{otpValue[i] ?? " "}</span>
+                              </div>
+                            ))}
                           </div>
                         </div>
                       </div>
-                    )}
+                    </div>
+                  )}
 
-                    <Button
-                      type="submit"
-                      fullWidth
-                      loading={loginLoading || enteringApp}
-                      size="lg"
-                      radius="md"
-                      classNames={{ root: "login-modal__primary-btn" }}
-                    >
-                      ورود
-                    </Button>
-                  </Stack>
+                  <Button type="submit" block loading={loginLoading || enteringApp}>
+                    ورود
+                  </Button>
                 </form>
               )}
 
               {enteringApp && (
-                <div className="login-modal__boot-overlay" role="status" aria-live="polite" aria-busy="true">
-                  <Loader color="#3861fb" size="md" type="oval" />
-                  <Text size="md" fw={600} ta="center" className="login-modal__boot-overlay-text">
+                <div
+                  className="absolute inset-0 z-[6] -mx-5 -mt-3 -mb-5 flex flex-col items-center justify-center gap-3.5 bg-white/80 p-5 backdrop-blur-md"
+                  role="status"
+                  aria-live="polite"
+                  aria-busy="true"
+                >
+                  <Loading className="text-primary" />
+                  <p className="m-0 max-w-[16rem] text-center text-base font-semibold leading-normal text-slate-500">
                     در حال بارگذاری صفحات…
-                  </Text>
+                  </p>
                 </div>
               )}
             </div>

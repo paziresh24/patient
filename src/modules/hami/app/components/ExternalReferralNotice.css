@@ -1,21 +1,4 @@
-.ext-ref-notice {
-  margin: 0 0 1rem;
-  padding: 0.9rem 1rem;
-  border-radius: 12px;
-  background: #fff6d6;
-  border: 1px solid #e2c15a;
-  color: #5c3b00;
-}
-.ext-ref-notice__title {
-  font-weight: 700;
-  font-size: 0.95rem;
-  margin-bottom: 0.25rem;
-}
-.ext-ref-notice__text {
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.9;
-}
+/* فقط برای دکمه‌ی گزارش در ChatPage.jsx (ext-ref-notice__link)؛ وقتی ChatPage به Tailwind رفت پاک شود */
 .ext-ref-notice__link {
   margin-top: 0.4rem;
   padding: 0.35rem 0;
@@ -28,32 +11,3 @@
   font: inherit;
   font-size: 0.8125rem;
 }
-
-.ext-ref-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  background: rgba(20, 24, 33, 0.45);
-}
-.ext-ref-modal__card {
-  width: min(480px, 100%);
-  max-height: 90dvh;
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 1.25rem 1rem 1.5rem;
-  border-radius: 20px 20px 0 0;
-  background: var(--color-bg-secondary, #fff);
-  color: var(--color-text-primary, #262626);
-}
-.ext-ref-modal__card h3 { margin: 0 0 0.5rem; }
-.ext-ref-modal__card p, .ext-ref-modal__card small { font-size: 0.875rem; line-height: 1.9; }
-.ext-ref-modal__card fieldset { border: 0; padding: 0; margin: 0.75rem 0; }
-.ext-ref-modal__card legend { font-weight: 700; margin-bottom: 0.25rem; }
-.ext-ref-modal__opt { display: flex; gap: 0.5rem; align-items: center; min-height: 44px; font-size: 0.875rem; }
-.ext-ref-modal__actions { display: flex; gap: 0.5rem; margin: 1rem 0 0.5rem; }
-.ext-ref-modal__actions button { min-height: 44px; padding: 0 1.25rem; border-radius: 10px; border: 1px solid #c9d0db; background: transparent; cursor: pointer; font: inherit; color: inherit; }
-.ext-ref-modal__actions .ext-ref-modal__primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
-.ext-ref-modal__actions button:disabled { opacity: 0.5; cursor: default; }

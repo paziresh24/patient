@@ -8,15 +8,14 @@ import {
   useMemo,
 } from "react";
 import { createPortal } from "react-dom";
-import { modals } from "@mantine/modals";
-import { Text, Group, Button, Stack, Box } from "@mantine/core";
+import Modal from "@/common/components/atom/modal";
+import classNames from "@/common/utils/classNames";
 import { subscribeToExternalAlerts } from "../api/wsShared";
 import {
   getVisitReadinessAlertsEnabled,
   VISIT_READINESS_ALERT_CATEGORY,
 } from "../utils/visitReadinessPreference";
 import { playExternalAlertChime } from "../utils/playExternalAlertChime";
-import "./GlobalExternalAlerts.css";
 
 const MAX_SEEN_IDS = 400;
 /** حداکثر تعداد نوار پیش‌نمایش در حالت جمع‌شده؛ بقیه از طریق «نمایش همه» */
@@ -43,7 +42,7 @@ export function ExternalPushPreviewAnchor({ variant }) {
   return (
     <div
       ref={ref}
-      className={`external-push-preview-anchor external-push-preview-anchor--${variant || "app"}`}
+      className="external-push-preview-anchor box-border block min-h-0 w-full shrink-0 empty:hidden"
     />
   );
 }
@@ -57,7 +56,7 @@ function renderStripTitle(title) {
     return (
       <span
         key={`${part}-${i}`}
-        className={isQuoted ? "external-push-strip__title-quoted" : "external-push-strip__title-text"}
+        className={isQuoted ? "font-extrabold text-primary" : "font-semibold"}
       >
         {part}
       </span>
@@ -82,7 +81,7 @@ function renderQuotedInlineText(value, normalClassName, quotedClassName) {
   });
 }
 
-function BellGlyph({ className = "external-push-modal__icon-svg" }) {
+function BellGlyph({ className = "h-[1.15rem] w-[1.15rem]" }) {
   return (
     <svg
       className={className}
@@ -100,68 +99,74 @@ function BellGlyph({ className = "external-push-modal__icon-svg" }) {
   );
 }
 
-function AlertModalBody({ a, onCloseClick }) {
+function AlertModalBody({ a, title, onCloseClick }) {
   return (
-    <>
-      <Stack gap="sm" className="external-push-modal__stack">
-        <Text component="p" className="external-push-modal__message" fz="sm" lh={1.6}>
-          {String(a.message || "")}
-        </Text>
+    <div className="flex flex-col gap-2.5" dir="rtl">
+      <div className="flex w-full items-center gap-2.5 border-b border-slate-100 pb-3 text-start">
+        <span className="inline-flex h-[2.15rem] w-[2.15rem] shrink-0 items-center justify-center rounded-[11px] bg-primary/10 text-primary" aria-hidden>
+          <BellGlyph />
+        </span>
+        <span className="min-w-0 flex-1 whitespace-normal text-[0.92rem] font-extrabold leading-[1.45] text-slate-900 [overflow-wrap:anywhere]">
+          {title}
+        </span>
+        <button
+          type="button"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white p-0 text-slate-500 active:bg-slate-100 hover:text-slate-900"
+          onClick={onCloseClick}
+          aria-label="بستن"
+          title="بستن"
+        >
+          <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+            <path d="M5 5l10 10M15 5L5 15" />
+          </svg>
+        </button>
+      </div>
 
-        {a.quote ? (
-          <Box className="external-push-modal__quote">
-            <span className="external-push-modal__quote-mark" aria-hidden>
-              «
-            </span>
-            <Text component="p" className="external-push-modal__quote-text" fz="xs" lh={1.55}>
-              {renderQuotedInlineText(
-                a.quote,
-                "external-push-modal__inline-text",
-                "external-push-modal__inline-quoted"
-              )}
-            </Text>
-          </Box>
-        ) : null}
+      <p className="m-0 text-[0.84rem] font-bold leading-[1.55] text-slate-800">{String(a.message || "")}</p>
 
-        {a.price != null && String(a.price).trim() !== "" ? (
-          <div className="external-push-modal__price">
-            <span className="external-push-modal__price-icon" aria-hidden>
-              $
-            </span>
-            <span className="external-push-modal__price-value">{String(a.price)}</span>
-          </div>
-        ) : null}
+      {a.quote ? (
+        <div className="relative rounded-[14px] border border-slate-200 border-s-[3px] border-s-primary bg-slate-50 px-3 py-2.5">
+          <span className="pointer-events-none absolute end-2 top-1 select-none font-serif text-[1.45rem] leading-none text-primary/20" aria-hidden>
+            «
+          </span>
+          <p className="m-0 pe-[1.1rem] text-[0.9rem] font-semibold leading-[1.65] text-slate-600">
+            {renderQuotedInlineText(a.quote, "text-[0.78rem] font-bold", "text-[0.92rem] font-extrabold text-primary")}
+          </p>
+        </div>
+      ) : null}
 
-        <Group gap="xs" wrap="wrap" justify="flex-end" mt={4} className="external-push-modal__actions">
-          {Array.isArray(a.buttons)
-            ? a.buttons.map((b, i) => (
-                <Button
-                  key={`${String(b.url)}-${i}`}
-                  component="a"
-                  href={String(b.url || "#")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  variant="filled"
-                  size="xs"
-                  radius="xl"
-                  className="external-push-modal__btn-link"
-                >
-                  {String(b.text || "")}
-                </Button>
-              ))
-            : null}
-          <Button
-            variant="default"
-            size="xs"
-            radius="xl"
-            className="external-push-modal__btn-close"
-            onClick={onCloseClick}
-          >
-            بستن
-          </Button>
-        </Group>
-      </Stack>
-    </>
+      {a.price != null && String(a.price).trim() !== "" ? (
+        <div className="inline-flex flex-row items-center gap-1.5 self-start rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1.5">
+          <span className="inline-flex h-[1.15rem] w-[1.15rem] items-center justify-center rounded-full bg-amber-500/20 text-[0.7rem] font-extrabold leading-none text-amber-800" aria-hidden>
+            $
+          </span>
+          <span className="whitespace-pre-wrap text-[0.78rem] font-bold leading-[1.35] text-amber-900 [word-break:break-word]">{String(a.price)}</span>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
+        {Array.isArray(a.buttons)
+          ? a.buttons.map((b, i) => (
+              <a
+                key={`${String(b.url)}-${i}`}
+                href={String(b.url || "#")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press inline-flex items-center justify-center rounded-full bg-primary px-3.5 py-1.5 text-xs font-bold text-white no-underline hover:bg-[#2f55e6]"
+              >
+                {String(b.text || "")}
+              </a>
+            ))
+          : null}
+        <button
+          type="button"
+          className="press inline-flex cursor-pointer items-center justify-center rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:text-primary"
+          onClick={onCloseClick}
+        >
+          بستن
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -173,6 +178,8 @@ export default function GlobalExternalAlerts({ children }) {
   const [previews, setPreviews] = useState([]);
   const [previewListExpanded, setPreviewListExpanded] = useState(false);
   const [swipeOffsets, setSwipeOffsets] = useState({});
+  /** اعلان‌هایی که مودال کامل‌شان باز است: [{ id, alert }] */
+  const [openModals, setOpenModals] = useState([]);
   const seenIdsRef = useRef(new Set());
   const timersRef = useRef(new Map());
   const expiresAtRef = useRef(new Map());
@@ -208,11 +215,7 @@ export default function GlobalExternalAlerts({ children }) {
   }, []);
 
   const closeModalSafe = useCallback((id) => {
-    try {
-      modals.close(id);
-    } catch {
-      /* noop */
-    }
+    setOpenModals((list) => (list.some((m) => m.id === id) ? list.filter((m) => m.id !== id) : list));
   }, []);
 
   const removePreview = useCallback((id) => {
@@ -296,68 +299,7 @@ export default function GlobalExternalAlerts({ children }) {
         timersRef.current.set(id, t);
       }
 
-      const innerTitle = a.title || "اعلان";
-
-      const closeAllForThis = () => {
-        clearTimer(id);
-        closeModalSafe(id);
-      };
-
-      modals.open({
-        modalId: id,
-        centered: true,
-        dir: "rtl",
-        size: "26rem",
-        radius: "lg",
-        withCloseButton: false,
-        closeOnClickOutside: false,
-        overlayProps: {
-          backgroundOpacity: 0.42,
-          blur: 6,
-          color: "#0f172a",
-        },
-        classNames: {
-          root: "external-push-modal__root",
-          inner: "external-push-modal__inner",
-          content: "external-push-modal__content",
-          header: "external-push-modal__header",
-          body: "external-push-modal__body",
-          title: "external-push-modal__title-wrap",
-          close: "external-push-modal__close",
-        },
-        title: (
-          <div className="external-push-modal__title-row">
-            <span className="external-push-modal__icon-ring" aria-hidden>
-              <BellGlyph />
-            </span>
-            <span className="external-push-modal__title-text">{innerTitle}</span>
-            <button
-              type="button"
-              className="external-push-modal__header-close"
-              onClick={closeAllForThis}
-              aria-label="بستن"
-              title="بستن"
-            >
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                aria-hidden
-              >
-                <path d="M5 5l10 10M15 5L5 15" />
-              </svg>
-            </button>
-          </div>
-        ),
-        children: <AlertModalBody a={a} onCloseClick={closeAllForThis} />,
-        onClose: () => {
-          clearTimer(id);
-        },
-      });
+      setOpenModals((list) => (list.some((m) => m.id === id) ? list : [...list, { id, alert: a }]));
     },
     [clearTimer, removePreview, closeModalSafe]
   );
@@ -451,7 +393,12 @@ export default function GlobalExternalAlerts({ children }) {
   const previewHost =
     previews.length > 0 ? (
       <div
-        className={`external-push-strip-host${isFloatingFallback ? " external-push-strip-host--floating" : " external-push-strip-host--inline"}`}
+        className={classNames(
+          "box-border flex flex-col items-stretch gap-2",
+          isFloatingFallback
+            ? "pointer-events-none fixed inset-x-3 top-[max(10px,env(safe-area-inset-top,0px))] z-[10050] mx-auto w-[min(420px,calc(100%-24px))] max-w-[min(420px,calc(100%-24px))] [&>*]:pointer-events-auto"
+            : "relative w-full"
+        )}
         dir="rtl"
         id="external-push-preview-list"
       >
@@ -463,7 +410,7 @@ export default function GlobalExternalAlerts({ children }) {
             return (
           <div
             key={id}
-            className="external-push-strip"
+            className="relative box-border flex w-full shrink-0 cursor-pointer touch-pan-y items-center gap-2 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card animate-[doctor-fade-up_0.42s_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none"
             style={{
               opacity: Math.max(0.45, 1 - Math.abs((swipeOffsets[id] || 0) / 220)),
               transition: draggingIdsRef.current.has(id) ? "none" : "opacity 160ms ease",
@@ -492,7 +439,7 @@ export default function GlobalExternalAlerts({ children }) {
             aria-label={`اعلان: ${a.title || "اعلان"} — برای جزئیات کلیک یا Enter بزنید`}
           >
             <span
-              className="external-push-strip__swipe-dismiss-indicator"
+              className="pointer-events-none absolute end-3 top-1/2 inline-flex h-[1.2rem] w-[1.2rem] items-center justify-center rounded-full border border-red-200 bg-red-50 text-[0.66rem] font-extrabold leading-none text-red-600"
               style={{
                 opacity: revealProgress,
                 transform: `translateY(-50%) scale(${0.5 + revealProgress * 0.9})`,
@@ -502,19 +449,19 @@ export default function GlobalExternalAlerts({ children }) {
               ✕
             </span>
             <div
-              className="external-push-strip__content"
+              className="box-border flex w-full min-w-0 items-center gap-2 py-2 pe-[0.65rem] ps-2 will-change-transform max-[480px]:gap-[0.45rem]"
               style={{
                 transform: `translateX(${swipeX}px)`,
                 transition: draggingIdsRef.current.has(id) ? "none" : "transform 160ms ease",
               }}
             >
-              <span className="external-push-strip__icon-ring" aria-hidden>
-                <BellGlyph className="external-push-strip__icon-svg" />
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary" aria-hidden>
+                <BellGlyph className="block h-[1.05rem] w-[1.05rem]" />
               </span>
-              <p className="external-push-strip__title">{renderStripTitle(a.title)}</p>
+              <p className="m-0 line-clamp-2 min-w-0 flex-1 whitespace-normal text-start text-[0.8rem] font-bold leading-[1.45] text-slate-900 [word-break:break-word] max-[480px]:text-[0.74rem]">{renderStripTitle(a.title)}</p>
               <button
                 type="button"
-                className="external-push-strip__view-btn"
+                className="press shrink-0 cursor-pointer whitespace-nowrap rounded-full border-none bg-primary px-[0.7rem] py-1 text-[0.7rem] font-bold leading-[1.35] text-white max-[480px]:px-[0.55rem] max-[480px]:text-[0.66rem]"
                 onClick={(e) => {
                   e.stopPropagation();
                   openFullModal(id, a);
@@ -524,7 +471,7 @@ export default function GlobalExternalAlerts({ children }) {
               </button>
               <button
                 type="button"
-                className="external-push-strip__close"
+                className="press inline-flex h-[1.65rem] w-[1.65rem] shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-50 p-0 text-slate-500 hover:text-slate-900"
                 aria-label="بستن اعلان"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -543,26 +490,26 @@ export default function GlobalExternalAlerts({ children }) {
         {hasOverflow && !previewListExpanded ? (
           <button
             type="button"
-            className="external-push-strip-list-toggle"
+            className="press flex w-full cursor-pointer flex-wrap items-center justify-center gap-[0.45rem] rounded-full border border-slate-200 bg-white px-3 py-[0.4rem] text-[0.72rem] font-bold text-slate-500 hover:text-primary"
             onClick={() => setPreviewListExpanded(true)}
             aria-expanded="false"
             aria-controls="external-push-preview-list"
           >
-            <span className="external-push-strip-list-toggle__label">
+            <span className="font-semibold opacity-90">
               {hiddenPreviewCount} اعلان دیگر
             </span>
-            <span className="external-push-strip-list-toggle__action">نمایش همه</span>
+            <span className="font-extrabold text-primary">نمایش همه</span>
           </button>
         ) : null}
         {hasOverflow && previewListExpanded ? (
           <button
             type="button"
-            className="external-push-strip-list-toggle external-push-strip-list-toggle--collapse"
+            className="press flex w-full cursor-pointer flex-wrap items-center justify-center gap-[0.45rem] rounded-full border border-slate-200 bg-slate-50 px-3 py-[0.4rem] text-[0.72rem] font-bold text-slate-500 hover:text-primary"
             onClick={() => setPreviewListExpanded(false)}
             aria-expanded="true"
             aria-controls="external-push-preview-list"
           >
-            <span className="external-push-strip-list-toggle__action">جمع‌کردن لیست</span>
+            <span className="font-extrabold text-primary">جمع‌کردن لیست</span>
           </button>
         ) : null}
       </div>
@@ -571,6 +518,30 @@ export default function GlobalExternalAlerts({ children }) {
   return (
     <ExternalAlertsAnchorContext.Provider value={ctxValue}>
       {children}
+      {openModals.map(({ id, alert: a }) => (
+        <Modal
+          key={id}
+          isOpen
+          dismissible={false}
+          bindHistory={false}
+          noHeader
+          noLine
+          name={`external-alert-${id}`}
+          onClose={() => {
+            clearTimer(id);
+            closeModalSafe(id);
+          }}
+        >
+          <AlertModalBody
+            a={a}
+            title={a.title || "اعلان"}
+            onCloseClick={() => {
+              clearTimer(id);
+              closeModalSafe(id);
+            }}
+          />
+        </Modal>
+      ))}
       {portalTarget && previewHost ? createPortal(previewHost, portalTarget) : null}
     </ExternalAlertsAnchorContext.Provider>
   );

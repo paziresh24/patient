@@ -47,10 +47,19 @@ export function systemMessageKind(message) {
   return { icon: "info", tone: "gray" };
 }
 
+const TONE = {
+  green: "bg-emerald-50 text-emerald-700",
+  red: "bg-red-50 text-red-800",
+  blue: "bg-blue-50 text-blue-800",
+  amber: "bg-amber-100 text-amber-800",
+  purple: "bg-violet-100 text-violet-700",
+  gray: "bg-slate-100 text-slate-600",
+};
+
 export default function SystemMessageIcon({ message }) {
   const { icon, tone } = systemMessageKind(message);
   return (
-    <span className={`message-item__system-icon message-item__system-icon--${tone}`} aria-hidden="true">
+    <span className={`message-item__system-icon inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full ${TONE[tone] || TONE.gray}`} aria-hidden="true">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d={PATHS[icon]} />
       </svg>

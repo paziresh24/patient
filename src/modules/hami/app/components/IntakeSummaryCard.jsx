@@ -6,15 +6,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTicketIntakeSession } from "../api/smartIntake";
 import { labelSlotKeyFa } from "../utils/smartIntakePlaybook";
-import "./IntakeSummaryCard.css";
+import classNames from "@/common/utils/classNames";
 import { toUserMessage } from "../utils/userMessage";
 
 const STATUS_META = {
-  active: { label: "در حال جمع‌آوری", className: "is-active" },
-  completed: { label: "تکمیل‌شده", className: "is-completed" },
-  paused: { label: "متوقف", className: "is-paused" },
-  failed: { label: "ناموفق", className: "is-failed" },
+  active: { label: "در حال جمع‌آوری", className: "bg-primary/[0.14] text-blue-700" },
+  completed: { label: "تکمیل‌شده", className: "bg-emerald-500/[0.14] text-emerald-700" },
+  paused: { label: "متوقف", className: "bg-amber-500/[0.16] text-amber-700" },
+  failed: { label: "ناموفق", className: "bg-red-500/[0.14] text-red-700" },
 };
+
+const SHELL = "intake-summary__shell overflow-hidden rounded-2xl border border-white/55 bg-gradient-to-br from-white/90 via-blue-50/85 to-emerald-50/80 shadow-[0_6px_18px_rgba(15,23,42,0.07)] backdrop-blur-lg";
+const ICON = "grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg border border-primary/20 bg-gradient-to-br from-primary/15 to-teal-500/10 text-blue-700";
+const TITLE = "whitespace-nowrap text-[0.8rem] font-extrabold leading-tight tracking-tight text-slate-900 md:text-[0.84rem]";
+const HEADER = "flex min-w-0 flex-1 items-center gap-2 border-0 bg-transparent py-[7px] pl-2.5 pr-1 text-start";
+const DISMISS = "grid w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-slate-500 transition-colors hover:bg-slate-400/10 hover:text-slate-900 active:scale-95";
+const EMPTY = "m-0 mx-3 mt-2 text-[0.76rem] leading-[1.4] text-slate-500";
 
 function slotLabel(key) {
   return labelSlotKeyFa(key);
@@ -102,7 +109,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
 
   const statusMeta = STATUS_META[session?.status] || {
     label: session?.status || "نامشخص",
-    className: "is-unknown",
+    className: "bg-slate-400/[0.18] text-slate-600",
   };
 
   useEffect(() => {
@@ -143,9 +150,9 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
 
   if (loading && !session) {
     return (
-      <div className="intake-summary intake-summary--panel intake-summary--loading" dir="rtl">
-        <div className="intake-summary__shell">
-          <span className="intake-summary__loading-dot" aria-hidden />
+      <div className="w-full" dir="rtl">
+        <div className={classNames(SHELL, "flex items-center gap-2 px-3 py-2 text-[0.78rem] font-semibold text-slate-500")}>
+          <span className="h-[7px] w-[7px] animate-pulse rounded-full bg-primary" aria-hidden />
           <span>در حال بارگذاری خلاصه…</span>
         </div>
       </div>
@@ -154,21 +161,21 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
 
   if (!session && !error) {
     return (
-      <div className="intake-summary intake-summary--panel" dir="rtl">
-        <div className="intake-summary__shell">
-          <div className="intake-summary__top">
-            <div className="intake-summary__header intake-summary__header--static">
-              <span className="intake-summary__icon" aria-hidden>
+      <div className="w-full" dir="rtl">
+        <div className={SHELL}>
+          <div className="flex min-h-[42px] items-stretch">
+            <div className={HEADER}>
+              <span className={ICON} aria-hidden>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
                 </svg>
               </span>
-              <span className="intake-summary__title">خلاصه دستیار</span>
+              <span className={TITLE}>خلاصه دستیار</span>
             </div>
             {onClose && (
               <button
                 type="button"
-                className="intake-summary__dismiss"
+                className={DISMISS}
                 onClick={onClose}
                 aria-label="بستن"
                 title="بستن"
@@ -180,8 +187,8 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
               </button>
             )}
           </div>
-          <div className="intake-summary__body">
-            <p className="intake-summary__empty">هنوز جلسه‌ای برای دستیار ثبت نشده.</p>
+          <div className="border-t border-slate-400/[0.14] pb-2">
+            <p className={EMPTY}>هنوز جلسه‌ای برای دستیار ثبت نشده.</p>
           </div>
         </div>
       </div>
@@ -190,28 +197,28 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
 
   return (
     <section
-      className="intake-summary intake-summary--panel"
+      className="w-full"
       dir="rtl"
       aria-label="خلاصه پرسش‌های دستیار هوشمند"
     >
-      <div className="intake-summary__shell">
-        <div className="intake-summary__top">
-          <div className="intake-summary__header intake-summary__header--static">
-            <span className="intake-summary__icon" aria-hidden>
+      <div className={SHELL}>
+        <div className="flex min-h-[42px] items-stretch">
+          <div className={HEADER}>
+            <span className={ICON} aria-hidden>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
               </svg>
             </span>
-            <div className="intake-summary__header-main">
-              <div className="intake-summary__title-row">
-                <span className="intake-summary__title">خلاصه دستیار</span>
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-[5px]">
+                <span className={TITLE}>خلاصه دستیار</span>
                 {session && (
                   <>
-                    <span className={`intake-summary__badge ${statusMeta.className}`}>
+                    <span className={classNames("inline-flex items-center rounded-full px-[7px] py-px text-[0.64rem] font-extrabold leading-[1.35]", statusMeta.className)}>
                       {statusMeta.label}
                     </span>
                     {session.questions_asked != null && (
-                      <span className="intake-summary__qcount">
+                      <span className="text-[0.64rem] font-bold text-slate-500">
                         {Number(session.questions_asked).toLocaleString("fa-IR")} سوال
                       </span>
                     )}
@@ -223,7 +230,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
           {onClose && (
             <button
               type="button"
-              className="intake-summary__dismiss"
+              className={DISMISS}
               onClick={onClose}
               aria-label="بستن"
               title="بستن"
@@ -245,38 +252,38 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
           )}
         </div>
 
-        <div className="intake-summary__body">
+        <div className="border-t border-slate-400/[0.14] pb-2">
           {error && (
-            <p className="intake-summary__error" role="alert">
+            <p className="m-0 mx-3 mt-2 text-[0.76rem] text-red-700" role="alert">
               {error}
             </p>
           )}
           {session?.status === "failed" && session.last_error_message && (
-            <p className="intake-summary__failed-note">
+            <p className="m-0 mx-2.5 mt-2 rounded-lg border border-red-500/20 bg-red-50/90 px-2 py-1.5 text-[0.72rem] leading-[1.4] text-red-700">
               {String(session.last_error_message).slice(0, 120)}
             </p>
           )}
           {slots.length > 0 ? (
-            <div className="intake-summary__carousel-wrap">
+            <div className="mt-2">
               <ul
-                className="intake-summary__slots"
+                className="m-0 flex list-none flex-row snap-x snap-mandatory gap-2 overflow-y-hidden overflow-x-auto overscroll-x-contain px-2.5 [-webkit-overflow-scrolling:touch] [scroll-padding-inline:10px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 ref={carouselRef}
                 onScroll={handleCarouselScroll}
               >
                 {slots.map(([key, value]) => (
-                  <li key={key} className="intake-summary__slot">
-                    <span className="intake-summary__slot-key">{slotLabel(key)}</span>
-                    <span className="intake-summary__slot-val">{formatSlotValue(value)}</span>
+                  <li key={key} className="intake-summary__slot box-border w-[min(220px,72vw)] flex-none snap-center rounded-xl border border-slate-400/20 bg-white/80 px-3 py-2.5 md:w-60">
+                    <span className="mb-1 block text-[0.68rem] font-extrabold text-blue-700">{slotLabel(key)}</span>
+                    <span className="block whitespace-pre-wrap break-words text-[0.78rem] font-medium leading-[1.4] text-slate-800">{formatSlotValue(value)}</span>
                   </li>
                 ))}
               </ul>
               {slots.length > 1 && (
-                <div className="intake-summary__dots" role="tablist" aria-label="اسلایدهای خلاصه">
+                <div className="flex justify-center gap-[5px] pb-0.5 pt-2" role="tablist" aria-label="اسلایدهای خلاصه">
                   {slots.map(([key], i) => (
                     <button
                       key={`dot-${key}`}
                       type="button"
-                      className={`intake-summary__dot${i === carouselIndex ? " is-active" : ""}`}
+                      className={classNames("h-1.5 w-1.5 cursor-pointer rounded-full border-0 p-0", i === carouselIndex ? "bg-primary" : "bg-slate-400/45")}
                       aria-label={`مورد ${i + 1}`}
                       aria-current={i === carouselIndex ? "true" : undefined}
                       onClick={() => scrollToSlot(i)}
@@ -286,17 +293,17 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
               )}
             </div>
           ) : doctorSummary ? (
-            <div className="intake-summary__brief">
+            <div className="mx-2.5 mt-2 rounded-[10px] border border-slate-400/[0.18] bg-white/70 px-2.5 py-2">
               {doctorSummary
                 .split("\n")
                 .slice(0, 3)
                 .map((line, i) => (
-                  <p key={`sum-${i}`}>{line.replace(/^[•\-\*]\s*/, "")}</p>
+                  <p key={`sum-${i}`} className="m-0 text-[0.78rem] font-medium leading-[1.45] text-slate-800 [&+&]:mt-0.5">{line.replace(/^[•\-\*]\s*/, "")}</p>
                 ))}
             </div>
           ) : (
             !error && (
-              <p className="intake-summary__empty">هنوز اطلاعاتی استخراج نشده.</p>
+              <p className={EMPTY}>هنوز اطلاعاتی استخراج نشده.</p>
             )
           )}
         </div>

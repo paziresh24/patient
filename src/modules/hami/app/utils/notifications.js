@@ -1,41 +1,34 @@
-import { showNotification } from "@mantine/notifications";
+import toast from "react-hot-toast";
 import { toUserMessage } from "./userMessage";
 
-/**
- * نمایش toast خطا با Mantine Notifications.
- * @param {string} message - متن پیام خطا
- */
+// Same three helpers the messenger always had; the toasts are the site's (react-hot-toast, mounted
+// once in the site's provider) instead of Mantine's.
+const BASE = {
+  position: "bottom-center",
+  style: { direction: "rtl", fontSize: "0.8125rem", fontWeight: 600, lineHeight: 1.45, borderRadius: 16 },
+};
+
+/** @param {string} message */
 export function showErrorToast(message) {
   if (!message) return;
-  showNotification({
-    message: typeof message === "string" ? toUserMessage(message) : message,
-    autoClose: 3500,
-    className: "app-error-toast",
-  });
+  toast.error(typeof message === "string" ? toUserMessage(message) : message, { ...BASE, duration: 3500 });
 }
 
-/**
- * نمایش toast موفقیت با Mantine Notifications.
- * @param {string} message - متن پیام
- */
+/** @param {string} message */
 export function showSuccessToast(message) {
   if (!message) return;
-  showNotification({
-    message: typeof message === "string" ? toUserMessage(message, "انجام شد.") : message,
-    autoClose: 2500,
-    className: "app-success-toast",
+  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, {
+    ...BASE,
+    duration: 2500,
   });
 }
 
-/**
- * نمایش toast هشدار با پس‌زمینه زرد.
- * @param {string} message - متن پیام
- */
+/** @param {string} message */
 export function showWarningToast(message) {
   if (!message) return;
-  showNotification({
-    message: typeof message === "string" ? toUserMessage(message) : message,
-    autoClose: 3500,
-    className: "app-warning-toast",
+  toast(typeof message === "string" ? toUserMessage(message) : message, {
+    ...BASE,
+    duration: 3500,
+    icon: "⚠️",
   });
 }

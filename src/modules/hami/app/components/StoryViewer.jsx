@@ -9,11 +9,10 @@ import { useUserProfileModal } from "../context/UserProfileModalContext";
 import { usePresence } from "../context/PresenceContext";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { resolveStoryPlaylist, buildStoryViewerNavQuery } from "../utils/storyPlaylist";
-import { Button, Menu, ActionIcon, Modal } from "@mantine/core";
-import { notifications } from "@mantine/notifications";
+import toast from "react-hot-toast";
+import classNames from "@/common/utils/classNames";
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
-import "./StoryViewer.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const STORY_POST_BLOCK_DURATION_OPTIONS = [
@@ -79,6 +78,170 @@ const IconCheck = () => (
   </svg>
 );
 
+const VIEWER_BASE =
+  "fixed inset-0 z-[1000] flex flex-col min-h-[100dvh] overflow-hidden box-border text-[#e8e8e8]";
+const VIEWER_BG = "bg-[linear-gradient(165deg,#1a1b2e_0%,#16213e_40%,#0f3460_100%)]";
+// کلاس story-viewer-close / story-viewer__author / story-viewer__canvas-button-pill / story-viewer__nav
+// توسط isStoryInteractiveTarget (closest) خوانده می‌شوند و نباید حذف شوند.
+const CLOSE_BTN_CLS =
+  "story-viewer-close absolute z-[12] flex items-center justify-center w-10 h-10 rounded-full border-0 bg-black/45 text-white text-[22px] leading-none cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.35)] hover:bg-black/60 top-[calc(12px+env(safe-area-inset-top,0px))] left-[calc(12px+env(safe-area-inset-left,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]";
+
+const FILL_BASE = "h-full w-full rounded-sm bg-white/95 origin-right scale-x-0";
+const FILL_ACTIVE = "animate-[story-viewer-segment-progress_linear_forwards]";
+
+const CANVAS_BG = [
+  "bg-[rgba(20,25,45,0.9)]",
+  "bg-[linear-gradient(160deg,#3d1526_0%,#2a0f1a_50%,#1c0a12_100%)]",
+  "bg-[#0d0d0d] bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[length:20px_20px]",
+  "bg-[linear-gradient(160deg,#2c1810_0%,#1f120c_50%,#181008_100%)]",
+  "bg-[rgba(28,22,42,0.92)] bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[length:18px_18px]",
+  "bg-[linear-gradient(160deg,#0f2e22_0%,#0d261c_50%,#0a1f16_100%)]",
+  "bg-[#1a1a1a] bg-[repeating-linear-gradient(0deg,transparent,transparent_2px,rgba(255,255,255,0.03)_2px,rgba(255,255,255,0.03)_4px)]",
+  "bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[length:16px_16px]",
+];
+
+const TEXT_SIZE_CLS = { small: "text-[0.8rem]", medium: "text-[0.95rem]", large: "text-[1.25rem]" };
+
+const SLIDE_LAYER_CLS = {
+  "out-next": "z-[1] animate-[story-slide-out-next-rtl_var(--story-slide-duration,400ms)_cubic-bezier(0.32,0.72,0,1)_both] motion-reduce:animate-[story-slide-crossfade_var(--story-slide-duration,200ms)_ease-out_both]",
+  "in-next": "z-[2] animate-[story-slide-in-next-rtl_var(--story-slide-duration,400ms)_cubic-bezier(0.32,0.72,0,1)_both] motion-reduce:animate-[story-slide-crossfade_var(--story-slide-duration,200ms)_ease-out_both]",
+  "out-prev": "z-[1] animate-[story-slide-out-prev-rtl_var(--story-slide-duration,400ms)_cubic-bezier(0.32,0.72,0,1)_both] motion-reduce:animate-[story-slide-crossfade_var(--story-slide-duration,200ms)_ease-out_both]",
+  "in-prev": "z-[2] animate-[story-slide-in-prev-rtl_var(--story-slide-duration,400ms)_cubic-bezier(0.32,0.72,0,1)_both] motion-reduce:animate-[story-slide-crossfade_var(--story-slide-duration,200ms)_ease-out_both]",
+};
+
+const VISIBILITY_BADGE_CLS = {
+  public:
+    "text-[#bbf7d0] border-[rgba(21,128,61,0.9)] bg-[radial-gradient(circle_at_30%_0%,rgba(34,197,94,0.85),rgba(6,95,70,0.9))] shadow-[0_0_0_1px_rgba(34,197,94,0.6),0_0_10px_rgba(34,197,94,0.35)]",
+  contacts:
+    "text-[#e5e5e5] border-[rgba(55,65,81,0.95)] bg-[radial-gradient(circle_at_30%_0%,rgba(75,85,99,0.95),rgba(31,41,55,0.98))] shadow-[0_0_0_1px_rgba(75,85,99,0.9),0_0_10px_rgba(75,85,99,0.5)]",
+  doctors:
+    "text-[#dbeafe] border-[rgba(37,99,235,0.95)] bg-[radial-gradient(circle_at_30%_0%,rgba(59,130,246,0.95),rgba(30,64,175,0.98))] shadow-[0_0_0_1px_rgba(59,130,246,0.9),0_0_10px_rgba(59,130,246,0.5)]",
+};
+
+const VISIBILITY_MENU_BTN_CLS = {
+  public: "bg-[linear-gradient(135deg,#22c55e,#16a34a)] border-[rgba(21,128,61,0.9)] text-[#ecfdf5]",
+  contacts: "bg-[linear-gradient(135deg,#737373,#525252)] border-[rgba(55,65,81,0.95)] text-[#fafafa]",
+  doctors: "bg-[linear-gradient(135deg,#3b82f6,#1d4ed8)] border-[rgba(37,99,235,0.95)] text-[#eff6ff]",
+};
+
+const VISIBILITY_OPTION_CLS = {
+  public: "text-[#22c55e]",
+  contacts: "text-[#a3a3a3]",
+  doctors: "text-[#3b82f6]",
+};
+
+/** مودال ساده داخل خود ویور (z-index ویور ۱۰۰۰ است؛ مودال‌های سایت زیر آن می‌مانند) */
+function StoryDialog({ open, onClose, title, bare = false, className, children }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div
+      className="absolute inset-0 z-[30] flex items-center justify-center p-4 bg-[rgba(8,10,18,0.72)] backdrop-blur-[10px]"
+      role="presentation"
+      onClick={onClose}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : undefined}
+        dir="rtl"
+        className={classNames(
+          "w-full max-h-[90vh] overflow-y-auto",
+          bare ? "max-w-[28rem]" : "max-w-[24rem] rounded-xl bg-white text-slate-900 shadow-card",
+          className,
+        )}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {!bare && (
+          <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-100">
+            <span className="font-bold line-clamp-1">{title}</span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="بستن"
+              className="flex items-center justify-center w-8 h-8 text-xl leading-none border-0 rounded-full cursor-pointer bg-transparent text-slate-600 hover:bg-slate-100"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        {bare ? children : <div className="p-4">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** منوی بازشوی ساده (به‌جای Menu ماینتین)؛ پنل رو به بالا باز می‌شود چون نوار پایین صفحه است */
+function PopMenu({ renderTrigger, width = 200, children }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return (
+    <div ref={rootRef} className="relative">
+      {renderTrigger({ open, toggle: () => setOpen((o) => !o) })}
+      {open && (
+        <div
+          role="menu"
+          style={{ width }}
+          className="absolute end-0 bottom-full mb-2 z-20 py-1 rounded-xl bg-white text-slate-900 shadow-card"
+          onClick={() => setOpen(false)}
+        >
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PopMenuItem({ onClick, className, rightSection, children }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={classNames(
+        "flex items-center justify-between gap-2 w-full px-3 py-2 text-sm text-start border-0 bg-transparent cursor-pointer hover:bg-slate-50",
+        className,
+      )}
+    >
+      <span>{children}</span>
+      {rightSection}
+    </button>
+  );
+}
+
+const SLIDE_LAYER_BASE_CLS = "absolute inset-0 w-full h-full will-change-[transform,opacity]";
+const NAV_BTN_CLS =
+  "story-viewer__nav absolute top-0 bottom-0 z-[5] hidden min-[769px]:flex items-center justify-center w-20 p-0 border-0 bg-transparent text-white/70 cursor-pointer transition-colors enabled:hover:text-white enabled:hover:bg-black/15 disabled:cursor-default disabled:opacity-35";
+const SBM_CLS =
+  "text-[#f3f5f8] rounded-[22px] border border-white/[0.08] px-5 pt-5 pb-[18px] max-[420px]:px-3.5 max-[420px]:pt-4 max-[420px]:pb-3.5 max-[420px]:rounded-[18px] shadow-[0_24px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] bg-[radial-gradient(120%_80%_at_100%_0%,rgba(232,93,76,0.18),transparent_55%),radial-gradient(90%_70%_at_0%_100%,rgba(56,120,180,0.12),transparent_50%),linear-gradient(165deg,#1a2030_0%,#12161f_100%)]";
+const SBM_BTN_CLS =
+  "px-[18px] py-[11px] border-0 rounded-[13px] font-[inherit] font-bold cursor-pointer transition-[transform,opacity,background-color] duration-100 disabled:opacity-65 disabled:cursor-wait enabled:active:scale-[0.98]";
+const SBM_BTN_GHOST_CLS =
+  "bg-white/[0.06] text-[rgba(243,245,248,0.88)] !border !border-solid !border-white/[0.08] enabled:hover:bg-white/10";
+
 const STORY_DURATION_MS = 15000;
 const STORY_SLIDE_MS = 400;
 const STORY_PROGRESS_COMPLETE_MS = 280;
@@ -94,8 +257,7 @@ function getSegmentFillProps({
 }) {
   if (completingAnim?.key === segmentKey) {
     return {
-      className:
-        "story-viewer-progress-segment-fill story-viewer-progress-segment-fill--completing",
+      className: FILL_BASE,
       style: {
         transform: `scaleX(${completingAnim.toScale})`,
         transition: `transform ${STORY_PROGRESS_COMPLETE_MS}ms ease-out`,
@@ -105,18 +267,18 @@ function getSegmentFillProps({
   }
   if (isPast) {
     return {
-      className: "story-viewer-progress-segment-fill",
+      className: FILL_BASE,
       style: { transform: "scaleX(1)", animation: "none" },
     };
   }
   if (isCurrent) {
     return {
-      className: `story-viewer-progress-segment-fill${paused ? "" : " story-viewer-progress-segment-fill--active"}`,
+      className: classNames(FILL_BASE, !paused && FILL_ACTIVE),
       style: { animationDuration: `${durationMs / 1000}s` },
     };
   }
   return {
-    className: "story-viewer-progress-segment-fill",
+    className: FILL_BASE,
     style: { transform: "scaleX(0)", animation: "none" },
   };
 }
@@ -137,17 +299,16 @@ function renderStoryTextBlock(block, i) {
   const bold = isObj && block.bold;
   const center = isObj && block.align;
   const size = isObj && block.size ? block.size : "medium";
-  const cls = [
-    "story-viewer__text-block",
-    bold && "story-viewer__text-block--bold",
-    center && "story-viewer__text-block--center",
-    `story-viewer__text-block--${size}`,
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
-    <div key={i} className={cls}>
-      <span>{text}</span>
+    <div
+      key={i}
+      className={classNames(
+        "px-[18px] py-3.5 rounded-[14px] border border-white/[0.08] bg-black/35 backdrop-blur-[8px] leading-normal [@media(max-height:700px)]:px-3.5 [@media(max-height:700px)]:py-2.5",
+        TEXT_SIZE_CLS[size] || TEXT_SIZE_CLS.medium,
+        center && "text-center",
+      )}
+    >
+      <span className={classNames("whitespace-pre-wrap break-words", bold && "font-bold", center && "block")}>{text}</span>
     </div>
   );
 }
@@ -181,21 +342,21 @@ function StoryAuthorBar({ story, onAuthorClick }) {
   return (
     <button
       type="button"
-      className="story-viewer__author story-viewer__author--fixed"
+      className="story-viewer__author absolute z-20 pointer-events-auto inline-flex items-center gap-1.5 py-1 ps-2 pe-1 rounded-full border-0 bg-black/[0.28] backdrop-blur-[12px] text-white/95 cursor-pointer font-[inherit] shadow-[0_1px_3px_rgba(0,0,0,0.15)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-black/[0.42] hover:scale-[1.03] hover:shadow-[0_2px_8px_rgba(0,0,0,0.2)] active:scale-[0.98] top-[calc(10px+env(safe-area-inset-top,0px))] start-[calc(10px+env(safe-area-inset-right,0px))] [html.app-native-shell_&]:top-[calc(16px+env(safe-area-inset-top,0px)+36px)]"
       onPointerDown={stopBubble}
       onPointerUp={stopBubble}
       onClick={handleAuthorClick}
       aria-label={`پروفایل ${story.author_full_name || "فرستنده"}`}
     >
       <UserAvatar
-        className="story-viewer__author-avatar"
+        className="w-8 h-8 rounded-full shrink-0 border-[1.5px] border-white/25 box-border bg-transparent"
         remoteId={story.author_remote_id}
         fullName={story.author_full_name || String(story.author_remote_id)}
         avatarUrl={`https://pic.paziresh24.com/api/image/${story.author_remote_id}`}
         style={{ width: 32, height: 32, fontSize: 12 }}
       />
       {story.author_full_name && (
-        <span className="story-viewer__author-name">{story.author_full_name}</span>
+        <span className="max-w-[100px] truncate text-[0.72rem] font-medium tracking-[0.02em] opacity-95">{story.author_full_name}</span>
       )}
     </button>
   );
@@ -212,31 +373,39 @@ function StoryCanvas({ story, loadedImageUrls, onImageLoad, onButtonClick }) {
   const imageReady = !!(imageUrl && loadedImageUrls[story.id] === imageUrl);
 
   return (
-    <div className={`story-viewer__canvas story-viewer__canvas--bg-${background}`}>
+    <div
+      className={classNames(
+        "relative flex flex-col w-full h-full min-h-0 max-w-full max-h-full overflow-hidden",
+        "min-[769px]:max-w-[400px] min-[769px]:h-auto min-[769px]:max-h-[min(88vh,720px)] min-[769px]:aspect-[9/16] min-[769px]:rounded-[20px] min-[769px]:border min-[769px]:border-white/10 min-[769px]:shadow-[0_20px_50px_rgba(0,0,0,0.35)]",
+        CANVAS_BG[background],
+      )}
+    >
       {imageUrl && (
-        <div
-          className={`story-viewer__canvas-image${imageReady ? " story-viewer__canvas-image--ready" : " story-viewer__canvas-image--loading"}`}
-        >
+        <div className="absolute inset-0">
           <div
-            className="story-viewer__canvas-image-bg"
+            className="absolute inset-[-20%] bg-cover bg-center blur-[24px] scale-110"
             style={{ backgroundImage: `url(${imageUrl})` }}
             aria-hidden
           />
           <img
             src={imageUrl}
             alt=""
+            className={classNames(
+              "relative z-[1] block w-full h-full object-contain transition-opacity duration-200 ease-out",
+              imageReady ? "opacity-100" : "opacity-0",
+            )}
             onLoad={() => onImageLoad(story.id, imageUrl)}
           />
         </div>
       )}
-      <div className="story-viewer__canvas-body">
-        <div className="story-viewer__canvas-texts">
+      <div className="relative z-[1] flex flex-col flex-1 items-center justify-center gap-3.5 px-4 py-3.5 [@media(max-height:700px)]:gap-2 [@media(max-height:700px)]:px-2.5 [@media(max-height:700px)]:py-2">
+        <div className="flex flex-col w-full max-w-full gap-2">
           {textBlocks.map(renderStoryTextBlock)}
         </div>
         {hasButton && buttonDisplayLabel && (
           <button
             type="button"
-            className="story-viewer__canvas-button-pill"
+            className="story-viewer__canvas-button-pill shrink-0 z-[2] px-5 py-2.5 rounded-full border-0 bg-primary text-white text-[0.9rem] font-semibold font-[inherit] cursor-pointer shadow-[0_4px_14px_rgba(59,130,246,0.4)] transition-[background-color,box-shadow,transform] duration-200 hover:scale-[1.02] hover:shadow-[0_6px_18px_rgba(59,130,246,0.5)] [@media(max-height:700px)]:px-[18px] [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[0.8rem]"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -772,7 +941,7 @@ export default function StoryViewer() {
       })
       .catch(() => {
         // در صورت خطا، فقط یک اعلان خطا نمایش می‌دهیم
-        notifications.show({ message: "خطا در به‌روزرسانی نمایش استوری", color: "red" });
+        toast.error("خطا در به‌روزرسانی نمایش استوری");
       });
   };
 
@@ -781,7 +950,7 @@ export default function StoryViewer() {
     if (!window.confirm("آیا از حذف این استوری اطمینان دارید؟")) return;
     deleteStory(story.id)
       .then(() => {
-        notifications.show({ message: "استوری حذف شد", color: "green" });
+        toast.success("استوری حذف شد");
         if (playlistActive && nextStoryIdFromPlaylist != null) {
           navigateWithSlide(nextStoryIdFromPlaylist, "next");
         } else if (hasNextInAuthor) {
@@ -792,7 +961,7 @@ export default function StoryViewer() {
           navigate(-1);
         }
       })
-      .catch(() => notifications.show({ message: "خطا در حذف استوری", color: "red" }));
+      .catch(() => toast.error("خطا در حذف استوری"));
   };
 
   const openStoryPostBlockModal = () => {
@@ -814,7 +983,7 @@ export default function StoryViewer() {
         if (data?.block?.duration) setBlockDurationDraft(String(data.block.duration));
       })
       .catch(() => {
-        notifications.show({ message: "خطا در دریافت وضعیت بلاک", color: "red" });
+        toast.error("خطا در دریافت وضعیت بلاک");
       })
       .finally(() => setStoryPostBlockLoading(false));
   };
@@ -829,7 +998,7 @@ export default function StoryViewer() {
     const reason = blockReasonDraft.trim();
     if (!isAdmin || !Number.isFinite(authorId)) return;
     if (!reason) {
-      notifications.show({ message: "لطفاً دلیل بلاک را بنویسید", color: "orange" });
+      toast("لطفاً دلیل بلاک را بنویسید");
       return;
     }
     setStoryPostBlockSaving(true);
@@ -847,13 +1016,11 @@ export default function StoryViewer() {
         invalidateStoriesListCache();
         dispatchStoryListRefresh({ force: true });
       }
-      notifications.show({
-        message:
-          deletedCount > 0
-            ? `کاربر بلاک شد و ${deletedCount} استوری فعال حذف شد`
-            : "کاربر از انتشار استوری بلاک شد",
-        color: "green",
-      });
+      toast.success(
+        deletedCount > 0
+          ? `کاربر بلاک شد و ${deletedCount} استوری فعال حذف شد`
+          : "کاربر از انتشار استوری بلاک شد",
+      );
       closeStoryPostBlockModal();
       if (deletedCount > 0 && Number(story?.author_remote_id) === authorId) {
         if (playlistActive && nextStoryIdFromPlaylist != null) {
@@ -867,7 +1034,7 @@ export default function StoryViewer() {
         }
       }
     } catch (err) {
-      notifications.show({ message: toUserMessage(err?.message, "خطا در بلاک کردن"), color: "red" });
+      toast.error(toUserMessage(err?.message, "خطا در بلاک کردن"));
     } finally {
       setStoryPostBlockSaving(false);
     }
@@ -882,10 +1049,10 @@ export default function StoryViewer() {
       await removeStoryPostBlock(authorId);
       setAuthorStoryPostBlocked(false);
       setAuthorStoryPostBlock(null);
-      notifications.show({ message: "بلاک برداشته شد", color: "green" });
+      toast.success("بلاک برداشته شد");
       closeStoryPostBlockModal();
     } catch (err) {
-      notifications.show({ message: toUserMessage(err?.message, "خطا در برداشتن بلاک"), color: "red" });
+      toast.error(toUserMessage(err?.message, "خطا در برداشتن بلاک"));
     } finally {
       setStoryPostBlockSaving(false);
     }
@@ -898,7 +1065,7 @@ export default function StoryViewer() {
         const liked = data?.liked ?? !story.viewer_has_liked;
         setStory((s) => (s ? { ...s, viewer_has_liked: liked, like_count: Math.max(0, (s.like_count ?? 0) + (liked ? 1 : -1)) } : null));
       })
-      .catch(() => notifications.show({ message: "خطا در ثبت لایک", color: "red" }));
+      .catch(() => toast.error("خطا در ثبت لایک"));
   };
 
   const handleLikeCountClick = () => {
@@ -909,7 +1076,7 @@ export default function StoryViewer() {
     setLikerStoryStates({});
     fetchStoryLikers(story.id)
       .then(setLikers)
-      .catch(() => notifications.show({ message: "خطا در دریافت لایک‌کنندگان", color: "red" }))
+      .catch(() => toast.error("خطا در دریافت لایک‌کنندگان"))
       .finally(() => setLikersLoading(false));
   };
 
@@ -1252,11 +1419,11 @@ export default function StoryViewer() {
 
   if (loading && !story && !error) {
     return (
-      <div className="story-viewer story-viewer--loading">
-        <div className="story-viewer-close" role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
+      <div className={classNames(VIEWER_BASE, "items-center justify-center bg-black")}>
+        <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
           ×
         </div>
-        <div className="story-viewer-spinner" aria-label="در حال بارگذاری" />
+        <div className="w-10 h-10 rounded-full border-[3px] border-white/20 border-t-white animate-spin" aria-label="در حال بارگذاری" />
       </div>
     );
   }
@@ -1270,25 +1437,25 @@ export default function StoryViewer() {
         error.toLowerCase().includes("load failed") ||
         error.toLowerCase().includes("قابل دسترسی نیست"));
     return (
-      <div className="story-viewer story-viewer--error">
-        <div className="story-viewer-close" role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
+      <div className={classNames(VIEWER_BASE, VIEWER_BG, "items-center justify-center p-5 min-h-screen")}>
+        <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
           ×
         </div>
-        <div className="story-viewer-error-card">
-          <span className="story-viewer-error-emoji" aria-hidden>
+        <div className="flex flex-col items-center max-w-[320px] px-6 py-8 text-center rounded-3xl border border-white/[0.12] bg-white/[0.08] backdrop-blur-[16px] shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
+          <span className="block mb-4 text-[4rem] leading-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]" aria-hidden>
             {isConnectionError ? "📡" : "😕"}
           </span>
-          <h2 className="story-viewer-error-title">
+          <h2 className="m-0 mb-3 text-[1.35rem] font-bold tracking-[-0.02em] text-white">
             {isConnectionError ? "قطع شدیم" : "نشد بارگذاری"}
           </h2>
-          <p className="story-viewer-error-text">
+          <p className="m-0 mb-6 text-[0.95rem] leading-[1.55] text-white/85">
             {isConnectionError
               ? "یه لحظه صبر کن و دوباره امتحان کن."
               : "استوری پیدا نشد یا در بارگذاریش مشکلی پیش اومد."}
           </p>
           <button
             type="button"
-            className="story-viewer-error-back"
+            className="px-6 py-3 text-base font-semibold font-[inherit] text-white rounded-full border border-white/30 bg-white/20 cursor-pointer transition-[background-color,transform] duration-200 hover:bg-white/[0.28] hover:scale-[1.03] active:scale-[0.98]"
             onClick={() => {
               setError(null);
               setRetryCount((c) => c + 1);
@@ -1305,171 +1472,141 @@ export default function StoryViewer() {
   const isSliding = Boolean(slideLayers);
   const authorDisplayStory = slideLayers?.outgoing ?? story;
   const completingAnim = progressCompleteRef.current;
+  const visibilityTitle =
+    currentVisibilityMode === "public"
+      ? "نمایش به همه"
+      : currentVisibilityMode === "doctors"
+        ? "فقط پزشکان"
+        : "فقط مخاطبین";
+
+  const renderProgressSegment = (key, fillProps) => (
+    <div key={key} className="flex-1 min-w-0">
+      <div className="h-[3px] w-full rounded-sm bg-white/25 overflow-hidden">
+        <div className={fillProps.className} style={fillProps.style} />
+      </div>
+    </div>
+  );
 
   return (
     <div
-      className={`story-viewer${paused ? " story-viewer--paused" : ""}${isSliding ? " story-viewer--sliding" : ""}`}
+      className={classNames(VIEWER_BASE, VIEWER_BG)}
       dir="rtl"
       style={{ "--story-slide-duration": `${STORY_SLIDE_MS}ms` }}
     >
       <div
-        className="story-viewer-progress-wrap"
+        className="fixed top-0 left-0 right-0 z-[11] flex items-center gap-1 h-1 px-2 box-border bg-transparent pt-[env(safe-area-inset-top,0px)]"
         role="presentation"
         aria-hidden
       >
         {playlistActive && storyPlaylist ? (
-          storyPlaylist.map((sid, idx) => {
-            const isPast = idx < currentPlaylistIndex;
-            const isCurrent = idx === currentPlaylistIndex;
-            const fillProps = getSegmentFillProps({
-              segmentKey: String(sid),
-              isPast,
-              isCurrent,
-              paused,
-              durationMs: STORY_DURATION_MS,
-              completingAnim,
-            });
-            return (
-              <div key={sid} className="story-viewer-progress-segment">
-                <div className="story-viewer-progress-segment-track">
-                  <div
-                    className={fillProps.className}
-                    style={fillProps.style}
-                  />
-                </div>
-              </div>
-            );
-          })
+          storyPlaylist.map((sid, idx) =>
+            renderProgressSegment(
+              sid,
+              getSegmentFillProps({
+                segmentKey: String(sid),
+                isPast: idx < currentPlaylistIndex,
+                isCurrent: idx === currentPlaylistIndex,
+                paused,
+                durationMs: STORY_DURATION_MS,
+                completingAnim,
+              }),
+            ),
+          )
         ) : authorStories.length > 0 ? (
-          authorStories.map((s, idx) => {
-            const isPast = idx < currentIndexInAuthor;
-            const isCurrent = idx === currentIndexInAuthor;
-            const fillProps = getSegmentFillProps({
-              segmentKey: String(s.id),
-              isPast,
-              isCurrent,
-              paused,
-              durationMs: STORY_DURATION_MS,
-              completingAnim,
-            });
-            return (
-              <div key={s.id} className="story-viewer-progress-segment">
-                <div className="story-viewer-progress-segment-track">
-                  <div
-                    className={fillProps.className}
-                    style={fillProps.style}
-                  />
-                </div>
-              </div>
-            );
-          })
+          authorStories.map((s, idx) =>
+            renderProgressSegment(
+              s.id,
+              getSegmentFillProps({
+                segmentKey: String(s.id),
+                isPast: idx < currentIndexInAuthor,
+                isCurrent: idx === currentIndexInAuthor,
+                paused,
+                durationMs: STORY_DURATION_MS,
+                completingAnim,
+              }),
+            ),
+          )
         ) : (
-          <div className="story-viewer-progress-segment">
-            <div className="story-viewer-progress-segment-track">
-              <div
-                className="story-viewer-progress-segment-fill story-viewer-progress-segment-fill--active"
-                style={{ animationDuration: `${STORY_DURATION_MS / 1000}s` }}
-              />
-            </div>
-          </div>
+          renderProgressSegment("single", {
+            className: classNames(FILL_BASE, FILL_ACTIVE, paused && "[animation-play-state:paused]"),
+            style: { animationDuration: `${STORY_DURATION_MS / 1000}s` },
+          })
         )}
       </div>
-      <div className="story-viewer-close" role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
+      <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
         ×
       </div>
-      <Modal
-        opened={isVisibilityInfoOpen}
-        onClose={() => setIsVisibilityInfoOpen(false)}
-        title={
-          currentVisibilityMode === "public"
-            ? "نمایش به همه"
-            : currentVisibilityMode === "doctors"
-              ? "فقط پزشکان"
-              : "فقط مخاطبین"
-        }
-        centered
-      >
-        <p>
+      <StoryDialog open={isVisibilityInfoOpen} onClose={() => setIsVisibilityInfoOpen(false)} title={visibilityTitle}>
+        <p className="m-0 text-sm leading-7">
           {currentVisibilityMode === "public"
             ? "این استوری برای همهٔ کاربران پلتفرم قابل مشاهده است."
             : currentVisibilityMode === "doctors"
               ? "این استوری فقط برای کاربرانی نمایش داده می‌شود که امکان گذاشتن استوری دارند (پزشکان)."
               : "این استوری تنها به کاربرانی نمایش داده می‌شود که گفتگوی مشترکی با شما داشته‌اند. استوری‌های دارای محتوای آموزشی و جذاب برای همگان شانس بیشتری برای نمایش به همه کاربران دارند."}
         </p>
-      </Modal>
-      <Modal
-        opened={isLikersModalOpen}
-        onClose={() => setIsLikersModalOpen(false)}
-        title="لایک‌کنندگان"
-        centered
-      >
+      </StoryDialog>
+      <StoryDialog open={isLikersModalOpen} onClose={() => setIsLikersModalOpen(false)} title="لایک‌کنندگان">
         {likersLoading ? (
-          <p className="story-viewer-likers-loading">در حال بارگذاری…</p>
+          <p className="m-0 text-slate-500">در حال بارگذاری…</p>
         ) : likers.length === 0 ? (
-          <p className="story-viewer-likers-empty">هنوز کسی لایک نکرده است.</p>
+          <p className="m-0 text-slate-500">هنوز کسی لایک نکرده است.</p>
         ) : (
-          <ul className="story-viewer-likers-list">
+          <ul className="m-0 p-0 list-none">
             {likers.map((u) => {
               const ring = getLikerStoryRing(u.remote_id);
               const likerPic = u.remote_id != null
                 ? `https://pic.paziresh24.com/api/image/${u.remote_id}`
                 : null;
-              const wrapClass = storyRingWrapClass(ring, "story-viewer-liker-avatar-wrap");
+              // کلاس پایه‌ی story-viewer-liker-avatar-wrap در styles/avatar-online-dot.css (overflow/clip حلقه) استفاده می‌شود
+              const wrapClass = storyRingWrapClass(ring, "story-viewer-liker-avatar-wrap relative shrink-0 rounded-full box-border");
               return (
-                <li key={u.remote_id}>
+                <li key={u.remote_id} className="p-0 border-b border-slate-100 last:border-b-0">
                   <button
                     type="button"
-                    className="story-viewer-liker-row"
+                    className="flex items-center w-full gap-3 py-2.5 rounded-lg border-0 bg-transparent text-inherit font-[inherit] text-start cursor-pointer transition-colors hover:bg-slate-50"
                     onClick={() => handleLikerClick(u)}
                     aria-label={u.full_name}
                   >
                     <div className={wrapClass}>
                       <UserAvatar
-                        className="story-viewer-liker-avatar"
+                        className="w-10 h-10 rounded-full bg-transparent shadow-[0_1px_4px_rgba(0,0,0,0.15)]"
                         remoteId={u.remote_id}
                         fullName={u.full_name}
                         avatarUrl={likerPic}
                         style={{ width: 40, height: 40, fontSize: 14 }}
                       />
-                      {isOnline(u.remote_id) && <span className="avatar-online-dot" aria-hidden />}
+                      {isOnline(u.remote_id) && (
+                        <span
+                          className="avatar-online-dot absolute bottom-0 start-0 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white box-border"
+                          aria-hidden
+                        />
+                      )}
                     </div>
-                    <span className="story-viewer-liker-name">{u.full_name}</span>
+                    <span className="flex-1 min-w-0 text-[0.95rem] font-medium text-start">{u.full_name}</span>
                   </button>
                 </li>
               );
             })}
           </ul>
         )}
-      </Modal>
-      <Modal
-        opened={isStoryPostBlockModalOpen}
-        onClose={closeStoryPostBlockModal}
-        centered
-        dir="rtl"
-        withCloseButton={false}
-        padding={0}
-        radius="lg"
-        size="md"
-        classNames={{
-          content: "story-block-modal__content",
-          body: "story-block-modal__body",
-          overlay: "story-block-modal__overlay",
-        }}
-      >
+      </StoryDialog>
+      <StoryDialog open={isStoryPostBlockModalOpen} onClose={closeStoryPostBlockModal} bare>
+        <div className={SBM_CLS}>
         {storyPostBlockLoading ? (
-          <div className="story-block-modal">
-            <div className="story-block-modal__loading">در حال بارگذاری…</div>
-          </div>
+          <div className="px-4 py-9 text-center text-[rgba(243,245,248,0.58)]">در حال بارگذاری…</div>
         ) : (
-          <div className="story-block-modal">
-            <header className="story-block-modal__header">
-              <div className="story-block-modal__header-main">
-                <span className="story-block-modal__icon" aria-hidden>
+          <>
+            <header className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex items-center min-w-0 gap-3">
+                <span
+                  className="grid shrink-0 place-items-center w-11 h-11 rounded-[14px] text-[#ff8f82] border border-[rgba(232,93,76,0.28)] bg-[linear-gradient(145deg,rgba(232,93,76,0.28),rgba(232,93,76,0.08))] shadow-[0_8px_20px_rgba(232,93,76,0.15)]"
+                  aria-hidden
+                >
                   <IconBlockBan />
                 </span>
-                <div className="story-block-modal__titles">
-                  <h2 className="story-block-modal__title">بلاک انتشار استوری</h2>
-                  <p className="story-block-modal__subtitle">
+                <div className="min-w-0">
+                  <h2 className="m-0 text-[1.08rem] font-extrabold tracking-[-0.01em] text-[#f3f5f8]">بلاک انتشار استوری</h2>
+                  <p className="m-0 mt-1 text-[0.82rem] leading-normal text-[rgba(243,245,248,0.58)] truncate">
                     {story?.author_full_name
                       ? `محدود کردن ${story.author_full_name}`
                       : "محدود کردن انتشار استوری این کاربر"}
@@ -1478,7 +1615,7 @@ export default function StoryViewer() {
               </div>
               <button
                 type="button"
-                className="story-block-modal__close"
+                className="shrink-0 w-[34px] h-[34px] border-0 rounded-[11px] bg-white/[0.06] text-white/70 text-[1.35rem] leading-none cursor-pointer transition-colors hover:bg-white/[0.12] hover:text-white"
                 onClick={closeStoryPostBlockModal}
                 aria-label="بستن"
               >
@@ -1487,19 +1624,19 @@ export default function StoryViewer() {
             </header>
 
             {authorStoryPostBlocked && authorStoryPostBlock?.reason && (
-              <div className="story-block-modal__active">
-                <span className="story-block-modal__active-label">بلاک فعال</span>
-                <p className="story-block-modal__active-reason">{authorStoryPostBlock.reason}</p>
+              <div className="mb-3.5 px-3.5 py-3 rounded-[14px] border border-[rgba(232,93,76,0.28)] bg-[rgba(232,93,76,0.16)]">
+                <span className="inline-block mb-1 text-[0.72rem] font-extrabold tracking-[0.02em] text-[#ff9b8f]">بلاک فعال</span>
+                <p className="m-0 text-[0.9rem] leading-[1.65] text-[#ffe3df] whitespace-pre-wrap">{authorStoryPostBlock.reason}</p>
               </div>
             )}
 
-            <label className="story-block-modal__field">
-              <span className="story-block-modal__label">توضیح برای کاربر</span>
-              <span className="story-block-modal__hint">
+            <label className="flex flex-col gap-1.5 mb-4">
+              <span className="text-[0.86rem] font-bold text-[rgba(243,245,248,0.92)]">توضیح برای کاربر</span>
+              <span className="mb-0.5 text-[0.76rem] leading-normal text-[rgba(243,245,248,0.58)]">
                 این متن هنگام افزودن استوری به کاربر نمایش داده می‌شود
               </span>
               <textarea
-                className="story-block-modal__textarea"
+                className="w-full box-border resize-y min-h-24 m-0 px-3.5 py-3 rounded-[14px] border border-white/10 bg-black/[0.28] text-[#f3f5f8] font-[inherit] leading-[1.7] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[rgba(243,245,248,0.35)] focus:border-[rgba(232,93,76,0.55)] focus:shadow-[0_0_0_3px_rgba(232,93,76,0.18)] focus:bg-black/[0.36]"
                 value={blockReasonDraft}
                 onChange={(e) => setBlockReasonDraft(e.currentTarget.value)}
                 rows={4}
@@ -1508,9 +1645,9 @@ export default function StoryViewer() {
               />
             </label>
 
-            <div className="story-block-modal__field">
-              <span className="story-block-modal__label">مدت بلاک</span>
-              <div className="story-block-modal__durations" role="radiogroup" aria-label="مدت بلاک">
+            <div className="flex flex-col gap-1.5 mb-4">
+              <span className="text-[0.86rem] font-bold text-[rgba(243,245,248,0.92)]">مدت بلاک</span>
+              <div className="grid grid-cols-2 gap-2 mt-1 max-[420px]:gap-[7px]" role="radiogroup" aria-label="مدت بلاک">
                 {STORY_POST_BLOCK_DURATION_OPTIONS.map((opt) => {
                   const selected = blockDurationDraft === opt.value;
                   return (
@@ -1519,55 +1656,63 @@ export default function StoryViewer() {
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      className={`story-block-modal__duration${selected ? " story-block-modal__duration--selected" : ""}${opt.value === "permanent" ? " story-block-modal__duration--permanent" : ""}`}
+                      className={classNames(
+                        "flex flex-col items-start gap-0.5 px-3.5 py-3 rounded-[14px] border text-inherit font-[inherit] text-start cursor-pointer transition-[border-color,background,transform,box-shadow] duration-150",
+                        selected
+                          ? "-translate-y-px bg-[linear-gradient(160deg,rgba(232,93,76,0.22),rgba(232,93,76,0.08))] shadow-[0_0_0_1px_rgba(232,93,76,0.2),0_8px_18px_rgba(232,93,76,0.12)]"
+                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/[0.18]",
+                        selected && (opt.value === "permanent" ? "border-[rgba(255,120,90,0.75)]" : "border-[rgba(232,93,76,0.65)]"),
+                      )}
                       onClick={() => setBlockDurationDraft(opt.value)}
                     >
-                      <span className="story-block-modal__duration-label">{opt.label}</span>
-                      <span className="story-block-modal__duration-hint">{opt.hint}</span>
+                      <span className="text-[0.92rem] font-bold">{opt.label}</span>
+                      <span className={classNames("text-[0.72rem]", selected ? "text-[rgba(255,210,200,0.8)]" : "text-[rgba(243,245,248,0.58)]")}>{opt.hint}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <label className="story-block-modal__checkbox-row">
+            <label className="flex items-start gap-3 mb-1 px-3.5 py-3 rounded-[14px] border border-white/10 bg-white/[0.03] cursor-pointer transition-[border-color,background-color] duration-150 hover:bg-white/[0.06] hover:border-white/[0.16]">
               <input
                 type="checkbox"
-                className="story-block-modal__checkbox-input"
+                className="peer absolute w-0 h-0 opacity-0 pointer-events-none"
                 checked={blockDeleteStoriesDraft}
                 onChange={(e) => setBlockDeleteStoriesDraft(e.currentTarget.checked)}
               />
-              <span className="story-block-modal__checkbox-box" aria-hidden />
-              <span className="story-block-modal__checkbox-text">
-                <span className="story-block-modal__checkbox-title">حذف همه استوری‌های فعال</span>
-                <span className="story-block-modal__checkbox-hint">
+              <span
+                className="relative shrink-0 w-5 h-5 mt-0.5 rounded-md border-2 border-white/[0.28] bg-black/20 transition-[border-color,background-color] duration-150 peer-checked:border-[rgba(232,93,76,0.8)] peer-checked:bg-[rgba(232,93,76,0.35)] peer-checked:after:content-[''] peer-checked:after:absolute peer-checked:after:left-[5px] peer-checked:after:top-px peer-checked:after:w-[5px] peer-checked:after:h-2.5 peer-checked:after:border-solid peer-checked:after:border-white peer-checked:after:border-0 peer-checked:after:border-r-2 peer-checked:after:border-b-2 peer-checked:after:rotate-45 peer-focus-visible:shadow-[0_0_0_3px_rgba(232,93,76,0.25)]"
+                aria-hidden
+              />
+              <span className="flex flex-col min-w-0 gap-[3px] text-start">
+                <span className="text-[0.88rem] font-bold text-[rgba(243,245,248,0.95)]">حذف همه استوری‌های فعال</span>
+                <span className="text-[0.76rem] leading-[1.55] text-[rgba(243,245,248,0.58)]">
                   استوری‌های در حال نمایش این کاربر همزمان با بلاک پاک می‌شوند
                 </span>
               </span>
             </label>
 
-            <footer className="story-block-modal__footer">
+            <footer className="flex items-center justify-between gap-2.5 pt-1 mt-1 max-[420px]:flex-wrap">
               {authorStoryPostBlocked ? (
                 <button
                   type="button"
-                  className="story-block-modal__btn story-block-modal__btn--ghost"
+                  className={classNames(SBM_BTN_CLS, SBM_BTN_GHOST_CLS)}
                   disabled={storyPostBlockSaving}
                   onClick={handleRemoveStoryPostBlock}
                 >
                   برداشتن بلاک
                 </button>
               ) : (
-                <button
-                  type="button"
-                  className="story-block-modal__btn story-block-modal__btn--ghost"
-                  onClick={closeStoryPostBlockModal}
-                >
+                <button type="button" className={classNames(SBM_BTN_CLS, SBM_BTN_GHOST_CLS)} onClick={closeStoryPostBlockModal}>
                   انصراف
                 </button>
               )}
               <button
                 type="button"
-                className="story-block-modal__btn story-block-modal__btn--danger"
+                className={classNames(
+                  SBM_BTN_CLS,
+                  "ms-auto text-white bg-[linear-gradient(135deg,#f06a58_0%,#d44538_100%)] shadow-[0_10px_24px_rgba(212,69,56,0.35)] enabled:hover:brightness-105 max-[420px]:w-full max-[420px]:ms-0",
+                )}
                 disabled={storyPostBlockSaving}
                 onClick={handleSaveStoryPostBlock}
               >
@@ -1578,22 +1723,20 @@ export default function StoryViewer() {
                     : "بلاک کردن"}
               </button>
             </footer>
-          </div>
+          </>
         )}
-      </Modal>
-      <div className="story-viewer-bottom-bar">
+        </div>
+      </StoryDialog>
+      <div className="absolute z-10 flex items-center justify-between flex-nowrap gap-3 pointer-events-none [&>*]:pointer-events-auto bottom-[calc(38px+env(safe-area-inset-bottom,0px))] left-[calc(16px+env(safe-area-inset-left,0px))] right-[calc(16px+env(safe-area-inset-right,0px))]">
         {(isAuthor || isAdmin) && (
-          <div className="story-viewer-actions-bar">
+          <div className="flex items-center flex-nowrap gap-2">
             {isAuthor && (
               <span
-                className={`story-viewer-visibility-badge story-viewer-visibility-badge--${currentVisibilityMode}`}
-                title={
-                  currentVisibilityMode === "public"
-                    ? "نمایش به همه — کلیک برای توضیح"
-                    : currentVisibilityMode === "doctors"
-                      ? "فقط پزشکان — کلیک برای توضیح"
-                      : "فقط مخاطبین — کلیک برای توضیح"
-                }
+                className={classNames(
+                  "inline-flex items-center justify-center p-2 rounded-full border cursor-pointer transition-[transform,opacity] duration-150 hover:scale-[1.08] hover:opacity-95",
+                  VISIBILITY_BADGE_CLS[currentVisibilityMode],
+                )}
+                title={`${visibilityTitle} — کلیک برای توضیح`}
                 role="button"
                 tabIndex={0}
                 onClick={() => setIsVisibilityInfoOpen(true)}
@@ -1603,118 +1746,104 @@ export default function StoryViewer() {
                     setIsVisibilityInfoOpen(true);
                   }
                 }}
-                aria-label={
-                  currentVisibilityMode === "public"
-                    ? "نمایش به همه"
-                    : currentVisibilityMode === "doctors"
-                      ? "فقط پزشکان"
-                      : "فقط مخاطبین"
-                }
+                aria-label={visibilityTitle}
               >
                 {currentVisibilityMode === "public" ? <IconGlobe /> : <IconUsers />}
               </span>
             )}
             <button
               type="button"
-              className="story-viewer-view-count"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] text-white/95 whitespace-nowrap rounded-full border-0 bg-black/40 cursor-pointer hover:bg-black/55"
               onClick={() => {
                 const count = typeof story.view_count === "number" ? story.view_count : 0;
-                notifications.show({
-                  message: `استوری شما ${count} بار دیده شده است`,
-                  color: "gray",
-                  autoClose: 3000,
-                });
+                toast(`استوری شما ${count} بار دیده شده است`, { duration: 3000 });
               }}
               title="تعداد بینندگان"
               aria-label="تعداد بینندگان"
             >
-              <span className="story-viewer-view-count-num">{typeof story.view_count === "number" ? story.view_count : 0}</span>
-              <span className="story-viewer-view-count-icon" aria-hidden><IconEye /></span>
+              <span className="font-semibold">{typeof story.view_count === "number" ? story.view_count : 0}</span>
+              <span className="inline-flex items-center justify-center opacity-90" aria-hidden><IconEye /></span>
             </button>
             {isAdmin && (
-              <>
-                <Menu position="bottom-end" shadow="md" width={220}>
-                  <Menu.Target>
-                    <Button
-                      size="xs"
-                      variant="filled"
-                      className={`story-viewer-action-btn story-viewer-action-btn--visibility-menu story-viewer-action-btn--visibility-menu-${currentVisibilityMode}`}
-                    >
-                      {visibilityLabelMap[currentVisibilityMode] || "حالت نمایش"}
-                    </Button>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item
-                      onClick={() => handleSetVisibility("public")}
-                      className={`story-viewer-visibility-option story-viewer-visibility-option--public${currentVisibilityMode === "public" ? " story-viewer-visibility-option--active" : ""}`}
-                      rightSection={currentVisibilityMode === "public" ? <IconCheck /> : null}
-                    >
-                      نمایش برای همه
-                    </Menu.Item>
-                    <Menu.Item
-                      onClick={() => handleSetVisibility("contacts")}
-                      className={`story-viewer-visibility-option story-viewer-visibility-option--contacts${currentVisibilityMode === "contacts" ? " story-viewer-visibility-option--active" : ""}`}
-                      rightSection={currentVisibilityMode === "contacts" ? <IconCheck /> : null}
-                    >
-                      فقط مخاطبین
-                    </Menu.Item>
-                    <Menu.Item
-                      onClick={() => handleSetVisibility("doctors")}
-                      className={`story-viewer-visibility-option story-viewer-visibility-option--doctors${currentVisibilityMode === "doctors" ? " story-viewer-visibility-option--active" : ""}`}
-                      rightSection={currentVisibilityMode === "doctors" ? <IconCheck /> : null}
-                    >
-                      نمایش برای پزشکان
-                    </Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-              </>
+              <PopMenu
+                width={220}
+                renderTrigger={({ toggle }) => (
+                  <button
+                    type="button"
+                    onClick={toggle}
+                    className={classNames(
+                      "inline-flex items-center justify-center shrink-0 h-[30px] px-3 text-[11px] font-semibold rounded-[10px] border cursor-pointer hover:brightness-105",
+                      VISIBILITY_MENU_BTN_CLS[currentVisibilityMode],
+                    )}
+                  >
+                    {visibilityLabelMap[currentVisibilityMode] || "حالت نمایش"}
+                  </button>
+                )}
+              >
+                {[
+                  ["public", "نمایش برای همه"],
+                  ["contacts", "فقط مخاطبین"],
+                  ["doctors", "نمایش برای پزشکان"],
+                ].map(([mode, label]) => (
+                  <PopMenuItem
+                    key={mode}
+                    onClick={() => handleSetVisibility(mode)}
+                    className={classNames(
+                      "!text-xs",
+                      VISIBILITY_OPTION_CLS[mode],
+                      currentVisibilityMode === mode && "font-semibold bg-[rgba(148,163,184,0.12)]",
+                    )}
+                    rightSection={currentVisibilityMode === mode ? <IconCheck /> : null}
+                  >
+                    {label}
+                  </PopMenuItem>
+                ))}
+              </PopMenu>
             )}
-            <Menu position="bottom-end" shadow="md" width={200}>
-              <Menu.Target>
-                <ActionIcon
-                  variant="filled"
-                  color="dark"
-                  size="lg"
-                  className="story-viewer-menu-trigger"
+            <PopMenu
+              width={200}
+              renderTrigger={({ toggle }) => (
+                <button
+                  type="button"
+                  onClick={toggle}
                   aria-label="منوی استوری"
+                  className="flex items-center justify-center w-[34px] h-[34px] rounded-lg border-0 bg-black/45 text-white cursor-pointer hover:bg-black/60"
                 >
                   <IconDotsVertical />
-                </ActionIcon>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {isAuthor && (
-                  <Menu.Item onClick={() => navigate("/stories/create")}>
-                    افزودن استوری جدید
-                  </Menu.Item>
-                )}
-                {isAdmin && Number(story?.author_remote_id) > 0 && (
-                  <Menu.Item color="orange" onClick={openStoryPostBlockModal}>
-                    بلاک انتشار استوری
-                  </Menu.Item>
-                )}
-                <Menu.Item color="red" onClick={handleDelete}>
-                  حذف استوری
-                </Menu.Item>
-              </Menu.Dropdown>
-            </Menu>
+                </button>
+              )}
+            >
+              {isAuthor && <PopMenuItem onClick={() => navigate("/stories/create")}>افزودن استوری جدید</PopMenuItem>}
+              {isAdmin && Number(story?.author_remote_id) > 0 && (
+                <PopMenuItem className="text-orange-600" onClick={openStoryPostBlockModal}>
+                  بلاک انتشار استوری
+                </PopMenuItem>
+              )}
+              <PopMenuItem className="text-red-600" onClick={handleDelete}>
+                حذف استوری
+              </PopMenuItem>
+            </PopMenu>
           </div>
         )}
-        <div className="story-viewer__like-bar">
+        <div className="relative z-[2] flex items-center justify-center shrink-0 gap-2 p-0">
           {isAuthor ? (
             <button
               type="button"
-              className="story-viewer__like-count-trigger"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-[0.95rem] font-semibold font-[inherit] text-white/95 rounded-full border-0 bg-black/45 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.25)] transition-[background-color,transform] duration-200 hover:bg-black/55 hover:scale-[1.03]"
               onClick={handleLikeCountClick}
               title="مشاهده لایک‌کنندگان"
               aria-label="تعداد لایک‌ها"
             >
-              <span className="story-viewer__like-count-num">{typeof story.like_count === "number" ? story.like_count : 0}</span>
-              <span className="story-viewer__like-count-icon" aria-hidden><IconHeart filled /></span>
+              <span className="min-w-[1.2em] text-center">{typeof story.like_count === "number" ? story.like_count : 0}</span>
+              <span className="inline-flex text-[#fda4af]" aria-hidden><IconHeart filled /></span>
             </button>
           ) : (
             <button
               type="button"
-              className={`story-viewer__like-btn${story.viewer_has_liked ? " story-viewer__like-btn--liked" : ""}`}
+              className={classNames(
+                "flex items-center justify-center w-11 h-11 rounded-full border-0 cursor-pointer shadow-[0_2px_8px_rgba(0,0,0,0.25)] transition-[background-color,color,transform] duration-200 hover:scale-[1.08]",
+                story.viewer_has_liked ? "text-[#fda4af] bg-black/50 hover:bg-black/60" : "text-white/95 bg-black/45 hover:bg-black/55",
+              )}
               onClick={handleLikeClick}
               title={story.viewer_has_liked ? "حذف لایک" : "لایک"}
               aria-label={story.viewer_has_liked ? "حذف لایک" : "لایک"}
@@ -1725,13 +1854,20 @@ export default function StoryViewer() {
         </div>
       </div>
       {paused && (
-        <div className="story-viewer-pause-icon" aria-hidden>
+        <div
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[8] flex items-center justify-center w-[72px] h-[72px] rounded-full bg-black/50 text-white/95 pointer-events-none"
+          aria-hidden
+        >
           <IconPause />
         </div>
       )}
       <div
         ref={canvasWrapRef}
-        className="story-viewer__canvas-wrap"
+        className={classNames(
+          "relative flex flex-1 items-stretch justify-center w-full min-h-0 box-border touch-none",
+          "min-[769px]:px-4 min-[769px]:items-center",
+          isSliding && "pointer-events-none",
+        )}
         onClick={handleCanvasClick}
         onPointerDown={handlePointerDown}
         onPointerUp={handlePointerUp}
@@ -1763,28 +1899,31 @@ export default function StoryViewer() {
       >
         <button
           type="button"
-          className="story-viewer__nav story-viewer__nav--prev"
+          className={NAV_BTN_CLS + " end-auto start-0"}
           onClick={goToPrev}
           disabled={!hasPrevForNav}
           aria-label="استوری قبل"
           title="استوری قبل"
         >
-          <span className="story-viewer__nav-icon" aria-hidden>‹</span>
+          <span className="text-5xl font-light leading-none" aria-hidden>‹</span>
         </button>
         <button
           type="button"
-          className="story-viewer__nav story-viewer__nav--next"
+          className={NAV_BTN_CLS + " start-auto end-0"}
           onClick={goToNext}
           aria-label={hasNextForNav ? "استوری بعد" : "بستن و بازگشت"}
           title={hasNextForNav ? "استوری بعد" : "بستن"}
         >
-          <span className="story-viewer__nav-icon" aria-hidden>›</span>
+          <span className="text-5xl font-light leading-none" aria-hidden>›</span>
         </button>
-        <div className="story-viewer__canvas-frame" ref={canvasFrameRef}>
+        <div
+          className="relative z-[1] flex flex-col flex-1 w-full min-h-0 min-[769px]:max-w-[400px] min-[769px]:flex-[0_1_auto] min-[769px]:max-h-[min(88vh,720px)] min-[769px]:aspect-[9/16] min-[769px]:self-center"
+          ref={canvasFrameRef}
+        >
           <StoryAuthorBar story={authorDisplayStory} onAuthorClick={handleStoryAuthorClick} />
           {slideLayers ? (
-            <div className="story-viewer__slide-stage">
-              <div className={`story-viewer__slide-layer story-viewer__slide-layer--out-${slideLayers.direction}`}>
+            <div className="relative flex-1 w-full min-h-0 overflow-hidden">
+              <div className={classNames(SLIDE_LAYER_BASE_CLS, SLIDE_LAYER_CLS[`out-${slideLayers.direction}`])}>
                 <StoryCanvas
                   story={slideLayers.outgoing}
                   loadedImageUrls={loadedImageUrls}
@@ -1792,7 +1931,7 @@ export default function StoryViewer() {
                   onButtonClick={handleStoryButtonClick}
                 />
               </div>
-              <div className={`story-viewer__slide-layer story-viewer__slide-layer--in-${slideLayers.direction}`}>
+              <div className={classNames(SLIDE_LAYER_BASE_CLS, SLIDE_LAYER_CLS[`in-${slideLayers.direction}`])}>
                 <StoryCanvas
                   story={slideLayers.incoming}
                   loadedImageUrls={loadedImageUrls}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeConnectionView } from "./ConnectionStatusBar";
-import "./ConnectionStatusLine.css";
+import cn from "@/common/utils/classNames";
 
 /** بعد از این مدت قطعی، «در حال اتصال…» جایش را به «منتظر اتصال…» و «تلاش دوباره» می‌دهد */
 const WAITING_AFTER_MS = 10000;
@@ -45,13 +45,27 @@ export function useConnectionLine() {
 export default function ConnectionStatusLine({ line, className = "" }) {
   if (!line) return null;
   return (
-    <span className={`connection-line connection-line--${line.kind}${className ? ` ${className}` : ""}`} role="status" aria-live="polite">
-      {line.kind === "connecting" && <span className="connection-line__spinner" aria-hidden="true" />}
-      <span className="connection-line__text">{line.text}</span>
+    <span
+      className={cn(
+        "connection-line inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-normal text-slate-500",
+        // `connection-line--title`: بالای فهرست گفتگوها، جای عنوان «پیام‌ها» (TicketsSidebar)
+        "[&.connection-line--title]:text-base [&.connection-line--title_.connection-line__spinner]:h-[13px] [&.connection-line--title_.connection-line__spinner]:w-[13px]",
+        className
+      )}
+      role="status"
+      aria-live="polite"
+    >
+      {line.kind === "connecting" && (
+        <span
+          className="connection-line__spinner h-2.5 w-2.5 flex-none rounded-full border-[1.6px] border-current border-t-transparent animate-[spin_0.9s_linear_infinite] motion-reduce:animate-[spin_2.4s_linear_infinite]"
+          aria-hidden="true"
+        />
+      )}
+      <span>{line.text}</span>
       {line.onRetry && (
         <button
           type="button"
-          className="connection-line__retry"
+          className="ms-1 cursor-pointer rounded-md border-none bg-transparent px-1 py-0.5 font-[inherit] font-semibold text-primary disabled:cursor-progress disabled:opacity-60"
           onClick={(e) => {
             e.stopPropagation();
             line.onRetry();

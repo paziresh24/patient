@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatPersianDateSmart, toPersianDigits } from "../utils/persianDate";
-import "./AttachmentSheet.css";
+import cn from "@/common/utils/classNames";
 
 // برگه‌ی پیوست به سبک تلگرام: نوار پایینی با زبانه‌ها و محتوای هر زبانه
 
@@ -104,11 +104,16 @@ function relativeDate(value) {
 
 function SheetRow({ icon, color, title, subtitle, onClick, trailing, disabled }) {
   return (
-    <button type="button" className="tg-attach__row" onClick={onClick} disabled={disabled}>
+    <button
+      type="button"
+      className="relative flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-3.5 py-[9px] text-start text-inherit before:absolute before:top-0 before:h-px before:bg-slate-900/10 before:end-0 before:start-[66px] first:before:hidden enabled:active:bg-slate-900/10 disabled:cursor-default"
+      onClick={onClick}
+      disabled={disabled}
+    >
       {icon}
-      <span className="tg-attach__row-text">
-        <span className="tg-attach__row-title">{title}</span>
-        {subtitle ? <span className="tg-attach__row-sub">{subtitle}</span> : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[0.9375rem] font-medium">{title}</span>
+        {subtitle ? <span className="mt-px text-[0.8125rem] text-slate-500">{subtitle}</span> : null}
       </span>
       {trailing}
     </button>
@@ -117,7 +122,16 @@ function SheetRow({ icon, color, title, subtitle, onClick, trailing, disabled })
 
 function RoundIcon({ color, children }) {
   return (
-    <span className={`tg-attach__round tg-attach__round--${color}`} aria-hidden>
+    <span
+      className={cn(
+        "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white",
+        color === "green" && "bg-[#34c759]",
+        color === "yellow" && "bg-[#f5a623]",
+        color === "blue" && "bg-[#2f8fe6]",
+        color === "red" && "bg-red-500"
+      )}
+      aria-hidden
+    >
       {children}
     </span>
   );
@@ -161,11 +175,15 @@ export default function AttachmentSheet({
   };
 
   return (
-    <div className={`tg-attach${tab ? "" : " tg-attach--bare"}`}>
-      <div className="tg-attach__handle" aria-hidden />
-      {tab && <div className="tg-attach__content">
+    <div
+      className={cn(
+        "relative flex max-h-[70vh] flex-col bg-slate-100 text-slate-900",
+        !tab && "min-h-[calc(86px+env(safe-area-inset-bottom,0px))]"
+      )}
+    >
+      {tab && <div className="min-h-[150px] flex-1 overflow-y-auto px-3 pb-[calc(92px+env(safe-area-inset-bottom,0px))] pt-3">
         {tab === "camera" && (
-          <div className="tg-attach__card">
+          <div className="mb-3 overflow-hidden rounded-2xl bg-white">
             <SheetRow
               icon={<RoundIcon color="blue"><CameraIcon /></RoundIcon>}
               title="عکس"
@@ -179,14 +197,20 @@ export default function AttachmentSheet({
           </div>
         )}
       </div>}
-      <nav className="tg-attach__nav" role="tablist">
+      <nav
+        className="absolute inset-x-3 bottom-[calc(10px+env(safe-area-inset-bottom,0px))] flex gap-0.5 rounded-full bg-white p-[5px] shadow-card"
+        role="tablist"
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             aria-selected={tab === t.id}
-            className={`tg-attach__tab${tab === t.id ? " is-active" : ""}`}
+            className={cn(
+              "flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-0.5 whitespace-nowrap rounded-full border-0 px-0.5 pb-[5px] pt-1.5 text-[0.6875rem] font-semibold",
+              tab === t.id ? "bg-primary/10 text-primary" : "bg-transparent text-slate-500"
+            )}
             onClick={() => (t.action ? t.action() : setTab(t.id))}
           >
             {t.icon}

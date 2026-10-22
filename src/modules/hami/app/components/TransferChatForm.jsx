@@ -3,12 +3,11 @@
  */
 
 import { useState } from "react";
-import { TextInput } from "@mantine/core";
+import TextField from "@/common/components/atom/textField";
 import { requestTransferCode, transferTicket } from "../api/ticketTransfer";
 import AppSheetModal from "./AppSheetModal";
 import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationModalActions from "./ViolationModalActions";
-import "../styles/app-sheet-modal.css";
 
 const MOBILE_RE = /^09\d{9}$/;
 
@@ -73,7 +72,6 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
     <AppSheetModal
       open={open}
       onClose={handleClose}
-      className="violation-sheet"
       header={
         <ViolationModalHeader
           tone="block"
@@ -93,9 +91,9 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
         />
       }
     >
-      <form id="transfer-chat-form" className="violation-sheet__form" onSubmit={handleSubmit}>
-        <section className="asm-card">
-          <TextInput
+      <form id="transfer-chat-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
+        <section className="flex flex-col gap-2.5 rounded-[14px] border border-black/[0.08] bg-slate-50 p-3">
+          <TextField
             label="شماره موبایل گیرنده"
             placeholder="۰۹۱۲۳۴۵۶۷۸۹"
             value={mobile}
@@ -109,9 +107,9 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
             autoFocus
           />
           {challenge && (
-            <TextInput
+            <TextField
               label="کد تأیید"
-              description="کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."
+              helperText="کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."
               placeholder="۶ رقم"
               value={code}
               onChange={(e) => {
@@ -122,20 +120,20 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
               dir="ltr"
               disabled={saving}
               autoFocus
-              mt="sm"
+              classNameWrapper="mt-3"
             />
           )}
         </section>
-        <section className="asm-card">
-          <p className="asm-card__hint">
+        <section className="flex flex-col gap-2.5 rounded-[14px] border border-black/[0.08] bg-slate-50 p-3">
+          <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">
             همه پیام‌ها و فایل‌های این گفتگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند.
           </p>
-          <p className="asm-card__hint">
+          <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">
             بعد از انتقال، شما دیگر به این گفتگو دسترسی ندارید. انتقال فقط یک بار ممکن است و برگشت ندارد.
           </p>
         </section>
         {error && (
-          <p className="asm-error" role="alert">
+          <p className="m-0 rounded-xl border border-red-700/15 bg-red-50 px-3 py-2.5 text-[0.85rem] text-red-700" role="alert">
             {error}
           </p>
         )}

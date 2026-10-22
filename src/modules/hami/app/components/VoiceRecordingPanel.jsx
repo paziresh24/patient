@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "react";
-import "./VoiceRecordingPanel.css";
+import cn from "@/common/utils/classNames";
+
+const BETA_BTN =
+  "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 disabled:cursor-not-allowed disabled:opacity-50";
 
 const BAR_WIDTH = 3;
 const BAR_GAP = 2;
@@ -200,10 +203,10 @@ export default function VoiceRecordingPanel({
   const remainingSec = Math.max(0, Math.ceil((maxMs - elapsedMs) / 1000));
   const showRemaining = maxMs > 0 && maxMs - elapsedMs <= 30000;
   return (
-    <div className={`voice-recording-panel voice-recording-panel--beta${nearLimit ? " voice-recording-panel--near-limit" : ""}`}>
+    <div className="flex min-h-10 w-full min-w-0 items-center gap-2">
       <button
         type="button"
-        className="voice-recording-panel__beta-btn voice-recording-panel__beta-btn--delete"
+        className={BETA_BTN}
         onClick={onCancel}
         disabled={disabled}
         title="حذف ضبط"
@@ -216,26 +219,32 @@ export default function VoiceRecordingPanel({
         </svg>
       </button>
       <span
-        className="voice-recording-panel__beta-time"
+        className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm tabular-nums", nearLimit ? "text-red-600" : "text-slate-900")}
         role="status"
         aria-live="polite"
         aria-label={`در حال ضبط صدا، ${formatDuration(elapsedMs)}`}
       >
-        <span className="voice-recording-panel__live-dot" aria-hidden />
+        <span className="h-[7px] w-[7px] animate-pulse rounded-full bg-red-500" aria-hidden />
         <span dir="ltr">{formatDuration(elapsedMs)}</span>
         {showRemaining ? (
-          <span className="voice-recording-panel__remaining">
+          <span className="whitespace-nowrap text-xs text-red-600">
             {remainingSec.toLocaleString("fa-IR")} ثانیه مانده
           </span>
         ) : null}
       </span>
-      <div className="voice-recording-panel__wave-wrap" ref={waveWrapRef}>
-        <canvas ref={canvasRef} className="voice-recording-panel__canvas" aria-hidden />
+      <div
+        className={cn(
+          "mx-auto flex h-7 min-w-0 max-w-[360px] flex-1 items-center justify-center rounded-full border px-2.5 py-1",
+          nearLimit ? "border-red-500/15 bg-red-500/5" : "border-primary/10 bg-primary/5"
+        )}
+        ref={waveWrapRef}
+      >
+        <canvas ref={canvasRef} className="block h-[26px] w-full md:h-[30px]" aria-hidden />
       </div>
       {onStop ? (
         <button
           type="button"
-          className="voice-recording-panel__beta-btn voice-recording-panel__beta-btn--stop"
+          className={cn(BETA_BTN, "bg-red-100 text-red-600")}
           onClick={onStop}
           disabled={disabled}
           title="توقف برای شنیدن قبل از ارسال"

@@ -8,8 +8,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toPersianDigits } from "../../utils/persianDate";
-import { showErrorToast, showSuccessToast } from "../../utils/notifications";
-import { openConfirmModal } from "../../utils/modals";
 import { FOLDER_LABEL, HEALTH_RECORD_KINDS, KIND_LABEL, moveHealthRecordItem, normalizeScope, setHealthRecordGrantScope } from "../../api/healthRecord";
 import {
   absoluteApiUrl,
@@ -37,8 +35,9 @@ import HealthRecordScopeSheet from "./HealthRecordScopeSheet";
 import MeasurementTrend from "./MeasurementTrend";
 import { HiddenMark, HideFromDoctorsSheet, ItemActionsSheet, ItemMenuButton, SendToDoctorSheet } from "./HealthRecordItemSheets";
 import { fetchItemVisibility, fetchShares, itemRef, revokeShare as revokeItemShare } from "../../api/healthRecordShare";
-import "./healthRecord.css";
-import "./healthRecordPage.css";
+import AppSheetModal from "../AppSheetModal";
+import Button from "@/common/components/atom/button";
+import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
 
 const SECTIONS = [
@@ -76,22 +75,22 @@ const inIframe = () => {
 function Badge({ source }) {
   const text = sourceBadge(source);
   if (!text) return null;
-  return <span className={`hrp-badge hrp-badge--${source.type}`}>{text}</span>;
+  return <span className={cn(HR.badge, HR.badgeKind[source.type])}>{text}</span>;
 }
 
 function Row({ icon, title, meta, extra, source, badges, onClick, trailing, onMenu, hiddenMark }) {
   const body = (
     <>
-      {icon && <span className={`hrp-avatar hrp-avatar--${icon}`}>{<EntryIcon kind={icon} />}</span>}
-      <span className="hrp-row__main">
-        <span className="hrp-row__title">
+      {icon && <span className={cn(HR.avatar, HR.avatarKind[icon])}>{<EntryIcon kind={icon} />}</span>}
+      <span className={HR.rowMain}>
+        <span className={HR.rowTitle}>
           {title}
           {hiddenMark && <HiddenMark />}
         </span>
-        {meta && <span className="hrp-row__meta">{meta}</span>}
+        {meta && <span className={HR.rowMeta}>{meta}</span>}
         {extra}
         {(source || badges) && (
-          <span className="hrp-badges">
+          <span className={HR.badges}>
             {badges}
             <Badge source={source} />
           </span>
@@ -100,13 +99,13 @@ function Row({ icon, title, meta, extra, source, badges, onClick, trailing, onMe
     </>
   );
   return (
-    <li className="hrp-row">
+    <li className={HR.row}>
       {onClick ? (
-        <button type="button" className="hrp-row__hit" onClick={onClick}>
+        <button type="button" data-hit className={HR.rowHit} onClick={onClick}>
           {body}
         </button>
       ) : (
-        <div className="hrp-row__hit">{body}</div>
+        <div className={HR.rowHit}>{body}</div>
       )}
       {trailing}
       {onMenu && <ItemMenuButton onClick={onMenu} />}
@@ -116,20 +115,20 @@ function Row({ icon, title, meta, extra, source, badges, onClick, trailing, onMe
 
 function Group({ title, children, action }) {
   return (
-    <section className="hrp-block">
+    <section className={HR.block}>
       {(title || action) && (
-        <div className="hrp-block__head">
-          {title && <h2 className="hrp-block__title">{title}</h2>}
+        <div className={HR.blockHead}>
+          {title && <h2 className={HR.blockTitle}>{title}</h2>}
           {action}
         </div>
       )}
-      <ul className="hrp-group">{children}</ul>
+      <ul className={HR.group}>{children}</ul>
     </section>
   );
 }
 
 function Empty({ text }) {
-  return <div className="hrp-empty">{text}</div>;
+  return <div className={HR.empty}>{text}</div>;
 }
 
 function measurementText(d) {
@@ -273,7 +272,7 @@ const rxItemLine = (i) => fa([[i.drug || "دارو", i.dose].filter(Boolean).joi
 function PdfLink({ href, children = "نسخه (PDF)" }) {
   if (!href) return null;
   return (
-    <a className="hrp-text-btn hrp-pdf" href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+    <a className={cn(HR.textBtn, HR.pdf)} href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
       {children}
     </a>
   );
@@ -311,6 +310,7 @@ export default function HealthRecordPage() {
   const [hideFor, setHideFor] = useState(null);
   const [moveFor, setMoveFor] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [confirm, setConfirm] = useState(null);
   const gallery = useHealthRecordGallery();
   const embedded = useMemo(() => inIframe(), []);
 
@@ -330,7 +330,7 @@ export default function HealthRecordPage() {
     try {
       setRecord(await fetchSubjectRecord(id));
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "پرونده باز نشد."));
+      notifyError(toUserMessage(err?.message, "پرونده باز نشد."));
     }
   }, []);
 
@@ -356,7 +356,7 @@ export default function HealthRecordPage() {
   }, [subjectId, loadSubject]);
 
   useEffect(() => {
-    document.querySelector(".hrp-tabs .is-on")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    document.querySelector("[data-hrp-tabs] [aria-pressed='true']")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [section]);
 
   const reload = () => loadSubject(subjectId);
@@ -371,7 +371,7 @@ export default function HealthRecordPage() {
 
   if (!enabled) {
     return (
-      <div className="hrp" dir="rtl">
+      <div className={HR.page} dir="rtl">
         <Empty text="پرونده‌ی سلامت هنوز برای شما باز نشده است." />
       </div>
     );
@@ -382,18 +382,20 @@ export default function HealthRecordPage() {
   const shownFiles = fileKind === "all" ? files : files.filter((f) => f.kind === fileKind);
   const doneFiles = shownFiles.filter((x) => x.status === "done");
 
+  const openConfirmModal = ({ title, children, labels, onConfirm }) =>
+    setConfirm({ title, body: children, confirmLabel: labels?.confirm || "تأیید", cancelLabel: labels?.cancel || "انصراف", onConfirm });
+
   const confirmRemove = (title, fn) =>
     openConfirmModal({
       title,
       children: "از پرونده برداشته می‌شود.",
       labels: { confirm: "حذف", cancel: "انصراف" },
-      confirmProps: { color: "red" },
       onConfirm: async () => {
         try {
           await fn();
           reload();
         } catch (err) {
-          showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+          notifyError(toUserMessage(err?.message, "انجام نشد."));
         }
       },
     });
@@ -412,14 +414,13 @@ export default function HealthRecordPage() {
       title: "دیگر نشان نده",
       children: `${sh.grantee_name ? `دکتر ${sh.grantee_name}` : "پزشک"} دیگر این مورد را نمی‌بیند.`,
       labels: { confirm: "دیگر نشان نده", cancel: "انصراف" },
-      confirmProps: { color: "red" },
       onConfirm: async () => {
         try {
           await revokeItemShare(sh.id);
           setShares((list) => list.filter((x) => x.id !== sh.id));
           setMenuFor(null);
         } catch (err) {
-          showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+          notifyError(toUserMessage(err?.message, "انجام نشد."));
         }
       },
     });
@@ -429,13 +430,12 @@ export default function HealthRecordPage() {
       title: "پس گرفتن اجازه",
       children: `${g.grantee_name ? `دکتر ${g.grantee_name}` : "این پزشک"} دیگر پرونده را نمی‌بیند.`,
       labels: { confirm: "پس گرفتن", cancel: "انصراف" },
-      confirmProps: { color: "red" },
       onConfirm: async () => {
         try {
           await revokeGrant(g.id);
           setGrants((list) => list.map((x) => (x.id === g.id ? { ...x, status: "revoked" } : x)));
         } catch (err) {
-          showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+          notifyError(toUserMessage(err?.message, "انجام نشد."));
         }
       },
     });
@@ -448,9 +448,9 @@ export default function HealthRecordPage() {
       await setHealthRecordGrantScope(scopeFor.id, scope);
       setGrants((list) => list.map((x) => (x.id === scopeFor.id ? { ...x, scope } : x)));
       setScopeFor(null);
-      showSuccessToast("ذخیره شد.");
+      notifySuccess("ذخیره شد.");
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     } finally {
       setScopeBusy(false);
     }
@@ -459,10 +459,10 @@ export default function HealthRecordPage() {
   const answerClaim = async (c, decision) => {
     try {
       await decideClaim(c.id, decision);
-      showSuccessToast(decision === "approve" ? "پرونده به حساب خودش رفت." : "درخواست رد شد.");
+      notifySuccess(decision === "approve" ? "پرونده به حساب خودش رفت." : "درخواست رد شد.");
       loadHome();
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     }
   };
 
@@ -470,9 +470,9 @@ export default function HealthRecordPage() {
     try {
       await requestClaim(offer.subject_id);
       setClaimOffers((list) => list.filter((x) => x.subject_id !== offer.subject_id));
-      showSuccessToast("درخواست برای صاحب حساب فرستاده شد.");
+      notifySuccess("درخواست برای صاحب حساب فرستاده شد.");
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     }
   };
 
@@ -488,12 +488,12 @@ export default function HealthRecordPage() {
         icon="medication"
         title={m.data.name}
         meta={[m.data.dose, m.data.frequency].filter(Boolean).map(fa).join(" · ") || null}
-        extra={<span className="hrp-row__meta">{medicationPeriod(m.data)}</span>}
+        extra={<span className={HR.rowMeta}>{medicationPeriod(m.data)}</span>}
         source={m.source}
         {...item(itemRef.entry(m.id), m.data.name, own(m))}
         trailing={
           m.data.file_url ? (
-            <button type="button" className="hrp-thumb-btn" onClick={() => openRx(m)} aria-label="دیدن تصویر نسخه">
+            <button type="button" className={HR.thumbBtn} onClick={() => openRx(m)} aria-label="دیدن تصویر نسخه">
               <RecordThumb
                 item={{
                   url: absoluteApiUrl(m.data.file_url),
@@ -514,29 +514,29 @@ export default function HealthRecordPage() {
   const pastMeds = meds.filter((m) => !isMedicationActive(m.data));
 
   return (
-    <div className={`hrp${embedded ? " hrp--embedded" : ""}`} dir="rtl">
-      <header className="hrp-top">
-        <div className="hrp-top__inner">
-          <div className="hrp-head">
+    <div className={HR.page} dir="rtl">
+      <header className={HR.top}>
+        <div className={HR.inner}>
+          <div className={HR.head}>
             {!embedded && (
-              <Link to="/chats" className="hrp-icon-btn" aria-label="بازگشت">
+              <Link to="/chats" className={HR.iconBtn} aria-label="بازگشت">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                   <path d="m9 18 6-6-6-6" />
                 </svg>
               </Link>
             )}
-            <h1 className="hrp-title">پرونده‌ی سلامت</h1>
+            <h1 className={HR.title}>پرونده‌ی سلامت</h1>
           </div>
 
           {home?.subjects?.length > 1 && (
-            <div className="hrp-chips hrp-family" role="tablist" aria-label="برای چه کسی">
+            <div className={cn(HR.chipsBase, HR.chipsTop)} role="tablist" aria-label="برای چه کسی">
               {home.subjects.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   role="tab"
                   aria-selected={s.id === subjectId}
-                  className={`hrp-chip hrp-chip--person${s.id === subjectId ? " is-on" : ""}`}
+                  className={cn(HR.chip, HR.chipPerson, s.id === subjectId && HR.chipOn)}
                   onClick={() => {
                     if (s.id === subjectId) return;
                     setRecord(null);
@@ -544,7 +544,7 @@ export default function HealthRecordPage() {
                     setSection("overview");
                   }}
                 >
-                  <span className="hrp-mini-avatar" style={{ background: getAvatarColorForUser(s.id) }} aria-hidden>
+                  <span className={HR.miniAvatar} style={{ background: getAvatarColorForUser(s.id) }} aria-hidden>
                     {getAvatarInitials(s.name)}
                   </span>
                   {s.name}
@@ -553,9 +553,9 @@ export default function HealthRecordPage() {
             </div>
           )}
 
-          <nav className="hrp-chips hrp-tabs" aria-label="بخش‌ها">
+          <nav className={cn(HR.chipsBase, HR.chipsTop)} data-hrp-tabs aria-label="بخش‌ها">
             {SECTIONS.map(([key, label]) => (
-              <button key={key} type="button" aria-pressed={section === key} className={`hrp-chip${section === key ? " is-on" : ""}`} onClick={() => setSection(key)}>
+              <button key={key} type="button" aria-pressed={section === key} className={cn(HR.chip, section === key && HR.chipOn)} onClick={() => setSection(key)}>
                 {label}
               </button>
             ))}
@@ -563,49 +563,49 @@ export default function HealthRecordPage() {
         </div>
       </header>
 
-      <main className="hrp-body">
+      <main className={HR.body}>
         {failed && <Empty text="پرونده باز نشد. کمی بعد دوباره امتحان کنید." />}
-        {!record && !failed && <div className="hrp-empty">در حال باز کردن پرونده…</div>}
+        {!record && !failed && <div className={HR.empty}>در حال باز کردن پرونده…</div>}
 
         {record && section === "overview" && (
           <>
             {(home?.claims_to_decide || []).map((c) => (
-              <div key={c.id} className="hrp-notice">
-                <div className="hrp-row__title">
+              <div key={c.id} className={HR.notice}>
+                <div className={HR.rowTitle}>
                   {c.claimant_name || "یکی از اعضای خانواده"} می‌خواهد پرونده‌ی {c.subject_name || "خودش"} را به حساب خودش ببرد.
                 </div>
-                <div className="hrp-row__meta">بعد از تأیید، این پرونده دیگر در حساب شما دیده نمی‌شود.</div>
-                <div className="hrp-actions">
-                  <button type="button" className="hrp-primary hrp-primary--inline" onClick={() => answerClaim(c, "approve")}>
+                <div className={HR.rowMeta}>بعد از تأیید، این پرونده دیگر در حساب شما دیده نمی‌شود.</div>
+                <div className={HR.actions}>
+                  <Button size="sm" className="!text-sm" onClick={() => answerClaim(c, "approve")}>
                     تأیید
-                  </button>
-                  <button type="button" className="hrp-text-btn" onClick={() => answerClaim(c, "reject")}>
+                  </Button>
+                  <Button size="sm" variant="text" className="!text-sm" onClick={() => answerClaim(c, "reject")}>
                     رد
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
             {claimOffers.map((o) => (
-              <div key={o.subject_id} className="hrp-notice">
-                <div className="hrp-row__title">پرونده‌ای به نام شما در حساب یکی از اعضای خانواده هست.</div>
-                <div className="hrp-actions">
-                  <button type="button" className="hrp-primary hrp-primary--inline" onClick={() => askClaim(o)}>
+              <div key={o.subject_id} className={HR.notice}>
+                <div className={HR.rowTitle}>پرونده‌ای به نام شما در حساب یکی از اعضای خانواده هست.</div>
+                <div className={HR.actions}>
+                  <Button size="sm" className="!text-sm" onClick={() => askClaim(o)}>
                     درخواست انتقال به حساب خودم
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
 
-            <div className="hrp-stats">
+            <div className={HR.stats}>
               {[
                 ["ویزیت", ov.visits, "visits"],
                 ["تصویر", ov.files, "files"],
                 ["داروی در حال مصرف", ov.active_medications, "medications"],
                 ["بیماری و حساسیت", ov.conditions + ov.allergies, "conditions"],
               ].map(([label, n, target]) => (
-                <button key={label} type="button" className="hrp-stat" onClick={() => setSection(target)}>
-                  <span className="hrp-stat__n">{fa(n)}</span>
-                  <span className="hrp-stat__label">{label}</span>
+                <button key={label} type="button" className={HR.stat} onClick={() => setSection(target)}>
+                  <span className={HR.statN}>{fa(n)}</span>
+                  <span className={HR.statLabel}>{label}</span>
                 </button>
               ))}
             </div>
@@ -622,11 +622,11 @@ export default function HealthRecordPage() {
             )}
 
             {record.measurements.length > 0 && (
-              <section className="hrp-block">
-                <div className="hrp-block__head">
-                  <h2 className="hrp-block__title">شاخص‌ها</h2>
+              <section className={HR.block}>
+                <div className={HR.blockHead}>
+                  <h2 className={HR.blockTitle}>شاخص‌ها</h2>
                 </div>
-                <div className="hrp-panel">
+                <div className={HR.panel}>
                   <MeasurementTrend entries={record.measurements} compact />
                 </div>
               </section>
@@ -646,19 +646,19 @@ export default function HealthRecordPage() {
             {subject?.is_self && activeGrants.length > 0 && (
               <Group title="پزشک‌هایی که پرونده را می‌بینند">
                 {activeGrants.map((g) => (
-                  <li key={g.id} className="hrp-row">
-                    <div className="hrp-row__hit">
-                      <span className="hrp-avatar hrp-avatar--person" style={{ background: getAvatarColorForUser(g.id) }}>
+                  <li key={g.id} className={HR.row}>
+                    <div className={HR.rowHit}>
+                      <span className={cn(HR.avatar, HR.avatarKind.person)} style={{ background: getAvatarColorForUser(g.id) }}>
                         {getAvatarInitials(g.grantee_name || "پ")}
                       </span>
-                      <span className="hrp-row__main">
-                        <span className="hrp-row__title">{g.grantee_name ? `دکتر ${g.grantee_name}` : "پزشک"}</span>
+                      <span className={HR.rowMain}>
+                        <span className={HR.rowTitle}>{g.grantee_name ? `دکتر ${g.grantee_name}` : "پزشک"}</span>
                       </span>
                     </div>
-                    <button type="button" className="hrp-text-btn hrp-text-btn--faint" onClick={() => setScopeFor(g)}>
+                    <button type="button" className={cn(HR.textBtn, HR.textBtnFaint)} onClick={() => setScopeFor(g)}>
                       تنظیم دقیق‌تر
                     </button>
-                    <button type="button" className="hrp-text-btn hrp-text-btn--danger" onClick={() => revoke(g)}>
+                    <button type="button" className={cn(HR.textBtn, HR.textBtnDanger)} onClick={() => revoke(g)}>
                       پس گرفتن
                     </button>
                   </li>
@@ -690,25 +690,25 @@ export default function HealthRecordPage() {
                   const entry = toVisitEntry(v);
                   const open = openVisit === v.id;
                   return (
-                    <li key={v.id} className="hrp-row hrp-row--stack">
-                      <button type="button" className="hrp-row__hit" onClick={() => setOpenVisit(open ? null : v.id)} aria-expanded={open}>
-                        <span className="hrp-avatar hrp-avatar--visit">
+                    <li key={v.id} className={cn(HR.row, HR.rowStack)}>
+                      <button type="button" data-hit className={HR.rowHit} onClick={() => setOpenVisit(open ? null : v.id)} aria-expanded={open}>
+                        <span className={HR.avatar}>
                           <EntryIcon kind="visit" />
                         </span>
-                        <span className="hrp-row__main">
-                          <span className="hrp-row__title">
+                        <span className={HR.rowMain}>
+                          <span className={HR.rowTitle}>
                             {entry.summary.chief_complaint || "ویزیت"}
                             {v.ticket_id != null && hiddenAll.has(itemRef.visit(v.ticket_id)) && <HiddenMark />}
                           </span>
-                          <span className="hrp-row__meta">{[entry.doctorName ? `دکتر ${entry.doctorName}` : null, formatRecordDate(entry.date)].filter(Boolean).join(" · ")}</span>
-                          <span className="hrp-badges">
+                          <span className={HR.rowMeta}>{[entry.doctorName ? `دکتر ${entry.doctorName}` : null, formatRecordDate(entry.date)].filter(Boolean).join(" · ")}</span>
+                          <span className={HR.badges}>
                             <Badge source={v.source} />
-                            {v.booking && <span className="hrp-badge hrp-badge--booking">{bookingTitle(v.booking)}</span>}
-                            {entry.editedByDoctor && <span className="hrp-badge hrp-badge--edited">اصلاح‌شده توسط پزشک</span>}
+                            {v.booking && <span className={cn(HR.badge, HR.badgeKind.booking)}>{bookingTitle(v.booking)}</span>}
+                            {entry.editedByDoctor && <span className={cn(HR.badge, HR.badgeKind.edited)}>اصلاح‌شده توسط پزشک</span>}
                           </span>
                         </span>
                         <svg
-                          className={`hrp-caret${open ? " is-open" : ""}`}
+                          className={cn(HR.caret, open && HR.caretOpen)}
                           width="18"
                           height="18"
                           viewBox="0 0 24 24"
@@ -732,7 +732,7 @@ export default function HealthRecordPage() {
                         />
                       )}
                       {open && (
-                        <div className="hrp-row__detail">
+                        <div className={HR.rowDetail}>
                           {v.booking?.prescription_pdf && <PdfLink href={v.booking.prescription_pdf} />}
                           <VisitSummary entry={entry} />
                         </div>
@@ -747,9 +747,9 @@ export default function HealthRecordPage() {
 
         {record && section === "files" && (
           <>
-            <div className="hrp-chips hrp-chips--filter">
+            <div className={cn(HR.chipsBase, HR.chipsFilter)}>
               {["all", ...HEALTH_RECORD_KINDS, "other"].map((k) => (
-                <button key={k} type="button" className={`hrp-chip${fileKind === k ? " is-on" : ""}`} onClick={() => setFileKind(k)}>
+                <button key={k} type="button" className={cn(HR.chip, fileKind === k && HR.chipOn)} onClick={() => setFileKind(k)}>
                   {k === "all" ? "همه" : k === "other" ? "سایر" : FOLDER_LABEL[k]}
                 </button>
               ))}
@@ -759,16 +759,16 @@ export default function HealthRecordPage() {
             ) : (
               <Group>
                 {shownFiles.map((f) => (
-                  <li key={f.id} className="hrp-row">
-                    <button type="button" className="hrp-row__hit" onClick={() => gallery.open(doneFiles, doneFiles.indexOf(f))} disabled={f.status !== "done"}>
-                      <span className="hrp-avatar hrp-avatar--thumb">{f.status === "done" ? <RecordThumb item={f} /> : <EntryIcon kind="photo" />}</span>
-                      <span className="hrp-row__main">
-                        <span className="hrp-row__title">
+                  <li key={f.id} className={HR.row}>
+                    <button type="button" data-hit className={HR.rowHit} onClick={() => gallery.open(doneFiles, doneFiles.indexOf(f))} disabled={f.status !== "done"}>
+                      <span className={cn(HR.avatar, HR.avatarThumb)}>{f.status === "done" ? <RecordThumb item={f} /> : <EntryIcon kind="photo" />}</span>
+                      <span className={HR.rowMain}>
+                        <span className={HR.rowTitle}>
                           {f.status === "done" ? KIND_LABEL[f.kind] || "تصویر" : "در حال دسته‌بندی…"}
                           {hiddenAll.has(itemRef.file(f.id)) && <HiddenMark />}
                         </span>
-                        <span className="hrp-row__meta">{formatRecordDate(f.recordDate)}</span>
-                        <span className="hrp-badges">
+                        <span className={HR.rowMeta}>{formatRecordDate(f.recordDate)}</span>
+                        <span className={HR.badges}>
                           <Badge source={f.source} />
                         </span>
                       </span>
@@ -803,11 +803,11 @@ export default function HealthRecordPage() {
                     title={rxTitle(p)}
                     meta={[formatRecordDate(p.date), p.insurer === "tamin" ? "تأمین اجتماعی" : p.insurer === "salamat" ? "سلامت" : null].filter(Boolean).join(" · ")}
                     source={p.source}
-                    badges={p.draft ? <span className="hrp-badge hrp-badge--draft">پیش‌نویس</span> : null}
+                    badges={p.draft ? <span className={cn(HR.badge, HR.badgeKind.draft)}>پیش‌نویس</span> : null}
                     extra={
-                      <span className="hrp-rx-items">
+                      <span className={HR.rxItems}>
                         {(p.items || []).map((i, k) => (
-                          <span key={k} className="hrp-row__meta">
+                          <span key={k} className={HR.rowMeta}>
                             {rxItemLine(i)}
                           </span>
                         ))}
@@ -847,7 +847,7 @@ export default function HealthRecordPage() {
               <Empty text="هنوز شاخصی ثبت نشده. فشار، قند یا وزن را ثبت کنید تا روندش را ببینید." />
             ) : (
               <>
-                <div className="hrp-panel">
+                <div className={HR.panel}>
                   <MeasurementTrend entries={record.measurements} />
                 </div>
                 <Group title="هر شاخص">
@@ -887,7 +887,7 @@ export default function HealthRecordPage() {
           <>
             {record.conditions.mine.length + record.conditions.from_chats.length === 0 ? (
               <Group title="بیماری‌ها">
-                <li className="hrp-row hrp-row--empty">بیماری‌ای ثبت نشده است.</li>
+                <li className={cn(HR.row, HR.rowEmpty)}>بیماری‌ای ثبت نشده است.</li>
               </Group>
             ) : (
               <Group title="بیماری‌ها">
@@ -907,7 +907,7 @@ export default function HealthRecordPage() {
               </Group>
             )}
             <Group title="حساسیت‌ها">
-              {record.allergies.mine.length + record.allergies.from_chats.length === 0 && <li className="hrp-row hrp-row--empty">حساسیتی ثبت نشده است.</li>}
+              {record.allergies.mine.length + record.allergies.from_chats.length === 0 && <li className={cn(HR.row, HR.rowEmpty)}>حساسیتی ثبت نشده است.</li>}
               {record.allergies.mine.map((a) => (
                 <Row
                   key={`a${a.id}`}
@@ -957,7 +957,7 @@ export default function HealthRecordPage() {
                     key={n.id}
                     icon="note"
                     title={formatRecordDate(n.record_date)}
-                    extra={<span className="hrp-note">{n.data.text}</span>}
+                    extra={<span className={HR.note}>{n.data.text}</span>}
                     source={n.source}
                     {...item(itemRef.entry(n.id), "یادداشت", own(n))}
                   />
@@ -969,7 +969,7 @@ export default function HealthRecordPage() {
       </main>
 
       {record && (
-        <button type="button" className="hrp-fab" onClick={() => setAdding(true)}>
+        <button type="button" className={HR.fab} onClick={() => setAdding(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />
           </svg>
@@ -1051,7 +1051,7 @@ export default function HealthRecordPage() {
             setMoveFor(null);
             reload();
           } catch (err) {
-            showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+            notifyError(toUserMessage(err?.message, "انجام نشد."));
           }
         }}
       />
@@ -1085,6 +1085,36 @@ export default function HealthRecordPage() {
             .catch(() => {});
         }}
       />
+      <AppSheetModal
+        open={confirm != null}
+        onClose={() => setConfirm(null)}
+        className={HR.sheet}
+        header={
+          <div className={HR.sheetHead}>
+            <div className={HR.sheetTitle}>{confirm?.title}</div>
+          </div>
+        }
+        footer={
+          <div className={cn(HR.sheetFoot, "flex gap-2")}>
+            <Button
+              theme="error"
+              className="flex-1"
+              onClick={() => {
+                const run = confirm?.onConfirm;
+                setConfirm(null);
+                run?.();
+              }}
+            >
+              {confirm?.confirmLabel}
+            </Button>
+            <Button variant="secondary" className="flex-1" onClick={() => setConfirm(null)}>
+              {confirm?.cancelLabel}
+            </Button>
+          </div>
+        }
+      >
+        <p className="m-0 px-4 py-4 text-sm leading-[1.9] text-slate-700">{confirm?.body}</p>
+      </AppSheetModal>
       {gallery.node}
     </div>
   );

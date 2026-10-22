@@ -15,7 +15,6 @@ import TwoFaVerifyForm from "./TwoFaVerifyForm";
 import LoginModal from "./LoginModal";
 import { notifyBootShellReady } from "../utils/bootShell";
 import { useViewportHeight } from "../hooks/useViewportHeight";
-import "./AuthGate.css";
 
 function readInstantBootFromTicketCache() {
   if (typeof window === "undefined") return false;
@@ -107,7 +106,7 @@ export default function AuthGate({ children }) {
     return (
       <>
         {sessionOk && (
-          <div className="auth-gate__dimmed" aria-hidden="true">
+          <div className="pointer-events-none select-none opacity-[0.72] saturate-[0.88] transition-[opacity,filter] duration-200" aria-hidden="true">
             {children}
           </div>
         )}

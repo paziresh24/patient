@@ -3,8 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { getAutoReplySettings, updateClinicalCopilotEnabled } from "../api/autoReply";
 import { getQuickChatStatus, updateQuickChatStatus } from "../api/quickChat";
 import { showErrorToast } from "../utils/notifications";
-import "./QuickChatSettingsPage.css";
-import "./ChatSettingsPage.css";
+import { SettingsPage, SettingsCard, SwitchRow } from "./settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
 
 const SEND_ON_ENTER_KEY = "hami_send_on_enter";
@@ -87,51 +86,38 @@ export default function ChatSettingsPage() {
   };
 
   return (
-    <div className="quick-chat-page" dir="rtl">
-      <header className="quick-chat-page__topbar">
-        <button type="button" className="quick-chat-page__back" aria-label="بازگشت" onClick={() => navigate(-1)}>
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m15 18-6-6 6-6" />
-          </svg>
-          <span>بازگشت</span>
-        </button>
-      </header>
-      <main className="quick-chat-page__content">
-        <h1 className="chat-settings__title">تنظیمات گفتگو</h1>
-        <div className="chat-settings__card">
-          <button type="button" className="chat-settings__row" onClick={toggleEnter} aria-pressed={sendOnEnter}>
-            <span className="chat-settings__text">
-              <b>ارسال با Enter</b>
-              <small>با زدن Enter پیام فرستاده می‌شود. برای خط تازه Shift+Enter.</small>
-            </span>
-            <span className={`chat-settings__switch${sendOnEnter ? " is-on" : ""}`} aria-hidden />
-          </button>
-          {copilot !== null && (
-            <button type="button" className="chat-settings__row" onClick={toggleCopilot} aria-pressed={copilot} disabled={saving}>
-              <span className="chat-settings__text">
-                <b>دستیار بالینی</b>
-                <small>پیشنهاد پاسخ هوشمند کنار پاسخ‌های سریع شما.</small>
-              </span>
-              <span className={`chat-settings__switch${copilot ? " is-on" : ""}`} aria-hidden />
-            </button>
-          )}
-          {quickChat !== null && (
-            <button
-              type="button"
-              className="chat-settings__row"
-              onClick={toggleQuickChat}
-              aria-pressed={quickChat}
-              disabled={savingQuickChat}
-            >
-              <span className="chat-settings__text">
-                <b>گفت‌وگوی سریع</b>
-                <small>با روشن بودن، دیگر کاربران حامی شما را در جستجو پیدا می‌کنند و بدون مرحله‌ی اضافه گفتگو را شروع می‌کنند.</small>
-              </span>
-              <span className={`chat-settings__switch${quickChat ? " is-on" : ""}`} aria-hidden />
-            </button>
-          )}
-        </div>
-      </main>
-    </div>
+    <SettingsPage
+      title="تنظیمات گفتگو"
+      onBack={() => navigate(-1)}
+      className="quick-chat-page"
+      as="main"
+    >
+      <SettingsCard>
+        <SwitchRow
+          title="ارسال با Enter"
+          desc="با زدن Enter پیام فرستاده می‌شود. برای خط تازه Shift+Enter."
+          checked={sendOnEnter}
+          onChange={toggleEnter}
+        />
+        {copilot !== null && (
+          <SwitchRow
+            title="دستیار بالینی"
+            desc="پیشنهاد پاسخ هوشمند کنار پاسخ‌های سریع شما."
+            checked={copilot}
+            disabled={saving}
+            onChange={toggleCopilot}
+          />
+        )}
+        {quickChat !== null && (
+          <SwitchRow
+            title="گفت‌وگوی سریع"
+            desc="با روشن بودن، دیگر کاربران حامی شما را در جستجو پیدا می‌کنند و بدون مرحله‌ی اضافه گفتگو را شروع می‌کنند."
+            checked={quickChat}
+            disabled={savingQuickChat}
+            onChange={toggleQuickChat}
+          />
+        )}
+      </SettingsCard>
+    </SettingsPage>
   );
 }

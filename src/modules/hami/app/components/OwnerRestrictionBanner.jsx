@@ -1,5 +1,3 @@
-import "./OwnerRestrictionBanner.css";
-
 const DEFAULT_SUPPORT_URL = "https://support.paziresh24.com";
 
 export default function OwnerRestrictionBanner({ restriction }) {
@@ -10,9 +8,9 @@ export default function OwnerRestrictionBanner({ restriction }) {
   const supportUrl = restriction.support_url || DEFAULT_SUPPORT_URL;
 
   return (
-    <div className="owner-restriction-banner" role="status" dir="rtl">
-      <p className="owner-restriction-banner__title">محدودیت دسترسی</p>
-      <p className="owner-restriction-banner__text">
+    <div className="mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-xl border-[1.5px] border-red-500/35 bg-red-50 px-4 py-3.5 shadow-[0_1px_4px_rgba(250,82,82,0.08)]" role="status" dir="rtl">
+      <p className="m-0 text-[0.9rem] font-bold text-red-800">محدودیت دسترسی</p>
+      <p className="m-0 text-[0.8125rem] leading-[1.6] text-slate-900">
         دسترسی شما به برخی امکانات سامانه به دلیل بررسی فعالیت حساب محدود شده است.
         در صورت وجود سؤال یا اعتراض، می‌توانید از طریق پشتیبانی پذیرش۲۴ با ما در ارتباط باشید.
       </p>
@@ -20,7 +18,7 @@ export default function OwnerRestrictionBanner({ restriction }) {
         href={supportUrl}
         target="_blank"
         rel="noopener noreferrer"
-        className="owner-restriction-banner__action"
+        className="inline-flex cursor-pointer items-center justify-center self-start rounded-lg border-0 bg-red-600 px-3.5 py-2 text-[0.8125rem] font-semibold text-white no-underline transition-colors hover:bg-red-700 hover:text-white"
       >
         ارتباط با پشتیبانی پذیرش۲۴
       </a>
@@ -30,10 +28,10 @@ export default function OwnerRestrictionBanner({ restriction }) {
 
 export function OwnerTrustRestrictedNotice({ supportUrl = DEFAULT_SUPPORT_URL }) {
   return (
-    <div className="owner-trust-restricted-notice" dir="rtl">
-      <p>
+    <div className="mx-3 mb-3 max-h-[55dvh] overflow-y-auto overscroll-contain rounded-xl border border-black/[0.08] bg-slate-50 px-4 py-3.5" dir="rtl">
+      <p className="m-0 text-center text-[0.8125rem] leading-[1.6] text-slate-600">
         ارسال پیام در این گفتگو محدود شده است. برای ارتباط با پشتیبانی به{" "}
-        <a href={supportUrl} target="_blank" rel="noopener noreferrer">
+        <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="font-semibold text-red-600 underline">
           پشتیبانی پذیرش۲۴ (support.paziresh24.com)
         </a>{" "}
         مراجعه فرمایید.

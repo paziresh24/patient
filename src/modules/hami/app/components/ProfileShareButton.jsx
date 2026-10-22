@@ -1,7 +1,8 @@
 import { useCallback } from "react";
+import classNames from "@/common/utils/classNames";
 import { getProfileShareUrl } from "../utils/profileUrl";
 import { shareAppUrl } from "../utils/shareAppUrl";
-import { ProfileHeroAction, ProfileHeroGlassButton } from "./ProfileHeroShell";
+import { GLASS_ROUND, ProfileHeroAction, ProfileHeroGlassButton } from "./ProfileHeroShell";
 
 function ShareIcon({ size = 20 }) {
   return (
@@ -30,7 +31,7 @@ export default function ProfileShareButton({
   remoteId,
   displayName,
   variant = "toolbar",
-  className = "profile-hero__glass-btn profile-hero__glass-btn--round",
+  className = "",
 }) {
   const handleShare = useCallback(async () => {
     const shareUrl = getProfileShareUrl(remoteId);
@@ -59,7 +60,7 @@ export default function ProfileShareButton({
 
   return (
     <ProfileHeroGlassButton
-      className={className}
+      className={classNames(GLASS_ROUND, className)}
       onClick={handleShare}
       aria-label="اشتراک‌گذاری پروفایل"
       title="اشتراک‌گذاری پروفایل"

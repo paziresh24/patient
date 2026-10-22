@@ -18,7 +18,8 @@ import { useHealthRecordGallery } from "./healthRecord/HealthRecordGallery";
 import { recordItemForMessage, refreshHealthRecord, useHealthRecord } from "./healthRecord/useHealthRecord";
 import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Modal } from "@mantine/core";
+import Modal from "@/common/components/atom/modal";
+import Button from "@/common/components/atom/button";
 import MessageAttachments from "./MessageAttachments";
 import MessageFeedback, { MessageReactionBar } from "./MessageFeedback";
 import UserAvatar from "./UserAvatar";
@@ -85,6 +86,7 @@ import {
 import EmptyChatStarter from "./EmptyChatStarter";
 import ErrorState from "./ErrorState";
 import { getPaziresh24LinkPreview } from "../utils/paziresh24LinkPreview";
+import classNames from "@/common/utils/classNames";
 import "./MessageList.css";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -489,21 +491,82 @@ function formatDateLabel(dateInput) {
   return formatPersianDateSmart(d);
 }
 
+/**
+ * استایل محتوای HTML ساخته‌شده توسط formatMessageBody (نقل‌قول گفتگو، منشن، دکمهٔ لینک).
+ * این کلاس‌ها از utils/formatMessageBody.js می‌آیند، پس با variant روی والد (متن پیام) استایل می‌شوند.
+ */
+const RICH_TEXT = [
+  "[&_.conversation-quote]:my-[0.4em] [&_.conversation-quote]:[direction:rtl] [&_.conversation-quote]:text-start",
+  "[&_.conversation-quote_.quote-header]:flex [&_.conversation-quote_.quote-header]:items-center [&_.conversation-quote_.quote-header]:gap-1.5 [&_.conversation-quote_.quote-header]:pt-1.5 [&_.conversation-quote_.quote-header]:pb-1 [&_.conversation-quote_.quote-header]:text-xs [&_.conversation-quote_.quote-header]:font-semibold [&_.conversation-quote_.quote-header]:mb-1",
+  "[&_.conversation-quote_.quote-header_svg]:h-3.5 [&_.conversation-quote_.quote-header_svg]:w-3.5 [&_.conversation-quote_.quote-header_svg]:shrink-0",
+  "[&_.conversation-quote_.quote-content]:inline-block [&_.conversation-quote_.quote-content]:max-w-full [&_.conversation-quote_.quote-content]:rounded-xl [&_.conversation-quote_.quote-content]:px-3.5 [&_.conversation-quote_.quote-content]:py-2.5 [&_.conversation-quote_.quote-content]:text-start [&_.conversation-quote_.quote-content]:text-sm [&_.conversation-quote_.quote-content]:leading-[1.6]",
+  "[&_.conversation-quote-user_.quote-header]:justify-start [&_.conversation-quote-user_.quote-header]:text-blue-900",
+  "[&_.conversation-quote-user_.quote-header_svg]:text-primary",
+  "[&_.conversation-quote-user_.quote-content]:!bg-blue-200 [&_.conversation-quote-user_.quote-content]:text-blue-800 [&_.conversation-quote-user_.quote-content]:rounded-bl",
+  "[&_.conversation-quote-ai_.quote-header]:justify-start [&_.conversation-quote-ai_.quote-header]:text-blue-900",
+  "[&_.conversation-quote-ai_.quote-header_svg]:text-primary",
+  "[&_.conversation-quote-ai_.quote-content]:!bg-slate-200 [&_.conversation-quote-ai_.quote-content]:text-slate-800 [&_.conversation-quote-ai_.quote-content]:rounded-bl",
+  "[&_.conversation-quote-warning]:mt-[1em] [&_.conversation-quote-warning]:!px-4 [&_.conversation-quote-warning]:!py-3 [&_.conversation-quote-warning]:bg-amber-400/10 [&_.conversation-quote-warning]:border-2 [&_.conversation-quote-warning]:border-amber-400 [&_.conversation-quote-warning]:rounded-lg [&_.conversation-quote-warning]:shadow-[0_2px_4px_rgba(255,193,7,0.2)]",
+  "[&_.conversation-quote-warning_.quote-header]:!p-0 [&_.conversation-quote-warning_.quote-header]:!pb-2 [&_.conversation-quote-warning_.quote-header]:!mb-2 [&_.conversation-quote-warning_.quote-header]:!text-sm [&_.conversation-quote-warning_.quote-header]:!font-bold [&_.conversation-quote-warning_.quote-header]:text-amber-800 [&_.conversation-quote-warning_.quote-header]:border-b-2 [&_.conversation-quote-warning_.quote-header]:border-amber-400",
+  "[&_.conversation-quote-warning_.quote-header_svg]:!h-[18px] [&_.conversation-quote-warning_.quote-header_svg]:!w-[18px] [&_.conversation-quote-warning_.quote-header_svg]:text-amber-500",
+  "[&_.conversation-quote-warning_.quote-content]:!p-0 [&_.conversation-quote-warning_.quote-content]:!bg-transparent [&_.conversation-quote-warning_.quote-content]:!rounded-none [&_.conversation-quote-warning_.quote-content]:font-medium [&_.conversation-quote-warning_.quote-content]:text-amber-800",
+  "[&_.mention-highlight]:mx-0.5 [&_.mention-highlight]:inline-flex [&_.mention-highlight]:items-center [&_.mention-highlight]:gap-1 [&_.mention-highlight]:rounded [&_.mention-highlight]:bg-indigo-100 [&_.mention-highlight]:py-0.5 [&_.mention-highlight]:ps-1.5 [&_.mention-highlight]:pe-2 [&_.mention-highlight]:align-middle [&_.mention-highlight]:font-medium [&_.mention-highlight]:leading-[inherit] [&_.mention-highlight]:text-primary",
+  "[&_.ticket-link-button]:my-0.5 [&_.ticket-link-button]:ms-1 [&_.ticket-link-button]:inline-block [&_.ticket-link-button]:cursor-pointer [&_.ticket-link-button]:rounded-md [&_.ticket-link-button]:border-none [&_.ticket-link-button]:bg-gradient-to-br [&_.ticket-link-button]:from-primary [&_.ticket-link-button]:to-brand [&_.ticket-link-button]:px-2.5 [&_.ticket-link-button]:py-1 [&_.ticket-link-button]:text-[0.9rem] [&_.ticket-link-button]:text-white [&_.ticket-link-button]:no-underline [&_.ticket-link-button]:transition-all [&_.ticket-link-button]:duration-200",
+  "[&_.ticket-link-button:hover]:-translate-y-px [&_.ticket-link-button:hover]:shadow-[0_4px_12px_rgba(56,97,251,0.3)]",
+  "[&_a.wp-block-button__link.wp-element-button]:my-1 [&_a.wp-block-button__link.wp-element-button]:ms-1.5 [&_a.wp-block-button__link.wp-element-button]:inline-block [&_a.wp-block-button__link.wp-element-button]:rounded-lg [&_a.wp-block-button__link.wp-element-button]:bg-primary [&_a.wp-block-button__link.wp-element-button]:px-3.5 [&_a.wp-block-button__link.wp-element-button]:py-1.5 [&_a.wp-block-button__link.wp-element-button]:text-sm [&_a.wp-block-button__link.wp-element-button]:text-white [&_a.wp-block-button__link.wp-element-button]:no-underline",
+  "[&_a.wp-block-button__link.wp-element-button:hover]:opacity-90",
+  "[&_a:not(.ticket-link-button):not(.wp-block-button__link)]:text-primary [&_a:not(.ticket-link-button):not(.wp-block-button__link)]:underline",
+  "[&_a:not(.ticket-link-button):not(.wp-block-button__link):hover]:no-underline",
+].join(" ");
+
+const MENU_ITEM =
+  "flex w-full cursor-pointer items-center gap-2.5 border-none bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-[13px] font-medium text-slate-800 transition-colors duration-150 [direction:rtl] hover:enabled:bg-primary/[0.08] disabled:cursor-not-allowed disabled:opacity-70";
+const AVATAR_CLASS =
+  "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white shadow-[0_2px_8px_rgba(0,0,0,0.1)] [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
+
+/** ساعت و تیک زیر پیام */
+const TS_ICON_BASE =
+  "time-info-icon me-0.5 inline-flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-px transition duration-200 md:h-4 md:w-4 [&_svg]:block [&_svg]:h-3.5 [&_svg]:w-3.5";
+const TS_ICON_DEFAULT =
+  "text-emerald-500 opacity-70 hover:scale-110 hover:bg-slate-100 hover:text-slate-500 hover:opacity-100 active:scale-95";
+const TS_ICON_TONED = "text-inherit hover:scale-110 hover:bg-slate-100 active:scale-95";
+const TS_ICON_MEDIA =
+  "!me-0 !h-3.5 !w-3.5 text-white/95 hover:bg-white/15 hover:text-white [&_svg]:!h-[13px] [&_svg]:!w-[13px]";
+const TS_FAILED =
+  "message-status-failed time-info-icon me-0.5 inline-flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded-[3px] border-none bg-transparent p-px text-red-500 transition duration-200 hover:scale-[1.08] hover:bg-red-500/10 active:scale-95 md:h-4 md:w-4 [&_svg]:block [&_svg]:h-3.5 [&_svg]:w-3.5";
+const TS_TICK_DOUBLE =
+  "inline-flex items-center gap-0 ms-px [&_svg:first-child]:relative [&_svg:first-child]:z-[1] [&_svg:last-child]:relative [&_svg:last-child]:z-0 [&_svg:last-child]:-ms-2";
+
+/** حباب پیام: رنگ و سایه بر اساس نوع پیام (حباب خودم = رنگ اصلی سایت، دیگران = سفید) */
+const BUBBLE_TONE = {
+  other: "border border-primary/10 bg-white text-slate-800",
+  owner:
+    "border border-primary/15 bg-[#ebeffe] text-slate-800 shadow-[0_1px_3px_rgba(56,97,251,0.14)] hover:shadow-[0_2px_6px_rgba(56,97,251,0.18)]",
+  private:
+    "border border-indigo-500/20 border-e-[3px] border-e-indigo-500/50 bg-gradient-to-br from-indigo-500/[0.06] to-violet-500/[0.04] text-slate-800 shadow-[0_1px_3px_rgba(99,102,241,0.08)] hover:shadow-[0_2px_6px_rgba(99,102,241,0.14)]",
+  auto: "border border-green-500/25 border-s-4 border-s-green-500/70 bg-gradient-to-br from-green-500/[0.08] to-green-600/[0.04] text-slate-800 shadow-[0_1px_3px_rgba(34,197,94,0.08)] hover:shadow-[0_2px_6px_rgba(34,197,94,0.14)]",
+  smart:
+    "border border-primary/30 border-s-4 border-s-primary bg-gradient-to-br from-primary/[0.12] via-teal-500/[0.08] to-indigo-500/[0.06] text-slate-800 shadow-[0_2px_10px_rgba(56,97,251,0.1)] hover:shadow-[0_4px_14px_rgba(56,97,251,0.16)]",
+  p24: "border-none bg-black/5 text-slate-600 shadow-none hover:shadow-none",
+};
+
 function DateSeparator({ date }) {
   const label = formatDateLabel(date);
   if (!label) return null;
 
   return (
-    <div className="message-date-separator">
-      <div className="message-date-separator__line" />
-      <span className="message-date-separator__text">{label}</span>
-      <div className="message-date-separator__line" />
+    <div className="message-date-separator mb-1.5 mt-2 flex items-center gap-1.5 md:mb-2 md:mt-3 md:gap-2">
+      <div className="message-date-separator__line h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+      <span className="message-date-separator__text whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 md:px-2 md:text-[10px]">
+        {label}
+      </span>
+      <div className="message-date-separator__line h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
     </div>
   );
 }
 
 /** Quoted message block – matches old front QuotedMessage (class="quoted-message") */
-function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0 }) {
+function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0, className }) {
   if (!quotedMessage) return null;
   if (depth > 3) return null;
 
@@ -524,10 +587,16 @@ function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0
 
   return (
     <div
-      className={`quoted-message ${depth > 0 ? "quoted-message-nested" : ""} ${!quotedMessage.id ? "quoted-message-no-link" : ""}`}
+      className={classNames(
+        "overflow-hidden text-ellipsis rounded border-s-[3px] border-primary bg-slate-100 px-3 py-2 text-[13px] leading-normal transition-colors duration-200",
+        depth > 0 ? "mt-1.5 max-h-[60px] bg-slate-50" : "max-h-[100px]",
+        "mb-2",
+        quotedMessage.id ? "cursor-pointer hover:bg-slate-200/70" : "cursor-default",
+        className
+      )}
       onClick={handleClick}
     >
-      <div className="quoted-message-header">
+      <div className="mb-1 flex items-center text-xs font-semibold text-slate-500">
         <svg
           width="14"
           height="14"
@@ -535,18 +604,23 @@ function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0
           fill="none"
           stroke="currentColor"
           strokeWidth="2"
-          className="quoted-message-icon"
+          className="me-1"
         >
           <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
           <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" />
         </svg>
-        <span className="quoted-message-sender">
+        <span className="font-semibold">
           {quotedUserName}
         </span>
-        {quotedMessage.deleted && <span className="quoted-message-deleted">(حذف شده)</span>}
+        {quotedMessage.deleted && <span className="ms-2 text-[11px] font-normal text-slate-400">(حذف شده)</span>}
       </div>
       <div
-        className={`quoted-message-content ${depth === 0 ? "quoted-message-content-main" : "quoted-message-content-nested"}`}
+        className={classNames(
+          "overflow-hidden text-ellipsis [word-break:break-word] text-[13px] leading-[1.45] text-slate-700 [display:-webkit-box] [-webkit-box-orient:vertical]",
+          "[&_.quote-quickchat-action-label]:whitespace-nowrap [&_.quote-quickchat-action-label]:rounded [&_.quote-quickchat-action-label]:bg-primary/10 [&_.quote-quickchat-action-label]:px-1.5 [&_.quote-quickchat-action-label]:py-px [&_.quote-quickchat-action-label]:text-[0.95em] [&_.quote-quickchat-action-label]:font-bold [&_.quote-quickchat-action-label]:text-primary",
+          "[&_.mention-highlight]:inline [&_.mention-highlight]:rounded [&_.mention-highlight]:bg-indigo-100 [&_.mention-highlight]:py-0.5 [&_.mention-highlight]:ps-1.5 [&_.mention-highlight]:pe-2 [&_.mention-highlight]:font-medium [&_.mention-highlight]:text-primary",
+          depth === 0 ? "[-webkit-line-clamp:3]" : "[-webkit-line-clamp:2]"
+        )}
         dangerouslySetInnerHTML={{ __html: formattedContent }}
       />
     </div>
@@ -627,8 +701,11 @@ function ForwardedSourceIcon({ className = "" }) {
 function ForwardedProfileLabel({ senderName, senderRemoteId, avatarUrl }) {
   return (
     <>
-      <span className="forwarded-message__prefix">بازارسال‌شده از </span>
-      <span className="forwarded-message__sender-avatar" aria-hidden>
+      <span className="m-0 inline-flex items-center border-none bg-transparent p-0 text-inherit [font:inherit]">بازارسال‌شده از </span>
+      <span
+        className="me-0.5 ms-[3px] inline-flex h-4 w-4 shrink-0 items-center justify-center self-center overflow-hidden rounded-full align-middle leading-[0] [&_.user-avatar-initials-layer]:text-[9px] [&_.user-avatar-initials-layer]:font-bold [&_.user-avatar-initials-layer]:leading-none [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full"
+        aria-hidden
+      >
         <UserAvatar
           remoteId={senderRemoteId ?? undefined}
           fullName={senderName}
@@ -636,12 +713,13 @@ function ForwardedProfileLabel({ senderName, senderRemoteId, avatarUrl }) {
           style={{ width: "100%", height: "100%" }}
         />
       </span>
-      <span className="forwarded-message__name">{senderName}</span>
+      <span className="m-0 inline-flex items-center border-none bg-transparent p-0 text-inherit [font:inherit]">{senderName}</span>
     </>
   );
 }
 
-function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceClick, onProfileClick }) {
+/** tone: "owner" | "other" when the bubble is media-only (header sits on top of edge-to-edge media) */
+function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceClick, onProfileClick, mediaTone, className }) {
   if (!forwardedFrom) return null;
 
   const senderName = forwardedFrom.sender_name || "کاربر";
@@ -667,23 +745,34 @@ function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceCl
   };
 
   return (
-    <div className="forwarded-message">
-      <div className="forwarded-message__header">
+    <div
+      className={classNames(
+        "relative z-[2] block text-[11px] font-semibold leading-[1.45]",
+        mediaTone
+          ? classNames(
+              "m-0 rounded-t-[18px] px-2.5 pb-[7px] pt-2 text-primary",
+              mediaTone === "owner" ? "bg-[#ebeffe]" : "bg-slate-50"
+            )
+          : "mb-2 border-b border-slate-900/10 pb-[7px] text-primary",
+        className
+      )}
+    >
+      <div className={classNames("inline-flex max-w-full items-center gap-1.5 [direction:ltr]", mediaTone && "w-full")}>
         {canGoToSource && (
           <button
             type="button"
-            className="forwarded-message__source-link"
+            className="forwarded-message__source-link m-0 inline-flex shrink-0 cursor-pointer items-center justify-center rounded border-none bg-transparent p-0.5 align-middle leading-[0] text-inherit opacity-80 [touch-action:manipulation] hover:bg-primary/10 hover:opacity-100"
             onClick={handleSourceClick}
             aria-label="رفتن به پیام مبدأ"
             title="رفتن به پیام مبدأ"
           >
-            <ForwardedSourceIcon className="forwarded-message__source-icon" />
+            <ForwardedSourceIcon className="block shrink-0" />
           </button>
         )}
         {canOpenProfile ? (
           <button
             type="button"
-            className="forwarded-message__profile-link"
+            className="forwarded-message__profile-link m-0 inline-flex cursor-pointer flex-wrap items-center gap-0 border-none bg-transparent p-0 text-start text-inherit no-underline [direction:rtl] [font:inherit] [line-height:inherit] [pointer-events:auto] [touch-action:manipulation] hover:opacity-85"
             onClick={handleProfileClick}
             onPointerDown={(e) => e.stopPropagation()}
             aria-label={`مشاهده پروفایل ${senderName}`}
@@ -695,7 +784,7 @@ function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceCl
             />
           </button>
         ) : (
-          <span className="forwarded-message__label">
+          <span className="inline-flex flex-wrap items-center text-start [direction:rtl]">
             <ForwardedProfileLabel
               senderName={senderName}
               senderRemoteId={senderRemoteId}
@@ -705,7 +794,7 @@ function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceCl
         )}
       </div>
       {forwardedFrom.source_deleted && (
-        <span className="forwarded-message__note"> (پیام اصلی در دسترس نیست)</span>
+        <span className="font-medium opacity-75"> (پیام اصلی در دسترس نیست)</span>
       )}
     </div>
   );
@@ -785,7 +874,7 @@ const TimeInfoIcon = () => (
 
 const PendingSpinnerIcon = () => (
   <svg
-    className="message-status-pending__spinner"
+    className="block h-3.5 w-3.5 origin-center animate-spin [animation-duration:0.85s]"
     width="16"
     height="16"
     viewBox="0 0 24 24"
@@ -1037,6 +1126,16 @@ async function postCloseQuickChatTicket(ticketId) {
   return { ok: res.ok, status: res.status, message: String(message) };
 }
 
+/** دکمهٔ اکشن داخل حباب (پرداخت ویزیت و ...). نام کلاس برای beta-flat-all.css می‌ماند. */
+const QUICKCHAT_ACTION_BTN =
+  "message-item__quickchat-action-btn cursor-pointer rounded-full border border-white/30 bg-gradient-to-br from-primary/90 to-brand/90 px-3.5 py-[7px] font-[inherit] text-[13px] font-bold text-white shadow-[0_4px_12px_rgba(56,97,251,0.22),inset_0_1px_0_rgba(255,255,255,0.28)] transition duration-200 hover:enabled:-translate-y-px hover:enabled:border-white/40 hover:enabled:from-primary hover:enabled:to-brand hover:enabled:shadow-[0_6px_16px_rgba(56,97,251,0.3),inset_0_1px_0_rgba(255,255,255,0.34)] active:enabled:translate-y-0 active:enabled:scale-[0.98] disabled:cursor-wait disabled:opacity-75";
+/** وقتی فقط مالک مجاز به پرداخت است: شیشهٔ مات */
+const QUICKCHAT_ACTION_BTN_LOCKED =
+  "border-white/50 bg-gradient-to-br from-white/60 to-slate-100/50 text-slate-600 shadow-[0_2px_8px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] hover:enabled:translate-y-0 hover:enabled:border-white/50 hover:enabled:from-white/60 hover:enabled:to-slate-100/50 hover:enabled:shadow-[0_3px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.78)] disabled:cursor-not-allowed disabled:opacity-100";
+const EASYBOOK_ACTION_BTN =
+  "min-h-[28px] max-w-[116px] shrink-0 !rounded-full px-2 py-[5px] text-[0.72rem] leading-tight sm:min-h-[30px] sm:max-w-[140px] sm:overflow-hidden sm:text-ellipsis sm:whitespace-nowrap sm:px-2.5 sm:py-1.5 sm:text-[0.68rem] sm:leading-normal";
+const EASYBOOK_PILL_SEGMENT_BG = "bg-gradient-to-br from-amber-50/90 to-amber-100/80";
+
 function EasybookPaymentBanner({
   actionPart,
   isSubmitting,
@@ -1085,25 +1184,44 @@ function EasybookPaymentBanner({
 
   return (
     <div
-      className={`message-list__easybook-unpaid-indicator${isAssigneeViewer ? " message-list__easybook-unpaid-indicator--assignee" : ""}`}
+      className={classNames(
+        "sticky top-0 isolate z-[120] inline-flex w-full max-w-full items-center gap-2 rounded-[var(--chat-glass-radius,22px)] border border-amber-300/50 bg-gradient-to-br from-amber-50/95 to-amber-100/90 px-2 py-1.5 shadow-[0_4px_18px_rgba(245,158,11,0.14),0_2px_8px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        isAssigneeViewer ? "[@media(max-width:640px)]:flex-nowrap [@media(max-width:640px)]:gap-1" : "[@media(max-width:640px)]:flex-wrap"
+      )}
       role="status"
       aria-live="polite"
     >
-      <div className="message-list__easybook-unpaid-left">
-        <span className="message-list__easybook-unpaid-status">
-          <span className="message-list__easybook-unpaid-cross" aria-hidden="true">!</span>
+      <div
+        className={classNames(
+          "inline-flex min-w-0 flex-1 items-stretch overflow-hidden rounded-full border border-amber-300/40 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]",
+          isAssigneeViewer && "[@media(max-width:640px)]:basis-0"
+        )}
+      >
+        <span className="inline-flex items-center gap-1 whitespace-nowrap bg-gradient-to-br from-amber-300/50 to-amber-500/40 px-2 py-1 text-[0.65rem] font-extrabold text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.42)]">
+          <span className="text-[0.72rem] font-black leading-none text-red-600" aria-hidden="true">!</span>
           <span>پرداخت نشده</span>
         </span>
         {isAssigneeViewer ? (
-          <span className="message-list__easybook-assignee-hint">
+          <span
+            className={classNames(
+              "block min-w-0 flex-1 border-s border-amber-300/30 px-2 py-1 text-start text-[0.62rem] font-semibold leading-[1.45] text-amber-900",
+              EASYBOOK_PILL_SEGMENT_BG,
+              "[@media(max-width:640px)]:flex-auto [@media(max-width:640px)]:overflow-hidden [@media(max-width:640px)]:text-[0.58rem] [@media(max-width:640px)]:leading-[1.35] [@media(max-width:640px)]:[-webkit-box-orient:vertical] [@media(max-width:640px)]:[-webkit-line-clamp:3] [@media(max-width:640px)]:[display:-webkit-box] [@media(max-width:640px)]:[word-break:break-word]"
+            )}
+          >
             با پاسخ‌گویی به سوالات اولیه کاربر، شانس پرداخت او را بالاتر می‌برید.
           </span>
         ) : (
           !!formattedPrice && (
-            <span className="message-list__easybook-unpaid-price-badge">
-              <span className="message-list__easybook-price-icon" aria-hidden="true">💳</span>
+            <span
+              className={classNames(
+                "inline-flex items-baseline gap-1 whitespace-nowrap border-s border-amber-300/30 px-2 py-1 text-[0.62rem] text-amber-800",
+                EASYBOOK_PILL_SEGMENT_BG
+              )}
+            >
+              <span className="text-[0.72rem] leading-none" aria-hidden="true">💳</span>
               <strong>{formattedPrice}</strong>
-              <span className="message-list__easybook-banner-price-subtext">+ مالیات</span>
+              <span className="whitespace-nowrap text-[0.6rem] text-amber-700">+ مالیات</span>
             </span>
           )
         )}
@@ -1112,7 +1230,7 @@ function EasybookPaymentBanner({
         (canPayAsOwner ? (
           <button
             type="button"
-            className="message-item__quickchat-action-btn message-list__easybook-action-btn"
+            className={classNames(QUICKCHAT_ACTION_BTN, EASYBOOK_ACTION_BTN, "ms-auto disabled:cursor-not-allowed disabled:data-[easybook-submitting=true]:cursor-wait")}
             onClick={onAction}
             disabled={isSubmitting}
             data-easybook-submitting={isSubmitting ? "true" : undefined}
@@ -1120,10 +1238,16 @@ function EasybookPaymentBanner({
             {isSubmitting ? "در حال انتقال..." : actionPart.label || "پرداخت ویزیت"}
           </button>
         ) : isAssigneeViewer ? (
-          <div className="message-list__easybook-assignee-actions">
+          <div className="ms-auto flex max-w-[min(340px,100%)] shrink-0 flex-col items-end gap-1 text-end [@media(max-width:640px)]:ms-0 [@media(max-width:640px)]:w-auto [@media(max-width:640px)]:max-w-[min(118px,32vw)] [@media(max-width:640px)]:items-stretch [@media(max-width:640px)]:text-center">
             <button
               type="button"
-              className="message-item__quickchat-action-btn message-list__easybook-action-btn message-list__easybook-close-chat-btn"
+              className={classNames(
+                QUICKCHAT_ACTION_BTN,
+                EASYBOOK_ACTION_BTN,
+                "ms-auto sm:max-w-[160px] [@media(max-width:640px)]:box-border [@media(max-width:640px)]:w-full [@media(max-width:640px)]:max-w-full",
+                "disabled:data-[easybook-close-submitting=true]:cursor-wait disabled:data-[easybook-close-submitting=true]:opacity-[0.85]",
+                "disabled:data-[close-blocked-by-status=true]:cursor-not-allowed disabled:data-[close-blocked-by-status=true]:opacity-[0.72] disabled:data-[close-blocked-by-status=true]:grayscale-[0.12]"
+              )}
               onClick={handleCloseQuickChat}
               disabled={closeChatSubmitting || !ticketId || closeChatDisabledByStatus}
               data-easybook-close-submitting={closeChatSubmitting ? "true" : undefined}
@@ -1140,7 +1264,13 @@ function EasybookPaymentBanner({
         ) : (
           <button
             type="button"
-            className={`message-item__quickchat-action-btn message-list__easybook-action-btn${!isSubmitting ? " message-item__quickchat-action-btn--pay-locked" : ""}`}
+            className={classNames(
+              QUICKCHAT_ACTION_BTN,
+              EASYBOOK_ACTION_BTN,
+              "ms-auto",
+              !isSubmitting && QUICKCHAT_ACTION_BTN_LOCKED,
+              "data-[easybook-submitting=true]:disabled:cursor-wait"
+            )}
             onClick={onAction}
             disabled={isSubmitting || !canPayAsOwner}
             data-easybook-submitting={isSubmitting ? "true" : undefined}
@@ -1328,18 +1458,25 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
     const systemNode = (
       <div
-        className="message-item message-item--system"
+        className="message-item relative my-0.5 flex shrink-0 items-end justify-center gap-1.5 overflow-visible md:my-3 md:gap-2"
         data-message-id={message.id ?? message._messageKey}
       >
         <div
-          className={`message-item__system-bubble${betaP24SenderEnabled ? " message-item__system-bubble--pill" : ""}${isReturnVisitResolvedPill ? " message-item__system-bubble--resolved" : ""}`}
+          className={classNames(
+            "message-item__system-bubble text-brand",
+            hasQuickChatAction
+              ? "block max-w-[min(92%,360px)] rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 to-primary/5 px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
+              : betaP24SenderEnabled
+                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-black/5 px-3 py-1 text-center text-xs text-slate-600"
+                : "inline-flex max-w-[80%] items-center gap-2 rounded-[14px] border border-primary/15 bg-gradient-to-br from-primary/10 to-primary/5 px-3 py-2 text-center text-xs md:rounded-2xl md:px-4 md:py-2.5 md:text-[13px]"
+          )}
         >
           {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
             <HealthRecordAccessCard message={message} ticketId={ticketId ?? message.ticket_id} />
           ) : hasQuickChatAction ? (
-            <div className="message-item__system-row message-item__system-row--quickchat">
+            <div className="inline-flex items-center gap-1.5">
               <SystemMessageIcon message={message} />
-              <div className={`message-item__quickchat-list${rvIsAnswered ? " message-item__quickchat-list--answered" : ""}`}>
+              <div className="flex w-full flex-col items-stretch gap-2">
                 {quickChatParts.map((part, partIndex) => {
                   if (part.type === "text") {
                     if (!part.text || !part.text.trim()) return null;
@@ -1347,7 +1484,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                     return partHtml && partHtml.trim() ? (
                       <span
                         key={`sys-quickchat-text-${partIndex}`}
-                        className="message-item__system-text"
+                        className={classNames(
+                          "whitespace-pre-wrap [word-break:break-word]",
+                          isReturnVisitResolvedPill && "font-semibold text-emerald-800",
+                          RICH_TEXT
+                        )}
                         onClick={(e) => {
                           const linkEl = e.target.closest("a[href]");
                           if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
@@ -1362,11 +1503,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                   const optionN = Number(part?.payload?.n);
                   const isSelected = rvIsAnswered && optionN === rvAnsweredN;
                   const isDimmed = rvIsAnswered && !isSelected;
-                  const btnClass = [
-                    "message-item__quickchat-option-btn",
-                    isSelected && "message-item__quickchat-option-btn--selected",
-                    isDimmed && "message-item__quickchat-option-btn--dimmed",
-                  ].filter(Boolean).join(" ");
+                  const btnClass = classNames(
+                    "flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-[10px] border border-primary/[0.16] bg-white px-3 py-2 font-[inherit] text-[13px] leading-[1.4] text-slate-800 transition duration-150 hover:enabled:bg-primary/[0.06] disabled:cursor-default [@media(min-width:481px)]:min-h-11",
+                    isSelected && "border-primary bg-primary text-white opacity-100 hover:enabled:bg-primary",
+                    isDimmed && "border-slate-900/[0.08] bg-transparent text-slate-400 opacity-70"
+                  );
                   return (
                     <button
                       key={`sys-quickchat-action-${partIndex}`}
@@ -1378,14 +1519,23 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                         handleQuickChatAction(part, partIndex);
                       }}
                     >
-                      {number && <span className="message-item__quickchat-option-number">{number}</span>}
-                      <span className="message-item__quickchat-option-label">{isSubmitting ? "در حال ثبت..." : optionText}</span>
+                      {number && (
+                        <span
+                          className={classNames(
+                            "min-w-4 flex-none text-center text-xs font-semibold text-slate-400",
+                            isSelected && "bg-white/25 text-white"
+                          )}
+                        >
+                          {number}
+                        </span>
+                      )}
+                      <span className="flex-1 text-start">{isSubmitting ? "در حال ثبت..." : optionText}</span>
                       {isSelected ? (
-                        <svg className="message-item__quickchat-option-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="flex-none text-white opacity-85" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M20 6L9 17l-5-5" />
                         </svg>
                       ) : optionIcon ? (
-                        <svg className="message-item__quickchat-option-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="flex-none text-primary opacity-85" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <path d={SYSTEM_ICON_PATHS[optionIcon]} />
                         </svg>
                       ) : null}
@@ -1397,10 +1547,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           ) : (
             bodyHtml && (
               <>
-              <span className="message-item__system-row">
+              <span className="inline-flex items-center gap-1.5">
                 <SystemMessageIcon message={message} />
                 <span
-                  className="message-item__system-text"
+                  className={classNames(
+                          "whitespace-pre-wrap [word-break:break-word]",
+                          isReturnVisitResolvedPill && "font-semibold text-emerald-800",
+                          RICH_TEXT
+                        )}
                   onClick={(e) => {
                     const linkEl = e.target.closest("a[href]");
                     if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
@@ -1414,11 +1568,18 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           {isVoiceCallSystemMessage(message) && (
             <VoiceCallMessage ticketId={ticketId ?? message.ticket_id} messageId={message.id} />
           )}
-          <div className="message-timestamp">
-            <span className="time-display">{formatRelativeTime(message.created_at)}</span>
+          <div
+            className={classNames(
+              "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
+              betaP24SenderEnabled
+                ? "m-0 text-[11px] before:me-1 before:content-['·']"
+                : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
+            )}
+          >
+            <span>{formatRelativeTime(message.created_at)}</span>
             <button
               type="button"
-              className="time-info-icon"
+              className={classNames(TS_ICON_BASE, TS_ICON_DEFAULT)}
               onClick={(e) => showTimeTooltip(e, message.created_at)}
               title="نمایش تاریخ کامل"
               aria-label="نمایش تاریخ کامل"
@@ -1929,6 +2090,107 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
   };
 
 
+  // ───── کلاس‌های ظاهری حباب (Tailwind) ─────
+  const bubbleTone = isP24System
+    ? "p24"
+    : showBotReplyStyle
+      ? isSmartIntake
+        ? "smart"
+        : "auto"
+      : isPrivate
+        ? "private"
+        : isMine
+          ? "owner"
+          : "other";
+  // عکس/ویدیوی بدون کپشن: حباب شفاف، ساعت روی رسانه
+  const bubblePlainMedia = isMediaOnlyMessage && (bubbleTone === "owner" || bubbleTone === "other");
+  const bubblePadClass = isP24System
+    ? ""
+    : isMediaOnlyMessage
+      ? "p-0"
+      : !hasBodyContent
+        ? "px-2 pb-1.5 pt-[5px] md:px-2.5 md:pb-2 md:pt-1.5"
+        : isCompactBubble
+          ? "px-2.5 pb-1.5 pt-2 md:px-3 md:pb-2 md:pt-2.5"
+          : "px-2.5 py-2 md:px-4 md:py-3";
+  // MessageAttachments.css این دو متغیر را برای کشیدن رسانه تا لبهٔ حباب می‌خواند
+  const bubblePadVars = isMediaOnlyMessage
+    ? "[--bubble-pad-block:0px] [--bubble-pad-inline:0px]"
+    : isAttachmentOnlyMessage
+      ? "[--bubble-pad-block:8px] [--bubble-pad-inline:8px] md:[--bubble-pad-block:6px]"
+      : isCompactBubble
+        ? "[--bubble-pad-block:8px] [--bubble-pad-inline:10px] md:[--bubble-pad-block:10px] md:[--bubble-pad-inline:12px]"
+        : "[--bubble-pad-block:8px] [--bubble-pad-inline:10px] md:[--bubble-pad-block:12px] md:[--bubble-pad-inline:16px]";
+  const bubbleShapeClass = isP24System
+    ? p24IsLong
+      ? "rounded-[14px]"
+      : "rounded-2xl"
+    : isGrouped
+      ? "rounded-[10px] md:rounded-xl"
+      : classNames(
+          isMediaOnlyMessage ? "rounded-[18px]" : "rounded-2xl md:rounded-[18px]",
+          !hasBodyContent && !isMediaOnlyMessage && "md:rounded-t-[10px]",
+          isMine ? "rounded-es-[6px] md:rounded-es-[6px]" : "rounded-ee-[6px] md:rounded-ee-[6px]"
+        );
+  const bubbleClassName = classNames(
+    "message-item__bubble relative my-0.5",
+    isP24System && "message-item__system-bubble",
+    isAttachmentOnlyMessage && "message-item__bubble--attachment-only",
+    isImageOnlyMessage && "message-item__bubble--image-only",
+    isVideoOnlyMessage && "message-item__bubble--video-only",
+    hasAttachments && !hasSenderHeader && "message-item__bubble--attachments-no-header",
+    isGrouped ? "mt-1" : !hasBodyContent && "mt-0",
+    isP24System
+      ? "block w-auto max-w-[min(85%,640px)] text-center text-[13px] px-4 py-2.5"
+      : classNames(
+          "min-w-0 [-webkit-touch-callout:none]",
+          hasBodyContent ? "w-fit" : "w-auto",
+          hasAttachments
+            ? "max-w-[min(84%,500px)] overflow-hidden md:max-w-[min(82%,500px)]"
+            : "max-w-[78%] md:max-w-[70%]",
+          isAttachmentOnlyMessage &&
+            "overflow-hidden [&:has(.audio-attachment)]:min-w-[min(220px,100%)] md:[&:has(.audio-attachment)]:min-w-[min(260px,100%)]",
+          isCompactBubble &&
+            "inline-flex flex-wrap items-end justify-start gap-x-[5px] gap-y-0.5 md:gap-x-1.5 [&_.enhanced-attachments-container--with-content]:mb-1 [&_.message-item__attachments]:w-full [&_.message-item__attachments]:basis-full",
+          isMediaOnlyMessage && "[&_.message-item__attachments]:mb-0",
+          bubblePadVars
+        ),
+    bubblePadClass,
+    bubbleShapeClass,
+    "shadow-[0_1px_2px_rgba(15,23,42,0.08)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.12)]",
+    bubblePlainMedia ? "border-0 bg-transparent shadow-none hover:shadow-none" : BUBBLE_TONE[bubbleTone],
+    isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
+    isHighlighted &&
+      "before:pointer-events-none before:absolute before:inset-0 before:animate-[message-highlight-bg_2.2s_ease-out_forwards] before:rounded-[inherit] before:bg-[rgba(74,144,226,0.2)] before:content-['']"
+  );
+  // رنگ ساعت و تیک
+  const tsToneClass = isMediaOnlyMessage
+    ? "text-white/95"
+    : bubbleTone === "smart"
+      ? "text-primary opacity-90"
+      : bubbleTone === "auto"
+        ? "text-green-600 opacity-90"
+        : bubbleTone === "private"
+          ? "text-indigo-500 opacity-[0.85]"
+          : bubbleTone === "owner"
+            ? "text-primary/80"
+            : "text-slate-400";
+  const tsIconClass = isMediaOnlyMessage
+    ? TS_ICON_MEDIA
+    : bubbleTone === "smart" || bubbleTone === "auto" || bubbleTone === "private"
+      ? TS_ICON_TONED
+      : TS_ICON_DEFAULT;
+  const messageItemClassName = classNames(
+    "message-item relative flex shrink-0 items-end gap-1.5 overflow-visible md:gap-2",
+    isMine ? "message-item--owner" : "message-item--other",
+    isGrouped ? "!my-[3px]" : isP24System ? "my-0.5 md:my-3" : "my-0.5 md:my-1",
+    isP24System ? "message-item--p24-system justify-center" : isMine ? "justify-start" : "justify-end",
+    isPrivate && "message-item--private",
+    !isP24System && showBotReplyStyle && "message-item--auto-reply",
+    isAppearing && "message-item--appearing",
+    selectionMode && "message-item--selecting cursor-pointer ps-[30px]"
+  );
+
   const messageAttachmentsEl = hasAttachments ? (
     <MessageAttachments
       attachments={allAttachments}
@@ -1955,10 +2217,32 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
   const linkPreview =
     !hasQuickChatAction ? getPaziresh24LinkPreview(bodyText) : null;
 
+  const messageBodyClass = classNames(
+    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-[13px] leading-[1.45] text-slate-800 [word-break:break-word] md:mb-1 md:text-sm md:leading-normal",
+    "[&_p]:mb-[0.5em] [&_p]:mt-0 [&_p:last-child]:mb-0",
+    isCompactBubble && "inline !m-0 p-0 !leading-[1.45]",
+    isP24System && "text-[13px] text-inherit [&_*]:text-[13px] [&_*]:text-inherit",
+    RICH_TEXT
+  );
   const messageBodyEl = hasBodyContent ? (
-    <div className="message-item__content" onClick={handleMessageContentClick}>
+    <div
+      className={classNames(
+        "flex w-auto max-w-full flex-col flex-wrap items-start",
+        isCompactBubble && "contents",
+        isAttachmentOnlyMessage && "w-full min-w-0 self-stretch",
+        isPrivate && "!text-slate-800 [&_*]:!text-slate-800"
+      )}
+      onClick={handleMessageContentClick}
+    >
       {isPrivate && (
-        <span className="message-item__private-lock" title="پیام محرمانه" aria-hidden>
+        <span
+          className={classNames(
+            "inline-flex shrink-0 items-center align-middle text-indigo-500 [&_svg]:h-3 [&_svg]:w-3",
+            isCompactBubble ? "me-1" : "me-1.5"
+          )}
+          title="پیام محرمانه"
+          aria-hidden
+        >
           <LockIcon />
         </span>
       )}
@@ -1967,10 +2251,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           quotedMessage={message.quoted_message}
           onQuoteClick={onQuoteClick}
           onSagaLinkClick={handleChatRecoverySagaLinkClick}
+          className={isCompactBubble ? "block w-full basis-full" : "w-full"}
         />
       )}
       {hasQuickChatAction ? (
-        <div className="message-item__body message-item__body--html message-item__body--quickchat">
+        <div className={classNames(messageBodyClass, "flex flex-col items-start gap-2")}>
           {quickChatParts.map((part, partIndex) => {
             if (part.type === "text") {
               if (!part.text || !part.text.trim()) return null;
@@ -1978,7 +2263,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               return partHtml && partHtml.trim() ? (
                 <div
                   key={`quickchat-text-${partIndex}`}
-                  className="message-item__quickchat-text"
+                  className="w-full"
                   dangerouslySetInnerHTML={{ __html: partHtml }}
                 />
               ) : null;
@@ -1991,7 +2276,12 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               <button
                 key={`quickchat-action-${partIndex}`}
                 type="button"
-                className={`message-item__quickchat-action-btn${easybookBlocked ? " message-item__quickchat-action-btn--pay-locked" : ""}`}
+                className={classNames(
+                  QUICKCHAT_ACTION_BTN,
+                  easybookBlocked && QUICKCHAT_ACTION_BTN_LOCKED,
+                  isP24System &&
+                    "border-primary/15 bg-primary/[0.06] bg-none text-[12.5px] shadow-none hover:enabled:translate-y-0 hover:enabled:border-primary/15 hover:enabled:bg-primary/[0.06] hover:enabled:bg-none hover:enabled:shadow-none"
+                )}
                 onClick={(e) => {
                   e.stopPropagation();
                   handleQuickChatAction(part, partIndex);
@@ -2011,13 +2301,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         </div>
       ) : bodyHtmlText ? (
         <div
-          className="message-item__body message-item__body--html"
+          className={messageBodyClass}
           dangerouslySetInnerHTML={{ __html: bodyHtmlText }}
         />
       ) : null}
       {linkPreview ? (
         <a
-          className={`p24-link-card p24-link-card--${linkPreview.kind}`}
+          className="mt-2 flex max-w-[280px] items-center gap-2.5 rounded-[10px] border-s-[3px] border-primary bg-primary/[0.06] px-2.5 py-2 text-inherit no-underline"
           href={linkPreview.url}
           target="_blank"
           rel="noopener noreferrer"
@@ -2026,10 +2316,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             handleChatRecoverySagaLinkClick(e, linkPreview.url);
           }}
         >
-          <span className="p24-link-card__icon" aria-hidden>
+          <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-white text-lg" aria-hidden>
             {linkPreview.kind === "doctor" ? "👩‍⚕️" : linkPreview.kind === "invoice" ? "🧾" : "🩺"}
           </span>
-          <span className="p24-link-card__text">
+          <span className="flex min-w-0 flex-col [&_b]:overflow-hidden [&_b]:text-ellipsis [&_b]:whitespace-nowrap [&_b]:text-[13px] [&_b]:font-semibold [&_b]:text-slate-800 [&_span]:text-xs [&_span]:text-primary">
             <b>{linkPreview.title}</b>
             <span>{linkPreview.subtitle}</span>
           </span>
@@ -2040,31 +2330,16 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
 
   return (
     <div
-      className={`message-item ${
-        isMine ? "message-item--owner" : "message-item--other"
-      } ${isGrouped ? "message-item--grouped" : ""} ${
-        isPrivate ? "message-item--private" : ""
-      } ${isHighlighted ? "message-item--highlighted" : ""} ${
-        isP24System
-          ? "message-item--system message-item--p24-system"
-          : showBotReplyStyle
-          ? isSmartIntake
-            ? "message-item--auto-reply message-item--smart-intake"
-            : "message-item--auto-reply"
-          : ""
-      } ${
-        isAttachmentOnlyMessage ? "message-item--attachment-only" : ""
-      } ${isAppearing ? "message-item--appearing" : ""}${
-        selectionMode ? " message-item--selecting" : ""
-      }${isSelected ? " message-item--selected" : ""}`}
+      className={messageItemClassName}
       data-message-id={message.id ?? message._messageKey}
       onClick={selectionMode ? handleBubbleClick : undefined}
     >
       {selectionMode && canSelectMessage && (
         <div
-          className={`message-item__select-circle${
-            isSelected ? " message-item__select-circle--checked" : ""
-          }`}
+          className={classNames(
+            "pointer-events-none absolute start-0.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 text-white",
+            isSelected ? "border-primary bg-primary" : "border-slate-400 bg-white/90"
+          )}
           aria-hidden
         >
           {isSelected && (
@@ -2075,7 +2350,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         </div>
       )}
       <div
-        className={`message-item__bubble ${isP24System ? `message-item__system-bubble message-item__system-bubble--p24${p24IsLong ? " message-item__system-bubble--long" : ""} ` : ""}${hasAttachments ? "message-item__bubble--with-attachments" : ""} ${isAttachmentOnlyMessage ? "message-item__bubble--attachment-only" : ""} ${isMediaOnlyMessage ? "message-item__bubble--media-only" : ""} ${isImageOnlyMessage ? "message-item__bubble--image-only" : ""} ${isVideoOnlyMessage ? "message-item__bubble--video-only" : ""} ${!hasBodyContent ? "message-item__bubble--meta-only" : ""} ${hasAttachments && !hasSenderHeader ? "message-item__bubble--attachments-no-header" : ""} ${isCompactBubble ? "message-item__bubble--compact" : ""}`}
+        className={bubbleClassName}
         ref={bubbleRef}
         style={{
           transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
@@ -2096,7 +2371,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         {likeBurstKey != null && (
           <span
             key={likeBurstKey}
-            className="message-item__like-burst"
+            className="pointer-events-none absolute left-1/2 top-1/2 z-[6] -translate-x-1/2 -translate-y-1/2 animate-[message-like-burst_0.7s_ease-out_forwards] select-none text-5xl leading-none motion-reduce:animate-none motion-reduce:opacity-0"
             aria-hidden
             onAnimationEnd={() => setLikeBurstKey(null)}
           >
@@ -2104,27 +2379,40 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           </span>
         )}
         {!isMine && showSenderInfo && !isAutoReply && (
-          <span className="message-item__sender">
+          <span
+            className={classNames(
+              "mb-0.5 block text-[11px] font-semibold text-slate-600 md:mb-1 md:text-xs",
+              isCompactBubble && "w-full basis-full",
+              (isAttachmentOnlyMessage || hasAttachments) && !isMediaOnlyMessage && "overflow-visible px-0.5",
+              isMediaOnlyMessage && "!m-0 box-border max-w-full rounded-t-[18px] bg-white !px-3.5 !pb-1.5 !pt-2",
+              isPrivate && "!font-semibold !text-indigo-600"
+            )}
+          >
             {senderName}
             {isFormerOwnerMessage ? " (فرستنده قبلی)" : ""}
           </span>
         )}
         {showBotReplyStyle && !isP24System && (
           <div
-            className={`message-item__auto-reply-badge${
-              isSmartIntake ? " message-item__auto-reply-badge--smart-intake" : ""
-            }`}
+            className={classNames(
+              "mb-1 inline-flex w-fit items-center gap-1.5 rounded-[20px] border px-2 py-[3px] text-[0.7rem] font-semibold tracking-[0.02em] md:mb-2 md:px-2.5 md:py-1 md:text-xs",
+              isSmartIntake
+                ? "message-item__auto-reply-badge--smart-intake max-w-full border-primary/30 bg-gradient-to-br from-primary/[0.16] to-teal-500/[0.12] text-blue-700 shadow-[0_1px_3px_rgba(56,97,251,0.12)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
+                : "border-green-500/25 bg-green-500/15 text-green-700 shadow-[0_1px_2px_rgba(34,197,94,0.1)]",
+              isMediaOnlyMessage &&
+                `!m-0 box-border w-full max-w-full rounded-t-[18px] rounded-b-none border-none bg-none !px-3.5 !pb-1.5 !pt-2 shadow-none ${isMine ? "bg-[#ebeffe]" : "bg-white"}`
+            )}
             aria-label={isSmartIntake ? smartIntakeBadgeLabel : showOwnAutoLabel ? "خودکار" : "پاسخ اتوماتیک"}
           >
             {isSmartIntake ? (
-              <svg className="message-item__auto-reply-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+              <svg className="h-3.5 w-3.5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                 <path d="M12 2a7 7 0 0 0-7 7v1.1A4.5 4.5 0 0 0 7.5 19h9A4.5 4.5 0 0 0 19 10.1V9a7 7 0 0 0-7-7zm0 2a5 5 0 0 1 5 5v.7l-.3.1A2.5 2.5 0 0 1 16.5 17h-9A2.5 2.5 0 0 1 7.3 9.8L7 9.7V9a5 5 0 0 1 5-5z" fill="currentColor"/>
                 <circle cx="9" cy="12.5" r="1" fill="currentColor"/>
                 <circle cx="15" cy="12.5" r="1" fill="currentColor"/>
                 <path d="M9.5 15.2c.8.7 1.7 1 2.5 1s1.7-.3 2.5-1" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
               </svg>
             ) : (
-              <svg className="message-item__auto-reply-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+              <svg className="h-3.5 w-3.5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
                 <path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3zM7.5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S9.83 13 9 13s-1.5-.67-1.5-1.5zM16 17H8v-2h8v2zm-.5-4c-.83 0-1.5-.67-1.5-1.5S14.67 10 15.5 10s1.5.67 1.5 1.5S16.33 13 15.5 13z" fill="currentColor"/>
               </svg>
             )}
@@ -2138,6 +2426,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             avatarImages={avatarImages}
             onSourceClick={onForwardedSourceClick}
             onProfileClick={onForwardedProfileClick ?? onAvatarClick}
+            mediaTone={isMediaOnlyMessage ? (isMine ? "owner" : "other") : undefined}
+            className={isCompactBubble ? "w-full basis-full" : undefined}
           />
         )}
         {messageAttachmentsEl}
@@ -2158,16 +2448,39 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         ) : (
           messageBodyEl
         )}
-        <div className={`message-bubble-footer${isMediaOnlyMessage ? " message-bubble-footer--media-overlay" : ""}`}>
-          <div className="message-bubble-actions">
-            <div className="message-timestamp">
+        <div
+          className={classNames(
+            "flex w-full items-center justify-start gap-2 [direction:ltr]",
+            isMediaOnlyMessage
+              ? "pointer-events-none absolute bottom-1.5 left-1.5 right-auto z-[4] m-0 w-auto gap-1 [&>*]:pointer-events-auto [&_.message-feedback__trigger--readonly]:p-0 [&_.message-feedback__trigger--readonly]:text-white/95 [&_.message-feedback__trigger:hover]:bg-transparent [&_.message-feedback__trigger:hover]:text-white [&_.message-feedback__trigger]:p-0 [&_.message-feedback__trigger]:text-white/95"
+              : "mt-0.5",
+            isCompactBubble && "m-0 w-auto flex-none self-end me-auto"
+          )}
+        >
+          <div
+            className={classNames(
+              "flex items-center gap-1",
+              isCompactBubble && "items-end",
+              isMediaOnlyMessage &&
+                "inline-flex rounded-[11px] bg-black/50 py-0.5 ps-1.5 pe-[7px] shadow-[0_1px_4px_rgba(0,0,0,0.18)] backdrop-blur-[6px]"
+            )}
+          >
+            <div
+              className={classNames(
+                "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-[9px] mt-0 md:mt-0.5 md:text-[10px] [direction:rtl]",
+                tsToneClass,
+                isCompactBubble && "!mt-0 whitespace-nowrap",
+                isMediaOnlyMessage && "!mt-0 !text-[11px] leading-[1.2]",
+                isP24System && "!text-[10.5px]"
+              )}
+            >
               {message.edited_at && !message.system ? (
-                <span className="message-edited-label">ویرایش‌شده</span>
+                <span className="me-1 whitespace-nowrap text-[0.7rem] opacity-75">ویرایش‌شده</span>
               ) : null}
-              <span className="time-display">{formatRelativeTime(message.created_at)}</span>
+              <span>{formatRelativeTime(message.created_at)}</span>
               {canCancelOutboundUpload ? null : isMine && isOptimisticPending ? (
               <span
-                className="message-status-pending time-info-icon"
+                className={classNames(TS_ICON_BASE, tsIconClass)}
                 title="در حال ارسال..."
                 aria-label="در حال ارسال"
               >
@@ -2176,7 +2489,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             ) : isMine && isOptimisticFailed ? (
               <button
                 type="button"
-                className="message-status-failed time-info-icon"
+                className={classNames(TS_FAILED, isMediaOnlyMessage && "!text-red-200")}
                 onClick={() => onRetryMessage?.(message._retryData)}
                 title="تلاش مجدد برای ارسال پیام"
                 aria-label="تلاش مجدد برای ارسال پیام"
@@ -2190,14 +2503,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             ) : (
               <button
                 type="button"
-                className="time-info-icon"
+                className={classNames(TS_ICON_BASE, tsIconClass)}
                 onClick={(e) => showTimeTooltip(e, message.created_at, isMine ? message.read_at : null)}
                 title="نمایش تاریخ و زمان"
                 aria-label="نمایش تاریخ و زمان"
               >
                 {isMine && !isOptimisticPending && !isOptimisticFailed ? (
                   message.read_at ? (
-                    <span className="message-tick-double" aria-hidden>
+                    <span className={classNames(TS_TICK_DOUBLE, isMediaOnlyMessage && "[&_svg:last-child]:!-ms-[7px]")} aria-hidden>
                       <TimeInfoIcon />
                       <TimeInfoIcon />
                     </span>
@@ -2211,7 +2524,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             )}
             </div>
             {isMine && isOptimisticFailed && message._errorMessage ? (
-              <p className="message-item__error-text" role="alert">
+              <p
+                className={classNames(
+                  "m-0 mt-1 px-1 text-xs font-semibold leading-[1.45] text-red-700",
+                  isMine ? "text-right" : "text-left"
+                )}
+                role="alert"
+              >
                 {message._errorMessage}
               </p>
             ) : null}
@@ -2251,7 +2570,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             {!isMine && showReportPrompt && onOpenReportModal && (
               <button
                 type="button"
-                className="message-report-prompt__trigger"
+                className={classNames(
+                  "inline-flex shrink-0 animate-[message-report-prompt-in_0.22s_ease] items-center gap-0.5 whitespace-nowrap rounded-[3px] border-none bg-transparent px-[3px] text-[10px] font-medium leading-none text-slate-400 transition duration-200 hover:bg-red-600/[0.08] hover:text-red-600",
+                  isMediaOnlyMessage && "!p-0 text-white/90 hover:bg-transparent hover:text-red-200"
+                )}
                 onClick={(e) => {
                   e.stopPropagation();
                   onOpenReportModal(message);
@@ -2260,17 +2582,22 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                 aria-label="گزارش تخلف"
               >
                 <ReportViolationIcon size={10} />
-                <span className="message-report-prompt__label">گزارش تخلف</span>
+                <span className="tracking-[-0.01em] [font-size:inherit] [line-height:inherit]">گزارش تخلف</span>
               </button>
             )}
           </div>
         </div>
         {linkButtons.length > 0 && (
-          <div className="message-item__link-buttons">
+          <div className="mt-1.5 flex min-w-[160px] flex-col gap-1">
             {linkButtons.map((b, idx) => (
               <a
                 key={`${b.href}-${idx}`}
-                className="message-item__link-button"
+                className={classNames(
+                  "flex h-[34px] items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-lg bg-primary/[0.08] px-3 text-[13px] font-medium text-primary no-underline transition-colors duration-150 hover:bg-primary/[0.14] active:bg-primary/20",
+                  isMine && "bg-white/60 hover:bg-white/60 active:bg-white/60",
+                  isP24System &&
+                    "border border-primary/15 bg-primary/[0.06] text-[12.5px] shadow-none hover:bg-primary/[0.06]"
+                )}
                 href={b.href}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -2290,7 +2617,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       </div>
       {onQuoteMessage && swipeOffset > 8 && (
         <div
-          className="message-swipe-reply-indicator"
+          className="pointer-events-none absolute left-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-primary/10 text-primary transition-opacity duration-150 ease-out"
           aria-hidden
           style={{ opacity: Math.min(swipeOffset / 60, 1) }}
         >
@@ -2323,7 +2650,6 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           assigneeAvatarId != null ? assigneeAvatarId : senderId;
         const avatarEl = (
           <UserAvatar
-            className="message-item__user-avatar"
             remoteId={colorId}
             fullName={senderName}
             avatarUrl={avatarUrl || null}
@@ -2334,7 +2660,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         return effectiveAvatarUserId != null && onAvatarClick ? (
           <button
             type="button"
-            className="message-item__avatar message-item__avatar--clickable"
+            className={classNames(AVATAR_CLASS, "cursor-pointer border-none bg-transparent p-0 hover:brightness-95")}
             title={senderName}
             aria-label="مشاهده پروفایل"
             onClick={(e) => {
@@ -2347,12 +2673,12 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             {avatarEl}
           </button>
         ) : (
-          <div className="message-item__avatar" title={senderName} aria-hidden>
+          <div className={AVATAR_CLASS} title={senderName} aria-hidden>
             {avatarEl}
           </div>
         );
       })()}
-      {!isMine && !showSenderInfo && !isP24System && <div className="message-item__avatar-spacer" />}
+      {!isMine && !showSenderInfo && !isP24System && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
     </div>
   );
 });
@@ -3240,7 +3566,7 @@ const MessageList = forwardRef(function MessageList({
     }
     if (loadError) {
       return (
-        <div className="message-list message-list--empty message-list--error" dir="rtl">
+        <div className="message-list flex min-h-full w-full flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
           <ErrorState
             embedded
             showBack={false}
@@ -3253,7 +3579,7 @@ const MessageList = forwardRef(function MessageList({
       );
     }
     return (
-      <div className="message-list message-list--empty" dir="rtl">
+      <div className="message-list flex min-h-full w-full flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
         {starterMessageEnabled && onSendStarterMessage ? (
           <EmptyChatStarter
             displayName={currentUserDisplayName}
@@ -3269,7 +3595,7 @@ const MessageList = forwardRef(function MessageList({
   }
 
   return (
-    <div className="message-list" dir="rtl">
+    <div className="message-list flex min-h-min w-full flex-col gap-2.5 md:gap-4" dir="rtl">
       {easybookPaymentStatus === "unpaid" && (
         <EasybookPaymentBanner
           actionPart={easybookActionPart}
@@ -3295,8 +3621,11 @@ const MessageList = forwardRef(function MessageList({
           <Fragment key={msg._clientSendId || msg._messageKey || msg.id || `msg-${index}`}>
             {showDateSeparator && <DateSeparator date={msg.created_at} />}
             {unreadAnchor && (msg.id ?? msg._messageKey) === unreadAnchor.key ? (
-              <div className="message-unread-divider" role="separator">
-                <span>{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>
+              <div
+                className="my-3 flex items-center gap-2 text-xs text-primary before:h-px before:flex-1 before:bg-indigo-200 before:content-[''] after:h-px after:flex-1 after:bg-indigo-200 after:content-['']"
+                role="separator"
+              >
+                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5">{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>
               </div>
             ) : null}
             <MessageItem
@@ -3341,7 +3670,7 @@ const MessageList = forwardRef(function MessageList({
           </Fragment>
         );
       })}
-      <div className="message-list__end" aria-hidden="true" />
+      <div className="pointer-events-none h-px" aria-hidden="true" />
       {actionsMenuMsg && actionsMenuRect && (() => {
         const actionsMenuIsMine = isMessageFromCurrentUser(
           actionsMenuMsg,
@@ -3386,9 +3715,10 @@ const MessageList = forwardRef(function MessageList({
           <>
             <div
               ref={actionsMenuPortalRef}
-              className={`message-actions-menu message-actions-menu--fixed message-actions-menu--beta${
-                actionsMenuInputBlocked ? " message-actions-menu--input-blocked" : ""
-              }`}
+              className={classNames(
+                "fixed z-[10001] flex min-w-[150px] flex-col overflow-hidden rounded-[10px] border border-slate-900/[0.08] bg-white py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] [direction:rtl]",
+                actionsMenuInputBlocked && "pointer-events-none"
+              )}
               role="menu"
               onClickCapture={shieldGhostMenuActivation}
               onTouchEndCapture={shieldGhostMenuActivation}
@@ -3403,7 +3733,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="reply"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-1")}
                 role="menuitem"
                 onClick={() => {
                   const userName = actionsMenuMsg.user?.full_name || actionsMenuMsg.user?.name || "کاربر";
@@ -3428,7 +3758,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="select"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-5")}
                 role="menuitem"
                 onClick={() => {
                   onEnterSelectionMode(actionsMenuMsg);
@@ -3446,7 +3776,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="forward"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-4")}
                 role="menuitem"
                 onClick={() => {
                   onForwardMessage(actionsMenuMsg);
@@ -3463,7 +3793,7 @@ const MessageList = forwardRef(function MessageList({
             <button
               type="button"
               data-action="copy"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-2")}
               role="menuitem"
               onClick={async () => {
                 try {
@@ -3515,7 +3845,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="download"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-6")}
                 role="menuitem"
                 disabled={downloadingAudioMessageId === (actionsMenuMsg.id ?? actionsMenuMsg._messageKey)}
                 onClick={async () => {
@@ -3577,7 +3907,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="report"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-7")}
                 role="menuitem"
                 onClick={() => {
                   openReportModalForMessage(actionsMenuMsg);
@@ -3593,7 +3923,7 @@ const MessageList = forwardRef(function MessageList({
                 <button
                   type="button"
                   data-action="health-record-move"
-                  className="message-actions-menu-item"
+                  className={MENU_ITEM}
                   role="menuitem"
                   onClick={() => {
                     setHealthRecordMoveItem(actionsMenuRecordItem);
@@ -3609,7 +3939,7 @@ const MessageList = forwardRef(function MessageList({
                 <button
                   type="button"
                   data-action="health-record-remove"
-                  className="message-actions-menu-item"
+                  className={MENU_ITEM}
                   role="menuitem"
                   onClick={() => {
                     handleHealthRecordRemove(actionsMenuRecordItem);
@@ -3628,7 +3958,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="pin"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-3")}
                 role="menuitem"
                 onClick={() => {
                   const isPinned = Number(pinnedMessageId) === Number(actionsMenuMsg.id);
@@ -3653,7 +3983,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="save-quick-reply"
-                className="message-actions-menu-item"
+                className={MENU_ITEM}
                 role="menuitem"
                 onClick={() => {
                   const content = String(actionsMenuMsg?.body ?? actionsMenuMsg?.content ?? "").trim();
@@ -3671,7 +4001,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="edit"
-                className="message-actions-menu-item"
+                className={classNames(MENU_ITEM, "order-3")}
                 role="menuitem"
                 onClick={() => {
                   onEditMessage(actionsMenuMsg);
@@ -3689,7 +4019,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="delete"
-                className="message-actions-menu-item message-actions-menu-item--danger"
+                className={classNames(MENU_ITEM, "order-8 mt-1 border-t border-slate-900/[0.08] text-red-600 hover:enabled:bg-red-600/[0.08]")}
                 role="menuitem"
                 onClick={() => {
                   onDeleteMessage(actionsMenuMsg);
@@ -3698,7 +4028,7 @@ const MessageList = forwardRef(function MessageList({
                 disabled={deletingMessageId === actionsMenuMsg.id}
               >
                 {deletingMessageId === actionsMenuMsg.id ? (
-                  <span className="message-actions-menu-spinner" aria-hidden />
+                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-red-600/30 border-t-red-600" aria-hidden />
                 ) : (
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path d="M3 6H21" stroke="currentColor" strokeWidth="2"/>
@@ -3726,15 +4056,16 @@ const MessageList = forwardRef(function MessageList({
         );
       })()}
       <Modal
-        opened={externalLinkModalState.open}
+        isOpen={externalLinkModalState.open}
         onClose={closeExternalLinkModal}
-        centered
-        withCloseButton
         title={(
-          <div className="external-link-modal__modal-title" dir="rtl">
-            <span className="external-link-modal__icon-wrap" aria-hidden>
+          <div className="flex items-center gap-2.5" dir="rtl">
+            <span
+              className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400/20 text-amber-600"
+              aria-hidden
+            >
               <svg
-                className="external-link-modal__icon"
+                className="h-[18px] w-[18px]"
                 viewBox="0 0 24 24"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
@@ -3750,29 +4081,29 @@ const MessageList = forwardRef(function MessageList({
                 <circle cx="12" cy="17" r="1" fill="currentColor" />
               </svg>
             </span>
-            <span className="external-link-modal__title">
+            <span className="m-0 text-base font-bold text-slate-900">
               شما در حال خروج از پذیرش ۲۴ هستید.
             </span>
           </div>
         )}
-        overlayProps={{ opacity: 0.4, blur: 2 }}
-        radius="md"
-        zIndex={4100}
       >
-        <div className="external-link-modal" dir="rtl">
-          <p className="external-link-modal__subtitle">
+        <div className="flex flex-col gap-3 text-start" dir="rtl">
+          <p className="m-0 text-sm leading-[1.75] text-slate-600">
             لطفا مطمئن شوید که این دامنه را می شناسید.
           </p>
-          <p className="external-link-modal__domain" dir="ltr">
+          <p
+            className="m-0 break-all rounded-[10px] border border-blue-500/25 bg-blue-500/[0.08] px-2.5 py-2 text-[13px] font-bold text-blue-700"
+            dir="ltr"
+          >
             {externalLinkModalState.domain}
           </p>
-          <div className="external-link-modal__actions">
-            <button type="button" className="violation-action-modal__btn external-link-modal__btn violation-action-modal__btn--primary" onClick={handleConfirmExternalLink}>
+          <div className="mt-1 flex justify-end gap-2">
+            <Button type="button" variant="primary" className="min-w-[120px]" onClick={handleConfirmExternalLink}>
               مطمئنم
-            </button>
-            <button type="button" className="violation-action-modal__btn external-link-modal__btn violation-action-modal__btn--secondary" onClick={closeExternalLinkModal}>
+            </Button>
+            <Button type="button" variant="secondary" className="min-w-[120px]" onClick={closeExternalLinkModal}>
               منصرف شدم
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

@@ -7,6 +7,14 @@ import {
   formatClock,
   reencodeVideo,
 } from "./videoOps";
+import classNames from "@/common/utils/classNames";
+
+const TAP = "[-webkit-tap-highlight-color:transparent]";
+const TEXT_BTN = `cursor-pointer rounded-[10px] border-0 bg-transparent px-2.5 py-2 text-[15px] disabled:opacity-40 ${TAP}`;
+const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[18px] border-0 bg-white/[.12] px-3.5 py-[7px] text-[13px] disabled:opacity-[.35] ${TAP}`;
+const SHADE = "pointer-events-none absolute bottom-0 top-0 bg-black/60";
+const HANDLE =
+  "absolute -bottom-0.5 -top-0.5 w-3.5 cursor-ew-resize touch-none border-0 bg-yellow-400 p-0 before:absolute before:-inset-x-2.5 before:-inset-y-2 before:content-[''] after:absolute after:left-1/2 after:top-1/2 after:-ml-px after:-mt-[7px] after:h-3.5 after:w-0.5 after:rounded-[1px] after:bg-black/55 after:content-['']";
 
 const MIN_LEN = 0.5;
 const FRAME_COUNT = 8;
@@ -206,22 +214,25 @@ export default function VideoSession({ file, onDone, onCancel }) {
   const pct = (t) => (duration ? `${(t / duration) * 100}%` : "0%");
 
   return (
-    <div className="me-session">
-      <div className="me-topbar">
-        <button type="button" className="me-textbtn" onClick={onCancel} disabled={!!encoding}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-2">
+        <button type="button" className={TEXT_BTN} onClick={onCancel} disabled={!!encoding}>
           انصراف
         </button>
-        <span className="me-title">ویدیو</span>
-        <button type="button" className="me-textbtn me-textbtn--primary" onClick={apply} disabled={!!encoding || !duration}>
+        <span className="text-[15px] font-semibold">ویدیو</span>
+        <button type="button" className={classNames(TEXT_BTN, "font-bold text-primary")} onClick={apply} disabled={!!encoding || !duration}>
           تأیید
         </button>
       </div>
 
-      <div className="me-stage me-stage--session" onClick={togglePlay}>
+      <div
+        className="relative m-3 flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden"
+        onClick={togglePlay}
+      >
         {url && (
           <video
             ref={videoRef}
-            className="me-main"
+            className="me-main pointer-events-auto max-h-full max-w-full object-contain"
             src={url}
             playsInline
             preload="auto"
@@ -232,74 +243,77 @@ export default function VideoSession({ file, onDone, onCancel }) {
           />
         )}
         {!playing && !encoding && (
-          <span className="me-play" aria-hidden>
+          <span
+            className="pointer-events-none absolute flex h-[60px] w-[60px] items-center justify-center rounded-full bg-black/50"
+            aria-hidden
+          >
             <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor">
               <path d="M8 5v14l11-7z" />
             </svg>
           </span>
         )}
         {encoding && (
-          <div className="me-encoding" onClick={(e) => e.stopPropagation()}>
-            <div className="me-encoding__bar">
-              <span style={{ width: `${Math.round(encoding.progress * 100)}%` }} />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 bg-black/60 text-sm" onClick={(e) => e.stopPropagation()}>
+            <div className="h-1 w-[min(260px,70%)] overflow-hidden rounded-sm bg-white/20">
+              <span className="block h-full bg-primary transition-[width] duration-200 ease-linear" style={{ width: `${Math.round(encoding.progress * 100)}%` }} />
             </div>
             <span>
               در حال آماده‌سازی ویدیو {Math.round(encoding.progress * 100).toLocaleString("fa-IR")}٪
             </span>
-            <button type="button" className="me-pill" onClick={cancelEncode}>
+            <button type="button" className={PILL} onClick={cancelEncode}>
               لغو
             </button>
           </div>
         )}
       </div>
 
-      <div className="me-session-controls">
+      <div className="flex shrink-0 flex-col gap-2.5 bg-slate-900/90 px-3 pb-3.5 pt-2.5 min-[900px]:mx-auto min-[900px]:w-full min-[900px]:max-w-[640px] min-[900px]:rounded-[14px]">
         {supported ? (
           <>
             <div
-              className="me-trim"
+              className="relative mx-[18px] h-12 touch-none rounded-lg bg-white/[.12]"
               dir="ltr"
               ref={trackRef}
               onPointerMove={onHandleMove}
               onPointerUp={onHandleUp}
               onPointerCancel={onHandleUp}
             >
-              <div className="me-trim__frames">
+              <div className="absolute inset-0 flex overflow-hidden rounded-lg">
                 {frames.map((f, i) => (
-                  <img key={i} src={f} alt="" draggable={false} />
+                  <img className="h-full min-w-0 flex-1 object-cover pointer-events-none" key={i} src={f} alt="" draggable={false} />
                 ))}
               </div>
-              <div className="me-trim__shade" style={{ left: 0, width: pct(range.start) }} />
-              <div className="me-trim__shade" style={{ left: pct(range.end), right: 0 }} />
-              <div className="me-trim__sel" style={{ left: pct(range.start), width: pct(range.end - range.start) }} />
-              <div className="me-trim__head" style={{ left: pct(time) }} />
+              <div className={SHADE} style={{ left: 0, width: pct(range.start) }} />
+              <div className={SHADE} style={{ left: pct(range.end), right: 0 }} />
+              <div className="pointer-events-none absolute -bottom-0.5 -top-0.5 border-y-2 border-yellow-400" style={{ left: pct(range.start), width: pct(range.end - range.start) }} />
+              <div className="pointer-events-none absolute -bottom-1 -top-1 -ml-px w-0.5 rounded-[1px] bg-white" style={{ left: pct(time) }} />
               <button
                 type="button"
-                className="me-trim__handle me-trim__handle--start"
+                className={classNames(HANDLE, "-ml-3.5 rounded-l-lg")}
                 style={{ left: pct(range.start) }}
                 onPointerDown={onHandleDown("start")}
                 aria-label="شروع"
               />
               <button
                 type="button"
-                className="me-trim__handle me-trim__handle--end"
+                className={classNames(HANDLE, "rounded-r-lg")}
                 style={{ left: pct(range.end) }}
                 onPointerDown={onHandleDown("end")}
                 aria-label="پایان"
               />
             </div>
-            <div className="me-trim__info">
+            <div className="flex justify-between px-3.5 text-[13px] text-white/60">
               <span>
                 {formatClock(range.start)} تا {formatClock(range.end)}
               </span>
               <span>حدود {formatMb(estimate)}</span>
             </div>
-            <div className="me-row">
+            <div className="flex flex-wrap justify-center gap-2">
               {QUALITIES.map((q) => (
                 <button
                   key={q.id}
                   type="button"
-                  className={`me-pill ${quality === q.id ? "is-active" : ""}`}
+                  className={classNames(PILL, quality === q.id && "bg-primary")}
                   disabled={!!encoding || (q.height && srcHeight && srcHeight <= q.height)}
                   onClick={() => setQuality(q.id)}
                 >
@@ -309,9 +323,9 @@ export default function VideoSession({ file, onDone, onCancel }) {
             </div>
           </>
         ) : (
-          <p className="me-note">این مرورگر برش و تغییر کیفیت ویدیو را پشتیبانی نمی‌کند. ویدیو همان‌طور که هست فرستاده می‌شود.</p>
+          <p className="m-0 text-center text-[13px] leading-[1.7] text-white/60">این مرورگر برش و تغییر کیفیت ویدیو را پشتیبانی نمی‌کند. ویدیو همان‌طور که هست فرستاده می‌شود.</p>
         )}
-        {error && <p className="me-note me-note--error">{error}</p>}
+        {error && <p className="m-0 text-center text-[13px] leading-[1.7] text-red-300">{error}</p>}
       </div>
     </div>
   );

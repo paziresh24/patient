@@ -2,7 +2,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "re
 import { createPortal } from "react-dom";
 import { showErrorToast } from "../utils/notifications";
 import { VIDEO_NOTE_MAX_MS, markCameraBlocked, pickVideoNoteMimeType } from "../utils/videoNote";
-import "./VideoNoteRecorder.css";
+import classNames from "@/common/utils/classNames";
+
 
 const SIZE = 480;
 const RING_RADIUS = 136;
@@ -221,20 +222,28 @@ const VideoNoteRecorder = forwardRef(function VideoNoteRecorder(
   const progress = Math.min(1, elapsed / VIDEO_NOTE_MAX_MS);
 
   return createPortal(
-    <div className="vnr" role="dialog" aria-label="ضبط پیام ویدیویی">
-      <div className="vnr__backdrop" />
+    <div
+      className="pointer-events-none fixed inset-0 z-[10050] select-none [-webkit-user-select:none]"
+      role="dialog"
+      aria-label="ضبط پیام ویدیویی"
+    >
+      <div className={`absolute inset-0 bg-white/55 backdrop-blur-[10px] [[data-theme=dark]_&]:bg-slate-900/60`} />
 
-      <div className="vnr__stage">
-        <div className="vnr__circle">
+      <div className="absolute inset-x-0 bottom-16 top-0 flex flex-col items-center justify-center gap-[18px]">
+        <div className="relative aspect-square w-[min(78vw,300px)]">
           <video
             ref={videoRef}
-            className={`vnr__video${facing === "user" ? " is-mirrored" : ""}`}
+            className={classNames(
+              "h-full w-full rounded-full bg-slate-900 object-cover shadow-[0_6px_24px_rgba(15,23,42,.25)]",
+              facing === "user" && "-scale-x-100"
+            )}
             muted
             playsInline
             autoPlay
           />
-          <svg className="vnr__ring" viewBox="0 0 280 280" aria-hidden>
+          <svg className="absolute -inset-[3%] h-[106%] w-[106%] -rotate-90" viewBox="0 0 280 280" aria-hidden>
             <circle
+              className="fill-none stroke-primary transition-[stroke-dashoffset] duration-100 ease-linear [stroke-linecap:round] [stroke-width:4]"
               cx="140"
               cy="140"
               r={RING_RADIUS}
@@ -246,7 +255,7 @@ const VideoNoteRecorder = forwardRef(function VideoNoteRecorder(
         {canFlip && (
           <button
             type="button"
-            className="vnr__flip"
+            className="pointer-events-auto flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-0 bg-slate-900/55 text-white"
             onClick={flipCamera}
             aria-label="عوض کردن دوربین"
           >
@@ -260,7 +269,10 @@ const VideoNoteRecorder = forwardRef(function VideoNoteRecorder(
       </div>
 
       {!locked && (
-        <div className="vnr__lock" aria-hidden>
+        <div
+          className={`absolute right-3.5 bottom-[calc(80px+env(safe-area-inset-bottom))] flex w-10 animate-[vnr-lock-bob_1.4s_ease-in-out_infinite] flex-col items-center gap-1.5 rounded-[20px] bg-white py-2.5 text-slate-500 shadow-[0_2px_10px_rgba(15,23,42,.18)] [[data-theme=dark]_&]:bg-slate-800 [[data-theme=dark]_&]:text-slate-200`}
+          aria-hidden
+        >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="5" y="11" width="14" height="10" rx="2" />
             <path d="M8 11V7a4 4 0 0 1 8 0v4" />
@@ -271,28 +283,40 @@ const VideoNoteRecorder = forwardRef(function VideoNoteRecorder(
         </div>
       )}
 
-      <div className={`vnr__bar${locked ? " is-locked" : ""}`} dir="rtl">
+      <div
+        className={classNames(
+          `absolute inset-x-0 bottom-0 flex h-[calc(60px+env(safe-area-inset-bottom))] items-center gap-3 bg-white px-2.5 pb-[env(safe-area-inset-bottom)] text-slate-900 shadow-[0_-1px_0_rgba(15,23,42,.08)] [[data-theme=dark]_&]:bg-slate-800 [[data-theme=dark]_&]:text-slate-200`,
+          locked && "pointer-events-auto"
+        )}
+        dir="rtl"
+      >
         {locked ? (
-          <button type="button" className="vnr__send" onClick={onSend} aria-label="ارسال پیام ویدیویی">
+          <button
+            type="button"
+            className="flex h-[52px] w-[52px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-primary text-white"
+            onClick={onSend} aria-label="ارسال پیام ویدیویی">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M12 19V5M5 12l7-7 7 7" />
             </svg>
           </button>
         ) : (
-          <span className="vnr__hold" aria-hidden>
+          <span
+            className="flex h-[52px] w-[52px] flex-none scale-[1.12] items-center justify-center rounded-full border-0 bg-primary text-white shadow-[0_0_0_8px_rgba(56,97,251,.18)]"
+            aria-hidden
+          >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
               <rect x="3" y="6" width="12" height="12" rx="2" />
             </svg>
           </span>
         )}
-        <div className="vnr__middle">
+        <div className="flex flex-1 justify-center">
           {locked ? (
-            <button type="button" className="vnr__cancel" onClick={onCancel}>
+            <button type="button" className="cursor-pointer border-0 bg-transparent px-4 py-2 text-base font-medium text-primary" onClick={onCancel}>
               لغو
             </button>
           ) : (
-            <span className="vnr__slide">
+            <span className="flex animate-[vnr-slide_1.4s_ease-in-out_infinite] items-center gap-1 text-[15px] text-slate-500">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M9 6l6 6-6 6" />
               </svg>
@@ -300,13 +324,13 @@ const VideoNoteRecorder = forwardRef(function VideoNoteRecorder(
             </span>
           )}
         </div>
-        <div className="vnr__timer">
-          <span className="vnr__dot" aria-hidden />
+        <div className="flex flex-none items-center gap-2 text-[15px] tabular-nums [direction:ltr]">
+          <span className="h-2.5 w-2.5 animate-[vnr-blink_1s_ease-in-out_infinite] rounded-full bg-red-600" aria-hidden />
           <span>{label}</span>
         </div>
       </div>
 
-      <canvas ref={canvasRef} width={SIZE} height={SIZE} className="vnr__canvas" aria-hidden />
+      <canvas ref={canvasRef} width={SIZE} height={SIZE} className="absolute h-px w-px opacity-0" aria-hidden />
     </div>,
     document.body
   );

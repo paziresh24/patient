@@ -34,11 +34,46 @@ import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine"
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
 import { showErrorToast } from "../utils/notifications";
-import { showNotification } from "@mantine/notifications";
+import toast from "react-hot-toast";
+import cn from "@/common/utils/classNames";
 import { betaArchiveEnabled } from "../utils/betaArchive";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
-import "./TicketsSidebar.css";
+import "./TicketsSidebar.css"; // فقط قواعد header-user (HeaderUserInfo) تا آن فایل هم تبدیل شود
 import { toUserMessage } from "../utils/userMessage";
+
+
+// ── Tailwind building blocks ────────────────────────────────────────────────
+// glass surface (value comes from messenger-wallpaper.css / beta-flat.css, light fallback inline)
+const GLASS_BG =
+  "[background:var(--chat-glass-bg,linear-gradient(145deg,rgba(255,255,255,0.92),rgba(236,246,255,0.84)))]";
+const GLASS_BORDER = "border border-[color:var(--chat-glass-border,rgba(255,255,255,0.48))]";
+const GLASS_BLUR = "[backdrop-filter:blur(14px)_saturate(1.15)]";
+// inside the list page (.chat-page--list) the glass is flat: no blur, token shadow
+const LIST_FLAT_GLASS =
+  "[.chat-page--list_&]:[backdrop-filter:none] [.chat-page--list_&]:shadow-[var(--chat-glass-shadow)]";
+const ISLAND_SHADOW = "shadow-[0_2px_14px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72)]";
+const BTN_CORE =
+  "flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-slate-500 transition duration-200 enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60";
+const BTN_GLASS = cn(
+  BTN_CORE,
+  "size-[38px] max-[420px]:size-[34px] max-[360px]:size-8 border border-white/45",
+  "bg-[linear-gradient(145deg,rgba(255,255,255,0.92),rgba(236,246,255,0.84))]",
+  "shadow-[0_2px_10px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.65)]",
+  "hover:enabled:bg-[linear-gradient(145deg,rgba(255,255,255,0.72),rgba(255,255,255,0.46))] hover:enabled:text-primary",
+  "hover:enabled:shadow-[0_4px_14px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.78)]",
+  "[.chat-page--list_&]:border-[color:var(--chat-glass-border)] [.chat-page--list_&]:bg-[var(--chat-glass-bg)]",
+  "[.chat-page--list_&]:shadow-[var(--chat-glass-shadow)] [.chat-page--list_&]:[backdrop-filter:none]"
+);
+const BTN_IN_ISLAND = cn(
+  BTN_CORE,
+  "size-[34px] border-0 bg-transparent shadow-none hover:enabled:bg-white/[0.58] hover:enabled:text-primary active:enabled:bg-white/[0.42]"
+);
+const ARCHIVE_ROW =
+  "flex w-full cursor-pointer items-center gap-3 border-b border-slate-900/[0.06] bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-inherit hover:bg-slate-900/[0.04]";
+// Block (not flex column): flex + overflow scroll lets rows shrink/skip paint on Chrome mobile with content-visibility.
+// The end padding clears the floating bottom nav (--hami-bottom-inset, set by the /_/chats page).
+const LIST_SCROLL =
+  "block min-h-0 flex-1 basis-0 overflow-y-auto overflow-x-hidden [-webkit-overflow-scrolling:touch] pb-[calc(16px+var(--hami-bottom-inset,0px))]";
 
 const PER_PAGE = 50;
 const SCROLL_LOAD_THRESHOLD = 120;
@@ -102,10 +137,19 @@ function searchResultsHasMore(sections, scope = "all", perPage = 10) {
 
 function SidebarSearchRefreshIsland({ onOpenSearch, onRefresh, loading, ticketsCount }) {
   return (
-    <div className="tickets-sidebar__actions-island">
+    <div
+      className={cn(
+        "tickets-sidebar__actions-island inline-flex shrink-0 items-center gap-0 rounded-full p-0.5",
+        GLASS_BG,
+        GLASS_BORDER,
+        GLASS_BLUR,
+        "shadow-[0_2px_10px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        LIST_FLAT_GLASS
+      )}
+    >
       <button
         type="button"
-        className="tickets-sidebar__btn tickets-sidebar__btn--in-island"
+        className={cn("tickets-sidebar__btn", BTN_IN_ISLAND)}
         onClick={onOpenSearch}
         aria-label="جستجو"
         title="جستجو"
@@ -466,26 +510,26 @@ export default function TicketsSidebar({
     const text = toArchive
       ? items.length > 1 ? `${n} گفتگو بایگانی شد` : "بایگانی شد"
       : items.length > 1 ? `${n} گفتگو از بایگانی بیرون آمد` : "از بایگانی بیرون آمد";
-    showNotification({
-      className: "app-success-toast",
-      autoClose: 4000,
-      message: (
-        <span className="seen-undo-toast">
+    toast(
+      (t) => (
+        <span className="flex w-full items-center gap-3">
           <span>{text}</span>
           <button
             type="button"
-            className="seen-undo-toast__btn"
+            className="ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary"
             onClick={() => {
               undone = true;
               restore(items);
-              items.forEach((t) => send(t, !toArchive));
+              items.forEach((x) => send(x, !toArchive));
+              toast.dismiss(t.id);
             }}
           >
             برگرداندن
           </button>
         </span>
       ),
-    });
+      { duration: 4000 }
+    );
   }, []);
 
   const openArchiveView = useCallback((open) => {
@@ -811,44 +855,51 @@ export default function TicketsSidebar({
           .length
       : 0;
     return (
-      <div className="tickets-sidebar__list-top">
+      <div className="tickets-sidebar__list-top flex shrink-0 flex-col">
         <ShareTargetBanner />
         {!isListLayout ? null : (
           <>
         <ExternalPushPreviewAnchor variant="sidebar" />
         {showProfileBanner && (
-          <div className="tickets-sidebar__profile-banner" role="region" aria-label="پیام پروفایل">
-            <div className="tickets-sidebar__profile-banner-progress" aria-hidden>
-              <div className="tickets-sidebar__profile-banner-progress-track">
-                <div className="tickets-sidebar__profile-banner-progress-fill" style={{ width: "25%" }} />
-                <div className="tickets-sidebar__profile-banner-progress-remaining">
+          <div
+            className={cn(
+              "mx-2.5 mb-2 flex shrink-0 items-center gap-3 rounded-[var(--chat-glass-radius,22px)] px-3 py-2.5",
+              GLASS_BG,
+              GLASS_BORDER,
+              ISLAND_SHADOW
+            )}
+            role="region" aria-label="پیام پروفایل">
+            <div className="w-20 shrink-0" aria-hidden>
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/[0.08]">
+                <div className="h-full shrink-0 rounded-s-full bg-yellow-500 transition-[width] duration-200" style={{ width: "25%" }} />
+                <div className="flex min-w-0 flex-1">
                   <span
-                    className={`tickets-sidebar__profile-banner-progress-seg ${filledCount >= 1 ? "tickets-sidebar__profile-banner-progress-seg--filled" : ""}`}
+                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 1 && "rounded-none border-s-0 bg-yellow-500")}
                   />
                   <span
-                    className={`tickets-sidebar__profile-banner-progress-seg ${filledCount >= 2 ? "tickets-sidebar__profile-banner-progress-seg--filled" : ""}`}
+                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 2 && "rounded-none border-s-0 bg-yellow-500")}
                   />
                   <span
-                    className={`tickets-sidebar__profile-banner-progress-seg ${filledCount >= 3 ? "tickets-sidebar__profile-banner-progress-seg--filled" : ""}`}
+                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 3 && "rounded-none border-s-0 bg-yellow-500")}
                   />
                   <span
-                    className={`tickets-sidebar__profile-banner-progress-seg ${filledCount >= 4 ? "tickets-sidebar__profile-banner-progress-seg--filled" : ""}`}
+                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 4 && "rounded-none border-s-0 bg-yellow-500")}
                   />
                 </div>
               </div>
             </div>
-            <p className="tickets-sidebar__profile-banner-text">پروفایل خود را در حامی تکمیل کنید</p>
-            <div className="tickets-sidebar__profile-banner-actions">
+            <p className="m-0 min-w-0 flex-1 text-[0.9rem] font-medium text-slate-800">پروفایل خود را در حامی تکمیل کنید</p>
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                className="tickets-sidebar__profile-banner-btn"
+                className="cursor-pointer rounded-lg border-0 bg-primary px-3.5 py-2 text-[0.8rem] font-medium text-white hover:bg-blue-600"
                 onClick={() => navigate("/chat-profile")}
               >
                 تکمیل پروفایل
               </button>
               <button
                 type="button"
-                className="tickets-sidebar__profile-banner-close"
+                className="flex size-8 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
                 onClick={() => {
                   try {
                     localStorage.setItem(PROFILE_PROMPT_DISMISSED_KEY, String(Date.now() + PROFILE_PROMPT_DISMISS_MS));
@@ -909,23 +960,23 @@ export default function TicketsSidebar({
           </div>
         )} */}
         {betaArchiveEnabled && !isSearchOpen && (archiveView ? (
-          <button type="button" className="tickets-sidebar__archive-row is-back" onClick={() => openArchiveView(false)}>
+          <button type="button" className={cn(ARCHIVE_ROW, "text-primary")} onClick={() => openArchiveView(false)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M9 6l6 6-6 6" />
             </svg>
-            <span className="tickets-sidebar__archive-title">بایگانی‌شده‌ها</span>
+            <span className="flex-1 font-medium">بایگانی‌شده‌ها</span>
           </button>
         ) : archivedCount > 0 ? (
-          <button type="button" className="tickets-sidebar__archive-row" onClick={() => openArchiveView(true)}>
-            <span className="tickets-sidebar__archive-icon" aria-hidden>
+          <button type="button" className={ARCHIVE_ROW} onClick={() => openArchiveView(true)}>
+            <span className="flex size-12 flex-none items-center justify-center rounded-full bg-slate-400 text-white" aria-hidden>
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="4" width="18" height="4" rx="1" />
                 <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
                 <path d="M10 12h4" />
               </svg>
             </span>
-            <span className="tickets-sidebar__archive-title">بایگانی‌شده‌ها</span>
-            <span className="tickets-sidebar__archive-count">{archivedCount.toLocaleString("fa-IR")}</span>
+            <span className="flex-1 font-medium">بایگانی‌شده‌ها</span>
+            <span className="min-w-[22px] rounded-[11px] bg-slate-400 px-[7px] text-center text-xs leading-[22px] text-white">{archivedCount.toLocaleString("fa-IR")}</span>
           </button>
         ) : null)}
         {!archiveView && <StoriesStrip />}
@@ -941,15 +992,27 @@ export default function TicketsSidebar({
     <>
       {mode === "overlay" && (
         <div
-          className="tickets-sidebar-overlay motion-overlay-enter"
+          className="fixed inset-0 z-[900] bg-black/40 min-[1081px]:[.chat-page_&]:absolute motion-overlay-enter"
           onClick={onClose}
           aria-hidden="true"
         />
       )}
       <aside
-        className={`tickets-sidebar${
-          isListLayout ? ` tickets-sidebar--${mode}` : " motion-sheet-enter"
-        }`}
+        className={cn(
+          "tickets-sidebar",
+          isListLayout
+            ? [
+                `tickets-sidebar--${mode}`,
+                "relative flex h-full w-full max-w-none flex-auto flex-col overflow-hidden bg-transparent shadow-none",
+                "[&_.stories-strip]:pb-1.5 [&_.chats-list-skeleton]:bg-transparent",
+              ]
+            : [
+                "motion-sheet-enter fixed inset-y-0 start-0 z-[901] flex flex-col overflow-hidden",
+                "w-[min(320px,92vw)] max-w-[320px] min-[550px]:w-[min(400px,85vw)] min-[550px]:max-w-[400px]",
+                "ps-[env(safe-area-inset-right,0px)] bg-[var(--color-bg-primary,#fff)] shadow-[-4px_0_20px_rgba(0,0,0,0.12)]",
+                "min-[1081px]:[.chat-page_&]:absolute",
+              ]
+        )}
         dir="rtl"
         role={mode === "overlay" ? "dialog" : "region"}
         aria-label="لیست گفتگوها"
@@ -957,24 +1020,48 @@ export default function TicketsSidebar({
           "--tickets-sidebar-header-height": `${topOverlayHeight}px`,
         }}
       >
-        <div className="tickets-sidebar__top-overlay" ref={topOverlayRef}>
-          <div className="tickets-sidebar__header-island" ref={headerIslandRef}>
-            <div className="tickets-sidebar__header">
+        <div
+          className={cn(
+            "tickets-sidebar__top-overlay pointer-events-auto absolute inset-x-0 top-0 z-20 [&>*]:relative [&>*]:z-[1]",
+            "pt-[max(12px,calc(env(safe-area-inset-top)+8px))] max-[767px]:pt-[max(14px,calc(env(safe-area-inset-top)+10px))]",
+            isListLayout ? "px-2.5" : "px-2",
+            mode === "pane" && "min-[1081px]:px-2"
+          )}
+          ref={topOverlayRef}
+        >
+          <div
+            className={cn(
+              "tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible rounded-full",
+              GLASS_BG,
+              GLASS_BORDER,
+              GLASS_BLUR,
+              ISLAND_SHADOW,
+              LIST_FLAT_GLASS
+            )}
+            ref={headerIslandRef}
+          >
+            <div
+              className={cn(
+                "box-border flex min-w-0 max-w-full shrink-0 items-center justify-between gap-2 overflow-visible bg-transparent px-3 pb-2 pt-[9px]",
+                "max-[767px]:py-1.5 max-[420px]:gap-1.5 max-[420px]:px-2 max-[360px]:px-1.5",
+                mode === "pane" && "min-[1081px]:gap-2 min-[1081px]:px-2.5 min-[1081px]:py-2"
+              )}
+            >
             {isSearchOpen ? (
               <>
-                <div className="tickets-sidebar__title-wrap tickets-sidebar__title-wrap--search">
-                  <span className="tickets-sidebar__title-icon tickets-sidebar__title-icon--search" aria-hidden>
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className="tickets-sidebar__title-icon flex size-8 shrink-0 items-center justify-center rounded-[10px] border border-white/45 bg-white/35 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]" aria-hidden>
                     <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <circle cx="11" cy="11" r="8" />
                       <path d="m21 21-4.35-4.35" />
                     </svg>
                   </span>
-                  <h2 className="tickets-sidebar__title tickets-sidebar__title--search">جستجو</h2>
+                  <h2 className="m-0 shrink-0 text-start text-[0.9375rem] font-bold text-slate-800">جستجو</h2>
                 </div>
-                <span className="tickets-sidebar__header-spacer" />
+                <span className="min-w-0 flex-1" />
                 <button
                   type="button"
-                  className="tickets-sidebar__btn tickets-sidebar__btn--back"
+                  className={cn("tickets-sidebar__btn", BTN_GLASS)}
                   onClick={handleCloseSearch}
                   aria-label="بازگشت به لیست"
                   title="بازگشت"
@@ -996,14 +1083,14 @@ export default function TicketsSidebar({
               </>
             ) : isListLayout ? (
               <>
-                <h2 className="tickets-sidebar__beta-title">
+                <h2 className="tickets-sidebar__beta-title m-0 min-w-0 text-lg font-bold text-slate-800">
                   {connectionLine ? (
                     <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                   ) : (
                     "پیام‌ها"
                   )}
                 </h2>
-                <div className="tickets-sidebar__header-actions">
+                <div className="flex shrink-0 items-center gap-2">
                   {(() => {
                     const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
                     const on = betaListFilter === "unread";
@@ -1011,12 +1098,15 @@ export default function TicketsSidebar({
                       <button
                         type="button"
                         aria-pressed={on}
-                        className={`tickets-sidebar__beta-chip${on ? " is-on" : ""}`}
+                        className={cn(
+                          "tickets-sidebar__beta-chip inline-flex flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-[5px] text-[13px]",
+                          on ? "is-on border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-700"
+                        )}
                         onClick={() => setBetaListFilter(on ? "all" : "unread")}
                       >
                         خوانده‌نشده
                         {unreadCount > 0 ? (
-                          <span className="tickets-sidebar__beta-chip-count">
+                          <span className={cn("tickets-sidebar__beta-chip-count min-w-[18px] rounded-full px-[5px] text-center text-[11px] leading-[18px]", on ? "bg-white text-primary" : "bg-primary text-white")}>
                             {unreadCount > 99 ? "99+" : unreadCount.toLocaleString("fa-IR")}
                           </span>
                         ) : null}
@@ -1034,18 +1124,18 @@ export default function TicketsSidebar({
               </>
             ) : (
               <>
-                <div className="tickets-sidebar__title-wrap">
-                  <span className="tickets-sidebar__title-icon" aria-hidden>
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 [&>div]:min-w-0 [&>div]:overflow-hidden">
+                  <span className="tickets-sidebar__title-icon flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-gradient-to-br from-primary/[0.12] to-primary/[0.06] text-primary max-[420px]:size-8" aria-hidden>
                     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     </svg>
                   </span>
                   <div>
-                    <h2 className="tickets-sidebar__title">پیام‌ها</h2>
-                    <span className="tickets-sidebar__subtitle">لیست گفتگوهای شما</span>
+                    <h2 className="m-0 mb-0.5 min-w-0 truncate text-base font-bold leading-[1.2] text-slate-800 max-[420px]:text-[0.9375rem]">پیام‌ها</h2>
+                    <span className="block text-xs font-medium text-slate-400">لیست گفتگوهای شما</span>
                   </div>
                 </div>
-                <div className="tickets-sidebar__header-actions">
+                <div className="flex shrink-0 items-center gap-2">
                   <SidebarSearchRefreshIsland
                     onOpenSearch={handleOpenSearch}
                     onRefresh={handleRefresh}
@@ -1054,7 +1144,7 @@ export default function TicketsSidebar({
                   />
                   <button
                     type="button"
-                    className="tickets-sidebar__btn tickets-sidebar__close"
+                    className={cn("tickets-sidebar__btn", BTN_GLASS, "hover:enabled:text-slate-800")}
                     onClick={onClose}
                     aria-label="بستن"
                     title="بستن"
@@ -1073,9 +1163,9 @@ export default function TicketsSidebar({
             <GlobalAudioPlayerBar className="global-audio-player-bar--list" />
           ) : null}
         </div>
-        <div className="tickets-sidebar__body">
+        <div className="tickets-sidebar__body flex min-h-0 flex-auto flex-col overflow-hidden">
         {isSearchOpen && (
-          <div className="tickets-sidebar__search-panel motion-search-enter">
+          <div className="motion-search-enter flex min-h-0 flex-1 basis-0 flex-col gap-1 pt-[calc(var(--tickets-sidebar-header-height,64px)+6px)]">
             <TicketSearchBox
               ref={searchBoxRef}
               initialQuery={searchResult?.query}
@@ -1103,7 +1193,7 @@ export default function TicketsSidebar({
                 saveSearchToStorage([], "", "all", 1);
               }}
             />
-            <div className="tickets-sidebar__search-results scrollbar-auto-hide motion-content-enter" ref={listRef}>
+            <div className={cn("tickets-sidebar__search-results scrollbar-auto-hide motion-content-enter", LIST_SCROLL)} ref={listRef}>
               {searchLoading && !searchResult ? (
                 <div className="search-results__loading">
                   <GlassLoadIndicator size="md" label="در حال جستجو" />
@@ -1223,12 +1313,12 @@ export default function TicketsSidebar({
         )}
         {!isSearchOpen && ptr.showIndicator && (
           <div
-            className="tickets-sidebar__ptr"
+            className="flex flex-none items-center justify-center overflow-hidden"
             style={{ height: ptr.pullDistance, transition: ptr.isDragging ? "none" : "height 0.22s ease" }}
             aria-hidden
           >
             <span
-              className={`tickets-sidebar__ptr-spinner${ptrBusy ? " is-spinning" : ""}`}
+              className={cn("size-[22px] rounded-full border-[2.2px] border-primary border-t-transparent", ptrBusy && "animate-[spin_0.8s_linear_infinite]")}
               style={ptrBusy ? undefined : { transform: `rotate(${Math.round(ptr.progress * 300)}deg)`, opacity: 0.35 + ptr.progress * 0.65 }}
             />
           </div>
@@ -1252,7 +1342,12 @@ export default function TicketsSidebar({
             listRef={listRef}
             onScroll={handleListScroll}
             sentinelRef={sentinelRef}
-            className="tickets-sidebar__list scrollbar-auto-hide"
+            className={cn(
+              "tickets-sidebar__list scrollbar-auto-hide",
+              LIST_SCROLL,
+              "pt-[calc(var(--tickets-sidebar-header-height,64px)+4px)]",
+              isListLayout && "bg-transparent"
+            )}
             canParticipate={canParticipate}
             currentUserRemoteId={currentUserRemoteId}
             onPinToggle={archiveView ? null : handlePinToggle}

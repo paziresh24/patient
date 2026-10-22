@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import "./VideoNoteRecorder.css";
+import classNames from "@/common/utils/classNames";
 
 const SIZE = 220;
 const R = 104; // شعاع حلقه‌ی پیشرفت
@@ -153,7 +153,11 @@ export default function VideoNoteBubble({ url }) {
   return (
     <div
       ref={rootRef}
-      className={`video-note-bubble${started ? " video-note-bubble--started" : ""}`}
+      className={classNames(
+        // video-note-bubble: MessageList.jsx looks it up with closest()
+        "video-note-bubble relative block h-[220px] w-[220px] select-none overflow-hidden rounded-full bg-slate-900 [-webkit-touch-callout:none]",
+        started && "touch-none"
+      )}
       role="button"
       tabIndex={0}
       aria-label={playing ? "توقف پیام ویدیویی" : "پخش پیام ویدیویی"}
@@ -175,6 +179,7 @@ export default function VideoNoteBubble({ url }) {
       <video
         ref={videoRef}
         src={`${url}#t=0.001`}
+        className="pointer-events-none block h-full w-full object-cover"
         playsInline
         preload="metadata"
         onLoadedMetadata={onLoadedMetadata}
@@ -182,23 +187,23 @@ export default function VideoNoteBubble({ url }) {
       />
 
       {started && (
-        <svg className="video-note-bubble__ring" viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden>
-          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} className="video-note-bubble__ring-track" />
+        <svg className="pointer-events-none absolute inset-0 h-full w-full" viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden>
+          <circle cx={SIZE / 2} cy={SIZE / 2} r={R} className="fill-none stroke-white/[0.28] [stroke-width:5]" />
           <circle
             cx={SIZE / 2}
             cy={SIZE / 2}
             r={R}
-            className="video-note-bubble__ring-fill"
+            className="fill-none stroke-white [stroke-linecap:round] [stroke-width:5]"
             strokeDasharray={CIRC}
             strokeDashoffset={CIRC * (1 - progress)}
             transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
           />
-          <circle cx={knobX} cy={knobY} r={seeking ? 9 : 6} className="video-note-bubble__ring-knob" />
+          <circle cx={knobX} cy={knobY} r={seeking ? 9 : 6} className="fill-white" />
         </svg>
       )}
 
       {!playing && !seeking && (
-        <span className="video-note-bubble__center" aria-hidden>
+        <span className="pointer-events-none absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white" aria-hidden>
           {paused ? (
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
               <rect x="6" y="5" width="4" height="14" rx="1" />
@@ -212,7 +217,7 @@ export default function VideoNoteBubble({ url }) {
         </span>
       )}
 
-      <span className="video-note-bubble__badge video-note-bubble__time" aria-hidden>
+      <span className="pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-[10px] bg-black/45 px-2 py-0.5 text-xs tabular-nums text-white [direction:ltr]" aria-hidden>
         {started ? `${fmt(current)} / ${fmt(duration)}` : fmt(duration)}
       </span>
     </div>

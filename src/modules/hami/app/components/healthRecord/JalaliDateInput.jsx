@@ -5,6 +5,7 @@
 
 import { useMemo } from "react";
 import { toPersianDigits } from "../../utils/persianDate";
+import { cn, HR } from "./hrUi";
 import { JALALI_MONTHS, jalaliMonthLength, jalaliToIso, toJalali } from "../../utils/jalali";
 
 function parts(iso) {
@@ -27,22 +28,22 @@ export default function JalaliDateInput({ value, onChange, label, years = 80 }) 
   };
 
   return (
-    <div className="hrp-date" role="group" aria-label={label}>
-      <select className="hrp-input hrp-date__d" aria-label="روز" value={cur.jd} onChange={(e) => set({ jd: Number(e.target.value) })}>
+    <div className={HR.date} role="group" aria-label={label}>
+      <select className={cn(HR.input, HR.dateInput)} aria-label="روز" value={cur.jd} onChange={(e) => set({ jd: Number(e.target.value) })}>
         {Array.from({ length: days }, (_, i) => i + 1).map((d) => (
           <option key={d} value={d}>
             {toPersianDigits(d)}
           </option>
         ))}
       </select>
-      <select className="hrp-input hrp-date__m" aria-label="ماه" value={cur.jm} onChange={(e) => set({ jm: Number(e.target.value) })}>
+      <select className={cn(HR.input, HR.dateInput)} aria-label="ماه" value={cur.jm} onChange={(e) => set({ jm: Number(e.target.value) })}>
         {JALALI_MONTHS.map((name, i) => (
           <option key={name} value={i + 1}>
             {name}
           </option>
         ))}
       </select>
-      <select className="hrp-input hrp-date__y" aria-label="سال" value={cur.jy} onChange={(e) => set({ jy: Number(e.target.value) })}>
+      <select className={cn(HR.input, HR.dateInput)} aria-label="سال" value={cur.jy} onChange={(e) => set({ jy: Number(e.target.value) })}>
         {yearList.map((y) => (
           <option key={y} value={y}>
             {toPersianDigits(y)}

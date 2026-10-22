@@ -5,26 +5,30 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import "./voiceCall.css";
+import cn from "@/common/utils/classNames";
+import { vcBtn } from "./CallScreenShell";
 
 function Option({ title, subtitle, note, suggested, disabled, onClick, icon }) {
   return (
     <button
       type="button"
-      className={`vc-choice${suggested ? " vc-choice--suggested" : ""}`}
+      className={cn(
+        "flex w-full cursor-pointer items-start gap-3 rounded-[14px] border border-slate-200 bg-transparent p-3.5 text-start font-[inherit] text-inherit disabled:cursor-not-allowed disabled:opacity-55",
+        suggested && "border-primary bg-primary/5"
+      )}
       disabled={disabled}
       onClick={onClick}
     >
-      <span className="vc-choice__icon" aria-hidden>
+      <span className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
         {icon}
       </span>
-      <span className="vc-choice__body">
-        <span className="vc-choice__title">
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="inline-flex items-center gap-2 font-bold">
           {title}
-          {suggested && <span className="vc-choice__badge">پیشنهادی</span>}
+          {suggested && <span className="rounded-full bg-primary px-2 py-px text-[0.72rem] font-semibold text-white">پیشنهادی</span>}
         </span>
-        <span className="vc-choice__subtitle">{subtitle}</span>
-        {note && <span className="vc-choice__note">{note}</span>}
+        <span className="text-[0.85rem] leading-[1.7] opacity-75">{subtitle}</span>
+        {note && <span className="text-[0.8rem] text-[#c77700]">{note}</span>}
       </span>
     </button>
   );
@@ -68,19 +72,19 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
   const safeAllowed = !!safe?.allowed;
 
   return createPortal(
-    <div className="vc-overlay vc-overlay--bottom" dir="rtl" onClick={onClose}>
+    <div className="fixed inset-0 z-[10500] flex items-end justify-center bg-[rgba(10,14,22,0.55)]" dir="rtl" onClick={onClose}>
       <div
-        className="vc-sheet vc-sheet--bottom"
+        className="w-full max-w-[520px] animate-doctor-content-in rounded-t-[20px] bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5 text-slate-900 shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="vc-chooser-title"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="vc-sheet__grip" aria-hidden />
-        <h2 id="vc-chooser-title" className="vc-sheet__title">
+        <span className="mx-auto mb-3.5 block h-1 w-10 rounded-full bg-slate-300" aria-hidden />
+        <h2 id="vc-chooser-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">
           چطور تماس بگیرید؟
         </h2>
-        <div className="vc-choices">
+        <div className="mb-3 mt-1.5 flex flex-col gap-2.5">
           {inApp && (
             <Option
               icon={WIFI}
@@ -114,7 +118,7 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
             />
           )}
         </div>
-        <button type="button" className="vc-btn vc-sheet__cancel" onClick={onClose}>
+        <button type="button" className={vcBtn({ className: "w-full flex-none" })} onClick={onClose}>
           انصراف
         </button>
       </div>

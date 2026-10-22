@@ -67,18 +67,18 @@ export default function ChatInfoCoachMarks({ ready, otherName = "" }) {
   };
   const below = rect.top + rect.height + 10;
   return createPortal(
-    <div className="coach-overlay" onClick={next} role="dialog" aria-label="راهنما" dir="rtl">
+    <div className="coach-overlay fixed inset-0 z-[10060]" onClick={next} role="dialog" aria-label="راهنما" dir="rtl">
       <div
-        className="coach-hole"
+        className="coach-hole pointer-events-none fixed rounded-[22px] shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] transition-all duration-200"
         style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}
       />
-      <div className="coach-bubble" style={{ top: below, left: Math.max(12, Math.min(rect.left, window.innerWidth - 272)) }}>
+      <div className="coach-bubble fixed flex w-[260px] max-w-[calc(100vw-24px)] flex-col gap-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] leading-[1.8] text-slate-900 shadow-[0_6px_20px_rgba(0,0,0,0.2)]" style={{ top: below, left: Math.max(12, Math.min(rect.left, window.innerWidth - 272)) }}>
         <span>
           {typeof STEPS[step].text === "function"
             ? STEPS[step].text(String(otherName || "").trim())
             : STEPS[step].text}
         </span>
-        <button type="button" className="coach-bubble__ok">
+        <button type="button" className="coach-bubble__ok cursor-pointer self-end border-0 bg-transparent font-bold text-primary">
           {step + 1 >= STEPS.length ? "فهمیدم" : "بعدی"}
         </button>
       </div>

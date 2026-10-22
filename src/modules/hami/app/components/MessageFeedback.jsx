@@ -1,6 +1,16 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import classNames from "@/common/utils/classNames";
 import { getApiUrl } from "../api/client";
+
+// class names without styling are kept as hooks: JS lookups (MessageList interactiveSelector) and
+// overrides in MessageList.css / styles/beta-flat-all.css.
+const POPOVER_CLS =
+  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-[22px] border border-white/50 bg-gradient-to-br from-white/90 to-blue-50/85 p-1.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] backdrop-blur-[14px] motion-reduce:animate-none";
+const EMOJIS_CLS =
+  "flex flex-row flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const EMOJI_CLS =
+  "flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-xl border-0 bg-transparent text-lg transition motion-reduce:transition-none hover:enabled:scale-[1.08] hover:enabled:bg-primary/10 disabled:cursor-wait disabled:opacity-60";
 
 export const FEEDBACK_EMOJIS = [
   { key: "thanks", emoji: "🙏", label: "تشکر", score: 1 },
@@ -267,17 +277,17 @@ export function MessageReactionBar({
           else barRef.current = node;
         }
       }}
-      className="message-feedback__popover message-feedback__popover--fixed message-reaction-bar"
+      className={classNames("message-feedback__popover message-feedback__popover--fixed message-reaction-bar", POPOVER_CLS)}
       role="toolbar"
       aria-label="انتخاب واکنش"
       style={barStyle ?? fallbackStyle ?? undefined}
     >
-      <div className="message-feedback__emojis">
+      <div className={EMOJIS_CLS}>
         {FEEDBACK_EMOJIS.map(({ key, emoji, label }) => (
           <button
             key={key}
             type="button"
-            className={`message-feedback__emoji ${displayedFeedback === key ? "selected" : ""}`}
+            className={classNames("message-feedback__emoji", EMOJI_CLS, "!h-10 !w-10 !text-[22px]", displayedFeedback === key && "bg-primary/[0.14]")}
             onClick={(e) => {
               e.stopPropagation();
               handleSelect(key);
@@ -396,11 +406,11 @@ export default function MessageFeedback({
   const currentItem = FEEDBACK_EMOJIS.find((e) => e.key === displayedFeedback);
 
   const triggerContent = currentItem ? (
-    <span className="message-feedback__current" title={currentItem.label}>
+    <span className="message-feedback__current text-base leading-none" title={currentItem.label}>
       {currentItem.emoji}
     </span>
   ) : (
-    <span className="message-feedback__trigger-emoji" title="بازخورد" aria-hidden>
+    <span className="message-feedback__trigger-emoji text-base leading-none [&_svg]:block [&_svg]:h-4 [&_svg]:w-4" title="بازخورد" aria-hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
       </svg>
@@ -416,12 +426,12 @@ export default function MessageFeedback({
     : null;
 
   return (
-    <div className="message-feedback" ref={rootRef}>
+    <div className="message-feedback relative shrink-0" ref={rootRef}>
       {canChangeFeedback ? (
         <button
           ref={triggerRef}
           type="button"
-          className="message-feedback__trigger"
+          className="message-feedback__trigger flex cursor-pointer items-center justify-center rounded px-1 py-0.5 text-neutral-400 transition-colors hover:bg-black/[0.06] hover:text-neutral-500 border-0 bg-transparent"
           onClick={(e) => {
             e.stopPropagation();
             setOpen((wasOpen) => {
@@ -441,7 +451,7 @@ export default function MessageFeedback({
       ) : (
         <span
           ref={triggerRef}
-          className="message-feedback__trigger message-feedback__trigger--readonly"
+          className="message-feedback__trigger message-feedback__trigger--readonly pointer-events-none flex cursor-default items-center justify-center rounded px-1 py-0.5 text-neutral-400"
           title={currentItem?.label ?? "بازخورد"}
         >
           {triggerContent}
@@ -451,17 +461,17 @@ export default function MessageFeedback({
         createPortal(
           <div
             ref={popoverRef}
-            className="message-feedback__popover message-feedback__popover--fixed"
+            className={classNames("message-feedback__popover message-feedback__popover--fixed", POPOVER_CLS)}
             role="toolbar"
             aria-label="انتخاب بازخورد"
             style={popoverStyle ?? fallbackStyle ?? undefined}
           >
-            <div className="message-feedback__emojis">
+            <div className={EMOJIS_CLS}>
               {FEEDBACK_EMOJIS.map(({ key, emoji, label }) => (
                 <button
                   key={key}
                   type="button"
-                  className={`message-feedback__emoji ${displayedFeedback === key ? "selected" : ""}`}
+                  className={classNames("message-feedback__emoji", EMOJI_CLS, displayedFeedback === key && "bg-primary/[0.14]")}
                   onClick={(e) => {
                     e.stopPropagation();
                     handleSelect(key);

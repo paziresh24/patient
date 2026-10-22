@@ -11,8 +11,9 @@ import { fetchVoiceCallRecordingBlob, reportVoiceCallRecordingShared } from "../
 import { formatCallDuration } from "./format";
 import { audioDownloadName, audioExtension, saveAudioBlob } from "../utils/audioDownload";
 import { SHARE_RESULT, shareOrDownloadBlob } from "../utils/fileShare";
-import "./voiceCall.css";
 import { toUserMessage } from "../utils/userMessage";
+// فقط قاعده‌های :has(> .vc-message) برای حباب سیستمیِ والد (MessageList) هنوز اینجاست
+import "./voiceCall.css";
 
 /**
  * پخش ضبط تماس با همان پخش‌کننده‌ی پیام‌های صوتیِ گفتگو (موج صدا، سرعت، نوار پخش بالای صفحه).
@@ -104,7 +105,7 @@ function RecordingPlayer({ call, ticketId, messageId }) {
 
   return (
     <>
-      <div className="vc-message__player">
+      <div className="vc-message__player w-[260px] min-w-[220px] max-w-full">
         <AudioWaveformPlayer
           attachmentKey={playerId}
           remotePlayback
@@ -120,7 +121,7 @@ function RecordingPlayer({ call, ticketId, messageId }) {
           shareNeedsConfirm
         />
       </div>
-      {error && <span className="vc-message__error">{error}</span>}
+      {error && <span className="vc-message__error text-[0.8rem] opacity-75">{error}</span>}
     </>
   );
 }
@@ -129,7 +130,7 @@ export default function VoiceCallMessage({ ticketId, messageId }) {
   const call = useTicketCall(ticketId, messageId);
   if (!call) return null;
   return (
-    <div className="vc-message">
+    <div className="vc-message order-2 mt-1.5 flex w-full basis-full flex-col items-center gap-1.5 empty:hidden">
       {call.durationSec > 0 && <span>مدت تماس: {formatCallDuration(call.durationSec)}</span>}
       {/* ضبط تماس در گفتگو پخش نمی‌شود؛ فقط پشتیبانی به آن دسترسی دارد */}
     </div>

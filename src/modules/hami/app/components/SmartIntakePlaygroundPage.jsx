@@ -17,10 +17,6 @@ import {
 import { useCurrentUser } from "../context/CurrentUserContext";
 import MessageList from "./MessageList";
 import SmartIntakeTypingIndicator from "./SmartIntakeTypingIndicator";
-import "./ChatPage.css";
-import "./ChatHeader.css";
-import "./ReplyForm.css";
-import "./SmartIntakePlaygroundPage.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const AUTO_REPLY_SENDER_REMOTE_ID = 20144525;
@@ -214,77 +210,78 @@ export default function SmartIntakePlaygroundPage() {
   const canSend = !composeDisabled && !sending && !!input.trim();
 
   return (
-    <div className="chat-page si-sim si-playground" dir="rtl">
-      <div className="si-sim__top">
-        <header className="chat-header si-sim__header">
-          <div className="chat-header__user">
-            <button
-              type="button"
-              className="chat-header__btn si-sim__back"
-              onClick={() => navigate("/chats/settings/auto-reply")}
-              aria-label="بازگشت به تنظیمات"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="m15 18-6-6 6-6" />
-              </svg>
-            </button>
-            <div className="chat-header__info-pill chat-header__info-pill--solo">
-              <div className="chat-header__name-wrap chat-header__name-wrap--solo">
-                <h1 className="chat-header__name">شبیه‌ساز دستیار هوشمند</h1>
-                <div className="chat-header__person-meta">
-                  <span>
-                    {booting
-                      ? "در حال آماده‌سازی…"
-                      : status === "active"
-                        ? "نقش شما: بیمار"
-                        : status === "completed"
-                          ? "جلسه تمام شد"
-                          : "در حال آماده‌سازی…"}
-                  </span>
-                </div>
-              </div>
+    <div
+      className="si-sim si-playground fixed inset-x-0 top-[var(--viewport-offset-top,0px)] z-[1] flex h-[var(--viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-[#F2F2F2] text-[#222] min-[1081px]:relative min-[1081px]:top-auto min-[1081px]:h-full"
+      dir="rtl"
+    >
+      <div className="relative z-[3] shrink-0">
+        <header className="flex h-14 w-full items-center gap-1 px-1">
+          <button
+            type="button"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06]"
+            onClick={() => navigate("/chats/settings/auto-reply")}
+            aria-label="بازگشت به تنظیمات"
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-[17px] font-semibold leading-6 text-[#222]">شبیه‌ساز دستیار هوشمند</h1>
+            <div className="truncate text-[12.5px] leading-5 text-[#767c86]">
+              {booting
+                ? "در حال آماده‌سازی…"
+                : status === "active"
+                  ? "نقش شما: بیمار"
+                  : status === "completed"
+                    ? "جلسه تمام شد"
+                    : "در حال آماده‌سازی…"}
             </div>
           </div>
-          <div className="chat-header__actions">
-            <button
-              type="button"
-              className={`chat-header__btn si-sim__reset-btn${booting ? " is-loading" : ""}`}
-              onClick={handleReset}
-              disabled={booting || sending}
-              aria-label={booting ? "در حال شروع مجدد" : "شروع مجدد"}
-              title={booting ? "در حال شروع مجدد…" : "شروع مجدد"}
-              aria-busy={booting}
-            >
-              {booting ? (
-                <span className="si-sim__reset-spinner" aria-hidden />
-              ) : (
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  aria-hidden
-                >
-                  <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
-                  <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-primary active:bg-black/[0.06] disabled:opacity-50${booting ? " cursor-wait" : ""}`}
+            onClick={handleReset}
+            disabled={booting || sending}
+            aria-label={booting ? "در حال شروع مجدد" : "شروع مجدد"}
+            title={booting ? "در حال شروع مجدد…" : "شروع مجدد"}
+            aria-busy={booting}
+          >
+            {booting ? (
+              <span className="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
+            ) : (
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                aria-hidden
+              >
+                <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
+                <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </button>
         </header>
-        <div className="si-sim__banner" role="status">
+        <div
+          className="mx-3 mb-2.5 rounded-xl bg-primary/5 px-3 py-2 text-[12.5px] leading-5 text-primary"
+          role="status"
+        >
           این محیط شبیه گفتگوی واقعی است؛ پیام‌ها روی تیکت واقعی ذخیره نمی‌شوند.
         </div>
         {error && (
-          <div className="si-sim__error" role="alert">
+          <div className="mx-3 mb-2.5 rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-600" role="alert">
             {error}
           </div>
         )}
       </div>
 
-      <div className="si-sim__messages" ref={listRef}>
+      <div
+        className="si-sim__messages flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-2.5 pb-3 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>.message-list]:mt-auto"
+        ref={listRef}
+      >
         <MessageList
           ref={messageListRef}
           messages={messages}
@@ -298,41 +295,37 @@ export default function SmartIntakePlaygroundPage() {
         {sending && <SmartIntakeTypingIndicator />}
       </div>
 
-      <div className="si-sim__compose">
+      <div className="relative z-[3] shrink-0 px-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
         {booting ? (
           <div
-            className="si-sim__compose-loading"
+            className="flex min-h-[56px] items-center gap-3 rounded-[14px] bg-white px-3.5 py-3 shadow-card"
             role="status"
             aria-live="polite"
             aria-busy="true"
             aria-label="در حال آماده‌سازی شبیه‌ساز"
           >
-            <div className="si-sim__compose-loading-orb" aria-hidden>
-              <span className="si-sim__compose-loading-ring" />
-              <span className="si-sim__compose-loading-core" />
+            <div className="relative h-[34px] w-[34px] shrink-0" aria-hidden>
+              <span className="absolute inset-0 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
+              <span className="absolute inset-2 animate-pulse rounded-full bg-primary" />
             </div>
-            <div className="si-sim__compose-loading-copy">
-              <strong>در حال آماده‌سازی دستیار…</strong>
-              <span>اولین پیام به‌زودی آماده می‌شود</span>
-            </div>
-            <div className="si-sim__compose-loading-dots" aria-hidden>
-              <span />
-              <span />
-              <span />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <strong className="text-[14px] font-semibold text-[#222]">در حال آماده‌سازی دستیار…</strong>
+              <span className="text-[12px] text-[#767c86]">اولین پیام به‌زودی آماده می‌شود</span>
             </div>
           </div>
         ) : status === "completed" ? (
-          <div className="si-sim__done-bar">
+          <div className="flex items-center justify-between gap-3 rounded-[14px] bg-white px-3.5 py-3 text-[14px] text-[#767c86] shadow-card">
             <span>گفتگو با دستیار تمام شد.</span>
             <button
               type="button"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-[13.5px] font-semibold text-white active:opacity-85 disabled:cursor-wait disabled:opacity-85"
               onClick={handleReset}
               disabled={booting || sending}
               aria-busy={booting}
             >
               {booting ? (
                 <>
-                  <span className="si-sim__reset-spinner si-sim__reset-spinner--on-dark" aria-hidden />
+                  <span className="block h-4 w-4 animate-spin rounded-full border-2 border-white/35 border-t-white" aria-hidden />
                   در حال شروع…
                 </>
               ) : (
@@ -341,48 +334,40 @@ export default function SmartIntakePlaygroundPage() {
             </button>
           </div>
         ) : (
-          <form className="reply-form si-sim__reply" onSubmit={handleSend}>
-            <div className="reply-form__compose-row">
-              <div className="modern-reply-container">
-                <div className="reply-form__row reply-input-section">
-                  <textarea
-                    ref={inputRef}
-                    className="reply-form__input"
-                    placeholder="پیامی بنویسید ..."
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) {
-                        e.preventDefault();
-                        handleSend(e);
-                      }
-                    }}
-                    disabled={composeDisabled}
-                    autoComplete="off"
-                    enterKeyHint="send"
-                    inputMode="text"
-                    rows={1}
-                    maxLength={4000}
-                  />
-                </div>
-              </div>
-              <div className="reply-form__send-outside reply-form__primary-action reply-form__primary-action--send">
-                <button
-                  type="submit"
-                  className="modern-send-btn modern-send-btn--primary"
-                  disabled={!canSend}
-                  aria-label="ارسال"
-                  title={sending ? "منتظر پاسخ دستیار…" : "ارسال"}
-                >
-                  <span className="reply-form__primary-action-icon reply-form__primary-action-icon--send" aria-hidden>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="22" y1="2" x2="11" y2="13" />
-                      <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                    </svg>
-                  </span>
-                </button>
-              </div>
+          <form className="si-sim__reply flex items-end gap-2" onSubmit={handleSend}>
+            <div className="flex min-w-0 flex-1 items-center rounded-3xl bg-white px-4 py-2 shadow-card focus-within:ring-1 focus-within:ring-primary/40">
+              <textarea
+                ref={inputRef}
+                className="max-h-32 min-h-[28px] w-full resize-none bg-transparent text-[15px] leading-7 text-[#222] outline-none placeholder:text-[#a3a3a3] disabled:opacity-60"
+                placeholder="پیامی بنویسید ..."
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend(e);
+                  }
+                }}
+                disabled={composeDisabled}
+                autoComplete="off"
+                enterKeyHint="send"
+                inputMode="text"
+                rows={1}
+                maxLength={4000}
+              />
             </div>
+            <button
+              type="submit"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-opacity active:opacity-85 disabled:bg-slate-200 disabled:text-slate-500"
+              disabled={!canSend}
+              aria-label="ارسال"
+              title={sending ? "منتظر پاسخ دستیار…" : "ارسال"}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden>
+                <line x1="22" y1="2" x2="11" y2="13" />
+                <polygon points="22 2 15 22 11 13 2 9 22 2" />
+              </svg>
+            </button>
           </form>
         )}
       </div>

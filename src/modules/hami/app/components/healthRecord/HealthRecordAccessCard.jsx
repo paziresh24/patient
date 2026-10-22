@@ -6,9 +6,9 @@
 import { useState } from "react";
 import { decideHealthRecordGrant, grantIdFromMessage, visitChoices } from "../../api/healthRecord";
 import { refreshHealthRecord, useHealthRecord } from "./useHealthRecord";
-import { showErrorToast } from "../../utils/notifications";
+import Button from "@/common/components/atom/button";
+import { cn, HR, notifyError } from "./hrUi";
 import HealthRecordScopeSheet from "./HealthRecordScopeSheet";
-import "./healthRecord.css";
 import { toUserMessage } from "../../utils/userMessage";
 
 function doctorNameFromText(text) {
@@ -41,34 +41,34 @@ export default function HealthRecordAccessCard({ message, ticketId, initialSheet
       setLocalStatus(decision === "grant" ? "granted" : "denied");
       refreshHealthRecord();
     } catch (err) {
-      showErrorToast(toUserMessage(err?.message, "انجام نشد."));
+      notifyError(toUserMessage(err?.message, "انجام نشد."));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="hr-access-card" dir="rtl">
-      <div className="hr-access-card__title">
+    <div className={HR.accessCard} dir="rtl">
+      <div className={HR.accessTitle}>
         {name ? `دکتر ${name}` : "پزشک شما"} می‌خواهد پرونده‌ی شما را ببیند
       </div>
-      <div className="hr-access-card__sub">آزمایش‌ها، نسخه‌ها، تصویربرداری و گفتگوهای قبلی</div>
+      <div className={HR.accessSub}>آزمایش‌ها، نسخه‌ها، تصویربرداری و گفتگوهای قبلی</div>
       {status === "requested" ? (
-        <div className="hr-access-card__actions">
-          <button type="button" className="hr-btn hr-btn--primary" disabled={busy || grantId == null} onClick={() => decide("grant")}>
+        <div className={HR.accessActions}>
+          <Button size="sm" disabled={busy || grantId == null} onClick={() => decide("grant")}>
             اجازه می‌دهم
-          </button>
-          <button type="button" className="hr-btn" disabled={busy || grantId == null} onClick={() => decide("deny")}>
+          </Button>
+          <Button size="sm" variant="secondary" disabled={busy || grantId == null} onClick={() => decide("deny")}>
             نه
-          </button>
+          </Button>
         </div>
       ) : null}
       {status === "requested" ? (
-        <button type="button" className="hr-access-card__more" disabled={grantId == null} onClick={() => setSheet(true)}>
+        <button type="button" className={HR.accessMore} disabled={grantId == null} onClick={() => setSheet(true)}>
           تنظیم دقیق‌تر
         </button>
       ) : (
-        <span className={`hr-pill${status === "granted" ? " hr-pill--ok" : ""}`}>
+        <span className={cn(HR.pill, status === "granted" && HR.pillOk)}>
           {status === "granted" ? "اجازه دادید" : status === "revoked" ? "اجازه را پس گرفتید" : "اجازه ندادید"}
         </span>
       )}

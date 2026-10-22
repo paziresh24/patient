@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, Group, Text, Textarea } from "@mantine/core";
+import classNames from "@/common/utils/classNames";
+import { SettingsPage, SettingsCard, Note, TextArea, TextInput, SettingsLoading } from "./settings/SettingsShell";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import {
   addAdminOwnerTrustExclusion,
@@ -13,7 +14,6 @@ import {
 } from "../api/ownerTrust";
 import { modals, openConfirmModal, showAlert } from "../utils/modals";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
-import "./OwnerTrustAdminPage.css";
 import { toUserMessage } from "../utils/userMessage";
 
 function promptLiftReason() {
@@ -27,29 +27,28 @@ function promptLiftReason() {
       closeOnClickOutside: false,
       children: (
         <>
-          <Text size="sm" mb="sm">
-            لطفاً دلیل رفع محدودیت را بنویسید.
-          </Text>
-          <Textarea
+          <p className="mb-2 text-[14px] text-[#222]">لطفاً دلیل رفع محدودیت را بنویسید.</p>
+          <TextArea
             placeholder="دلیل..."
-            minRows={3}
-            autosize
+            rows={3}
             onChange={(event) => {
               reason = event.currentTarget.value;
             }}
           />
-          <Group justify="flex-end" mt="md" gap="sm">
-            <Button
-              variant="default"
+          <div className="mt-4 flex justify-end gap-2">
+            <button
+              type="button"
+              className="rounded-[10px] border border-slate-200 bg-white px-4 py-2 text-[14px] text-[#222]"
               onClick={() => {
                 modals.closeAll();
                 resolve(null);
               }}
             >
               انصراف
-            </Button>
-            <Button
-              color="red"
+            </button>
+            <button
+              type="button"
+              className="rounded-[10px] bg-red-500 px-4 py-2 text-[14px] font-medium text-white"
               onClick={() => {
                 const trimmed = reason.trim();
                 if (!trimmed) {
@@ -61,23 +60,12 @@ function promptLiftReason() {
               }}
             >
               تأیید
-            </Button>
-          </Group>
+            </button>
+          </div>
         </>
       ),
     });
   });
-}
-
-function SettingsBackButton({ onClick }) {
-  return (
-    <button type="button" className="cl-settings__back" onClick={onClick}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-        <path d="m15 18-6-6 6-6" />
-      </svg>
-      بازگشت
-    </button>
-  );
 }
 
 export default function OwnerTrustAdminPage() {
@@ -240,17 +228,18 @@ export default function OwnerTrustAdminPage() {
     });
   };
 
+  const pageProps = {
+    title: "مدیریت Owner Trust",
+    onBack: () => navigate(-1),
+    className: "cl-settings",
+    contentClassName: "max-w-5xl",
+  };
+
   if (userLoading || (isAdmin && loading)) {
     return (
-      <div className="cl-settings" dir="rtl">
-        <header className="cl-settings__topbar">
-          <SettingsBackButton onClick={() => navigate(-1)} />
-        </header>
-        <div className="cl-settings__loading">
-          <span className="cl-settings__loading-dot" />
-          در حال بارگذاری...
-        </div>
-      </div>
+      <SettingsPage {...pageProps}>
+        <SettingsLoading />
+      </SettingsPage>
     );
   }
 
@@ -258,170 +247,162 @@ export default function OwnerTrustAdminPage() {
     return null;
   }
 
+  const listClass = "m-0 list-disc ps-[18px] text-[13px] leading-[1.6] text-[#222] [&>li]:mb-1.5";
+  const emptyClass = "text-[14px] text-[#767c86]";
+  const btnClass =
+    "rounded-[10px] border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-[#222] hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-60";
+  const btnPrimary = "!border-primary !bg-primary !text-white";
+  const btnDanger = "!border-red-200 !bg-red-50 !text-red-700";
+
   return (
-    <div className="cl-settings" dir="rtl">
-      <header className="cl-settings__topbar">
-        <SettingsBackButton onClick={() => navigate(-1)} />
-      </header>
+    <SettingsPage {...pageProps}>
+      <p className="px-1 text-[13px] leading-[22px] text-[#767c86]">
+        پرونده‌های بررسی رفتار کاربر، استثناهای false positive و عملیات پشتیبانی.
+      </p>
 
-      <div className="cl-settings__scroll">
-        <div className="cl-settings__hero cl-settings__hero--banner">
-          <div className="cl-settings__hero-glow" aria-hidden />
-          <div className="cl-settings__hero-icon" aria-hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            </svg>
-          </div>
-          <h1 className="cl-settings__hero-title">مدیریت Owner Trust</h1>
-          <p className="cl-settings__hero-lead">
-            پرونده‌های بررسی رفتار کاربر، استثناهای false positive و عملیات پشتیبانی.
-          </p>
+      {error && (
+        <Note tone="error" role="alert">
+          {error}
+        </Note>
+      )}
+
+      <SettingsCard title="حذف دستی از پایش (False Positive)">
+        <div className="flex flex-wrap gap-2">
+          <TextInput
+            type="number"
+            className="min-w-[120px] flex-[1_1_140px]"
+            placeholder="owner_id"
+            value={newExcludeOwnerId}
+            onChange={(e) => setNewExcludeOwnerId(e.target.value)}
+          />
+          <TextInput
+            type="text"
+            className="min-w-[120px] flex-[1_1_140px]"
+            placeholder="یادداشت (اختیاری)"
+            value={newExcludeNote}
+            onChange={(e) => setNewExcludeNote(e.target.value)}
+          />
+          <button
+            type="button"
+            className={classNames(btnClass, btnPrimary)}
+            disabled={actionBusy}
+            onClick={handleAddExclusion}
+          >
+            افزودن
+          </button>
         </div>
+        <ul className={listClass + " !list-none !ps-0"}>
+          {exclusions.map((item) => (
+            <li key={item.owner_id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {item.full_name || "—"} ({item.owner_id})
+                {item.note ? ` — ${item.note}` : ""}
+              </span>
+              <button
+                type="button"
+                className={classNames(btnClass, btnDanger)}
+                disabled={actionBusy}
+                onClick={() => handleRemoveExclusion(item.owner_id)}
+              >
+                حذف
+              </button>
+            </li>
+          ))}
+          {exclusions.length === 0 ? <li className={emptyClass}>لیست استثناها خالی است.</li> : null}
+        </ul>
+      </SettingsCard>
 
-        {error && (
-          <div className="cl-settings__error" role="alert">
-            {error}
-          </div>
-        )}
-
-        <section className="cl-settings__card">
-          <h2 className="ot-admin__section-title">حذف دستی از پایش (False Positive)</h2>
-          <div className="ot-admin__exclusion-form">
-            <input
-              type="number"
-              className="ot-admin__input"
-              placeholder="owner_id"
-              value={newExcludeOwnerId}
-              onChange={(e) => setNewExcludeOwnerId(e.target.value)}
-            />
-            <input
-              type="text"
-              className="ot-admin__input"
-              placeholder="یادداشت (اختیاری)"
-              value={newExcludeNote}
-              onChange={(e) => setNewExcludeNote(e.target.value)}
-            />
-            <button
-              type="button"
-              className="ot-admin__btn ot-admin__btn--primary"
-              disabled={actionBusy}
-              onClick={handleAddExclusion}
-            >
-              افزودن
-            </button>
-          </div>
-          <ul className="ot-admin__list">
-            {exclusions.map((item) => (
-              <li key={item.owner_id} className="ot-admin__exclusion-item">
-                <span>
-                  {item.full_name || "—"} ({item.owner_id})
-                  {item.note ? ` — ${item.note}` : ""}
-                </span>
-                <button
-                  type="button"
-                  className="ot-admin__btn ot-admin__btn--danger"
-                  disabled={actionBusy}
-                  onClick={() => handleRemoveExclusion(item.owner_id)}
-                >
-                  حذف
-                </button>
-              </li>
-            ))}
-            {exclusions.length === 0 ? <li className="ot-admin__empty">لیست استثناها خالی است.</li> : null}
-          </ul>
-        </section>
-
-        <div className="ot-admin__grid">
-          <section className="cl-settings__card">
-            <h2 className="ot-admin__section-title">پرونده‌ها</h2>
-            <div className="ot-admin__case-list">
-              {cases.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`ot-admin__case-btn${selectedCaseId === item.id ? " is-selected" : ""}`}
-                  onClick={() => openCase(item.id)}
-                >
-                  <div className="ot-admin__case-btn-title">
-                    کاربر {item.owner_id} — پرونده #{item.id}
-                  </div>
-                  <div className="ot-admin__case-btn-meta">
-                    وضعیت: {item.status} | امتیاز: {item.risk_score_at_creation} | آراء: {item.current_quorum}/
-                    {item.required_quorum}
-                  </div>
-                </button>
-              ))}
-              {!loading && cases.length === 0 ? (
-                <p className="ot-admin__empty">پرونده‌ای یافت نشد.</p>
-              ) : null}
-            </div>
-          </section>
-
-          <section className="cl-settings__card">
-            <h2 className="ot-admin__section-title">جزئیات پرونده</h2>
-            {detailLoading ? (
-              <p className="ot-admin__empty">در حال بارگذاری جزئیات...</p>
-            ) : !caseDetail ? (
-              <p className="ot-admin__empty">یک پرونده را انتخاب کنید.</p>
-            ) : (
-              <div className="ot-admin__detail">
-                <p className="ot-admin__detail-row">
-                  <strong>کاربر:</strong> {caseDetail.case.owner_id}
-                </p>
-                <p className="ot-admin__detail-row">
-                  <strong>وضعیت:</strong> {caseDetail.case.status}
-                </p>
-                <p className="ot-admin__detail-row">
-                  <strong>امتیاز ریسک:</strong> {caseDetail.case.risk_score_at_creation}
-                </p>
-                <p className="ot-admin__detail-row">
-                  <strong>آراء:</strong> {caseDetail.case.current_quorum}/{caseDetail.case.required_quorum}
-                </p>
-
-                <div className="ot-admin__actions">
-                  <button
-                    type="button"
-                    className="ot-admin__btn ot-admin__btn--danger"
-                    disabled={actionBusy}
-                    onClick={() => handleLift(caseDetail.case.owner_id)}
-                  >
-                    رفع محدودیت
-                  </button>
-                  <button
-                    type="button"
-                    className="ot-admin__btn"
-                    disabled={actionBusy}
-                    onClick={() => handleRescore(caseDetail.case.owner_id)}
-                  >
-                    امتیازدهی مجدد
-                  </button>
+      <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-2">
+        <SettingsCard title="پرونده‌ها">
+          <div className="flex flex-col gap-2">
+            {cases.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={classNames(
+                  "rounded-[14px] border bg-white px-3.5 py-3 text-start transition-colors hover:border-primary/40",
+                  selectedCaseId === item.id ? "border-2 border-primary" : "border-slate-200"
+                )}
+                onClick={() => openCase(item.id)}
+              >
+                <div className="text-[14px] font-bold text-[#222]">
+                  کاربر {item.owner_id} — پرونده #{item.id}
                 </div>
+                <div className="mt-1 text-[12px] text-[#767c86]">
+                  وضعیت: {item.status} | امتیاز: {item.risk_score_at_creation} | آراء: {item.current_quorum}/
+                  {item.required_quorum}
+                </div>
+              </button>
+            ))}
+            {!loading && cases.length === 0 ? (
+              <p className={emptyClass}>پرونده‌ای یافت نشد.</p>
+            ) : null}
+          </div>
+        </SettingsCard>
 
-                <h3 className="ot-admin__subheading">رأی‌های پزشک</h3>
-                <ul className="ot-admin__list">
-                  {(caseDetail.votes || []).map((vote) => (
-                    <li key={vote.id}>
-                      پزشک {vote.doctor_id}: {vote.decision}
-                      {vote.category ? ` (${vote.category})` : ""}
-                    </li>
-                  ))}
-                  {(caseDetail.votes || []).length === 0 ? <li>رأیی ثبت نشده.</li> : null}
-                </ul>
+        <SettingsCard title="جزئیات پرونده">
+          {detailLoading ? (
+            <p className={emptyClass}>در حال بارگذاری جزئیات...</p>
+          ) : !caseDetail ? (
+            <p className={emptyClass}>یک پرونده را انتخاب کنید.</p>
+          ) : (
+            <div className="flex flex-col gap-2.5 text-[14px] leading-[1.55] text-[#222]">
+              <p>
+                <strong className="font-bold">کاربر:</strong> {caseDetail.case.owner_id}
+              </p>
+              <p>
+                <strong className="font-bold">وضعیت:</strong> {caseDetail.case.status}
+              </p>
+              <p>
+                <strong className="font-bold">امتیاز ریسک:</strong> {caseDetail.case.risk_score_at_creation}
+              </p>
+              <p>
+                <strong className="font-bold">آراء:</strong> {caseDetail.case.current_quorum}/{caseDetail.case.required_quorum}
+              </p>
 
-                <h3 className="ot-admin__subheading">سیگنال‌های اخیر</h3>
-                <ul className="ot-admin__list">
-                  {(caseDetail.signals || []).slice(0, 10).map((signal) => (
-                    <li key={signal.id}>
-                      {signal.signal_type}: +{signal.score}
-                    </li>
-                  ))}
-                  {(caseDetail.signals || []).length === 0 ? <li>سیگنالی ثبت نشده.</li> : null}
-                </ul>
+              <div className="my-1 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={classNames(btnClass, btnDanger)}
+                  disabled={actionBusy}
+                  onClick={() => handleLift(caseDetail.case.owner_id)}
+                >
+                  رفع محدودیت
+                </button>
+                <button
+                  type="button"
+                  className={btnClass}
+                  disabled={actionBusy}
+                  onClick={() => handleRescore(caseDetail.case.owner_id)}
+                >
+                  امتیازدهی مجدد
+                </button>
               </div>
-            )}
-          </section>
-        </div>
+
+              <h3 className="text-[13px] font-semibold text-primary">رأی‌های پزشک</h3>
+              <ul className={listClass}>
+                {(caseDetail.votes || []).map((vote) => (
+                  <li key={vote.id}>
+                    پزشک {vote.doctor_id}: {vote.decision}
+                    {vote.category ? ` (${vote.category})` : ""}
+                  </li>
+                ))}
+                {(caseDetail.votes || []).length === 0 ? <li>رأیی ثبت نشده.</li> : null}
+              </ul>
+
+              <h3 className="text-[13px] font-semibold text-primary">سیگنال‌های اخیر</h3>
+              <ul className={listClass}>
+                {(caseDetail.signals || []).slice(0, 10).map((signal) => (
+                  <li key={signal.id}>
+                    {signal.signal_type}: +{signal.score}
+                  </li>
+                ))}
+                {(caseDetail.signals || []).length === 0 ? <li>سیگنالی ثبت نشده.</li> : null}
+              </ul>
+            </div>
+          )}
+        </SettingsCard>
       </div>
-    </div>
+    </SettingsPage>
   );
 }

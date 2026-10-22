@@ -1,7 +1,6 @@
 import { getBlockReasonLabel } from "../constants/blockReasons";
 import { confirmUnblockUser } from "../api/blockUser";
 import { showSuccessToast } from "../utils/notifications";
-import "./ChatBlockBanner.css";
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 
@@ -35,7 +34,7 @@ function formatReasonLine(blockStatus) {
 
 function BlockBannerIcon() {
   return (
-    <div className="chat-block-banner__icon" aria-hidden="true">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-red-600 text-white shadow-[0_2px_8px_rgba(224,49,49,0.35)]" aria-hidden="true">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="12" cy="12" r="10" />
         <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
@@ -108,15 +107,15 @@ export default function ChatBlockBanner({
   };
 
   return (
-    <div className="chat-block-banner" role="status" dir="rtl">
+    <div className="mx-3 mb-2 flex max-h-[55dvh] items-center justify-between gap-3 overflow-y-auto overscroll-contain rounded-xl border-[1.5px] border-red-500/35 bg-red-50 px-4 py-3.5 shadow-[0_1px_4px_rgba(250,82,82,0.08)]" role="status" dir="rtl">
       <BlockBannerIcon />
-      <div className="chat-block-banner__content">
-        <p className="chat-block-banner__text chat-block-banner__text--primary">{primary}</p>
-        {secondary && <p className="chat-block-banner__text chat-block-banner__text--secondary">{secondary}</p>}
-        {detail && <p className="chat-block-banner__text chat-block-banner__text--detail">{detail}</p>}
+      <div className="min-w-0 flex-1">
+        <p className="m-0 text-sm font-semibold leading-[1.65] text-slate-900">{primary}</p>
+        {secondary && <p className="m-0 mt-1.5 text-[0.8125rem] leading-[1.55] text-slate-900">{secondary}</p>}
+        {detail && <p className="m-0 mt-1.5 text-[0.78rem] leading-[1.55] text-slate-600">{detail}</p>}
       </div>
       {blockStatus.blocked_by_me && (
-        <button type="button" className="chat-block-banner__unblock" onClick={handleUnblock}>
+        <button type="button" className="shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-[0.8125rem] font-semibold text-red-600 hover:bg-red-500/10" onClick={handleUnblock}>
           لغو مسدود کردن
         </button>
       )}

@@ -4,8 +4,13 @@ import { useAudioPlayer, useSmoothPlaybackTime } from "../context/AudioPlayerCon
 import { usePointerSeek } from "../utils/usePointerSeek";
 import UserAvatar from "./UserAvatar";
 import { formatMessageDisplayTime } from "../utils/persianDate";
-import "./GlobalAudioPlayerBar.css";
+import classNames from "@/common/utils/classNames";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
+
+const BTN_BASE =
+  "inline-flex cursor-pointer touch-manipulation select-none appearance-none items-center justify-center rounded-full border-none bg-transparent p-0 [-webkit-tap-highlight-color:transparent] transition-[background-color,transform] duration-150";
+const SPINNER_CLASS =
+  "block h-4 w-4 animate-[spin_0.7s_linear_infinite] rounded-full border-2 border-primary/25 border-t-primary";
 
 const VALID_SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -147,20 +152,26 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
   if (betaDockPlayerEnabled) {
     return (
       <div
-        className={`global-audio-dock${playing ? " global-audio-dock--playing" : ""} ${className}`.trim()}
+        className={classNames(
+          "global-audio-dock relative z-[5] box-border flex min-h-10 w-full items-center gap-2 overflow-visible border-b border-slate-900/[0.08] bg-white px-3 py-1",
+          "[[data-theme=dark]_&]:border-white/[0.08] [[data-theme=dark]_&]:bg-neutral-900",
+          "[.tickets-sidebar__top-overlay_&]:-mx-[10px] [.tickets-sidebar__top-overlay_&]:mt-2 [.tickets-sidebar__top-overlay_&]:mb-0 [.tickets-sidebar__top-overlay_&]:w-[calc(100%+20px)]",
+          playing && "global-audio-dock--playing",
+          className
+        )}
         dir="rtl"
         role="region"
         aria-label="پخش صوتی"
       >
         <button
           type="button"
-          className="global-audio-dock__play"
+          className="global-audio-dock__play relative z-[1] inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center text-primary"
           onClick={togglePlayPause}
           disabled={playback?.isLoading}
           aria-label={playback?.isLoading ? "در حال بارگذاری" : playing ? "توقف" : "پخش"}
         >
           {playback?.isLoading ? (
-            <span className="global-audio-player-bar__spinner" aria-hidden />
+            <span className={SPINNER_CLASS} aria-hidden />
           ) : playing ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -174,19 +185,21 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         </button>
         <button
           type="button"
-          className="global-audio-dock__text"
+          className="global-audio-dock__text relative z-[1] flex min-w-0 flex-1 cursor-pointer items-baseline gap-1.5 text-start"
           onClick={handleOpenMessage}
           disabled={!nowPlaying.ticketId}
           title={nowPlaying.ticketId ? "رفتن به همین پیام صوتی" : undefined}
         >
-          <span className="global-audio-dock__name">{senderName}</span>
-          <span className="global-audio-dock__time">
+          <span className="global-audio-dock__name overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-semibold text-slate-900 [[data-theme=dark]_&]:text-slate-100">
+            {senderName}
+          </span>
+          <span className="global-audio-dock__time shrink-0 text-[11.5px] tabular-nums text-slate-500">
             · {formatTime(dockTime)} از {formatTime(duration)}
           </span>
         </button>
         <button
           type="button"
-          className="global-audio-dock__speed"
+          className="global-audio-dock__speed relative z-[1] shrink-0 cursor-pointer rounded-full bg-primary/[0.08] px-2 py-0.5 text-[11.5px] font-semibold text-primary"
           onClick={cycleSpeed}
           title="تغییر سرعت پخش"
           aria-label={`سرعت پخش ${playbackSpeed}x`}
@@ -195,7 +208,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         </button>
         <button
           type="button"
-          className="global-audio-dock__close"
+          className="global-audio-dock__close relative z-[1] inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center text-slate-500"
           onClick={stopPlayback}
           aria-label="بستن پخش صوتی"
           title="بستن"
@@ -207,7 +220,10 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         </button>
         <div
           ref={dockTrackRef}
-          className={`global-audio-dock__seek${dockScrubRatio != null ? " global-audio-dock__seek--dragging" : ""}`}
+          className={classNames(
+            "global-audio-dock__seek group absolute inset-x-0 -bottom-3 h-6 cursor-pointer touch-none outline-none",
+            dockScrubRatio != null && "global-audio-dock__seek--dragging"
+          )}
           role="slider"
           tabIndex={0}
           aria-label="جای پخش پیام صوتی"
@@ -218,44 +234,70 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
           onKeyDown={handleDockSeekKey}
           {...dockSeekProps}
         >
-          <span className="global-audio-dock__progress" style={{ transform: `scaleX(${dockRatio})` }} aria-hidden />
-          <span className="global-audio-dock__thumb" style={{ right: `${dockRatio * 100}%` }} aria-hidden />
+          <span
+            className="global-audio-dock__progress pointer-events-none absolute inset-x-0 top-2.5 h-0.5 origin-right bg-primary transition-[height,top] duration-100 group-hover:top-[9.5px] group-hover:h-[3px] group-focus-visible:top-[9.5px] group-focus-visible:h-[3px] [.global-audio-dock__seek--dragging_&]:top-[9.5px] [.global-audio-dock__seek--dragging_&]:h-[3px]"
+            style={{ transform: `scaleX(${dockRatio})` }}
+            aria-hidden
+          />
+          <span
+            className="global-audio-dock__thumb pointer-events-none absolute top-1.5 -mr-[5px] h-2.5 w-2.5 rounded-full bg-primary opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 [.global-audio-dock__seek--dragging_&]:opacity-100"
+            style={{ right: `${dockRatio * 100}%` }}
+            aria-hidden
+          />
         </div>
       </div>
     );
   }
 
+  const isListBar = typeof className === "string" && className.includes("global-audio-player-bar--list");
+
   return (
     <div
-      className={`global-audio-player-bar${playing ? " global-audio-player-bar--playing" : ""} ${className}`.trim()}
+      className={classNames(
+        "global-audio-player-bar box-border mx-[10px] mb-2 flex w-[calc(100%-20px)] max-w-[calc(100%-20px)] items-center gap-[10px] rounded-[18px] border border-slate-900/[0.08] bg-white/95 py-[9px] ps-2 pe-[10px] shadow-card backdrop-blur-[18px]",
+        "animate-[global-audio-player-bar-in_0.24s_ease-out]",
+        "[[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-slate-900/90",
+        playing && "global-audio-player-bar--playing border-primary/20 [[data-theme=dark]_&]:border-blue-400/30",
+        isListBar &&
+          "[.chats-list-page_&]:sticky [.chats-list-page_&]:top-0 [.chats-list-page_&]:z-[12] [.chats-list-page_&]:mt-0 [.chats-list-page_&]:mb-1.5 [.chats-list-page_&]:w-full [.chats-list-page_&]:max-w-full [.chats-list-page_&]:rounded-t-none",
+        className
+      )}
       dir="rtl"
       role="region"
       aria-label="پخش صوتی"
     >
       <button
         type="button"
-        className="global-audio-player-bar__identity"
+        className="global-audio-player-bar__identity flex min-w-0 max-w-[min(52vw,168px)] flex-[0_1_auto] cursor-pointer items-center gap-[10px] p-0 text-start text-inherit disabled:cursor-default min-[421px]:max-w-[min(46vw,200px)]"
         onClick={handleOpenChat}
         title={nowPlaying.ticketId ? "رفتن به گفتگو" : undefined}
         disabled={!nowPlaying.ticketId}
       >
-        <span className="global-audio-player-bar__avatar-wrap">
+        <span className="relative shrink-0">
           <UserAvatar
             remoteId={nowPlaying.senderRemoteId}
             fullName={senderName}
             avatarUrl={nowPlaying.senderAvatarUrl}
-            className="global-audio-player-bar__avatar"
+            className="global-audio-player-bar__avatar rounded-full shadow-[0_2px_8px_rgba(15,23,42,0.12)]"
             style={{ width: 38, height: 38, fontSize: 14 }}
           />
           {playing ? (
-            <span className="global-audio-player-bar__live-ring" aria-hidden />
+            <span
+              className="pointer-events-none absolute -inset-[3px] animate-[global-audio-player-bar-ring_1.4s_ease-out_infinite] rounded-full border-2 border-primary/45"
+              aria-hidden
+            />
           ) : null}
         </span>
-        <span className="global-audio-player-bar__identity-text">
-          <span className="global-audio-player-bar__sender-row">
-            <span className="global-audio-player-bar__sender-name">{senderName}</span>
+        <span className="flex min-w-0 flex-col gap-0.5 overflow-hidden">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[13px] font-bold leading-tight text-slate-900 [[data-theme=dark]_&]:text-slate-100">
+              {senderName}
+            </span>
             {playing ? (
-              <span className="global-audio-player-bar__live-bars" aria-hidden>
+              <span
+                className="inline-flex h-3 shrink-0 items-end gap-0.5 [&>span]:block [&>span]:w-0.5 [&>span]:animate-[global-audio-player-bar-eq_0.9s_ease-in-out_infinite] [&>span]:rounded-full [&>span]:bg-primary [&>span:nth-child(1)]:h-1.5 [&>span:nth-child(2)]:h-2.5 [&>span:nth-child(2)]:[animation-delay:0.15s] [&>span:nth-child(3)]:h-[7px] [&>span:nth-child(3)]:[animation-delay:0.3s]"
+                aria-hidden
+              >
                 <span />
                 <span />
                 <span />
@@ -263,15 +305,17 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
             ) : null}
           </span>
           {sentAtLabel ? (
-            <span className="global-audio-player-bar__sent-at">{sentAtLabel}</span>
+            <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] leading-[1.3] text-slate-500 [[data-theme=dark]_&]:text-slate-400">
+              {sentAtLabel}
+            </span>
           ) : null}
         </span>
       </button>
 
-      <div className="global-audio-player-bar__playback" dir="ltr">
+      <div className="flex min-w-[72px] flex-[1_1_auto] flex-col items-stretch justify-center gap-[5px] pt-0.5" dir="ltr">
         <div
           ref={progressTrackRef}
-          className="global-audio-player-bar__progress-track global-audio-player-bar__progress-track--seekable"
+          className="relative -my-0.5 h-2 w-full cursor-pointer touch-none overflow-hidden rounded-full bg-primary/[0.14]"
           role="slider"
           aria-label="پیشرفت پخش"
           aria-valuemin={0}
@@ -280,17 +324,19 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
           {...seekPointerProps}
         >
           <div
-            className="global-audio-player-bar__progress-fill"
+            className="global-audio-player-bar__progress-fill h-full w-full origin-left rounded-[inherit] bg-gradient-to-r from-blue-400 to-primary shadow-[0_0_8px_rgba(56,97,251,0.35)] will-change-transform"
             style={{ transform: `scaleX(${progressRatio})` }}
           />
         </div>
-        <span className="global-audio-player-bar__time">{formatTime(displayTime)}</span>
+        <span className="min-w-8 self-end text-right text-[11px] font-semibold tabular-nums text-slate-500 [[data-theme=dark]_&]:text-slate-400">
+          {formatTime(displayTime)}
+        </span>
       </div>
 
-      <div className="global-audio-player-bar__controls">
+      <div className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          className="global-audio-player-bar__speed"
+          className={classNames(BTN_BASE, "min-w-[34px] h-8 px-1.5 text-[11px] font-extrabold tracking-[-0.02em] text-primary hover:bg-primary/[0.14]")}
           onClick={cycleSpeed}
           title="تغییر سرعت پخش"
           aria-label={`سرعت پخش ${playbackSpeed}x`}
@@ -299,13 +345,18 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         </button>
         <button
           type="button"
-          className={`global-audio-player-bar__play${playing ? " global-audio-player-bar__play--playing" : ""}`}
+          className={classNames(
+            "global-audio-player-bar__play",
+            BTN_BASE,
+            "h-9 w-9 min-[421px]:h-10 min-[421px]:w-10 bg-gradient-to-br text-primary shadow-[0_4px_14px_rgba(56,97,251,0.2)] hover:bg-primary/[0.14] active:scale-[0.96] disabled:cursor-wait disabled:opacity-60",
+            playing ? "from-primary/[0.28] to-primary/[0.16]" : "from-primary/[0.18] to-primary/10"
+          )}
           onClick={togglePlayPause}
           disabled={playback?.isLoading}
           aria-label={playback?.isLoading ? "در حال بارگذاری" : playing ? "توقف" : "پخش"}
         >
           {playback?.isLoading ? (
-            <span className="global-audio-player-bar__spinner" aria-hidden />
+            <span className={SPINNER_CLASS} aria-hidden />
           ) : playing ? (
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
               <rect x="6" y="4" width="4" height="16" rx="1" />
@@ -319,7 +370,10 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         </button>
         <button
           type="button"
-          className="global-audio-player-bar__close"
+          className={classNames(
+            BTN_BASE,
+            "h-8 w-8 text-slate-500 hover:bg-slate-900/[0.06] hover:text-neutral-900 [[data-theme=dark]_&]:hover:bg-white/[0.08] [[data-theme=dark]_&]:hover:text-slate-200"
+          )}
           onClick={stopPlayback}
           aria-label="بستن پخش صوتی"
           title="بستن"

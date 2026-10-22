@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
+import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
+import Button from "@/common/components/atom/button";
 import { submitOwnerTrustVote } from "../api/ownerTrust";
-import { openConfirmModal, showAlert } from "../utils/modals";
-import { showSuccessToast } from "../utils/notifications";
-import "./OwnerTrustReviewBanner.css";
 import { toUserMessage } from "../utils/userMessage";
 
 const GENERIC_OPTIONS = [
@@ -41,21 +42,32 @@ const TARGETED_PROMPTS = {
   },
 };
 
-function confirmNoSuspiciousBehavior() {
-  return new Promise((resolve) => {
-    openConfirmModal({
-      title: "تأیید",
-      children: "آیا مطمئن هستید که این مورد را مشاهده نکرده‌اید؟",
-      labels: { confirm: "بله", cancel: "لغو" },
-      onConfirm: () => resolve(true),
-      onCancel: () => resolve(false),
-    });
-  });
-}
+const bannerCls =
+  "mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-xl border-[1.5px] border-amber-500/35 bg-amber-50 px-4 py-3.5 shadow-[0_1px_4px_rgba(245,158,11,0.08)]";
+const titleCls = "m-0 text-[0.9rem] font-bold text-amber-800";
+const textCls = "m-0 text-[0.8125rem] leading-[1.6] text-slate-900";
+const questionCls = "m-0 text-[0.8125rem] font-semibold text-amber-800";
+const optionCls =
+  "cursor-pointer rounded-lg border border-amber-600/45 bg-white px-3 py-2.5 text-start text-[0.8125rem] leading-normal text-amber-800 transition-colors hover:enabled:border-amber-600/65 hover:enabled:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-65";
+const positiveCls =
+  "border-green-600/45 bg-green-50 text-green-800 hover:enabled:border-green-600/65 hover:enabled:bg-green-100";
 
 export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSubmitted }) {
   const [submitting, setSubmitting] = useState(false);
   const [answers, setAnswers] = useState({});
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmResolver = useRef(null);
+
+  const confirmNoSuspiciousBehavior = () =>
+    new Promise((resolve) => {
+      confirmResolver.current = resolve;
+      setConfirmOpen(true);
+    });
+  const settleConfirm = (value) => {
+    confirmResolver.current?.(value);
+    confirmResolver.current = null;
+    setConfirmOpen(false);
+  };
 
   const prompts = useMemo(
     () =>
@@ -73,13 +85,10 @@ export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSu
     setSubmitting(true);
     try {
       await submitOwnerTrustVote(ticketId, { option_id: optionId, comment });
-      showSuccessToast("رأی شما با موفقیت ثبت شد.");
+      toast.success("رأی شما با موفقیت ثبت شد.");
       onVoteSubmitted?.();
     } catch (error) {
-      showAlert({
-        title: "خطا",
-        message: toUserMessage(error?.message, "ثبت رأی ناموفق بود."),
-      });
+      toast.error(toUserMessage(error?.message, "ثبت رأی ناموفق بود."));
     } finally {
       setSubmitting(false);
     }
@@ -118,21 +127,33 @@ export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSu
     await submitVote(5);
   };
 
+  const confirmModal = (
+    <Modal isOpen={confirmOpen} onClose={() => settleConfirm(false)} title="تأیید">
+      <div dir="rtl" className="flex flex-col gap-4">
+        <p className="m-0 text-sm leading-7">آیا مطمئن هستید که این مورد را مشاهده نکرده‌اید؟</p>
+        <div className="flex gap-2">
+          <Button block onClick={() => settleConfirm(true)}>بله</Button>
+          <Button block variant="secondary" onClick={() => settleConfirm(false)}>لغو</Button>
+        </div>
+      </div>
+    </Modal>
+  );
+
   if (prompts.length > 0) {
     return (
-      <div className="owner-trust-review-banner" role="region" aria-label="ارزیابی رفتار کاربر" dir="rtl">
+      <div className={bannerCls} role="region" aria-label="ارزیابی رفتار کاربر" dir="rtl">
         {prompts.map((prompt) => {
           const selected = answers[prompt.optionId];
           return (
-            <div key={prompt.optionId} className="owner-trust-review-banner__block">
-              <p className="owner-trust-review-banner__title">{prompt.title}</p>
-              <p className="owner-trust-review-banner__text">{prompt.body}</p>
-              <p className="owner-trust-review-banner__question">{prompt.question}</p>
-              <div className="owner-trust-review-banner__yesno">
+            <div key={prompt.optionId} className="[&:not(:first-child)]:mt-1.5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-amber-500/25 [&:not(:first-child)]:pt-3">
+              <p className={titleCls}>{prompt.title}</p>
+              <p className={textCls}>{prompt.body}</p>
+              <p className={questionCls}>{prompt.question}</p>
+              <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   disabled={submitting}
-                  className={`owner-trust-review-banner__option${selected === true ? " is-selected" : ""}`}
+                  className={classNames(optionCls, selected === true && "shadow-[0_0_0_2px_rgba(217,119,6,0.35)]")}
                   onClick={() => handleTargetedAnswer(prompt, true)}
                 >
                   {prompt.yesLabel}
@@ -140,7 +161,7 @@ export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSu
                 <button
                   type="button"
                   disabled={submitting}
-                  className={`owner-trust-review-banner__option owner-trust-review-banner__option--positive${selected === false ? " is-selected" : ""}`}
+                  className={classNames(optionCls, positiveCls, selected === false && "shadow-[0_0_0_2px_rgba(22,163,74,0.35)]")}
                   onClick={() => handleTargetedAnswer(prompt, false)}
                 >
                   {prompt.noLabel}
@@ -149,36 +170,34 @@ export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSu
             </div>
           );
         })}
+        {confirmModal}
       </div>
     );
   }
 
   return (
-    <div className="owner-trust-review-banner" role="region" aria-label="ارزیابی رفتار کاربر" dir="rtl">
-      <p className="owner-trust-review-banner__title">ارزیابی رفتار کاربر</p>
-      <p className="owner-trust-review-banner__text">
+    <div className={bannerCls} role="region" aria-label="ارزیابی رفتار کاربر" dir="rtl">
+      <p className={titleCls}>ارزیابی رفتار کاربر</p>
+      <p className={textCls}>
         فعالیت این کاربر مشکوک گزارش شده است. لطفاً فقط بر اساس تعامل واقعی خودتان مشخص کنید آیا موردی مشاهده کرده‌اید یا خیر.
       </p>
-      <p className="owner-trust-review-banner__question">
+      <p className={questionCls}>
         آیا در تعامل با این کاربر مورد مشکوکی مشاهده کرده‌اید؟
       </p>
-      <div className="owner-trust-review-banner__options">
+      <div className="flex flex-col gap-2">
         {GENERIC_OPTIONS.map((option) => (
           <button
             key={option.id}
             type="button"
             disabled={submitting}
-            className={
-              option.id === 5
-                ? "owner-trust-review-banner__option owner-trust-review-banner__option--positive"
-                : "owner-trust-review-banner__option"
-            }
+            className={classNames(optionCls, option.id === 5 && positiveCls)}
             onClick={() => handleGenericOption(option)}
           >
             {option.id}. {option.label}
           </button>
         ))}
       </div>
+      {confirmModal}
     </div>
   );
 }

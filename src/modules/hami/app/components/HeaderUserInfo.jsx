@@ -7,6 +7,13 @@ import { getAssigneeEligibility } from "../api/assigneeEligibility";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import UserAvatar from "./UserAvatar";
 import { useHealthRecord } from "./healthRecord/useHealthRecord";
+import cn from "@/common/utils/classNames";
+
+// Touch/narrow/desktop-split-pane: only the avatar shows (no name, no chevron).
+const HIDE_ON_COMPACT =
+  "max-[768px]:hidden [@media(hover:none)]:hidden [@media(pointer:coarse)]:hidden [.tickets-sidebar--pane_&]:hidden";
+const ITEM_CLASS =
+  "flex w-full items-center gap-2 rounded-xl border-none bg-transparent px-[9px] py-2 my-0.5 text-start font-[inherit] text-xs font-medium text-slate-800 no-underline box-border cursor-pointer transition-colors duration-150 hover:bg-primary/10 min-[769px]:gap-2.5 min-[769px]:px-2.5 min-[769px]:py-[9px] min-[769px]:text-[13px] [&_svg]:size-4 [&_svg]:shrink-0";
 
 // User info dropdown in header – simplified version of old front header user section
 export default function HeaderUserInfo() {
@@ -79,10 +86,10 @@ export default function HeaderUserInfo() {
   };
 
   return (
-    <div className="header-user" ref={wrapperRef}>
+    <div className="header-user relative inline-block" ref={wrapperRef}>
       <button
         type="button"
-        className="header-user__info"
+        className="header-user__info relative z-[1] flex items-center justify-center gap-1.5 rounded-full border-none bg-transparent px-2 py-1 text-[13px] font-medium text-slate-600 transition-colors duration-200 [-webkit-tap-highlight-color:transparent] touch-manipulation hover:bg-slate-100 hover:text-primary max-[768px]:min-h-10 max-[768px]:min-w-10 max-[768px]:p-1 [@media(hover:none)]:min-h-10 [@media(hover:none)]:min-w-10 [@media(hover:none)]:p-1 [@media(pointer:coarse)]:min-h-10 [@media(pointer:coarse)]:min-w-10 [@media(pointer:coarse)]:p-1 [.tickets-sidebar--pane_&]:min-h-10 [.tickets-sidebar--pane_&]:min-w-10 [.tickets-sidebar--pane_&]:rounded-full [.tickets-sidebar--pane_&]:p-1"
         onClick={toggle}
         onPointerDown={(e) => e.stopPropagation()}
         aria-haspopup="true"
@@ -90,16 +97,20 @@ export default function HeaderUserInfo() {
         aria-label={displayName ? `منوی ${displayName}` : "منوی کاربر"}
       >
         <UserAvatar
-          className="header-user__avatar"
+          className="header-user__avatar shrink-0 bg-transparent max-[768px]:!size-8 [.tickets-sidebar--pane_&]:!size-8"
           remoteId={remoteId}
           fullName={displayName}
           avatarUrl={remoteId != null ? `https://pic.paziresh24.com/api/image/${remoteId}` : null}
           style={{ width: 28, height: 28, fontSize: 12 }}
           alt=""
         />
-        <span className="header-user__name">{displayName}</span>
+        <span className={cn("header-user__name whitespace-nowrap", HIDE_ON_COMPACT)}>{displayName}</span>
         <svg
-          className={`header-user__icon${open ? " header-user__icon--open" : ""}`}
+          className={cn(
+            "header-user__icon block h-2.5 w-1.5 opacity-50 transition-transform duration-200",
+            open ? "rotate-[270deg]" : "rotate-90",
+            HIDE_ON_COMPACT
+          )}
           width="8"
           height="11"
           viewBox="0 0 7 11"
@@ -112,10 +123,10 @@ export default function HeaderUserInfo() {
         </svg>
       </button>
       {open && (
-        <div className="header-user__dropdown" role="menu">
+        <div className="header-user__dropdown absolute end-0 [direction:rtl] top-[calc(100%+6px)] z-[10050] inline-grid w-max min-w-[200px] max-w-[min(340px,calc(100vw-24px))] animate-[header-user-dropdown-in_0.14s_ease] overflow-hidden rounded-xl bg-white p-1.5 shadow-[0_4px_16px_rgba(0,0,0,0.14),0_0_0_1px_rgba(0,0,0,0.04)] [.chats-shell__list_&]:max-w-[min(260px,calc(100%-12px))] min-[769px]:min-w-[260px]" role="menu">
           <Link
             to="/chat-profile"
-            className="header-user__item"
+            className={ITEM_CLASS}
             role="menuitem"
             onClick={() => setOpen(false)}
           >
@@ -137,7 +148,7 @@ export default function HeaderUserInfo() {
           {healthRecordEnabled && remoteId != null && (
             <Link
               to={`/chat-profile/${remoteId}#health-record`}
-              className="header-user__item"
+              className={ITEM_CLASS}
               role="menuitem"
               onClick={() => setOpen(false)}
             >
@@ -152,7 +163,7 @@ export default function HeaderUserInfo() {
           )}
           <Link
             to="/chats/settings/two-factor"
-            className="header-user__item"
+            className={ITEM_CLASS}
             role="menuitem"
             onClick={() => setOpen(false)}
           >
@@ -173,7 +184,7 @@ export default function HeaderUserInfo() {
           </Link>
           <Link
             to="/chats/settings/chat"
-            className="header-user__item"
+            className={ITEM_CLASS}
             role="menuitem"
             onClick={() => setOpen(false)}
           >
@@ -184,7 +195,7 @@ export default function HeaderUserInfo() {
           </Link>
           <Link
             to="/chats/settings/notifications"
-            className="header-user__item"
+            className={ITEM_CLASS}
             role="menuitem"
             onClick={() => setOpen(false)}
           >
@@ -216,7 +227,7 @@ export default function HeaderUserInfo() {
           {canManageAssigneeSettings && (
             <Link
               to="/chats/settings/auto-reply"
-              className="header-user__item"
+              className={ITEM_CLASS}
               role="menuitem"
               onClick={() => setOpen(false)}
             >
@@ -242,7 +253,7 @@ export default function HeaderUserInfo() {
           {canManageAssigneeSettings && (
             <Link
               to="/chats/settings/smart-assistant"
-              className="header-user__item"
+              className={ITEM_CLASS}
               role="menuitem"
               onClick={() => setOpen(false)}
             >
@@ -263,7 +274,7 @@ export default function HeaderUserInfo() {
           {canManageAssigneeSettings && (
             <Link
               to="/chats/settings/chat-lifecycle"
-              className="header-user__item"
+              className={ITEM_CLASS}
               role="menuitem"
               onClick={() => setOpen(false)}
             >
@@ -289,7 +300,7 @@ export default function HeaderUserInfo() {
           {isAdmin && (
             <Link
               to="/chats/settings/owner-trust"
-              className="header-user__item"
+              className={ITEM_CLASS}
               role="menuitem"
               onClick={() => setOpen(false)}
             >
@@ -314,7 +325,7 @@ export default function HeaderUserInfo() {
           )}
           <button
             type="button"
-            className="header-user__item header-user__item--danger"
+            className={cn(ITEM_CLASS, "text-red-500 hover:bg-red-500/10")}
             onClick={handleLogout}
             role="menuitem"
           >
