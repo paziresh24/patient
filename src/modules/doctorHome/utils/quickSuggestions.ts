@@ -105,7 +105,18 @@ export interface ComplaintSummary {
   byCategory: Partial<Record<ComplaintCategoryKey, number>>;
   topCategory: ComplaintCategoryKey | null;
   sample?: string;
+  /** چند روز پیش آخرین گلایه ثبت شد */
+  daysSinceLast: number | null;
+  /** چند نظرِ بی‌گلایه بعد از آخرین گلایه آمده — نشانه‌ی اصلاح */
+  cleanSinceLast: number;
+  /** هنوز ارزش گفتن دارد: آخرین گلایه تازه است و هنوز نشانه‌ی اصلاح نیامده */
+  active: boolean;
 }
+
+/** آخرین گلایه باید در این بازه باشد تا پیشنهاد بیاید. */
+export const COMPLAINT_RECENT_DAYS = 30;
+/** این تعداد نظرِ بی‌گلایه پس از آخرین گلایه = پزشک اصلاح کرده؛ پیشنهاد نمی‌آید. */
+export const CLEAN_REVIEWS_TO_RESOLVE = 3;
 
 const reviewText = (item: Record<string, unknown>) =>
   String(item.description ?? item.comment ?? item.text ?? '').replace(/\s+/g, ' ').trim();
@@ -132,6 +143,8 @@ const structuredComplaint = (item: Record<string, unknown>): ComplaintCategoryKe
   return null;
 };
 
+export const MIN_WAITING_REPORTS = 2;
+
 export const summarizeComplaintReviews = (
   items: Array<Record<string, unknown>>,
   options: { days?: number; now?: Date } = {},
@@ -141,23 +154,143 @@ export const summarizeComplaintReviews = (
   const byCategory: Partial<Record<ComplaintCategoryKey, number>> = {};
   let total = 0;
   let sample: string | undefined;
+  const timeline: { at: number; complaint: ComplaintCategoryKey | null }[] = [];
 
   for (const item of items) {
     const createdMs = parseFeedbackCreatedAt(getFeedbackCreatedAtValue(item))?.getTime() ?? NaN;
     if (!Number.isFinite(createdMs) || createdMs < since) continue;
     const text = reviewText(item);
-    const category = structuredComplaint(item) ?? (text ? classifyComplaint(text) : null);
+    const fromText = text ? classifyComplaint(text) : null;
+    const category = structuredComplaint(item) ?? fromText;
+    timeline.push({ at: createdMs, complaint: category });
     if (!category) continue;
     total += 1;
     byCategory[category] = (byCategory[category] ?? 0) + 1;
-    if (!sample && text) sample = text.length > 90 ? `${text.slice(0, 90)}…` : text;
+    // نمونه فقط از متنی که خودش گلایه است — نظرِ مثبتی که فقط فیلد «انتظار» دارد شاهد نیست
+    if (!sample && fromText) sample = text.length > 90 ? `${text.slice(0, 90)}…` : text;
   }
+
+  // یک گزارش معطلی تنها کافی نیست (نمونه‌ی تک، نویز است)؛ یک گزارش «نبودن پزشک» کافی است
+  if ((byCategory.waiting ?? 0) < MIN_WAITING_REPORTS) {
+    total -= byCategory.waiting ?? 0;
+    delete byCategory.waiting;
+  }
+  if (!total) sample = undefined;
 
   const topCategory =
     (Object.entries(byCategory).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as ComplaintCategoryKey | undefined) ?? null;
 
-  return { total, days, byCategory, topCategory, sample };
+  // روند: آخرین گلایه‌ی شمرده‌شده کی بود و بعدش چند نظرِ سالم آمد
+  const counted = new Set(Object.keys(byCategory));
+  const ordered = timeline.sort((a, b) => a.at - b.at);
+  const lastIndex = ordered.map(entry => !!entry.complaint && counted.has(entry.complaint)).lastIndexOf(true);
+  const nowMs = (options.now ?? new Date()).getTime();
+  const daysSinceLast = lastIndex >= 0 ? Math.floor((nowMs - ordered[lastIndex].at) / 86_400_000) : null;
+  const cleanSinceLast = lastIndex >= 0 ? ordered.slice(lastIndex + 1).filter(entry => !entry.complaint).length : 0;
+  const active =
+    total > 0 && daysSinceLast !== null && daysSinceLast <= COMPLAINT_RECENT_DAYS && cleanSinceLast < CLEAN_REVIEWS_TO_RESOLVE;
+
+  return { total, days, byCategory, topCategory, sample, daysSinceLast, cleanSinceLast, active };
 };
 
 export const complaintCategoryLabel = (key: ComplaintCategoryKey) =>
   COMPLAINT_CATEGORIES.find(category => category.key === key)?.label ?? '';
+
+/** کمتر از این، روز عملاً «بی‌ساعت کاری» است (مثلاً یک بازه‌ی ۵ دقیقه‌ای جامانده). */
+export const SHORT_DAY_MINUTES = 30;
+
+export interface MinuteRange {
+  from: number;
+  to: number;
+}
+
+/** بازه‌های روز (دقیقه از نیمه‌شب)، ادغام‌شده و مرتب؛ هم‌پوشان‌ها و چسبیده‌ها یکی می‌شوند. */
+export const mergedDayRanges = (schedules: WorkhourSchedule[]): MinuteRange[] => {
+  const ranges = schedules
+    .map(item => ({ from: toMinutes(item.from_hour), to: toMinutes(item.to_hour) }))
+    .filter(range => range.to > range.from)
+    .sort((a, b) => a.from - b.from);
+  const merged: MinuteRange[] = [];
+  for (const range of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && range.from <= last.to) last.to = Math.max(last.to, range.to);
+    else merged.push({ ...range });
+  }
+  return merged;
+};
+
+export const totalMinutes = (ranges: MinuteRange[]) => ranges.reduce((sum, range) => sum + (range.to - range.from), 0);
+
+export const formatMinute = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+
+export const formatRanges = (ranges: MinuteRange[]) => ranges.map(r => `${formatMinute(r.from)} تا ${formatMinute(r.to)}`).join('، ');
+
+/**
+ * وضعیت روز در ساعت کاری مراکزِ مورد نظر: off (هیچ)، short (کمتر از ۳۰ دقیقه — احتمالاً جامانده)،
+ * normal. پزشکی که هیچ ساعتی در هیچ روزی ندارد null می‌گیرد (داده‌ای برای قضاوت نیست).
+ */
+export const dayWorkhourState = (
+  schedulesByCenter: Record<string, WorkhourSchedule[]>,
+  isoDate: string,
+): { state: 'off' | 'short' | 'normal'; ranges: MinuteRange[]; minutes: number } | null => {
+  const all = Object.values(schedulesByCenter);
+  if (!all.some(list => list.length > 0)) return null;
+  const ranges = mergedDayRanges(all.flatMap(list => schedulesOnDate(list, isoDate)));
+  const minutes = totalMinutes(ranges);
+  return { state: minutes === 0 ? 'off' : minutes < SHORT_DAY_MINUTES ? 'short' : 'normal', ranges, minutes };
+};
+
+export type VacationPreset = { id: string; label: string; hint?: string; fromMinute: number; toMinute: number };
+
+/**
+ * گزینه‌های آماده‌ی «اعلام تعطیلی» برای یک روز، از ساعت کاری واقعی همان روز:
+ * - امروز: «از الان تا آخر روز» (فقط اگر هنوز ساعت کاری‌ای مانده یا ساعتی تعریف نشده)
+ * - هر شیفت باقی‌مانده («شیفت ۱۸:۰۰ تا ۲۱:۰۰»)؛ شیفت در جریان از «الان» شروع می‌شود
+ * - «تمام روز»
+ */
+export const buildVacationPresets = (ranges: MinuteRange[], options: { nowMinute?: number | null }): VacationPreset[] => {
+  const now = options.nowMinute ?? null;
+  const presets: VacationPreset[] = [];
+  const remaining = ranges
+    .map(range => ({ from: now !== null ? Math.max(range.from, now) : range.from, to: range.to }))
+    .filter(range => range.to > range.from);
+
+  if (now !== null) {
+    presets.push({
+      id: 'rest',
+      label: 'از الان تا آخر روز',
+      hint: remaining.length ? `ساعت کاری باقی‌مانده: ${formatRanges(remaining)}` : undefined,
+      fromMinute: now,
+      toMinute: 23 * 60 + 59,
+    });
+  }
+  // با یک شیفت، «از الان» و «تمام روز» همان را می‌گویند؛ شیفت جدا فقط وقتی چندتاست معنا دارد
+  if (ranges.length > 1) {
+    for (const range of remaining) {
+      presets.push({
+        id: `shift-${range.from}`,
+        label: `${now !== null && range.from === now ? 'بقیه‌ی شیفت' : 'شیفت'} ${formatMinute(range.from)} تا ${formatMinute(range.to)}`,
+        fromMinute: range.from,
+        toMinute: range.to,
+      });
+    }
+  }
+  presets.push({ id: 'full', label: 'تمام روز', fromMinute: 0, toMinute: 23 * 60 + 59 });
+  return presets;
+};
+
+/**
+ * میانگین انتظارِ سنجه بلندمدت است و دیر پایین می‌آید؛ اگر چند نظرِ اخیرِ مطب همه «کمتر از نیم ساعت»
+ * باشند، پزشک اصلاح کرده و پیشنهاد معطلی نباید بیاید.
+ */
+export const RECENT_WAITING_SAMPLE = 5;
+
+export const recentWaitingImproved = (items: Array<Record<string, unknown>>): boolean => {
+  const recent = items
+    .filter(item => item.waiting_time != null && item.waiting_time !== '' && Number.isFinite(Number(item.waiting_time)))
+    .map(item => ({ at: parseFeedbackCreatedAt(getFeedbackCreatedAtValue(item))?.getTime() ?? 0, code: Number(item.waiting_time) }))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, RECENT_WAITING_SAMPLE);
+  return recent.length === RECENT_WAITING_SAMPLE && recent.every(entry => entry.code === 0);
+};

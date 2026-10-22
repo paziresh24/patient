@@ -13,20 +13,33 @@ import { DsButton, DsCard, DsSectionHeader, ds } from '../designSystem';
 import { useSheetDrawerProps } from '../hooks/doctorHomeSheetLayout';
 import { useDoctorHomeContext } from '../hooks/useDoctorHomeContext';
 import { useSheetRoute } from '../hooks/useSheetRoute';
+import { useDoctorHomeAppointments } from '../hooks/useDoctorHomeAppointments';
+import type { UpcomingAppointment } from '../apis/upcomingAppointments';
+import type { WorkhourSchedule } from '@/modules/profile/utils/workhourSchedules';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { useSelectedDateStore } from '../store/selectedDate';
 import { sendDoctorHomeEvent } from '../utils/analytics';
-import { getDoctorCenterOptions, getVacationCenterTargets } from '../utils/centers';
+import {
+  formatDoctorCenterName,
+  getType1ClinicCenters,
+  getVacationCenterTargets,
+  matchesSelectedCenter,
+} from '../utils/centers';
 import { doctorHomeListQueryDefaults } from '../utils/doctorHomeQuery';
 import { dsFocusRing } from '../utils/a11y';
 import {
   LONG_ABSENCE_DAYS,
+  recentWaitingImproved,
+  buildVacationPresets,
+  dayWorkhourState,
+  formatMinute,
+  formatRanges,
+  mergedDayRanges,
   PERSIAN_DIGITS,
   complaintCategoryLabel,
   daysSince,
   detectAbroadTimezone,
   formatScheduleRanges,
-  isDayOutsideWorkhours,
   isMinuteInSchedules,
   schedulesOnDate,
   summarizeComplaintReviews,
@@ -109,6 +122,8 @@ const useSanjeSignals = (enabled: boolean) =>
     retry: 1,
     select: data => pickSanjeSignals(extractSanjeIndicators(data)),
   });
+
+const OFFICE_SIGNAL_KINDS = new Set<SanjeSignal['kind']>(['inperson_absence', 'booking_calendar', 'in_person_waiting']);
 
 const SANJE_REASON = 'از شاخص‌های صفحه‌ی «عملکرد من» شما.';
 
@@ -239,17 +254,32 @@ export const FeedQuickActionsSection = () => {
   const quickVacationSheet = useSheetRoute('quick-vacation');
   const quickVacationDrawerProps = useSheetDrawerProps(quickVacationSheet);
 
+  /**
+   * فقط مطب‌های شخصی (type_id=1) — تصمیم owner (۲۰۲۶-۱۰-۲۲): این پیشنهادها و «اعلام تعطیلی» برای
+   * ویزیت آنلاین و مراکز درمانی (بیمارستان/کلینیک) نیست. پزشک بدون مطب این بخش را نمی‌بیند.
+   */
   const centers = useMemo(
     () =>
-      getDoctorCenterOptions(user).filter((option): option is { id: string; name: string } => !!option.id),
+      getType1ClinicCenters(user)
+        .filter((center: { id?: string }) => !!center.id)
+        .map((center: { id?: string }) => ({ id: String(center.id), name: formatDoctorCenterName(center) })),
     [user],
   );
+  const officeIds = useMemo(() => new Set(centers.map(center => center.id)), [centers]);
   const scopedCenterIds = useMemo(
-    () => (selectedCenterId ? [selectedCenterId] : centers.map(center => center.id)),
-    [centers, selectedCenterId],
+    () =>
+      selectedCenterId
+        ? officeIds.has(selectedCenterId)
+          ? [selectedCenterId]
+          : []
+        : centers.map(center => center.id),
+    [centers, officeIds, selectedCenterId],
   );
 
-  const vacationTargets = useMemo(() => getVacationCenterTargets(user ?? undefined), [user]);
+  const vacationTargets = useMemo(
+    () => getVacationCenterTargets(user ?? undefined).filter(target => officeIds.has(target.centerId)),
+    [user, officeIds],
+  );
   const { fullDaySet } = useDoctorVacations(vacationTargets, selectedDate, selectedCenterId);
   const schedules = useDoctorWorkhourSchedules(isDoctor ? slug : undefined, scopedCenterIds);
 
@@ -266,6 +296,7 @@ export const FeedQuickActionsSection = () => {
   );
 
   const sanje = useSanjeSignals(isDoctor);
+  const dayAppointments = useDoctorHomeAppointments(user ?? undefined);
   const daysAway = useDaysSinceLastVisit(isDoctor ? userId : undefined);
   const [abroadZone, setAbroadZone] = useState<string | null>(null);
   useEffect(() => {
@@ -305,10 +336,24 @@ export const FeedQuickActionsSection = () => {
     const list: Suggestion[] = [];
     const byCenter = schedules.data;
     const centerName = selectedCenterId ? centers.find(c => c.id === selectedCenterId)?.name : undefined;
-    const where = centerName ? `در «${centerName}»` : 'در هیچ‌کدام از مراکزتان';
+    const where = centerName ? `در «${centerName}»` : 'در هیچ‌کدام از مطب‌هایتان';
 
     // ۱) روز انتخابی در ساعت کاری نیست
-    if (byCenter && !isPast && !hasVacationOnSelected && isDayOutsideWorkhours(byCenter, selectedDate)) {
+    const dayState = byCenter ? dayWorkhourState(byCenter, selectedDate) : null;
+    if (dayState?.state === 'short' && !isPast && !hasVacationOnSelected) {
+      const weekday = moment(selectedDate, 'YYYY-MM-DD').locale('fa').format('dddd');
+      list.push({
+        id: 'day-off',
+        dismissKey: `short-day:${selectedDate}:${selectedCenterId ?? 'all'}`,
+        tone: 'info',
+        icon: <ClockIcon size="sm" />,
+        title: `${dayLabel} فقط ${PERSIAN_DIGITS(dayState.minutes)} دقیقه ساعت کاری دارید`,
+        body: `ساعت کاری ${weekday}‌های شما ${centerName ? `در «${centerName}» ` : ''}فقط ${PERSIAN_DIGITS(formatRanges(dayState.ranges))} است؛ احتمالاً جامانده یا ناقص است. اگر این روز بیمار می‌پذیرید ساعت کامل را وارد کنید، وگرنه همین بازه را حذف کنید.`,
+        reason: `کل ساعت کاری ${weekday} کمتر از ۳۰ دقیقه است.`,
+        actions: [{ label: 'اصلاح ساعت کاری', onClick: () => openWorkhours('day-off') }],
+      });
+    }
+    if (byCenter && !isPast && !hasVacationOnSelected && dayState?.state === 'off') {
       const weekday = moment(selectedDate, 'YYYY-MM-DD').locale('fa').format('dddd');
       list.push({
         id: 'day-off',
@@ -377,7 +422,14 @@ export const FeedQuickActionsSection = () => {
     }
 
     // ۵) شاخص‌های «عملکرد من» (سنجه) — منبع اصلی گزارش‌های نبودن پزشک و معطلی؛ حداکثر دو تا
-    for (const signal of (sanje.data ?? []).slice(0, 2)) {
+    // فقط شاخص‌های حضوری (مطب)؛ ویزیت آنلاین و پیگیری تأخیر آن کنار گذاشته می‌شوند
+    const officeReviews = extractFeedbackList(reviews.data).filter(item => officeIds.has(String(item.center_id ?? '')));
+    // میانگین انتظارِ سنجه بلندمدت است؛ اگر نظرهای اخیر نشان می‌دهد اصلاح شده، نمی‌گوییم
+    const waitingFixed = recentWaitingImproved(officeReviews);
+    const officeSignals = (sanje.data ?? []).filter(
+      signal => OFFICE_SIGNAL_KINDS.has(signal.kind) && !(signal.kind === 'in_person_waiting' && waitingFixed),
+    );
+    for (const signal of officeSignals.slice(0, 2)) {
       const copy = sanjeCopy(signal);
       const online = signal.kind === 'online_absence' || signal.kind === 'online_waiting' || signal.kind === 'delay_followups';
       list.push({
@@ -396,11 +448,16 @@ export const FeedQuickActionsSection = () => {
     }
 
     // ۶) گلایه در متن/فرم نظرها — فقط وقتی سنجه حرفی درباره‌ی نبودن و معطلی ندارد
-    const sanjeCoversComplaints = (sanje.data ?? []).some(
+    const sanjeCoversComplaints = officeSignals.some(
       signal => signal.kind === 'inperson_absence' || signal.kind === 'in_person_waiting',
     );
-    const complaints = summarizeComplaintReviews(extractFeedbackList(reviews.data), { days: 60 });
-    if (!sanjeCoversComplaints && complaints.total > 0 && complaints.topCategory) {
+    const complaints = summarizeComplaintReviews(officeReviews, { days: 60 });
+    if (!sanjeCoversComplaints && complaints.active && complaints.topCategory) {
+      const lastText =
+        complaints.daysSinceLast === 0 ? 'آخرین گزارش همین امروز بوده' : `آخرین گزارش ${PERSIAN_DIGITS(complaints.daysSinceLast ?? 0)} روز پیش بوده`;
+      const afterText = complaints.cleanSinceLast
+        ? ` و بعد از آن ${PERSIAN_DIGITS(complaints.cleanSinceLast)} بیمار گلایه‌ای نداشته‌اند`
+        : '';
       const parts = Object.entries(complaints.byCategory).map(
         ([key, count]) => `${PERSIAN_DIGITS(count ?? 0)} نفر «${complaintCategoryLabel(key as never)}»`,
       );
@@ -410,7 +467,7 @@ export const FeedQuickActionsSection = () => {
         tone: 'warn',
         icon: <ReviewsIcon size="sm" />,
         title: 'چند بیمار از نبودن یا معطلی گلایه کرده‌اند',
-        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} گزارش داده‌اند. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
+        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} گزارش داده‌اند؛ ${lastText}${afterText}. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
         reason: complaints.sample ? `از نظر یک بیمار: «${complaints.sample}»` : 'بر اساس فرم نظر بیماران (زمان انتظار و دلیل ویزیت‌نشدن).',
         actions: [
           { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('complaints') },
@@ -436,6 +493,7 @@ export const FeedQuickActionsSection = () => {
     daysAway,
     reviews.data,
     sanje.data,
+    officeIds,
     isDismissed,
   ]);
 
@@ -444,7 +502,7 @@ export const FeedQuickActionsSection = () => {
     if (shownIds) sendDoctorHomeEvent(userId, 'quick_suggestion_view', { ids: shownIds, selected_date: selectedDate });
   }, [shownIds, selectedDate, userId]);
 
-  if (!isDoctor || centers.length === 0) return null;
+  if (!isDoctor || scopedCenterIds.length === 0) return null;
 
   const closeDayLabel = isPast ? null : hasVacationOnSelected ? null : `اعلام تعطیلی ${dayLabel}`;
 
@@ -481,6 +539,8 @@ export const FeedQuickActionsSection = () => {
           dayLabel={dayLabel}
           centers={centers}
           defaultCenterIds={scopedCenterIds}
+          schedulesByCenter={schedules.data}
+          appointments={dayAppointments.items}
           onDone={result => {
             sendDoctorHomeEvent(userId, 'quick_vacation_submit', { result, selected_date: selectedDate });
             void queryClient.invalidateQueries(['vacations']);
@@ -496,11 +556,20 @@ export const FeedQuickActionsSection = () => {
   );
 };
 
+const MAX_VACATION_DAYS = 14;
+
+const timeToMinute = (value: string) => {
+  const [h, m] = value.split(':').map(Number);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+
 const QuickVacationForm = ({
   date,
   dayLabel,
   centers,
   defaultCenterIds,
+  schedulesByCenter,
+  appointments,
   onDone,
   onClose,
   onOpenVacationPanel,
@@ -509,89 +578,174 @@ const QuickVacationForm = ({
   dayLabel: string;
   centers: { id: string; name: string }[];
   defaultCenterIds: string[];
+  schedulesByCenter?: Record<string, WorkhourSchedule[]>;
+  appointments: UpcomingAppointment[];
   onDone: (result: string) => void;
   onClose: () => void;
   onOpenVacationPanel: () => void;
 }) => {
   const isToday = date === moment().format('YYYY-MM-DD');
-  const [scope, setScope] = useState<'rest' | 'full'>(isToday ? 'rest' : 'full');
-  const [selected, setSelected] = useState<string[]>(defaultCenterIds);
+  const nowMinute = isToday ? moment().hours() * 60 + moment().minutes() : null;
+  const day = moment(date, 'YYYY-MM-DD');
+
+  /** فقط مراکزی که آن روز ساعت کاری دارند پیش‌فرض تیک می‌خورند — تعطیلیِ مرکزی که آن روز کار نمی‌کند بی‌معناست. */
+  const [selected, setSelected] = useState<string[]>(() => {
+    if (!schedulesByCenter) return defaultCenterIds;
+    const working = defaultCenterIds.filter(id => schedulesOnDate(schedulesByCenter[id] ?? [], date).length > 0);
+    return working.length ? working : defaultCenterIds;
+  });
+
+  const dayRanges = useMemo(
+    () => mergedDayRanges(selected.flatMap(id => schedulesOnDate(schedulesByCenter?.[id] ?? [], date))),
+    [schedulesByCenter, selected, date],
+  );
+  const presets = useMemo(() => buildVacationPresets(dayRanges, { nowMinute }), [dayRanges, nowMinute]);
+
+  const [presetId, setPresetId] = useState<string>(isToday ? 'rest' : 'full');
+  const [customFrom, setCustomFrom] = useState(nowMinute !== null ? formatMinute(Math.min(nowMinute, 23 * 60)) : '08:00');
+  const [customTo, setCustomTo] = useState('23:59');
+  const [days, setDays] = useState(1);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<Record<string, SubmitVacationResult> | null>(null);
 
-  const day = moment(date, 'YYYY-MM-DD');
-  const from = scope === 'rest' ? moment().unix() : day.clone().startOf('day').unix();
-  const to = day.clone().hours(23).minutes(59).seconds(0).unix();
+  const preset = presets.find(item => item.id === presetId) ?? (presetId === 'custom' ? null : presets[presets.length - 1]);
+  const isCustom = presetId === 'custom';
+  const multiDay = presetId === 'full' && days > 1;
+  const customFromMinute = timeToMinute(customFrom);
+  const customToMinute = timeToMinute(customTo);
+  const fromMinute = isCustom ? customFromMinute : preset?.fromMinute ?? 0;
+  const toMinute = isCustom ? customToMinute : preset?.toMinute ?? 23 * 60 + 59;
+  const rangeValid =
+    fromMinute !== null && toMinute !== null && toMinute > fromMinute && (nowMinute === null || toMinute > nowMinute);
+
+  const from = day.clone().startOf('day').add(Math.max(fromMinute ?? 0, nowMinute ?? 0), 'minutes').unix();
+  const to = multiDay
+    ? day.clone().add(days - 1, 'days').hours(23).minutes(59).seconds(0).unix()
+    : day.clone().startOf('day').add(toMinute ?? 0, 'minutes').unix();
+  const lastDay = day.clone().add(days - 1, 'days');
+
+  const affected = appointments.filter(
+    item => item.from >= from && item.from <= to && selected.some(id => matchesSelectedCenter(item.center_id, id)),
+  ).length;
+
   const nameOf = (id: string) => centers.find(center => center.id === id)?.name ?? 'مرکز';
+  const selectedNames = selected.map(nameOf).join(' و ');
+  const rangeText = multiDay
+    ? `از ${dayLabel} تا ${lastDay.clone().locale('fa').format('dddd jD jMMMM')} (${PERSIAN_DIGITS(days)} روز)`
+    : `${dayLabel} از ساعت ${PERSIAN_DIGITS(formatMinute(Math.max(fromMinute ?? 0, nowMinute ?? 0)))} تا ${PERSIAN_DIGITS(formatMinute(toMinute ?? 0))}`;
 
   const submit = async () => {
-    if (!selected.length || busy) return;
+    if (!selected.length || busy || !rangeValid) return;
     setBusy(true);
     const entries = await Promise.all(selected.map(async id => [id, await submitVacation(id, from, to)] as const));
-    const next = Object.fromEntries(entries);
-    setResults(next);
+    setResults(Object.fromEntries(entries));
     setBusy(false);
     const okCount = entries.filter(([, r]) => r.status === 'ok').length;
     const conflicts = entries.filter(([, r]) => r.status === 'conflict').length;
     onDone(okCount === entries.length ? 'ok' : conflicts ? 'conflict' : 'error');
     if (okCount === entries.length) {
-      toast.success(`تعطیلی ${dayLabel} ثبت شد؛ بیماران برای این بازه نوبت نمی‌گیرند.`);
+      toast.success(`تعطیلی ثبت شد: ${rangeText}. بیماران برای این بازه نوبت نمی‌گیرند.`);
       onClose();
     }
   };
 
+  const chip = (active: boolean) =>
+    classNames(
+      'shrink-0 rounded-xl border px-3 py-2 text-start',
+      ds.type.label,
+      dsFocusRing,
+      active ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 text-slate-600',
+    );
+
   return (
     <div dir="rtl" className="space-y-4 px-4 pb-6">
-      <p className="text-sm leading-6 text-slate-600">
-        با ثبت تعطیلی، نوبت‌دهی {dayLabel} {scope === 'rest' ? `از الان (${PERSIAN_DIGITS(moment().format('HH:mm'))}) تا آخر روز` : 'برای تمام روز'} بسته
-        می‌شود. نوبت‌هایی که قبلاً گرفته شده خودکار لغو نمی‌شوند؛ اگر نوبتی باشد به شما می‌گوییم.
-      </p>
+      <p className={ds.type.cardTitle}>اعلام تعطیلی {dayLabel}</p>
 
-      {isToday && (
-        <div role="radiogroup" aria-label="بازه‌ی تعطیلی" className="flex gap-2">
-          {(
-            [
-              ['rest', 'از الان تا آخر روز'],
-              ['full', 'تمام روز'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="radio"
-              aria-checked={scope === value}
-              onClick={() => setScope(value)}
-              className={classNames(
-                'flex-1 rounded-xl border px-3 py-2.5',
-                ds.type.label,
-                dsFocusRing,
-                scope === value ? 'border-primary bg-primary/5 text-primary' : 'border-slate-200 text-slate-600',
-              )}
-            >
-              {label}
-            </button>
-          ))}
+      {dayRanges.length > 0 ? (
+        <p className={classNames(ds.type.caption, 'leading-5')}>
+          ساعت کاری {dayLabel} برای مطب‌های انتخابی: {PERSIAN_DIGITS(formatRanges(dayRanges))}
+        </p>
+      ) : schedulesByCenter ? (
+        <p className={classNames(ds.type.caption, 'leading-5')}>{dayLabel} برای مطب‌های انتخابی ساعت کاری ثبت نشده است.</p>
+      ) : null}
+
+      <div role="radiogroup" aria-label="بازه‌ی تعطیلی" className="flex flex-wrap gap-2">
+        {presets.map(item => (
+          <button
+            key={item.id}
+            type="button"
+            role="radio"
+            aria-checked={presetId === item.id}
+            onClick={() => setPresetId(item.id)}
+            className={chip(presetId === item.id)}
+          >
+            {PERSIAN_DIGITS(item.label)}
+          </button>
+        ))}
+        <button type="button" role="radio" aria-checked={isCustom} onClick={() => setPresetId('custom')} className={chip(isCustom)}>
+          بازه‌ی دلخواه
+        </button>
+      </div>
+
+      {isCustom && (
+        <div className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex flex-1 items-center gap-2">
+            از
+            <input type="time" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="flex-1 rounded-lg border border-slate-200 px-2 py-2" />
+          </label>
+          <label className="flex flex-1 items-center gap-2">
+            تا
+            <input type="time" value={customTo} onChange={e => setCustomTo(e.target.value)} className="flex-1 rounded-lg border border-slate-200 px-2 py-2" />
+          </label>
+        </div>
+      )}
+
+      {presetId === 'full' && (
+        <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2">
+          <span className="text-sm text-slate-700">چند روز؟</span>
+          <div className="flex items-center gap-3">
+            <button type="button" aria-label="یک روز کمتر" disabled={days <= 1} onClick={() => setDays(d => Math.max(1, d - 1))} className={classNames('h-8 w-8 rounded-full border border-slate-200 text-lg disabled:opacity-40', dsFocusRing)}>−</button>
+            <span className="min-w-[4.5rem] text-center text-sm font-semibold text-slate-800">{PERSIAN_DIGITS(days)} روز</span>
+            <button type="button" aria-label="یک روز بیشتر" disabled={days >= MAX_VACATION_DAYS} onClick={() => setDays(d => Math.min(MAX_VACATION_DAYS, d + 1))} className={classNames('h-8 w-8 rounded-full border border-slate-200 text-lg disabled:opacity-40', dsFocusRing)}>+</button>
+          </div>
         </div>
       )}
 
       {centers.length > 1 && (
         <fieldset className="space-y-1.5">
-          <legend className={classNames(ds.type.label, 'mb-1')}>برای کدام مرکز؟</legend>
-          {centers.map(center => (
-            <label key={center.id} className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-[var(--color-primary,#0070f3)]"
-                checked={selected.includes(center.id)}
-                onChange={e =>
-                  setSelected(prev => (e.target.checked ? [...prev, center.id] : prev.filter(id => id !== center.id)))
-                }
-              />
-              {center.name}
-            </label>
-          ))}
+          <legend className={classNames(ds.type.label, 'mb-1')}>برای کدام مطب؟</legend>
+          {centers.map(center => {
+            const works = schedulesByCenter ? schedulesOnDate(schedulesByCenter[center.id] ?? [], date).length > 0 : true;
+            return (
+              <label key={center.id} className="flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[var(--color-primary,#0070f3)]"
+                  checked={selected.includes(center.id)}
+                  onChange={e => setSelected(prev => (e.target.checked ? [...prev, center.id] : prev.filter(id => id !== center.id)))}
+                />
+                {center.name}
+                {!works && <span className="text-[11px] text-slate-400">({dayLabel} ساعت کاری ندارد)</span>}
+              </label>
+            );
+          })}
         </fieldset>
       )}
+
+      <div className={classNames('rounded-xl px-3 py-2.5 text-xs leading-6', rangeValid ? 'bg-slate-50 text-slate-700' : 'bg-amber-50 text-amber-800')}>
+        {!rangeValid ? (
+          'ساعت پایان باید بعد از ساعت شروع (و بعد از الان) باشد.'
+        ) : (
+          <>
+            نوبت‌دهی <b>{rangeText}</b>{selected.length ? ` برای ${selectedNames}` : ''} بسته می‌شود.{' '}
+            {affected > 0
+              ? `در این بازه ${PERSIAN_DIGITS(affected)} نوبت دارید${multiDay ? ' (فقط نوبت‌های همین روز را می‌بینیم)' : ''}؛ خودکار لغو نمی‌شوند و برای لغو یا جابه‌جایی‌شان راهنمایی‌تان می‌کنیم.`
+              : multiDay
+                ? 'اگر در این روزها نوبتی گرفته شده باشد، قبل از ثبت به شما می‌گوییم.'
+                : 'در این بازه نوبتی ندارید.'}
+          </>
+        )}
+      </div>
 
       {results && (
         <ul className="space-y-1.5">
@@ -615,8 +769,12 @@ const QuickVacationForm = ({
       )}
 
       <div className="flex flex-col gap-2">
-        <DsButton variant="primary" onClick={submit} className={classNames(!selected.length || busy ? 'pointer-events-none opacity-60' : '')}>
-          {busy ? 'در حال ثبت…' : `ثبت تعطیلی ${dayLabel}`}
+        <DsButton
+          variant="primary"
+          onClick={submit}
+          className={classNames(!selected.length || busy || !rangeValid ? 'pointer-events-none opacity-60' : '')}
+        >
+          {busy ? 'در حال ثبت…' : multiDay ? `ثبت تعطیلی ${PERSIAN_DIGITS(days)} روز` : 'ثبت تعطیلی'}
         </DsButton>
         {results && Object.values(results).some(r => r.status === 'conflict') && (
           <DsButton variant="ghost" onClick={onOpenVacationPanel}>
