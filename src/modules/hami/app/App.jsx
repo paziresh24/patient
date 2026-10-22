@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import ChatSettingsPage from "./components/ChatSettingsPage";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from "react-router-dom";
 import { notifyBootShellReady } from "./utils/bootShell";
 import AuthGate from "./components/AuthGate";
@@ -9,24 +8,9 @@ import { TypingProvider } from "./context/TypingContext";
 import { DoctorProfileProvider } from "./context/DoctorProfileContext";
 import { UserProfileModalProvider } from "./context/UserProfileModalContext";
 import { StoriesProvider } from "./context/StoriesContext";
-import ChatPage from "./components/ChatPage";
 import ChatsListPage from "./components/ChatsListPage";
 import ChatsShell from "./components/ChatsShell";
-import ProfilePage from "./components/ProfilePage";
-import UserProfilePage from "./components/UserProfilePage";
-import HealthRecordPage from "./components/healthRecord/HealthRecordPage";
-import AutoReplySettingsPage from "./components/AutoReplySettingsPage";
-import SmartAssistantSettingsPage from "./components/SmartAssistantSettingsPage";
-import SmartIntakePlaygroundPage from "./components/SmartIntakePlaygroundPage";
-import ChatLifecycleSettingsPage from "./components/ChatLifecycleSettingsPage";
-import TwoFactorSettingsPage from "./components/TwoFactorSettingsPage";
-import QuickChatSettingsPage from "./components/QuickChatSettingsPage";
-import NotificationSettingsPage from "./components/NotificationSettingsPage";
-import OwnerTrustAdminPage from "./components/OwnerTrustAdminPage";
 import TwoFaVerifyForm from "./components/TwoFaVerifyForm";
-import StoriesPage from "./components/StoriesPage";
-import StoryViewer from "./components/StoryViewer";
-import CreateStory from "./components/CreateStory";
 import { NEED_TWO_FA_EVENT } from "./api/client";
 import GlobalExternalAlerts, { ExternalPushPreviewAnchor } from "./components/GlobalExternalAlerts";
 import ConnectionStatusBar from "./components/ConnectionStatusBar";
@@ -35,8 +19,32 @@ import NativePushRegistration from "./components/NativePushRegistration";
 import ShareTargetListener from "./components/ShareTargetListener";
 import PageTransition from "./components/motion/PageTransition";
 import VoiceCallProvider from "./voiceCall/VoiceCallProvider";
-import CallRoomPage from "./voiceCall/CallRoomPage";
 import NotificationNavigation from "./push/NotificationNavigation";
+
+// Every page except the chat list loads on demand: the list is what people see first, and the
+// messenger's CSS (about 900 KB) and code for settings, stories and the rest should not block it.
+function lazyPage(load) {
+  const Page = lazy(load);
+  Page.preload = load;
+  return Page;
+}
+const ChatPage = lazyPage(() => import("./components/ChatPage"));
+const ChatSettingsPage = lazyPage(() => import("./components/ChatSettingsPage"));
+const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
+const UserProfilePage = lazyPage(() => import("./components/UserProfilePage"));
+const HealthRecordPage = lazyPage(() => import("./components/healthRecord/HealthRecordPage"));
+const AutoReplySettingsPage = lazyPage(() => import("./components/AutoReplySettingsPage"));
+const SmartAssistantSettingsPage = lazyPage(() => import("./components/SmartAssistantSettingsPage"));
+const SmartIntakePlaygroundPage = lazyPage(() => import("./components/SmartIntakePlaygroundPage"));
+const ChatLifecycleSettingsPage = lazyPage(() => import("./components/ChatLifecycleSettingsPage"));
+const TwoFactorSettingsPage = lazyPage(() => import("./components/TwoFactorSettingsPage"));
+const QuickChatSettingsPage = lazyPage(() => import("./components/QuickChatSettingsPage"));
+const NotificationSettingsPage = lazyPage(() => import("./components/NotificationSettingsPage"));
+const OwnerTrustAdminPage = lazyPage(() => import("./components/OwnerTrustAdminPage"));
+const StoriesPage = lazyPage(() => import("./components/StoriesPage"));
+const StoryViewer = lazyPage(() => import("./components/StoryViewer"));
+const CreateStory = lazyPage(() => import("./components/CreateStory"));
+const CallRoomPage = lazyPage(() => import("./voiceCall/CallRoomPage"));
 
 function BootShellFallback() {
   const location = useLocation();
@@ -121,6 +129,13 @@ function NativeTelegramBackBehavior() {
 export default function App() {
   const [showTwoFaModal, setShowTwoFaModal] = useState(false);
 
+  // Opening a chat is the next thing almost everyone does: fetch its code once the list has settled.
+  useEffect(() => {
+    const idle = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 1500));
+    const handle = idle(() => ChatPage.preload());
+    return () => (window.cancelIdleCallback || window.clearTimeout)(handle);
+  }, []);
+
   useEffect(() => {
     const isCapacitor = !!(window.Capacitor?.isNativePlatform());
     if (isCapacitor) {
@@ -174,6 +189,7 @@ export default function App() {
             <ConnectionStatusBar placement="fixed" />
             <ExternalPushPreviewAnchor variant="app" />
             <PageTransition>
+              <Suspense fallback={null}>
               <Routes>
                 <Route path="/" element={<Navigate to="/chats" replace />} />
                 <Route path="/chats" element={<ChatsShell />}>
@@ -211,6 +227,7 @@ export default function App() {
                 <Route path="/tickets/:id" element={<RedirectTicketsToChats />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </Suspense>
             </PageTransition>
             <div id="user-profile-modal-root" aria-hidden="true" />
           </main>

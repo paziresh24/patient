@@ -10,6 +10,8 @@ const postcssImport = require('postcss-import');
 const simpleVars = require('postcss-simple-vars');
 const presetMantine = require('postcss-preset-mantine');
 
+const CleanCSS = require('clean-css');
+
 module.exports = function hamiCssLoader(source) {
   const callback = this.async();
   postcss([
@@ -28,8 +30,10 @@ module.exports = function hamiCssLoader(source) {
     .process(source, { from: this.resourcePath, map: false })
     .then(result => {
       result.messages.filter(m => m.type === 'dependency').forEach(m => this.addDependency(m.file));
+      // Our CSS never goes through Next's own minifier (it ends up in a JS string), so do it here.
+      const css = process.env.NODE_ENV === 'production' ? new CleanCSS({ level: 1 }).minify(result.css).styles : result.css;
       const registry = JSON.stringify(require('path').join(this.rootContext, 'src/modules/hami/app/cssRegistry'));
-      callback(null, `import { registerHamiCss } from ${registry};\nregisterHamiCss(${JSON.stringify(result.css)});\n`);
+      callback(null, `import { registerHamiCss } from ${registry};\nregisterHamiCss(${JSON.stringify(css)});\n`);
     })
     .catch(callback);
 };
