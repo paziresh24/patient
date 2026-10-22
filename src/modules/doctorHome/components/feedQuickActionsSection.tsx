@@ -29,6 +29,7 @@ import { doctorHomeListQueryDefaults } from '../utils/doctorHomeQuery';
 import { dsFocusRing } from '../utils/a11y';
 import {
   LONG_ABSENCE_DAYS,
+  suggestionPriority,
   recentWaitingImproved,
   buildVacationPresets,
   dayWorkhourState,
@@ -49,6 +50,7 @@ import { extractFeedbackList } from '../utils/reviewWeekDelta';
 import { extractSanjeIndicators, pickSanjeSignals, type SanjeSignal } from '../utils/sanjeSignals';
 import { getGrowthOpportunitiesV2 } from '../apis/growthOpportunities';
 import { DsDrawer } from './DsDrawer';
+import { HOURS, MINUTES, Wheel } from '@/common/components/settings/timeWheelSheet';
 import { ClockIcon, ReviewsIcon, VacationIcon } from './icons';
 
 const ACTIVITY_SURFACE = 'doctor-home';
@@ -495,7 +497,10 @@ export const FeedQuickActionsSection = () => {
       });
     }
 
-    return list.filter(item => !isDismissed(item.dismissKey));
+    const daysAhead = moment(selectedDate, 'YYYY-MM-DD').diff(moment().startOf('day'), 'days');
+    return list
+      .filter(item => !isDismissed(item.dismissKey))
+      .sort((a, b) => suggestionPriority(a.dismissKey, { daysAhead }) - suggestionPriority(b.dismissKey, { daysAhead }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     isDoctor,
@@ -582,6 +587,59 @@ const MAX_VACATION_DAYS = 14;
 const timeToMinute = (value: string) => {
   const [h, m] = value.split(':').map(Number);
   return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
+};
+
+/**
+ * بازه‌ی دلخواه با همان چرخ‌های ساعتِ نلسون («انتخاب زمان»، timeWheelSheet)، ولی درون خود شیت —
+ * مثل پیکر درون‌خطی آیفون: روی «از» یا «تا» بزنید، چرخ ساعت و دقیقه زیرش باز می‌شود.
+ * شیتِ دوم روی این شیتِ مودال لمس بیرونی حساب می‌شد و شیت زیرین را می‌بست؛ برای همین درون‌خطی است.
+ */
+const InlineTimeRange = ({
+  from,
+  to,
+  onFrom,
+  onTo,
+}: {
+  from: string;
+  to: string;
+  onFrom: (value: string) => void;
+  onTo: (value: string) => void;
+}) => {
+  const [editing, setEditing] = useState<'from' | 'to'>('from');
+  const value = editing === 'from' ? from : to;
+  const set = editing === 'from' ? onFrom : onTo;
+  const [hour = '00', minute = '00'] = value.split(':');
+
+  const field = (key: 'from' | 'to', label: string, current: string) => (
+    <button
+      type="button"
+      aria-expanded={editing === key}
+      onClick={() => setEditing(key)}
+      className={classNames(
+        'flex flex-1 items-center justify-between rounded-xl px-3 py-2.5',
+        dsFocusRing,
+        editing === key ? 'bg-primary/10 text-primary' : 'bg-[#f2f2f7] text-slate-700',
+      )}
+    >
+      <span className="text-xs">{label}</span>
+      <span className="text-[17px] font-semibold tabular-nums">{PERSIAN_DIGITS(current)}</span>
+    </button>
+  );
+
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        {field('from', 'از ساعت', from)}
+        {field('to', 'تا ساعت', to)}
+      </div>
+      {/* data-vaul-no-drag: چرخاندنِ چرخ نباید شیت را بکشد */}
+      <div data-vaul-no-drag className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-1" dir="ltr">
+        <Wheel key={`${editing}-h`} items={HOURS} value={hour.padStart(2, '0')} label="ساعت" onChange={h => set(`${h}:${minute.padStart(2, '0')}`)} />
+        <span className="pb-0.5 text-[17px] font-semibold text-[#1d1d1f]">:</span>
+        <Wheel key={`${editing}-m`} items={MINUTES} value={minute.padStart(2, '0')} label="دقیقه" onChange={m => set(`${hour.padStart(2, '0')}:${m}`)} />
+      </div>
+    </div>
+  );
 };
 
 const QuickVacationForm = ({
@@ -708,18 +766,7 @@ const QuickVacationForm = ({
         </button>
       </div>
 
-      {isCustom && (
-        <div className="flex items-center gap-2 text-sm text-slate-700">
-          <label className="flex flex-1 items-center gap-2">
-            از
-            <input type="time" value={customFrom} onChange={e => setCustomFrom(e.target.value)} className="flex-1 rounded-lg border border-slate-200 px-2 py-2" />
-          </label>
-          <label className="flex flex-1 items-center gap-2">
-            تا
-            <input type="time" value={customTo} onChange={e => setCustomTo(e.target.value)} className="flex-1 rounded-lg border border-slate-200 px-2 py-2" />
-          </label>
-        </div>
-      )}
+      {isCustom && <InlineTimeRange from={customFrom} to={customTo} onFrom={setCustomFrom} onTo={setCustomTo} />}
 
       {presetId === 'full' && (
         <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2">

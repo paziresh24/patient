@@ -195,3 +195,14 @@ describe('quickSuggestions — روند و اصلاح', () => {
     expect(recentWaitingImproved(recent.slice(0, 3))).toBe(false);
   });
 });
+
+import { suggestionPriority } from './quickSuggestions';
+
+describe('quickSuggestions — اولویت', () => {
+  it('آسیب مستقیم به بیمار بالاتر از یادآوری‌ها', () => {
+    const keys = ['long-absence', 'short-day:x', 'day-off:x', 'sanje:in_person_waiting:60', 'abroad:Asia/Kabul', 'sanje:inperson_absence:3', 'complaints:2'];
+    const sorted = [...keys].sort((a, b) => suggestionPriority(a, { daysAhead: 0 }) - suggestionPriority(b, { daysAhead: 0 }));
+    expect(sorted).toEqual(['sanje:inperson_absence:3', 'abroad:Asia/Kabul', 'complaints:2', 'day-off:x', 'sanje:in_person_waiting:60', 'short-day:x', 'long-absence']);
+    expect(suggestionPriority('day-off:x', { daysAhead: 5 })).toBeGreaterThan(suggestionPriority('short-day:x', { daysAhead: 5 }));
+  });
+});
