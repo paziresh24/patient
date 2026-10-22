@@ -9,10 +9,12 @@ interface DabbehLeaveSheetProps {
   onClose: () => void;
   onConfirm: () => void;
   membership: DabbehMembership;
+  /** Leaving is on its way (up to the queue call's 12 s): the button says so and takes no second tap. */
+  busy?: boolean;
 }
 
 /** TP5d — confirm leaving a doctor's queue. */
-export const DabbehLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: DabbehLeaveSheetProps) => {
+export const DabbehLeaveSheet = ({ isOpen, onClose, onConfirm, membership, busy = false }: DabbehLeaveSheetProps) => {
   const subscription = useDabbehStore(state => state.subscription);
   const active = isSubscriptionActive(subscription);
   return (
@@ -43,10 +45,11 @@ export const DabbehLeaveSheet = ({ isOpen, onClose, onConfirm, membership }: Dab
           <button
             type="button"
             onClick={onConfirm}
+            disabled={busy}
             data-testid="dabbeh-leave-confirm"
-            className="flex-1 h-12 text-sm font-bold text-red-500 bg-white border border-red-500 border-solid rounded-lg"
+            className="flex-1 h-12 text-sm font-bold text-red-500 bg-white border border-red-500 border-solid rounded-lg disabled:opacity-70"
           >
-            خروج از صف
+            {busy ? 'لطفاً صبر کنید…' : 'خروج از صف'}
           </button>
         </div>
       </div>

@@ -15,6 +15,18 @@ export interface DabbehDoctor {
 }
 
 /**
+ * «نوبت به نام»: whose name the queue books the slot in — the account owner or one of their saved people,
+ * chosen when joining and locked for the life of the seat. The national code and the rest are read live
+ * from the account when needed, never kept here.
+ */
+export interface DabbehPatient {
+  /** The account's (or saved person's) user id — the booking's `selected_user_id`. */
+  id: string;
+  /** «نام نام‌خانوادگی», for the cards (null when the service has none). */
+  name?: string | null;
+}
+
+/**
  * The one-month subscription; one subscription covers the queues of several doctors. The dates are absent
  * when Plus says the subscription is active but not until when — the screens then leave the date rows out
  * instead of making one up.
@@ -37,12 +49,16 @@ export interface DabbehMembership {
   joinedAt: string;
   /** 1-based place in line. */
   position: number;
+  /** The hold just ran out on this page: the new place is the service's to say (until the next sync). */
+  positionPending?: boolean;
   trackingCode: string;
   status: 'waiting' | 'offered' | 'missed';
   /** Joined with an already active subscription (nothing was bought). */
   viaSubscription: boolean;
   /** The seat in the queue service (dabbeh) (absent in the on-device prototype). */
   seatId?: number;
+  /** «نوبت به نام», locked when joining; absent for seats from before it was asked (= the account owner). */
+  patient?: DabbehPatient;
   offer?: {
     /** The service's offer id (absent in the on-device prototype). */
     id?: number;

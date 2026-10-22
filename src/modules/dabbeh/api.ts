@@ -1,6 +1,6 @@
 import { DABBEH_API_URL } from './constants';
 import { noteServerDate } from './functions/serverClock';
-import type { DabbehDoctor, DabbehMembership } from './types';
+import type { DabbehDoctor, DabbehMembership, DabbehPatient } from './types';
 
 /**
  * Client of «دبّه», the queue service (repo Mohammadi/dabbeh). Off while DABBEH_API_URL is empty: the
@@ -34,6 +34,8 @@ export interface ServerSeat {
   center_id?: string;
   /** The doctor's daily release clock, «HH:MM» Tehran time (set per queue in the admin panel). */
   release_time?: string | null;
+  /** «نوبت به نام», locked when joining (null for seats from before it was asked: the account owner). */
+  patient?: { id: string; name: string | null } | null;
   offer: ServerOffer | null;
 }
 
@@ -94,7 +96,11 @@ const slugPath = (slug: string) => encodeURIComponent(slug);
 export const queueApi = {
   summary: (slug: string) => call<{ enabled: boolean; waiting?: number; hold_minutes?: number }>(`/v1/queues/${slugPath(slug)}`),
   mySeats: () => call<{ seats: ServerSeat[] }>('/v1/me/seats').then(body => body.seats),
-  join: (slug: string) => call<{ seat: ServerSeat }>(`/v1/queues/${slugPath(slug)}/seats`, { method: 'POST' }).then(body => body.seat),
+  join: (slug: string, patient?: DabbehPatient | null) =>
+    call<{ seat: ServerSeat }>(`/v1/queues/${slugPath(slug)}/seats`, {
+      method: 'POST',
+      ...(patient ? { body: JSON.stringify({ patient: { id: patient.id, name: patient.name ?? null } }) } : {}),
+    }).then(body => body.seat),
   leave: (slug: string) => call<{ left: boolean }>(`/v1/queues/${slugPath(slug)}/seats/me`, { method: 'DELETE' }),
   pass: (offerId: number) => call<{ seat: ServerSeat }>(`/v1/offers/${offerId}/pass`, { method: 'POST' }).then(body => body.seat),
   refresh: (offerId: number) => call<{ seat: ServerSeat }>(`/v1/offers/${offerId}/refresh`, { method: 'POST' }).then(body => body.seat),
@@ -121,6 +127,7 @@ export const toMembership = (seat: ServerSeat, doctor: DabbehDoctor, viaSubscrip
   status: seat.status,
   viaSubscription,
   seatId: seat.seat_id,
+  ...(seat.patient?.id ? { patient: { id: String(seat.patient.id), name: seat.patient.name ?? null } } : {}),
   offer: seat.offer
     ? {
         id: seat.offer.id,

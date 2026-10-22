@@ -16,7 +16,7 @@ import {
   type BookedAppointment,
   type PendingBooking,
 } from './pendingBooking';
-import { isDabbehRolloutSlug } from './rollout';
+import { isDabbehRolloutSlug, markDabbehUsed } from './rollout';
 import { useDabbehStore } from './store/dabbehStore';
 import type { DabbehDoctor, DabbehMembership, DabbehSubscription } from './types';
 
@@ -52,6 +52,7 @@ const mirror = (seat: ServerSeat, viaSubscription?: boolean) => {
   changes += 1;
   const ownerId = currentUserId();
   useDabbehStore.setState({ memberships: { ...useDabbehStore.getState().memberships, [seat.slug]: membership }, ...(ownerId ? { ownerId } : {}) });
+  markDabbehUsed();
   return membership;
 };
 
@@ -68,6 +69,7 @@ export const syncQueueSeats = async () => {
   const startedAt = changes;
   const seats = await queueApi.mySeats();
   if (startedAt !== changes) return;
+  if (seats.some(seat => isDabbehRolloutSlug(seat.slug))) markDabbehUsed();
   const state = useDabbehStore.getState();
   state.syncSeats(
     seats
@@ -220,7 +222,11 @@ export const joinQueue = async ({ paid, viaSubscription }: { paid?: DabbehSubscr
   const doctor = store.draft;
   if (!doctor) return null;
   if (!isQueueApi()) return viaSubscription ? store.joinWithSubscription(doctor) : store.purchase(paid);
-  const seat = await queueApi.join(doctor.slug);
+  // back from the payment gateway the page may still be loading the account: the patient check needs it
+  await loadedUser().catch(() => undefined);
+  // «نوبت به نام» picked in the sheet — only by this same account (none: the service books for the owner)
+  const patient = store.draftPatient && store.draftFor && store.draftFor === currentUserId() ? store.draftPatient : null;
+  const seat = await queueApi.join(doctor.slug, patient);
   if (!viaSubscription) store.purchase(paid);
   return mirror(seat, viaSubscription);
 };
@@ -281,7 +287,33 @@ export const loadedUser = (timeoutMs = 8_000) =>
  * missing (or a foreign national) goes through the regular booking form, on the same held slot.
  */
 export const canBookDirectly = (user: UserInfo) =>
-  !!user.id && !!user.name && !!user.family && !!user.cell && !!user.national_code && !user.is_foreigner;
+  !!user.id && !!user.name && !!user.family && !!user.cell && !!user.national_code && !isForeigner(user.is_foreigner);
+
+/** The account says `true`; a saved person's list says `'1'` / `'0'` (a bare `!` would read `'0'` as foreign). */
+const isForeigner = (value: unknown) => value === true || String(value) === '1';
+
+/** No answer from the clinic within this: the same held slot goes on in the regular form, never a spinner forever. */
+export const BOOK_TIMEOUT_MS = 25_000;
+
+const withTimeout = <T>(promise: Promise<T>, ms: number) =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('book timeout')), ms);
+    promise.then(
+      value => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      error => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+
+/** The held time is not the one the patient saw (canvas TP4d): said above the new time on the card. */
+const CHANGED_VISIT = 'زمان این نوبت تغییر کرده است؛ لطفاً پیش از تأیید، زمان جدید را ببینید.';
+/** The clinic did not answer the booking in time (it may still have gone through). */
+const LATE_ANSWER = 'پاسخ ثبت نوبت دیر رسید؛ چند لحظهٔ دیگر «نوبت‌های من» را دوباره ببینید.';
 
 export type ConfirmResult =
   /** booked; open this address (receipt, factor or the payment gateway) */
@@ -294,7 +326,7 @@ export type ConfirmResult =
   | { kind: 'gone'; message: string };
 
 /**
- * «تأیید و دریافت نوبت»: books the held slot in the patient's own name with the site's regular booking
+ * «تأیید و دریافت نوبت»: books the held slot in the name locked on the seat with the site's regular booking
  * call (the same `/api/book` as the booking form), then tells the service. The clinic holds a slot for
  * 5 minutes; when that ran out, the service holds a fresh one for the same patient: the same time is booked
  * at once, a different time goes back to the card for the patient to confirm (never booked unseen).
@@ -302,7 +334,7 @@ export type ConfirmResult =
 export const confirmQueueOffer = async (
   seat: DabbehMembership,
   user: UserInfo,
-  { formUrl, isWebView }: { formUrl: (seat: DabbehMembership) => string; isWebView: boolean },
+  { formUrl, isWebView, isApplication = false }: { formUrl: (seat: DabbehMembership) => string; isWebView: boolean; isApplication?: boolean },
 ): Promise<ConfirmResult> => {
   const toForm = (current: DabbehMembership, message?: string): ConfirmResult => {
     // the form books the slot without telling the service: «نوبت‌های من» does it once the booking shows
@@ -315,22 +347,26 @@ export const confirmQueueOffer = async (
   }
   // the service takes the held slot again every few minutes (the clinic's hold lasts 5): book with the
   // request code it holds right now, not the one this page loaded
-  let current = (await latestSeat(seat.doctor.slug).catch(() => null)) ?? seat;
+  // the service unreachable: the offer this page has; the service says there is no seat any more: gone
+  const latest = await latestSeat(seat.doctor.slug).catch(() => undefined);
+  if (latest === null) return { kind: 'gone', message: 'این نوبت دیگر در دسترس نیست. با آزاد شدن نوبت بعدی، دوباره خبرتان می‌کنیم.' };
+  let current = latest ?? seat;
   if (!current.offer?.id) return { kind: 'gone', message: 'این نوبت دیگر در دسترس نیست. با آزاد شدن نوبت بعدی، دوباره خبرتان می‌کنیم.' };
   if (!sameVisit(current.offer, seat.offer))
-    return { kind: 'changed', message: 'نوبت قبلی دیگر خالی نبود؛ نزدیک‌ترین نوبت خالی برای شما رزرو شد. زمان نوبت را ببینید و دوباره تأیید کنید.' };
+    return { kind: 'changed', message: CHANGED_VISIT };
   if (!canBookDirectly(user)) return toForm(current);
 
   let renewedRetry = false;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const offer = current.offer!;
     if (!offer.requestCode || !offer.centerId || !offer.serverId || !offer.userCenterId) return toForm(current);
-    const { data } = await book({
+    const answer = await withTimeout(book({
       request_code: offer.requestCode,
       center_id: offer.centerId,
       server_id: offer.serverId,
       user_center_id: offer.userCenterId,
-      is_webview: isWebView ? 1 : 0,
+      // as the regular booking flow: the app shell gets the in-app payment, not the web one
+      is_webview: isWebView || isApplication ? 1 : 0,
       first_name: user.name!,
       last_name: user.family!,
       // the account keeps the number without its 0; a saved person may have it with it
@@ -341,7 +377,17 @@ export const confirmQueueOffer = async (
       ...(user.gender && { gender: user.gender }),
       ...(user.father_name && { father_name: user.father_name }),
       ...(user.birth_date && { birth_date: user.birth_date }),
-    } as Parameters<typeof book>[0]);
+    } as Parameters<typeof book>[0]), BOOK_TIMEOUT_MS).catch(error => {
+      if (error?.message !== 'book timeout') throw error;
+      return null;
+    });
+    if (!answer) {
+      // no answer in time — the booking may still land: never booked a second time through the form; the
+      // list in «نوبت‌های من» (and the next sync) tells whether it went through
+      void syncQueueSeats().catch(() => undefined);
+      return { kind: 'gone', message: LATE_ANSWER };
+    }
+    const { data } = answer;
 
     if (data?.status === ClinicStatus.SUCCESS) {
       const bookId = String(data.book_info?.id ?? '');
@@ -381,7 +427,7 @@ export const confirmQueueOffer = async (
         current = mirror(await queueApi.refresh(offer.id!));
         if (!current.offer?.id) break;
         if (!sameVisit(current.offer, offer))
-          return { kind: 'changed', message: 'نوبت قبلی دیگر خالی نبود؛ نزدیک‌ترین نوبت خالی برای شما رزرو شد. زمان نوبت را ببینید و دوباره تأیید کنید.' };
+          return { kind: 'changed', message: CHANGED_VISIT };
         continue;
       } catch (error) {
         if (error instanceof QueueApiError && error.status === 409) {

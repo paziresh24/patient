@@ -26,6 +26,8 @@ export interface ModalProps {
   /** نام شیت در آدرس (`?sheets=<name>`) — دکمهٔ بازگشت مرورگر آن را می‌بندد */
   name?: string;
   bindHistory?: boolean;
+  /** موبایل: شیتی که روی شیت دیگری باز می‌شود (Drawer.NestedRoot) تا کشیدنش شیت زیرین را نبندد */
+  nested?: boolean;
 }
 
 /** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
@@ -90,6 +92,7 @@ const MobileModal = (props: ModalProps) => {
   return (
     <DsDrawer
       dismissible={props.dismissible}
+      nested={props.nested}
       open={isOpen}
       onOpenChange={next => !next && onClose()}
       title={typeof title === 'string' ? title : undefined}

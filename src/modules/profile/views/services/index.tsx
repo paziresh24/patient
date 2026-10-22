@@ -54,6 +54,7 @@ import { isOnForSlug } from '@/common/growthbook/isOnForSlug';
 import { buildDabbehDoctor } from '@/modules/dabbeh/functions/buildDabbehDoctor';
 import { buildDabbehFullSaman } from '@/modules/dabbeh/functions/buildDabbehFullSaman';
 import { useDabbehOnProfile } from '@/modules/dabbeh/rollout';
+import { useQueueEnabled } from '@/modules/dabbeh/useQueueEnabled';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -149,7 +150,10 @@ export const Services = ({
   const customize = useCustomize(state => state.customize);
   // «دبّه» rollout: one profile, every visitor (client-side, see modules/dabbeh/rollout). There the card
   // is the full-capacity one — red notice + Dabbeh box — instead of the booking buttons.
-  const dabbehOn = useDabbehOnProfile(slug) && !preview && !customize?.partnerKey;
+  const dabbehRollout = useDabbehOnProfile(slug) && !preview && !customize?.partnerKey;
+  // the queue says it is off for this doctor (or does not answer): the real booking card, never a dead end
+  const dabbehQueueOn = useQueueEnabled(slug, dabbehRollout);
+  const dabbehOn = dabbehRollout && dabbehQueueOn !== false;
   const realReleaseAt = samanQuery.data?.in_person_availability?.nearest_available_time;
   const dabbehFullSaman = useMemo(
     () => (dabbehOn ? buildDabbehFullSaman(centers, realReleaseAt) : null),

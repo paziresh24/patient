@@ -55,6 +55,8 @@ const DabbehPreview = () => {
         'preview-offered': seat('preview-offered', {
           status: 'offered',
           position: 1,
+          // «نوبت به نام», locked when joining (the confirm sheet only shows it)
+          patient: { id: 'preview-patient', name: 'بیمار نمونه' },
           offer: {
             visitAt: (() => {
               const at = new Date(Date.now() + DAY);

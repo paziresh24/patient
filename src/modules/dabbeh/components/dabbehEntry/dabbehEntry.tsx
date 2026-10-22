@@ -8,7 +8,8 @@ import { DABBEH_ROUTES, faSeat } from '../../constants';
 import { useDabbehDemand } from '../../demand';
 import { isQueueApi } from '../../api';
 import { useMounted } from '../../prototype';
-import { fetchQueueSummary, useQueueSync } from '../../queue';
+import { useQueueSync } from '../../queue';
+import { queueEnabled } from '../../useQueueEnabled';
 import { useDabbehStore } from '../../store/dabbehStore';
 import type { DabbehDoctor } from '../../types';
 
@@ -51,22 +52,24 @@ export const DabbehEntry = ({ doctor, doctorId, preview = false }: DabbehEntryPr
   const demand = useDabbehDemand(doctor.slug, doctor.releaseAt);
   const shownSheetRef = useRef(false);
   if (isOpen) shownSheetRef.current = true;
-  // with the queue service: shown only while the service has this doctor's queue on (and answers at all)
-  const [enabled, setEnabled] = useState(preview || !isQueueApi());
+  // with the queue service: shown while the service has not answered yet (the profile shows the «full» card
+  // meanwhile, so the box is never missing from it) and while it has this doctor's queue on; gone on «off»
+  const [enabled, setEnabled] = useState<boolean | null>(preview || !isQueueApi() ? true : null);
   useEffect(() => {
     if (preview || !isQueueApi()) return;
     let cancelled = false;
-    fetchQueueSummary(doctor.slug).then(summary => !cancelled && setEnabled(!!summary?.enabled));
+    // the same answer the profile card asked for (one request)
+    queueEnabled(doctor.slug).then(answer => !cancelled && setEnabled(answer));
     return () => {
       cancelled = true;
     };
   }, [doctor.slug, preview]);
-  useQueueSync(enabled && !preview);
+  useQueueSync(enabled === true && !preview);
 
   // events carry no slug (no slug/path/query in metrics); the doctor's id says which doctor
   const shownRef = useRef(false);
   useEffect(() => {
-    if (!enabled || preview || shownRef.current) return;
+    if (enabled !== true || preview || shownRef.current) return;
     shownRef.current = true;
     sendDoctorProfileEvent('dabbeh_entry', 'shown', { doctor_id: doctorId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,7 +90,7 @@ export const DabbehEntry = ({ doctor, doctorId, preview = false }: DabbehEntryPr
   const demandText = demand?.text ?? null;
   // always above the box, for everyone — in the queue too
   const showDemand = !!demandText;
-  if (!enabled) return null;
+  if (enabled === false) return null;
 
   return (
     <div className="flex flex-col gap-2" data-testid="dabbeh-entry" data-demand={showDemand ? '1' : undefined}>

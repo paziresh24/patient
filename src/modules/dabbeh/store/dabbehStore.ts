@@ -8,7 +8,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DABBEH_HOLD_MINUTES, DABBEH_PRICE_TOMAN, DABBEH_QUEUE_AHEAD, DABBEH_SUBSCRIPTION_DAYS } from '../constants';
 import { moveLegacyStorage } from '../legacy';
-import type { DabbehDoctor, DabbehMembership, DabbehSubscription } from '../types';
+import type { DabbehDoctor, DabbehMembership, DabbehPatient, DabbehSubscription } from '../types';
 
 // seats saved under the feature's old code name are moved before the store reads `dabbeh-state`
 if (typeof window !== 'undefined') moveLegacyStorage();
@@ -33,6 +33,10 @@ export const isSubscriptionActive = (sub: DabbehSubscription | null, now = Date.
 interface DabbehStore {
   /** Doctor picked in the sheet, waiting for checkout. */
   draft: DabbehDoctor | null;
+  /** «نوبت به نام» picked in the same sheet: the seat is joined for this person (kept through the gateway). */
+  draftPatient: DabbehPatient | null;
+  /** The account that picked `draftPatient` (a saved person of one account is never joined for another). */
+  draftFor: string | null;
   subscription: DabbehSubscription | null;
   /** What Plus answered on this page: an active subscription, none, or not asked / not answered yet. */
   plusAnswer: 'active' | 'none' | null;
@@ -42,7 +46,7 @@ interface DabbehStore {
   ownerId: string | null;
   /** People already waiting for a doctor before the patient joins (test tool can set 0 = empty queue). */
   queueAhead: number;
-  setDraft: (doctor: DabbehDoctor) => void;
+  setDraft: (doctor: DabbehDoctor, patient?: DabbehPatient | null, forUser?: string | null) => void;
   /** Buys (or renews) the subscription and seats the patient in the draft doctor's queue. */
   purchase: (paid?: DabbehSubscription | null) => DabbehMembership | null;
   /** With an active subscription: seats the patient in `doctor`'s queue, nothing to pay. */
@@ -73,25 +77,29 @@ interface DabbehStore {
   reset: () => void;
 }
 
-const newMembership = (doctor: DabbehDoctor, ahead: number, viaSubscription: boolean): DabbehMembership => ({
+const newMembership = (doctor: DabbehDoctor, ahead: number, viaSubscription: boolean, patient?: DabbehPatient | null): DabbehMembership => ({
   doctor,
   joinedAt: iso(),
   position: ahead + 1,
   trackingCode: code(),
   status: 'waiting',
   viaSubscription,
+  ...(patient ? { patient } : {}),
 });
 
 export const useDabbehStore = create<DabbehStore>()(
   persist(
     (set, get) => ({
       draft: null,
+      draftPatient: null,
+      draftFor: null,
       subscription: null,
       plusAnswer: null,
       memberships: {},
       ownerId: null,
       queueAhead: DABBEH_QUEUE_AHEAD,
-      setDraft: doctor => set({ draft: doctor }),
+      setDraft: (doctor, patient = null, forUser = null) =>
+        set({ draft: doctor, draftPatient: patient && forUser ? patient : null, draftFor: patient && forUser ? forUser : null }),
       purchase: paid => {
         const doctor = get().draft;
         if (!doctor) return null;
@@ -104,13 +112,13 @@ export const useDabbehStore = create<DabbehStore>()(
         const existing = get().memberships[doctor.slug];
         const membership = existing
           ? { ...existing, doctor, status: 'waiting' as const, offer: undefined, position: get().queueAhead + 1, viaSubscription: false }
-          : newMembership(doctor, get().queueAhead, false);
+          : newMembership(doctor, get().queueAhead, false, get().draftPatient);
         set({ subscription, memberships: { ...get().memberships, [doctor.slug]: membership } });
         return membership;
       },
       joinWithSubscription: doctor => {
         if (!isSubscriptionActive(get().subscription)) return null;
-        const membership = get().memberships[doctor.slug] ?? newMembership(doctor, get().queueAhead, true);
+        const membership = get().memberships[doctor.slug] ?? newMembership(doctor, get().queueAhead, true, get().draftPatient);
         set({ draft: doctor, memberships: { ...get().memberships, [doctor.slug]: membership } });
         return membership;
       },
@@ -124,7 +132,13 @@ export const useDabbehStore = create<DabbehStore>()(
         set({
           memberships: {
             ...get().memberships,
-            [slug]: { ...seat, status: 'missed', offer: undefined, position: keepPosition ? seat.position : get().queueAhead + 1 },
+            [slug]: {
+              ...seat,
+              status: 'missed',
+              offer: undefined,
+              position: keepPosition ? seat.position : get().queueAhead + 1,
+              ...(keepPosition ? { positionPending: true } : {}),
+            },
           },
         });
       },
@@ -161,17 +175,18 @@ export const useDabbehStore = create<DabbehStore>()(
       forgetOtherAccount: userId => {
         const { memberships, ownerId } = get();
         const stale = userId === null ? Object.keys(memberships).length > 0 || ownerId !== null : !!ownerId && ownerId !== userId;
-        if (stale) set({ memberships: {}, ownerId: userId });
+        // the person picked for «نوبت به نام» belongs to that account too
+        if (stale) set({ memberships: {}, ownerId: userId, draftPatient: null, draftFor: null });
         return stale;
       },
-      reset: () => set({ draft: null, subscription: null, plusAnswer: null, memberships: {}, ownerId: null, queueAhead: DABBEH_QUEUE_AHEAD }),
+      reset: () => set({ draft: null, draftPatient: null, draftFor: null, subscription: null, plusAnswer: null, memberships: {}, ownerId: null, queueAhead: DABBEH_QUEUE_AHEAD }),
     }),
     {
       name: 'dabbeh-state',
       version: 2,
       // the subscription is never kept on the device: Plus alone says whether it is active, on every page
       // (a copy left here once said «paid» or «ended» when Plus said otherwise)
-      partialize: state => ({ draft: state.draft, memberships: state.memberships, ownerId: state.ownerId, queueAhead: state.queueAhead }),
+      partialize: state => ({ draft: state.draft, draftPatient: state.draftPatient, draftFor: state.draftFor, memberships: state.memberships, ownerId: state.ownerId, queueAhead: state.queueAhead }),
       migrate: persisted => {
         const { subscription: _dropped, ...rest } = (persisted ?? {}) as Partial<DabbehStore>;
         return rest as DabbehStore;
