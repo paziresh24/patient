@@ -8,7 +8,7 @@ import { toast } from 'react-hot-toast';
 import {
   fetchPlan,
   fetchPlanPrice,
-  fetchSubscription,
+  checkSubscription,
   gatewayFailed,
   isRealBilling,
   isReturningFromGateway,
@@ -43,13 +43,11 @@ import { useJabazStore } from '../../store/jabazStore';
 const DAY = 24 * 3600_000;
 
 const FEATURES = [
-  'رزرو نوبت آزادشده برای شما، به ترتیب صف',
-  JABAZ_SMS_LIVE
-    ? `پیامک فوری و ${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت`
-    : `${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت رزروشده`,
+  'رزرو خودکار نوبت آزادشده برای شما، به ترتیب صف',
+  `${faNumber(JABAZ_HOLD_MINUTES)} دقیقه زمان برای تأیید نوبت رزروشده`,
   'ورود به صف دریافت نوبت پزشکان پرنوبت',
-  'مشاهدهٔ جایگاه لحظه‌ای',
-  'پشتیبانی اختصاصی نوبت‌دهی پذیرش۲۴',
+  'پشتیبانی اختصاصی نوبت‌دهی، ۲۴ ساعته',
+  'مشاهدهٔ جایگاه لحظه‌ای شما در صف',
   'امکان درخواست بازگشت وجه',
 ];
 
@@ -188,8 +186,11 @@ export const JabazCheckoutView = () => {
     if (realBilling) {
       try {
         const plus = await loadPlus();
-        // already active (another device, or a try whose joining failed): never charged twice
-        paid = await fetchSubscription();
+        // already active (another device, or a try whose joining failed): never charged twice. Plus not
+        // answering is not «no subscription»: nothing is charged until it answers.
+        const current = await checkSubscription();
+        if (current === undefined) throw new Error('پرداخت در دسترس نیست؛ چند دقیقهٔ دیگر تلاش کنید.');
+        paid = current;
         if (!paid) {
           const plan = await fetchPlan();
           if (!plan) throw new Error('پرداخت در دسترس نیست؛ چند دقیقهٔ دیگر تلاش کنید.');

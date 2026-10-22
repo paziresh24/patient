@@ -73,8 +73,8 @@ export const JabazEntry = ({ doctor, doctorId }: JabazEntryProps) => {
   };
 
   const inQueue = mounted && !!membership;
-  // only the service's own line, measured for this doctor: no answer yet, or nothing to say → no line
-  // (a fixed sentence here would be a claim about this doctor without data)
+  // the service's own line for this doctor (no answer yet, or nothing to say → no line); pinned on the
+  // rollout profile (see ../../demand.ts)
   const demandText = demand?.text ?? null;
   const showDemand = !inQueue && !!demandText;
   if (!enabled) return null;

@@ -18,6 +18,8 @@ import { checkSubscription, isRealBilling } from '../../billing';
 import { JABAZ_PRICE_TOMAN, JABAZ_ROUTES, faNumber, faSeat, faPrice } from '../../constants';
 import { bookingLink } from '../../functions/bookingLink';
 import { formatClock, formatDate, formatVisit } from '../../functions/formatDateTime';
+import { formatHoldLeft } from '../../functions/formatHoldLeft';
+import { formatReleaseLine } from '../../functions/formatReleaseAt';
 import { useMounted } from '../../prototype';
 import { confirmQueueOffer, holdEnded, loadedUser, leaveQueue, passQueueOffer, useQueueSync } from '../../queue';
 import { isJabazRolloutSlug } from '../../rollout';
@@ -63,6 +65,8 @@ const useCountdown = (until?: string, onEnd?: () => void) => {
   const total = Math.max(0, Math.floor(left / 1000));
   return {
     text: digitsEnToFa(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`),
+    /** «۱۷ دقیقه و ۵۲ ثانیه» for the confirm sheet; null at zero */
+    words: formatHoldLeft(total),
     /** the last two minutes: the number turns orange, nothing else changes */
     urgent: total > 0 && total < 120,
   };
@@ -86,6 +90,8 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
   const expired = subscriptionKnown && !heldForPatient && !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
   const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
+  // the profile card's «زمان اعلام نوبت های جدید», kept from the visit the patient joined on
+  const releaseLine = formatReleaseLine(seat.doctor.releaseAt, new Date(), { daily: true });
   const receipt = () => router.push(`${JABAZ_ROUTES.receipt}?slug=${encodeURIComponent(slug)}`);
 
   const [changedNotice, setChangedNotice] = useState<string | null>(null);
@@ -156,6 +162,10 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
       rows={[
         { label, value: <span className="text-primary">{faSeat(seat.position)}</span> },
         { label: 'وضعیت:', value: 'در انتظار رسیدن نوبت' },
+        ...(releaseLine ? [{ label: 'زمان اعلام نوبت های جدید:', value: releaseLine }] : []),
+        ...(seat.trackingCode
+          ? [{ label: 'کد پیگیری:', value: <span data-testid="jabaz-tracking-code">{digitsEnToFa(seat.trackingCode)}</span> }]
+          : []),
       ]}
     />
   );
@@ -207,7 +217,7 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
       {state === 'missed' && (
         <>
           {waitingRows('جایگاه جدید شما در صف:')}
-          <WarningAlert testId="jabaz-missed-note">مهلت تأیید نوبت قبلی تمام شد و به انتهای صف منتقل شدید. اشتراک شما همچنان فعال است.</WarningAlert>
+          <WarningAlert testId="jabaz-missed-note">مهلت تأیید تمام شد و به انتهای صف منتقل شدید.</WarningAlert>
           {leaveButtons}
         </>
       )}
@@ -234,7 +244,7 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
             ]}
           />
           <WarningAlert testId="jabaz-offer-consequence">
-            اگر تا ساعت {formatClock(seat.offer.holdExpiresAt)} تأیید نکنید، نوبت به نفر بعدی می‌رسد و شما به انتهای صف منتقل می‌شوید.
+            این نوبت تا ساعت {formatClock(seat.offer.holdExpiresAt)} برای شما رزرو است و پس از آن به نفر بعدی صف می‌رسد.
           </WarningAlert>
           <PrimaryButton chevron={false} testId="jabaz-confirm-offer" onClick={openConfirm} disabled={!!busy}>
             تأیید و ثبت نوبت
@@ -246,7 +256,8 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
             isOpen={confirmProps.isOpen}
             onClose={closeConfirm}
             seat={seat}
-            countdown={countdown.text}
+            countdown={countdown.words}
+            urgent={countdown.urgent}
             busy={busy === 'confirm'}
             onConfirm={confirm}
             onOtherPerson={() => router.push(bookingLink(seat))}
@@ -291,7 +302,7 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: JabazMember
             ]}
           />
           <WarningAlert testId="jabaz-expired-note">
-            اشتراک شما تمام شده است. جایگاه شما در صف محفوظ است، اما تا تمدید اشتراک نوبتی برایتان رزرو نمی‌شود.
+            اشتراک شما تمام شده است؛ تا تمدید آن، نوبتی برایتان رزرو نمی‌شود.
           </WarningAlert>
           <PrimaryButton
             chevron={false}

@@ -57,6 +57,35 @@ describe('jabaz store', () => {
     expect(store().purchase()?.position).toBe(1);
   });
 
+  it('never keeps the subscription on the device: only seats are saved, Plus decides on every page', () => {
+    store().setDraft(doctor);
+    store().purchase();
+    const saved = JSON.parse(window.localStorage.getItem('jabaz-state') ?? '{}');
+    expect(saved.state.memberships[doctor.slug]).toBeDefined();
+    expect(saved.state).not.toHaveProperty('subscription');
+    expect(saved.state).not.toHaveProperty('plusAnswer');
+  });
+
+  it('drops a subscription an older version saved', async () => {
+    window.localStorage.setItem(
+      'jabaz-state',
+      JSON.stringify({ version: 1, state: { memberships: {}, subscription: { startedAt: '', endsAt: '2099-01-01T00:00:00Z', trackingCode: '1', pricePaid: 1 } } }),
+    );
+    await useJabazStore.persist.rehydrate();
+    expect(store().subscription).toBeNull();
+  });
+
+  it('records what Plus answered: active, or none (keeping dates seen on this page)', () => {
+    store().setDraft(doctor);
+    store().purchase();
+    store().setSubscription(store().subscription!);
+    expect(store().plusAnswer).toBe('active');
+    store().endSubscription();
+    expect(store().plusAnswer).toBe('none');
+    expect(isSubscriptionActive(store().subscription)).toBe(false);
+    expect(store().subscription?.endsAt).toBeDefined();
+  });
+
   it('leaving removes the seat', () => {
     store().setDraft(doctor);
     store().purchase();

@@ -12,8 +12,10 @@ interface JabazConfirmSheetProps {
   isOpen: boolean;
   onClose: () => void;
   seat: JabazMembership;
-  /** «۱۷:۵۲» left of the hold (the card's own countdown). */
-  countdown: string;
+  /** «۱۷ دقیقه و ۵۲ ثانیه» left of the hold (the card's own countdown); null once it ran out. */
+  countdown: string | null;
+  /** The last two minutes: the time turns orange, as on the card. */
+  urgent?: boolean;
   busy: boolean;
   /** Books the held slot for this person (the account owner or one of their saved people). */
   onConfirm: (person: UserInfo) => void;
@@ -30,7 +32,7 @@ const maskNationalCode = (code?: string) =>
  * button with the time left beside it. The same choice of person as the regular booking flow; anyone not
  * saved yet goes on to that flow's form.
  */
-export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, busy, onConfirm, onOtherPerson }: JabazConfirmSheetProps) => {
+export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, urgent, busy, onConfirm, onOtherPerson }: JabazConfirmSheetProps) => {
   const owner = useUserInfoStore(state => state.info);
   const { data, mutate } = useGetSubuser();
   const [selected, setSelected] = useState<string | undefined>(owner.id);
@@ -47,7 +49,8 @@ export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, busy, onCo
   // the account owner first (always signed in by the time this opens), then their saved people
   const people = owner.id ? [owner, ...saved] : saved;
   const chosen = people.find(person => person.id === selected) ?? people[0] ?? owner;
-  const clinic = seat.doctor.centerName || seat.doctor.expertise;
+  // the clinic the slot is in, never the specialty
+  const clinic = seat.doctor.centerName;
 
   return (
     <Modal name="jabaz-confirm" title="تأیید و ثبت نوبت" isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
@@ -61,29 +64,11 @@ export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, busy, onCo
                 {clinic && <small className="text-xs truncate text-slate-500">{clinic}</small>}
               </span>
             </div>
-            <div className="flex items-center gap-3 px-3.5 py-3 border-0 border-t border-dashed border-slate-200">
-              <span className="flex items-center justify-center w-[42px] h-[42px] rounded-[10px] bg-[#F8FAFB] text-slate-600 shrink-0" aria-hidden>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <rect x="4" y="5" width="16" height="15" rx="2.5" />
-                  <path d="M4 10h16M9 3v4M15 3v4" />
-                </svg>
-              </span>
-              <b className="text-sm font-bold text-slate-800" data-testid="jabaz-confirm-visit">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-3 text-sm border-0 border-t border-solid border-slate-100">
+              <span className="text-slate-500">زمان نوبت:</span>
+              <b className="font-bold text-slate-800" data-testid="jabaz-confirm-visit">
                 {formatVisit(seat.offer?.visitAt)}
               </b>
-            </div>
-            {/* the deadline belongs to the held slot: right under its time */}
-            <div className="flex items-center gap-3 px-3.5 py-3 border-0 border-t border-dashed border-slate-200">
-              <span className="flex items-center justify-center w-[42px] h-[42px] rounded-[10px] bg-[#EFF3FF] text-primary shrink-0" aria-hidden>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="13" r="8" />
-                  <path d="M12 9v4l2.5 1.5M9.5 2.5h5" />
-                </svg>
-              </span>
-              <span className="flex flex-col" data-testid="jabaz-confirm-countdown">
-                <b className="text-sm font-extrabold tracking-wide text-primary">{countdown}</b>
-                <small className="text-xs text-slate-500">تا پایان مهلت تأیید</small>
-              </span>
             </div>
           </div>
 
@@ -139,6 +124,16 @@ export const JabazConfirmSheet = ({ isOpen, onClose, seat, countdown, busy, onCo
         </div>
 
         <div className="flex flex-col gap-2 px-5 pt-3 pb-5 border-0 border-t border-solid border-slate-100">
+          {/* the time left: one quiet line right above the button */}
+          <span className="text-xs text-center text-slate-500" data-testid="jabaz-confirm-countdown" aria-live="off">
+            {countdown ? (
+              <>
+                <b className={classNames('font-bold', urgent ? 'text-orange-700' : 'text-primary')}>{countdown}</b> تا پایان مهلت تأیید
+              </>
+            ) : (
+              'مهلت تأیید این نوبت تمام شد'
+            )}
+          </span>
           {/* nobody to book for yet (no saved person): the regular form asks for the name */}
           <PrimaryButton chevron={false} onClick={() => (chosen.id ? onConfirm(chosen) : onOtherPerson())} loading={busy} testId="jabaz-confirm-book">
             ثبت نهایی نوبت
