@@ -61,9 +61,9 @@ export function ProfileBackendDebugBadge({
       dir="ltr"
       className="fixed z-[99999] bottom-3 left-3 max-w-[min(96vw,28rem)] rounded-md px-2.5 py-1.5 text-[11px] font-mono shadow-lg border leading-snug"
       style={{
-        background: isMs ? '#052e16' : isFallback ? '#431407' : '#1e293b',
-        color: '#f8fafc',
-        borderColor: isMs ? '#16a34a' : isFallback ? '#ea580c' : '#64748b',
+        background: isMs ? '#052e16' : isFallback ? '#431407' : '#262626',
+        color: '#F7F7F7',
+        borderColor: isMs ? '#16a34a' : isFallback ? '#ea580c' : '#737373',
       }}
       data-testid="profile-backend-debug-badge"
     >

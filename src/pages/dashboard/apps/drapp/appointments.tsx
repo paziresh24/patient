@@ -4,6 +4,7 @@ import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWit
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useResponsive from '@/common/hooks/useResponsive';
 import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
@@ -23,6 +24,7 @@ export const Dashboard = (props: any) => {
   const iframeRef = useRef<any>(null);
   const sessionStartTime = useRef<any>(null);
   const { isMobile } = useResponsive();
+  const isNewApp = useIsNewAppShell();
 
   useEffect(() => {
     sessionStartTime.current = Date.now();
@@ -84,7 +86,8 @@ export const Dashboard = (props: any) => {
       <AppBar
         title={'مراجعین من'}
         className="md:hidden"
-        backButton={true}
+        // A bottom-nav tab in the new app: no back button there.
+        backButton={!isNewApp}
         actionButton={<Report app_key={'drapp'} page_key={'appointments'} />}
       />
       <SideBar className="hidden md:flex">

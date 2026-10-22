@@ -26,13 +26,21 @@ const { publicRuntimeConfig } = config();
  * shared bundle is now lean.
  */
 const analytics: Promise<import('firebase/analytics').Analytics | null> =
-  publicRuntimeConfig.IS_FIREBASE_ENABLE && typeof window !== 'undefined' && isPWA()
-    ? import('firebase/analytics').then(async ({ getAnalytics, isSupported }) => {
-        const supported = await isSupported();
-        if (!supported) return null;
-        const { default: app } = await import('./config');
-        return getAnalytics(app);
-      })
+  publicRuntimeConfig.IS_FIREBASE_ENABLE &&
+  publicRuntimeConfig.FIREBASE_PROJECT_ID &&
+  publicRuntimeConfig.FIREBASE_API_KEY &&
+  typeof window !== 'undefined' &&
+  isPWA()
+    ? import('firebase/analytics')
+        .then(async ({ getAnalytics, isSupported }) => {
+          const supported = await isSupported();
+          if (!supported) return null;
+          const { default: app } = await import('./config');
+          return getAnalytics(app);
+        })
+        // Analytics must never break a page: a missing/invalid Firebase config (dev builds, a blocked SDK)
+        // used to surface as an unhandled rejection and the Next dev error overlay.
+        .catch(() => null)
     : Promise.resolve(null);
 
 export default analytics;

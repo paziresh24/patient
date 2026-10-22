@@ -156,7 +156,7 @@ const Booking = () => {
     
     if (penaltyScore <= 0.1) {
       return {
-        bgColor: 'bg-[#f1f5f9]',
+        bgColor: 'bg-[#F2F2F2]',
         borderColor: 'border-gray-300',
         textColor: 'text-black',
         message: 'طبق نظر بیماران، پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',

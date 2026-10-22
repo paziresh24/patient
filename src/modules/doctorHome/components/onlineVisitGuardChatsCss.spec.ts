@@ -44,7 +44,7 @@ describe('onlineVisitGuardChats.css — بلوک ریسپانسیو دسکتاپ
       'max-width': '440px',
       'border-radius': '18px',
       'padding-bottom': '0',
-      'box-shadow': '0 18px 44px rgba(15, 23, 42, 0.22)',
+      'box-shadow': '0 18px 44px rgba(23, 23, 23, 0.22)',
     });
   });
 

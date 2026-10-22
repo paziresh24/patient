@@ -47,7 +47,7 @@ FaqPage.getLayout = function getLayout(page: ReactElement) {
       {...page.props.config}
       shouldShowPromoteApp={false}
       showBottomNavigation={false}
-      className="bg-[#F2F3F5]"
+      className="bg-[#F2F2F2]"
     >
       {page}
     </LayoutWithHeaderAndFooter>

@@ -4,25 +4,27 @@ import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCoun
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
-import { useHideOnScroll } from '@/common/hooks/useHideOnScroll';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useSearchStore } from '@/modules/search/store/search';
 import { useRouter } from 'next/dist/client/router';
 import { useEffect, useRef } from 'react';
+import Avatar from '../../atom/avatar';
 import Text from '../../atom/text/text';
 import CalenderIcon from '../../icons/calender';
 import ChatIcon from '../../icons/chat';
 import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
+import { NavProfileIcon, NavSearchIcon } from './navIcons';
 
 const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
 
-const ChatIconWithBadge = ({ count }: { count: number }) => (
+const ChatIconWithBadge = ({ count, isSolid }: { count: number; isSolid?: boolean }) => (
   <div className="relative">
     {count > 0 && (
       <span
@@ -32,9 +34,14 @@ const ChatIconWithBadge = ({ count }: { count: number }) => (
         {unreadBadgeLabel(count)}
       </span>
     )}
-    <ChatIcon />
+    <ChatIcon isSolid={isSolid} />
   </div>
 );
+
+// Eased (ease-in-out) white fade, max 90% opacity.
+const FLOATING_NAV_FADE = `linear-gradient(to top, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.888) 8.1%, rgb(255 255 255 / 0.856) 15.5%, rgb(255 255 255 / 0.806) 22.5%, rgb(255 255 255 / 0.742) 29%, rgb(255 255 255 / 0.667) 35.3%, rgb(255 255 255 / 0.583) 41.2%, rgb(255 255 255 / 0.495) 47.1%, rgb(255 255 255 / 0.405) 52.9%, rgb(255 255 255 / 0.317) 58.8%, rgb(255 255 255 / 0.233) 64.7%, rgb(255 255 255 / 0.158) 71%, rgb(255 255 255 / 0.094) 77.5%, rgb(255 255 255 / 0.044) 84.5%, rgb(255 255 255 / 0.012) 91.9%, rgb(255 255 255 / 0.0) 100%)`;
+
+const pillTransform = (index: number) => `translateX(calc(${-Math.max(index, 0)} * (100% + 2px)))`;
 
 export const BottomNavigation = () => {
   const router = useRouter();
@@ -46,30 +53,36 @@ export const BottomNavigation = () => {
   const getUserActiveTurnsCount = useGetUserActiveTurnsCount();
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
+  // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
+  const isFloating = useIsNewAppShell();
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
 
-  const isHiddenOnScroll = useHideOnScroll();
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
   const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
   const wasInChatsRef = useRef(false);
 
-  // Bars docked above the nav (FOLLOW_BOTTOM_NAV) slide down with it instead of floating over a gap.
-  useEffect(() => {
-    document.documentElement.toggleAttribute('data-bottom-nav-hidden', isHiddenOnScroll);
-    return () => document.documentElement.removeAttribute('data-bottom-nav-hidden');
-  }, [isHiddenOnScroll]);
-
   const isShowDashboard = !customize.partnerKey;
 
   const isDoctorShell = isDoctor && !customize.partnerKey;
 
+  // One icon family (outline, solid when active); the new app uses the same set with a lighter pill.
+  const icons = {
+    home: { icon: <HomeIcon />, fillIcon: <HomeIcon isSolid /> },
+    calendar: { icon: <CalenderIcon />, fillIcon: <CalenderIcon isSolid /> },
+    search: { icon: <NavSearchIcon />, fillIcon: <NavSearchIcon isSolid /> },
+    chat: {
+      icon: <ChatIconWithBadge count={chatsUnread.count} />,
+      fillIcon: <ChatIconWithBadge count={chatsUnread.count} isSolid />,
+    },
+    profile: { icon: <NavProfileIcon />, fillIcon: <NavProfileIcon isSolid /> },
+  };
+
   const servicesMenu = {
     name: 'پروفایل',
-    icon: <UserCircle />,
-    fillIcon: <UserCircle />,
+    ...icons.profile,
     link: '/patient',
     pattern: '/patient',
     privateRoute: false,
@@ -91,11 +104,11 @@ export const BottomNavigation = () => {
     });
   };
 
+  const doctorFullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const doctorMenu = [
     {
       name: 'خانه',
-      icon: <HomeIcon />,
-      fillIcon: <HomeIcon isSolid />,
+      ...icons.home,
       link: '/_/',
       pattern: '/_',
       privateRoute: true,
@@ -103,8 +116,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'مراجعین من',
-      icon: <CalenderIcon />,
-      fillIcon: <CalenderIcon isSolid />,
+      ...icons.calendar,
       link: '/dashboard/apps/drapp/appointments/',
       exact: true,
       pattern: '',
@@ -112,8 +124,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'جستجو',
-      icon: <SearchIcon />,
-      fillIcon: <SearchIcon />,
+      ...icons.search,
       link: `/s${city.en_slug !== 'ir' ? `/${city.en_slug}` : ''}`,
       pattern: '/s/[[...params]]',
       privateRoute: false,
@@ -121,20 +132,40 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIconWithBadge count={chatsUnread.count} />,
-      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
+      ...icons.chat,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
       exact: false,
     },
+    // New app only: Telegram-style profile tab with the doctor's own round photo.
+    ...(isFloating
+      ? [
+          {
+            name: 'پروفایل',
+            icon: <Avatar src={user.image ?? ''} name={doctorFullName} width={24} height={24} className="text-[8px]" />,
+            fillIcon: (
+              <Avatar
+                src={user.image ?? ''}
+                name={doctorFullName}
+                width={24}
+                height={24}
+                className="text-[8px] ring-2 ring-primary ring-offset-1"
+              />
+            ),
+            link: '/_/profile',
+            pattern: '/_/profile',
+            privateRoute: true,
+            exact: false,
+          },
+        ]
+      : []),
   ];
 
   const menus = [
     {
       name: 'خانه',
-      icon: <HomeIcon />,
-      fillIcon: <HomeIcon isSolid />,
+      ...icons.home,
       link: isApplication ? '/apphome' : '/',
       // both homes count as «خانه» (/apphome can also be opened outside the app shell)
       pattern: ['/', '/apphome'],
@@ -143,8 +174,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'جستجو',
-      icon: <SearchIcon />,
-      fillIcon: <SearchIcon />,
+      ...icons.search,
       link: `/s${city.en_slug !== 'ir' ? `/${city.en_slug}` : ''}`,
       pattern: '/s/[[...params]]',
       privateRoute: false,
@@ -152,8 +182,7 @@ export const BottomNavigation = () => {
     },
     {
       name: 'گفت‌وگو‌ها',
-      icon: <ChatIconWithBadge count={chatsUnread.count} />,
-      fillIcon: <ChatIconWithBadge count={chatsUnread.count} />,
+      ...icons.chat,
       link: `/_/chats`,
       pattern: ['/_/chats', '/_/chats/[[...hami]]'],
       privateRoute: true,
@@ -162,8 +191,7 @@ export const BottomNavigation = () => {
     isDoctor
       ? {
           name: 'مراجعین من',
-          icon: <CalenderIcon />,
-          fillIcon: <CalenderIcon isSolid />,
+          ...icons.calendar,
           link: '/dashboard/apps/drapp/appointments/',
           exact: true,
           pattern: '',
@@ -178,10 +206,10 @@ export const BottomNavigation = () => {
                   {turnsCount.presence}
                 </div>
               )}
-              <CalenderIcon />
+              {icons.calendar.icon}
             </div>
           ),
-          fillIcon: <CalenderIcon isSolid />,
+          fillIcon: icons.calendar.fillIcon,
           link: isShowDashboard ? '/dashboard/appointments/' : '/patient/appointments',
           ...(isShowDashboard && { exact: true }),
           pattern: '/patient/appointments',
@@ -204,14 +232,19 @@ export const BottomNavigation = () => {
 
   const navItems = isDoctorShell ? doctorMenu : menus;
 
+  const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
+    exact
+      ? router.asPath === link
+      : router.pathname === pattern || (Array.isArray(pattern) && pattern.includes(router.pathname));
+  const activeIndex = navItems.findIndex(item => isItemActive(item));
+
   const renderNavItem = (
-    { icon, fillIcon, name, link, privateRoute, pattern, exact }: (typeof navItems)[number],
+    item: (typeof navItems)[number],
     key: string,
     opts?: { flex?: boolean },
   ) => {
-    const active = exact
-      ? router.asPath === link
-      : router.pathname === pattern || (Array.isArray(pattern) && pattern.includes(router.pathname));
+    const { icon, fillIcon, name, link, privateRoute } = item;
+    const active = isItemActive(item);
 
     return (
       <div
@@ -225,15 +258,21 @@ export const BottomNavigation = () => {
         }}
         onKeyDown={e => e.key === 'Enter' && handleChangeRoute(link, privateRoute)}
         className={classNames(
-          'press flex cursor-pointer flex-col items-center justify-center space-y-1 font-medium text-slate-700 transition-all scale-95',
-          opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]',
+          'press flex cursor-pointer flex-col items-center justify-center font-medium text-slate-700 transition-all',
+          isFloating
+            ? 'relative z-10 h-full w-full min-w-0 gap-1 rounded-full duration-200'
+            : ['space-y-1 scale-95', opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]'],
           {
-            '!text-primary font-bold scale-100': active,
+            '!text-primary': active,
+            'font-bold scale-100': active && !isFloating,
+            // The highlight is one sliding pill (below), so a bolder label never resizes it.
+            'font-bold': active && isFloating,
           },
         )}
       >
-        {fillIcon && active ? fillIcon : icon}
-        <Text fontSize="xs" className="whitespace-nowrap">
+        {/* every glyph in the same 24px box so the labels line up */}
+        <span className="flex h-6 w-6 items-center justify-center">{fillIcon && active ? fillIcon : icon}</span>
+        <Text fontSize="xs" className={classNames('whitespace-nowrap', { '!text-[clamp(9px,calc(2.5vw_+_1px),10px)] !leading-[14px]': isFloating })}>
           {name}
         </Text>
       </div>
@@ -242,15 +281,46 @@ export const BottomNavigation = () => {
 
   return (
     <div
+      data-bottom-nav={isFloating ? 'floating' : 'docked'}
+      // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
+      style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
-        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 pb-[env(safe-area-inset-bottom)] bg-[#F9F9F9] border-t print:hidden md:hidden border-[#d5d8db] transition-transform will-change-transform',
-        // Material motion: exit 175ms accelerate, enter 225ms decelerate.
-        isHiddenOnScroll
-          ? 'translate-y-full duration-[175ms] ease-[cubic-bezier(0.4,0,1,1)]'
-          : 'translate-y-0 duration-[225ms] ease-[cubic-bezier(0,0,0.2,1)]',
+        'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden',
+        // Floating: 58px pill + 12px gap = 4rem + 6px; docked bars follow via html[data-floating-bottom-nav] (utils/newAppShell).
+        isFloating
+          ? 'h-[calc(4rem_+_6px_+_env(safe-area-inset-bottom))] px-[clamp(12px,calc(20vw_-_52px),24px)] pointer-events-none'
+          : 'h-[calc(4rem_+_env(safe-area-inset-bottom))] px-4 bg-[#F9F9F9] border-t border-[#d5d8db]',
       )}
     >
-      {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+      {isFloating && (
+        // Soft fade over the content behind the pill; eased stops so its top edge never shows.
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[calc(100%_+_24px)]"
+          style={{ background: FLOATING_NAV_FADE }}
+        />
+      )}
+      {isFloating ? (
+        <div
+          className="pointer-events-auto relative mb-3 grid h-[58px] w-full gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]"
+          style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}
+        >
+          {/* Telegram-style selection: one pill slides between the equal-width cells (RTL: toward the left).
+              The new app renders a single persistent nav (floatingBottomNavigation), so this transition always runs. */}
+          <span
+            aria-hidden
+            className="absolute bottom-1 right-1 top-1 rounded-full bg-primary/[0.06] transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none"
+            style={{
+              width: `calc((100% - 8px - ${(navItems.length - 1) * 2}px) / ${navItems.length})`,
+              transform: pillTransform(activeIndex),
+              opacity: activeIndex < 0 ? 0 : 1,
+            }}
+          />
+          {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+        </div>
+      ) : (
+        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
+      )}
     </div>
   );
 };

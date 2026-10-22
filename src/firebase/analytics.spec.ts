@@ -8,7 +8,7 @@ const mockIsSupported = jest.fn();
 const mockGetAnalytics = jest.fn();
 
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: jest.fn() }));
-jest.mock('next/config', () => () => ({ publicRuntimeConfig: { IS_FIREBASE_ENABLE: true } }));
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: { IS_FIREBASE_ENABLE: true, FIREBASE_PROJECT_ID: 'p', FIREBASE_API_KEY: 'k' } }));
 jest.mock('firebase/analytics', () => ({
   isSupported: () => mockIsSupported(),
   getAnalytics: (app: unknown) => mockGetAnalytics(app),

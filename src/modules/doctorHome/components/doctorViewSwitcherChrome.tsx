@@ -31,7 +31,7 @@ export function DoctorViewSwitcherChrome({ className, activeMode = 'doctor', onS
         <span
           aria-hidden
           className={classNames(
-            'pointer-events-none absolute inset-y-0.5 rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.1)]',
+            'pointer-events-none absolute inset-y-0.5 rounded-full bg-white shadow-[0_1px_4px_rgba(23,23,23,0.1)]',
             ds.motion.pillSlide,
           )}
           style={{

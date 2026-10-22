@@ -74,7 +74,7 @@ export function ChatRecoveryDock({
     <>
       {/* confirmation sheet */}
       {phase === 'confirming' && (
-        <div className="fixed inset-0 z-[60] flex items-end bg-[rgba(15,23,42,0.45)]" role="dialog" aria-modal>
+        <div className="fixed inset-0 z-[60] flex items-end bg-[rgba(23,23,23,0.45)]" role="dialog" aria-modal>
           <div className="mx-auto w-full max-w-[430px] rounded-t-[22px] bg-white p-4">
             <h3 className="mb-2.5 text-[14.5px] font-bold">جایگزینی پزشک با {candidate.name}؟</h3>
             <ul className="mb-2.5 space-y-1">
@@ -87,7 +87,7 @@ export function ChatRecoveryDock({
                 {formatToman(candidate.price_candidate)}؛ مابقی برای شما می‌ماند).
               </li>
             </ul>
-            <div className="mb-3 rounded-[10px] bg-[#f9fafb] px-2.5 py-1.5 text-[11px] leading-[1.9] text-[#64748b]">
+            <div className="mb-3 rounded-[10px] bg-[#f9fafb] px-2.5 py-1.5 text-[11px] leading-[1.9] text-[#737373]">
               🔒 اگر ثبت نوبت جدید انجام نشود، وجه شما کامل در کیف پول می‌ماند.
             </div>
             {switching ? (
@@ -104,7 +104,7 @@ export function ChatRecoveryDock({
             )}
             {!switching && (
               <button
-                className="mt-2 w-full bg-transparent text-[12px] text-[#94a3b8]"
+                className="mt-2 w-full bg-transparent text-[12px] text-[#a3a3a3]"
                 onClick={backFromConfirm}
               >
                 فعلاً نه
@@ -118,7 +118,7 @@ export function ChatRecoveryDock({
       <div className="fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[430px] border-t border-[#e5e7eb] bg-white px-3 py-3">
         <button
           aria-label="بستن — یعنی منتظر می‌مانم"
-          className="absolute left-2.5 top-2 h-[26px] w-[26px] rounded-full border border-[#e5e7eb] bg-[#f9fafb] text-[13px] leading-none text-[#94a3b8]"
+          className="absolute left-2.5 top-2 h-[26px] w-[26px] rounded-full border border-[#e5e7eb] bg-[#f9fafb] text-[13px] leading-none text-[#a3a3a3]"
           onClick={dismiss}
         >
           ×
@@ -128,16 +128,16 @@ export function ChatRecoveryDock({
             لغو نوبت انجام نشد. دوباره تلاش کنید یا بعداً از «نوبت‌های من» لغو کنید.
           </div>
         )}
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[#e2e8f0] bg-white p-2.5">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#e5e5e5] bg-white p-2.5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-base font-bold text-white">
             {candidate.name.replace('دکتر ', '').charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-extrabold text-[#334155]">
+            <div className="text-[13px] font-extrabold text-[#404040]">
               {candidate.name} · {candidate.expertise}
             </div>
-            <div className="mt-0.5 text-[11px] leading-[1.8] text-[#64748b]">
-              {candidate.slot_text} · <b className="text-[#0f172a]">{formatToman(candidate.price_candidate)}</b>
+            <div className="mt-0.5 text-[11px] leading-[1.8] text-[#737373]">
+              {candidate.slot_text} · <b className="text-[#171717]">{formatToman(candidate.price_candidate)}</b>
             </div>
           </div>
           <button

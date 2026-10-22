@@ -33,6 +33,7 @@ import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
+import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
@@ -41,6 +42,7 @@ import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
 import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
 import { hideAppSplash } from "@/common/utils/appSplash";
+
 
 /** Re-export leaf singleton — prefer `@/common/growthbook/client` for SSG-safe imports. */
 export { growthbook };
@@ -252,6 +254,7 @@ function MyApp(props: AppProps) {
                   pageInputs={[Component, pageProps]}
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
+                <FloatingBottomNavigation />
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
                 <Script

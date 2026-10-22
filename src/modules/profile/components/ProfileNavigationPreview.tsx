@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
 import { memo, useEffect, useMemo, useReducer, useState } from 'react';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
@@ -24,6 +25,29 @@ export { profileSlugFromUrl };
 const TAP_TO_ROUTE_START_MS = 3000;
 
 type Preview = { slug: string; decoded: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
+
+/** New app: the real page's first paint has the app bar (back) and the section tabs; the preview draws the same two, so nothing is added or moved when the real page takes over. */
+const PreviewAppBar = () => (
+  <div className="flex h-14 min-h-14 items-center bg-white px-5 ps-1 text-[#222]">
+    <div className="me-3 flex h-12 w-12 items-center justify-center rounded-full">
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14.43 5.93 20.5 12l-6.07 6.07M3.5 12h16.83" />
+      </svg>
+    </div>
+  </div>
+);
+
+const PREVIEW_TABS = ['نوبت', 'آدرس و تلفن', 'درباره', 'نظرات'];
+const PreviewSectionTabs = () => (
+  <nav className="mb-3 flex h-11 w-full bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]">
+    {PREVIEW_TABS.map((label, index) => (
+      <div key={label} className={`relative flex flex-1 items-center justify-center text-[14px] leading-5 ${index === 0 ? 'font-medium text-primary' : 'text-slate-500'}`}>
+        {label}
+        {index === 0 && <span className="absolute bottom-0 h-[3px] w-10 rounded-t-full bg-primary" />}
+      </div>
+    ))}
+  </nav>
+);
 
 const PreviewHead = memo(({ preview, showRateAndReviews }: { preview: Preview; showRateAndReviews?: boolean }) =>
   preview.head ? (
@@ -56,6 +80,7 @@ const PreviewHead = memo(({ preview, showRateAndReviews }: { preview: Preview; s
  */
 export const ProfileNavigationPreview = () => {
   const router = useRouter();
+  const isApp = useIsNewAppShell();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
   // Re-render when the booking data or the preview booking code lands while the preview is up.
@@ -177,13 +202,16 @@ export const ProfileNavigationPreview = () => {
   const previewHints = preview.seed ? { online: (preview.seed as any).online, presence: (preview.seed as any).presence } : null;
   return (
     <div
-      className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#f2f3f5] pointer-events-none"
+      className="lg:hidden fixed inset-0 z-[39] overflow-hidden bg-[#F2F2F2] pointer-events-none"
       aria-hidden="true"
       data-profile-preview=""
     >
-      {preview.headerHtml && <div dangerouslySetInnerHTML={{ __html: preview.headerHtml }} />}
+      {isApp ? <PreviewAppBar /> : preview.headerHtml && <div dangerouslySetInnerHTML={{ __html: preview.headerHtml }} />}
       <div className="flex flex-col gap-3">
-        <PreviewHead preview={preview} showRateAndReviews={customize?.showRateAndReviews} />
+        <div>
+          <PreviewHead preview={preview} showRateAndReviews={customize?.showRateAndReviews} />
+          {isApp && <PreviewSectionTabs />}
+        </div>
         {bookingSection && previewBooking ? (
           <div className="flex flex-col space-y-3">
             <previewBooking.PreviewBooking section={bookingSection} />

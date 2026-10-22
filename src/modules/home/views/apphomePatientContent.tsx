@@ -201,7 +201,7 @@ const ApphomePatientContent = () => {
             data-home-search-filters
             aria-hidden={!isSearchStuck}
             className={classNames(
-              'absolute inset-x-0 top-full z-0 bg-white shadow-[0_1px_0_#e2e8f0] transition-transform duration-300 ease-out [&>div]:border-0 [&>div]:px-4 [&>div]:pb-3 [&>div]:pt-0',
+              'absolute inset-x-0 top-full z-0 bg-white shadow-[0_1px_0_#e5e5e5] transition-transform duration-300 ease-out [&>div]:border-0 [&>div]:px-4 [&>div]:pb-3 [&>div]:pt-0',
               isSearchStuck
                 ? 'translate-y-0'
                 : 'pointer-events-none invisible -translate-y-full [transition:transform_300ms_ease-out,visibility_0s_300ms]',

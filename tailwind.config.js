@@ -1,4 +1,5 @@
 const { fontFamily } = require('tailwindcss/defaultTheme');
+const colors = require('tailwindcss/colors');
 
 /** @type {import('tailwindcss').Config} */
 
@@ -20,6 +21,8 @@ module.exports = {
       colors: {
         primary: '#3861fb',
         gray: '#F8FAFB',
+        // slate is the app's neutral: no blue tint, 100 is the page grey (#F2F2F2), 50 a step lighter
+        slate: { ...colors.neutral, 50: '#F7F7F7', 100: '#F2F2F2' },
         secondary: '#00acac',
         brand: '#3F3F79',
       },

@@ -75,7 +75,7 @@
   overflow: auto;
   border-radius: 8px;
   padding: var(--token-6eH8UjLOmr7v);
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5e5e5;
 }
 @media (min-width: 0px) and (max-width: 768px) {
   .dialogContent:global(.__wab_instance) {

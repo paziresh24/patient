@@ -48,7 +48,7 @@ export const corporatePaymentMethod = (plan: CorporatePlan, doctor: CorporateDoc
  * the button uses the copy the factor already has for that case («شروع ویزیت»).
  */
 export const CorporatePayBar = ({ payableToman, onSubmit }: { payableToman: number; onSubmit?: () => void }) => (
-  <div className="sticky bottom-0 z-30 flex w-full items-center justify-between gap-6 border-t border-slate-200 bg-slate-50 px-4 pb-4 pt-4 shadow-[0_-6px_20px_rgba(15,23,42,0.16)]">
+  <div className="sticky bottom-0 z-30 flex w-full items-center justify-between gap-6 border-t border-slate-200 bg-slate-50 px-4 pb-4 pt-4 shadow-[0_-6px_20px_rgba(23,23,23,0.16)]">
     <div className="flex shrink-0 flex-col items-start gap-1 text-start">
       <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
       <span className="inline-flex items-center gap-1 text-slate-900">

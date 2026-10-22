@@ -68,6 +68,8 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
+import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
+import { ProfileSectionTabs } from '@/modules/profile/components/ProfileSectionTabs';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
 import { useRate } from '@/common/apis/services/reviews/rate';
 import { ProfileBackendDebugBadge } from '@/modules/profile/components/profileBackendDebugBadge';
@@ -303,6 +305,13 @@ const DoctorProfile = (props: any) => {
     finalUrl: doctorProfileLcpImageUrl,
     complete: progressive.complete,
   });
+
+  // The app bar's avatar follows the head's photo (the layout cannot see it on client navigations).
+  const setBarImage = useProfileBarImage(state => state.setImage);
+  useEffect(() => {
+    setBarImage(headImageUrl || undefined);
+  }, [headImageUrl, setBarImage]);
+  useEffect(() => () => setBarImage(undefined), [setBarImage]);
 
   const clientSeoJsonLds = useMemo(
     () =>
@@ -828,6 +837,7 @@ const DoctorProfile = (props: any) => {
           >
             <div
               className="lg:float-right lg:w-[670px] mb-3"
+              data-profile-head-wrap=""
               data-avatar-pending={isClientShell && !headImageUrl ? '' : undefined}
             >
               {headPending ? (
@@ -884,6 +894,9 @@ const DoctorProfile = (props: any) => {
                 />
               )}
             </div>
+
+
+            <ProfileSectionTabs />
 
             <div className="flex flex-col space-y-3 lg:float-left lg:w-[calc(100%_-_690px)]">
               <ProfileSectionList
@@ -943,7 +956,12 @@ DoctorProfile.getLayout = function getLayout(page: ReactElement) {
   const isCsrShell = !!shouldFetchOnClient || !!noIndexFromProps;
 
   return (
-    <LayoutWithHeaderAndFooter showSearchSuggestionButton={true} shouldShowPromoteApp={false} {...page.props.config}>
+    <LayoutWithHeaderAndFooter
+      showSearchSuggestionButton={true}
+      shouldShowPromoteApp={false}
+      appBar={{ image: doctorProfileImageUrl || undefined }}
+      {...page.props.config}
+    >
       <Seo
         title={isCsrShell ? '' : title}
         description={isCsrShell ? '' : description}

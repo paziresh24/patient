@@ -22,6 +22,11 @@ workflow:
 ai-review:
   stage: review
   interruptible: true
+  # MR‌های خیلی بزرگ از پنجرهٔ مدل بازبین بیرون می‌زنند (context_window_exceeded). این حالت با کد خروج ۴۲
+  # «هشدار» است نه شکست: بقیهٔ پایپ‌لاین اجرا می‌شود و مرج دستی ممکن می‌ماند. auto-merge-safe بدون
+  # حکم READY هرگز مرج نمی‌کند، پس مرج خودکار بدون بازبینی اتفاق نمی‌افتد.
+  allow_failure:
+    exit_codes: 42
   # این جاب دروازه‌ی ادغام است و تا امروز هیچ retryای نداشت: یک runner_system_failure
   # (پایپ‌لاین ۱۵۰۵۷) کلِ MR را زمین زد در حالی که هیچ ربطی به کدِ MR نداشت.
   retry:
@@ -77,6 +82,10 @@ ai-review:
       # letting a missing field block a merge.
       python3 scripts/ci-ensure-mr-description.py || true
       ai-review run-summary 2>&1 | tee /tmp/ai-review.log
+      if grep -q "context_window_exceeded" /tmp/ai-review.log; then
+        echo "WARNING: MR is too large for the review model (context_window_exceeded) — no AI verdict; merge needs a human."
+        exit 42
+      fi
       # Tool often exits 0 even after LLM/VCS failures — treat log errors as job failure.
       if grep -E -q "ERROR \\||Illegal header value|LLM request failed|Failed to fetch|HTTPStatusError|LocalProtocolError" /tmp/ai-review.log; then
         echo "ERROR: ai-review reported failures (see log above)."

@@ -27,6 +27,7 @@ import {
 } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
+import { isNewAppShell } from '@/common/utils/newAppShell';
 
 const { publicRuntimeConfig } = config();
 
@@ -51,11 +52,6 @@ const Credentials = dynamic(() => import('./credentials'), {
 });
 const PlasmicProfileGallery = dynamic(() => import('.plasmic/ProfileGallery'));
 const PlasmicClaim = dynamic(() => import('.plasmic/plasmic/paziresh_24/PlasmicClaim'));
-const WaitingTimeStatistics = dynamic(() => import('./waitingTimeStatistics'), {
-  loading(loadingProps) {
-    return <Skeleton w="100%" h="8rem" rounded="lg" />;
-  },
-});
 const Gallery = dynamic(() => import('./gallery'), {
   loading(loadingProps) {
     return <Skeleton w="100%" h="8rem" rounded="lg" />;
@@ -228,21 +224,6 @@ export const sections = (data: any) => {
         </div>
       ),
     },
-    // Waiting Time Statistics
-    {
-      sectionId: 'waiting' as SectionId,
-      title: 'نمودار زمان انتظار بیماران ویزیت آنلاین',
-      isShow:
-        customize.showWaitingTimeStatistics &&
-        feedbacks?.statistics?.find((s: { center_id: string }) => s.center_id === CENTERS.CONSULT)?.statistics?.length > 0,
-      function: () => {
-        return {
-          slug: seo.slug,
-          statistics: feedbacks?.statistics.find((s: { center_id: string }) => s.center_id === CENTERS.CONSULT).statistics,
-        };
-      },
-      children: (props: any) => <WaitingTimeStatistics className="p-4 bg-white md:rounded-lg" {...props} />,
-    },
     // Own Page
     {
       sectionId: 'centers' as SectionId,
@@ -326,7 +307,7 @@ export const sections = (data: any) => {
     // Seo Box
     {
       sectionId: 'seo' as SectionId,
-      isShow: customize.showSeoBoxs,
+      isShow: customize.showSeoBoxs && !isNewAppShell(), // SEO text is for search engines, not for people in the app
       children: () => (
         <ProfileSeoSection
           slug={slug}
@@ -344,7 +325,7 @@ export const sections = (data: any) => {
     // Named doctors only when should_recommend_other_doctors allows it (decided in getSimilarDoctorsInCity).
     {
       sectionId: 'seo' as SectionId,
-      isShow: customize.showSeoBoxs && !!similarDoctors?.listUrl,
+      isShow: customize.showSeoBoxs && !isNewAppShell() && !!similarDoctors?.listUrl,
       children: () => <SimilarDoctorsLinks data={similarDoctors} />,
     },
   ] as const;

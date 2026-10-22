@@ -93,7 +93,7 @@ export const SharedElementFlight = ({
     <ClientOnlyPortal selector="body">
       <animated.div
         aria-hidden
-        className="pointer-events-none fixed z-[960] bg-white shadow-[0_16px_40px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/80"
+        className="pointer-events-none fixed z-[960] bg-white shadow-[0_16px_40px_rgba(23,23,23,0.12)] ring-1 ring-slate-200/80"
         style={{
           left,
           top,

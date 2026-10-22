@@ -134,3 +134,32 @@ export async function claimAndroidDeviceHandoff(code: string): Promise<{ granted
   );
   return data;
 }
+
+/** The user's notification settings (profile «اعلان‌ها»); they gate phone pushes only, never the inbox. */
+export type NotificationPreferences = {
+  push_paused: boolean;
+  /** "HH:MM", Tehran time; start after end spans midnight. */
+  quiet_hours: { start: string; end: string } | null;
+  channels: Array<{ id: string; name: string; description: string; muted: boolean }>;
+  /** Senders by producer key (Hamdast app key). */
+  origins: Array<{ key: string; muted: boolean }>;
+};
+
+export type NotificationPreferencesPatch = {
+  push_paused?: boolean;
+  quiet_hours?: { start: string; end: string } | null;
+  channel?: { id: string; muted: boolean };
+  origin?: { key: string; muted: boolean };
+};
+
+export const notificationPreferencesQueryKey = ['notification-preferences'] as const;
+
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  const { data } = await axios.get<NotificationPreferences>(`${notificationsApiBase()}/me/preferences`, sessionRequest());
+  return data;
+}
+
+export async function updateNotificationPreferences(patch: NotificationPreferencesPatch): Promise<NotificationPreferences> {
+  const { data } = await axios.patch<NotificationPreferences>(`${notificationsApiBase()}/me/preferences`, patch, sessionRequest());
+  return data;
+}

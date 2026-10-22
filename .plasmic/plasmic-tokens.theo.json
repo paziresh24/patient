@@ -4353,7 +4353,7 @@
     {
       "name": "slate-100",
       "type": "color",
-      "value": "#F1F5F9",
+      "value": "#F2F2F2",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4363,7 +4363,7 @@
     {
       "name": "slate-100",
       "type": "color",
-      "value": "#F1F5F9",
+      "value": "#F2F2F2",
       "category": "color",
       "meta": {
         "projectId": "iDYgiKJB9Yi7CUB81stQBK",
@@ -4373,7 +4373,7 @@
     {
       "name": "slate-100",
       "type": "color",
-      "value": "#F1F5F9",
+      "value": "#F2F2F2",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4383,7 +4383,7 @@
     {
       "name": "slate-200",
       "type": "color",
-      "value": "#E2E8F0",
+      "value": "#e5e5e5",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4393,7 +4393,7 @@
     {
       "name": "slate-200",
       "type": "color",
-      "value": "#E2E8F0",
+      "value": "#e5e5e5",
       "category": "color",
       "meta": {
         "projectId": "iDYgiKJB9Yi7CUB81stQBK",
@@ -4403,7 +4403,7 @@
     {
       "name": "slate-200",
       "type": "color",
-      "value": "#E2E8F0",
+      "value": "#e5e5e5",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4413,7 +4413,7 @@
     {
       "name": "slate-300",
       "type": "color",
-      "value": "#CBD5E1",
+      "value": "#d4d4d4",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4423,7 +4423,7 @@
     {
       "name": "slate-300",
       "type": "color",
-      "value": "#CBD5E1",
+      "value": "#d4d4d4",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4433,7 +4433,7 @@
     {
       "name": "slate-400",
       "type": "color",
-      "value": "#94A3B8",
+      "value": "#a3a3a3",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4443,7 +4443,7 @@
     {
       "name": "slate-400",
       "type": "color",
-      "value": "#94A3B8",
+      "value": "#a3a3a3",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4453,7 +4453,7 @@
     {
       "name": "slate-50",
       "type": "color",
-      "value": "#F8FAFC",
+      "value": "#F7F7F7",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4463,7 +4463,7 @@
     {
       "name": "slate-50",
       "type": "color",
-      "value": "#F8FAFC",
+      "value": "#F7F7F7",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4473,7 +4473,7 @@
     {
       "name": "slate-500",
       "type": "color",
-      "value": "#64748B",
+      "value": "#737373",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4483,7 +4483,7 @@
     {
       "name": "slate-500",
       "type": "color",
-      "value": "#64748B",
+      "value": "#737373",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4493,7 +4493,7 @@
     {
       "name": "slate-600",
       "type": "color",
-      "value": "#475569",
+      "value": "#525252",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4503,7 +4503,7 @@
     {
       "name": "slate-600",
       "type": "color",
-      "value": "#475569",
+      "value": "#525252",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4513,7 +4513,7 @@
     {
       "name": "slate-700",
       "type": "color",
-      "value": "#334155",
+      "value": "#404040",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4523,7 +4523,7 @@
     {
       "name": "slate-700",
       "type": "color",
-      "value": "#334155",
+      "value": "#404040",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4533,7 +4533,7 @@
     {
       "name": "slate-800",
       "type": "color",
-      "value": "#1E293B",
+      "value": "#262626",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4543,7 +4543,7 @@
     {
       "name": "slate-800",
       "type": "color",
-      "value": "#1E293B",
+      "value": "#262626",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",
@@ -4553,7 +4553,7 @@
     {
       "name": "slate-900",
       "type": "color",
-      "value": "#0F172A",
+      "value": "#171717",
       "category": "color",
       "meta": {
         "projectId": "h9Dbk9ygddw7UVEq1NNhKi",
@@ -4563,7 +4563,7 @@
     {
       "name": "slate-900",
       "type": "color",
-      "value": "#0F172A",
+      "value": "#171717",
       "category": "color",
       "meta": {
         "projectId": "6HBcNwr8dz9LuS1Qe36xa5",

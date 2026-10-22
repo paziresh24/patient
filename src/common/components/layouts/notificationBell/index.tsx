@@ -20,7 +20,7 @@ import classNames from '@/common/utils/classNames';
 import { openNotificationUrl } from '@/common/utils/openNotificationUrl';
 import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, ReactNode } from 'react';
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -129,7 +129,8 @@ function NotificationDetail({ item, onBack, onAction }: { item: InboxItem; onBac
   );
 }
 
-export default function NotificationBell() {
+/** `icon` / `className` let a screen restyle the trigger (the profile screen draws it like its other bar icons). */
+export default function NotificationBell({ icon, className }: { icon?: ReactNode; className?: string } = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const user = useUserInfoStore(state => state.info);
@@ -179,10 +180,7 @@ export default function NotificationBell() {
   const handleItem = useCallback(
     async (item: InboxItem, truncated: boolean) => {
       // Wait for both before navigating so a full page load does not cancel them.
-      await Promise.allSettled([
-        recordInboxClick(item.id),
-        item.read ? Promise.resolve() : markRead.mutateAsync(item.id),
-      ]);
+      await Promise.allSettled([recordInboxClick(item.id), item.read ? Promise.resolve() : markRead.mutateAsync(item.id)]);
       if (truncated) {
         setDetail(item);
         return;
@@ -206,10 +204,10 @@ export default function NotificationBell() {
       <button
         type="button"
         aria-label="اعلان‌ها"
-        className="relative flex h-8 w-8 items-center justify-center text-slate-700"
+        className={className ?? 'relative flex h-8 w-8 items-center justify-center text-slate-700'}
         onClick={openBell}
       >
-        <BellIcon className="h-5 w-5" />
+        {icon ?? <BellIcon className="h-5 w-5" />}
         {unreadCount > 0 ? (
           <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium leading-none text-white">
             {badgeLabel(unreadCount)}

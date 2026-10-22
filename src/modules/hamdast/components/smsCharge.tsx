@@ -175,7 +175,7 @@ export const HamdastRasanCharge = ({ iframeRef }: { iframeRef: any }) => {
     if (gatewayPlaceholder) {
       try {
         gatewayPlaceholder.document.write(
-          '<!doctype html><html><head><meta charset="utf-8"><title>پرداخت</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:tahoma,sans-serif;color:#475569;background:#f8fafc">در حال آماده‌سازی پرداخت…</body></html>',
+          '<!doctype html><html><head><meta charset="utf-8"><title>پرداخت</title></head><body style="margin:0;display:flex;align-items:center;justify-content:center;height:100vh;font-family:tahoma,sans-serif;color:#525252;background:#F7F7F7">در حال آماده‌سازی پرداخت…</body></html>',
         );
         gatewayPlaceholder.document.close();
       } catch {

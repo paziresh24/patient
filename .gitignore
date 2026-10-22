@@ -74,3 +74,4 @@ e2e/.auth/
 e2e/.report/
 e2e/.artifacts/
 test-results/
+/.dev-comments/

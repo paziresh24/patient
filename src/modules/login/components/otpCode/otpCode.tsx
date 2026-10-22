@@ -205,7 +205,7 @@ export const OtpCode = (props: OtpCodeProps) => {
         type="numeric"
         inputMode="number"
         style={{ padding: '10px', direction: 'ltr', alignSelf: 'center' }}
-        inputStyle={{ borderColor: '#cbd5e1', borderRadius: '0.6rem', margin: '0 4px' }}
+        inputStyle={{ borderColor: '#d4d4d4', borderRadius: '0.6rem', margin: '0 4px' }}
         inputFocusStyle={{ borderColor: '#3861fb' }}
         onComplete={value => handleLogin(normalizeDigitInput(value, 4))}
         autoSelect={true}

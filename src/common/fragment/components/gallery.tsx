@@ -117,7 +117,7 @@ function PhoneStripGallery({
                     openLightboxAt(apiIndex);
                   }
                 }}
-                className="relative h-40 w-[5.625rem] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+                className="relative h-40 w-[5.625rem] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(23,23,23,0.06)]"
               >
                 <img
                   src={item}

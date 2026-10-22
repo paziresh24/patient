@@ -70,7 +70,7 @@
   z-index: 9999;
   border-radius: 8px;
   padding: var(--token-Fv8-L_kN-2Ma);
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5e5e5;
 }
 @media (min-width: 0px) and (max-width: 768px) {
   .dialogContent:global(.__wab_instance) {

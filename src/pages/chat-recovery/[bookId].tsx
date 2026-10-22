@@ -33,7 +33,7 @@ const CARD: React.CSSProperties = {
   display: 'flex', gap: 10, alignItems: 'center',
   background: 'linear-gradient(145deg,rgba(255,255,255,.95),rgba(236,246,255,.85))',
   border: '1px solid rgba(56,97,251,.18)', borderRadius: 18, padding: 12,
-  boxShadow: '0 2px 10px rgba(15,23,42,.06)',
+  boxShadow: '0 2px 10px rgba(23,23,23,.06)',
 };
 const BTN_PRIMARY: React.CSSProperties = {
   flex: 1, padding: '11px 0', background: '#3861fb', color: '#fff', border: 'none',
@@ -217,7 +217,7 @@ export default function ChatRecoveryRunner() {
       <Shell>
         <Note>
           <b>پیشنهاد فعالی برای این نوبت نیست.</b>
-          <div style={{ marginTop: 6, color: '#94a3b8' }}>این پیشنهاد قبلاً استفاده، منقضی یا غیرفعال شده است.</div>
+          <div style={{ marginTop: 6, color: '#a3a3a3' }}>این پیشنهاد قبلاً استفاده، منقضی یا غیرفعال شده است.</div>
         </Note>
       </Shell>
     );
@@ -228,7 +228,7 @@ export default function ChatRecoveryRunner() {
     <Shell>
       <div style={{ maxWidth: 430, margin: '0 auto', padding: '18px 14px 48px' }}>
         <div style={{ fontSize: 17, fontWeight: 800, marginBottom: 4 }}>جایگزینی پزشک</div>
-        <div style={{ fontSize: 12.5, color: '#64748b', marginBottom: 14, lineHeight: 2 }}>
+        <div style={{ fontSize: 12.5, color: '#737373', marginBottom: 14, lineHeight: 2 }}>
           بیشتر از ۲ ساعت از زمان نوبت شما گذشته و دکتر رضایی پاسخ نداده است.
         </div>
 
@@ -237,9 +237,9 @@ export default function ChatRecoveryRunner() {
             {(c?.name || 'د').replace('دکتر ', '').charAt(0)}
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#334155' }}>{c?.name} · {c?.expertise}</div>
+            <div style={{ fontSize: 13.5, fontWeight: 800, color: '#404040' }}>{c?.name} · {c?.expertise}</div>
             <div style={{ fontSize: 11.5, color: '#16a34a', fontWeight: 700, marginTop: 3 }}>{c?.slot_text}</div>
-            <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 2 }}>
+            <div style={{ fontSize: 11.5, color: '#737373', marginTop: 2 }}>
               {c?.price_toman} تومان · {c?.wait_time_text} {c?.satisfaction ? `· رضایت ${c.satisfaction}٪` : ''}
             </div>
           </div>
@@ -262,7 +262,7 @@ export default function ChatRecoveryRunner() {
           <div style={{ marginTop: 14, background: '#fff', borderRadius: 18, border: '1px solid #e6eaf0', padding: 16 }}>
             {(steps.length ? steps : stepsFor(mode)).map((s, i) => (
               <div key={s.label + i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, marginBottom: 8, color: s.state === 'fail' ? '#dc2626' : s.state === 'ok' ? '#16a34a' : '#415062' }}>
-                <span style={{ width: 20, height: 20, borderRadius: '50%', background: s.state === 'fail' ? '#fdecec' : s.state === 'ok' ? '#e8f7ef' : '#f1f5f9', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
+                <span style={{ width: 20, height: 20, borderRadius: '50%', background: s.state === 'fail' ? '#fdecec' : s.state === 'ok' ? '#e8f7ef' : '#F2F2F2', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800 }}>
                   {s.state === 'ok' ? '✓' : s.state === 'fail' ? '!' : i + 1}
                 </span>
                 {s.label}{s.detail ? ` — ${s.detail}` : ''}
@@ -280,7 +280,7 @@ export default function ChatRecoveryRunner() {
               </a>
             )}
             {phase === 'failed' && (
-              <button style={{ width: '100%', padding: '10px 0', background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 12, color: '#475569', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', marginTop: 6 }}
+              <button style={{ width: '100%', padding: '10px 0', background: '#F2F2F2', border: '1px solid #e5e5e5', borderRadius: 12, color: '#525252', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', marginTop: 6 }}
                 onClick={() => setPhase('card')}>
                 تلاش مجدد
               </button>

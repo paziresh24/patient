@@ -536,7 +536,7 @@
   margin-top: -10px;
   border-radius: 8px;
   padding: 16px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #e5e5e5;
 }
 .starRate:global(.__wab_instance) {
   max-width: 100%;

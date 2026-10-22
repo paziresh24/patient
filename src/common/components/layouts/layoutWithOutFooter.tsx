@@ -1,8 +1,10 @@
 import useCustomize from '@/common/hooks/useCustomize';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import classNames from '@/common/utils/classNames';
 import { ReactElement } from 'react';
-import BottomNavigation from './bottomNavigation';
+import { BottomNavigationSlot } from './bottomNavigation/floatingBottomNavigation';
 import Header from './header';
+import NewAppHeaderBar from './newAppHeaderBar';
 
 export const LayoutWithOutFooter = ({
   children,
@@ -18,14 +20,21 @@ export const LayoutWithOutFooter = ({
   showHeader?: boolean;
 }) => {
   const customize = useCustomize(state => state.customize);
+  const isNewApp = useIsNewAppShell();
 
   return (
-    <div className={classNames({ 'pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0': showBottomNavigation })}>
-      {customize.showHeader && showHeader && (
-        <Header shouldShowBrand={customize.showBrandLogoInHomePage || shouldShowBrand} shouldShowPromoteApp={shouldShowPromoteApp} />
-      )}
+    <div data-app-layout="" className={classNames({ 'pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0': showBottomNavigation })}>
+      {customize.showHeader &&
+        showHeader &&
+        (isNewApp ? (
+          <NewAppHeaderBar />
+        ) : (
+          <div data-site-header className="contents">
+            <Header shouldShowBrand={customize.showBrandLogoInHomePage || shouldShowBrand} shouldShowPromoteApp={shouldShowPromoteApp} />
+          </div>
+        ))}
       {children}
-      {showBottomNavigation && <BottomNavigation />}
+      {showBottomNavigation && <BottomNavigationSlot />}
     </div>
   );
 };

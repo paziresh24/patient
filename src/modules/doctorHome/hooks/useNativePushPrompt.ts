@@ -21,7 +21,14 @@ const CLAIM_ATTEMPTS = 60;
  * The app's notification permission flow without any UI: each place that asks (doctor home,
  * patient after booking, …) draws its own banner and result sheet with its own copy.
  */
-export const useNativePushPrompt = ({ onEvent }: { onEvent?: (name: string, data?: Record<string, unknown>) => void } = {}) => {
+export const useNativePushPrompt = ({
+  onEvent,
+  linkOnDenied = true,
+}: {
+  onEvent?: (name: string, data?: Record<string, unknown>) => void;
+  /** Register the phone's token even when the permission was refused (so it can be turned on later in Android settings). */
+  linkOnDenied?: boolean;
+} = {}) => {
   const [canAsk, setCanAsk] = useState(false);
   const [outcome, setOutcome] = useState<NativePushOutcome | null>(null);
   const onEventRef = useRef(onEvent);
@@ -40,7 +47,7 @@ export const useNativePushPrompt = ({ onEvent }: { onEvent?: (name: string, data
       if (!result.granted) {
         setOutcome('denied');
         // Link the phone even so: it can be turned on later in settings.
-        if (result.token) registerAndroidDevice(result.token).catch(() => undefined);
+        if (result.token && linkOnDenied) registerAndroidDevice(result.token).catch(() => undefined);
         return;
       }
       if (!result.token) {
@@ -64,6 +71,7 @@ export const useNativePushPrompt = ({ onEvent }: { onEvent?: (name: string, data
       window.removeEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
       clearTimeout(claimTimer.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Fallback when the app couldn't use the message channel: it left the token on the server under

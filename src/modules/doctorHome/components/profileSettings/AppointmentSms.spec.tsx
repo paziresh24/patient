@@ -1,0 +1,140 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AppointmentSmsSection, resetPendingSmsSwitches } from './AppointmentSms';
+
+const mockSave = jest.fn();
+const mockDelete = jest.fn();
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockQuery: Record<string, string> = {};
+
+const rules = [
+  { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
+];
+
+jest.mock('next/router', () => ({
+  useRouter: () => ({ query: mockQuery, push: mockPush, back: mockBack }),
+}));
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
+jest.mock('@/common/components/layouts/appBar', () => ({ title, actionButton }: { title: string; actionButton?: React.ReactNode }) => (
+  <header>
+    <h1>{title}</h1>
+    {actionButton}
+  </header>
+));
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (selector: (state: unknown) => unknown) => selector({ info: { id: 7, name: 'علی', family: 'رضایی' } }),
+}));
+jest.mock('../../apis/appointmentNotifications', () => ({
+  ...jest.requireActual('../../apis/appointmentNotifications'),
+  getSmsRules: () => Promise.resolve(rules),
+  getSmsCatalog: () =>
+    Promise.resolve({
+      events: [
+        { name: 'submit-book', Title: 'ثبت نوبت' },
+        { name: 'remind-book', Title: 'یادآور نوبت' },
+      ],
+      receivers: [
+        { name: 'patient', Title: 'بیمار' },
+        { name: 'assistant', Title: 'منشی' },
+      ],
+    }),
+  saveSmsRule: (input: unknown) => {
+    mockSave(input);
+    return Promise.resolve();
+  },
+  deleteSmsRule: (rule: unknown) => {
+    mockDelete(rule);
+    return Promise.resolve();
+  },
+}));
+
+const renderSection = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AppointmentSmsSection />
+    </QueryClientProvider>,
+  );
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockQuery = {};
+  resetPendingSmsSwitches();
+});
+
+test('groups the messages by who receives them, with one switch per event', async () => {
+  renderSection();
+  expect(await screen.findByText('پیامک نوبت به بیمار')).toBeInTheDocument();
+  expect(screen.getByText('پیامک نوبت به منشی')).toBeInTheDocument();
+  expect(screen.getByText('پیامک نوبت به خودتان')).toBeInTheDocument();
+  expect(screen.getByText('نوبت شما لغو شد')).toBeInTheDocument();
+  expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
+  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به بیمار')).not.toBeChecked();
+  expect(screen.getAllByText('یادآوری پیش از نوبت')).toHaveLength(1); // a reminder goes to the patient only
+});
+
+test('a row opens the editor through the URL: the rule it has, or a new one for that event and receiver', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByText('نوبت شما لغو شد'));
+  expect(mockPush).toHaveBeenCalledWith({ query: { sms: '0' } }, undefined, { shallow: true, scroll: false });
+  fireEvent.click(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی').closest('[role="button"]') as HTMLElement);
+  expect(mockPush).toHaveBeenCalledWith({ query: { sms: 'new:submit-book:assistant' } }, undefined, { shallow: true, scroll: false });
+});
+
+test('switching a message on saves its default text; off deletes it', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
+  await waitFor(() =>
+    expect(mockSave).toHaveBeenCalledWith({
+      userId: 7,
+      event: 'submit-book',
+      receiver: 'assistant',
+      content: 'یک نوبت جدید ثبت شد',
+      tokens: ['patientname', 'booktime'],
+    }),
+  );
+  fireEvent.click(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
+});
+
+test('a new rule saves event, receiver, text and attachments', async () => {
+  mockQuery = { sms: 'new' };
+  renderSection();
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(await within(dialog).findByText('یادآور نوبت'));
+  expect(within(dialog).getByText('یادآور نوبت فقط برای بیمار فرستاده می‌شود.')).toBeInTheDocument();
+  expect(within(dialog).queryByText('منشی')).not.toBeInTheDocument();
+  expect(within(dialog).getByDisplayValue('یادآوری نوبت')).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByLabelText('ذخیره'));
+  await waitFor(() =>
+    expect(mockSave).toHaveBeenCalledWith({
+      userId: 7,
+      event: 'remind-book',
+      receiver: 'patient',
+      content: 'یادآوری نوبت',
+      tokens: ['patientname', 'booktime'],
+    }),
+  );
+  expect(mockBack).toHaveBeenCalled();
+});
+
+test('editing keeps event and receiver, shows the preview and deletes after a second tap', async () => {
+  mockQuery = { sms: '0' };
+  renderSection();
+  expect(await screen.findByDisplayValue('نوبت شما لغو شد')).toBeInTheDocument();
+  expect(screen.queryByText('چه زمانی؟')).not.toBeInTheDocument();
+  expect(screen.getByText(/کد پیگیری: \[کدپیگیری\]/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText('حذف این پیامک خودکار'));
+  expect(mockDelete).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
+});
+
+test('the switch flips at once even while the server is still answering', async () => {
+  mockSave.mockReturnValue(new Promise(() => {}));
+  renderSection();
+  const sw = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
+  expect(sw).not.toBeChecked();
+  fireEvent.click(sw);
+  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked());
+});

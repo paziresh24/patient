@@ -22,6 +22,9 @@ import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDraw
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatsSkeleton } from '@/modules/hami/components/chatsSkeleton';
+import { SAFE_AREA_INSETS_MESSAGE, SAFE_AREA_INSETS_SUPPORTED_MESSAGE } from '@/modules/hami/safeAreaInsets';
+import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -35,6 +38,19 @@ export const ChatsPage = (props: any) => {
   const [iframeSrc, setIframeSrc] = useState(`${HAMI_ORIGIN}/`);
   const [recoveryMaskOn, setRecoveryMaskOn] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  // New app: tell Hami how much the floating nav covers; go full height once Hami handles it.
+  const isFloatingNav = useIsNewAppShell();
+  const [hamiHandlesInsets, setHamiHandlesInsets] = useState(false);
+  const bottomInset = isFloatingNav && showBottomNavigation ? getFloatingNavInset() : 0;
+  const bottomInsetRef = useRef(bottomInset);
+  bottomInsetRef.current = bottomInset;
+  const postInsets = useCallback(() => {
+    iframeRef.current?.contentWindow?.postMessage(
+      { type: SAFE_AREA_INSETS_MESSAGE, bottom: bottomInsetRef.current },
+      HAMI_ORIGIN,
+    );
+  }, []);
+  useEffect(postInsets, [bottomInset, postInsets]);
   const lastSyncedRouteRef = useRef<string | null>(null);
   const syncFromIframeRef = useRef(false);
   // ماسکِ chat-recovery (مالک ۲۰۲۶-۱۰-۱۱): وقتی پیشنهاد جایگزینی زنده است، کلیک
@@ -109,6 +125,10 @@ export const ChatsPage = (props: any) => {
         return;
       }
       if (event.origin !== HAMI_ORIGIN) return;
+      if (event.data?.type === SAFE_AREA_INSETS_SUPPORTED_MESSAGE) {
+        setHamiHandlesInsets(true);
+        return;
+      }
       if (event.data?.type !== 'IFRAME_URL_CHANGED' || !event.data?.url) return;
 
       // hami زنده است و مسیرش را گزارش کرد — هر ماسکی که به‌خاطر ناوبریِ saga بود برداشته می‌شود
@@ -155,6 +175,7 @@ export const ChatsPage = (props: any) => {
       ref={iframeRef}
       onLoad={() => {
         setIsAppLoading(false);
+        postInsets();
         // ناوبریِ iframe وقتی پیشنهاد جایگزینی زنده است = کلیک روی لینک saga در
         // پیام‌ها — پلکِ لوتولی و ری‌لودِ hami پشت overlay پوشانده می‌شود.
         // بارِ اولِ بوت iframe ماسک نمی‌گیرد (recovery هنوز fetch نشده).
@@ -177,6 +198,7 @@ export const ChatsPage = (props: any) => {
       showFooter={false}
       showHeader={false}
       showBottomNavigation={showBottomNavigation}
+      fullBleedUnderBottomNav={hamiHandlesInsets}
       className="!h-svh !min-h-svh !max-h-svh:"
     >
       <Seo title={'گفت‌وگو‌ها'} noIndex />
@@ -201,7 +223,7 @@ export const ChatsPage = (props: any) => {
         {recoveryMaskOn && (
           <div className="absolute inset-0 z-50 flex flex-col items-center justify-center bg-white/95">
             <Loading />
-            <span className="mt-3 px-6 text-center text-[13px] font-medium leading-7 text-[#475569]">
+            <span className="mt-3 px-6 text-center text-[13px] font-medium leading-7 text-[#525252]">
               در حال انجام درخواست شما؛ نتیجه را همین‌جا اعلام می‌کنیم…
             </span>
           </div>

@@ -23,7 +23,7 @@ export const Breadcrumbs = (props: BreadcrumbsProps) => {
   };
 
   return (
-    <div dir={dir} className={classNames('flex items-center overflow-auto no-scroll', className)} {...rest}>
+    <div data-breadcrumbs="" dir={dir} className={classNames('flex items-center overflow-auto no-scroll', className)} {...rest}>
       {items?.map((item, index) => (
         <BreadcrumbItem
           key={index}

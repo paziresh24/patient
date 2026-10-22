@@ -59,8 +59,8 @@ import {
   useGlobalActions
 } from "@plasmicapp/react-web/lib/host";
 
-import { BaseTextArea } from "@plasmicpkgs/react-aria/skinny/registerTextArea";
-import { inputHelpers as BaseTextArea_Helpers } from "@plasmicpkgs/react-aria/skinny/registerTextArea";
+import { PlainTextArea as BaseTextArea } from "@/common/components/atom/plainControls";
+import { plainInputHelpers as BaseTextArea_Helpers } from "@/common/components/atom/plainControls";
 import { _useGlobalVariants } from "./plasmic"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/projectModule
 import { _useStyleTokens } from "./PlasmicStyleTokensProvider"; // plasmic-import: 6HBcNwr8dz9LuS1Qe36xa5/styleTokensProvider
 

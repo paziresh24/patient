@@ -7,11 +7,16 @@ import useCustomize from '@/common/hooks/useCustomize';
 import { useSearch } from '../../hooks/useSearch';
 import { Fragment } from '@/common/fragment';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 
 export const SearchSeoBox = () => {
   const customize = useCustomize(state => state.customize);
   const { seoInfo, footers } = useSearch();
   const showPlasmicSeo = useFeatureIsOn('search_plasmic_seo');
+  const isApp = useIsNewAppShell();
+
+  // SEO text and breadcrumbs are for search engines, not for people in the app.
+  if (isApp) return null;
 
   if (showPlasmicSeo) {
     return (

@@ -82,3 +82,17 @@ export const takeNativePushResult = (): { token: string; granted: boolean } | nu
 /** 128-bit random hex, the secret under which the app may hand the token over via the server. */
 export const newHandoffCode = () =>
   Array.from(window.crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
+/** App builds from this version on open Android's notification settings via p24push://settings. */
+export const NATIVE_PUSH_SETTINGS_MIN_VERSION_CODE = 9101;
+
+export const canOpenNativePushSettings = () => {
+  if (typeof window === 'undefined' || !isNativePushCapable()) return false;
+  return Number(storage.get('app:version_code')) >= NATIVE_PUSH_SETTINGS_MIN_VERSION_CODE;
+};
+
+/** Android's notification settings for this app (sound, vibration, each category). */
+export const nativePushSettingsUrl = () => {
+  const pkg = storage.get(PACKAGE_KEY);
+  return pkg ? `intent://settings#Intent;scheme=p24push;package=${pkg};end` : 'p24push://settings';
+};
