@@ -29,7 +29,11 @@ type DoctorHomeFeature =
   | 'shortcut_booking_settings'
   | 'shortcut_notifications'
   | 'push_enable_click'
-  | 'push_enable_result';
+  | 'push_enable_result'
+  | 'quick_action'
+  | 'quick_suggestion_view'
+  | 'quick_suggestion_dismiss'
+  | 'quick_vacation_submit';
 
 export const sendDoctorHomeEvent = (
   userId: string | undefined,

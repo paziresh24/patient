@@ -8,6 +8,7 @@ import { EnableNotificationsCard } from './enableNotificationsCard';
 import { FeedGreeting } from './feedGreeting';
 import { FeedGrowthPathSection, FeedGrowthPathSheets } from './feedGrowthPathSection';
 import { FeedMotion } from './feedMotion';
+import { FeedQuickActionsSection } from './feedQuickActionsSection';
 import { FeedReviewsSection } from './feedReviewsSection';
 import { FeedWidgetsSection } from './feedWidgetsSection';
 
@@ -26,6 +27,9 @@ export const DoctorHomeFeed = ({ className }: DoctorHomeFeedProps) => {
           <EnableNotificationsCard />
           <FeedMotion index={1}>
             <FeedAlertsSection />
+          </FeedMotion>
+          <FeedMotion index={2}>
+            <FeedQuickActionsSection />
           </FeedMotion>
           <FeedMotion index={2}>
             <FeedTodaySection />
