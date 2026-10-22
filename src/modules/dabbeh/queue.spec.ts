@@ -3,6 +3,7 @@ jest.mock('@/common/apis/services/booking/book', () => ({ book: jest.fn() }));
 jest.mock('./constants', () => ({ ...jest.requireActual('./constants'), DABBEH_API_URL: 'https://queue.test' }));
 
 import { book } from '@/common/apis/services/booking/book';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import type { ServerSeat } from './api';
 import { readPendingBookings, savePendingBooking } from './pendingBooking';
 import {
@@ -100,6 +101,28 @@ describe('queue service mode', () => {
     expect(seatInStore().doctor.avatar).toBe('/a.png');
     // paying created the subscription the screens show
     expect(useDabbehStore.getState().subscription).not.toBeNull();
+  });
+
+  it('joins for the person picked in the sheet («نوبت به نام») — only when this same account picked them', async () => {
+    const userStore = useUserInfoStore as unknown as { getState?: () => unknown };
+    userStore.getState = () => ({ info: { id: 'u1' } });
+    try {
+      useDabbehStore.getState().setDraft(doctor, { id: 'p9', name: 'زهرا محمدی' }, 'u1');
+      answer([200, { seat: serverSeat({ patient: { id: 'p9', name: 'زهرا محمدی' } }) }]);
+      const membership = await joinQueue({ viaSubscription: true });
+      expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ patient: { id: 'p9', name: 'زهرا محمدی' } });
+      expect(membership?.patient).toEqual({ id: 'p9', name: 'زهرا محمدی' });
+
+      // picked while another account was signed in on this phone: not sent (the service books for the owner)
+      useDabbehStore.getState().reset();
+      useDabbehStore.getState().setDraft(doctor, { id: 'p9', name: 'زهرا محمدی' }, 'someone-else');
+      answer([200, { seat: serverSeat() }]);
+      await joinQueue({ viaSubscription: true });
+      expect(fetchMock.mock.calls[1][1].body).toBeUndefined();
+      expect(seatInStore().patient).toBeUndefined();
+    } finally {
+      delete userStore.getState;
+    }
   });
 
   it('does not seat the patient when the service refuses (no subscription)', async () => {
@@ -288,6 +311,13 @@ describe('«تأیید و دریافت نوبت» in «نوبت‌های من»'
     await expect(confirm()).resolves.toEqual({ kind: 'gone', message: 'این نوبت دیگر خالی نیست.' });
   });
 
+  it('the service has no seat any more (left or ended elsewhere): nothing is booked with the old code', async () => {
+    await syncSeatsWith(offered());
+    readsSeatsNow([]);
+    await expect(confirm()).resolves.toMatchObject({ kind: 'gone' });
+    expect(bookMock).not.toHaveBeenCalled();
+  });
+
   it('whatever else the clinic asks goes to the regular form on the same slot', async () => {
     await syncSeatsWith(offered());
     bookMock.mockResolvedValueOnce({ data: { status: 12, message: 'بیمه را انتخاب کنید.' } });
@@ -305,6 +335,9 @@ describe('«تأیید و دریافت نوبت» in «نوبت‌های من»'
     expect(bookMock).not.toHaveBeenCalled();
     expect(canBookDirectly({ ...user, is_foreigner: true })).toBe(false);
     expect(canBookDirectly(user)).toBe(true);
+    // a saved person's list answers '0' / '1': '0' is not foreign
+    expect(canBookDirectly({ ...user, is_foreigner: '0' } as never)).toBe(true);
+    expect(canBookDirectly({ ...user, is_foreigner: '1' } as never)).toBe(false);
     // the form books it without the queue knowing: remembered for «نوبت‌های من»
     expect(readPendingBookings()).toMatchObject([{ offerId: 5, slug: SLUG, centerId: 'c1', visitAt: '2026-10-20T06:50:00.000Z', requestCode: 'rc-1' }]);
   });

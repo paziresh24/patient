@@ -11,11 +11,12 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
 import { FormFields, PatinetProfileForm } from '@/modules/patient/views/form';
 import orderBy from 'lodash/orderBy';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
+import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -108,6 +109,18 @@ export const SelectUser = (props: SelectUserProps) => {
     setUserSelected(user.id);
     onSelect({ ...user, ...(messengerType && { messengerType }) });
   };
+
+  // «دبّه» (its rollout doctor only): a held slot opens here on the person chosen when joining the queue
+  const presetPatientId = isDabbehRolloutSlug(router.query?.slug?.toString()) ? router.query?.patientId?.toString() : undefined;
+  // once: a later change of person (or a refresh of the list after an edit) is the patient's own
+  const presetApplied = useRef(false);
+  useEffect(() => {
+    if (!presetPatientId || !isSuccess || presetApplied.current) return;
+    const person = data?.data?.result?.find((item: any) => String(item.id) === presetPatientId);
+    presetApplied.current = true;
+    if (person) handleSelectUser(person);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presetPatientId, isSuccess]);
 
   const getUserWithId = (id: string) => {
     return data?.data?.result?.find((item: any) => item.id === id) ?? userInfo;

@@ -1,11 +1,10 @@
-import { useGetSubuser } from '@/common/apis/services/auth/subuser/getSubuser';
 import Modal from '@/common/components/atom/modal/modal';
 import classNames from '@/common/utils/classNames';
-import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
-import { digitsEnToFa } from '@persian-tools/persian-tools';
-import { useEffect, useState } from 'react';
+import type { UserInfo } from '@/modules/login/store/userInfo';
 import { formatOfferVisit } from '../../functions/formatDateTime';
 import type { DabbehMembership } from '../../types';
+import { faNationalCode, personName } from '../../functions/patient';
+import { usePatients } from '../../usePatients';
 import { DoctorAvatar, PrimaryButton } from '../shared';
 
 interface DabbehConfirmSheetProps {
@@ -17,38 +16,32 @@ interface DabbehConfirmSheetProps {
   /** The last two minutes: the time turns orange, as on the card. */
   urgent?: boolean;
   busy: boolean;
-  /** Books the held slot for this person (the account owner or one of their saved people). */
+  /** Books the held slot for the person locked on the seat. */
   onConfirm: (person: UserInfo) => void;
-  /** Someone not saved yet: the regular booking form for the held slot adds them there. */
+  /** That person is no longer among the account's people: the regular booking form books the held slot. */
   onOtherPerson: () => void;
 }
 
-/** «۰۰۱۲***۴۵۶» — enough to tell the people apart, not the whole number. */
-const maskNationalCode = (code?: string) =>
-  code && code.length >= 7 ? digitsEnToFa(`${code.slice(0, 4)}***${code.slice(-3)}`) : code ? digitsEnToFa(code) : '';
+const PersonIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <circle cx="12" cy="8" r="3.6" />
+    <path d="M5 20c1.2-3.6 3.8-5.4 7-5.4s5.8 1.8 7 5.4" />
+  </svg>
+);
 
 /**
- * TP5 — «تأیید و ثبت نوبت»: the held slot (doctor and time), whose name it is booked in, and the final
- * button with the time left beside it. The same choice of person as the regular booking flow; anyone not
- * saved yet goes on to that flow's form.
+ * TP5 — «تأیید و ثبت نوبت»: the held slot (doctor, clinic, time) and whose name it is booked in — chosen
+ * when joining the queue and only shown here — then the final button with the time left above it.
  */
 export const DabbehConfirmSheet = ({ isOpen, onClose, seat, countdown, urgent, busy, onConfirm, onOtherPerson }: DabbehConfirmSheetProps) => {
-  const owner = useUserInfoStore(state => state.info);
-  const { data, mutate } = useGetSubuser();
-  const [selected, setSelected] = useState<string | undefined>(owner.id);
-
-  useEffect(() => {
-    if (isOpen) mutate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
-  useEffect(() => {
-    if (!selected && owner.id) setSelected(owner.id);
-  }, [owner.id, selected]);
-
-  const saved: UserInfo[] = ((data?.data?.result as UserInfo[] | undefined) ?? []).filter(person => person.id && person.id !== owner.id);
-  // the account owner first (always signed in by the time this opens), then their saved people
-  const people = owner.id ? [owner, ...saved] : saved;
-  const chosen = people.find(person => person.id === selected) ?? people[0] ?? owner;
+  // a seat from before «نوبت به نام» was asked books for the account owner, as it always did
+  const patients = usePatients(isOpen && !!seat.patient);
+  const lockedId = seat.patient?.id ?? (patients.owner.id ? String(patients.owner.id) : null);
+  const person = patients.find(lockedId);
+  // the saved person was removed from the account since joining: nobody to book directly for
+  const missing = !!seat.patient && patients.loaded && !person;
+  // the owner's name only for a seat that is the owner's (a saved person's never falls back to it)
+  const name = personName(person) || (seat.patient ? seat.patient.name || 'بیمار انتخاب‌شده' : personName(patients.owner));
   // the clinic the slot is in, never the specialty
   const clinic = seat.doctor.centerName;
 
@@ -70,55 +63,17 @@ export const DabbehConfirmSheet = ({ isOpen, onClose, seat, countdown, urgent, b
                 {formatOfferVisit(seat.offer)}
               </b>
             </div>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-bold text-slate-600">نوبت به نام</span>
-            <div className="overflow-hidden border border-solid rounded-xl border-slate-200" role="radiogroup" aria-label="نوبت به نام">
-              {people.map((person, index) => {
-                const on = person.id === chosen.id;
-                return (
-                  <button
-                    key={person.id ?? index}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setSelected(person.id)}
-                    data-testid="dabbeh-confirm-person"
-                    className={classNames(
-                      'flex items-center w-full gap-3 px-3.5 py-2.5 text-right bg-white border-0 border-solid',
-                      index > 0 && 'border-t border-slate-100',
-                    )}
-                  >
-                    <span
-                      className={classNames(
-                        'flex items-center justify-center w-5 h-5 border-2 border-solid rounded-full shrink-0',
-                        on ? 'border-primary' : 'border-slate-300',
-                      )}
-                    >
-                      {on && <span className="w-2.5 h-2.5 rounded-full bg-primary" />}
-                    </span>
-                    <span className="flex flex-col flex-1 min-w-0">
-                      <b className="text-sm font-bold truncate text-slate-800">
-                        {person.name} {person.family}
-                      </b>
-                      {person.national_code && <small className="text-xs text-slate-500">کد ملی {maskNationalCode(person.national_code)}</small>}
-                    </span>
-                    {person.id === owner.id && <span className="px-2 text-[11.5px] font-semibold rounded-full text-slate-500 bg-slate-100">خودم</span>}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={onOtherPerson}
-                data-testid="dabbeh-confirm-other"
-                className="flex items-center w-full gap-2.5 px-3.5 py-3 text-[13px] font-bold text-right bg-white border-0 border-t border-solid border-slate-100 text-primary"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <path d="M12 5v14M5 12h14" />
-                </svg>
-                فرد دیگر
-              </button>
+            <div className="flex items-center gap-3 px-3.5 py-3 border-0 border-t border-dashed border-slate-200" data-testid="dabbeh-confirm-patient">
+              <span className="flex items-center justify-center rounded-[10px] w-[42px] h-[42px] shrink-0 bg-slate-50 text-slate-600">
+                <PersonIcon />
+              </span>
+              <span className="flex flex-col min-w-0">
+                <small className="text-xs text-slate-500">نوبت به نام</small>
+                <b className="text-sm font-bold truncate text-slate-800">
+                  {name}
+                  {person?.national_code && <span className="text-xs font-normal text-slate-500"> · کد ملی {faNationalCode(person.national_code)}</span>}
+                </b>
+              </span>
             </div>
           </div>
         </div>
@@ -134,8 +89,14 @@ export const DabbehConfirmSheet = ({ isOpen, onClose, seat, countdown, urgent, b
               'مهلت تأیید این نوبت تمام شد'
             )}
           </span>
-          {/* nobody to book for yet (no saved person): the regular form asks for the name */}
-          <PrimaryButton chevron={false} onClick={() => (chosen.id ? onConfirm(chosen) : onOtherPerson())} loading={busy} testId="dabbeh-confirm-book">
+          {/* the person's details not loaded (or gone): the regular form books the same held slot */}
+          <PrimaryButton
+            chevron={false}
+            onClick={() => (person?.id && !missing ? onConfirm(person) : missing ? onOtherPerson() : undefined)}
+            loading={busy || (patients.loading && !person)}
+            disabled={!countdown}
+            testId="dabbeh-confirm-book"
+          >
             ثبت نهایی نوبت
           </PrimaryButton>
         </div>

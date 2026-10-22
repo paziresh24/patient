@@ -17,6 +17,8 @@ export interface ReleaseAtLabel {
  * `next_release_at`) for the full-capacity card and the Dabbeh widget. `null` for a missing or past time.
  */
 const DAY = 24 * 3600_000;
+/** Iran: +03:30 all year (no daylight saving since 2022). */
+const TEHRAN_OFFSET_MINUTES = 210;
 
 /**
  * «زمان اعلام نوبت های جدید» in the profile card's own words: «فردا ساعت ۰۷:۴۵», «امروز ساعت ۱۸:۳۰», or the
@@ -39,10 +41,11 @@ export const formatReleaseLine = (iso?: string | null, now: Date = new Date(), {
 
 export const formatReleaseAt = (iso?: string | null, now: Date = new Date()): ReleaseAtLabel | null => {
   if (!iso) return null;
-  const at = moment(iso);
+  // the clinic's clock in Iran (fixed +03:30), whatever the device's time zone — also for «امروز / فردا»
+  const at = moment(iso).utcOffset(TEHRAN_OFFSET_MINUTES);
   if (!at.isValid() || at.valueOf() <= now.getTime()) return null;
 
-  const days = at.clone().startOf('day').diff(moment(now).startOf('day'), 'days');
+  const days = at.clone().startOf('day').diff(moment(now).utcOffset(TEHRAN_OFFSET_MINUTES).startOf('day'), 'days');
   return {
     day: digitsEnToFa(at.clone().locale('fa').format('dddd jD jMMMM')),
     weekday: at.clone().locale('fa').format('dddd'),

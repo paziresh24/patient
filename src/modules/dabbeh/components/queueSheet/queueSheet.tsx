@@ -2,7 +2,7 @@ import Modal from '@/common/components/atom/modal/modal';
 import CloseIcon from '@/common/components/icons/close';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
-import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useUserInfoStore, type UserInfo } from '@/modules/login/store/userInfo';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
@@ -14,7 +14,10 @@ import { formatReleaseLine } from '../../functions/formatReleaseAt';
 import { fetchQueueSummary, joinQueue } from '../../queue';
 import { isSubscriptionActive, useDabbehStore } from '../../store/dabbehStore';
 import type { DabbehDoctor } from '../../types';
+import { personName, toPatient } from '../../functions/patient';
+import { usePatients } from '../../usePatients';
 import { usePlanPrice } from '../../usePlanPrice';
+import DabbehPatientPicker from '../patientPicker/patientPicker';
 import { DoctorAvatar, PrimaryButton } from '../shared';
 
 interface DabbehQueueSheetProps {
@@ -40,6 +43,8 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
   const setSubscription = useDabbehStore(state => state.setSubscription);
   const setQueueAhead = useDabbehStore(state => state.setQueueAhead);
   const [joining, setJoining] = useState(false);
+  /** «نوبت به نام»: the account owner until another of their people is picked. */
+  const [patientId, setPatientId] = useState<string | null>(null);
   /** The number of people waiting is shown only once the service has said it (never the placeholder). */
   const [countKnown, setCountKnown] = useState(!isQueueApi());
   /**
@@ -82,13 +87,14 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
 
   const subscribed = isLogin && isSubscriptionActive(subscription) && (!isRealBilling() || plusConfirmed);
   const mode = membership ? 'member' : subscribed ? 'subscriber' : queueAhead === 0 ? 'empty' : 'new';
+  // the account's people, for «نوبت به نام» (asked only once signed in and not already in this queue)
+  const patients = usePatients(isOpen && isLogin && !membership);
+  // the person tapped (or just added) is kept here too: the list is read again on every open and after an
+  // add, and while it reloads it would otherwise fall back to the owner — and lock the owner on the seat
+  const [picked, setPicked] = useState<UserInfo | null>(null);
+  const chosen = patients.find(patientId) ?? (picked && String(picked.id) === patientId ? picked : null) ?? (patients.owner.id ? patients.owner : null);
   /** Nobody waiting yet (also for a subscriber, whose mode is `subscriber`): no people in the picture, no «۰ نفر». */
   const emptyQueue = !membership && queueAhead === 0;
-
-  const withLogin = (action: () => void) => {
-    if (isLogin) return action();
-    handleOpenLoginModal({ state: true, postLogin: () => action() });
-  };
 
   const handleAction = () => {
     // no slug in events (no slug/path/query in metrics)
@@ -98,8 +104,10 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
       router.push(`${DABBEH_ROUTES.receipt}?slug=${encodeURIComponent(doctor.slug)}`);
       return;
     }
-    withLogin(async () => {
-      setDraft(doctor);
+    // signed in first; the sheet then stays open with «نوبت به نام», picked before going on
+    if (!isLogin) return void handleOpenLoginModal({ state: true });
+    void (async () => {
+      setDraft(doctor, chosen ? toPatient(chosen) : null, patients.owner.id ? String(patients.owner.id) : null);
       if (mode === 'subscriber') {
         if (joining) return;
         setJoining(true);
@@ -122,7 +130,7 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
       }
       onClose();
       router.push(DABBEH_ROUTES.checkout);
-    });
+    })();
   };
 
   // one title for everyone not in this queue yet; only someone already in it reads where they stand
@@ -141,7 +149,8 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
   const releaseLine = formatReleaseLine(doctor.releaseAt);
 
   return (
-    <Modal name="dabbeh-queue" noHeader isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
+    // the title names the dialog for screen readers; the sheet draws its own header
+    <Modal name="dabbeh-queue" noHeader title="صف انتظار دریافت نوبت" isOpen={isOpen} onClose={onClose} bodyClassName="!p-0">
       <div className="flex flex-col" data-testid="dabbeh-queue-sheet" data-mode={mode}>
         <div className="flex items-center gap-3 py-3 pl-3 pr-5 border-0 border-b border-solid border-slate-100">
           <DoctorAvatar src={doctor.avatar} name={doctor.name} size={40} />
@@ -196,6 +205,28 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
                   زمان اعلام نوبت های جدید: <b className="font-bold text-slate-700">{releaseLine}</b>
                 </span>
               )}
+            </div>
+          )}
+          {/* «نوبت به نام»: chosen here, once — the confirm step later only shows it */}
+          {mode !== 'member' && isLogin && (
+            <DabbehPatientPicker
+              people={picked && !patients.find(String(picked.id)) ? [...patients.people, picked] : patients.people}
+              ownerId={patients.owner.id ? String(patients.owner.id) : undefined}
+              selectedId={chosen?.id ? String(chosen.id) : null}
+              onSelect={person => {
+                setPatientId(String(person.id));
+                setPicked(person);
+              }}
+              loading={patients.loading}
+              refresh={patients.refresh}
+            />
+          )}
+          {mode === 'member' && (
+            <div className="flex flex-col px-3.5 py-2.5 mt-3.5 border border-solid rounded-xl border-slate-200" data-testid="dabbeh-sheet-patient">
+              <small className="text-xs text-slate-500">نوبت به نام</small>
+              <b className="text-sm font-bold text-slate-800">
+                {membership?.patient ? membership.patient.name || 'بیمار انتخاب‌شده' : personName(patients.owner) || 'خودم'}
+              </b>
             </div>
           )}
         </div>

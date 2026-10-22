@@ -24,9 +24,32 @@ const decode = (slug: string) => {
 
 export const isDabbehRolloutSlug = (slug?: string | null) => !!slug && DABBEH_ROLLOUT_SLUGS.includes(decode(slug));
 
+/**
+ * Set once a seat of any account was seen on this device, and never cleared (unlike the seats themselves,
+ * which leave on sign-out or an account switch): «نوبت‌های من» keeps looking for seats here, so a seat is
+ * still found after signing in again. Holds no data, only that the queue was used.
+ */
+const USED_KEY = 'dabbeh-used';
+
+export const markDabbehUsed = () => {
+  try {
+    window.localStorage.setItem(USED_KEY, '1');
+  } catch {
+    // storage blocked: the seats in the store still turn it on
+  }
+};
+
 const readOptIn = () => {
   try {
     return window.localStorage.getItem(OPT_IN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+const readUsed = () => {
+  try {
+    return window.localStorage.getItem(USED_KEY) === '1';
   } catch {
     return false;
   }
@@ -54,8 +77,9 @@ export const useDabbehOptIn = (onSlug?: string | null) => {
 };
 
 /**
- * Outside the profile («نوبت‌های من»): true only on a device that opted in or already holds a seat in a
- * rollout doctor's queue. Read straight from localStorage so nobody else even downloads the Dabbeh code.
+ * Outside the profile («نوبت‌های من»): true only on a device that opted in, holds a seat in a rollout
+ * doctor's queue, or ever did (USED_KEY). Read straight from localStorage so nobody else even downloads the
+ * Dabbeh code.
  */
 export const useDabbehOnDevice = () => {
   const [on, setOn] = useState(false);
@@ -74,9 +98,9 @@ export const useDabbehOnDevice = () => {
     try {
       const raw = window.localStorage.getItem('dabbeh-state');
       const slugs = Object.keys(JSON.parse(raw ?? '{}')?.state?.memberships ?? {});
-      setOn(readOptIn() || slugs.some(isDabbehRolloutSlug));
+      setOn(readOptIn() || readUsed() || slugs.some(isDabbehRolloutSlug));
     } catch {
-      setOn(readOptIn());
+      setOn(readOptIn() || readUsed());
     }
   }, []);
   return on;

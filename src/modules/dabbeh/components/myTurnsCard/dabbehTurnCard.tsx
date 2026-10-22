@@ -13,7 +13,7 @@ import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import type { UserInfo } from '@/modules/login/store/userInfo';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { checkSubscription, isRealBilling } from '../../billing';
 import { DABBEH_ROUTES, faNumber, faSeat, faPrice } from '../../constants';
@@ -102,6 +102,9 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
   const isApplication = useApplication();
   const { handleOpenLoginModal } = useLoginModalContext();
   const [busy, setBusy] = useState<'confirm' | 'pass' | 'leave' | null>(null);
+  // read by the countdown's end (set once per deadline): a booking on its way is not ended under it
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   const { handleOpen: openPass, handleClose: closePass, modalProps: passProps } = useModal();
   const slug = seat.doctor.slug;
@@ -111,7 +114,8 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
   const heldForPatient = seat.status === 'offered' && !!seat.offer;
   const expired = subscriptionKnown && !heldForPatient && !isSubscriptionActive(subscription);
   const state = expired ? 'expired' : seat.status;
-  const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => holdEnded(seat));
+  // a booking still on its way at zero: the service decides (it accepts a booking right after the deadline)
+  const countdown = useCountdown(state === 'offered' ? seat.offer?.holdExpiresAt : undefined, () => busyRef.current !== 'confirm' && holdEnded(seat));
   // the renewal price: what checkout charges (Plus's plan), asked only when the button shows
   const price = usePlanPrice(state === 'expired');
   /** The regular booking form for the held slot; remembered so the service still hears `booked`. */
@@ -123,11 +127,17 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
   const releaseLine = formatReleaseLine(seat.doctor.releaseAt, new Date(), { daily: true });
   const receipt = () => router.push(`${DABBEH_ROUTES.receipt}?slug=${encodeURIComponent(slug)}`);
 
-  const [changedNotice, setChangedNotice] = useState<string | null>(null);
+  /** «زمان این نوبت تغییر کرده است…», for the offer it was said about only (a later offer starts clean). */
+  const [changed, setChanged] = useState<{ offerId?: number; message: string } | null>(null);
+  const changedNotice = changed && seat.offer && changed.offerId === seat.offer.id ? changed.message : null;
   const { handleOpen: openConfirmSheet, handleClose: closeConfirm, modalProps: confirmProps } = useModal();
+  /** The held slot the sheet was opened for: it stays on screen (with «مهلت … تمام شد») if the hold runs out. */
+  const [confirmSeat, setConfirmSeat] = useState<DabbehMembership | null>(null);
+  const sheetSeat = state === 'offered' && seat.offer ? seat : confirmSeat;
 
-  /** «تأیید و ثبت نوبت»: signed in first, then the sheet that asks whose name the slot is booked in (TP5). */
+  /** «تأیید و ثبت نوبت»: signed in first, then the sheet with the slot and its locked «نوبت به نام» (TP5). */
   const openConfirm = async () => {
+    setConfirmSeat(seat);
     const { isLogin } = await loadedUser();
     if (!isLogin) {
       handleOpenLoginModal({ state: true, postLogin: () => openConfirmSheet() });
@@ -136,13 +146,16 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
     openConfirmSheet();
   };
 
-  /** Books the held slot for the chosen person; anything the clinic still asks goes to the regular form. */
+  /** Books the held slot for the locked person; anything the clinic still asks goes to the regular form. */
   const confirm = async (person: UserInfo) => {
-    if (busy) return;
+    // the hold ran out while the sheet was open: nothing to book any more (the sheet says so)
+    if (busy || state !== 'offered' || !seat.offer) return;
     setBusy('confirm');
+    let booked = false;
     try {
-      const result = await confirmQueueOffer(seat, person, { formUrl: bookingLink, isWebView });
+      const result = await confirmQueueOffer(seat, person, { formUrl: bookingLink, isWebView, isApplication });
       if (result.kind === 'done') {
+        booked = true;
         if (result.external) {
           if (isApplication) return void window.open(result.url);
           return void window.location.replace(result.url);
@@ -155,7 +168,10 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
       }
       closeConfirm();
       // a different time was held instead: say it on the card, above the new time (TP4d)
-      if (result.kind === 'changed') return void setChangedNotice(result.message);
+      if (result.kind === 'changed') {
+        const now = useDabbehStore.getState().memberships[slug]?.offer?.id ?? seat.offer?.id;
+        return void setChanged({ offerId: now, message: result.message });
+      }
       toast.error(result.message, { duration: 8000 });
     } catch {
       // the held slot stays the patient's: the regular form books it the usual way
@@ -163,6 +179,9 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
       toForm();
     } finally {
       setBusy(null);
+      // the countdown reached zero while this was on its way (and skipped its end): end it now, unless booked
+      const expiresAt = seat.offer?.holdExpiresAt ? Date.parse(seat.offer.holdExpiresAt) : NaN;
+      if (!booked && Number.isFinite(expiresAt) && serverNow() >= expiresAt) holdEnded(seat);
     }
   };
 
@@ -192,7 +211,11 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
   const waitingRows = (label: string) => (
     <InfoRows
       rows={[
-        { label, value: <span className="text-primary">{faSeat(seat.position)}</span> },
+        {
+          label,
+          // right after a hold ran out on this page the new place comes from the service — never the old one
+          value: seat.positionPending ? <span className="text-slate-400">در حال به‌روزرسانی…</span> : <span className="text-primary">{faSeat(seat.position)}</span>,
+        },
         { label: 'وضعیت:', value: 'در انتظار رسیدن نوبت' },
         ...(releaseLine ? [{ label: 'زمان اعلام نوبت های جدید:', value: releaseLine }] : []),
         ...(seat.trackingCode
@@ -284,16 +307,6 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
           <OutlineButton danger onClick={openPass} testId="dabbeh-pass-offer">
             انصراف از این نوبت
           </OutlineButton>
-          <DabbehConfirmSheet
-            isOpen={confirmProps.isOpen}
-            onClose={closeConfirm}
-            seat={seat}
-            countdown={countdown.words}
-            urgent={countdown.urgent}
-            busy={busy === 'confirm'}
-            onConfirm={confirm}
-            onOtherPerson={toForm}
-          />
           <Modal name="dabbeh-pass" title="انصراف از این نوبت" isOpen={passProps.isOpen} onClose={closePass} bodyClassName="!p-0">
             <div className="flex flex-col" data-testid="dabbeh-pass-sheet">
               <div className="flex flex-col gap-1.5 px-5 pt-4 pb-5">
@@ -349,9 +362,24 @@ export const SeatCard = ({ seat, subscriptionKnown = true }: { seat: DabbehMembe
         </>
       )}
 
+      {/* outside the states: when the hold runs out while it is open, it says so instead of vanishing */}
+      {sheetSeat?.offer && (
+        <DabbehConfirmSheet
+          isOpen={confirmProps.isOpen}
+          onClose={closeConfirm}
+          seat={sheetSeat}
+          countdown={state === 'offered' ? countdown.words : null}
+          urgent={countdown.urgent}
+          busy={busy === 'confirm'}
+          onConfirm={confirm}
+          onOtherPerson={toForm}
+        />
+      )}
+
       <DabbehLeaveSheet
         isOpen={leaveProps.isOpen}
         onClose={closeLeave}
+        busy={busy === 'leave'}
         membership={seat}
         onConfirm={async () => {
           if (busy) return;

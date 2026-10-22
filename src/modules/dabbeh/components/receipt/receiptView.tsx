@@ -5,7 +5,7 @@ import ChevronIcon from '@/common/components/icons/chevron';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useRouter } from 'next/router';
 import { toast } from 'react-hot-toast';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DABBEH_HOLD_MINUTES,
   DABBEH_ROUTES,
@@ -16,8 +16,9 @@ import {
   faPrice,
 } from '../../constants';
 import { checkSubscription, isRealBilling } from '../../billing';
-import { formatDate } from '../../functions/formatDateTime';
+import { formatDate, formatOfferVisit } from '../../functions/formatDateTime';
 import { formatReleaseLine } from '../../functions/formatReleaseAt';
+import { personName } from '../../functions/patient';
 import { useMounted } from '../../prototype';
 import { isDabbehRolloutSlug } from '../../rollout';
 import { leaveQueue, useQueueSync } from '../../queue';
@@ -266,6 +267,7 @@ export const DabbehReceiptView = () => {
   const setSubscription = useDabbehStore(state => state.setSubscription);
   const setDraft = useDabbehStore(state => state.setDraft);
   const isLogin = useUserInfoStore(state => state.isLogin);
+  const owner = useUserInfoStore(state => state.info);
   const synced = useQueueSync();
   // with real billing the card shows what Plus says, not what this device remembers
   useEffect(() => {
@@ -283,6 +285,7 @@ export const DabbehReceiptView = () => {
   const { handleOpen: openLeave, handleClose: closeLeave, modalProps: leaveProps } = useModal();
   /** Set while leaving: the seat is gone on purpose, the page goes to the doctor, not home. */
   const leavingRef = useRef(false);
+  const [leaving, setLeaving] = useState(false);
 
   const failedDoctor = failed && draft && isDabbehRolloutSlug(draft.slug) ? draft : null;
   const allowed = failedDoctor || (membership && isDabbehRolloutSlug(membership.doctor.slug));
@@ -304,6 +307,10 @@ export const DabbehReceiptView = () => {
   const seat = membership!;
   // the profile card's «زمان اعلام نوبت های جدید», kept from the visit the patient joined on
   const releaseLine = formatReleaseLine(seat.doctor.releaseAt, new Date(), { daily: true });
+  // «نوبت به نام», locked when joining (a seat from before it was asked: the account owner)
+  // (a saved person without a name never shows the owner's name instead)
+  const patientName = seat.patient ? seat.patient.name || 'بیمار انتخاب‌شده' : personName(owner);
+  const offered = seat.status === 'offered' && !!seat.offer;
   // just paid → the purchase receipt; joined with a subscription, or any later visit → the subscription status
   const showReceipt = joined && !seat.viaSubscription;
   /** Plus says the subscription is not active: nothing is reserved until renewal (same words as the card). */
@@ -341,6 +348,15 @@ export const DabbehReceiptView = () => {
                 {faSeat(seat.position)}
               </span>
             </div>
+            {patientName && (
+              <div
+                className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px] bg-white rounded-lg"
+                data-testid="dabbeh-receipt-patient"
+              >
+                <span className="text-slate-500">نوبت به نام</span>
+                <b className="font-bold truncate text-[#2B2F33]">{patientName}</b>
+              </div>
+            )}
             {releaseLine && (
               <div
                 className="flex items-center justify-between gap-3 px-3 py-2.5 text-[13px] bg-white rounded-lg"
@@ -355,10 +371,13 @@ export const DabbehReceiptView = () => {
       </section>
 
       <section className="flex flex-col gap-4 p-5 bg-white shadow-card">
-        <Note tone={subscriptionEnded ? 'warning' : 'info'}>
-          {subscriptionEnded
-            ? 'اشتراک شما تمام شده است؛ تا تمدید آن، نوبتی برایتان رزرو نمی‌شود.'
-            : `پس از رزرو نوبت برای شما، ${faNumber(DABBEH_HOLD_MINUTES)} دقیقه برای تأیید آن فرصت دارید.`}
+        {/* a slot already held: where to confirm it, not the general rule */}
+        <Note tone={subscriptionEnded && !offered ? 'warning' : 'info'}>
+          {offered
+            ? `نوبت ${formatOfferVisit(seat.offer)} برای شما رزرو شده است؛ آن را در «نوبت‌های من» تأیید کنید.`
+            : subscriptionEnded
+              ? 'اشتراک شما تمام شده است؛ تا تمدید آن، نوبتی برایتان رزرو نمی‌شود.'
+              : `پس از رزرو نوبت برای شما، ${faNumber(DABBEH_HOLD_MINUTES)} دقیقه برای تأیید آن فرصت دارید.`}
         </Note>
         {(subscription || subscriptionEnded) &&
           (showReceipt && subscription && !subscriptionEnded ? (
@@ -417,13 +436,16 @@ export const DabbehReceiptView = () => {
         isOpen={leaveProps.isOpen}
         onClose={closeLeave}
         membership={seat}
+        busy={leaving}
         onConfirm={async () => {
           if (leavingRef.current) return;
           leavingRef.current = true;
+          setLeaving(true);
           try {
             await leaveQueue(seat.doctor.slug);
           } catch (error) {
             leavingRef.current = false;
+            setLeaving(false);
             toast.error(error instanceof Error ? error.message : 'خروج از صف انجام نشد؛ دوباره تلاش کنید.');
             return;
           }

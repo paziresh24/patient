@@ -12,6 +12,8 @@ export const bookingLink = (seat: DabbehMembership) => {
   if (centerId) query.set('centerId', centerId);
   if (centerId && offer?.serviceId) query.set('serviceId', offer.serviceId);
   if (centerId && offer?.serviceId && offer?.requestCode) query.set('timeId', offer.requestCode);
+  // «نوبت به نام» locked when joining: the form starts on that person, not the account owner
+  if (seat.patient?.id) query.set('patientId', seat.patient.id);
   const qs = query.toString();
   return `/booking/${seat.doctor.slug}/${qs ? `?${qs}` : ''}`;
 };
