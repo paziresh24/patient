@@ -40,3 +40,30 @@ tell the lead in your report (so the shared rule can be deleted).
 - Looks the same or closer to the site (same radii, greys, type scale as sibling site screens); same behaviour.
 - `npx eslint <file>` has no new complaints other than the ignored dir (it is ignored; run `node --check` style
   sanity by importing nothing broken), and the dev server compiles it (the lead runs it).
+
+---
+
+# Wave 2 — one look with the site (icons + elements)
+
+Reference screens of the site (look at them in `src/modules/doctorHome/components/doctorProfileSettings*`, `src/pages/_/profile.tsx`,
+`src/modules/dashboard`, `src/common/components/layouts/appBar.tsx`, `bottomNavigation/navIcons.tsx`):
+- Page background `bg-slate-100`; content in **flat white cards** (`bg-white rounded-2xl`, 8–12px side margin, hairline `border-slate-200` or `shadow-card`), list rows separated by `divide-slate-100` lines.
+  **No glass islands, no backdrop-blur, no translucent gradients, no coloured glows** (messenger had these).
+- Headings: big bold page title at the top (`text-xl font-bold text-slate-900`), section titles small `text-primary font-medium`.
+  Detail screens use the site's **AppBar metrics**: `h-14 bg-white`, back target `h-12 w-12 rounded-full active:bg-black/[0.06]`, 16px medium title,
+  `px-5`, no divider; settings-style bars use a 20px medium title. Use `@/common/components/layouts/appBar` itself where the screen is a plain page.
+- Settings rows: coloured rounded-square icon chip (see profile page), title 15px/#222 + muted description, chevron at the end.
+- Buttons/inputs/switches/modals/sheets: the site atoms (`@/common/components/atom/*`). Radii: cards `rounded-2xl`, buttons/inputs `rounded-xl`, chips `rounded-full`.
+- Text: site greys (`text-slate-900/700/500/400`), primary `#3861fb`; numbers/time stay as they are.
+- Avatars: keep the messenger's `UserAvatar` (story ring/online dot are product features) but its sizes/rings follow the site.
+
+## Icons
+- Site icons live in `@/common/components/icons/<name>` (default export; many also named): add, alert, back, bell, calender, chat, check, chevron, close, comment, copy, edit,
+  error, eye, eyeSlash, heart, home, info, like, location, logout, password, persons, phone, plus, presence, receipt, refresh, reply, search, share, star, success,
+  threeDots, trash, userCircle, users, verify, warning, wifi… and `layouts/bottomNavigation/navIcons.tsx`. Grammar: 24×24 grid, `currentColor`, 1.5 stroke with round caps (line) or solid.
+  Size/colour through `className` (`h-5 w-5 text-slate-500`), never fixed pixel attributes in the component.
+- **Replace every inline `<svg>` that has a site equivalent** with the site icon. For a glyph the site lacks, create ONE icon file in
+  `src/modules/hami/app/icons/<Name>Icon.jsx` (shared folder: before creating, `ls` it and reuse an existing file; name by meaning, e.g. `MicIcon`, `PaperclipIcon`)
+  in the same grammar (24 grid, `fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"`, accept `{...rest}`).
+  Two workers must not create the same icon: reserve it by creating the file first (`set -o noclobber`), and if it exists already just import it.
+- Decorative/brand art (logo, empty-state illustrations, story-ring, waveform bars drawn from data, QR, chart paths) stays as SVG.

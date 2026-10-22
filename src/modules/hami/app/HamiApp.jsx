@@ -2,7 +2,7 @@
  * The Hami messenger as a part of the site (it used to be a separate app inside an iframe).
  * Entry that replaces the old src/main.jsx: providers, styles and start-up work. Client only.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { BrowserRouter, useLocation } from "react-router-dom";
 import "./utils/betaComposer";
 import "./api/client"; // fetch interceptor: 401 -> NEED_LOGIN_EVENT (login modal)
@@ -28,7 +28,8 @@ import { HAMI_MOUNT } from "./utils/hamiPaths";
 // Tells the page around the messenger where it is (it decides bottom navigation and the assistant).
 function RouteReporter({ onRouteChange }) {
   const { pathname } = useLocation();
-  useEffect(() => {
+  // Before paint: the site's bottom navigation must go away in the same frame the chat appears.
+  useLayoutEffect(() => {
     onRouteChange?.(pathname);
   }, [pathname, onRouteChange]);
   return null;
