@@ -8,19 +8,13 @@ import toast from "react-hot-toast";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import classNames from "@/common/utils/classNames";
+import SiteShareIcon from "@/common/components/icons/share";
 import { toUserMessage } from "../utils/userMessage";
-// فقط قاعده‌های مشترک با MessageAttachments و ImageGallery (file-actions-row، file-download-pill، gallery-share-button)
+// فقط قاعده‌های مشترک با MessageAttachments (file-actions-row، file-download-pill)
 import "./FileShareButton.css";
 
 export function ShareIcon({ size = 15 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="18" cy="5" r="2.5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="6" cy="12" r="2.5" stroke="currentColor" strokeWidth="2" />
-      <circle cx="18" cy="19" r="2.5" stroke="currentColor" strokeWidth="2" />
-      <path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+  return <SiteShareIcon style={{ width: size, height: size }} aria-hidden />;
 }
 
 export function RecordingShareConfirm({ opened, onConfirm, onCancel }) {
@@ -45,7 +39,7 @@ const VARIANT_CLASS = {
   icon: "h-7 w-7 min-w-7 rounded-full p-0",
   pill: "h-7 rounded-full px-[10px] text-xs font-semibold",
   overlay:
-    "h-10 w-10 rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_12px_rgba(0,0,0,0.5)] enabled:hover:bg-black/70",
+    "h-10 w-10 rounded-full bg-black/50 text-white enabled:hover:bg-black/60 enabled:active:bg-black/70",
 };
 
 /**
@@ -95,7 +89,7 @@ export default function FileShareButton({
         className={classNames(
           "file-share-btn file-share-btn--" + variant,
           "inline-flex cursor-pointer items-center justify-center gap-1 border-none font-[inherit] transition-[background,color,opacity] duration-150 disabled:cursor-not-allowed disabled:opacity-60",
-          variant !== "overlay" && "bg-primary/10 text-primary enabled:hover:bg-primary/20",
+          variant !== "overlay" && "bg-slate-100 text-slate-700 enabled:hover:bg-slate-200",
           VARIANT_CLASS[variant] ?? VARIANT_CLASS.icon,
           className
         )}

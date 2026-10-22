@@ -15,7 +15,7 @@ import { toPersianDigits } from "../../utils/persianDate";
 import Button from "@/common/components/atom/button";
 import SiteSwitch from "@/common/components/atom/switch";
 import { cn, HR } from "./hrUi";
-
+import CloseIcon from "@/common/components/icons/close";
 const TOGGLES = [
   ["visits", "ویزیت‌ها", null],
   ["meds", "داروها", null],
@@ -131,9 +131,7 @@ export default function HealthRecordScopeSheet({
         <div className={HR.sheetHead}>
           <div className={HR.sheetTitle}>{who} چه ببیند؟</div>
           <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <CloseIcon className="h-5 w-5" aria-hidden />
           </button>
         </div>
       }

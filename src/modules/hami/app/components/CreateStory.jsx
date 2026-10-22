@@ -17,6 +17,17 @@ import {
   markStoryPhotoRulesAcked,
 } from "../utils/storyPhotoRules";
 import { toUserMessage } from "../utils/userMessage";
+import BackIcon from "@/common/components/icons/back";
+import CloseIcon from "@/common/components/icons/close";
+import TrashIcon from "@/common/components/icons/trash";
+import CheckIcon from "@/common/components/icons/check";
+import ImageIcon from "../icons/ImageIcon";
+import SendIcon from "../icons/SendIcon";
+import BlockIcon from "../icons/BlockIcon";
+import TextIcon from "../icons/TextIcon";
+import LinkIcon from "../icons/LinkIcon";
+import BoldIcon from "../icons/BoldIcon";
+import AlignCenterIcon from "../icons/AlignCenterIcon";
 
 /** استخراج دامنه از آدرس برای نمایش عنوان دکمه وقتی عنوان خالی است */
 function getDomainFromUrl(u) {
@@ -32,59 +43,16 @@ function getDomainFromUrl(u) {
 }
 
 const Icons = {
-  back: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M19 12H5M12 19l-7-7 7-7" />
-    </svg>
-  ),
-  text: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 7V4h16v3M9 20h6M12 4v16" />
-    </svg>
-  ),
-  image: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-      <circle cx="8.5" cy="8.5" r="1.5" />
-      <path d="m21 15-5-5L5 21" />
-    </svg>
-  ),
-  link: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-    </svg>
-  ),
-  send: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m22 2-7 20-4-9-9-4Z" />
-      <path d="M22 2 11 13" />
-    </svg>
-  ),
-  close: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  ),
-  delete: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
-      <line x1="10" y1="11" x2="10" y2="17" />
-      <line x1="14" y1="11" x2="14" y2="17" />
-    </svg>
-  ),
-  bold: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6zM6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z" />
-    </svg>
-  ),
-  center: (
-    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <line x1="3" y1="6" x2="21" y2="6" />
-      <line x1="6" y1="12" x2="18" y2="12" />
-      <line x1="4" y1="18" x2="20" y2="18" />
-    </svg>
-  ),
+  back: <BackIcon className="h-6 w-6" aria-hidden />,
+  text: <TextIcon className="h-[22px] w-[22px]" />,
+  image: <ImageIcon className="h-[22px] w-[22px]" />,
+  link: <LinkIcon className="h-[22px] w-[22px]" />,
+  send: <SendIcon className="h-[22px] w-[22px]" />,
+  close: <CloseIcon className="h-5 w-5" aria-hidden />,
+  delete: <TrashIcon className="h-5 w-5" aria-hidden />,
+  bold: <BoldIcon className="h-5 w-5" />,
+  center: <AlignCenterIcon className="h-5 w-5" />,
+  save: <CheckIcon className="h-5 w-5" aria-hidden />,
 };
 
 const MAX_TEXT_BLOCK_LENGTH = 150;
@@ -152,15 +120,17 @@ function blockDurationLabel(duration) {
 }
 
 const ROOT_CLS =
-  "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-[#e8e8e8] h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-[linear-gradient(165deg,#1a1b2e_0%,#16213e_40%,#0f3460_100%)]";
-const HEADER_CLS = "flex items-center justify-between gap-3 pb-3 pt-[calc(12px+env(safe-area-inset-top,0px))] ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 min-w-0";
-const HEADER_TITLE_CLS = "flex-1 min-w-0 text-center text-base font-semibold tracking-[0.02em] opacity-95 truncate";
+  "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-[#e8e8e8] h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-slate-900";
+const ROOT_LIGHT_CLS =
+  "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-slate-900 h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-slate-100";
+const HEADER_CLS = "flex items-center justify-between gap-3 pb-3 pt-[calc(12px+env(safe-area-inset-top,0px))] ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 min-w-0 h-14";
+const HEADER_TITLE_CLS = "flex-1 min-w-0 text-center text-base font-medium truncate";
 const ICON_BTN_CLS =
-  "inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-lg border-0 bg-transparent cursor-pointer text-white/85 hover:text-white hover:bg-white/10 transition-colors";
+  "inline-flex items-center justify-center shrink-0 w-12 h-12 rounded-full border-0 bg-transparent cursor-pointer text-white active:bg-white/10 transition-colors";
 const SEND_BTN_CLS =
-  "inline-flex items-center justify-center shrink-0 rounded-full border-0 bg-primary text-white cursor-pointer shadow-[0_6px_22px_rgba(59,130,246,0.45)] hover:scale-[1.06] hover:shadow-[0_8px_26px_rgba(59,130,246,0.55)] transition-[transform,box-shadow] duration-200 disabled:cursor-default";
+  "inline-flex items-center justify-center shrink-0 rounded-full border-0 bg-primary text-white cursor-pointer active:opacity-90 transition-opacity duration-200 disabled:cursor-default";
 const MODAL_ICON_BTN_CLS =
-  "inline-flex items-center justify-center shrink-0 w-9 h-9 rounded-lg border-0 cursor-pointer transition-colors";
+  "inline-flex items-center justify-center shrink-0 w-10 h-10 rounded-full border-0 cursor-pointer transition-colors";
 const SPINNER_CLS = "inline-block w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin";
 
 const CANVAS_BG = [
@@ -189,14 +159,14 @@ const TEXT_SIZE_CLS = { small: "text-[0.8rem]", medium: "text-[0.95rem]", large:
 const SIZE_BTN_FONT = { small: "text-xs", medium: "text-[0.95rem]", large: "text-[1.2rem]" };
 
 const PLACEHOLDER_CLS =
-  "flex flex-col items-center justify-center gap-2.5 p-7 border-2 border-dashed border-white/35 rounded-2xl bg-black/50 backdrop-blur-[10px] text-white text-[0.9rem] cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.25)] transition-colors hover:border-white/55 hover:bg-black/65";
+  "flex flex-col items-center justify-center gap-2.5 p-7 border-2 border-dashed border-white/35 rounded-2xl bg-black/50 text-white text-[0.9rem] cursor-pointer transition-colors hover:border-white/55 hover:bg-black/65";
 const PLACEHOLDER_SMALL_CLS =
   "!flex-row !px-4 !py-2.5 !gap-1.5 !text-[0.85rem] !bg-black/55 !border-solid !border-white/25 hover:!bg-black/70 hover:!border-white/40";
 
-function StoryHeader({ title, onBack, children }) {
+function StoryHeader({ title, onBack, children, light = false }) {
   return (
-    <header className={HEADER_CLS}>
-      <button type="button" className={ICON_BTN_CLS} onClick={onBack} aria-label="بازگشت">
+    <header className={classNames(HEADER_CLS, light && "bg-white text-slate-900")}>
+      <button type="button" className={classNames(ICON_BTN_CLS, light && "!text-slate-900 active:!bg-black/[0.06]")} onClick={onBack} aria-label="بازگشت">
         {Icons.back}
       </button>
       <span className={HEADER_TITLE_CLS}>{title}</span>
@@ -226,29 +196,26 @@ function CreateStoryBlockedView({ block, onBack }) {
   const duration = blockDurationLabel(block?.duration);
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-4 px-5 pt-7 pb-16 text-center">
-      <div className="w-[min(100%,22rem)] px-5 py-[22px] rounded-[18px] border border-[rgba(232,93,76,0.35)] shadow-[0_16px_40px_rgba(0,0,0,0.28)] bg-[radial-gradient(120%_80%_at_100%_0%,rgba(232,93,76,0.2),transparent_55%),rgba(0,0,0,0.32)]">
+      <div className="w-[min(100%,22rem)] px-5 py-[22px] rounded-2xl border border-slate-200 bg-white">
         <span
-          className="inline-flex items-center justify-center w-[52px] h-[52px] mb-2.5 rounded-2xl text-[#ff9b8f] bg-[rgba(232,93,76,0.18)] border border-[rgba(232,93,76,0.32)]"
+          className="inline-flex items-center justify-center w-[52px] h-[52px] mb-2.5 rounded-full text-red-600 bg-red-50"
           aria-hidden
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <path d="m4.9 4.9 14.2 14.2" />
-          </svg>
+          <BlockIcon className="h-7 w-7" />
         </span>
-        <p className="m-0 mb-2 text-[0.76rem] font-extrabold tracking-[0.02em] text-[#ff9b8f]">محدودیت انتشار استوری</p>
-        <h2 className="m-0 mb-3.5 text-[1.12rem] font-extrabold leading-[1.55] text-[#ffe8e5]">امکان ساخت استوری برای شما غیرفعال است</h2>
-        <div className="text-start px-3.5 py-3 rounded-xl bg-white/[0.06] border border-white/[0.08]">
-          <span className="block mb-1.5 text-[0.78rem] font-bold text-white/55">دلیل:</span>
-          <p className="m-0 max-w-full text-[0.95rem] leading-[1.75] text-white/90 whitespace-pre-wrap">
+        <p className="m-0 mb-2 text-xs font-medium text-red-600">محدودیت انتشار استوری</p>
+        <h2 className="m-0 mb-3.5 text-base font-bold leading-[1.8] text-slate-900">امکان ساخت استوری برای شما غیرفعال است</h2>
+        <div className="text-start px-3.5 py-3 rounded-xl bg-slate-50">
+          <span className="block mb-1.5 text-xs font-medium text-slate-500">دلیل:</span>
+          <p className="m-0 max-w-full text-sm leading-[1.9] text-slate-900 whitespace-pre-wrap">
             {block?.reason?.trim() || "مدیر انتشار استوری را برای شما محدود کرده است."}
           </p>
         </div>
-        {duration && <p className="m-0 mt-3 text-[0.86rem] text-white/55">مدت محدودیت: {duration}</p>}
+        {duration && <p className="m-0 mt-3 text-[13px] text-slate-500">مدت محدودیت: {duration}</p>}
       </div>
       <button
         type="button"
-        className="mt-1 px-[22px] py-2.5 border-0 rounded-xl bg-white/[0.12] text-white font-[inherit] cursor-pointer hover:bg-white/20"
+        className="mt-1 h-12 px-6 border-0 rounded-xl bg-primary text-white font-medium font-[inherit] cursor-pointer active:opacity-90"
         onClick={onBack}
       >
         بازگشت
@@ -260,8 +227,8 @@ function CreateStoryBlockedView({ block, onBack }) {
 function CreateStoryAccessLoading() {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-3.5 px-5 pt-7 pb-16 text-center">
-      <div className="w-9 h-9 rounded-full border-[3px] border-white/15 border-t-white/85 animate-spin" aria-hidden />
-      <p className="m-0 text-[0.92rem] text-white/65">در حال بررسی دسترسی…</p>
+      <div className="w-9 h-9 rounded-full border-[3px] border-slate-200 border-t-primary animate-spin" aria-hidden />
+      <p className="m-0 text-sm text-slate-500">در حال بررسی دسترسی…</p>
     </div>
   );
 }
@@ -523,8 +490,8 @@ export default function CreateStory() {
 
   if (access.loading) {
     return (
-      <div className={ROOT_CLS} dir="rtl">
-        <StoryHeader title="افزودن استوری" onBack={() => navigate(-1)} />
+      <div className={ROOT_LIGHT_CLS} dir="rtl">
+        <StoryHeader light title="افزودن استوری" onBack={() => navigate(-1)} />
         <CreateStoryAccessLoading />
       </div>
     );
@@ -532,8 +499,8 @@ export default function CreateStory() {
 
   if (isStoryCreationBlocked) {
     return (
-      <div className={ROOT_CLS} dir="rtl">
-        <StoryHeader title="افزودن استوری" onBack={() => navigate(-1)} />
+      <div className={ROOT_LIGHT_CLS} dir="rtl">
+        <StoryHeader light title="افزودن استوری" onBack={() => navigate(-1)} />
         <CreateStoryBlockedView block={access.block} onBack={() => navigate(-1)} />
       </div>
     );
@@ -583,7 +550,7 @@ export default function CreateStory() {
               </div>
               <button
                 type="button"
-                className="absolute top-3 start-3 z-10 flex items-center justify-center w-9 h-9 rounded-full border-2 border-white/50 bg-black/60 backdrop-blur-[8px] text-white cursor-pointer shadow-[0_2px_12px_rgba(0,0,0,0.35)] transition-colors hover:bg-black/80 hover:border-white/80"
+                className="absolute top-3 start-3 z-10 flex items-center justify-center w-12 h-12 rounded-full border-0 bg-black/60 text-white cursor-pointer transition-colors active:bg-black/80"
                 onClick={removeImage}
                 aria-label="حذف عکس"
               >
@@ -598,7 +565,7 @@ export default function CreateStory() {
                 <div
                   key={i}
                   className={classNames(
-                    "px-[18px] py-3.5 rounded-[14px] bg-black/50 backdrop-blur-[10px] text-white leading-normal cursor-pointer border border-white/15 shadow-[0_2px_12px_rgba(0,0,0,0.2)] transition-[background-color,transform] duration-150 hover:bg-black/65 hover:scale-[1.01]",
+                    "px-[18px] py-3.5 rounded-2xl bg-black/50 text-white leading-normal cursor-pointer transition-colors duration-150 hover:bg-black/65",
                     b.size && TEXT_SIZE_CLS[b.size],
                     b.align && "text-center",
                   )}
@@ -760,11 +727,7 @@ export default function CreateStory() {
               </button>
             )}
             <button type="button" className={classNames(MODAL_ICON_BTN_CLS, "bg-primary text-white")} onClick={saveTextBlock} aria-label="ذخیره">
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
-                <polyline points="17 21 17 13 7 13 7 21" />
-                <polyline points="7 3 7 8 15 8" />
-              </svg>
+              {Icons.save}
             </button>
           </div>
         </div>
@@ -786,9 +749,7 @@ export default function CreateStory() {
           <div className="flex items-center justify-end gap-2.5 mt-1">
             {(!buttonLabel.trim() || buttonUrl.trim()) && (
               <button type="button" className={classNames(MODAL_ICON_BTN_CLS, "bg-primary text-white")} onClick={saveButton} aria-label="تأیید">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
+                {Icons.save}
               </button>
             )}
           </div>

@@ -12,7 +12,12 @@ import { showSuccessToast, showErrorToast } from "../utils/notifications";
 import UserAvatar from "./UserAvatar";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import AppSheetModal from "./AppSheetModal";
-import "../styles/app-sheet-modal.css";
+import Button from "@/common/components/atom/button";
+import Switch from "@/common/components/atom/switch";
+import Loading from "@/common/components/atom/loading";
+import CloseIcon from "@/common/components/icons/close";
+import CheckIcon from "@/common/components/icons/check";
+import PlusIcon from "@/common/components/icons/plus";
 import classNames from "@/common/utils/classNames";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -43,21 +48,22 @@ const MODE_CARDS = [
   },
 ];
 
-const MUTED = "text-[color:var(--asm-muted)]";
-const LINE = "border-[color:var(--asm-line)]";
-const CTRL_BG = "bg-[color-mix(in_srgb,var(--asm-bg)_80%,transparent)]";
+const MUTED = "text-slate-500";
 const RESET_BTN =
-  "clu-reset cursor-pointer border-0 bg-transparent p-0 text-[0.72rem] font-bold text-primary";
+  "clu-reset cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-primary";
+const SECTION = "clu-section flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3";
+const STEP_BTN =
+  "clu-stepper__btn flex h-11 cursor-pointer touch-manipulation items-center justify-center rounded-xl border-0 bg-slate-100 text-slate-700 [-webkit-tap-highlight-color:transparent] enabled:active:bg-slate-200 disabled:cursor-default disabled:opacity-40";
 
 const modeClass = (selected) =>
   classNames(
-    "clu-mode grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-2 rounded-[10px] border-[1.5px] px-2.5 py-2 text-start text-inherit",
-    selected ? "is-selected border-primary bg-primary/[0.07]" : classNames(LINE, CTRL_BG)
+    "clu-mode grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-inherit",
+    selected ? "is-selected border-primary bg-primary/5" : "border-slate-200 bg-white"
   );
 const checkClass = (selected) =>
   classNames(
-    "clu-mode__check grid size-[22px] place-items-center rounded-full text-[0.72rem] font-extrabold text-white",
-    selected && "bg-primary"
+    "clu-mode__check grid size-6 place-items-center rounded-full text-white",
+    selected ? "bg-primary" : "border border-slate-300"
   );
 
 function hoursHint(hours) {
@@ -93,9 +99,9 @@ function Stepper({
   };
 
   return (
-    <div className={classNames("clu-field", disabled && "is-disabled pointer-events-none opacity-[0.72]")}>
+    <div className={classNames("clu-field", disabled && "is-disabled pointer-events-none opacity-70")}>
       <div className="clu-field__head mb-2 flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-[0.88rem] font-bold">{label}</label>
+        <label htmlFor={id} className="text-sm font-medium text-slate-900">{label}</label>
         {isCustom && !disabled && (
           <button type="button" className={RESET_BTN} onClick={onClear}>
             برگرد به سراسری
@@ -105,20 +111,20 @@ function Stepper({
       <div className="clu-stepper grid grid-cols-[44px_1fr_44px] items-stretch gap-2" dir="ltr">
         <button
           type="button"
-          className={classNames("clu-stepper__btn h-10 cursor-pointer touch-manipulation rounded-xl border text-[1.2rem] font-bold text-[color:var(--asm-text)] [-webkit-tap-highlight-color:transparent] enabled:active:scale-[0.96] disabled:cursor-default disabled:opacity-35", LINE, CTRL_BG)}
+          className={STEP_BTN}
           aria-label="کم کردن"
           disabled={disabled || base <= min}
           onClick={() => bump(-1)}
         >
-          −
+          <span className="h-0.5 w-4 rounded-full bg-current" aria-hidden />
         </button>
-        <div className={classNames("clu-stepper__mid flex min-h-10 flex-col items-center justify-center rounded-xl border px-2 py-0.5 focus-within:border-primary/50 focus-within:shadow-[0_0_0_3px_rgba(56,97,251,0.12)]", LINE, disabled ? "bg-[color-mix(in_srgb,var(--asm-bg)_70%,#e2e8f0)]" : CTRL_BG)}>
+        <div className={classNames("clu-stepper__mid flex min-h-11 flex-col items-center justify-center rounded-xl bg-slate-100 px-2 py-0.5 focus-within:bg-white focus-within:ring-1 focus-within:ring-primary", disabled && "bg-slate-100/60")}>
           <input
             id={id}
             type="text"
             inputMode="numeric"
             pattern="[0-9]*"
-            className="clu-stepper__input w-full border-0 bg-transparent p-0 text-center text-[1.15rem] font-extrabold text-[color:var(--asm-text)] focus:outline-none"
+            className="clu-stepper__input w-full border-0 bg-transparent p-0 text-center text-lg font-bold text-slate-900 focus:outline-none"
             placeholder={String(placeholder ?? "")}
             value={value ?? ""}
             disabled={disabled}
@@ -134,19 +140,19 @@ function Stepper({
               if (Number.isFinite(n)) onChange(Math.max(min, n));
             }}
           />
-          {unit && <span className={classNames("clu-stepper__unit text-[0.7rem] font-bold", MUTED)}>{unit}</span>}
+          {unit && <span className={classNames("clu-stepper__unit text-[11px]", MUTED)}>{unit}</span>}
         </div>
         <button
           type="button"
-          className={classNames("clu-stepper__btn h-10 cursor-pointer touch-manipulation rounded-xl border text-[1.2rem] font-bold text-[color:var(--asm-text)] [-webkit-tap-highlight-color:transparent] enabled:active:scale-[0.96] disabled:cursor-default disabled:opacity-35", LINE, CTRL_BG)}
+          className={STEP_BTN}
           aria-label="زیاد کردن"
           disabled={disabled}
           onClick={() => bump(1)}
         >
-          +
+          <PlusIcon className="h-5 w-5" aria-hidden />
         </button>
       </div>
-      {hint && <p className={classNames("clu-hint mb-0 mt-2 text-[0.78rem] leading-normal", MUTED)}>{hint}</p>}
+      {hint && <p className={classNames("clu-hint mb-0 mt-2 text-xs leading-normal", MUTED)}>{hint}</p>}
     </div>
   );
 }
@@ -155,23 +161,15 @@ function SwitchRow({ label, hint, checked, onChange, onClear, isCustom }) {
   return (
     <div className="clu-switch-row flex items-start justify-between gap-3">
       <div className="clu-switch-row__text min-w-0">
-        <strong className="block text-[0.86rem] font-bold">{label}</strong>
-        {hint && <p className={classNames("mb-0 mt-1 text-[0.75rem] leading-[1.45]", MUTED)}>{hint}</p>}
+        <strong className="block text-sm font-medium text-slate-900">{label}</strong>
+        {hint && <p className={classNames("mb-0 mt-1 text-xs leading-[1.6]", MUTED)}>{hint}</p>}
         {isCustom && (
           <button type="button" className={RESET_BTN} onClick={onClear}>
             برگرد به سراسری
           </button>
         )}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        className={classNames("clu-switch relative h-7 w-12 shrink-0 cursor-pointer rounded-full border-0 p-0 [direction:ltr]", checked ? "is-on bg-primary" : "bg-slate-300")}
-        onClick={() => onChange(!checked)}
-      >
-        <span className={classNames("clu-switch__knob absolute left-[3px] top-[3px] size-[22px] rounded-full bg-white shadow-[0_1px_4px_rgba(15,23,42,0.2)] transition-transform duration-[180ms] ease-in-out", checked && "translate-x-5")} />
-      </button>
+      <Switch checked={!!checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="shrink-0" />
     </div>
   );
 }
@@ -276,49 +274,44 @@ export default function ChatLifecycleUserOverrideModal({
       onClose={onClose}
       className="clu-modal"
       header={
-        <header className="asm-header">
-          <div className="asm-header__lead">
+        <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div className="flex min-w-0 items-center gap-3">
             <UserAvatar
               remoteId={userRemoteId}
               fullName={userDisplayName || ""}
               avatarUrl={
                 userRemoteId != null ? getPazireshAvatarUrl(userRemoteId) : undefined
               }
-              className="asm-header__media"
+              className="size-10 shrink-0"
               alt={userDisplayName || "آواتار کاربر"}
             />
-            <div className="asm-header__text">
-              <h2 className="asm-header__title">
+            <div className="min-w-0">
+              <h2 className="m-0 truncate text-base font-bold leading-6 text-slate-900">
                 {userDisplayName || `کاربر ${userRemoteId}`}
               </h2>
-              <p className="asm-header__subtitle">تنظیم بستن گفتگو · فقط همین نفر</p>
+              <p className="m-0 text-xs text-slate-500">تنظیم بستن گفتگو · فقط همین نفر</p>
             </div>
           </div>
-          <button type="button" className="asm-header__close" onClick={onClose} aria-label="بستن">
-            ×
+          <button type="button" className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-600 active:bg-slate-100" onClick={onClose} aria-label="بستن">
+            <CloseIcon className="h-5 w-5" />
           </button>
         </header>
       }
       footer={
         loading ? null : (
-          <div className={classNames("clu-footer flex shrink-0 flex-col gap-2 border-t pb-[max(14px,env(safe-area-inset-bottom,0px))] pt-3", LINE)}>
-            <div className="clu-footer__primary grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-2 [&_.asm-btn]:w-full [&_.asm-btn]:flex-none [&_.asm-btn]:whitespace-nowrap">
-              <button
-                type="button"
-                className="asm-btn asm-btn--primary"
-                onClick={handleSave}
-                disabled={saving}
-              >
+          <div className="clu-footer flex shrink-0 flex-col gap-2 border-t border-slate-100 pb-[max(14px,env(safe-area-inset-bottom,0px))] pt-3">
+            <div className="clu-footer__primary grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-2">
+              <Button type="button" block onClick={handleSave} disabled={saving} loading={saving}>
                 {saving ? "در حال ذخیره..." : "ذخیره"}
-              </button>
-              <button type="button" className="asm-btn" onClick={onClose}>
+              </Button>
+              <Button type="button" variant="secondary" block onClick={onClose}>
                 انصراف
-              </button>
+              </Button>
             </div>
             {hasOverride && (
               <button
                 type="button"
-                className={classNames("clu-footer__clear cursor-pointer border-0 bg-transparent px-1 pb-0.5 pt-1.5 text-center text-[0.78rem] font-bold leading-[1.4] enabled:hover:text-red-700 disabled:cursor-default disabled:opacity-50", MUTED)}
+                className={classNames("clu-footer__clear cursor-pointer border-0 bg-transparent px-1 pb-0.5 pt-1.5 text-center text-xs font-medium leading-[1.4] enabled:active:text-red-700 disabled:cursor-default disabled:opacity-50", MUTED)}
                 onClick={handleClear}
                 disabled={clearing}
               >
@@ -330,17 +323,17 @@ export default function ChatLifecycleUserOverrideModal({
       }
     >
       {loading ? (
-        <div className={classNames("clu-modal__loading px-3 py-9 text-center", MUTED)}>در حال بارگذاری...</div>
+        <div className="clu-modal__loading flex justify-center px-3 py-9 text-primary"><Loading className="h-8 w-8" /></div>
       ) : (
         <div className="clu-modal__body flex flex-col gap-3 pb-1">
           {error && (
-            <p className="clu-modal__error m-0 rounded-xl border border-red-700/15 bg-red-50 px-3 py-2.5 text-[0.85rem] text-red-700 [[data-theme=dark]_&]:border-red-400/25 [[data-theme=dark]_&]:bg-red-900/30 [[data-theme=dark]_&]:text-red-200" role="alert">
+            <p className="clu-modal__error m-0 rounded-xl bg-red-50 px-3 py-2.5 text-[0.85rem] text-red-700" role="alert">
               {error}
             </p>
           )}
 
-          <section className={classNames("clu-section flex flex-col gap-3 rounded-[14px] border bg-[var(--asm-bg-soft)] p-3", LINE)}>
-            <h3 className="m-0 text-[0.88rem] font-extrabold">بستن خودکار</h3>
+          <section className={SECTION}>
+            <h3 className="m-0 text-sm font-medium text-primary">بستن خودکار</h3>
             <Stepper
               id="clu_auto_close_hours"
               label="گفتگو بعد از چند ساعت بسته شود؟"
@@ -368,9 +361,9 @@ export default function ChatLifecycleUserOverrideModal({
             />
           </section>
 
-          <section className={classNames("clu-section flex flex-col gap-3 rounded-[14px] border bg-[var(--asm-bg-soft)] p-3", LINE)}>
-            <h3 className="m-0 text-[0.88rem] font-extrabold">بعد از بستن گفتگو</h3>
-            <p className={classNames("clu-section__desc -mt-2 mb-0 text-[0.76rem]", MUTED)}>اگر بخواهد دوباره پیام بدهد چه شود؟</p>
+          <section className={SECTION}>
+            <h3 className="m-0 text-sm font-medium text-primary">بعد از بستن گفتگو</h3>
+            <p className={classNames("clu-section__desc -mt-2 mb-0 text-xs", MUTED)}>اگر بخواهد دوباره پیام بدهد چه شود؟</p>
 
             <div className="clu-modes flex flex-col gap-2" role="radiogroup" aria-label="رفتار بعد از بستن">
               <button
@@ -381,14 +374,14 @@ export default function ChatLifecycleUserOverrideModal({
                 onClick={() => setField("closed_chat_mode", null)}
               >
                 <span className="clu-mode__body flex min-w-0 flex-col gap-0.5">
-                  <strong className="text-[0.88rem] font-bold">مثل تنظیمات سراسری شما</strong>
-                  <span className={classNames("text-[0.75rem] leading-[1.45]", MUTED)}>
+                  <strong className="text-sm font-medium text-slate-900">مثل تنظیمات سراسری شما</strong>
+                  <span className={classNames("text-xs leading-[1.6]", MUTED)}>
                     {MODE_CARDS.find((m) => m.value === effective.closed_chat_mode)?.title ||
                       "همان چیزی که در تنظیمات کلی گذاشته‌اید"}
                   </span>
                 </span>
                 <span className={checkClass(form.closed_chat_mode == null)} aria-hidden>
-                  {form.closed_chat_mode == null ? "✓" : ""}
+                  {form.closed_chat_mode == null ? <CheckIcon className="h-3.5 w-3.5" /> : null}
                 </span>
               </button>
 
@@ -404,11 +397,11 @@ export default function ChatLifecycleUserOverrideModal({
                     onClick={() => setField("closed_chat_mode", card.value)}
                   >
                     <span className="clu-mode__body flex min-w-0 flex-col gap-0.5">
-                      <strong className="text-[0.88rem] font-bold">{card.title}</strong>
-                      <span className={classNames("text-[0.75rem] leading-[1.45]", MUTED)}>{card.hint}</span>
+                      <strong className="text-sm font-medium text-slate-900">{card.title}</strong>
+                      <span className={classNames("text-xs leading-[1.6]", MUTED)}>{card.hint}</span>
                     </span>
                     <span className={checkClass(selected)} aria-hidden>
-                      {selected ? "✓" : ""}
+                      {selected ? <CheckIcon className="h-3.5 w-3.5" /> : null}
                     </span>
                   </button>
                 );
@@ -444,8 +437,8 @@ export default function ChatLifecycleUserOverrideModal({
                   onClear={() => setField("closed_reply_days_limit", null)}
                   isCustom={form.closed_reply_days_limit != null}
                 />
-                <div className="clu-subpanel flex flex-col gap-3 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-3">
-                  <p className="clu-subpanel__title m-0 text-[0.75rem] font-bold text-primary">تنظیمات درخواست</p>
+                <div className="clu-subpanel flex flex-col gap-3 rounded-xl bg-slate-50 p-3">
+                  <p className="clu-subpanel__title m-0 text-xs font-medium text-primary">تنظیمات درخواست</p>
                   <SwitchRow
                     label="از او دلیل بپرس"
                     hint="باید بنویسد چرا می‌خواهد دوباره حرف بزند."

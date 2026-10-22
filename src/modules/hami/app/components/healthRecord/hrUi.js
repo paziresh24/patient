@@ -20,22 +20,22 @@ export const notifySuccess = (message) => {
   toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message);
 };
 
-/** Edge-to-edge white block on phones, a rounded bordered card on wide screens. */
-export const CARD = "border-y border-slate-100 bg-white md:overflow-hidden md:rounded-xl md:border md:border-slate-200";
+/** The site's flat white card: rounded-2xl, hairline border, sits on slate-100. */
+export const CARD = "overflow-hidden rounded-2xl border border-slate-200 bg-white";
 
 export const HR = {
   // ---- page frame ----
-  page: "min-h-full overflow-x-hidden bg-slate-50 pb-[calc(96px+env(safe-area-inset-bottom,0px))] text-slate-900",
-  top: "sticky top-0 z-10 border-b border-slate-100 bg-white",
+  page: "min-h-full overflow-x-hidden bg-slate-100 pb-[calc(96px+env(safe-area-inset-bottom,0px))] text-slate-900",
+  top: "sticky top-0 z-10 bg-white",
   inner: "mx-auto w-full max-w-[760px]",
-  body: "mx-auto flex w-full max-w-[760px] flex-col gap-4 pt-4 md:px-4 md:pt-5",
-  head: "flex min-h-14 items-center gap-1 px-3",
-  title: "m-0 ps-1 text-lg font-bold text-slate-800",
+  body: "mx-auto flex w-full max-w-[760px] flex-col gap-4 px-3 pt-3 md:px-4 md:pt-5",
+  head: "flex h-14 items-center gap-1 px-2",
+  title: "m-0 ps-1 text-base font-medium text-slate-900",
 
   // ---- rounded filter chips ----
   chipsBase: "flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-  chipsTop: "px-3 pb-2.5 md:px-4",
-  chipsFilter: "px-4 md:px-1",
+  chipsTop: "bg-white px-3 pb-2.5 md:px-4",
+  chipsFilter: "px-1",
   chipsFree: "px-0",
   chip: "inline-flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 text-[13px] text-slate-700 transition-colors hover:border-slate-300",
   chipOn: "border-primary bg-primary text-white hover:border-primary",
@@ -45,8 +45,8 @@ export const HR = {
 
   // ---- row groups ----
   block: "flex flex-col gap-1.5",
-  blockHead: "flex items-center justify-between px-4 md:px-1",
-  blockTitle: "m-0 text-sm font-bold text-primary",
+  blockHead: "flex items-center justify-between px-1",
+  blockTitle: "m-0 text-sm font-medium text-primary",
   group: cn("m-0 list-none p-0", CARD),
   row: "relative flex min-h-[60px] items-center gap-1 pe-2 before:pointer-events-none before:absolute before:end-0 before:start-[68px] before:top-0 before:h-px before:bg-slate-100 before:content-[''] first:before:hidden has-[>button[data-hit]:not(:disabled)]:hover:bg-slate-50",
   rowStack: "flex-wrap",
@@ -63,16 +63,16 @@ export const HR = {
 
   // ---- round icon next to a row ----
   avatar:
-    "inline-flex h-[42px] w-[42px] flex-none items-center justify-center overflow-hidden rounded-full bg-primary/10 text-base font-bold text-primary [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
+    "inline-flex h-[42px] w-[42px] flex-none items-center justify-center overflow-hidden rounded-xl bg-primary/10 text-base font-bold text-primary [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
   avatarKind: {
-    person: "text-white",
+    person: "rounded-full text-white",
     medication: "bg-teal-50 text-teal-600",
     measurement: "bg-rose-50 text-rose-600",
     condition: "bg-amber-50 text-amber-600",
     vaccine: "bg-violet-50 text-violet-600",
     note: "bg-slate-100 text-slate-500",
   },
-  avatarThumb: "rounded-[10px]",
+  avatarThumb: "rounded-xl",
   thumbBtn:
     "inline-flex h-11 w-11 flex-none items-center justify-center overflow-hidden rounded-[10px] border border-slate-200 bg-slate-50 p-0 text-slate-500 [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
 
@@ -90,17 +90,17 @@ export const HR = {
   rxItems: "mt-0.5 flex flex-col gap-0.5",
 
   // ---- buttons ----
-  iconBtn: "inline-flex h-10 w-10 flex-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-50 hover:text-slate-900",
-  itemMenu: "text-slate-400",
+  iconBtn: "inline-flex h-12 w-12 flex-none items-center justify-center rounded-full text-slate-700 active:bg-black/[0.06]",
+  itemMenu: "!h-10 !w-10 text-slate-400",
   textBtn: "min-h-10 flex-none rounded-lg px-3 text-sm font-semibold text-primary hover:bg-slate-50",
   textBtnFaint: "font-medium text-slate-500 opacity-80",
   textBtnDanger: "text-red-600",
   pdf: "mt-0.5 min-h-7 self-start p-0 no-underline",
   actions: "mt-2 flex gap-2",
-  fab: "fixed bottom-[calc(20px+env(safe-area-inset-bottom,0px))] left-1/2 z-20 inline-flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full bg-primary px-6 text-[15px] font-bold text-white shadow-[0_4px_14px_rgba(56,97,251,0.3)] md:left-[max(24px,calc(50%-380px+16px))] md:translate-x-0",
+  fab: "fixed bottom-[calc(20px+env(safe-area-inset-bottom,0px))] left-1/2 z-20 inline-flex min-h-12 -translate-x-1/2 items-center gap-1.5 rounded-full bg-primary px-6 text-[15px] font-bold text-white shadow-card md:left-[max(24px,calc(50%-380px+16px))] md:translate-x-0",
 
   // ---- summary ----
-  notice: "mx-3 rounded-xl bg-primary/10 px-4 py-3.5 md:mx-0",
+  notice: "rounded-2xl bg-primary/10 px-4 py-3.5",
   stats: cn("grid grid-cols-4 [@media(max-width:420px)]:grid-cols-2", CARD),
   stat: "flex min-h-[76px] flex-col items-center justify-center gap-0.5 border-slate-100 px-1 py-3 hover:bg-slate-50 [&:not(:first-child)]:border-s [@media(max-width:420px)]:[&:nth-child(3)]:border-s-0 [@media(max-width:420px)]:[&:nth-child(n+3)]:border-t",
   statN: "text-[22px] font-extrabold leading-[1.3] text-primary",
@@ -123,8 +123,8 @@ export const HR = {
   // ---- bottom sheets (AppSheetModal shell overrides + parts) ----
   sheet:
     "!border-0 !bg-white !p-0 text-slate-900 [&_[class*=scroll-region]]:!gap-0 [&_[class*=scroll-region]]:!pb-0",
-  sheetHead: "flex min-h-14 items-center gap-1 border-b border-slate-100 px-2",
-  sheetTitle: "min-w-0 flex-1 truncate ps-2 text-[17px] font-bold text-slate-800",
+  sheetHead: "flex min-h-14 items-center gap-1 px-2",
+  sheetTitle: "min-w-0 flex-1 truncate ps-2 text-base font-medium text-slate-900",
   sheetFoot: "border-t border-slate-100 px-4 pb-[calc(12px+env(safe-area-inset-bottom,0px))] pt-2.5",
   groupSheet: "m-0 list-none bg-white p-0 pb-2 pt-1",
   groupSheetItem: "relative before:absolute before:end-0 before:start-[68px] before:top-0 before:h-px before:bg-slate-100 before:content-[''] first:before:hidden",
@@ -134,7 +134,7 @@ export const HR = {
   field: "flex min-w-0 flex-col gap-1.5",
   fieldLabel: "text-[13px] font-semibold text-slate-500",
   input:
-    "min-h-[46px] w-full rounded-[10px] border border-slate-200 bg-white px-3 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10",
+    "min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10",
   textarea: "resize-y leading-[1.9]",
   pair: "grid grid-cols-2 gap-2.5",
   date: "grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2",
@@ -179,7 +179,7 @@ export const HR = {
   muted: "text-xs text-slate-500",
   fileLine: "mt-[3px] px-1.5 text-[11.5px] text-slate-500 opacity-85",
   fileLineOpen: "p-0 text-primary",
-  profile: "flex flex-col gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-card",
+  profile: "flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5",
   profileLink: "flex items-center justify-between gap-2 text-inherit no-underline",
   profileText: "flex flex-col gap-0.5",
   profileTitle: "text-[15px] font-bold",
@@ -189,7 +189,7 @@ export const HR = {
   moveTitle: "px-1 pb-2 text-[15px] font-bold",
 
   // ---- visit summary ----
-  sum: "flex flex-col gap-2 rounded-[14px] border border-slate-100 px-3 py-2.5",
+  sum: "flex flex-col gap-2 rounded-2xl border border-slate-100 px-3 py-2.5",
   sumHead: "flex justify-between font-bold",
   sumLabel: "mb-0.5 text-[11.5px] font-bold text-slate-500",
   sumBody: "leading-[1.8]",

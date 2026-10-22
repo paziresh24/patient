@@ -43,7 +43,7 @@ const TARGETED_PROMPTS = {
 };
 
 const bannerCls =
-  "mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-xl border-[1.5px] border-amber-500/35 bg-amber-50 px-4 py-3.5 shadow-[0_1px_4px_rgba(245,158,11,0.08)]";
+  "mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5";
 const titleCls = "m-0 text-[0.9rem] font-bold text-amber-800";
 const textCls = "m-0 text-[0.8125rem] leading-[1.6] text-slate-900";
 const questionCls = "m-0 text-[0.8125rem] font-semibold text-amber-800";

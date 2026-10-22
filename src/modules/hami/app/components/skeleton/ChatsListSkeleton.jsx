@@ -11,7 +11,7 @@ export default function ChatsListSkeleton({ count = DEFAULT_COUNT, animate = tru
   return (
     <div
       className={cn(
-        "chats-list-skeleton flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col gap-1.5 overflow-hidden bg-transparent pb-1",
+        "chats-list-skeleton flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col overflow-hidden bg-white pb-1",
         animate && "motion-fade-in"
       )}
       dir="rtl"
@@ -23,9 +23,7 @@ export default function ChatsListSkeleton({ count = DEFAULT_COUNT, animate = tru
         <div
           key={i}
           className={cn(
-            "chats-list-skeleton__item mx-2.5 box-border flex min-h-14 max-w-[calc(100%-20px)] shrink-0 items-start gap-2.5 overflow-hidden rounded-[18px] border border-black/[0.06] bg-white p-[11px]",
-            "shadow-[0_1px_2px_rgba(15,23,42,0.04),0_1px_0_rgba(255,255,255,0.8)]",
-            "first:border-slate-900/[0.06] first:shadow-[0_1px_2px_rgba(15,23,42,0.03),0_5px_14px_rgba(15,23,42,0.05)]"
+            "chats-list-skeleton__item box-border flex min-h-14 w-full shrink-0 items-start gap-2.5 overflow-hidden border-b border-slate-100 bg-white px-4 py-[11px]"
           )}
         >
           <div className={cn(SKEL, "h-[46px] w-[46px] shrink-0 rounded-full")} />

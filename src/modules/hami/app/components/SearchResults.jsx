@@ -12,78 +12,29 @@ import GlassLoadIndicator from "./GlassLoadIndicator";
 import { isBrowserOffline } from "../utils/offline";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import cn from "@/common/utils/classNames";
+import SearchIcon from "@/common/components/icons/search";
+import UsersIcon from "@/common/components/icons/users";
+import ChatIcon from "@/common/components/icons/chat";
+import ChevronIcon from "@/common/components/icons/chevron";
+import ListLinesIcon from "../icons/ListLinesIcon";
 
-const SECTION_META = {
-  user: {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-      </svg>
-    ),
-  },
-  title: {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M4 6h16M4 12h10M4 18h14" />
-      </svg>
-    ),
-  },
-  message: {
-    icon: (
-      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      </svg>
-    ),
-  },
+const SECTION_ICON = {
+  user: UsersIcon,
+  title: ListLinesIcon,
+  message: ChatIcon,
 };
 
-const SECTION_TONE = {
-  user: { bar: "before:bg-primary", count: "border-primary/15 bg-primary/10 text-primary" },
-  title: { bar: "before:bg-indigo-500", count: "border-indigo-500/15 bg-indigo-500/10 text-indigo-500" },
-  message: { bar: "before:bg-sky-500", count: "border-sky-500/15 bg-sky-500/10 text-sky-600" },
-};
-
-/** ChatsList look inside search results: compact rows (CSS vars + descendants of the ChatsList markup). */
-const RESULTS_CHATS_LIST_CLASS = cn(
-  "flex w-full flex-col items-stretch p-0",
-  "[--chat-list-avatar-size:38px] [--chat-list-avatar-dual-width:57px] [--chat-list-item-pad-y:7px] [--chat-list-item-pad-x:9px]",
-  "[--chat-list-item-gap:8px] [--chat-list-content-gap:1px] [--chat-list-actions-size:28px] [--chat-list-time-width:4.1em]",
-  "[--chat-list-island-radius:14px] [--chat-list-island-gap:4px] [--chat-list-island-margin-x:10px]",
-  "[&_.chats-list__item.modern-ticket-item]:min-h-12 [&_.chats-list__item.modern-ticket-item::before]:bottom-1.5 [&_.chats-list__item.modern-ticket-item::before]:top-1.5",
-  "[&_.ticket-title]:text-[11px] [&_.ticket-title]:leading-[1.2] [&_.ticket-time]:text-[10px]",
-  "[&_.ticket-preview-text]:min-h-[1.2em] [&_.ticket-preview-text]:gap-1 [&_.ticket-preview-text]:text-[10px]",
-  "[&_.ticket-people-wrap]:inline-flex [&_.ticket-people-wrap]:min-w-0 [&_.ticket-people-wrap]:max-w-[min(50%,108px)] [&_.ticket-people-wrap]:shrink-0 [&_.ticket-people-wrap]:items-center",
-  "[&_.ticket-people-text]:min-w-0 [&_.ticket-people-text]:overflow-hidden [&_.ticket-people-text]:text-ellipsis [&_.ticket-people-text]:whitespace-nowrap [&_.ticket-people-text]:border-none [&_.ticket-people-text]:bg-none [&_.ticket-people-text]:p-0 [&_.ticket-people-text]:text-[10px] [&_.ticket-people-text]:font-medium [&_.ticket-people-text]:text-slate-500",
-  "[&_.ticket-people-sep]:mx-1 [&_.ticket-people-sep]:shrink-0 [&_.ticket-people-sep]:select-none [&_.ticket-people-sep]:text-[10px] [&_.ticket-people-sep]:leading-none [&_.ticket-people-sep]:text-slate-400",
-  "[&_.ticket-pin-indicator_svg]:size-[11px] [&_.chat-page-indicator--list]:p-0"
-);
-
-const GLASS_CARD_CLASS =
-  "border border-white/50 bg-white/90 shadow-card backdrop-blur-[14px]";
+/** ChatsList inside search results: same rows as the main list (flat white, hairline separators). */
+const RESULTS_CHATS_LIST_CLASS = "flex w-full flex-col items-stretch bg-white p-0";
 
 function SearchSectionHeader({ type, label, count }) {
-  const meta = SECTION_META[type];
-  const tone = SECTION_TONE[type] || SECTION_TONE.user;
+  const Icon = SECTION_ICON[type] || ChatIcon;
   return (
-    <h3
-      className={cn(
-        "relative mx-1.5 mb-[5px] mt-0 flex items-center justify-start gap-[5px] border-b border-slate-400/20 pb-1 ps-2 text-start text-[0.625rem] font-extrabold text-slate-400 min-[361px]:mx-2 min-[421px]:mx-2.5 min-[421px]:pb-[5px]",
-        "before:absolute before:bottom-1.5 before:start-0 before:top-px before:w-[3px] before:rounded-full before:content-['']",
-        tone.bar
-      )}
-    >
-      <span className="inline-flex shrink-0 items-center justify-center text-inherit opacity-90 [&_svg]:size-3" aria-hidden>
-        {meta?.icon ?? SECTION_META.message.icon}
-      </span>
-      <span className="min-w-0 flex-1 tracking-[0.01em] text-slate-500">{label}</span>
+    <h3 className="m-0 flex items-center justify-start gap-1.5 px-4 pb-2 pt-4 text-start text-sm font-medium text-primary">
+      <Icon className="size-5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1">{label}</span>
       {count > 0 && (
-        <span
-          className={cn(
-            "inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full border px-1 text-[0.5625rem] font-extrabold",
-            tone.count
-          )}
-        >
+        <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 px-1.5 text-[11px] font-medium text-primary">
           {count}
         </span>
       )}
@@ -231,7 +182,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
       <div
         role="button"
         tabIndex={loading ? -1 : 0}
-        className="group mx-2.5 flex min-h-12 cursor-pointer items-center gap-2 rounded-[14px] border border-primary/20 bg-blue-50 px-[9px] py-[7px] text-start font-[inherit] [-webkit-tap-highlight-color:transparent] hover:bg-blue-100/70 hover:shadow-[0_4px_14px_rgba(56,97,251,0.1)] aria-disabled:pointer-events-none aria-disabled:cursor-wait aria-disabled:opacity-75"
+        className="group flex min-h-14 cursor-pointer items-center gap-3 border-b border-slate-100 bg-white px-4 py-2.5 text-start font-[inherit] [-webkit-tap-highlight-color:transparent] active:bg-slate-50 aria-disabled:pointer-events-none aria-disabled:cursor-wait aria-disabled:opacity-75"
         onClick={() => {
           if (loading || user?.remote_id == null) return;
           onOpen?.(user, { tickets });
@@ -254,11 +205,11 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="m-0 min-w-0 flex-1 truncate text-[11px] font-bold leading-[1.2] text-slate-800">
+            <h3 className="m-0 min-w-0 flex-1 truncate text-[15px] font-medium leading-[1.3] text-slate-900">
               گفتگوی سریع
             </h3>
             <span
-              className="pointer-events-none inline-flex shrink-0 items-center gap-[3px] whitespace-nowrap rounded-full border border-white/20 bg-gradient-to-br from-[#4f73fc] to-primary px-[9px] py-1 text-[0.6875rem] font-bold text-white shadow-[0_2px_8px_rgba(56,97,251,0.32)] group-aria-disabled:opacity-85 max-[420px]:px-2 max-[420px]:py-1.5"
+              className="pointer-events-none inline-flex shrink-0 items-center gap-[3px] whitespace-nowrap rounded-full bg-primary px-3 py-1 text-xs font-medium text-white group-aria-disabled:opacity-85"
               aria-hidden="true"
             >
               {loading ? (
@@ -269,10 +220,10 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
               <span className="leading-none">{loading ? "بررسی..." : "گفتگوی سریع"}</span>
             </span>
           </div>
-          <div className="flex min-h-[1.2em] items-center gap-1 text-[10px] text-slate-500">
+          <div className="flex min-h-[1.2em] items-center gap-1 text-[13px] text-slate-500">
             <span className="inline-flex max-w-[min(50%,108px)] min-w-0 shrink-0 items-center">
-              <span className="min-w-0 truncate text-[10px] font-medium text-slate-500">{name}</span>
-              <span className="mx-1 shrink-0 select-none text-[10px] leading-none text-slate-400" aria-hidden="true">
+              <span className="min-w-0 truncate text-[13px] font-medium text-slate-500">{name}</span>
+              <span className="mx-1 shrink-0 select-none text-[13px] leading-none text-slate-400" aria-hidden="true">
                 ·
               </span>
             </span>
@@ -386,26 +337,15 @@ function SearchResultsContent({
     const isIdle = trimmedQuery.length < 3;
 
     return (
-      <div className="search-results motion-content-enter flex flex-1 flex-col items-center justify-center overflow-y-auto px-2.5 pb-[22px] pt-4 text-start min-[421px]:px-3 min-[421px]:pb-7 min-[421px]:pt-5">
-        <div className={cn(GLASS_CARD_CLASS, "flex w-[min(100%,280px)] flex-col items-center gap-1.5 rounded-[18px] px-3.5 py-4 text-center min-[421px]:px-4 min-[421px]:py-[18px]")}>
-          <div className="mb-0.5 flex size-[52px] items-center justify-center rounded-2xl border border-white/45 bg-white/40 text-primary" aria-hidden>
-            {isIdle ? (
-              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-                <line x1="8" y1="11" x2="14" y2="11" />
-              </svg>
-            )}
+      <div className="search-results motion-content-enter flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-8 pt-6 text-start">
+        <div className="flex w-[min(100%,300px)] flex-col items-center gap-2 text-center">
+          <div className="mb-1 flex size-14 items-center justify-center rounded-full bg-slate-100 text-slate-400" aria-hidden>
+            <SearchIcon className="h-7 w-7" />
           </div>
-          <p className="m-0 text-center text-sm font-extrabold leading-[1.45] text-slate-900">
+          <p className="m-0 text-center text-[15px] font-medium leading-[1.45] text-slate-900">
             {isIdle ? "جستجو در گفتگوها" : "نتیجه‌ای یافت نشد"}
           </p>
-          <p className="m-0 max-w-[240px] text-center text-xs font-medium leading-normal text-slate-500">
+          <p className="m-0 max-w-[260px] text-center text-[13px] leading-normal text-slate-500">
             {isIdle
               ? "نام کاربر، عنوان گفتگو یا متن پیام را وارد کنید (حداقل ۳ حرف)"
               : "عبارت دیگری امتحان کنید یا محدوده جستجو را تغییر دهید"}
@@ -418,7 +358,7 @@ function SearchResultsContent({
   let sectionIndex = 0;
 
   return (
-    <div className="search-results motion-content-enter flex-1 overflow-y-auto pb-1.5 pt-0 text-start min-[421px]:pb-2 min-[421px]:pt-0.5" dir="rtl">
+    <div className="search-results motion-content-enter flex-1 overflow-y-auto pb-2 pt-0 text-start" dir="rtl">
       {sectionsWithSorted.map((section) => {
         if (!section.items?.length) return null;
         const staggerDelay = sectionIndex * 60;
@@ -513,12 +453,8 @@ function SearchResultsContent({
           {loadingMore ? (
             <GlassLoadIndicator size="sm" label="در حال بارگذاری نتایج" />
           ) : (
-            <button type="button" className={cn(GLASS_CARD_CLASS, "inline-flex items-center justify-center gap-[5px] rounded-full px-3.5 py-[7px] text-xs font-bold text-primary shadow-[0_2px_10px_rgba(56,97,251,0.08)] backdrop-blur-[10px] transition duration-150 hover:-translate-y-px hover:brightness-[1.03] active:scale-[0.98]")} onClick={onLoadMore}>
-              <span className="inline-flex" aria-hidden>
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="6 9 12 15 18 9" />
-                </svg>
-              </span>
+            <button type="button" className="inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-primary transition-colors active:bg-slate-50 [font-family:inherit]" onClick={onLoadMore}>
+              <ChevronIcon dir="bottom" className="h-2.5 w-1.5" aria-hidden />
               نمایش بیشتر
             </button>
           )}

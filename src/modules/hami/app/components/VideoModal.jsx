@@ -7,6 +7,15 @@ import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
+import CloseIcon from "@/common/components/icons/close";
+import ChevronIcon from "@/common/components/icons/chevron";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import DownloadIcon from "../icons/DownloadIcon";
+import PlayIcon from "../icons/PlayIcon";
+import PauseIcon from "../icons/PauseIcon";
+import VideoIcon from "../icons/VideoIcon";
+import VolumeIcon from "../icons/VolumeIcon";
+import VolumeMutedIcon from "../icons/VolumeMutedIcon";
 
 const showErrorToast = (message) => {
   if (!message) return;
@@ -14,12 +23,12 @@ const showErrorToast = (message) => {
 };
 
 const TOOL_BTN =
-  "fixed z-[10002] flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_12px_rgba(0,0,0,0.5)] transition-[background-color,border-color,opacity] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+  "fixed z-[10002] flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition-[background-color,opacity] duration-200 enabled:hover:bg-black/60 enabled:active:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45";
 const NAV_BTN =
-  "motion-interactive fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_16px_rgba(0,0,0,0.5)] transition-[background-color,opacity,border-color] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px] [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+  "motion-interactive fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition-[background-color,opacity] duration-200 enabled:hover:bg-black/60 enabled:active:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px]";
 const TOP_POS = "top-[calc(12px+env(safe-area-inset-top,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]";
 const PLAYER_ICON_BTN =
-  "flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/[0.08] text-white transition-colors duration-[180ms] hover:bg-white/[0.16]";
+  "flex h-9 w-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-white transition-colors duration-[180ms] hover:bg-white/15 active:bg-white/20";
 
 const OVERLAY_CLOSE_MS = 220;
 const CONTROLS_HIDE_MS = 2800;
@@ -362,10 +371,7 @@ export default function VideoModal({
         }}
         aria-label="بستن"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          <path d="M6 6L18 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <CloseIcon className="h-5 w-5" aria-hidden />
       </button>
 
       {canOpenMessageActions && (
@@ -384,11 +390,7 @@ export default function VideoModal({
           aria-label="گزینه‌های بیشتر"
           title="گزینه‌های بیشتر"
         >
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <circle cx="12" cy="5" r="1.75" fill="currentColor" />
-            <circle cx="12" cy="12" r="1.75" fill="currentColor" />
-            <circle cx="12" cy="19" r="1.75" fill="currentColor" />
-          </svg>
+          <ThreeDotsIcon className="h-[18px] w-1.5" />
         </button>
       )}
 
@@ -418,29 +420,7 @@ export default function VideoModal({
         {isDownloading ? (
           <span className="h-5 w-5 animate-[spin_0.8s_linear_infinite] rounded-full border-2 border-white/25 border-t-white" aria-hidden />
         ) : (
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-            <path
-              d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M7 10L12 15L17 10"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M12 15V3"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <DownloadIcon className="h-5 w-5" />
         )}
       </button>
 
@@ -456,9 +436,7 @@ export default function VideoModal({
             disabled={currentIndex <= 0}
             aria-label="ویدیوی قبلی"
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path d="M15 18L9 12L15 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden />
           </button>
           <button
             type="button"
@@ -470,9 +448,7 @@ export default function VideoModal({
             disabled={currentIndex >= videos.length - 1}
             aria-label="ویدیوی بعدی"
           >
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <path d="M9 18L15 12L9 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden />
           </button>
         </>
       )}
@@ -480,7 +456,7 @@ export default function VideoModal({
       <div className="pointer-events-auto relative z-[2] flex max-h-[min(92dvh,100%)] w-[min(98vw,1200px)] cursor-default items-center justify-center" onClick={handleContentClick}>
         {src && !hasError ? (
           <div
-            className="relative max-h-[min(88dvh,100%)] w-full overflow-hidden rounded-[10px] bg-black shadow-[0_24px_80px_rgba(0,0,0,0.45)] md:rounded-[14px]"
+            className="relative max-h-[min(88dvh,100%)] w-full overflow-hidden rounded-2xl bg-black"
             dir="ltr"
             onClick={handlePlayerSurfaceClick}
           >
@@ -509,13 +485,11 @@ export default function VideoModal({
             {!isPlaying && !isLoading && (
               <button
                 type="button"
-                className="video-player__center-play pointer-events-auto absolute inset-0 z-[4] m-auto flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-0 bg-black/55 text-white shadow-[0_8px_32px_rgba(0,0,0,0.35)] backdrop-blur-[8px] transition duration-[180ms] hover:scale-105 hover:bg-black/70 active:scale-[0.97] md:h-[72px] md:w-[72px]"
+                className="video-player__center-play pointer-events-auto absolute inset-0 z-[4] m-auto flex h-16 w-16 cursor-pointer items-center justify-center rounded-full border-0 bg-black/50 text-white transition duration-[180ms] hover:bg-black/60 active:scale-[0.97] md:h-[72px] md:w-[72px]"
                 onClick={togglePlay}
                 aria-label="پخش"
               >
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M8 5v14l13-7.5L8 5z" fill="currentColor" />
-                </svg>
+                <PlayIcon className="h-8 w-8" />
               </button>
             )}
 
@@ -525,8 +499,7 @@ export default function VideoModal({
                 showControls && "opacity-100"
               )}
             >
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-[28%] bg-gradient-to-b from-black/45 to-transparent" aria-hidden />
-              <div className="video-player__bottom-bar pointer-events-auto relative flex flex-row items-center gap-2 bg-gradient-to-t from-black/[0.72] via-black/[0.15] via-70% to-transparent px-3 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-3.5 [direction:ltr] md:gap-2.5 md:px-4">
+              <div className="video-player__bottom-bar pointer-events-auto relative flex flex-row items-center gap-2 bg-black/50 px-3 pb-[calc(10px+env(safe-area-inset-bottom,0px))] pt-2.5 [direction:ltr] md:gap-2.5 md:px-4">
                 <button
                   type="button"
                   className={PLAYER_ICON_BTN}
@@ -534,14 +507,9 @@ export default function VideoModal({
                   aria-label={isPlaying ? "توقف" : "پخش"}
                 >
                   {isPlaying ? (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" />
-                      <rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" />
-                    </svg>
+                    <PauseIcon className="h-5 w-5" />
                   ) : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path d="M8 5v14l11-7L8 5z" fill="currentColor" />
-                    </svg>
+                    <PlayIcon className="h-5 w-5" />
                   )}
                 </button>
 
@@ -558,11 +526,11 @@ export default function VideoModal({
                 >
                   <div className="relative h-1 w-full rounded-full bg-white/[0.22]">
                     <div
-                      className="absolute inset-y-0 left-0 rounded-[inherit] bg-gradient-to-r from-blue-400 to-blue-500 transition-[width] duration-[80ms] ease-linear"
+                      className="absolute inset-y-0 left-0 rounded-[inherit] bg-primary transition-[width] duration-[80ms] ease-linear"
                       style={{ width: `${progressPercent}%` }}
                     />
                     <div
-                      className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_6px_rgba(0,0,0,0.35)]"
+                      className="pointer-events-none absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white"
                       style={{ left: `${progressPercent}%` }}
                     />
                   </div>
@@ -579,28 +547,18 @@ export default function VideoModal({
                   aria-label={isMuted ? "صدا روشن" : "بی‌صدا"}
                 >
                   {isMuted ? (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
-                      <path d="M16 9l5 5M21 9l-5 5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <VolumeMutedIcon className="h-5 w-5" />
                   ) : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path d="M11 5L6 9H3v6h3l5 4V5z" fill="currentColor" />
-                      <path d="M15.5 8.5a5 5 0 010 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                      <path d="M18 6a8 8 0 010 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <VolumeIcon className="h-5 w-5" />
                   )}
                 </button>
               </div>
             </div>
           </div>
         ) : (
-          <div className="flex min-h-[220px] min-w-[min(92vw,480px)] flex-col items-center justify-center gap-3 rounded-[14px] bg-white/5 p-6">
+          <div className="flex min-h-[220px] min-w-[min(92vw,480px)] flex-col items-center justify-center gap-3 rounded-2xl bg-white/5 p-6">
             <div className="text-white/55" aria-hidden>
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
-                <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="2" />
-                <path d="M10 9l6 3-6 3V9z" fill="currentColor" />
-              </svg>
+              <VideoIcon className="h-12 w-12" />
             </div>
             <span className="text-[15px] text-white/65">ویدیو در دسترس نیست</span>
           </div>

@@ -14,7 +14,7 @@ export default function ChatsEmptyPaneSkeleton({ animate = false }) {
       aria-hidden="true"
     >
       <div className="flex w-full max-w-[280px] flex-col items-center">
-        <div className={cn(SKEL, "mb-5 h-24 w-24 rounded-3xl")} />
+        <div className={cn(SKEL, "mb-5 h-24 w-24 rounded-2xl")} />
         <div className={cn(SKEL, "mb-2 h-3.5 w-[196px] rounded-md")} />
         <div className={cn(SKEL, "h-3 w-60 rounded-md opacity-[0.72]")} />
       </div>

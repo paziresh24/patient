@@ -277,7 +277,7 @@ export default function LoginModal({ opened = true, onSuccess }) {
         className="relative z-[1] flex h-full min-h-0 w-full flex-col items-stretch justify-end overflow-hidden overscroll-contain md:items-center md:justify-center md:p-6 [.keyboard-visible_&]:overflow-y-auto [.keyboard-visible_&]:overflow-x-hidden"
         ref={viewportRef}
       >
-        <div className="relative flex min-h-0 w-full max-h-[min(var(--viewport-height,100dvh),92dvh)] flex-col overflow-hidden rounded-t-xl bg-white shadow-card animate-[doctor-sheet-in_0.32s_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none md:max-h-[min(calc(var(--viewport-height,100dvh)-48px),92dvh)] md:w-[28rem] md:max-w-full md:rounded-lg [.keyboard-visible_&]:max-h-none">
+        <div className="relative flex min-h-0 w-full max-h-[min(var(--viewport-height,100dvh),92dvh)] flex-col overflow-hidden rounded-t-2xl bg-white shadow-card animate-[doctor-sheet-in_0.32s_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none md:max-h-[min(calc(var(--viewport-height,100dvh)-48px),92dvh)] md:w-[28rem] md:max-w-full md:rounded-lg [.keyboard-visible_&]:max-h-none">
           <div className="mx-auto mt-4 h-1 w-11 shrink-0 rounded-full bg-slate-300 md:hidden" aria-hidden="true" />
           <header className="flex shrink-0 justify-center px-5 pb-2 pt-4">
             <div className="inline-flex min-w-0 items-center gap-1.5" id="login-modal-title">
@@ -318,7 +318,7 @@ export default function LoginModal({ opened = true, onSuccess }) {
 
               {step === "credential" && (
                 <form onSubmit={handleCredentialSubmit} className="flex flex-col space-y-5">
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5">
                     <p className="m-0 line-clamp-1 min-w-0 flex-1 text-sm font-semibold tabular-nums text-slate-700">
                       <span dir="ltr">{cellDisplay}</span>
                     </p>
@@ -403,7 +403,7 @@ export default function LoginModal({ opened = true, onSuccess }) {
 
               {enteringApp && (
                 <div
-                  className="absolute inset-0 z-[6] -mx-5 -mt-3 -mb-5 flex flex-col items-center justify-center gap-3.5 bg-white/80 p-5 backdrop-blur-md"
+                  className="absolute inset-0 z-[6] -mx-5 -mt-3 -mb-5 flex flex-col items-center justify-center gap-3.5 bg-white/90 p-5"
                   role="status"
                   aria-live="polite"
                   aria-busy="true"

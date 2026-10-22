@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { Clock, MessageSquareText } from "lucide-react";
 import { getAutoReplySettings, updateAutoReplySettings } from "../api/autoReply";
 import { showSuccessToast, showErrorToast } from "../utils/notifications";
 import {
@@ -150,6 +151,8 @@ export default function AutoReplySettingsPage() {
           </Note>
         )}
         <SwitchRow
+          icon={MessageSquareText}
+          iconColor="bg-sky-500"
           title="فعال"
           checked={conversationStartEnabled && !smartIntakeEnabled}
           disabled={startSectionDisabled}
@@ -174,7 +177,7 @@ export default function AutoReplySettingsPage() {
         title="پاسخ در صورت عدم پاسخگویی"
         desc="اگر کاربر پیام فرستاده و بعد از زمان مشخصی پاسخی از شما دریافت نکند، این متن ارسال می‌شود. ممکن است این پیام با یک تا دو دقیقه تأخیر به گفتگو اضافه شود."
       >
-        <SwitchRow title="فعال" checked={noResponseEnabled} onChange={setNoResponseEnabled} />
+        <SwitchRow icon={Clock} iconColor="bg-amber-500" title="فعال" checked={noResponseEnabled} onChange={setNoResponseEnabled} />
         {noResponseEnabled && (
           <>
             <Note role="status" aria-label="راهنما">

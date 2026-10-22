@@ -1,9 +1,11 @@
-import { createPortal } from "react-dom";
+import { useId } from "react";
+import Modal from "@/common/components/atom/modal";
 import ModalScrollRegion from "./ModalScrollRegion";
-import cn from "@/common/utils/classNames";
 
 /**
- * Full-screen overlay sheet matching chat-lifecycle modal shell.
+ * Sheet built on the site's `Modal` atom (bottom sheet on phones, centered dialog on desktop).
+ * Props API is unchanged; `zIndex` is accepted but ignored — the site Modal owns stacking.
+ * The sheet unmounts its content when closed (callers rely on state reset).
  */
 export default function AppSheetModal({
   open,
@@ -12,33 +14,27 @@ export default function AppSheetModal({
   footer = null,
   children,
   className = "",
-  zIndex = 4200,
+  // eslint-disable-next-line no-unused-vars
+  zIndex,
 }) {
+  const uid = useId();
   if (!open) return null;
 
-  const node = (
-    <div
-      className="asm-overlay fixed inset-0 flex items-end justify-center bg-slate-900/50 p-0 backdrop-blur-[2px] min-[560px]:items-center min-[560px]:p-5"
-      style={{ zIndex }}
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
+  return (
+    <Modal
+      isOpen
+      onClose={() => onClose?.()}
+      noHeader
+      noLine
+      name={`asm-${uid.replace(/:/g, "")}`}
+      className={className}
+      bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
     >
-      <div
-        className={cn(
-          "asm-sheet flex max-h-[min(92dvh,760px)] w-[min(480px,100%)] flex-col overflow-hidden rounded-t-[20px] bg-white px-4 pt-4 text-slate-900 shadow-[0_-8px_40px_rgba(15,23,42,0.18)] min-[560px]:rounded-[18px] min-[560px]:px-5 min-[560px]:pt-[18px] min-[560px]:shadow-[0_20px_50px_rgba(15,23,42,0.2)]",
-          className
-        )}
-        dir="rtl"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="asm-sheet flex max-h-[min(88dvh,760px)] min-h-0 flex-col px-5 pt-1" dir="rtl">
         {header}
         <ModalScrollRegion className="asm-sheet__scroll">{children}</ModalScrollRegion>
         {footer}
       </div>
-    </div>
+    </Modal>
   );
-
-  if (typeof document === "undefined") return node;
-  return createPortal(node, document.body);
 }

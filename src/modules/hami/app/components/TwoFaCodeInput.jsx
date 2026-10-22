@@ -123,7 +123,7 @@ export default function TwoFaCodeInput({
 
   return (
     <div
-      className={classNames("my-2 flex flex-nowrap justify-center gap-1.5 min-[381px]:gap-2", error && "two-fa-code-input--error", className)}
+      className={classNames("my-2 flex flex-nowrap justify-center gap-1.5 [@media(min-width:381px)]:gap-2", error && "two-fa-code-input--error", className)}
       dir="ltr"
       role="group"
       aria-label={ariaLabel}
@@ -137,7 +137,7 @@ export default function TwoFaCodeInput({
           autoComplete="one-time-code"
           maxLength={6}
           className={classNames(
-            "h-[42px] w-[42px] min-[381px]:h-12 min-[381px]:w-12 rounded-[10px] border-2 bg-white text-center text-[1.35rem] font-semibold text-[#222] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#a3a3a3] disabled:cursor-not-allowed disabled:opacity-70",
+            "h-[42px] w-[42px] [@media(min-width:381px)]:h-12 [@media(min-width:381px)]:w-12 rounded-xl border-2 bg-white text-center text-[1.35rem] font-semibold text-[#222] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#a3a3a3] disabled:cursor-not-allowed disabled:opacity-70",
             error
               ? "border-red-500 focus:border-red-500 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.2)]"
               : "border-slate-300 focus:border-primary focus:shadow-[0_0_0_3px_rgba(56,97,251,0.25)]"

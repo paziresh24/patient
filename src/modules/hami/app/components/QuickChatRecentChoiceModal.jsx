@@ -11,7 +11,7 @@ function getUserDisplayName(user) {
 }
 
 const BTN =
-  "inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-3.5 py-[11px] text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border-0 px-3.5 py-[11px] text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-70";
 
 export default function QuickChatRecentChoiceModal({
   isOpen,
@@ -35,7 +35,7 @@ export default function QuickChatRecentChoiceModal({
       title={
         <span className="inline-flex items-center gap-2 text-primary">
           <QuickChatIcon size={18} />
-          <span id="quick-chat-choice-title" className="text-[0.9375rem] font-bold leading-[1.4] text-slate-900">
+          <span id="quick-chat-choice-title" className="text-[0.9375rem] font-medium leading-[1.4] text-slate-900">
             گفت‌وگوی سریع با {displayName}
           </span>
         </span>
@@ -44,7 +44,7 @@ export default function QuickChatRecentChoiceModal({
       <div dir="rtl" role="dialog" aria-modal="true" aria-labelledby="quick-chat-choice-title">
         <p className="m-0 text-sm leading-[1.7] text-slate-600">
           شما گفتگوی قبلی با عنوان «
-          <strong className="font-bold text-slate-900">{ticketTitle}</strong>
+          <strong className="font-medium text-slate-900">{ticketTitle}</strong>
           » دارید. مایلید همان گفتگو را ادامه دهید یا گفتگوی جدید بسازید؟
         </p>
 

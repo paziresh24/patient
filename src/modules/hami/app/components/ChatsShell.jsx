@@ -31,9 +31,9 @@ const LIST_CLASS = cn(
   "chats-shell__list relative isolate z-[2] h-full min-h-0 w-[var(--chats-list-pane-width,380px)] min-w-0 max-w-none flex-[0_0_var(--chats-list-pane-width,380px)] overflow-hidden overflow-x-clip bg-transparent [contain:layout_paint]",
   "[border-end-end-radius:var(--chats-shell-inner-radius)] [border-start-end-radius:var(--chats-shell-inner-radius)]",
   // پس‌زمینه خاکستری لیست
-  "before:pointer-events-none before:absolute before:inset-0 before:z-0 before:bg-[#f5f5f5] before:content-[''] before:[border-end-end-radius:inherit] before:[border-start-end-radius:inherit]",
+  "before:pointer-events-none before:absolute before:inset-0 before:z-0 before:bg-slate-100 before:content-[''] before:[border-end-end-radius:inherit] before:[border-start-end-radius:inherit]",
   // خط جداکننده روی لبه — بالاتر از محتوا تا زیر خط نرود
-  "after:pointer-events-none after:absolute after:inset-0 after:z-[5] after:border-e after:border-slate-900/[0.09] after:shadow-[inset_-1px_0_0_rgba(255,255,255,0.52)] after:content-[''] after:[border-end-end-radius:inherit] after:[border-start-end-radius:inherit]"
+  "after:pointer-events-none after:absolute after:inset-0 after:z-[5] after:border-e after:border-slate-200 after:content-[''] after:[border-end-end-radius:inherit] after:[border-start-end-radius:inherit]"
 );
 
 const LIST_PAGE_CLASS = cn(
@@ -92,7 +92,7 @@ export default function ChatsShell() {
     <div
       ref={shellRef}
       className={cn(
-        "chats-shell--split chats-shell__wallpaper flex h-full min-h-0 w-full flex-[1_1_auto] flex-row overflow-hidden [--chats-shell-inner-radius:14px] [background-attachment:scroll] min-[1400px]:[--chats-shell-inner-radius:16px]",
+        "chats-shell--split chats-shell__wallpaper !bg-none !bg-slate-100 flex h-full min-h-0 w-full flex-[1_1_auto] flex-row overflow-hidden [--chats-shell-inner-radius:14px] [background-attachment:scroll] [@media(min-width:1400px)]:[--chats-shell-inner-radius:16px]",
         isResizing && "cursor-col-resize select-none [&_*]:!cursor-col-resize [&_.chats-shell__detail]:pointer-events-none [&_.chats-shell__list]:pointer-events-none"
       )}
       dir="rtl"
@@ -122,7 +122,7 @@ export default function ChatsShell() {
         </div>
       </aside>
       <main
-        className={cn(DETAIL_CLASS, isSettingsPane && "bg-[var(--color-bg-primary,#f2f3f5)] rounded-[var(--chats-shell-inner-radius,14px)]")}
+        className={cn(DETAIL_CLASS, isSettingsPane && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
         aria-label={isSettingsPane ? "تنظیمات" : "گفتگو"}>
         {showDetailOutlet ? <Outlet /> : <ChatsEmptyPane />}
       </main>

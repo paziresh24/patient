@@ -9,8 +9,10 @@ import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocal
 import TicketSearchBox from "./TicketSearchBox";
 import { SearchResultsWithoutRouter } from "./SearchResults";
 import { ChatsListWithoutRouter } from "./ChatsList";
-import GlassLoadIndicator from "./GlassLoadIndicator";
-import "./ForwardDestinationSheet.css";
+import Loading from "@/common/components/atom/loading";
+import CloseIcon from "@/common/components/icons/close";
+import UsersIcon from "@/common/components/icons/users";
+import ListLinesIcon from "../icons/ListLinesIcon";
 import classNames from "@/common/utils/classNames";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -305,23 +307,20 @@ export default function ForwardDestinationSheet({
 
   return (
     <div className="forward-destination-sheet relative flex h-full max-h-full min-h-0 w-full flex-auto flex-col overflow-hidden bg-transparent" dir="rtl">
-      <div className="forward-destination-sheet__header flex shrink-0 items-start justify-between gap-3 border-b border-slate-900/[0.08] px-4 pb-3 pt-4">
+      <div className="forward-destination-sheet__header flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 pb-3 pt-1">
         <div className="forward-destination-sheet__header-text min-w-0">
-          <h2 className="forward-destination-sheet__title m-0 text-base font-semibold text-slate-900 [[data-theme=dark]_&]:text-slate-100">
+          <h2 className="forward-destination-sheet__title m-0 text-base font-bold leading-8 text-slate-900">
             {forwardCount > 1 ? `بازارسال ${forwardCount} پیام` : "بازارسال به گفتگو"}
           </h2>
         </div>
         <button
           type="button"
-          className="forward-destination-sheet__close inline-flex size-[34px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border-0 bg-slate-900/5 text-slate-500 enabled:hover:bg-slate-900/10 [[data-theme=dark]_&]:bg-white/5 [[data-theme=dark]_&]:text-slate-400"
+          className="forward-destination-sheet__close inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-600 enabled:active:bg-slate-100"
           onClick={onClose}
           aria-label="بستن"
           disabled={forwardingTicketId != null}
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
+          <CloseIcon className="h-5 w-5" />
         </button>
       </div>
 
@@ -364,10 +363,10 @@ export default function ForwardDestinationSheet({
           <button
             type="button"
             className={classNames(
-              "forward-destination-sheet__scope-toggle inline-flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-xl border shadow-[0_1px_2px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
+              "forward-destination-sheet__scope-toggle inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border-0 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55",
               searchScope === SEARCH_SCOPE_TITLES
-                ? "forward-destination-sheet__scope-toggle--titles border-primary/25 bg-primary/10 text-primary"
-                : "border-slate-900/[0.12] bg-white/70 text-slate-500 enabled:hover:border-primary/30 enabled:hover:bg-white/95 enabled:hover:text-primary"
+                ? "forward-destination-sheet__scope-toggle--titles bg-primary/10 text-primary"
+                : "bg-slate-100 text-slate-500 enabled:active:bg-slate-200"
             )}
             onClick={handleToggleSearchScope}
             aria-label={scopeMeta.toggleLabel}
@@ -375,16 +374,9 @@ export default function ForwardDestinationSheet({
             disabled={forwardingTicketId != null}
           >
             {searchScope === SEARCH_SCOPE_USERS ? (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M4 6h16M4 12h10M4 18h14" />
-              </svg>
+              <ListLinesIcon className="h-5 w-5" aria-hidden />
             ) : (
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
+              <UsersIcon className="h-5 w-5" aria-hidden />
             )}
           </button>
         </div>
@@ -393,12 +385,12 @@ export default function ForwardDestinationSheet({
       <div className="forward-destination-sheet__list flex min-h-0 flex-1 basis-0 flex-col overflow-hidden pb-3 pt-1 [&_.search-results]:min-h-0 [&_.search-results]:flex-1 [&_.search-results]:basis-0 [&_.search-results]:overflow-y-auto [&_.search-results]:px-1" ref={listRef}>
         {searchLoading && isSearchActive ? (
           <div className="forward-destination-sheet__loading flex items-center justify-center px-4 py-8">
-            <GlassLoadIndicator size="md" label="در حال جستجو" />
+            <Loading className="h-8 w-8 text-primary" title="در حال جستجو" />
           </div>
         ) : isSearchActive ? (
           !hasResults ? (
-            <div className="forward-destination-sheet__empty flex flex-col items-center justify-center px-5 pb-9 pt-7 text-center text-slate-500 [[data-theme=dark]_&]:text-slate-400">
-              <p className="forward-destination-sheet__empty-title m-0 text-[0.9rem] font-semibold text-slate-900 [[data-theme=dark]_&]:text-slate-100">{scopeMeta.emptyTitle}</p>
+            <div className="forward-destination-sheet__empty flex flex-col items-center justify-center px-5 pb-9 pt-7 text-center text-slate-500">
+              <p className="forward-destination-sheet__empty-title m-0 text-[0.9rem] font-semibold text-slate-900">{scopeMeta.emptyTitle}</p>
               <p className="forward-destination-sheet__empty-hint mb-0 mt-1.5 text-[0.78rem] font-medium">عبارت دیگری امتحان کنید</p>
             </div>
           ) : (
@@ -416,7 +408,7 @@ export default function ForwardDestinationSheet({
           )
         ) : (
           <>
-            <p className="forward-destination-sheet__section-label m-0 shrink-0 px-4 pb-2 pt-1 text-[0.72rem] font-semibold text-slate-500 [[data-theme=dark]_&]:text-slate-400">آخرین گفتگوها</p>
+            <p className="forward-destination-sheet__section-label m-0 shrink-0 px-4 pb-2 pt-1 text-[0.72rem] font-semibold text-slate-500">آخرین گفتگوها</p>
             <ChatsListWithoutRouter
               tickets={recentTickets}
               loading={recentLoading && recentTickets.length === 0}
@@ -433,8 +425,8 @@ export default function ForwardDestinationSheet({
       </div>
 
       {forwardingTicketId != null && (
-        <div className="forward-destination-sheet__busy absolute inset-0 z-[2] flex items-center justify-center bg-white/80 backdrop-blur-[2px] [[data-theme=dark]_&]:bg-slate-900/80" aria-live="polite">
-          <GlassLoadIndicator size="sm" label="در حال بازارسال…" />
+        <div className="forward-destination-sheet__busy absolute inset-0 z-[2] flex items-center justify-center bg-white/90" aria-live="polite">
+          <Loading className="h-8 w-8 text-primary" title="در حال بازارسال…" />
         </div>
       )}
     </div>

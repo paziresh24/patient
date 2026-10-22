@@ -5,9 +5,10 @@ import { formatPersianDateSmart } from "../utils/persianDate";
 import { toPersianDigits } from "../utils/persianDate";
 import { getChatListPreviewPlainText } from "../utils/chatListPreview";
 import cn from "@/common/utils/classNames";
+import ChatIcon from "@/common/components/icons/chat";
 
 const CARD_CLASS =
-  "overflow-hidden rounded-[18px] border border-white/50 bg-white/90 shadow-card backdrop-blur-[12px]";
+  "overflow-hidden rounded-2xl border border-slate-200 bg-white";
 
 function getTicketTitle(ticket) {
   return ticket?.title?.trim() || `گفتگو #${ticket.id}`;
@@ -19,28 +20,6 @@ function getTicketPreview(ticket) {
   if (text) return text;
   if (ticket?.last_message_attachment) return "پیوست";
   return "بدون پیام";
-}
-
-function SharedChatsEmptyIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      width="26"
-      height="26"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-      <path d="M8 10h.01" />
-      <path d="M12 10h.01" />
-      <path d="M16 10h.01" />
-    </svg>
-  );
 }
 
 export default function UserProfileChatsList({
@@ -96,7 +75,7 @@ export default function UserProfileChatsList({
   return (
     <section className="flex flex-col gap-2" aria-label="گفتگوهای مشترک">
       <header className="flex items-center justify-between gap-2 px-1 pb-0 pt-0.5">
-        <span className="text-[0.82rem] font-bold text-slate-500">گفتگوهای مشترک</span>
+        <span className="text-sm font-medium text-primary">گفتگوهای مشترک</span>
         {!loading && (
           <span
             className={cn(
@@ -116,13 +95,13 @@ export default function UserProfileChatsList({
         </div>
       ) : !hasTickets ? (
         <div className={cn(CARD_CLASS, "flex flex-col items-center justify-center gap-1.5 px-[22px] pb-[26px] pt-7 text-center")}>
-          <div className="mb-1 flex size-[54px] items-center justify-center rounded-full border border-primary/10 bg-gradient-to-br from-primary/15 to-primary/5 text-primary" aria-hidden>
-            <SharedChatsEmptyIcon />
+          <div className="mb-1 flex size-[54px] items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
+            <ChatIcon className="h-7 w-7" />
           </div>
-          <p className="m-0 text-[0.94rem] font-bold text-slate-800">گفتگوی مشترکی ندارید</p>
+          <p className="m-0 text-[15px] font-medium text-slate-900">گفتگوی مشترکی ندارید</p>
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
           {tickets.map((ticket) => {
             const isActive =
               currentTicketId != null && Number(currentTicketId) === Number(ticket.id);
@@ -132,15 +111,13 @@ export default function UserProfileChatsList({
                 key={ticket.id}
                 type="button"
                 className={cn(
-                  "flex w-full cursor-pointer items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-start backdrop-blur-[10px] transition duration-150 active:scale-[0.995]",
-                  isActive
-                    ? "border-primary/20 bg-blue-100/90 shadow-[0_2px_14px_rgba(56,97,251,0.12)]"
-                    : "border-white/40 bg-white/80 shadow-[0_2px_10px_rgba(15,23,42,0.05)] hover:bg-white/90 hover:shadow-[0_4px_14px_rgba(15,23,42,0.07)]"
+                  "flex w-full cursor-pointer items-start gap-2.5 border-0 px-4 py-3 text-start transition-colors duration-150 [font-family:inherit] active:bg-slate-50",
+                  isActive ? "bg-primary/[0.06]" : "bg-white"
                 )}
                 onClick={() => handleSelect(ticket.id)}
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className="truncate text-[0.92rem] font-bold text-slate-800">{getTicketTitle(ticket)}</span>
+                  <span className="truncate text-[15px] font-medium text-slate-900">{getTicketTitle(ticket)}</span>
                   <span className="truncate text-[0.8rem] leading-[1.45] text-slate-500">{getTicketPreview(ticket)}</span>
                 </div>
                 {timeLabel ? (

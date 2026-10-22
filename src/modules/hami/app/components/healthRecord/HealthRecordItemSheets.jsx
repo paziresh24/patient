@@ -12,26 +12,12 @@ import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
 import { getAvatarColorForUser, getAvatarInitials } from "../UserAvatar";
 import { formatRecordDate } from "./formatRecordDate";
+import EyeSlashIcon from "@/common/components/icons/eyeSlash";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import CloseIcon from "@/common/components/icons/close";
+export const EyeOffIcon = ({ size = 15 }) => <EyeSlashIcon className={size <= 14 ? "h-3.5 w-3.5" : "h-[15px] w-[15px]"} aria-hidden />;
 
-export const EyeOffIcon = ({ size = 15 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M3 3l18 18M10.6 5.1A10.6 10.6 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3 3.9M6.6 6.6A16.7 16.7 0 0 0 2.5 12S6 19 12 19a9.8 9.8 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-  </svg>
-);
-
-const MoreIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-    <circle cx="12" cy="5" r="1.8" />
-    <circle cx="12" cy="12" r="1.8" />
-    <circle cx="12" cy="19" r="1.8" />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-    <path d="M6 6l12 12M18 6 6 18" />
-  </svg>
-);
+const MoreIcon = () => <ThreeDotsIcon className="h-[18px] w-[5px]" aria-hidden />;
 
 /** دکمه‌ی «⋮» کنار هر مورد. */
 export function ItemMenuButton({ onClick }) {
@@ -56,7 +42,7 @@ function SheetHead({ title, onClose }) {
     <div className={HR.sheetHead}>
       <div className={HR.sheetTitle}>{title}</div>
       <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
-        <CloseIcon />
+        <CloseIcon className="h-5 w-5" aria-hidden />
       </button>
     </div>
   );

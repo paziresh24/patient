@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
+import HeartIcon from "@/common/components/icons/heart";
 import { createPortal } from "react-dom";
 import classNames from "@/common/utils/classNames";
 import { getApiUrl } from "../api/client";
@@ -6,7 +7,7 @@ import { getApiUrl } from "../api/client";
 // class names without styling are kept as hooks: JS lookups (MessageList interactiveSelector) and
 // overrides in MessageList.css / styles/beta-flat-all.css.
 const POPOVER_CLS =
-  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-[22px] border border-white/50 bg-gradient-to-br from-white/90 to-blue-50/85 p-1.5 shadow-[0_2px_14px_rgba(15,23,42,0.06)] backdrop-blur-[14px] motion-reduce:animate-none";
+  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card motion-reduce:animate-none";
 const EMOJIS_CLS =
   "flex flex-row flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const EMOJI_CLS =
@@ -411,9 +412,7 @@ export default function MessageFeedback({
     </span>
   ) : (
     <span className="message-feedback__trigger-emoji text-base leading-none [&_svg]:block [&_svg]:h-4 [&_svg]:w-4" title="بازخورد" aria-hidden>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3}>
-        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-      </svg>
+      <HeartIcon fill="none" />
     </span>
   );
 

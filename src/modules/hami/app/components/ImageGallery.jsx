@@ -8,18 +8,23 @@ import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
+import CloseIcon from "@/common/components/icons/close";
+import ChevronIcon from "@/common/components/icons/chevron";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import DownloadIcon from "../icons/DownloadIcon";
+import ImageIcon from "../icons/ImageIcon";
 
 const showErrorToast = (message) => {
   if (!message) return;
   toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
 };
 
-/* Marker classes are kept where styles/motion.css (entry/exit animations, thumb fade) or FileShareButton.css look them up. */
+/* Marker classes are kept where styles/motion.css (entry/exit animations, thumb fade) or motion.css look them up. */
 const NATIVE = "[html.app-native-shell_&]";
 const ROUND_BTN =
-  "z-[10002] flex cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_12px_rgba(0,0,0,0.5)] transition-[background-color,border-color,opacity] duration-200 hover:border-white/50 hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:border-white/30 disabled:hover:bg-black/55 [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+  "z-[10002] flex cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition-[background-color,opacity] duration-200 hover:bg-black/60 active:bg-black/70 disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-black/50";
 const NAV_BTN =
-  "fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-2 border-white/30 bg-black/55 text-white shadow-[0_2px_16px_rgba(0,0,0,0.5)] transition-[background-color,opacity,border-color] duration-200 enabled:hover:border-white/50 enabled:hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px] [&_svg]:drop-shadow-[0_1px_2px_rgba(0,0,0,0.5)]";
+  "fixed top-1/2 z-[10001] flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition-[background-color,opacity] duration-200 enabled:hover:bg-black/60 enabled:active:bg-black/70 disabled:cursor-not-allowed disabled:opacity-50 md:h-[50px] md:w-[50px]";
 
 function getDownloadFilename(attachment) {
   let filename = attachment?.name || attachment?.filename || "image";
@@ -541,28 +546,7 @@ export default function ImageGallery({
         aria-label="بستن"
         type="button"
       >
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M18 6L6 18"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M6 6L18 18"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <CloseIcon className="h-5 w-5" aria-hidden="true" />
       </button>
 
       {canOpenMessageActions && (
@@ -580,25 +564,14 @@ export default function ImageGallery({
           title="گزینه‌های بیشتر"
           type="button"
         >
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="5" r="1.75" fill="currentColor" />
-            <circle cx="12" cy="12" r="1.75" fill="currentColor" />
-            <circle cx="12" cy="19" r="1.75" fill="currentColor" />
-          </svg>
+          <ThreeDotsIcon className="h-[18px] w-1.5" />
         </button>
       )}
 
       <FileShareButton
         variant="overlay"
         iconSize={20}
-        className="gallery-share-button motion-interactive"
+        className="gallery-share-button motion-interactive fixed z-[10002] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] right-[calc(56px+env(safe-area-inset-right,0px))] [@media(max-width:768px)]:!h-9 [@media(max-width:768px)]:!w-9 md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:right-[calc(64px+env(safe-area-inset-right,0px))]"
         disabled={isLoading || imageLoadFailed}
         onShare={handleShare}
       />
@@ -621,36 +594,7 @@ export default function ImageGallery({
         {isDownloading ? (
           <span className="h-5 w-5 animate-[spin_0.8s_linear_infinite] rounded-full border-2 border-white/25 border-t-white" aria-hidden="true" />
         ) : (
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-          >
-            <path
-              d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M7 10L12 15L17 10"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M12 15V3"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <DownloadIcon className="h-5 w-5" />
         )}
       </button>
 
@@ -666,21 +610,7 @@ export default function ImageGallery({
             disabled={currentIndex <= 0}
             aria-label="تصویر قبلی"
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M15 18L9 12L15 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -692,21 +622,7 @@ export default function ImageGallery({
             disabled={currentIndex >= images.length - 1}
             aria-label="تصویر بعدی"
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M9 18L15 12L9 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden="true" />
           </button>
         </>
       )}
@@ -741,8 +657,8 @@ export default function ImageGallery({
             referrerPolicy="no-referrer"
             alt={cleanName || "تصویر پیوست"}
             className={classNames(
-              "gallery-image-full pointer-events-none h-auto max-h-[calc(100dvh-16px)] w-auto max-w-[100vw] rounded-md object-contain shadow-[0_8px_24px_rgba(0,0,0,0.4)] md:max-h-[100dvh]",
-              imageRevealed && "is-revealed shadow-[0_10px_32px_rgba(0,0,0,0.45)]"
+              "gallery-image-full pointer-events-none h-auto max-h-[calc(100dvh-16px)] w-auto max-w-[100vw] rounded-md object-contain md:max-h-[100dvh]",
+              imageRevealed && "is-revealed"
             )}
             onLoad={handleImageLoad}
             onError={handleImageError}
@@ -757,32 +673,9 @@ export default function ImageGallery({
 
       {!isLoading && imageLoadFailed && (
         <div className="gallery-image-container pointer-events-auto relative z-[2] flex max-h-[min(98dvh,100%)] max-w-[min(98vw,100%)] flex-col items-center justify-center" onClick={handleContentClick}>
-          <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-md bg-white/5 text-neutral-400">
+          <div className="flex min-h-[50vh] flex-col items-center justify-center rounded-2xl bg-white/5 text-slate-400">
             <div className="mb-4">
-              <svg
-                width="48"
-                height="48"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M4 16L8 12L11 15L15 10L20 14"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <rect
-                  x="3"
-                  y="3"
-                  width="18"
-                  height="18"
-                  rx="3"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-              </svg>
+              <ImageIcon className="h-12 w-12" />
             </div>
             <div className="text-lg font-medium">تصویر در دسترس نیست</div>
           </div>

@@ -11,19 +11,19 @@ import cn from "@/common/utils/classNames";
 
 const VARIANT_STYLES = {
   offline: {
-    bar: "border-red-200/55 text-red-700 [background:linear-gradient(145deg,rgba(255,251,251,0.94),rgba(254,226,226,0.82))] shadow-[0_4px_18px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    bar: "border-red-100 bg-red-50 text-red-700",
     dot: "bg-red-500",
   },
   error: {
-    bar: "border-red-200/55 text-red-700 [background:linear-gradient(145deg,rgba(255,251,251,0.94),rgba(254,226,226,0.82))] shadow-[0_4px_18px_rgba(239,68,68,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    bar: "border-red-100 bg-red-50 text-red-700",
     dot: "bg-red-500",
   },
   connecting: {
-    bar: "border-yellow-300/45 text-yellow-700 [background:linear-gradient(145deg,rgba(255,253,245,0.94),rgba(254,249,195,0.82))] shadow-[0_4px_18px_rgba(234,179,8,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    bar: "border-yellow-100 bg-yellow-50 text-yellow-700",
     dot: "bg-yellow-600",
   },
   success: {
-    bar: "border-green-300/45 text-green-700 [background:linear-gradient(145deg,rgba(247,254,249,0.94),rgba(220,252,231,0.82))] shadow-[0_4px_18px_rgba(34,197,94,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]",
+    bar: "border-green-100 bg-green-50 text-green-700",
     dot: "bg-green-600",
   },
 };
@@ -317,11 +317,11 @@ export default function ConnectionStatusBar({ placement = "fixed", showOnly = nu
   return (
     <div
       className={cn(
-        "box-border flex min-h-9 items-center justify-center gap-2 rounded-full border px-3.5 py-2 text-[0.8125rem] font-semibold leading-[1.35]",
+        "box-border flex min-h-9 items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-[0.8125rem] font-medium leading-[1.35]",
         styles.bar,
         isFixed
-          ? "motion-slide-down fixed inset-x-3 top-[max(10px,env(safe-area-inset-top))] z-[100200] mx-auto w-fit max-w-[min(560px,calc(100%-24px))] will-change-[transform,opacity] backdrop-blur-[14px] max-[480px]:inset-x-2.5 max-[480px]:max-w-[calc(100%-20px)] max-[480px]:px-3 max-[480px]:py-[7px] max-[480px]:text-xs"
-          : "static m-0 w-full max-w-none justify-start rounded-[var(--chat-glass-radius,12px)] text-start [.tickets-sidebar__list-top>&]:mx-2.5 [.tickets-sidebar__list-top>&]:mb-1.5 [.tickets-sidebar__list-top>&]:shrink-0 [.chat-page__compose_&]:pointer-events-auto [.chat-page__compose_&]:shrink-0"
+          ? "motion-slide-down fixed inset-x-3 top-[max(10px,env(safe-area-inset-top))] z-[100200] mx-auto w-fit max-w-[min(560px,calc(100%-24px))] will-change-[transform,opacity] [@media(max-width:480px)]:inset-x-2.5 [@media(max-width:480px)]:max-w-[calc(100%-20px)] [@media(max-width:480px)]:px-3 [@media(max-width:480px)]:py-[7px] [@media(max-width:480px)]:text-xs"
+          : "static m-0 w-full max-w-none justify-start rounded-xl text-start [.tickets-sidebar__list-top>&]:mx-2.5 [.tickets-sidebar__list-top>&]:mb-1.5 [.tickets-sidebar__list-top>&]:shrink-0 [.chat-page__compose_&]:pointer-events-auto [.chat-page__compose_&]:shrink-0"
       )}
       role="status"
       aria-live="polite"
@@ -340,9 +340,9 @@ export default function ConnectionStatusBar({ placement = "fixed", showOnly = nu
         <button
           type="button"
           className={cn(
-            "ms-0.5 shrink-0 cursor-pointer rounded-full border border-white/45 bg-white/35 px-[11px] py-1 font-[inherit] text-[0.72rem] font-bold text-inherit backdrop-blur-[8px] transition-[background-color,transform] duration-150",
-            "enabled:hover:bg-white/55 enabled:active:scale-[0.97] disabled:cursor-default",
-            retrying && "border-transparent bg-white/45"
+            "ms-0.5 shrink-0 cursor-pointer rounded-full border border-current bg-transparent px-[11px] py-1 font-[inherit] text-[0.72rem] font-medium text-inherit transition-[background-color,transform] duration-150",
+            "enabled:active:scale-[0.97] disabled:cursor-default",
+            retrying && "opacity-70"
           )}
           onClick={handleRetry}
           disabled={retrying}

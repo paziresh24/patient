@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
@@ -97,12 +98,12 @@ export default function NotificationPermissionGuideModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-900/40 p-4"
       onClick={confirming ? undefined : onClose}
       aria-hidden="true"
     >
       <div
-        className="notification-permission-guide w-full max-w-[360px] overflow-hidden rounded-[14px] bg-white shadow-card sm:max-w-[420px]"
+        className="notification-permission-guide w-full max-w-[360px] overflow-hidden rounded-2xl bg-white shadow-card sm:max-w-[420px]"
         dir="rtl"
         role="dialog"
         aria-labelledby="notification-permission-guide-title"
@@ -122,18 +123,7 @@ export default function NotificationPermissionGuideModal({
               onClick={onClose}
               aria-label="بستن"
             >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <X size={18} strokeWidth={2} />
             </button>
           )}
         </div>

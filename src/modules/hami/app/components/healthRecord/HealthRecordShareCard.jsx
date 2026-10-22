@@ -19,7 +19,7 @@ import { formatRecordDate } from "./formatRecordDate";
 import MeasurementTrend from "./MeasurementTrend";
 import VisitSummary from "./VisitSummary";
 import { cn, HR, notifyError } from "./hrUi";
-
+import CloseIcon from "@/common/components/icons/close";
 const fa = (v) => toPersianDigits(String(v ?? ""));
 const abs = (path) => (!path ? null : /^(https?:|data:|blob:)/.test(path) ? path : getApiUrl(path));
 
@@ -191,9 +191,7 @@ export default function HealthRecordShareCard({ message, isMine, ticketId, initi
             <div className={HR.sheetHead}>
               <div className={HR.sheetTitle}>{marker.title}</div>
               <button type="button" className={HR.iconBtn} onClick={() => setOpen(false)} aria-label="بستن">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <path d="M6 6l12 12M18 6 6 18" />
-                </svg>
+                <CloseIcon className="h-5 w-5" aria-hidden />
               </button>
             </div>
           }

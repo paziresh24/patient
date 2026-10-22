@@ -10,6 +10,8 @@ import {
   QUICK_CHAT_STATUS_DISABLED_DESC,
   QUICK_CHAT_STATUS_ENABLED_DESC,
 } from "../constants/quickChatCopy";
+import { Zap } from "lucide-react";
+import InfoIcon from "@/common/components/icons/info";
 import classNames from "@/common/utils/classNames";
 import { SettingsPage, SettingsCard, SwitchRow, Note } from "./settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
@@ -97,6 +99,8 @@ export default function QuickChatSettingsPage() {
           </span>
         </div>
         <SwitchRow
+          icon={Zap}
+          iconColor="bg-amber-500"
           title={saving ? "در حال ذخیره..." : enabled ? "روشن" : "خاموش"}
           label={enabled ? "غیرفعال کردن گفت‌وگوی سریع" : "فعال کردن گفت‌وگوی سریع"}
           checked={enabled}
@@ -124,10 +128,7 @@ export default function QuickChatSettingsPage() {
 
       <Note aria-label="نکات مهم" className="flex items-start gap-2">
         <span className="mt-0.5 shrink-0 text-primary" aria-hidden>
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 16v-4M12 8h.01" />
-          </svg>
+          <InfoIcon className="h-5 w-5" />
         </span>
         <p>{QUICK_CHAT_NOTE}</p>
       </Note>

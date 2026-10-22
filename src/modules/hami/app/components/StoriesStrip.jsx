@@ -12,12 +12,13 @@ import { storyRingWrapClass } from "../utils/storyRingClass";
 import { isBrowserOffline } from "../utils/offline";
 import StoriesStripSkeleton from "./skeleton/StoriesStripSkeleton";
 import cn from "@/common/utils/classNames";
+import PlusIcon from "@/common/components/icons/plus";
 import { STORIES_ENABLED } from "../constants/features";
 
 const ITEM_CLASS =
-  "flex shrink-0 min-w-16 cursor-pointer flex-col items-center gap-1 rounded-[14px] border border-transparent bg-transparent p-[5px] transition duration-200 [-webkit-tap-highlight-color:transparent] hover:border-black/5 hover:bg-slate-50 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] active:scale-[0.97]";
+  "flex shrink-0 min-w-16 cursor-pointer flex-col items-center gap-1 rounded-xl border border-transparent bg-transparent p-[5px] transition duration-200 [-webkit-tap-highlight-color:transparent] active:bg-black/[0.06]";
 const LABEL_CLASS =
-  "max-w-16 truncate text-[10px] font-semibold leading-tight text-slate-500";
+  "max-w-16 truncate text-[11px] leading-tight text-slate-500";
 
 export default function StoriesStrip() {
   if (!STORIES_ENABLED) return null;
@@ -99,8 +100,8 @@ function StoriesStripContent() {
   if (!canPost && authorsList.length === 0) return null;
 
   return (
-    <div className="stories-strip m-0 w-full shrink-0 bg-transparent pb-1.5" dir="rtl">
-      <div className="stories-strip-inner flex gap-2.5 overflow-x-auto border-b border-black/[0.06] bg-white px-3 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_.hami-story-ring>:not(.avatar-online-dot)]:border-2 [&_.hami-story-ring>:not(.avatar-online-dot)]:[--hami-story-ring-inner-edge:#ffffff]">
+    <div className="stories-strip m-0 w-full shrink-0 bg-transparent pb-2" dir="rtl">
+      <div className="stories-strip-inner flex gap-2.5 overflow-x-auto border-b border-slate-100 bg-white px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&_.hami-story-ring>:not(.avatar-online-dot)]:border-2 [&_.hami-story-ring>:not(.avatar-online-dot)]:[--hami-story-ring-inner-edge:#ffffff]">
         {canPost && (
           <div
             className={ITEM_CLASS + " relative"}
@@ -120,9 +121,9 @@ function StoriesStripContent() {
               >
                 <div className={storyRingWrapClass(
                   myStoryEntry && !myStoryEntry.seen ? "unseen" : "seen",
-                  "!relative [&.hami-story-ring--seen]:bg-gradient-to-br [&.hami-story-ring--seen]:from-slate-100 [&.hami-story-ring--seen]:to-slate-200"
+                  "!relative"
                 )}>
-                  <div className="size-12 overflow-hidden rounded-full bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]">
+                  <div className="size-12 overflow-hidden rounded-full bg-white ">
                     <UserAvatar
                       remoteId={currentUserRemoteId}
                       fullName="استوری من"
@@ -143,10 +144,8 @@ function StoriesStripContent() {
                   onClick={() => navigate("/stories/create")}
                   aria-label="افزودن استوری جدید"
                 >
-                  <span className="pointer-events-none flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 border-white/85 bg-gradient-to-br from-[#4f73fc] to-primary text-white shadow-[0_2px_8px_rgba(56,97,251,0.28),inset_0_1px_0_rgba(255,255,255,0.35)] transition duration-150 group-hover/plus:brightness-[1.06] group-active/plus:scale-[0.94] group-active/plus:brightness-[1.06]" aria-hidden>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M7 2.5v9M2.5 7h9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                  <span className="pointer-events-none flex size-[26px] shrink-0 items-center justify-center rounded-full border-2 border-white bg-primary text-white transition duration-150 group-active/plus:scale-[0.94]" aria-hidden>
+                    <PlusIcon className="h-3.5 w-3.5" />
                   </span>
                 </button>
               )}

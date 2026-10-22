@@ -21,25 +21,30 @@ import { editVisitSummary, MEASUREMENT, restoreVisitSummary } from "../../api/he
 import { toUserMessage } from "../../utils/userMessage";
 import Button from "@/common/components/atom/button";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
-
+import BackIcon from "@/common/components/icons/back";
+import CloseIcon from "@/common/components/icons/close";
+import ChevronIcon from "@/common/components/icons/chevron";
+import EyeSlashIcon from "@/common/components/icons/eyeSlash";
+import SearchIcon from "@/common/components/icons/search";
+import LockGlyph from "../../icons/LockIcon";
 /** Tailwind classes of the doctor's panel (replaces doctorHealthRecord.css). */
 const D = {
   overlay: "fixed inset-0 z-[1200] flex items-end justify-center bg-slate-900/35 md:items-stretch md:justify-start",
   sheet:
-    "h-[min(92vh,100%)] w-full overflow-hidden rounded-t-[18px] bg-white shadow-[0_-8px_30px_rgba(15,23,42,0.18)] md:h-full md:w-[min(480px,100%)] md:rounded-none md:shadow-[0_0_30px_rgba(15,23,42,0.2)]",
+    "h-[min(92vh,100%)] w-full overflow-hidden rounded-t-2xl bg-white md:h-full md:w-[min(480px,100%)] md:rounded-none md:shadow-[0_0_30px_rgba(15,23,42,0.2)]",
   root: "flex h-full flex-col bg-white text-sm leading-[1.8] text-slate-900",
   scroll: "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1",
-  head: "flex items-center gap-3 border-b border-slate-100 px-4 pb-3 pt-3.5",
+  head: "flex items-center gap-3 border-b border-slate-100 px-3 pb-2 pt-2",
   avatar: "flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-50 text-base font-bold text-slate-500",
   headMain: "min-w-0 flex-1",
   headName: "truncate text-[15px] font-bold text-slate-800",
   headSub: "text-[12.5px] text-slate-500",
-  iconBtn: "flex h-9 w-9 flex-none items-center justify-center rounded-full text-slate-500 hover:bg-slate-50",
+  iconBtn: "flex h-12 w-12 flex-none items-center justify-center rounded-full text-slate-700 active:bg-black/[0.06]",
   brief: "border-b border-slate-100 pb-4 pt-3.5",
   briefLabel: "mb-0.5 text-xs text-slate-400",
   briefText: "m-0 leading-[2] text-slate-800",
   allergy: "mt-2.5 inline-block rounded-full bg-red-600/[0.08] px-3 py-0.5 text-[12.5px] font-semibold text-red-600",
-  search: "mb-3 mt-3.5 flex h-10 items-center gap-2 rounded-[10px] bg-slate-50 px-3 text-slate-400 focus-within:ring-1 focus-within:ring-primary",
+  search: "mb-3 mt-3.5 flex h-10 items-center gap-2 rounded-xl bg-slate-50 px-3 text-slate-400 focus-within:ring-1 focus-within:ring-primary",
   searchInput: "min-w-0 flex-1 border-0 bg-transparent text-[13px] text-slate-900 outline-none placeholder:text-slate-400 focus:outline-none",
   tabs: "mb-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
   tab: "flex-none rounded-full border border-slate-100 px-2.5 py-[3px] text-[13px] text-slate-500",
@@ -69,7 +74,7 @@ const D = {
   filesTitle: "mb-2 text-xs text-slate-400",
   grid: "grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-2.5",
   file: "flex flex-col gap-1 p-0",
-  fileImg: "relative flex aspect-square items-center justify-center overflow-hidden rounded-[10px] bg-slate-50 text-slate-400 [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
+  fileImg: "relative flex aspect-square items-center justify-center overflow-hidden rounded-xl bg-slate-50 text-slate-400 [&_img]:h-full [&_img]:w-full [&_img]:object-cover",
   filePdf: "absolute bottom-1.5 start-1.5 rounded-md bg-white px-1.5 text-[10px] font-bold text-slate-500",
   fileDate: "text-center text-[11px] text-slate-400",
   note: "mt-[18px] text-center text-[11px] text-slate-400",
@@ -182,18 +187,9 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
   );
 }
 
-const LockIcon = () => (
-  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-    <rect x="5" y="11" width="14" height="10" rx="2" />
-    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-  </svg>
-);
+const LockIcon = () => <LockGlyph className="h-3 w-3" />;
 
-const Chevron = () => (
-  <svg className={D.chev} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-    <path d="m15 6-6 6 6 6" />
-  </svg>
-);
+const Chevron = () => <ChevronIcon dir="left" className={cn(D.chev, "h-3 w-3")} aria-hidden />;
 
 const RELATION = { child: "فرزند", parent: "پدر یا مادر", spouse: "همسر", other: "یکی از نزدیکان" };
 const GENDER = { female: "زن", male: "مرد" };
@@ -341,9 +337,7 @@ function Header({ patient, onClose, onBack, title, sub, sessionNumber = null }) 
     <header className={D.head}>
       {onBack ? (
         <button type="button" className={D.iconBtn} onClick={onBack} aria-label="برگشت">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <path d="m9 6 6 6-6 6" />
-          </svg>
+          <BackIcon className="h-6 w-6" aria-hidden />
         </button>
       ) : (
         <span className={D.avatar} aria-hidden>
@@ -356,9 +350,7 @@ function Header({ patient, onClose, onBack, title, sub, sessionNumber = null }) 
       </div>
       {onClose && (
         <button type="button" className={D.iconBtn} onClick={onClose} aria-label="بستن">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            <path d="M18 6 6 18M6 6l12 12" />
-          </svg>
+          <CloseIcon className="h-5 w-5" aria-hidden />
         </button>
       )}
     </header>
@@ -687,12 +679,7 @@ const PSYCH_TABS = [
   ["meds", "داروها"],
 ];
 
-const EyeOffIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.6 3.4M6.6 6.6C3.9 8.4 2.5 12 2.5 12s3.5 7 9.5 7a9.6 9.6 0 0 0 5.4-1.6" />
-    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" />
-  </svg>
-);
+const EyeOffIcon = () => <EyeSlashIcon className="h-3.5 w-3.5" aria-hidden />;
 
 const TABS = [
   ["visits", "ویزیت‌ها"],
@@ -813,10 +800,7 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
               </section>
             )}
             <label className={D.search}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
-              </svg>
+              <SearchIcon className="h-5 w-5" aria-hidden />
               <input className={D.searchInput} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={psych ? "جست‌وجو در پرونده: «اضطراب»، «خواب»، «تمرین تنفس»…" : "جست‌وجو در پرونده: «TSH»، «سونو»، «متفورمین»…"} aria-label="جست‌وجو در پرونده" />
             </label>
             {results ? (

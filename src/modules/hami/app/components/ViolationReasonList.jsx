@@ -11,13 +11,13 @@ export default function ViolationReasonList({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="mb-[0.1rem] text-xs font-bold text-slate-500">{label}</span>
+      <span className="mb-[0.1rem] text-xs font-medium text-primary">{label}</span>
       {reasons.map((reason) => {
         const itemValue = reason[valueKey];
         return (
           <label
             key={reason.id}
-            className="flex cursor-pointer items-center gap-2 rounded-[10px] border-[1.5px] border-black/[0.08] bg-white/80 px-2.5 py-2 text-slate-900 transition-colors hover:bg-red-600/[0.04] has-[:checked]:border-red-600/40 has-[:checked]:bg-red-50/75"
+            className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-slate-900 transition-colors hover:bg-red-600/[0.04] has-[:checked]:border-red-600/40 has-[:checked]:bg-red-50/75"
           >
             <input
               type="radio"

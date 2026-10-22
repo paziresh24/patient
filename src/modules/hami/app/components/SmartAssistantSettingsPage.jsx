@@ -4,6 +4,7 @@
  * Saves only smart_intake_* fields (PUT /auto-reply-settings supports partial updates).
  */
 
+import { Play, RefreshCw, Sparkles, X } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getAutoReplySettings, updateAutoReplySettings } from "../api/autoReply";
@@ -588,9 +589,7 @@ export default function SmartAssistantSettingsPage() {
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
                   aria-hidden
                 >
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
-                  </svg>
+                  <Sparkles size={22} strokeWidth={1.8} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-[12px] font-semibold text-primary">پیشنهاد اختصاصی شما آماده است</p>
@@ -616,19 +615,7 @@ export default function SmartAssistantSettingsPage() {
                   title="استخراج مجدد"
                   aria-label="استخراج مجدد"
                 >
-                  <svg
-                    className={extracting ? "animate-spin" : undefined}
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    aria-hidden
-                  >
-                    <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
-                    <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
+                  <RefreshCw size={18} strokeWidth={2} className={extracting ? "animate-spin" : undefined} aria-hidden />
                 </button>
               </header>
 
@@ -670,9 +657,7 @@ export default function SmartAssistantSettingsPage() {
                         onClick={() => removeTopicAt(i)}
                         aria-label="حذف موضوع"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-                          <path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" />
-                        </svg>
+                        <X size={16} strokeWidth={2} aria-hidden />
                       </button>
                     </li>
                   ))}
@@ -733,9 +718,7 @@ export default function SmartAssistantSettingsPage() {
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10"
                   aria-hidden
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M8 5.5v13l11-6.5-11-6.5z" strokeLinejoin="round" />
-                  </svg>
+                  <Play size={18} strokeWidth={2} aria-hidden />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <strong className="text-[15px] font-semibold">آزمایش در شبیه‌ساز</strong>

@@ -88,6 +88,26 @@ import ErrorState from "./ErrorState";
 import { getPaziresh24LinkPreview } from "../utils/paziresh24LinkPreview";
 import classNames from "@/common/utils/classNames";
 import "./MessageList.css";
+import QuotesIcon from "@/common/components/icons/quotes";
+import CheckIcon from "@/common/components/icons/check";
+import RefreshIcon from "@/common/components/icons/refresh";
+import SiteReplyIcon from "@/common/components/icons/reply";
+import ExternalLinkIcon from "../icons/ExternalLinkIcon";
+import CopyIcon from "@/common/components/icons/copy";
+import EditIcon from "@/common/components/icons/edit";
+import TrashIcon from "@/common/components/icons/trash";
+import BookmarkIcon from "@/common/components/icons/bookmark";
+import WarningIcon from "@/common/components/icons/warning";
+import CheckCircleIcon from "../icons/CheckCircleIcon";
+import ForwardIcon from "../icons/ForwardIcon";
+import DownloadIcon from "../icons/DownloadIcon";
+import PinIcon from "../icons/PinIcon";
+import FolderMoveIcon from "../icons/FolderMoveIcon";
+import FolderRemoveIcon from "../icons/FolderRemoveIcon";
+import DoctorIcon from "@/common/components/icons/doctor";
+import ReceiptIcon from "@/common/components/icons/receipt";
+import HospitalIcon from "@/common/components/icons/hospital";
+import LockSmallIcon from "../icons/LockIcon";
 import { toUserMessage } from "../utils/userMessage";
 
 // یادآوری بازگشت بیمار — کمکی‌های پیام تعاملی (گزینه‌های quickchat-action درون پیام سامانه)
@@ -506,13 +526,13 @@ const RICH_TEXT = [
   "[&_.conversation-quote-ai_.quote-header]:justify-start [&_.conversation-quote-ai_.quote-header]:text-blue-900",
   "[&_.conversation-quote-ai_.quote-header_svg]:text-primary",
   "[&_.conversation-quote-ai_.quote-content]:!bg-slate-200 [&_.conversation-quote-ai_.quote-content]:text-slate-800 [&_.conversation-quote-ai_.quote-content]:rounded-bl",
-  "[&_.conversation-quote-warning]:mt-[1em] [&_.conversation-quote-warning]:!px-4 [&_.conversation-quote-warning]:!py-3 [&_.conversation-quote-warning]:bg-amber-400/10 [&_.conversation-quote-warning]:border-2 [&_.conversation-quote-warning]:border-amber-400 [&_.conversation-quote-warning]:rounded-lg [&_.conversation-quote-warning]:shadow-[0_2px_4px_rgba(255,193,7,0.2)]",
+  "[&_.conversation-quote-warning]:mt-[1em] [&_.conversation-quote-warning]:!px-4 [&_.conversation-quote-warning]:!py-3 [&_.conversation-quote-warning]:bg-amber-400/10 [&_.conversation-quote-warning]:border-2 [&_.conversation-quote-warning]:border-amber-400 [&_.conversation-quote-warning]:rounded-lg ",
   "[&_.conversation-quote-warning_.quote-header]:!p-0 [&_.conversation-quote-warning_.quote-header]:!pb-2 [&_.conversation-quote-warning_.quote-header]:!mb-2 [&_.conversation-quote-warning_.quote-header]:!text-sm [&_.conversation-quote-warning_.quote-header]:!font-bold [&_.conversation-quote-warning_.quote-header]:text-amber-800 [&_.conversation-quote-warning_.quote-header]:border-b-2 [&_.conversation-quote-warning_.quote-header]:border-amber-400",
   "[&_.conversation-quote-warning_.quote-header_svg]:!h-[18px] [&_.conversation-quote-warning_.quote-header_svg]:!w-[18px] [&_.conversation-quote-warning_.quote-header_svg]:text-amber-500",
   "[&_.conversation-quote-warning_.quote-content]:!p-0 [&_.conversation-quote-warning_.quote-content]:!bg-transparent [&_.conversation-quote-warning_.quote-content]:!rounded-none [&_.conversation-quote-warning_.quote-content]:font-medium [&_.conversation-quote-warning_.quote-content]:text-amber-800",
   "[&_.mention-highlight]:mx-0.5 [&_.mention-highlight]:inline-flex [&_.mention-highlight]:items-center [&_.mention-highlight]:gap-1 [&_.mention-highlight]:rounded [&_.mention-highlight]:bg-indigo-100 [&_.mention-highlight]:py-0.5 [&_.mention-highlight]:ps-1.5 [&_.mention-highlight]:pe-2 [&_.mention-highlight]:align-middle [&_.mention-highlight]:font-medium [&_.mention-highlight]:leading-[inherit] [&_.mention-highlight]:text-primary",
-  "[&_.ticket-link-button]:my-0.5 [&_.ticket-link-button]:ms-1 [&_.ticket-link-button]:inline-block [&_.ticket-link-button]:cursor-pointer [&_.ticket-link-button]:rounded-md [&_.ticket-link-button]:border-none [&_.ticket-link-button]:bg-gradient-to-br [&_.ticket-link-button]:from-primary [&_.ticket-link-button]:to-brand [&_.ticket-link-button]:px-2.5 [&_.ticket-link-button]:py-1 [&_.ticket-link-button]:text-[0.9rem] [&_.ticket-link-button]:text-white [&_.ticket-link-button]:no-underline [&_.ticket-link-button]:transition-all [&_.ticket-link-button]:duration-200",
-  "[&_.ticket-link-button:hover]:-translate-y-px [&_.ticket-link-button:hover]:shadow-[0_4px_12px_rgba(56,97,251,0.3)]",
+  "[&_.ticket-link-button]:my-0.5 [&_.ticket-link-button]:ms-1 [&_.ticket-link-button]:inline-block [&_.ticket-link-button]:cursor-pointer [&_.ticket-link-button]:rounded-md [&_.ticket-link-button]:border-none [&_.ticket-link-button]:bg-primary [&_.ticket-link-button]:px-2.5 [&_.ticket-link-button]:py-1 [&_.ticket-link-button]:text-[0.9rem] [&_.ticket-link-button]:text-white [&_.ticket-link-button]:no-underline [&_.ticket-link-button]:transition-all [&_.ticket-link-button]:duration-200",
+  "[&_.ticket-link-button:hover]:opacity-90",
   "[&_a.wp-block-button__link.wp-element-button]:my-1 [&_a.wp-block-button__link.wp-element-button]:ms-1.5 [&_a.wp-block-button__link.wp-element-button]:inline-block [&_a.wp-block-button__link.wp-element-button]:rounded-lg [&_a.wp-block-button__link.wp-element-button]:bg-primary [&_a.wp-block-button__link.wp-element-button]:px-3.5 [&_a.wp-block-button__link.wp-element-button]:py-1.5 [&_a.wp-block-button__link.wp-element-button]:text-sm [&_a.wp-block-button__link.wp-element-button]:text-white [&_a.wp-block-button__link.wp-element-button]:no-underline",
   "[&_a.wp-block-button__link.wp-element-button:hover]:opacity-90",
   "[&_a:not(.ticket-link-button):not(.wp-block-button__link)]:text-primary [&_a:not(.ticket-link-button):not(.wp-block-button__link)]:underline",
@@ -520,9 +540,9 @@ const RICH_TEXT = [
 ].join(" ");
 
 const MENU_ITEM =
-  "flex w-full cursor-pointer items-center gap-2.5 border-none bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-[13px] font-medium text-slate-800 transition-colors duration-150 [direction:rtl] hover:enabled:bg-primary/[0.08] disabled:cursor-not-allowed disabled:opacity-70";
+  "flex w-full cursor-pointer items-center gap-2.5 border-none bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-[13px] font-medium text-slate-800 transition-colors duration-150 [direction:rtl] hover:enabled:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70";
 const AVATAR_CLASS =
-  "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white shadow-[0_2px_8px_rgba(0,0,0,0.1)] [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
+  "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
 
 /** ساعت و تیک زیر پیام */
 const TS_ICON_BASE =
@@ -539,15 +559,12 @@ const TS_TICK_DOUBLE =
 
 /** حباب پیام: رنگ و سایه بر اساس نوع پیام (حباب خودم = رنگ اصلی سایت، دیگران = سفید) */
 const BUBBLE_TONE = {
-  other: "border border-primary/10 bg-white text-slate-800",
-  owner:
-    "border border-primary/15 bg-[#ebeffe] text-slate-800 shadow-[0_1px_3px_rgba(56,97,251,0.14)] hover:shadow-[0_2px_6px_rgba(56,97,251,0.18)]",
-  private:
-    "border border-indigo-500/20 border-e-[3px] border-e-indigo-500/50 bg-gradient-to-br from-indigo-500/[0.06] to-violet-500/[0.04] text-slate-800 shadow-[0_1px_3px_rgba(99,102,241,0.08)] hover:shadow-[0_2px_6px_rgba(99,102,241,0.14)]",
-  auto: "border border-green-500/25 border-s-4 border-s-green-500/70 bg-gradient-to-br from-green-500/[0.08] to-green-600/[0.04] text-slate-800 shadow-[0_1px_3px_rgba(34,197,94,0.08)] hover:shadow-[0_2px_6px_rgba(34,197,94,0.14)]",
-  smart:
-    "border border-primary/30 border-s-4 border-s-primary bg-gradient-to-br from-primary/[0.12] via-teal-500/[0.08] to-indigo-500/[0.06] text-slate-800 shadow-[0_2px_10px_rgba(56,97,251,0.1)] hover:shadow-[0_4px_14px_rgba(56,97,251,0.16)]",
-  p24: "border-none bg-black/5 text-slate-600 shadow-none hover:shadow-none",
+  other: "border border-slate-200 bg-white text-slate-800",
+  owner: "border border-primary/15 bg-[#ebeffe] text-slate-800",
+  private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
+  auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
+  smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
+  p24: "border-none bg-slate-100 text-slate-600",
 };
 
 function DateSeparator({ date }) {
@@ -556,11 +573,11 @@ function DateSeparator({ date }) {
 
   return (
     <div className="message-date-separator mb-1.5 mt-2 flex items-center gap-1.5 md:mb-2 md:mt-3 md:gap-2">
-      <div className="message-date-separator__line h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
-      <span className="message-date-separator__text whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[9px] font-medium text-slate-500 md:px-2 md:text-[10px]">
+      <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
+      <span className="message-date-separator__text whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
         {label}
       </span>
-      <div className="message-date-separator__line h-px flex-1 bg-gradient-to-r from-transparent via-slate-200 to-transparent" />
+      <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
     </div>
   );
 }
@@ -597,18 +614,7 @@ function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0
       onClick={handleClick}
     >
       <div className="mb-1 flex items-center text-xs font-semibold text-slate-500">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="me-1"
-        >
-          <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" />
-          <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" />
-        </svg>
+        <QuotesIcon className="me-1 h-3.5 w-3.5" aria-hidden />
         <span className="font-semibold">
           {quotedUserName}
         </span>
@@ -680,18 +686,7 @@ function resolveForwardedSenderRemoteId(forwardedFrom, ticket) {
 
 function ForwardedSourceIcon({ className = "" }) {
   return (
-    <svg
-      className={className}
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
+    <svg className={classNames("h-3.5 w-3.5", className)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <polyline points="14 9 9 4 4 9" />
       <path d="M20 20h-7a4 4 0 0 1-4-4V4" />
     </svg>
@@ -856,21 +851,8 @@ function formatToShamsiFull(isoDate) {
   }
 }
 
-const TimeInfoIcon = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {/* تیک سبز ساده بدون دایره */}
-    <path d="M7 12.5l3 3L17 8" />
-  </svg>
-);
+/* تیک ساده بدون دایره */
+const TimeInfoIcon = () => <CheckIcon className="h-4 w-4" />;
 
 const PendingSpinnerIcon = () => (
   <svg
@@ -953,7 +935,6 @@ function showTimeTooltip(e, isoDate, readAt) {
     font-size: 12px;
     font-weight: 500;
     z-index: 10000;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     direction: rtl;
     text-align: right;
     font-family: inherit;
@@ -968,12 +949,7 @@ function showTimeTooltip(e, isoDate, readAt) {
   setTimeout(remove, 3000);
 }
 
-const LockIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-  </svg>
-);
+const LockIcon = () => <LockSmallIcon className="h-3 w-3" />;
 
 export function isMessageDeletable(message, isMine, ticket) {
   if (!message || message.system) return false;
@@ -1128,13 +1104,13 @@ async function postCloseQuickChatTicket(ticketId) {
 
 /** دکمهٔ اکشن داخل حباب (پرداخت ویزیت و ...). نام کلاس برای beta-flat-all.css می‌ماند. */
 const QUICKCHAT_ACTION_BTN =
-  "message-item__quickchat-action-btn cursor-pointer rounded-full border border-white/30 bg-gradient-to-br from-primary/90 to-brand/90 px-3.5 py-[7px] font-[inherit] text-[13px] font-bold text-white shadow-[0_4px_12px_rgba(56,97,251,0.22),inset_0_1px_0_rgba(255,255,255,0.28)] transition duration-200 hover:enabled:-translate-y-px hover:enabled:border-white/40 hover:enabled:from-primary hover:enabled:to-brand hover:enabled:shadow-[0_6px_16px_rgba(56,97,251,0.3),inset_0_1px_0_rgba(255,255,255,0.34)] active:enabled:translate-y-0 active:enabled:scale-[0.98] disabled:cursor-wait disabled:opacity-75";
-/** وقتی فقط مالک مجاز به پرداخت است: شیشهٔ مات */
+  "message-item__quickchat-action-btn cursor-pointer rounded-xl border-none bg-primary px-3.5 py-[7px] font-[inherit] text-[13px] font-bold text-white transition duration-200 hover:enabled:bg-primary/90 active:enabled:scale-[0.98] disabled:cursor-wait disabled:opacity-75";
+/** وقتی فقط مالک مجاز به پرداخت است: خاکستری غیرفعال */
 const QUICKCHAT_ACTION_BTN_LOCKED =
-  "border-white/50 bg-gradient-to-br from-white/60 to-slate-100/50 text-slate-600 shadow-[0_2px_8px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] hover:enabled:translate-y-0 hover:enabled:border-white/50 hover:enabled:from-white/60 hover:enabled:to-slate-100/50 hover:enabled:shadow-[0_3px_10px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.78)] disabled:cursor-not-allowed disabled:opacity-100";
+  "bg-slate-100 text-slate-500 hover:enabled:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-100";
 const EASYBOOK_ACTION_BTN =
-  "min-h-[28px] max-w-[116px] shrink-0 !rounded-full px-2 py-[5px] text-[0.72rem] leading-tight sm:min-h-[30px] sm:max-w-[140px] sm:overflow-hidden sm:text-ellipsis sm:whitespace-nowrap sm:px-2.5 sm:py-1.5 sm:text-[0.68rem] sm:leading-normal";
-const EASYBOOK_PILL_SEGMENT_BG = "bg-gradient-to-br from-amber-50/90 to-amber-100/80";
+  "min-h-[28px] max-w-[116px] shrink-0 !rounded-xl px-2 py-[5px] text-[0.72rem] leading-tight sm:min-h-[30px] sm:max-w-[140px] sm:overflow-hidden sm:text-ellipsis sm:whitespace-nowrap sm:px-2.5 sm:py-1.5 sm:text-[0.68rem] sm:leading-normal";
+const EASYBOOK_PILL_SEGMENT_BG = "bg-amber-50";
 
 function EasybookPaymentBanner({
   actionPart,
@@ -1185,7 +1161,7 @@ function EasybookPaymentBanner({
   return (
     <div
       className={classNames(
-        "sticky top-0 isolate z-[120] inline-flex w-full max-w-full items-center gap-2 rounded-[var(--chat-glass-radius,22px)] border border-amber-300/50 bg-gradient-to-br from-amber-50/95 to-amber-100/90 px-2 py-1.5 shadow-[0_4px_18px_rgba(245,158,11,0.14),0_2px_8px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        "sticky top-0 isolate z-[120] inline-flex w-full max-w-full items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-2 py-1.5",
         isAssigneeViewer ? "[@media(max-width:640px)]:flex-nowrap [@media(max-width:640px)]:gap-1" : "[@media(max-width:640px)]:flex-wrap"
       )}
       role="status"
@@ -1193,18 +1169,18 @@ function EasybookPaymentBanner({
     >
       <div
         className={classNames(
-          "inline-flex min-w-0 flex-1 items-stretch overflow-hidden rounded-full border border-amber-300/40 bg-white shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]",
+          "inline-flex min-w-0 flex-1 items-stretch overflow-hidden rounded-full border border-amber-200 bg-white",
           isAssigneeViewer && "[@media(max-width:640px)]:basis-0"
         )}
       >
-        <span className="inline-flex items-center gap-1 whitespace-nowrap bg-gradient-to-br from-amber-300/50 to-amber-500/40 px-2 py-1 text-[0.65rem] font-extrabold text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.42)]">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap bg-amber-100 px-2 py-1 text-[0.65rem] font-extrabold text-amber-800">
           <span className="text-[0.72rem] font-black leading-none text-red-600" aria-hidden="true">!</span>
           <span>پرداخت نشده</span>
         </span>
         {isAssigneeViewer ? (
           <span
             className={classNames(
-              "block min-w-0 flex-1 border-s border-amber-300/30 px-2 py-1 text-start text-[0.62rem] font-semibold leading-[1.45] text-amber-900",
+              "block min-w-0 flex-1 border-s border-amber-200 px-2 py-1 text-start text-[0.62rem] font-semibold leading-[1.45] text-amber-900",
               EASYBOOK_PILL_SEGMENT_BG,
               "[@media(max-width:640px)]:flex-auto [@media(max-width:640px)]:overflow-hidden [@media(max-width:640px)]:text-[0.58rem] [@media(max-width:640px)]:leading-[1.35] [@media(max-width:640px)]:[-webkit-box-orient:vertical] [@media(max-width:640px)]:[-webkit-line-clamp:3] [@media(max-width:640px)]:[display:-webkit-box] [@media(max-width:640px)]:[word-break:break-word]"
             )}
@@ -1215,7 +1191,7 @@ function EasybookPaymentBanner({
           !!formattedPrice && (
             <span
               className={classNames(
-                "inline-flex items-baseline gap-1 whitespace-nowrap border-s border-amber-300/30 px-2 py-1 text-[0.62rem] text-amber-800",
+                "inline-flex items-baseline gap-1 whitespace-nowrap border-s border-amber-200 px-2 py-1 text-[0.62rem] text-amber-800",
                 EASYBOOK_PILL_SEGMENT_BG
               )}
             >
@@ -1463,12 +1439,12 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       >
         <div
           className={classNames(
-            "message-item__system-bubble text-brand",
+            "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
             hasQuickChatAction
-              ? "block max-w-[min(92%,360px)] rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/10 to-primary/5 px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
+              ? "block max-w-[min(92%,360px)] rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
               : betaP24SenderEnabled
-                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-black/5 px-3 py-1 text-center text-xs text-slate-600"
-                : "inline-flex max-w-[80%] items-center gap-2 rounded-[14px] border border-primary/15 bg-gradient-to-br from-primary/10 to-primary/5 px-3 py-2 text-center text-xs md:rounded-2xl md:px-4 md:py-2.5 md:text-[13px]"
+                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-slate-100 px-3 py-1 text-center text-xs text-slate-600"
+                : "inline-flex max-w-[80%] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-center text-xs md:px-4 md:py-2.5 md:text-[13px]"
           )}
         >
           {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
@@ -1504,9 +1480,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                   const isSelected = rvIsAnswered && optionN === rvAnsweredN;
                   const isDimmed = rvIsAnswered && !isSelected;
                   const btnClass = classNames(
-                    "flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-[10px] border border-primary/[0.16] bg-white px-3 py-2 font-[inherit] text-[13px] leading-[1.4] text-slate-800 transition duration-150 hover:enabled:bg-primary/[0.06] disabled:cursor-default [@media(min-width:481px)]:min-h-11",
+                    "flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 font-[inherit] text-[13px] leading-[1.4] text-slate-800 transition duration-150 hover:enabled:bg-slate-50 disabled:cursor-default [@media(min-width:481px)]:min-h-11",
                     isSelected && "border-primary bg-primary text-white opacity-100 hover:enabled:bg-primary",
-                    isDimmed && "border-slate-900/[0.08] bg-transparent text-slate-400 opacity-70"
+                    isDimmed && "border-slate-200 bg-transparent text-slate-400 opacity-70"
                   );
                   return (
                     <button
@@ -1531,11 +1507,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                       )}
                       <span className="flex-1 text-start">{isSubmitting ? "در حال ثبت..." : optionText}</span>
                       {isSelected ? (
-                        <svg className="flex-none text-white opacity-85" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M20 6L9 17l-5-5" />
-                        </svg>
+                        <CheckIcon className="h-4 w-4 flex-none text-white opacity-85" />
                       ) : optionIcon ? (
-                        <svg className="flex-none text-primary opacity-85" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <svg className="h-4 w-4 flex-none text-primary opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                           <path d={SYSTEM_ICON_PATHS[optionIcon]} />
                         </svg>
                       ) : null}
@@ -2157,8 +2131,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         ),
     bubblePadClass,
     bubbleShapeClass,
-    "shadow-[0_1px_2px_rgba(15,23,42,0.08)] hover:shadow-[0_2px_6px_rgba(15,23,42,0.12)]",
-    bubblePlainMedia ? "border-0 bg-transparent shadow-none hover:shadow-none" : BUBBLE_TONE[bubbleTone],
+    bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
     isHighlighted &&
       "before:pointer-events-none before:absolute before:inset-0 before:animate-[message-highlight-bg_2.2s_ease-out_forwards] before:rounded-[inherit] before:bg-[rgba(74,144,226,0.2)] before:content-['']"
@@ -2307,7 +2280,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       ) : null}
       {linkPreview ? (
         <a
-          className="mt-2 flex max-w-[280px] items-center gap-2.5 rounded-[10px] border-s-[3px] border-primary bg-primary/[0.06] px-2.5 py-2 text-inherit no-underline"
+          className="mt-2 flex max-w-[280px] items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-inherit no-underline"
           href={linkPreview.url}
           target="_blank"
           rel="noopener noreferrer"
@@ -2316,8 +2289,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             handleChatRecoverySagaLinkClick(e, linkPreview.url);
           }}
         >
-          <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-white text-lg" aria-hidden>
-            {linkPreview.kind === "doctor" ? "👩‍⚕️" : linkPreview.kind === "invoice" ? "🧾" : "🩺"}
+          <span className="flex h-[34px] w-[34px] flex-none items-center justify-center rounded-full bg-slate-100 text-primary" aria-hidden>
+            {linkPreview.kind === "doctor" ? <DoctorIcon className="h-5 w-5" /> : linkPreview.kind === "invoice" ? <ReceiptIcon className="h-5 w-5" /> : <HospitalIcon className="h-5 w-5" />}
           </span>
           <span className="flex min-w-0 flex-col [&_b]:overflow-hidden [&_b]:text-ellipsis [&_b]:whitespace-nowrap [&_b]:text-[13px] [&_b]:font-semibold [&_b]:text-slate-800 [&_span]:text-xs [&_span]:text-primary">
             <b>{linkPreview.title}</b>
@@ -2338,14 +2311,12 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         <div
           className={classNames(
             "pointer-events-none absolute start-0.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 text-white",
-            isSelected ? "border-primary bg-primary" : "border-slate-400 bg-white/90"
+            isSelected ? "border-primary bg-primary" : "border-slate-400 bg-white"
           )}
           aria-hidden
         >
           {isSelected && (
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+            <CheckIcon className="h-3 w-3" />
           )}
         </div>
       )}
@@ -2397,10 +2368,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             className={classNames(
               "mb-1 inline-flex w-fit items-center gap-1.5 rounded-[20px] border px-2 py-[3px] text-[0.7rem] font-semibold tracking-[0.02em] md:mb-2 md:px-2.5 md:py-1 md:text-xs",
               isSmartIntake
-                ? "message-item__auto-reply-badge--smart-intake max-w-full border-primary/30 bg-gradient-to-br from-primary/[0.16] to-teal-500/[0.12] text-blue-700 shadow-[0_1px_3px_rgba(56,97,251,0.12)] [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
-                : "border-green-500/25 bg-green-500/15 text-green-700 shadow-[0_1px_2px_rgba(34,197,94,0.1)]",
+                ? "message-item__auto-reply-badge--smart-intake max-w-full border-primary/30 bg-primary/10 text-primary [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
+                : "border-green-200 bg-green-50 text-green-700",
               isMediaOnlyMessage &&
-                `!m-0 box-border w-full max-w-full rounded-t-[18px] rounded-b-none border-none bg-none !px-3.5 !pb-1.5 !pt-2 shadow-none ${isMine ? "bg-[#ebeffe]" : "bg-white"}`
+                `!m-0 box-border w-full max-w-full rounded-t-[18px] rounded-b-none border-none bg-none !px-3.5 !pb-1.5 !pt-2 ${isMine ? "bg-[#ebeffe]" : "bg-white"}`
             )}
             aria-label={isSmartIntake ? smartIntakeBadgeLabel : showOwnAutoLabel ? "خودکار" : "پاسخ اتوماتیک"}
           >
@@ -2462,7 +2433,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               "flex items-center gap-1",
               isCompactBubble && "items-end",
               isMediaOnlyMessage &&
-                "inline-flex rounded-[11px] bg-black/50 py-0.5 ps-1.5 pe-[7px] shadow-[0_1px_4px_rgba(0,0,0,0.18)] backdrop-blur-[6px]"
+                "inline-flex rounded-full bg-black/50 py-0.5 ps-1.5 pe-[7px]"
             )}
           >
             <div
@@ -2494,11 +2465,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                 title="تلاش مجدد برای ارسال پیام"
                 aria-label="تلاش مجدد برای ارسال پیام"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M1 4v6h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M23 20v-6h-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <RefreshIcon className="h-3.5 w-3.5" />
               </button>
             ) : (
               <button
@@ -2593,10 +2560,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               <a
                 key={`${b.href}-${idx}`}
                 className={classNames(
-                  "flex h-[34px] items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-lg bg-primary/[0.08] px-3 text-[13px] font-medium text-primary no-underline transition-colors duration-150 hover:bg-primary/[0.14] active:bg-primary/20",
-                  isMine && "bg-white/60 hover:bg-white/60 active:bg-white/60",
+                  "flex h-[34px] items-center justify-center gap-1 overflow-hidden text-ellipsis whitespace-nowrap rounded-xl bg-primary/10 px-3 text-[13px] font-medium text-primary no-underline transition-colors duration-150 hover:bg-primary/[0.14] active:bg-primary/20",
+                  isMine && "bg-white hover:bg-white active:bg-white",
                   isP24System &&
-                    "border border-primary/15 bg-primary/[0.06] text-[12.5px] shadow-none hover:bg-primary/[0.06]"
+                    "bg-slate-100 text-[12.5px] hover:bg-slate-100"
                 )}
                 href={b.href}
                 target="_blank"
@@ -2607,9 +2574,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
                 }}
               >
                 <span>{b.label}</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M7 7l10 10M16 7H7v9" />
-                </svg>
+                <ExternalLinkIcon className="h-3.5 w-3.5" />
               </a>
             ))}
           </div>
@@ -2617,32 +2582,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       </div>
       {onQuoteMessage && swipeOffset > 8 && (
         <div
-          className="pointer-events-none absolute left-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-primary/10 text-primary transition-opacity duration-150 ease-out"
+          className="pointer-events-none absolute left-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-primary transition-opacity duration-150 ease-out"
           aria-hidden
           style={{ opacity: Math.min(swipeOffset / 60, 1) }}
         >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M7 11l-4 4 4 4"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M3 15h11a4 4 0 0 0 0-8H9"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>
       )}
       {!isMine && showSenderInfo && !isP24System && (() => {
@@ -3716,7 +3660,7 @@ const MessageList = forwardRef(function MessageList({
             <div
               ref={actionsMenuPortalRef}
               className={classNames(
-                "fixed z-[10001] flex min-w-[150px] flex-col overflow-hidden rounded-[10px] border border-slate-900/[0.08] bg-white py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.12)] [direction:rtl]",
+                "fixed z-[10001] flex min-w-[150px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-card [direction:rtl]",
                 actionsMenuInputBlocked && "pointer-events-none"
               )}
               role="menu"
@@ -3747,10 +3691,7 @@ const MessageList = forwardRef(function MessageList({
                   finishActionsMenuSelection();
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M15 14l5-5-5-5" />
-                    <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" />
-                  </svg>
+                <SiteReplyIcon className="h-4 w-4" aria-hidden />
                 <span>پاسخ</span>
               </button>
             )}
@@ -3765,10 +3706,7 @@ const MessageList = forwardRef(function MessageList({
                   finishActionsMenuSelection();
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                  <path d="M9 12l2 2 4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <CheckCircleIcon className="h-4 w-4" aria-hidden />
                 <span>انتخاب</span>
               </button>
             )}
@@ -3783,10 +3721,7 @@ const MessageList = forwardRef(function MessageList({
                   finishActionsMenuSelection();
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M9 14L4 9l5-5" />
-                    <path d="M4 9h10.5A5.5 5.5 0 0 1 20 14.5 5.5 5.5 0 0 1 14.5 20H11" />
-                  </svg>
+                <ForwardIcon className="h-4 w-4" aria-hidden />
                 <span>هدایت</span>
               </button>
             )}
@@ -3811,34 +3746,7 @@ const MessageList = forwardRef(function MessageList({
                 }
               }}
             >
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <rect
-                  x="9"
-                  y="9"
-                  width="11"
-                  height="13"
-                  rx="2"
-                  ry="2"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-                <rect
-                  x="4"
-                  y="4"
-                  width="11"
-                  height="13"
-                  rx="2"
-                  ry="2"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                />
-              </svg>
+              <CopyIcon className="h-4 w-4" aria-hidden />
               <span>کپی</span>
             </button>
             {canDownloadAudio && (
@@ -3873,29 +3781,7 @@ const MessageList = forwardRef(function MessageList({
                   }
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path
-                    d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M7 10L12 15L17 10"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M12 15V3"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <DownloadIcon className="h-4 w-4" aria-hidden />
                 <span>
                   {downloadingAudioMessageId === (actionsMenuMsg.id ?? actionsMenuMsg._messageKey)
                     ? "در حال دانلود..."
@@ -3930,10 +3816,7 @@ const MessageList = forwardRef(function MessageList({
                     finishActionsMenuSelection();
                   }}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                    <path d="M10 13h6M14 11l2 2-2 2" />
-                  </svg>
+                  <FolderMoveIcon className="h-4 w-4" aria-hidden />
                   <span>جابه‌جا در پرونده</span>
                 </button>
                 <button
@@ -3946,10 +3829,7 @@ const MessageList = forwardRef(function MessageList({
                     finishActionsMenuSelection();
                   }}
                 >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                    <path d="M10 11l4 4M14 11l-4 4" />
-                  </svg>
+                  <FolderRemoveIcon className="h-4 w-4" aria-hidden />
                   <span>در پرونده نباشد</span>
                 </button>
               </>
@@ -3966,11 +3846,7 @@ const MessageList = forwardRef(function MessageList({
                   finishActionsMenuSelection();
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4" />
-                  <path d="M9 15l-4.5 4.5" />
-                  <path d="M14.5 4l5.5 5.5" />
-                </svg>
+                <PinIcon className="h-4 w-4" aria-hidden />
                 <span>
                   {Number(pinnedMessageId) === Number(actionsMenuMsg.id) ? "برداشتن سنجاق" : "سنجاق در گفتگو"}
                 </span>
@@ -3991,9 +3867,7 @@ const MessageList = forwardRef(function MessageList({
                   window.dispatchEvent(new CustomEvent("openAddQuickReplyModal", { detail: { content } }));
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-                </svg>
+                <BookmarkIcon className="h-4 w-4" aria-hidden />
                 <span>ذخیره به‌عنوان پاسخ سریع</span>
               </button>
             )}
@@ -4008,10 +3882,7 @@ const MessageList = forwardRef(function MessageList({
                   finishActionsMenuSelection();
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <EditIcon className="h-4 w-4" aria-hidden />
                 <span>ویرایش</span>
               </button>
             )}
@@ -4019,7 +3890,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="delete"
-                className={classNames(MENU_ITEM, "order-8 mt-1 border-t border-slate-900/[0.08] text-red-600 hover:enabled:bg-red-600/[0.08]")}
+                className={classNames(MENU_ITEM, "order-8 mt-1 border-t border-slate-100 text-red-600 hover:enabled:bg-red-50")}
                 role="menuitem"
                 onClick={() => {
                   onDeleteMessage(actionsMenuMsg);
@@ -4030,11 +3901,7 @@ const MessageList = forwardRef(function MessageList({
                 {deletingMessageId === actionsMenuMsg.id ? (
                   <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-red-600/30 border-t-red-600" aria-hidden />
                 ) : (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M3 6H21" stroke="currentColor" strokeWidth="2"/>
-                    <path d="M19 6V20C19 20.5304 18.7893 21.0391 18.4142 21.4142C18.0391 21.7893 17.5304 22 17 22H7C6.46957 22 5.96086 21.7893 5.58579 21.4142C5.21071 21.0391 5 20.5304 5 20V6" stroke="currentColor" strokeWidth="2"/>
-                    <path d="M8 6V4C8 3.46957 8.21071 2.96086 8.58579 2.58579C8.96086 2.21071 9.46957 2 10 2H14C14.5304 2 15.0391 2.21071 15.4142 2.58579C15.7893 2.96086 16 3.46957 16 4V6" stroke="currentColor" strokeWidth="2"/>
-                  </svg>
+                  <TrashIcon className="h-4 w-4" aria-hidden />
                 )}
                 <span>{deletingMessageId === actionsMenuMsg.id ? "در حال حذف..." : "حذف"}</span>
               </button>
@@ -4061,25 +3928,10 @@ const MessageList = forwardRef(function MessageList({
         title={(
           <div className="flex items-center gap-2.5" dir="rtl">
             <span
-              className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border border-amber-500/40 bg-amber-400/20 text-amber-600"
+              className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600"
               aria-hidden
             >
-              <svg
-                className="h-[18px] w-[18px]"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M12 3L22 20H2L12 3Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path d="M12 9V13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="12" cy="17" r="1" fill="currentColor" />
-              </svg>
+              <WarningIcon className="h-[18px] w-[18px]" />
             </span>
             <span className="m-0 text-base font-bold text-slate-900">
               شما در حال خروج از پذیرش ۲۴ هستید.
@@ -4092,7 +3944,7 @@ const MessageList = forwardRef(function MessageList({
             لطفا مطمئن شوید که این دامنه را می شناسید.
           </p>
           <p
-            className="m-0 break-all rounded-[10px] border border-blue-500/25 bg-blue-500/[0.08] px-2.5 py-2 text-[13px] font-bold text-blue-700"
+            className="m-0 break-all rounded-xl bg-slate-100 px-2.5 py-2 text-[13px] font-bold text-slate-700"
             dir="ltr"
           >
             {externalLinkModalState.domain}

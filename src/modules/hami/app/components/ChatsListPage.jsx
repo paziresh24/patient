@@ -8,7 +8,7 @@ import "../styles/messenger-wallpaper.css";
 
 // قاعده‌های پایه‌ی .chat-page از ChatPage.css (--chat-glass-radius، ارتفاع viewport، رنگ متن)
 const CHAT_PAGE_LIST_CLASS = cn(
-  "chat-page chat-page--list relative h-[var(--viewport-height,100dvh)] overflow-hidden text-neutral-900 [--chat-glass-radius:22px] [font-family:inherit]"
+  "chat-page chat-page--list relative h-[var(--viewport-height,100dvh)] overflow-hidden !bg-none !bg-slate-100 text-slate-900 [--chat-glass-radius:22px] [font-family:inherit]"
 );
 
 // صفحه تمام‌صفحه‌ی لیست گفتگوها برای مسیرهای / و /chats

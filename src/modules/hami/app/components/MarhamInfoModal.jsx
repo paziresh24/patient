@@ -37,7 +37,7 @@ export function MarhamInfoModal({ open, onClose }) {
           href={MARHAM_DOCTOR_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex w-full items-center justify-center rounded-[14px] border border-white/20 bg-gradient-to-br from-green-500 to-green-700 px-3.5 py-[11px] text-sm font-bold text-white no-underline shadow-[0_2px_10px_rgba(22,163,74,0.22)] transition hover:brightness-[1.03] active:scale-[0.98]"
+          className="mt-4 inline-flex w-full items-center justify-center rounded-xl border-0 bg-green-600 px-3.5 py-3 text-sm font-medium text-white no-underline transition active:opacity-90"
         >
           ورود به صفحه مَرهَم
         </a>
@@ -55,7 +55,7 @@ export function MarhamGuestInfoModal({ open, onClose }) {
         <p className="m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800">{MARHAM_LIST_GUEST_INFO}</p>
         <button
           type="button"
-          className="mt-4 block w-full cursor-pointer rounded-[14px] border border-white/20 bg-gradient-to-br from-green-500 to-green-700 px-3.5 py-[11px] text-sm font-bold text-white shadow-[0_2px_10px_rgba(22,163,74,0.22)] transition hover:brightness-[1.03] active:scale-[0.98]"
+          className="mt-4 block w-full cursor-pointer rounded-xl border-0 bg-green-600 px-3.5 py-3 text-sm font-medium text-white transition active:opacity-90"
           onClick={onClose}
         >
           متوجه شدم

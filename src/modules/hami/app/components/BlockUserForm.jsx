@@ -14,35 +14,30 @@ import {
   reportMessage,
 } from "../api/reportMessage";
 import AppSheetModal from "./AppSheetModal";
+import ClockIcon from "../icons/ClockIcon";
+import BlockIcon from "../icons/BlockIcon";
 import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationReasonList from "./ViolationReasonList";
 import ViolationModalActions from "./ViolationModalActions";
 import ViolationCompanionAction from "./ViolationCompanionAction";
 import { toUserMessage } from "../utils/userMessage";
 
-const CARD = "flex flex-col gap-2.5 rounded-[14px] border border-black/[0.08] bg-slate-50 p-3";
+const CARD = "flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3";
 
 const OPTION =
-  "flex min-h-11 w-full cursor-pointer items-center gap-[0.45rem] rounded-[10px] border-[1.5px] px-[0.55rem] py-[0.45rem] text-start transition-colors enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55";
+  "flex min-h-11 w-full cursor-pointer items-center gap-[0.45rem] rounded-xl border px-[0.55rem] py-[0.45rem] text-start transition-colors enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55";
 const PRESET =
-  "min-h-9 cursor-pointer rounded-[10px] border-[1.5px] px-[0.35rem] py-[0.4rem] text-xs font-semibold leading-[1.3] transition [font-family:inherit] enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55";
+  "min-h-9 cursor-pointer rounded-xl border px-[0.35rem] py-[0.4rem] text-xs font-semibold leading-[1.3] transition [font-family:inherit] enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55";
 
 function DurationIconTemporary() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <ClockIcon className="h-5 w-5" />
   );
 }
 
 function DurationIconPermanent() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M12 3v18" strokeLinecap="round" />
-      <path d="M5.5 8.5c1.2-2.2 3.4-3.5 6.5-3.5s5.3 1.3 6.5 3.5" strokeLinecap="round" />
-      <path d="M5.5 15.5c1.2 2.2 3.4 3.5 6.5 3.5s5.3-1.3 6.5-3.5" strokeLinecap="round" />
-    </svg>
+    <BlockIcon className="h-5 w-5" />
   );
 }
 
@@ -55,21 +50,21 @@ export function ViolationDurationPicker({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="mb-0.5 text-xs font-bold text-slate-500">مدت مسدود کردن</span>
-      <div className="grid grid-cols-2 gap-2 rounded-[14px] border border-black/[0.08] bg-slate-50 p-[0.35rem]" role="radiogroup" aria-label="مدت مسدود کردن">
+      <span className="mb-0.5 text-xs font-medium text-primary">مدت مسدود کردن</span>
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-[0.35rem]" role="radiogroup" aria-label="مدت مسدود کردن">
         <button
           type="button"
           role="radio"
           aria-checked={durationType === "temporary"}
-          className={classNames(OPTION, durationType === "temporary" ? "border-primary/[0.28] bg-white text-slate-900 shadow-[0_4px_14px_rgba(56,97,251,0.1)]" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white/55 hover:enabled:text-slate-900")}
+          className={classNames(OPTION, durationType === "temporary" ? "border-primary/[0.28] bg-white text-slate-900" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
           onClick={() => setDurationType("temporary")}
           disabled={disabled}
         >
-          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-primary transition-colors", durationType === "temporary" ? "bg-primary/[0.16]" : "bg-primary/10")}>
+          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-primary transition-colors", durationType === "temporary" ? "bg-primary/[0.16]" : "bg-primary/10")}>
             <DurationIconTemporary />
           </span>
           <span className="flex min-w-0 flex-col gap-[0.1rem]">
-            <span className="text-[0.8125rem] font-bold leading-[1.3]">موقت</span>
+            <span className="text-[0.8125rem] font-medium leading-[1.3]">موقت</span>
             <span className={classNames("text-[0.6875rem] leading-[1.35]", durationType === "temporary" ? "text-slate-500" : "text-slate-400")}>با مدت مشخص</span>
           </span>
         </button>
@@ -77,28 +72,28 @@ export function ViolationDurationPicker({
           type="button"
           role="radio"
           aria-checked={durationType === "permanent"}
-          className={classNames(OPTION, durationType === "permanent" ? "border-primary/[0.28] bg-white text-slate-900 shadow-[0_4px_14px_rgba(56,97,251,0.1)]" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white/55 hover:enabled:text-slate-900")}
+          className={classNames(OPTION, durationType === "permanent" ? "border-primary/[0.28] bg-white text-slate-900" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
           onClick={() => setDurationType("permanent")}
           disabled={disabled}
         >
-          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] text-red-500 transition-colors", durationType === "permanent" ? "bg-red-500/[0.14]" : "bg-red-500/10")}>
+          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-red-500 transition-colors", durationType === "permanent" ? "bg-red-500/[0.14]" : "bg-red-500/10")}>
             <DurationIconPermanent />
           </span>
           <span className="flex min-w-0 flex-col gap-[0.1rem]">
-            <span className="text-[0.8125rem] font-bold leading-[1.3]">دائمی</span>
+            <span className="text-[0.8125rem] font-medium leading-[1.3]">دائمی</span>
             <span className={classNames("text-[0.6875rem] leading-[1.35]", durationType === "permanent" ? "text-slate-500" : "text-slate-400")}>تا لغو توسط شما</span>
           </span>
         </button>
       </div>
       {durationType === "temporary" && (
-        <div className="grid animate-doctor-content-in grid-cols-2 gap-[0.4rem] rounded-xl border border-primary/[0.14] bg-white/70 p-[0.35rem] min-[381px]:grid-cols-4" role="radiogroup" aria-label="مدت موقت">
+        <div className="grid animate-doctor-content-in grid-cols-2 gap-[0.4rem] rounded-xl border border-primary/[0.14] bg-white p-[0.35rem] [@media(min-width:381px)]:grid-cols-4" role="radiogroup" aria-label="مدت موقت">
           {BLOCK_DURATION_PRESETS.map((preset) => (
             <button
               key={preset.id}
               type="button"
               role="radio"
               aria-checked={durationPresetId === preset.id}
-              className={classNames(PRESET, durationPresetId === preset.id ? "border-primary/35 bg-white text-primary shadow-[0_2px_10px_rgba(56,97,251,0.12)]" : "border-transparent bg-slate-50/90 text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
+              className={classNames(PRESET, durationPresetId === preset.id ? "border-primary/35 bg-white text-primary" : "border-transparent bg-slate-50/90 text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
               onClick={() => setDurationPresetId(preset.id)}
               disabled={disabled}
             >

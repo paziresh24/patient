@@ -39,7 +39,22 @@ import "../utils/betaComposer"; // ظاهر طرح تازه، همان جای ق
 import GlassLoadIndicator from "./GlassLoadIndicator";
 import toast from "react-hot-toast";
 import cn from "@/common/utils/classNames";
-import "./ChatsList.css"; // only the .hami-selecting header rule, see the file
+import ArchiveIcon from "../icons/ArchiveIcon";
+import ImageIcon from "../icons/ImageIcon";
+import VideoIcon from "../icons/VideoIcon";
+import MicIcon from "../icons/MicIcon";
+import FileIcon from "../icons/FileIcon";
+import PinIcon from "../icons/PinIcon";
+import ExternalLinkIcon from "../icons/ExternalLinkIcon";
+import LockIcon from "../icons/LockIcon";
+import CheckCircleIcon from "../icons/CheckCircleIcon";
+import DoubleCheckIcon from "../icons/DoubleCheckIcon";
+import MarkUnreadIcon from "../icons/MarkUnreadIcon";
+import ShareIcon from "@/common/components/icons/share";
+import TrashIcon from "@/common/components/icons/trash";
+import CloseIcon from "@/common/components/icons/close";
+import CheckIcon from "@/common/components/icons/check";
+import EditIcon from "@/common/components/icons/edit";
 import { bulkSetTicketsSeen } from "../utils/ticketSeenBulk";
 import { showErrorToast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
@@ -211,19 +226,7 @@ function getFileTypeFromAttachment(attachment) {
 function TicketPreviewAudioIcon({ className = "" }) {
   return (
     <span className={cn(ATTACH_ICON, className)} aria-hidden>
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z" />
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
-      </svg>
+      <MicIcon />
     </span>
   );
 }
@@ -251,10 +254,7 @@ function AttachmentIcon({ attachment }) {
     case "image":
       return (
         <span className={ATTACH_ICON} aria-hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 16L8 12L11 15L15 10L20 14" />
-            <rect x="3" y="3" width="18" height="18" rx="3" />
-          </svg>
+          <ImageIcon />
         </span>
       );
     case "audio":
@@ -262,40 +262,25 @@ function AttachmentIcon({ attachment }) {
     case "video":
       return (
         <span className={ATTACH_ICON} aria-hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M23 7L16 12L23 17V7Z" />
-            <rect x="1" y="5" width="15" height="14" rx="2" />
-          </svg>
+          <VideoIcon />
         </span>
       );
     case "pdf":
       return (
         <span className={ATTACH_ICON} aria-hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
-            <path d="M14 2V8H20" />
-            <path d="M16 13H8" />
-            <path d="M16 17H8" />
-            <path d="M10 9H9H8" />
-          </svg>
+          <FileIcon />
         </span>
       );
     case "document":
       return (
         <span className={ATTACH_ICON} aria-hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
-            <path d="M14 2V8H20" />
-          </svg>
+          <FileIcon />
         </span>
       );
     default:
       return (
         <span className={ATTACH_ICON} aria-hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" />
-            <path d="M14 2V8H20" />
-          </svg>
+          <FileIcon />
         </span>
       );
   }
@@ -310,9 +295,9 @@ const AVATAR_WRAP = {
   dualRing: "relative box-border !size-full",
 };
 const AVATAR_IMG = {
-  single: "box-border size-full overflow-hidden rounded-full font-bold text-white shadow-[0_1px_4px_rgba(0,0,0,0.12)] group-hover/av:brightness-95",
+  single: "box-border size-full overflow-hidden rounded-full font-bold text-white group-hover/av:brightness-95",
   ring: "box-border !size-[var(--chat-list-avatar-size,46px)] max-h-[var(--chat-list-avatar-size,46px)] max-w-[var(--chat-list-avatar-size,46px)] overflow-hidden rounded-full group-hover/av:brightness-95",
-  dual: "absolute inset-0 box-border size-full overflow-hidden rounded-full border-2 border-white font-bold text-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] group-hover/av:brightness-95",
+  dual: "absolute inset-0 box-border size-full overflow-hidden rounded-full border-2 border-white font-bold text-white group-hover/av:brightness-95",
 };
 const AVATAR_DOT =
   "avatar-online-dot pointer-events-none absolute z-[2] box-border size-2.5 rounded-full border-2 border-white bg-green-500";
@@ -357,7 +342,7 @@ function TicketUserAvatar({
           className={cn(
             AVATAR_DOT,
             variant === "dual-back"
-              ? "bottom-0 start-0 shadow-[0_1px_3px_rgba(0,0,0,0.2)]"
+              ? "bottom-0 start-0"
               : dual
                 ? "bottom-0 end-0"
                 : storyRing
@@ -372,133 +357,43 @@ function TicketUserAvatar({
 }
 
 const IconArchive = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="4" width="18" height="4" rx="1" />
-    <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
-    <path d="M10 12h4" />
-  </svg>
+  <ArchiveIcon className="h-[18px] w-[18px]" />
 );
 
 const IconPin = ({ filled = false }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill={filled ? "currentColor" : "none"}
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a5 5 0 0 0-10 0v3.76Z" />
-  </svg>
+  <PinIcon className="h-4 w-4" fill={filled ? "currentColor" : "none"} />
 );
 
 const IconShare = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <circle cx="18" cy="5" r="3" />
-    <circle cx="6" cy="12" r="3" />
-    <circle cx="18" cy="19" r="3" />
-    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-  </svg>
+  <ShareIcon className="h-4 w-4" />
 );
 
 const IconOpenInNewTab = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-    <polyline points="15 3 21 3 21 9" />
-    <line x1="10" y1="14" x2="21" y2="3" />
-  </svg>
+  <ExternalLinkIcon className="h-4 w-4" />
 );
 
 const IconCloseTicket = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <rect x="3" y="6" width="18" height="14" rx="2" ry="2" />
-    <path d="M7 6V4a5 5 0 0 1 10 0v2" />
-  </svg>
+  <LockIcon className="h-4 w-4" />
 );
 
 const IconDelete = () => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    aria-hidden
-  >
-    <polyline points="3 6 5 6 21 6" />
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    <line x1="10" y1="11" x2="10" y2="17" />
-    <line x1="14" y1="11" x2="14" y2="17" />
-  </svg>
+  <TrashIcon className="h-4 w-4" />
 );
 
 const IconSelect = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M8 12.5l3 3 5-6" />
-  </svg>
+  <CheckCircleIcon className="h-4 w-4" />
 );
 
 const IconMarkUnread = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M21 12a9 9 0 1 1-6-8.5" />
-    <circle cx="19" cy="5" r="3" fill="currentColor" />
-  </svg>
+  <MarkUnreadIcon className="h-4 w-4" />
 );
 
 const IconMarkRead = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M2 12.5l4 4 8-9" />
-    <path d="M10 16.5l1 0 8-9" />
-  </svg>
+  <DoubleCheckIcon className="h-4 w-4" />
 );
 
 const IconArchiveSmall = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <rect x="3" y="4" width="18" height="4" rx="1" />
-    <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
-    <path d="M10 12h4" />
-  </svg>
+  <ArchiveIcon className="h-5 w-5" />
 );
 
 function TicketListActionsMenu({
@@ -1200,21 +1095,19 @@ function ChatsListContent({
         )}
       {selectionMode && (
         <div
-          className="sticky top-0 z-20 flex items-center gap-2.5 bg-primary p-3.5 text-white [@media(max-width:768px)]:fixed [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:pt-[calc(14px+env(safe-area-inset-top,0px))]"
+          className="sticky top-0 z-20 flex h-14 min-h-14 items-center gap-1 bg-white px-1 text-slate-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] [@media(max-width:768px)]:fixed [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:h-auto [@media(max-width:768px)]:min-h-[calc(56px+env(safe-area-inset-top,0px))] [@media(max-width:768px)]:pt-[env(safe-area-inset-top,0px)]"
           role="toolbar"
           aria-label="گفتگوهای انتخاب‌شده"
         >
-          <button type="button" className="inline-flex cursor-pointer rounded-lg border-0 bg-transparent p-1 text-white" onClick={exitSelection} aria-label="لغو انتخاب">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+          <button type="button" className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-700 active:bg-black/[0.06]" onClick={exitSelection} aria-label="لغو انتخاب">
+            <CloseIcon className="h-5 w-5" aria-hidden />
           </button>
-          <span className="text-lg font-bold">
+          <span className="text-base font-medium">
             {selectedIds.size.toLocaleString("fa-IR")} انتخاب شده
           </span>
           <button
             type="button"
-            className="ms-auto cursor-pointer border-0 bg-transparent text-sm font-semibold text-white [font-family:inherit]"
+            className="me-4 ms-auto cursor-pointer border-0 bg-transparent text-sm font-medium text-primary [font-family:inherit]"
             onClick={() =>
               setSelectedIds((prev) =>
                 prev.size === tickets.length ? new Set() : new Set(tickets.map((t) => t.id))
@@ -1315,7 +1208,7 @@ function ChatsListContent({
                 ROW_BASE,
                 // مثل تلگرام: ردیف انتخاب‌شده/منتظر پاسخ روشن، و روی ردیف‌های دیگر hover فقط با ماوس
                 isHighlighted
-                  ? "bg-indigo-50"
+                  ? "bg-primary/[0.06]"
                   : isChecked
                     ? "bg-primary/[0.12]"
                     : "bg-white [@media(hover:hover)]:hover:bg-slate-50",
@@ -1430,9 +1323,7 @@ function ChatsListContent({
                   aria-hidden
                 >
                   {isChecked && (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7" />
-                    </svg>
+                    <CheckIcon className="h-3 w-3" />
                   )}
                 </span>
               )}
@@ -1577,7 +1468,7 @@ function ChatsListContent({
                           {typingStatus === "typing" && (
                             <>
                               <span className="inline-flex shrink-0" aria-hidden>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
+                                <EditIcon className="h-[9px] w-[9px]" />
                               </span>
                               در حال نوشتن...
                             </>

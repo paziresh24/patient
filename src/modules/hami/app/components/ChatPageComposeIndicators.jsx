@@ -6,7 +6,7 @@ import classNames from "@/common/utils/classNames";
 // کلاس‌ها کامل و ثابت نوشته شده‌اند تا Tailwind آن‌ها را از سورس بیابد.
 // هر آیتم یک نشان دارد (دکمه‌ی مستقیم)؛ متن نشان‌ها هم از این فایل و هم «پرداخت شده» است.
 const EASYBOOK_COMPOSE =
-  "[&>.easybook-paid-badge]:rounded-full [&>.easybook-paid-badge]:border [&>.easybook-paid-badge]:border-[rgba(34,197,94,0.28)] [&>.easybook-paid-badge]:[background:linear-gradient(145deg,rgba(240,253,244,0.88),rgba(220,252,231,0.72))] [[data-theme=dark]_&>.easybook-paid-badge]:border-white/[0.12] [[data-theme=dark]_&>.easybook-paid-badge]:[background:linear-gradient(145deg,rgba(7,41,24,0.82),rgba(11,56,35,0.68))]";
+  "[&>.easybook-paid-badge]:rounded-full [&>.easybook-paid-badge]:border [&>.easybook-paid-badge]:border-green-600/25 [&>.easybook-paid-badge]:bg-green-50";
 const EASYBOOK_GLASS =
   "[&>.easybook-paid-badge]:shadow-[0_2px_10px_rgba(34,197,94,0.12),inset_0_1px_0_rgba(255,255,255,0.72)]";
 const DOCK_BASE =
@@ -16,9 +16,9 @@ const DOCK_OPEN =
 const DOCK_COMPACT =
   "[&>button]:h-[34px] [&>button]:w-[34px] [&>button]:min-w-[34px] [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:mx-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-0";
 const DOCK_EXPANDED =
-  "[&>button]:gap-[5px] [&>button]:rounded-full [&>button]:px-3 [&>button]:py-1.5 [&>button]:scale-[1.08] [&>button]:shadow-[0_4px_18px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.78)] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-[120px] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-100";
+  "[&>button]:gap-[5px] [&>button]:rounded-full [&>button]:px-3 [&>button]:py-1.5 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-[120px] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-100";
 const TOGGLE_ITEM =
-  "pointer-events-auto flex animate-doctor-pop [animation-fill-mode:backwards] [&>button]:h-6 [&>button]:w-6 [&>button]:min-w-[24px] [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&>button]:shadow-[0_2px_8px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.72)] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:hidden [&_.easybook-paid-badge__check]:h-3.5 [&_.easybook-paid-badge__check]:w-3.5 [&_.easybook-paid-badge__check]:text-[9px] [&_[data-indicator-icon]]:text-[10px] [&:nth-child(1)]:[animation-delay:0.04s] [&:nth-child(2)]:[animation-delay:0.1s] [&:nth-child(3)]:[animation-delay:0.16s]";
+  "pointer-events-auto flex animate-doctor-pop [animation-fill-mode:backwards] [&>button]:h-6 [&>button]:w-6 [&>button]:min-w-[24px] [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:hidden [&_.easybook-paid-badge__check]:h-3.5 [&_.easybook-paid-badge__check]:w-3.5 [&_.easybook-paid-badge__check]:text-[9px] [&_[data-indicator-icon]]:text-[10px] [&:nth-child(1)]:[animation-delay:0.04s] [&:nth-child(2)]:[animation-delay:0.1s] [&:nth-child(3)]:[animation-delay:0.16s]";
 
 const COMPACT_DELAY_MS = 4200;
 const EXPAND_HOLD_MS = 2600;

@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getTicketIntakeSession } from "../api/smartIntake";
 import { labelSlotKeyFa } from "../utils/smartIntakePlaybook";
 import classNames from "@/common/utils/classNames";
+import SparkleIcon from "@/common/components/icons/sparkle";
+import CloseIcon from "@/common/components/icons/close";
 import { toUserMessage } from "../utils/userMessage";
 
 const STATUS_META = {
@@ -16,11 +18,11 @@ const STATUS_META = {
   failed: { label: "ناموفق", className: "bg-red-500/[0.14] text-red-700" },
 };
 
-const SHELL = "intake-summary__shell overflow-hidden rounded-2xl border border-white/55 bg-gradient-to-br from-white/90 via-blue-50/85 to-emerald-50/80 shadow-[0_6px_18px_rgba(15,23,42,0.07)] backdrop-blur-lg";
-const ICON = "grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg border border-primary/20 bg-gradient-to-br from-primary/15 to-teal-500/10 text-blue-700";
-const TITLE = "whitespace-nowrap text-[0.8rem] font-extrabold leading-tight tracking-tight text-slate-900 md:text-[0.84rem]";
+const SHELL = "intake-summary__shell overflow-hidden rounded-2xl border border-slate-200 bg-white";
+const ICON = "grid h-[26px] w-[26px] shrink-0 place-items-center rounded-lg bg-primary/10 text-primary";
+const TITLE = "whitespace-nowrap text-[0.8rem] font-medium leading-tight text-slate-900 md:text-[0.84rem]";
 const HEADER = "flex min-w-0 flex-1 items-center gap-2 border-0 bg-transparent py-[7px] pl-2.5 pr-1 text-start";
-const DISMISS = "grid w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-slate-500 transition-colors hover:bg-slate-400/10 hover:text-slate-900 active:scale-95";
+const DISMISS = "grid w-9 shrink-0 cursor-pointer place-items-center border-0 bg-transparent p-0 text-slate-500 transition-colors active:bg-black/[0.06]";
 const EMPTY = "m-0 mx-3 mt-2 text-[0.76rem] leading-[1.4] text-slate-500";
 
 function slotLabel(key) {
@@ -166,9 +168,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
           <div className="flex min-h-[42px] items-stretch">
             <div className={HEADER}>
               <span className={ICON} aria-hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
-                </svg>
+                <SparkleIcon className="h-4 w-4" />
               </span>
               <span className={TITLE}>خلاصه دستیار</span>
             </div>
@@ -180,10 +180,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
                 aria-label="بستن"
                 title="بستن"
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <path d="M18 6 6 18" />
-                  <path d="m6 6 12 12" />
-                </svg>
+                <CloseIcon className="h-4 w-4" aria-hidden />
               </button>
             )}
           </div>
@@ -205,9 +202,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
         <div className="flex min-h-[42px] items-stretch">
           <div className={HEADER}>
             <span className={ICON} aria-hidden>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 3l1.8 4.8L19 9.5l-4 3.2L16.2 18 12 15.2 7.8 18 9 12.7 5 9.5l5.2-1.7L12 3z" strokeLinejoin="round" />
-              </svg>
+              <SparkleIcon className="h-4 w-4" />
             </span>
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-[5px]">
@@ -235,19 +230,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
               aria-label="بستن"
               title="بستن"
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                aria-hidden
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
+              <CloseIcon className="h-4 w-4" aria-hidden />
             </button>
           )}
         </div>
@@ -271,7 +254,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
                 onScroll={handleCarouselScroll}
               >
                 {slots.map(([key, value]) => (
-                  <li key={key} className="intake-summary__slot box-border w-[min(220px,72vw)] flex-none snap-center rounded-xl border border-slate-400/20 bg-white/80 px-3 py-2.5 md:w-60">
+                  <li key={key} className="intake-summary__slot box-border w-[min(220px,72vw)] flex-none snap-center rounded-xl border border-slate-400/20 bg-white px-3 py-2.5 md:w-60">
                     <span className="mb-1 block text-[0.68rem] font-extrabold text-blue-700">{slotLabel(key)}</span>
                     <span className="block whitespace-pre-wrap break-words text-[0.78rem] font-medium leading-[1.4] text-slate-800">{formatSlotValue(value)}</span>
                   </li>
@@ -293,7 +276,7 @@ export default function IntakeSummaryCard({ ticketId, visible, refreshKey, onClo
               )}
             </div>
           ) : doctorSummary ? (
-            <div className="mx-2.5 mt-2 rounded-[10px] border border-slate-400/[0.18] bg-white/70 px-2.5 py-2">
+            <div className="mx-2.5 mt-2 rounded-[10px] border border-slate-400/[0.18] bg-white px-2.5 py-2">
               {doctorSummary
                 .split("\n")
                 .slice(0, 3)

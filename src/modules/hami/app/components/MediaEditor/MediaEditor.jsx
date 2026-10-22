@@ -17,26 +17,36 @@ import {
   mlog,
 } from "./imageOps";
 import classNames from "@/common/utils/classNames";
+import CloseIcon from "@/common/components/icons/close";
+import TrashIcon from "@/common/components/icons/trash";
+import EyeSlashIcon from "@/common/components/icons/eyeSlash";
+import ChevronIcon from "@/common/components/icons/chevron";
+import PlusIcon from "@/common/components/icons/plus";
+import FileIcon from "../../icons/FileIcon";
+import VideoIcon from "../../icons/VideoIcon";
+import ArrowUpIcon from "../../icons/ArrowUpIcon";
+import CropIcon from "../../icons/CropIcon";
+import BrushIcon from "../../icons/BrushIcon";
+import BlurIcon from "../../icons/BlurIcon";
+import SunIcon from "../../icons/SunIcon";
 
-// ویرایشگر همیشه تیره است (مثل تلگرام)
-const DESK = "min-[900px]:mx-auto min-[900px]:w-full min-[900px]:max-w-[640px] min-[900px]:rounded-[14px]";
+// ویرایشگر با همان کروم روشن سایت: نوار بالا مثل AppBar، ابزارها و نوار توضیح سفید
+const DESK = "[@media(min-width:900px)]:mx-auto [@media(min-width:900px)]:w-full [@media(min-width:900px)]:max-w-[640px]";
 const TAP = "[-webkit-tap-highlight-color:transparent]";
-const ICON_BTN = `cursor-pointer rounded-[10px] border-0 bg-transparent px-2.5 py-2 text-[15px] ${TAP}`;
-const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[18px] border-0 bg-white/[.12] px-3.5 py-[7px] text-[13px] disabled:opacity-[.35] ${TAP}`;
+const ICON_BTN = `flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-700 active:bg-black/[0.06] ${TAP}`;
+const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-0 bg-slate-100 px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 disabled:opacity-40 ${TAP}`;
 const PILL_SMALL = "px-2.5 py-[5px] text-xs";
-const TOOL_BTN = `flex min-w-[52px] cursor-pointer flex-col items-center gap-[3px] rounded-[10px] border-0 bg-transparent px-1 py-1.5 text-xs disabled:cursor-default disabled:opacity-30 ${TAP}`;
-const NAV = `absolute top-1/2 z-[2] h-10 w-10 -translate-y-1/2 cursor-pointer rounded-full border-0 bg-black/45 text-[26px] leading-none [@media(hover:none)]:hidden ${TAP}`;
+const TOOL_BTN = `flex min-w-[52px] cursor-pointer flex-col items-center gap-[3px] rounded-xl border-0 bg-transparent px-1 py-1.5 text-xs text-slate-600 active:bg-slate-100 disabled:cursor-default disabled:opacity-30 ${TAP}`;
+const NAV = `absolute top-1/2 z-[2] h-10 w-10 -translate-y-1/2 cursor-pointer flex items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 [@media(hover:none)]:hidden ${TAP}`;
 const THUMB_MEDIA = "pointer-events-none block h-full w-full object-cover";
 
 const TOOLS = [
-  { id: "crop", label: "برش", icon: "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2" },
-  { id: "draw", label: "کشیدن", icon: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" },
-  { id: "blur", label: "محو", icon: "M3 3h4v4H3zM10 3h4v4h-4zM17 3h4v4h-4zM3 10h4v4H3zM17 10h4v4h-4zM3 17h4v4H3zM10 17h4v4h-4zM17 17h4v4h-4z" },
-  { id: "adjust", label: "نور", icon: "M12 3v2M12 19v2M5 5l1.4 1.4M17.6 17.6L19 19M3 12h2M19 12h2M5 19l1.4-1.4M17.6 6.4L19 5M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" },
+  { id: "crop", label: "برش", Icon: CropIcon },
+  { id: "draw", label: "کشیدن", Icon: BrushIcon },
+  { id: "blur", label: "محو", Icon: BlurIcon },
+  { id: "adjust", label: "نور", Icon: SunIcon },
 ];
 
-const EYE_OFF = "M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.2 2.3-2.4 3.5M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7 1.6 0 3-.4 4.3-1.1";
-const VIDEO_ICON = "M4 6h11a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM16 10l5-3v10l-5-3";
 
 // پیش‌نمایش هر فایل. عکس را خودمان باز می‌کنیم و یک نسخه‌ی کوچک (حداکثر ۲۰۴۸) برای نمایش
 // می‌سازیم؛ این‌طور روی گوشی با عکس‌های بزرگ هم بی‌صدا سیاه نمی‌ماند. اگر مرورگر بازش نکرد
@@ -312,7 +322,7 @@ export default function MediaEditor({
 
   const body = (
     <div
-      className="media-editor fixed inset-0 z-[10080] flex select-none flex-col overscroll-contain bg-black pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white [-webkit-user-select:none]"
+      className="media-editor fixed inset-0 z-[10080] flex select-none flex-col overscroll-contain bg-white pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-slate-900 [-webkit-user-select:none]"
       dir="rtl"
       role="dialog"
       aria-modal="true"
@@ -323,19 +333,17 @@ export default function MediaEditor({
         <ToolSession key={`${cur}-${tool}`} file={file} tool={tool} onDone={onToolDone} onCancel={() => setTool(null)} />
       ) : (
         <>
-          <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-2">
+          <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-2">
             <button type="button" className={ICON_BTN} onClick={onClose} aria-label="بستن">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
+              <CloseIcon className="h-5 w-5" />
             </button>
-            <span className="text-[15px] font-semibold">
+            <span className="text-base font-medium">
               {(cur + 1).toLocaleString("fa-IR")} از {files.length.toLocaleString("fa-IR")}
             </span>
             {isImageLike(file) && compressionEnabled ? (
               <button
                 type="button"
-                className={classNames(PILL, PILL_SMALL, isKeepOriginal(file) && "bg-primary")}
+                className={classNames(PILL, PILL_SMALL, isKeepOriginal(file) && "bg-primary text-white")}
                 onClick={toggleOriginal}
                 aria-pressed={isKeepOriginal(file)}
               >
@@ -348,34 +356,31 @@ export default function MediaEditor({
 
           {MEDIA_DEBUG && <MediaDebugPanel url={urls[cur]} />}
           <div
-            className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center overflow-hidden"
+            className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center overflow-hidden bg-slate-100"
             onPointerDown={onStageDown} onPointerUp={onStageUp}>
             {cur > 0 && (
               <button type="button" className={`${NAV} start-2.5`} onClick={() => go(-1)} aria-label="قبلی">
-                ›
+                <ChevronIcon dir="right" className="h-3 w-3" aria-hidden />
               </button>
             )}
             {(isImageLike(file) || isVideoLike(file)) && urls[cur] === undefined ? (
-              <div className="text-center text-sm text-white/60" aria-label="در حال آماده‌سازی">
-                <span className="inline-block h-[34px] w-[34px] animate-[spin_.8s_linear_infinite] rounded-full border-[3px] border-white/25 border-t-white" />
+              <div className="text-center text-sm text-slate-500" aria-label="در حال آماده‌سازی">
+                <span className="inline-block h-[34px] w-[34px] animate-[spin_.8s_linear_infinite] rounded-full border-[3px] border-primary/20 border-t-primary" />
               </div>
             ) : isImageLike(file) && urls[cur] ? (
               <img className={classNames("me-main pointer-events-none max-h-full max-w-full object-contain", isSpoilerFile(file) && "[filter:blur(18px)_brightness(.85)]")} src={urls[cur]} alt="" draggable={false} />
             ) : isVideoLike(file) && urls[cur] ? (
               <video className="me-main pointer-events-auto max-h-full max-w-full object-contain" src={urls[cur]} controls playsInline />
             ) : (
-              <div className="flex max-w-[80%] flex-col items-center gap-2.5 break-all text-center text-sm text-white/60">
-                <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                </svg>
+              <div className="flex max-w-[80%] flex-col items-center gap-2.5 break-all text-center text-sm text-slate-500">
+                <FileIcon className="h-10 w-10" />
                 <span>{file.name}</span>
                 {isImageLike(file) && <span className="max-w-[240px] text-xs opacity-75">پیش‌نمایش این عکس ممکن نیست، ولی فرستاده می‌شود.</span>}
               </div>
             )}
             {cur < files.length - 1 && (
               <button type="button" className={`${NAV} end-2.5`} onClick={() => go(1)} aria-label="بعدی">
-                ‹
+                <ChevronIcon dir="left" className="h-3 w-3" aria-hidden />
               </button>
             )}
           </div>
@@ -383,16 +388,12 @@ export default function MediaEditor({
           <div className={classNames("flex shrink-0 justify-around px-1 py-1.5", DESK)}>
             {isVideo ? (
               <button type="button" className={TOOL_BTN} onClick={() => setTool("video")}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={VIDEO_ICON} />
-                </svg>
+                <VideoIcon className="h-6 w-6" />
                 <span>برش و کیفیت</span>
               </button>
             ) : TOOLS.map((t) => (
               <button key={t.id} type="button" className={TOOL_BTN} disabled={!editable} onClick={() => setTool(t.id)}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={t.icon} />
-                </svg>
+                <t.Icon className="h-6 w-6" />
                 <span>{t.label}</span>
               </button>
             ))}
@@ -403,16 +404,12 @@ export default function MediaEditor({
                 onClick={toggleSpoiler}
                 aria-pressed={isSpoilerFile(file)}
               >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={EYE_OFF} />
-                </svg>
+                <EyeSlashIcon className="h-6 w-6" />
                 <span>پوشیده</span>
               </button>
             )}
-            <button type="button" className={classNames(TOOL_BTN, "text-red-400")} onClick={removeCurrent}>
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
-              </svg>
+            <button type="button" className={classNames(TOOL_BTN, "text-red-500")} onClick={removeCurrent}>
+              <TrashIcon className="h-6 w-6" />
               <span>حذف</span>
             </button>
           </div>
@@ -430,7 +427,7 @@ export default function MediaEditor({
                   key={`${fi}-${f.name}-${f.size}`}
                   data-thumb
                   className={classNames(
-                    "relative h-[52px] w-[52px] shrink-0 cursor-pointer overflow-hidden rounded-lg border-2 border-transparent bg-white/[.12] p-0 transition-[transform,opacity] duration-150 [-webkit-touch-callout:none]",
+                    "relative h-[52px] w-[52px] shrink-0 cursor-pointer overflow-hidden rounded-xl border-2 border-transparent bg-slate-100 p-0 transition-[transform,opacity] duration-150 [-webkit-touch-callout:none]",
                     fi === cur && "border-primary",
                     drag?.from === fi && "scale-[1.12] opacity-[.85]"
                   )}
@@ -446,16 +443,14 @@ export default function MediaEditor({
                   ) : u && isVideoLike(f) ? (
                     <video className={THUMB_MEDIA} src={u} muted playsInline preload="metadata" />
                   ) : (
-                    <span className="text-[11px] uppercase text-white/60">{(f.name.split(".").pop() || "").slice(0, 4)}</span>
+                    <span className="text-[11px] uppercase text-slate-500">{(f.name.split(".").pop() || "").slice(0, 4)}</span>
                   )}
                   {isSpoilerFile(f) && (
                     <span
-                      className="pointer-events-none absolute bottom-[3px] end-[3px] flex h-[18px] w-[18px] items-center justify-center rounded-full bg-black/65"
+                      className="pointer-events-none absolute bottom-[3px] end-[3px] flex h-[18px] w-[18px] items-center justify-center rounded-full bg-black/65 text-white"
                       aria-label="پوشیده"
                     >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                        <path d={EYE_OFF} />
-                      </svg>
+                      <EyeSlashIcon className="h-3 w-3" />
                     </span>
                   )}
                 </button>
@@ -464,33 +459,31 @@ export default function MediaEditor({
             {files.length < maxFiles && (
               <button
                 type="button"
-                className="h-[52px] w-[52px] shrink-0 cursor-pointer rounded-lg border-[1.5px] border-dashed border-white/40 bg-transparent p-0 text-[26px]"
+                className="flex h-[52px] w-[52px] shrink-0 cursor-pointer items-center justify-center rounded-xl border-[1.5px] border-dashed border-slate-300 bg-transparent p-0 text-slate-500"
                 onClick={onAddMore}
                 aria-label="افزودن"
               >
-                +
+                <PlusIcon className="h-6 w-6" aria-hidden />
               </button>
             )}
           </div>
 
           <form
-            className={classNames("flex shrink-0 items-center gap-2 bg-slate-900/90 px-2.5 pb-2.5 pt-2", DESK, "min-[900px]:mb-3")}
+            className={classNames("flex shrink-0 items-center gap-2 border-t border-slate-100 bg-white px-2.5 pb-2.5 pt-2", DESK, "[@media(min-width:900px)]:mb-3")}
             onSubmit={(e) => {
               e.preventDefault();
               if (!sending) onSend();
             }}
           >
             <input
-              className="h-[42px] min-w-0 flex-1 select-text rounded-[21px] border-0 bg-white/[.12] px-4 text-start text-[15px] text-white outline-none [-webkit-user-select:text] placeholder:text-white/60"
+              className="h-11 min-w-0 flex-1 select-text rounded-2xl border-0 bg-slate-100 px-4 text-start text-[15px] text-slate-900 outline-none focus:bg-white focus:ring-1 focus:ring-primary [-webkit-user-select:text] placeholder:text-slate-400"
               dir="rtl"
               value={caption}
               onChange={(e) => onCaptionChange(e.target.value)}
               placeholder="افزودن توضیح…"
             />
-            <button type="submit" className="order-first flex h-[46px] w-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-primary text-white disabled:opacity-50" disabled={sending} aria-label="ارسال">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M2.5 12 21 3l-4.5 18-5-6.5z" transform="scale(-1 1) translate(-24 0)" />
-              </svg>
+            <button type="submit" className="order-first flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-primary text-white disabled:opacity-50" disabled={sending} aria-label="ارسال">
+              <ArrowUpIcon className="h-6 w-6" strokeWidth="2" />
             </button>
           </form>
         </>

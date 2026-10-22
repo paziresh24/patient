@@ -39,6 +39,14 @@ import FileShareButton from "./FileShareButton";
 import toast from "react-hot-toast";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
+import RefreshIcon from "@/common/components/icons/refresh";
+import DownloadIcon from "../icons/DownloadIcon";
+import ExternalLinkIcon from "../icons/ExternalLinkIcon";
+import PlayIcon from "../icons/PlayIcon";
+import ImageIcon from "../icons/ImageIcon";
+import VideoIcon from "../icons/VideoIcon";
+import FileIcon from "../icons/FileIcon";
+import MusicIcon from "../icons/MusicIcon";
 
 const showErrorToast = (message) => {
   if (!message) return;
@@ -47,15 +55,15 @@ const showErrorToast = (message) => {
 
 /* Error panel + its buttons (marker classes kept: MessageList.jsx closest(), index.css, beta-flat look them up) */
 const ERR_STATE =
-  "attachment-error-state flex flex-wrap items-center justify-center gap-2 rounded-[14px] border border-[color:var(--app-alert-error-border)] bg-[image:var(--app-alert-error-bg)] px-3 py-2.5 shadow-[var(--app-alert-error-shadow)] backdrop-blur-[10px]";
-const ERR_LABEL = "attachment-error-label text-xs font-semibold text-[color:var(--app-alert-error-color)]";
+  "attachment-error-state flex flex-wrap items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5";
+const ERR_LABEL = "attachment-error-label text-xs font-semibold text-red-600";
 const ERR_ACTIONS = "attachment-error-actions flex flex-wrap items-center justify-center gap-2";
 const ERR_RETRY_BTN =
-  "attachment-error-retry-btn inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border border-white/20 bg-gradient-to-br from-red-400 to-red-500 p-2 text-white shadow-[0_2px_8px_rgba(239,68,68,0.22)] transition hover:brightness-105 active:scale-95";
+  "attachment-error-retry-btn inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full bg-red-500 p-2 text-white transition hover:bg-red-600 active:scale-95";
 const ERR_DOWNLOAD_BTN =
-  "attachment-error-download-btn inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border border-white/55 bg-white/70 p-2 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-colors hover:border-slate-400/35 hover:bg-white/90 hover:text-slate-700 disabled:cursor-wait disabled:opacity-70 [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-slate-700/70 [[data-theme=dark]_&]:text-slate-300";
+  "attachment-error-download-btn inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-white p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-700 disabled:cursor-wait disabled:opacity-70";
 const ERR_TO_TEXT_BTN =
-  "attachment-error-to-text-btn inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/55 bg-white/90 px-3 py-2 text-xs font-semibold text-slate-600 shadow-[0_1px_4px_rgba(15,23,42,0.04),inset_0_1px_0_rgba(255,255,255,0.72)] transition-colors enabled:hover:bg-white enabled:hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-70 [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-slate-700/70 [[data-theme=dark]_&]:text-slate-300";
+  "attachment-error-to-text-btn inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70";
 const ITEM_BASE = "enhanced-attachment-item flex flex-col overflow-hidden rounded-[14px]";
 const VIDEO_ONLY_ITEM =
   "[[class*=bubble--video-only]_&]:min-w-[260px] [[class*=bubble--video-only]_&]:max-w-[420px] [[class*=bubble--video-only]_&]:rounded-[inherit]";
@@ -66,7 +74,7 @@ const MEDIA_GROUP =
   "[[class*=bubble--attachment-only]:not([class*=bubble--image-only]):not([class*=bubble--video-only])_&]:max-w-[calc(100%_+_2_*_var(--bubble-pad-inline,8px))] " +
   "[[class*=bubble--image-only]_&]:mx-0 [[class*=bubble--image-only]_&]:w-full [[class*=bubble--image-only]_&]:max-w-full [[class*=bubble--image-only]_&]:rounded-[inherit] " +
   "[[class*=bubble--video-only]_&]:mx-0 [[class*=bubble--video-only]_&]:w-full [[class*=bubble--video-only]_&]:max-w-full [[class*=bubble--video-only]_&]:rounded-[inherit]";
-const GALLERY_CELL = "image-gallery-item relative flex cursor-default items-center justify-center overflow-hidden bg-gradient-to-br from-slate-200/85 to-slate-300/65 transition-[transform,opacity] duration-150";
+const GALLERY_CELL = "image-gallery-item relative flex cursor-default items-center justify-center overflow-hidden bg-slate-200 transition-[transform,opacity] duration-150";
 const SPINNER_SM =
   "inline-block h-3.5 w-3.5 animate-[spin_0.7s_linear_infinite] rounded-full border-2 border-slate-600/30 border-t-slate-600";
 
@@ -193,36 +201,20 @@ function getFileIcon(fileType) {
   switch (fileType) {
     case "image":
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M4 16L8 12L11 15L15 10L20 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
-        </svg>
+        <ImageIcon className="h-5 w-5" />
       );
     case "audio":
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M3 15V9H7L12 4V20L7 15H3Z" fill="currentColor" />
-          <path d="M16 9C17.0609 9 18.0783 9.42143 18.8284 10.1716C19.5786 10.9217 20 11.9391 20 13C20 14.0609 19.5786 15.0783 18.8284 15.8284C18.0783 16.5786 17.0609 17 16 17C14.9391 17 13.9217 16.5786 13.1716 15.8284C12.4214 15.0783 12 14.0609 12 13C12 11.9391 12.4214 10.9217 13.1716 10.1716C13.9217 9.42143 14.9391 9 16 9V9Z" stroke="currentColor" strokeWidth="2" />
-          <path d="M19 13C19.5523 13 20 13.4477 20 14C20 14.5523 19.5523 15 19 15C18.4477 15 18 14.5523 18 14C18 13.4477 18.4477 13 19 13Z" fill="currentColor" />
-        </svg>
+        <MusicIcon className="h-5 w-5" />
       );
     case "video":
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M23 7L16 12L23 17V7Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <rect x="1" y="5" width="15" height="14" rx="2" stroke="currentColor" strokeWidth="2" />
-        </svg>
+        <VideoIcon className="h-5 w-5" />
       );
     case "document":
     default:
       return (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M14 2H6C5.46957 2 4.96086 2.21071 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8L14 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M14 2V8H20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M16 13H8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M16 17H8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M10 9H9H8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <FileIcon className="h-5 w-5" />
       );
   }
 }
@@ -1171,7 +1163,7 @@ export default function MessageAttachments({
                 {perFileUpload && renderFileOverlay(att, visibleImageAttachments.length > 1 ? 40 : 52)}
                 {spoilerHidden && !hasError && (
                   <div
-                    className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-1.5 bg-black/[0.18] text-xs text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]"
+                    className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-1.5 bg-black/[0.18] text-xs text-white"
                     role="button"
                     aria-label="محتوای حساس، برای دیدن لمس کنید"
                   >
@@ -1180,15 +1172,15 @@ export default function MessageAttachments({
                   </div>
                 )}
                 {showOverlay && !hasError && (
-                  <div className="gallery-overlay absolute inset-0 z-[2] flex items-center justify-center bg-black/60 backdrop-blur-[2px]">
-                    <span className="text-base font-bold text-white [text-shadow:0_2px_8px_rgba(0,0,0,0.5)]">+{remainingCount}</span>
+                  <div className="gallery-overlay absolute inset-0 z-[2] flex items-center justify-center bg-black/60">
+                    <span className="text-base font-bold text-white">+{remainingCount}</span>
                   </div>
                 )}
                 {!hasError && showDownloadBtn && (
                   <button
                     type="button"
                     className={classNames(
-                      "image-gallery-download-btn absolute left-1/2 top-1/2 z-[3] flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/55 bg-gradient-to-br from-white/30 to-white/20 text-white/95 shadow-[0_4px_16px_rgba(0,0,0,0.14),inset_0_1px_0_rgba(255,255,255,0.45)] backdrop-blur-xl backdrop-saturate-[1.12] transition duration-150 hover:scale-105 hover:bg-none hover:bg-white/[0.28] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/90 active:scale-95 disabled:cursor-wait disabled:opacity-95",
+                      "image-gallery-download-btn absolute left-1/2 top-1/2 z-[3] flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white transition duration-150 hover:scale-105 hover:bg-black/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/90 active:scale-95 disabled:cursor-wait disabled:opacity-95",
                       spoilerHidden && "hidden"
                     )}
                     title="مشاهده تصویر"
@@ -1199,11 +1191,7 @@ export default function MessageAttachments({
                     {isDownloading ? (
                       <span className="h-7 w-7 animate-[spin_0.8s_linear_infinite] rounded-full border-[3px] border-white/30 border-t-white" aria-hidden="true" />
                     ) : (
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M7 10L12 15L17 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        <path d="M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
+                      <DownloadIcon className="h-7 w-7" />
                     )}
                   </button>
                 )}
@@ -1222,12 +1210,7 @@ export default function MessageAttachments({
                             handleRetry(attachmentKey, att);
                           }}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3 3v5h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M21 21v-5h-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <RefreshIcon className="h-4 w-4" />
                         </button>
                       )}
                       {validUrl && (
@@ -1241,11 +1224,7 @@ export default function MessageAttachments({
                             await downloadMessageAttachment(att, getAttachmentDownloadName(att, "image-file"));
                           }}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M7 10L12 15L17 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <DownloadIcon className="h-4 w-4" />
                         </button>
                       )}
                     </div>
@@ -1348,7 +1327,7 @@ export default function MessageAttachments({
                     }}
                   />
                 ) : (
-                  <div className="flex h-full min-h-[60px] w-full flex-col items-center justify-center bg-white/70 p-4 backdrop-blur-[8px] [[data-theme=dark]_&]:bg-slate-800/80">
+                  <div className="flex h-full min-h-[60px] w-full flex-col items-center justify-center bg-slate-100 p-4">
                     <div className="mb-1 text-neutral-400 [&_svg]:h-4 [&_svg]:w-4">{getFileIcon("image")}</div>
                     <span className="text-[10px] font-medium text-neutral-500">تصویر</span>
                   </div>
@@ -1403,12 +1382,7 @@ export default function MessageAttachments({
                             handleRetry(attachmentKey, att);
                           }}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3 3v5h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M21 21v-5h-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <RefreshIcon className="h-4 w-4" />
                         </button>
                       )}
                       {validUrl && (
@@ -1423,11 +1397,7 @@ export default function MessageAttachments({
                           }}
                           disabled={!!downloadingAttachments[attachmentKey]}
                         >
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                            <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M7 10L12 15L17 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                            <path d="M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <DownloadIcon className="h-4 w-4" />
                         </button>
                       )}
                       {canShowAudioToText && (
@@ -1512,7 +1482,7 @@ export default function MessageAttachments({
           if (hasError) {
             return (
               <div key={attachmentKey} className={classNames(ITEM_BASE, "video-attachment w-full max-w-full opacity-95", VIDEO_ONLY_ITEM)}>
-                <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-slate-400/45 bg-white/80 px-4 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] backdrop-blur-[10px] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-slate-800/80">
+                <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5">
                   <div className="flex flex-col items-center gap-2">
                     <div className="text-neutral-400">{getFileIcon("video")}</div>
                     <span className="text-[13px] font-medium text-neutral-500">ویدیو</span>
@@ -1530,12 +1500,7 @@ export default function MessageAttachments({
                           handleRetry(attachmentKey, att);
                         }}
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M3 3v5h5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M21 21v-5h-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <RefreshIcon className="h-4 w-4" />
                       </button>
                     )}
                     {validUrl && (
@@ -1549,11 +1514,7 @@ export default function MessageAttachments({
                           await downloadMessageAttachment(att, cleanFilename || "video-file");
                         }}
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                          <path d="M21 15V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M7 10L12 15L17 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          <path d="M12 15V3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <DownloadIcon className="h-4 w-4" />
                       </button>
                     )}
                   </div>
@@ -1564,7 +1525,7 @@ export default function MessageAttachments({
           if (!validUrl) {
             return (
               <div key={attachmentKey} className={classNames(ITEM_BASE, "video-attachment relative w-full max-w-full", VIDEO_ONLY_ITEM)}>
-                <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-slate-400/45 bg-white/80 px-4 py-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] backdrop-blur-[10px] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:bg-slate-800/80 overflow-visible rounded-[inherit]">
+                <div className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 overflow-visible rounded-[inherit]">
                   <div className="text-neutral-400">{getFileIcon("video")}</div>
                   <span className="text-[13px] font-medium text-neutral-500">{cleanFilename || "ویدیو"}</span>
                 </div>
@@ -1591,14 +1552,14 @@ export default function MessageAttachments({
               <button
                 type="button"
                 className={classNames(
-                  "video-thumbnail-button group m-0 flex w-full max-w-full cursor-pointer flex-col overflow-hidden rounded-xl border border-white/[0.14] bg-gradient-to-br from-slate-900/90 to-slate-800/90 p-0 text-start shadow-[0_3px_14px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.08)] transition duration-150 [-webkit-tap-highlight-color:transparent] hover:scale-[0.995] hover:border-white/[0.22] hover:shadow-[0_6px_20px_rgba(15,23,42,0.22),inset_0_1px_0_rgba(255,255,255,0.12)] active:scale-[0.985] [@media(min-width:481px)]:rounded-[14px]",
+                  "video-thumbnail-button group m-0 flex w-full max-w-full cursor-pointer flex-col overflow-hidden rounded-xl bg-slate-900 p-0 text-start transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.985] [@media(min-width:481px)]:rounded-[14px]",
                   "[[class*=bubble--video-only]_&]:rounded-[inherit] [[class*=bubble--video-only]_&]:border-0 [[class*=bubble--video-only]_&]:shadow-none [[class*=bubble--video-only]_&]:hover:scale-100 [[class*=bubble--video-only]_&]:hover:shadow-none [[class*=bubble--video-only]_&]:active:scale-100"
                 )}
                 onClick={handleVideoThumbnailClick}
                 title="پخش ویدیو"
                 aria-label={`پخش ویدیو: ${cleanFilename || "ویدیو"}`}
               >
-                <span className="video-thumbnail-poster relative flex aspect-video min-h-[120px] items-center justify-center overflow-hidden bg-gradient-to-br from-slate-800/95 to-slate-900/90 [[class*=bubble--video-only]_&]:min-h-[140px] [[class*=bubble--video-only]_&]:rounded-[inherit]">
+                <span className="video-thumbnail-poster relative flex aspect-video min-h-[120px] items-center justify-center overflow-hidden bg-slate-900 [[class*=bubble--video-only]_&]:min-h-[140px] [[class*=bubble--video-only]_&]:rounded-[inherit]">
                   {/* پیش‌نمایش خودکار: اولین فریم ویدیو، بدون پخش */}
                   <video
                     className="video-thumbnail-frame pointer-events-none absolute inset-0 h-full w-full object-cover"
@@ -1609,10 +1570,8 @@ export default function MessageAttachments({
                     aria-hidden
                     tabIndex={-1}
                   />
-                  <span className="relative z-[1] flex h-[50px] w-[50px] items-center justify-center rounded-full border border-white/55 bg-gradient-to-br from-white/95 to-slate-50/80 text-primary shadow-[0_4px_16px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-[10px] transition duration-200 group-hover:scale-[1.06] group-hover:shadow-[0_6px_20px_rgba(56,97,251,0.28),inset_0_1px_0_rgba(255,255,255,0.9)] [@media(min-width:481px)]:h-14 [@media(min-width:481px)]:w-14" aria-hidden>
-                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M8 5v14l11-7L8 5z" fill="currentColor" />
-                    </svg>
+                  <span className="relative z-[1] flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white text-primary shadow-card transition duration-200 group-hover:scale-[1.06] [@media(min-width:481px)]:h-14 [@media(min-width:481px)]:w-14" aria-hidden>
+                    <PlayIcon className="h-7 w-7" />
                   </span>
                 </span>
               </button>
@@ -1632,24 +1591,24 @@ export default function MessageAttachments({
             )}
           >
             {hasError ? (
-              <div className={classNames("doc-card", "relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-[14px] border border-white/60 bg-gradient-to-br from-white/95 to-slate-50/80 px-3 py-[11px] shadow-[0_2px_10px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.78)] backdrop-blur-[12px] backdrop-saturate-[1.08] transition duration-200 group-hover/doc:border-primary/20 group-hover/doc:shadow-[0_4px_14px_rgba(56,97,251,0.08),inset_0_1px_0_rgba(255,255,255,0.88)] group-focus-visible/doc:border-primary/20 group-active/doc:scale-[0.985] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-800/95 [[data-theme=dark]_&]:to-slate-900/90", "border-[color:var(--app-alert-error-border)] bg-[image:var(--app-alert-error-bg)] shadow-[var(--app-alert-error-shadow)]")}>
-                <div className={classNames("flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/55 bg-gradient-to-br from-white/90 to-sky-50/80 shadow-[0_1px_4px_rgba(56,97,251,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-700/70 [[data-theme=dark]_&]:to-slate-800/60", "border-red-200/40 from-white/55 to-red-50/45")}>
-                  <div className={classNames("flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105 [[data-theme=dark]_&]:text-blue-300", "text-red-500")}>{getFileIcon(fileType)}</div>
+              <div className={classNames("doc-card", "relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-[11px] transition duration-200 group-hover/doc:bg-slate-50 group-active/doc:scale-[0.985]", "border-red-200 bg-red-50")}>
+                <div className={classNames("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10", "bg-red-100")}>
+                  <div className={classNames("flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105", "text-red-500")}>{getFileIcon(fileType)}</div>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <div className="truncate text-[13px] font-bold leading-[1.35] text-slate-800 [[data-theme=dark]_&]:text-slate-200 max-w-full">{cleanFilename || "فایل"}</div>
+                  <div className="truncate text-[13px] font-medium leading-[1.35] text-slate-900 max-w-full">{cleanFilename || "فایل"}</div>
                   <span className={classNames(ERR_LABEL, "text-[11px]")}>خطا در دریافت اطلاعات</span>
                 </div>
               </div>
             ) : isUploading ? (
-              <div className={classNames("doc-card", "relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-[14px] border border-white/60 bg-gradient-to-br from-white/95 to-slate-50/80 px-3 py-[11px] shadow-[0_2px_10px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.78)] backdrop-blur-[12px] backdrop-saturate-[1.08] transition duration-200 group-hover/doc:border-primary/20 group-hover/doc:shadow-[0_4px_14px_rgba(56,97,251,0.08),inset_0_1px_0_rgba(255,255,255,0.88)] group-focus-visible/doc:border-primary/20 group-active/doc:scale-[0.985] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-800/95 [[data-theme=dark]_&]:to-slate-900/90", "border-dashed border-primary/20 from-white/80 to-slate-50/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.72)]")}>
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/55 bg-gradient-to-br from-white/90 to-sky-50/80 shadow-[0_1px_4px_rgba(56,97,251,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-700/70 [[data-theme=dark]_&]:to-slate-800/60">
-                  <div className="flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105 [[data-theme=dark]_&]:text-blue-300">{getFileIcon(fileType)}</div>
+              <div className={classNames("doc-card", "relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-[11px] transition duration-200 group-hover/doc:bg-slate-50 group-active/doc:scale-[0.985]", "border-dashed border-primary/30 bg-slate-50")}>
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                  <div className="flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105">{getFileIcon(fileType)}</div>
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-                  <div className="truncate text-[13px] font-bold leading-[1.35] text-slate-800 [[data-theme=dark]_&]:text-slate-200 max-w-full">{cleanFilename || "فایل"}</div>
+                  <div className="truncate text-[13px] font-medium leading-[1.35] text-slate-900 max-w-full">{cleanFilename || "فایل"}</div>
                   {att.size ? (
-                    <div className="text-[11px] font-semibold leading-[1.3] text-slate-500 [[data-theme=dark]_&]:text-slate-400">{formatFileSize(att.size)}</div>
+                    <div className="text-[11px] leading-[1.3] text-slate-500">{formatFileSize(att.size)}</div>
                   ) : null}
                 </div>
                 {renderFileOverlay(att, 44)}
@@ -1662,23 +1621,21 @@ export default function MessageAttachments({
                 className="doc-card-link group/doc block w-full min-w-0 max-w-full text-inherit no-underline"
                 download={fileType === "document"}
               >
-                <div className="doc-card relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-[14px] border border-white/60 bg-gradient-to-br from-white/95 to-slate-50/80 px-3 py-[11px] shadow-[0_2px_10px_rgba(15,23,42,0.05),inset_0_1px_0_rgba(255,255,255,0.78)] backdrop-blur-[12px] backdrop-saturate-[1.08] transition duration-200 group-hover/doc:border-primary/20 group-hover/doc:shadow-[0_4px_14px_rgba(56,97,251,0.08),inset_0_1px_0_rgba(255,255,255,0.88)] group-focus-visible/doc:border-primary/20 group-active/doc:scale-[0.985] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-800/95 [[data-theme=dark]_&]:to-slate-900/90">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] border border-white/55 bg-gradient-to-br from-white/90 to-sky-50/80 shadow-[0_1px_4px_rgba(56,97,251,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-700/70 [[data-theme=dark]_&]:to-slate-800/60">
-                    <div className="flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105 [[data-theme=dark]_&]:text-blue-300">{getFileIcon(fileType)}</div>
+                <div className="doc-card relative flex w-full min-w-[220px] items-center gap-3 overflow-hidden rounded-xl border border-slate-200 bg-white px-3 py-[11px] transition duration-200 group-hover/doc:bg-slate-50 group-active/doc:scale-[0.985]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+                    <div className="flex h-[22px] w-[22px] items-center justify-center text-primary transition-transform duration-200 group-hover/doc:scale-105">{getFileIcon(fileType)}</div>
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                    <div className="truncate text-[13px] font-bold leading-[1.35] text-slate-800 [[data-theme=dark]_&]:text-slate-200">{cleanFilename || "فایل"}</div>
+                    <div className="truncate text-[13px] font-medium leading-[1.35] text-slate-900">{cleanFilename || "فایل"}</div>
                     {att.size && (
-                      <div className="text-[11px] font-semibold leading-[1.3] text-slate-500 [[data-theme=dark]_&]:text-slate-400">{formatFileSize(att.size)}</div>
+                      <div className="text-[11px] leading-[1.3] text-slate-500">{formatFileSize(att.size)}</div>
                     )}
                   </div>
                   {fileExtension && (
-                    <div className="shrink-0 rounded-full border border-white/55 bg-gradient-to-br from-white/90 to-slate-100/70 px-2 py-[5px] text-[9px] font-extrabold uppercase tracking-[0.04em] text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-colors duration-200 group-hover/doc:border-blue-300/45 group-hover/doc:from-sky-50 group-hover/doc:to-blue-100/80 group-hover/doc:text-primary [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-700/70 [[data-theme=dark]_&]:to-slate-800/60 [[data-theme=dark]_&]:text-slate-300">{fileExtension}</div>
+                    <div className="shrink-0 rounded-full bg-slate-100 px-2 py-[5px] text-[9px] font-bold uppercase tracking-[0.04em] text-slate-500">{fileExtension}</div>
                   )}
-                  <div className="hidden h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] border border-white/50 bg-gradient-to-br from-white/70 to-sky-50/55 text-primary opacity-70 transition duration-200 group-hover/doc:opacity-100 [@media(min-width:769px)]:flex [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:from-slate-700/70 [[data-theme=dark]_&]:to-slate-800/60 [[data-theme=dark]_&]:text-blue-300">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M7 17L17 7M17 7H7M17 7V17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                  <div className="hidden h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-slate-400 transition duration-200 group-hover/doc:text-primary [@media(min-width:769px)]:flex">
+                    <ExternalLinkIcon className="h-4 w-4" />
                   </div>
                 </div>
               </a>
@@ -1707,11 +1664,7 @@ export default function MessageAttachments({
                     }
                   }}
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path d="M12 4v11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M5 20h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
+                  <DownloadIcon className="h-4 w-4" />
                   <span>دانلود</span>
                 </button>
                 <FileShareButton

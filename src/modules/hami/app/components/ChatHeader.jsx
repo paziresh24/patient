@@ -36,6 +36,17 @@ import ChatLifecycleUserOverrideModal from "./ChatLifecycleUserOverrideModal";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
+import BackIcon from "@/common/components/icons/back";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import ShareIcon from "@/common/components/icons/share";
+import EditIcon from "@/common/components/icons/edit";
+import TrashIcon from "@/common/components/icons/trash";
+import SparkleIcon from "@/common/components/icons/sparkle";
+import CalenderIcon from "@/common/components/icons/calender";
+import TransferIcon from "../icons/TransferIcon";
+import LockIcon from "../icons/LockIcon";
+import BlockIcon from "../icons/BlockIcon";
+import MicIcon from "../icons/MicIcon";
 
 const showSuccessToast = (message) => {
   if (message) toast.success(toUserMessage(message, "انجام شد."));
@@ -47,30 +58,26 @@ const showErrorToast = (message) => {
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
 const OTHER_CHATS_BADGE_COMPACT_DELAY_MS = 5000;
 
-// پس‌زمینه‌ی «شیشه‌ای» مشترک (متغیرها را صفحه‌ی گفتگو و پس‌زمینه‌ی پیام‌رسان می‌گذارند)
-const GLASS =
-  "border border-[color:var(--chat-glass-border,rgba(255,255,255,0.48))] [background:var(--chat-glass-bg,linear-gradient(145deg,rgba(255,255,255,0.62),rgba(248,250,253,0.48)))] [box-shadow:var(--chat-glass-shadow,0_2px_14px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72))] backdrop-blur-[18px] backdrop-saturate-[1.12]";
-
 // دکمه‌های گرد هدر (سه‌نقطه، بازگشت)
 const HEADER_BTN =
-  "flex h-[34px] w-[34px] min-w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-[color:var(--color-text-secondary,#64748b)] transition-[transform,background,color] duration-200 hover:bg-[rgba(15,23,42,0.06)] hover:text-[color:var(--color-text-primary,#334155)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-70 min-[768px]:h-9 min-[768px]:w-9 min-[768px]:min-w-[36px] [&_svg]:h-[17px] [&_svg]:w-[17px] [&_svg]:shrink-0 min-[768px]:[&_svg]:h-[18px] min-[768px]:[&_svg]:w-[18px] [[data-theme=dark]_&]:text-[#cbd5e1] [[data-theme=dark]_&]:hover:bg-white/[0.08] [[data-theme=dark]_&]:hover:text-[#f1f5f9]";
+  "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-700 transition-colors active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:shrink-0";
 
 // دکمه‌ی تماس صوتی (VoiceCallButton فایل دیگری است و همان کلاس‌های chat-header__btn را دارد)
 const VOICE_CALL_BTN =
-  "[&_.chat-header__btn--voice-call]:flex [&_.chat-header__btn--voice-call]:h-[34px] [&_.chat-header__btn--voice-call]:w-[34px] [&_.chat-header__btn--voice-call]:min-w-[34px] [&_.chat-header__btn--voice-call]:shrink-0 [&_.chat-header__btn--voice-call]:cursor-pointer [&_.chat-header__btn--voice-call]:items-center [&_.chat-header__btn--voice-call]:justify-center [&_.chat-header__btn--voice-call]:rounded-full [&_.chat-header__btn--voice-call]:border-0 [&_.chat-header__btn--voice-call]:bg-transparent [&_.chat-header__btn--voice-call]:p-0 [&_.chat-header__btn--voice-call]:text-[color:var(--color-text-secondary,#64748b)] [&_.chat-header__btn--voice-call]:transition-[transform,background,color] [&_.chat-header__btn--voice-call]:duration-200 [&_.chat-header__btn--voice-call:hover]:bg-[rgba(15,23,42,0.06)] [&_.chat-header__btn--voice-call:hover]:text-[color:var(--color-text-primary,#334155)] [&_.chat-header__btn--voice-call:active]:scale-95 min-[768px]:[&_.chat-header__btn--voice-call]:h-9 min-[768px]:[&_.chat-header__btn--voice-call]:w-9 min-[768px]:[&_.chat-header__btn--voice-call]:min-w-[36px] [&_.chat-header__btn--voice-call_svg]:h-[17px] [&_.chat-header__btn--voice-call_svg]:w-[17px] min-[768px]:[&_.chat-header__btn--voice-call_svg]:h-[18px] min-[768px]:[&_.chat-header__btn--voice-call_svg]:w-[18px]";
+  "[&_.chat-header__btn--voice-call]:flex [&_.chat-header__btn--voice-call]:h-10 [&_.chat-header__btn--voice-call]:w-10 [&_.chat-header__btn--voice-call]:shrink-0 [&_.chat-header__btn--voice-call]:cursor-pointer [&_.chat-header__btn--voice-call]:items-center [&_.chat-header__btn--voice-call]:justify-center [&_.chat-header__btn--voice-call]:rounded-full [&_.chat-header__btn--voice-call]:border-0 [&_.chat-header__btn--voice-call]:bg-transparent [&_.chat-header__btn--voice-call]:p-0 [&_.chat-header__btn--voice-call]:text-slate-700 [&_.chat-header__btn--voice-call:active]:bg-black/[0.06] [&_.chat-header__btn--voice-call_svg]:h-6 [&_.chat-header__btn--voice-call_svg]:w-6";
 
 // آیتم‌های منوی سه‌نقطه
 const MENU_ITEM =
-  "chat-header__more-item m-0.5 flex w-[calc(100%-4px)] min-w-0 cursor-pointer items-center gap-2 rounded-xl border-0 bg-transparent px-2.5 py-[7px] text-start text-xs font-medium text-[color:var(--color-text-primary,#1e293b)] transition-colors duration-150 [direction:rtl] enabled:hover:bg-[rgba(56,97,251,0.1)] disabled:cursor-not-allowed disabled:opacity-70 min-[400px]:gap-2.5 min-[400px]:py-2 min-[400px]:text-[13px] min-[768px]:gap-3 min-[768px]:px-3 min-[768px]:py-2.5 min-[768px]:text-[15px] [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0 min-[400px]:[&_svg]:h-[18px] min-[400px]:[&_svg]:w-[18px] min-[768px]:[&_svg]:h-5 min-[768px]:[&_svg]:w-5 [[data-theme=dark]_&]:enabled:hover:bg-[rgba(56,97,251,0.16)]";
+  "chat-header__more-item flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2.5 text-start text-sm font-medium text-slate-800 transition-colors [direction:rtl] enabled:hover:bg-slate-100 enabled:active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:text-slate-500";
 const MENU_ITEM_DANGER =
-  "chat-header__more-item chat-header__more-item--danger m-0.5 flex w-[calc(100%-4px)] min-w-0 cursor-pointer items-center gap-2 rounded-xl border-0 bg-transparent px-2.5 py-[7px] text-start text-xs font-medium text-[color:var(--color-error,#dc2626)] transition-colors duration-150 [direction:rtl] enabled:hover:bg-[rgba(220,38,38,0.1)] disabled:cursor-not-allowed disabled:opacity-70 min-[400px]:gap-2.5 min-[400px]:py-2 min-[400px]:text-[13px] min-[768px]:gap-3 min-[768px]:px-3 min-[768px]:py-2.5 min-[768px]:text-[15px] [&_svg]:h-4 [&_svg]:w-4 [&_svg]:shrink-0 min-[400px]:[&_svg]:h-[18px] min-[400px]:[&_svg]:w-[18px] min-[768px]:[&_svg]:h-5 min-[768px]:[&_svg]:w-5 [[data-theme=dark]_&]:enabled:hover:bg-[rgba(220,38,38,0.16)]";
+  "chat-header__more-item chat-header__more-item--danger flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2.5 text-start text-sm font-medium text-red-600 transition-colors [direction:rtl] enabled:hover:bg-red-50 enabled:active:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:text-red-600";
 const MENU_SPINNER =
-  "inline-block h-3.5 w-3.5 rounded-full border-2 border-[rgba(220,38,38,0.3)] border-t-[color:var(--color-error,#dc2626)] animate-spin min-[768px]:h-4 min-[768px]:w-4";
+  "inline-block h-5 w-5 rounded-full border-2 border-red-600/30 border-t-red-600 animate-spin";
 const PERSON_META_SEP =
-  "mx-1 shrink-0 select-none text-[10px] leading-none text-[color:var(--color-text-tertiary,#94a3b8)] min-[501px]:max-[768px]:text-[11px]";
+  "hidden";
 const PRESENCE =
-  "min-w-0 flex-[0_1_auto] truncate text-[9px] font-medium leading-[1.25] text-[color:var(--color-text-secondary,#64748b)] min-[501px]:text-[11px]";
-const INDICATOR_IN_TITLE = "-ms-px hidden shrink-0 min-[769px]:block";
+  "min-w-0 basis-full truncate text-xs font-normal leading-[1.3] text-slate-500";
+const INDICATOR_IN_TITLE = "-ms-px hidden shrink-0 [@media(min-width:769px)]:block";
 
 function toPersianDigits(n) {
   return String(n ?? "").replace(/\d/g, (d) => PERSIAN_DIGITS[parseInt(d, 10)]);
@@ -79,11 +86,11 @@ function toPersianDigits(n) {
 function ConversationTitleRow({ title, solo = false, titleIndicators = null }) {
   const TitleTag = solo ? "h1" : "p";
   const titleClassName = solo
-    ? "m-0 w-auto min-w-0 max-w-full flex-[0_1_auto] truncate text-[11px] font-semibold leading-[1.25] text-[color:var(--color-text-primary,#1e293b)] min-[501px]:text-base min-[769px]:text-[13px]"
-    : "m-0 w-auto min-w-0 max-w-full flex-[0_1_auto] truncate text-[11px] font-semibold leading-[1.25] text-[color:var(--color-text-primary,#334155)] min-[501px]:text-[13px]";
+    ? "m-0 w-auto min-w-0 max-w-full flex-[0_1_auto] truncate text-[15px] font-medium leading-6 text-[#222]"
+    : "m-0 w-auto min-w-0 max-w-full flex-[0_1_auto] truncate text-xs font-normal leading-[1.3] text-slate-500";
 
   return (
-    <div className="flex w-full min-w-0 max-w-full items-center gap-1 min-[769px]:gap-[3px]">
+    <div className="flex w-full min-w-0 max-w-full items-center gap-1 [@media(min-width:769px)]:gap-[3px]">
       <TitleTag className={titleClassName} title={title}>
         {title}
       </TitleTag>
@@ -718,16 +725,22 @@ export default function ChatHeader({
   return (
     <header
       className={classNames(
-        "chat-header relative z-[1] flex min-w-0 shrink-0 items-center justify-between gap-2.5 overflow-visible px-[0.55rem] min-[768px]:px-[0.65rem]",
-        compact
-          ? "border-b border-[rgba(15,23,42,0.08)] bg-white pb-1.5 pt-[max(8px,calc(env(safe-area-inset-top)+4px))] [[data-theme=dark]_&]:border-white/[0.08] [[data-theme=dark]_&]:bg-[#171717]"
-          : "bg-transparent pb-[0.4rem] pt-[max(14px,calc(env(safe-area-inset-top)+10px))] min-[768px]:pb-[0.45rem] min-[768px]:pt-[max(12px,calc(env(safe-area-inset-top)+8px))]"
+        "chat-header relative z-[1] flex min-h-14 min-w-0 shrink-0 items-center justify-between gap-1 overflow-visible bg-white pe-2 ps-1 pt-[env(safe-area-inset-top)] text-[#222]"
       )}
     >
-      <div className="flex min-w-0 flex-[1_1_0] items-center gap-2 min-[768px]:gap-2.5">
+      <button
+        type="button"
+        className={classNames(HEADER_BTN, "chat-header__btn--back !h-12 !w-12 [.chats-shell--split_&]:[@media(min-width:1081px)]:hidden")}
+        onClick={() => navigate("/chats")}
+        aria-label="بازگشت به لیست گفتگوها"
+        title="بازگشت به لیست"
+      >
+        <BackIcon />
+      </button>
+      <div className="flex min-w-0 flex-[1_1_0] items-center gap-2">
         {otherPerson ? (
           <>
-            <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5">
+            <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
               <div
                 className={storyRingWrapClass(
                   storyRing,
@@ -736,13 +749,13 @@ export default function ChatHeader({
               >
                 <button
                   type="button"
-                  className="chat-header__user-avatar-btn block h-10 w-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit hover:opacity-90 min-[768px]:h-[38px] min-[768px]:w-[38px]"
+                  className="chat-header__user-avatar-btn block h-10 w-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
                   onClick={handleOpenOtherPerson}
                   aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
                   aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
                 >
                   <UserAvatar
-                    className="chat-header__avatar h-10 w-10 min-[768px]:h-[38px] min-[768px]:w-[38px]"
+                    className="chat-header__avatar h-10 w-10"
                     remoteId={otherPerson.remote_id}
                     fullName={otherName}
                     avatarUrl={otherPersonAvatarUrl}
@@ -753,10 +766,10 @@ export default function ChatHeader({
                   <button
                     type="button"
                     className={classNames(
-                      "chat-header__avatar-other-chats absolute bottom-0 z-[4] inline-flex cursor-pointer whitespace-nowrap rounded-full border border-[rgba(56,97,251,0.22)] bg-white/[0.96] text-primary shadow-[0_1px_4px_rgba(15,23,42,0.1),inset_0_1px_0_rgba(255,255,255,0.85)] transition-[background,transform,box-shadow,padding,gap,border-radius,min-width,width,height,left] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#eff6ff] hover:shadow-[0_2px_6px_rgba(56,97,251,0.16),inset_0_1px_0_rgba(255,255,255,0.9)] [[data-theme=dark]_&]:border-[rgba(56,97,251,0.35)] [[data-theme=dark]_&]:bg-[rgba(15,23,42,0.92)] [[data-theme=dark]_&]:text-[#93b4ff] [[data-theme=dark]_&]:shadow-[0_1px_4px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.06)] [[data-theme=dark]_&]:hover:bg-[rgba(30,41,59,0.96)]",
+                      "chat-header__avatar-other-chats absolute bottom-0 z-[4] inline-flex cursor-pointer whitespace-nowrap rounded-full border border-primary/25 bg-white text-primary transition-[transform,padding,gap,min-width,width,height] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:bg-slate-100",
                       compactChats
-                        ? "start-0 h-[21px] w-[21px] min-w-[21px] translate-y-[3px] items-center justify-center gap-0 p-0 hover:translate-y-[3px] hover:scale-[1.08]"
-                        : "left-1/2 -translate-x-1/2 translate-y-[42%] items-baseline justify-center gap-0.5 px-[7px] py-0.5 hover:scale-105 min-[768px]:px-1.5"
+                        ? "start-0 h-[21px] w-[21px] min-w-[21px] translate-y-[3px] items-center justify-center gap-0 p-0"
+                        : "left-1/2 -translate-x-1/2 translate-y-[42%] items-baseline justify-center gap-0.5 px-[7px] py-0.5"
                     )}
                     onClick={handleOpenOtherPerson}
                     title={otherChatsTitle}
@@ -766,15 +779,15 @@ export default function ChatHeader({
                       className={classNames(
                         "tabular-nums",
                         compactChats
-                          ? "text-[11px] font-extrabold leading-none"
-                          : "text-[10.5px] font-bold leading-[1.1] min-[768px]:text-[10px]"
+                          ? "text-[11px] font-bold leading-none"
+                          : "text-[10.5px] font-bold leading-[1.1]"
                       )}
                     >
                       {otherChatsCountLabel}
                     </span>
                     <span
                       className={classNames(
-                        "inline-block overflow-hidden whitespace-nowrap text-[8.5px] font-semibold leading-[1.1] transition-[max-width,opacity,margin] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] min-[768px]:text-[8px]",
+                        "inline-block overflow-hidden whitespace-nowrap text-[8.5px] font-semibold leading-[1.1] transition-[max-width,opacity,margin] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
                         compactChats ? "mx-0 max-w-0 opacity-0" : "max-w-[3.2em] opacity-100"
                       )}
                     >
@@ -785,7 +798,7 @@ export default function ChatHeader({
                 {showAvatarOnlineDot && (
                   <span
                     className={classNames(
-                      "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-[color:var(--color-bg-primary,#fff)] bg-[#22c55e]",
+                      "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
                       compactChats && "animate-doctor-pop"
                     )}
                     aria-hidden
@@ -794,10 +807,7 @@ export default function ChatHeader({
               </div>
               <div
                 className={classNames(
-                  "chat-header__info-pill col-start-2 row-start-1 flex min-w-0 cursor-pointer flex-col justify-center gap-px",
-                  compact
-                    ? "rounded-none border-0 bg-transparent px-1 py-0.5 shadow-none"
-                    : classNames(GLASS, "rounded-full px-3 py-1.5 min-[768px]:px-3.5 min-[768px]:pb-2 min-[768px]:pt-[9px]")
+                  "chat-header__info-pill col-start-2 row-start-1 flex min-w-0 cursor-pointer flex-col justify-center gap-px py-1"
                 )}
                 role="button"
                 tabIndex={0}
@@ -811,14 +821,14 @@ export default function ChatHeader({
                   <ConversationTitleRow title={conversationTitle} titleIndicators={titleIndicators} />
                 ) : null}
                 <div className="flex w-full min-w-0 flex-row items-center gap-0">
-                  <div className={classNames("flex min-w-0 max-w-full items-center gap-0", compact && "flex-wrap")}>
+                  <div className={classNames("flex min-w-0 max-w-full flex-wrap items-center gap-0")}>
                     {typingStatus && (
                       <span
                         className={classNames(
                           "me-1 mt-0 inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full p-0",
                           typingStatus === "recording"
-                            ? "bg-[rgba(220,38,38,0.12)] text-[#dc2626]"
-                            : "bg-[rgba(13,148,136,0.12)] text-[#0d9488]"
+                            ? "bg-red-50 text-red-600"
+                            : "bg-teal-50 text-teal-600"
                         )}
                         aria-live="polite"
                         aria-label={typingStatus === "recording" ? "در حال ضبط صدا" : "در حال نوشتن"}
@@ -826,16 +836,11 @@ export default function ChatHeader({
                       >
                         {typingStatus === "typing" ? (
                           <span className="inline-flex shrink-0" aria-hidden>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
-                            </svg>
+                            <EditIcon className="h-3 w-3" />
                           </span>
                         ) : (
                           <span className="inline-flex shrink-0" aria-hidden>
-                            <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z" />
-                              <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
-                            </svg>
+                            <MicIcon className="h-3 w-3" />
                           </span>
                         )}
                       </span>
@@ -853,8 +858,7 @@ export default function ChatHeader({
                       >
                         <h1
                           className={classNames(
-                            "m-0 min-w-0 flex-[0_1_auto] truncate text-[10px] leading-[1.25] text-[color:var(--color-text-secondary,#64748b)] [[data-theme=dark]_&]:text-[color:var(--color-text-secondary,#94a3b8)]",
-                            compact ? "font-bold" : "font-medium"
+                            "m-0 min-w-0 flex-[0_1_auto] truncate text-[15px] font-medium leading-6 text-[#222]"
                           )}
                         >
                           {otherName || "کاربر"}
@@ -862,11 +866,8 @@ export default function ChatHeader({
                       </button>
                     </div>
                     {compactAppt ? (
-                      <span className="chat-header__appt-line order-[10] inline-flex basis-full items-center gap-1 whitespace-nowrap text-[11.5px] leading-[1.4] text-[color:var(--color-text-secondary,#64748b)]">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                          <rect x="3" y="4" width="18" height="18" rx="2" />
-                          <path d="M16 2v4M8 2v4M3 10h18" />
-                        </svg>
+                      <span className="chat-header__appt-line order-[10] inline-flex basis-full items-center gap-1 whitespace-nowrap text-xs leading-[1.4] text-slate-500">
+                        <CalenderIcon className="h-3.5 w-3.5" aria-hidden />
                         نوبت امروز {compactAppt.time}
                       </span>
                     ) : null}
@@ -886,7 +887,7 @@ export default function ChatHeader({
                           className={classNames(
                             PRESENCE,
                             otherIsOnline &&
-                              "font-semibold text-[#22c55e] [[data-theme=dark]_&]:text-[#4ade80]"
+                              "text-green-600"
                           )}
                           title={otherIsOnline ? "آنلاین" : lastSeenText}
                         >
@@ -903,7 +904,7 @@ export default function ChatHeader({
           <>
             <div className="chat-header__avatar-wrap relative inline-block shrink-0 overflow-visible">
               <UserAvatar
-                className="chat-header__avatar h-10 w-10 min-[768px]:h-[38px] min-[768px]:w-[38px]"
+                className="chat-header__avatar h-10 w-10"
                 remoteId={ticketId ?? ticket?.id}
                 fullName={ticket?.title || `گفتگو #${ticketId}`}
                 avatarUrl={null}
@@ -912,10 +913,7 @@ export default function ChatHeader({
             </div>
             <div
               className={classNames(
-                "chat-header__info-pill flex min-w-0 flex-1 flex-col justify-center gap-px",
-                compact
-                  ? "rounded-none border-0 bg-transparent px-1 py-0.5 shadow-none"
-                  : classNames(GLASS, "rounded-full px-3 py-1.5 min-[768px]:px-3.5 min-[768px]:pb-2 min-[768px]:pt-[9px]")
+                "chat-header__info-pill flex min-w-0 flex-1 flex-col justify-center gap-px py-1"
               )}
             >
               <div className="flex min-w-0 flex-[1_1_0] flex-col items-start justify-center gap-[5px]">
@@ -934,22 +932,19 @@ export default function ChatHeader({
 
       <div
         className={classNames(
-          "chat-header__actions inline-flex shrink-0 items-center gap-0 rounded-full p-0.5 min-[768px]:p-[3px]",
-          VOICE_CALL_BTN,
-          compact ? "border-0 bg-transparent shadow-none" : GLASS
+          "chat-header__actions inline-flex shrink-0 items-center gap-0",
+          VOICE_CALL_BTN
         )}
       >
         {vardast.available && !betaCompactTopEnabled && (
           <button
             type="button"
-            className="me-0.5 inline-flex h-[30px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-[rgba(56,97,251,0.1)] px-2.5 text-[13px] font-semibold text-primary active:scale-[0.96]"
+            className="me-1 inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-[13px] font-medium text-primary active:bg-primary/20"
             onClick={vardast.open}
             aria-label={`باز کردن ${vardast.label}`}
             title={vardast.label}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14z" />
-            </svg>
+            <SparkleIcon className="h-4 w-4" aria-hidden />
             <span>{vardast.label}</span>
           </button>
         )}
@@ -971,26 +966,12 @@ export default function ChatHeader({
             title="منوی بیشتر"
             aria-expanded={moreMenuOpen}
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="6" r="1.5" />
-              <circle cx="12" cy="12" r="1.5" />
-              <circle cx="12" cy="18" r="1.5" />
-            </svg>
+            <ThreeDotsIcon className="!h-5 !w-[5px]" />
           </button>
           {moreMenuOpen &&
             createPortal(
               <div
-                className="chat-header__more-menu fixed z-[10001] min-w-[168px] overflow-hidden rounded-[20px] border border-[color:var(--chat-glass-border,rgba(255,255,255,0.48))] p-[5px] [background:var(--chat-glass-bg,linear-gradient(145deg,rgba(255,255,255,0.92),rgba(236,246,255,0.84)))] [box-shadow:0_2px_14px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,0.72)] backdrop-blur-[14px] backdrop-saturate-[1.12] [direction:rtl] min-[400px]:min-w-[192px] min-[768px]:min-w-[240px] min-[768px]:rounded-[22px] min-[768px]:p-1.5 [[data-theme=dark]_&]:border-white/10 [[data-theme=dark]_&]:[background:var(--chat-glass-bg,linear-gradient(145deg,rgba(30,41,59,0.92),rgba(15,23,42,0.84)))] [[data-theme=dark]_&]:[box-shadow:0_4px_16px_rgba(0,0,0,0.24),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                className="chat-header__more-menu fixed z-[10001] min-w-[200px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [direction:rtl]"
                 ref={menuPortalRef}
                 style={{
                   position: "fixed",
@@ -1010,9 +991,7 @@ export default function ChatHeader({
                     }}
                     aria-label={`باز کردن ${vardast.label}`}
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                      <path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9L12 2zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9L19 14z" />
-                    </svg>
+                    <SparkleIcon aria-hidden />
                     <span>{vardast.label}</span>
                   </button>
                 ) : null}
@@ -1022,23 +1001,7 @@ export default function ChatHeader({
                   onClick={handleShare}
                   aria-label="اشتراک‌گذاری لینک گفتگو"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="18" cy="5" r="3" />
-                    <circle cx="6" cy="12" r="3" />
-                    <circle cx="18" cy="19" r="3" />
-                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-                  </svg>
+                  <ShareIcon />
                   <span>اشتراک‌گذاری</span>
                 </button>
                 <button
@@ -1047,20 +1010,7 @@ export default function ChatHeader({
                   onClick={handleChangeTitle}
                   aria-label="تغییر عنوان گفتگو"
                 >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="18"
-                    height="18"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M12 20h9" />
-                    <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                  </svg>
+                  <EditIcon />
                   <span>تغییر عنوان</span>
                 </button>
                 {isOwner && !isClosed && (
@@ -1073,23 +1023,7 @@ export default function ChatHeader({
                     }}
                     aria-label="انتقال گفتگو به شخص دیگر"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden
-                    >
-                      <path d="M17 1l4 4-4 4" />
-                      <path d="M3 11V9a4 4 0 0 1 4-4h14" />
-                      <path d="M7 23l-4-4 4-4" />
-                      <path d="M21 13v2a4 4 0 0 1-4 4H3" />
-                    </svg>
+                    <TransferIcon />
                     <span>انتقال به شخص دیگر</span>
                   </button>
                 )}
@@ -1103,20 +1037,7 @@ export default function ChatHeader({
                     }}
                     aria-label="تنظیمات بستن برای این کاربر"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
+                    <LockIcon />
                     <span>تنظیمات بستن برای این کاربر</span>
                   </button>
                 )}
@@ -1127,20 +1048,7 @@ export default function ChatHeader({
                     onClick={handleBlockUser}
                     aria-label="مسدود کردن این کاربر"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="10" />
-                      <line x1="4.93" y1="4.93" x2="19.07" y2="19.07" />
-                    </svg>
+                    <BlockIcon />
                     <span>مسدود کردن این کاربر</span>
                   </button>
                 )}
@@ -1166,21 +1074,7 @@ export default function ChatHeader({
                     {closing ? (
                       <span className={MENU_SPINNER} aria-hidden />
                     ) : (
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="18"
-                        height="18"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        style={{ transform: "translateY(1px)" }}
-                      >
-                        <rect x="3" y="6" width="18" height="14" rx="2" ry="2" />
-                        <path d="M7 6V4a5 5 0 0 1 10 0v2" />
-                      </svg>
+                      <LockIcon />
                     )}
                     <span>{closing ? "در حال بستن..." : "بستن گفتگو"}</span>
                   </button>
@@ -1196,12 +1090,7 @@ export default function ChatHeader({
                     {deleting ? (
                       <span className={MENU_SPINNER} aria-hidden />
                     ) : (
-                      <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                        <line x1="10" y1="11" x2="10" y2="17" />
-                        <line x1="14" y1="11" x2="14" y2="17" />
-                      </svg>
+                      <TrashIcon />
                     )}
                     <span>{deleting ? "در حال حذف..." : "حذف گفتگو"}</span>
                   </button>
@@ -1210,27 +1099,6 @@ export default function ChatHeader({
               document.body
             )}
         </div>
-        <button
-          type="button"
-          className={classNames(HEADER_BTN, "chat-header__btn--back !border-s !border-s-[rgba(255,255,255,0.38)] h-11 w-11 min-h-[44px] min-w-[44px] active:scale-100 min-[768px]:h-11 min-[768px]:w-11 [.chats-shell--split_&]:min-[1081px]:hidden [&_svg]:!h-6 [&_svg]:!w-6 [&_svg]:scale-100 [&_svg]:[stroke-width:2.4] [[data-theme=dark]_&]:!border-s-white/10")}
-          onClick={() => navigate("/chats")}
-          aria-label="بازگشت به لیست گفتگوها"
-          title="بازگشت به لیست"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
       </div>
       <Modal
         isOpen={confirmKind != null}

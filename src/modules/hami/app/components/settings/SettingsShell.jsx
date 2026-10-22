@@ -3,7 +3,8 @@
  * Telegram-style settings primitives (common/components/settings/settingsList) so these screens look
  * the same as the profile settings of the rest of the site. Presentation only: no behaviour here.
  */
-import { forwardRef } from "react";
+import { forwardRef, useState } from "react";
+import AppBar from "@/common/components/layouts/appBar";
 import classNames from "@/common/utils/classNames";
 import Switch from "@/common/components/atom/switch";
 import {
@@ -14,12 +15,6 @@ import {
 } from "@/common/components/settings/settingsList";
 
 export { SETTINGS_PAGE_BG, SettingsSection, SettingsRow, SettingsButton };
-
-const BackIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="m15 18-6-6 6-6" />
-  </svg>
-);
 
 /** Round spinner (replaces Mantine Loader and the old css dots). */
 export const Spinner = ({ className, ...rest }) => (
@@ -39,8 +34,9 @@ export const SettingsLoading = ({ children = "در حال بارگذاری..." }
 );
 
 /**
- * Full-height page: sticky top bar (back + title) and a centered scrolling column on the site's settings grey.
- * `topbarClassName`/`rootClassName`/`contentClassName` allow hooks for existing selectors.
+ * Full-height page: the site's real AppBar (same metrics as the profile sub-screens: page colour at rest, white once
+ * content scrolls under it) and a centered scrolling column on the site's settings grey.
+ * `className`/`contentClassName` allow hooks for existing selectors (root markers like .cl-settings).
  */
 export function SettingsPage({
   title,
@@ -53,6 +49,7 @@ export function SettingsPage({
   as: Content = "div",
   ...rest
 }) {
+  const [scrolled, setScrolled] = useState(false);
   return (
     <div
       dir="rtl"
@@ -64,20 +61,20 @@ export function SettingsPage({
       )}
       {...rest}
     >
-      <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-1 bg-[#F2F2F2] px-1">
-        <button
-          type="button"
-          aria-label="بازگشت"
-          onClick={onBack}
-          className="flex h-12 w-12 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06]"
-        >
-          <BackIcon />
-        </button>
-        {title && <h1 className="min-w-0 flex-1 truncate text-[18px] font-semibold text-[#222]">{title}</h1>}
-        {!title && <span className="flex-1" />}
-        {topbarEnd}
-      </header>
+      <AppBar
+        title={title || ""}
+        backButton
+        onBackClick={onBack}
+        notification={false}
+        largeTitle
+        actionButton={topbarEnd}
+        className={classNames(
+          "shrink-0 !shadow-none transition-colors duration-150",
+          scrolled ? "!bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]" : "!bg-[#F2F2F2]"
+        )}
+      />
       <Content
+        onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 2)}
         className={classNames(
           "mx-auto flex min-h-0 w-full max-w-lg flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden overscroll-contain px-3 pb-[max(24px,env(safe-area-inset-bottom,0px))] pt-1 [&>*]:min-w-0 [&>*]:shrink-0",
           contentClassName
@@ -104,10 +101,25 @@ export function SettingsCard({ title, desc, footer, children, className, bodyCla
   );
 }
 
-/** A title + description row with a site Switch at the end; the whole row toggles. */
-export function SwitchRow({ title, desc, extra, checked, onChange, disabled, saving, label, className }) {
+/** The site's coloured icon chip (same size/radius/gradient as SettingsRow's icon in the profile settings). */
+export const RowChip = ({ icon: Icon, color = "bg-primary", className }) => (
+  <span
+    aria-hidden
+    className={classNames(
+      'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] text-white after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
+      color,
+      className
+    )}
+  >
+    <Icon size={20} strokeWidth={2.1} className="relative z-[1]" aria-hidden />
+  </span>
+);
+
+/** A title + description row with a site Switch at the end (optional coloured icon chip). */
+export function SwitchRow({ title, desc, extra, checked, onChange, disabled, saving, label, className, icon, iconColor }) {
   return (
     <div className={classNames("flex items-center gap-3", disabled && "opacity-60", className)}>
+      {icon && <RowChip icon={icon} color={iconColor} />}
       <div className="min-w-0 flex-1">
         <div className="text-[15px] leading-[23px] text-[#222]">{title}</div>
         {desc && <div className="mt-0.5 text-[12.5px] leading-[19px] text-[#767c86]">{desc}</div>}

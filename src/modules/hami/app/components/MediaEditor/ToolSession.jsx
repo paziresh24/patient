@@ -11,12 +11,13 @@ import {
   makeCanvas,
 } from "./imageOps";
 import classNames from "@/common/utils/classNames";
+import RefreshIcon from "@/common/components/icons/refresh";
 
 const TAP = "[-webkit-tap-highlight-color:transparent]";
-const TEXT_BTN = `cursor-pointer rounded-[10px] border-0 bg-transparent px-2.5 py-2 text-[15px] disabled:opacity-40 ${TAP}`;
-const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[18px] border-0 bg-white/[.12] px-3.5 py-[7px] text-[13px] disabled:opacity-[.35] ${TAP}`;
+const TEXT_BTN = `h-10 cursor-pointer rounded-full border-0 bg-transparent px-3 text-[15px] font-medium text-slate-700 active:bg-black/[0.06] disabled:opacity-40 ${TAP}`;
+const PILL = `inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-0 bg-slate-100 px-3.5 py-1.5 text-[13px] font-semibold text-slate-700 disabled:opacity-40 ${TAP}`;
 const ROW = "flex flex-wrap justify-center gap-2";
-const EMPTY = "text-center text-sm text-white/60";
+const EMPTY = "text-center text-sm text-slate-500";
 // گوشه‌های کادر برش در دستگاه مختصات تصویر هستند، پس عمداً چپ/راست فیزیکی
 const HANDLE_BASE =
   "absolute h-7 w-7 touch-none after:absolute after:h-[18px] after:w-[18px] after:border-white after:content-['']";
@@ -380,17 +381,17 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-[52px] shrink-0 items-center justify-between gap-2 px-2">
+      <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-2">
         <button type="button" className={TEXT_BTN} onClick={onCancel}>
           انصراف
         </button>
-        <span className="text-[15px] font-semibold">{TITLES[tool]}</span>
+        <span className="text-base font-medium">{TITLES[tool]}</span>
         <button type="button" className={classNames(TEXT_BTN, "font-bold text-primary")} onClick={apply} disabled={!base || busy}>
           {busy ? "…" : "تأیید"}
         </button>
       </div>
 
-      <div className="relative m-3 flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden" ref={stageRef}>
+      <div className="relative flex min-h-0 flex-1 touch-none items-center justify-center overflow-hidden bg-slate-100 p-3" ref={stageRef}>
         {error ? (
           <div className={EMPTY}>این تصویر قابل ویرایش نیست.</div>
         ) : !base ? (
@@ -456,24 +457,21 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
         )}
       </div>
 
-      <div className="flex shrink-0 flex-col gap-2.5 bg-slate-900/90 px-3 pb-3.5 pt-2.5 min-[900px]:mx-auto min-[900px]:w-full min-[900px]:max-w-[640px] min-[900px]:rounded-[14px]">
+      <div className="flex shrink-0 flex-col gap-2.5 border-t border-slate-100 bg-white px-3 pb-3.5 pt-2.5 [@media(min-width:900px)]:mx-auto [@media(min-width:900px)]:w-full [@media(min-width:900px)]:max-w-[640px]">
         {tool === "crop" && (
           <div className={ROW}>
             {RATIOS.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                className={classNames(PILL, ratio === r.id && "bg-primary")}
+                className={classNames(PILL, ratio === r.id && "bg-primary text-white")}
                 onClick={() => pickRatio(r.id)}
               >
                 {r.label}
               </button>
             ))}
             <button type="button" className={PILL} onClick={rotate} aria-label="چرخش">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                <path d="M3 3v5h5" />
-              </svg>
+              <RefreshIcon className="h-4 w-4" aria-hidden />
               چرخش
             </button>
           </div>
@@ -486,7 +484,7 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
                 <button
                   key={c}
                   type="button"
-                  className={classNames("h-[30px] w-[30px] cursor-pointer rounded-full border-2 border-white/35 p-0", color === c && "border-white ring-2 ring-primary")}
+                  className={classNames("h-[30px] w-[30px] cursor-pointer rounded-full border-2 border-slate-300 p-0", color === c && "border-white ring-2 ring-primary")}
                   style={{ background: c }}
                   onClick={() => setColor(c)}
                   aria-label="رنگ"
@@ -499,7 +497,7 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
                 ["arrow", "فلش"],
                 ["text", "متن"],
               ].map(([id, label]) => (
-                <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary")} onClick={() => setMode(id)}>
+                <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary text-white")} onClick={() => setMode(id)}>
                   {label}
                 </button>
               ))}
@@ -516,7 +514,7 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
               ["brush", "قلم"],
               ["rect", "کادر"],
             ].map(([id, label]) => (
-              <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary")} onClick={() => setMode(id)}>
+              <button key={id} type="button" className={classNames(PILL, mode === id && "bg-primary text-white")} onClick={() => setMode(id)}>
                 {label}
               </button>
             ))}
@@ -548,7 +546,7 @@ export default function ToolSession({ file, tool, onDone, onCancel }) {
             <div className={ROW}>
               <button
                 type="button"
-                className={classNames(PILL, adj.levels && "bg-primary")}
+                className={classNames(PILL, adj.levels && "bg-primary text-white")}
                 onClick={() =>
                   setAdj((a) => (a.levels ? { ...a, levels: null } : { ...a, levels: computeAutoLevels(base) }))
                 }

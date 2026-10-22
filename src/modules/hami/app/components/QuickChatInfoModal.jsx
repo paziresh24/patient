@@ -54,7 +54,7 @@ export function QuickChatGuestInfoModal({ open, onClose }) {
         <p className={VALUE_CLS}>{QUICK_CHAT_LIST_GUEST_INFO}</p>
         <button
           type="button"
-          className="mt-4 block w-full cursor-pointer rounded-[14px] border border-white/20 bg-primary px-3.5 py-[11px] text-sm font-bold text-white shadow-[0_2px_10px_rgba(56,97,251,0.22)] transition hover:brightness-[1.03] active:scale-[0.98]"
+          className="mt-4 block w-full cursor-pointer rounded-xl border-0 bg-primary px-3.5 py-3 text-sm font-medium text-white transition active:opacity-90"
           onClick={onClose}
         >
           متوجه شدم
@@ -132,7 +132,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
         {showStatusControls && (
           <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-[1_1_160px]">
-              <strong className="mb-1 block text-[0.8125rem] font-bold text-slate-900">وضعیت سرویس</strong>
+              <strong className="mb-1 block text-[0.8125rem] font-medium text-slate-900">وضعیت سرویس</strong>
               <p className="m-0 text-[0.8125rem] leading-[1.6] text-slate-600">
                 {statusLoading
                   ? "در حال بررسی..."
@@ -143,7 +143,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
             </div>
             <span
               className={classNames(
-                "inline-flex items-center rounded-full border px-2.5 py-[5px] text-xs font-bold",
+                "inline-flex items-center rounded-full border px-2.5 py-[5px] text-xs font-medium",
                 statusLoading
                   ? "border-blue-200 bg-blue-100 text-blue-900"
                   : quickChatStatus
@@ -182,7 +182,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
           </div>
         )}
 
-        <p className="m-0 mt-3.5 rounded-[14px] border border-blue-300/35 bg-blue-50/60 px-3 py-[11px] text-[0.8125rem] leading-[1.65] text-slate-600">
+        <p className="m-0 mt-3.5 rounded-2xl border border-blue-300/35 bg-blue-50/60 px-3 py-[11px] text-[0.8125rem] leading-[1.65] text-slate-600">
           {QUICK_CHAT_NOTE}
         </p>
 

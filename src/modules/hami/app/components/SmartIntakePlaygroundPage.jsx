@@ -2,6 +2,8 @@
  * شبیه‌ساز دستیار هوشمند — از MessageList و استایل چت واقعی استفاده می‌کند.
  */
 
+import { RefreshCw, Send } from "lucide-react";
+import BackIcon from "@/common/components/icons/back";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -211,7 +213,7 @@ export default function SmartIntakePlaygroundPage() {
 
   return (
     <div
-      className="si-sim si-playground fixed inset-x-0 top-[var(--viewport-offset-top,0px)] z-[1] flex h-[var(--viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-[#F2F2F2] text-[#222] min-[1081px]:relative min-[1081px]:top-auto min-[1081px]:h-full"
+      className="si-sim si-playground fixed inset-x-0 top-[var(--viewport-offset-top,0px)] z-[1] flex h-[var(--viewport-height,100dvh)] min-h-0 flex-col overflow-hidden bg-[#F2F2F2] text-[#222] [@media(min-width:1081px)]:relative [@media(min-width:1081px)]:top-auto [@media(min-width:1081px)]:h-full"
       dir="rtl"
     >
       <div className="relative z-[3] shrink-0">
@@ -222,9 +224,7 @@ export default function SmartIntakePlaygroundPage() {
             onClick={() => navigate("/chats/settings/auto-reply")}
             aria-label="بازگشت به تنظیمات"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="m15 18-6-6 6-6" />
-            </svg>
+            <BackIcon className="h-6 w-6" aria-hidden />
           </button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-[17px] font-semibold leading-6 text-[#222]">شبیه‌ساز دستیار هوشمند</h1>
@@ -250,18 +250,7 @@ export default function SmartIntakePlaygroundPage() {
             {booting ? (
               <span className="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />
             ) : (
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                aria-hidden
-              >
-                <path d="M21 12a9 9 0 1 1-2.6-6.3" strokeLinecap="round" />
-                <path d="M21 3v6h-6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <RefreshCw size={18} strokeWidth={2} aria-hidden />
             )}
           </button>
         </header>
@@ -363,10 +352,7 @@ export default function SmartIntakePlaygroundPage() {
               aria-label="ارسال"
               title={sending ? "منتظر پاسخ دستیار…" : "ارسال"}
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden>
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
+              <Send size={20} strokeWidth={1.8} className="rtl:-scale-x-100" aria-hidden />
             </button>
           </form>
         )}

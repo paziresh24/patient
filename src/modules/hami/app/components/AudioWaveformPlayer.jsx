@@ -9,6 +9,9 @@ import toast from "react-hot-toast";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import FileShareButton from "./FileShareButton";
+import DownloadIcon from "../icons/DownloadIcon";
+import PlayIcon from "../icons/PlayIcon";
+import PauseIcon from "../icons/PauseIcon";
 
 const showErrorToast = (message) => {
   if (!message) return;
@@ -19,7 +22,7 @@ const showErrorToast = (message) => {
 const PLAYER_ROOT =
   "compact-voice-player relative flex w-full min-w-[200px] max-w-full items-center gap-[7px] rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none md:min-w-[220px]";
 const PLAY_BTN =
-  "m-0 box-border flex h-9 w-9 min-w-9 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-[#547efc] enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70 md:h-[34px] md:w-[34px] md:min-w-[34px]";
+  "m-0 box-border flex h-9 w-9 min-w-9 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-primary/90 enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70 md:h-[34px] md:w-[34px] md:min-w-[34px]";
 const PLAY_SPINNER =
   "inline-block h-3 w-3 animate-[spin_0.6s_linear_infinite] rounded-full border-2 border-white/40 border-t-white";
 const TRACK = "voice-track flex min-w-[56px] flex-[1_1_56px] items-center md:min-w-[72px] md:basis-[72px]";
@@ -31,9 +34,9 @@ const TIME_INFO =
   "voice-time-info min-w-[2.35rem] shrink-0 text-left text-[11px] font-medium leading-none text-slate-500 [.message-item--owner_&]:text-blue-500";
 const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1";
 const ACTION_BTN =
-  "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-[9px] border-0 bg-primary/15 p-0 font-[inherit] text-primary transition-colors enabled:hover:bg-primary/25 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
+  "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-full border-0 bg-slate-100 p-0 font-[inherit] text-slate-700 transition-colors enabled:hover:bg-slate-200 enabled:active:bg-slate-300 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
 const ACTION_SPINNER =
-  "absolute inset-0 animate-[spin_1.2s_linear_infinite] rounded-[9px] border-[1.5px] border-dashed border-primary";
+  "absolute inset-0 animate-[spin_1.2s_linear_infinite] rounded-full border-[1.5px] border-dashed border-primary";
 const GLYPH = "inline-flex items-center gap-px font-bold leading-none";
 
 const formatTime = (seconds) => {
@@ -86,11 +89,7 @@ function AudioDownloadButton({ onDownload }) {
       aria-label={busy ? "در حال دانلود" : "دانلود"}
     >
       {busy ? <span className={ACTION_SPINNER} aria-hidden /> : null}
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path d="M12 4v11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M5 20h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
+      <DownloadIcon className="h-4 w-4" />
     </button>
   );
 }
@@ -179,7 +178,7 @@ function RemoteAudioWaveformPlayer({
 
   return (
     <div
-      className={classNames(PLAYER_ROOT, isUploading && "waveform-player-modern--uploading", className)}
+      className={classNames(PLAYER_ROOT, isUploading && "waveform-player-modern--uploading [&_.voice-time-display]:font-semibold [&_.voice-time-display]:text-primary", className)}
       dir="ltr"
     >
       {isUploading ? (
@@ -195,8 +194,7 @@ function RemoteAudioWaveformPlayer({
           type="button"
           className={classNames(
             PLAY_BTN,
-            isLoading && "disabled:opacity-90",
-            isActive && isPlaying && "shadow-[0_0_0_2px_rgba(59,130,246,0.25)]"
+            isLoading && "disabled:opacity-90"
           )}
           onClick={(e) => {
             e.stopPropagation();
@@ -208,14 +206,9 @@ function RemoteAudioWaveformPlayer({
           {isLoading ? (
             <span className={PLAY_SPINNER} aria-hidden="true" />
           ) : isPlaying ? (
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <rect x="6" y="4" width="4" height="16" rx="1" />
-              <rect x="14" y="4" width="4" height="16" rx="1" />
-            </svg>
+            <PauseIcon className="h-[18px] w-[18px]" />
           ) : (
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-              <path d="M8 5v14l11-7z" />
-            </svg>
+            <PlayIcon className="h-[18px] w-[18px]" />
           )}
         </button>
       )}
@@ -250,7 +243,7 @@ function RemoteAudioWaveformPlayer({
         </div>
         {isUploading ? (
           <span
-            className="voice-track__upload-fill"
+            className="voice-track__upload-fill pointer-events-none absolute bottom-0 start-0 h-0.5 rounded-full bg-primary transition-[width] duration-150 ease-linear"
             style={{ width: `${uploadPercent}%` }}
             aria-hidden
           />
@@ -468,14 +461,9 @@ export default function AudioWaveformPlayer({
         {isLoading ? (
           <span className={PLAY_SPINNER} aria-hidden="true" />
         ) : playing ? (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-            <rect x="6" y="4" width="4" height="16" rx="1" />
-            <rect x="14" y="4" width="4" height="16" rx="1" />
-          </svg>
+          <PauseIcon className="h-[18px] w-[18px]" />
         ) : (
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-            <path d="M8 5v14l11-7z" />
-          </svg>
+          <PlayIcon className="h-[18px] w-[18px]" />
         )}
       </button>
 

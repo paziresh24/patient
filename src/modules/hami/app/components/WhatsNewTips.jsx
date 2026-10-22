@@ -96,13 +96,13 @@ export default function WhatsNewTips({ ready, page = "chat", ctx }) {
         className="coach-hole pointer-events-none fixed rounded-[22px] shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] transition-all duration-200"
         style={{ top: rect.top - 4, left: rect.left - 4, width: rect.width + 8, height: rect.height + 8 }}
       />
-      <div className="coach-bubble fixed flex w-[260px] max-w-[calc(100vw-24px)] flex-col gap-2 rounded-xl bg-white px-3.5 py-3 text-[13.5px] leading-[1.8] text-slate-900 shadow-[0_6px_20px_rgba(0,0,0,0.2)]" style={{ top: bubbleTop, left: Math.max(12, Math.min(rect.left, window.innerWidth - 272)) }}>
+      <div className="coach-bubble fixed flex w-[260px] max-w-[calc(100vw-24px)] flex-col gap-2 rounded-2xl bg-white px-3.5 py-3 text-[13.5px] leading-[1.8] text-slate-900" style={{ top: bubbleTop, left: Math.max(12, Math.min(rect.left, window.innerWidth - 272)) }}>
         <span>{text}</span>
         <div className="coach-bubble__actions flex items-center justify-between self-stretch">
           <button type="button" className="coach-bubble__ok cursor-pointer border-0 bg-transparent font-normal text-primary opacity-75" onClick={skip}>
             رد شدن
           </button>
-          <button type="button" className="coach-bubble__ok cursor-pointer border-0 bg-transparent font-bold text-primary">
+          <button type="button" className="coach-bubble__ok cursor-pointer border-0 bg-transparent font-medium text-primary">
             {last ? "فهمیدم" : "بعدی"}
           </button>
         </div>

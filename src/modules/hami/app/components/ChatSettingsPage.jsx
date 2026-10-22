@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { getAutoReplySettings, updateClinicalCopilotEnabled } from "../api/autoReply";
 import { getQuickChatStatus, updateQuickChatStatus } from "../api/quickChat";
 import { showErrorToast } from "../utils/notifications";
+import { CornerDownLeft, Sparkles, Zap } from "lucide-react";
 import { SettingsPage, SettingsCard, SwitchRow } from "./settings/SettingsShell";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -94,6 +95,8 @@ export default function ChatSettingsPage() {
     >
       <SettingsCard>
         <SwitchRow
+          icon={CornerDownLeft}
+          iconColor="bg-green-500"
           title="ارسال با Enter"
           desc="با زدن Enter پیام فرستاده می‌شود. برای خط تازه Shift+Enter."
           checked={sendOnEnter}
@@ -101,6 +104,8 @@ export default function ChatSettingsPage() {
         />
         {copilot !== null && (
           <SwitchRow
+            icon={Sparkles}
+            iconColor="bg-violet-500"
             title="دستیار بالینی"
             desc="پیشنهاد پاسخ هوشمند کنار پاسخ‌های سریع شما."
             checked={copilot}
@@ -110,6 +115,8 @@ export default function ChatSettingsPage() {
         )}
         {quickChat !== null && (
           <SwitchRow
+            icon={Zap}
+            iconColor="bg-amber-500"
             title="گفت‌وگوی سریع"
             desc="با روشن بودن، دیگر کاربران حامی شما را در جستجو پیدا می‌کنند و بدون مرحله‌ی اضافه گفتگو را شروع می‌کنند."
             checked={quickChat}

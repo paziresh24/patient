@@ -10,6 +10,8 @@ import {
 import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
 import classNames from "@/common/utils/classNames";
+import BellIcon from "@/common/components/icons/bell";
+import CloseIcon from "@/common/components/icons/close";
 import { subscribeToExternalAlerts } from "../api/wsShared";
 import {
   getVisitReadinessAlertsEnabled,
@@ -81,29 +83,15 @@ function renderQuotedInlineText(value, normalClassName, quotedClassName) {
   });
 }
 
-function BellGlyph({ className = "h-[1.15rem] w-[1.15rem]" }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-    </svg>
-  );
+function BellGlyph({ className = "h-6 w-6" }) {
+  return <BellIcon className={className} aria-hidden />;
 }
 
 function AlertModalBody({ a, title, onCloseClick }) {
   return (
     <div className="flex flex-col gap-2.5" dir="rtl">
       <div className="flex w-full items-center gap-2.5 border-b border-slate-100 pb-3 text-start">
-        <span className="inline-flex h-[2.15rem] w-[2.15rem] shrink-0 items-center justify-center rounded-[11px] bg-primary/10 text-primary" aria-hidden>
+        <span className="inline-flex h-[2.15rem] w-[2.15rem] shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden>
           <BellGlyph />
         </span>
         <span className="min-w-0 flex-1 whitespace-normal text-[0.92rem] font-extrabold leading-[1.45] text-slate-900 [overflow-wrap:anywhere]">
@@ -111,21 +99,19 @@ function AlertModalBody({ a, title, onCloseClick }) {
         </span>
         <button
           type="button"
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white p-0 text-slate-500 active:bg-slate-100 hover:text-slate-900"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
           onClick={onCloseClick}
           aria-label="بستن"
           title="بستن"
         >
-          <svg width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-            <path d="M5 5l10 10M15 5L5 15" />
-          </svg>
+          <CloseIcon className="h-5 w-5" aria-hidden />
         </button>
       </div>
 
       <p className="m-0 text-[0.84rem] font-bold leading-[1.55] text-slate-800">{String(a.message || "")}</p>
 
       {a.quote ? (
-        <div className="relative rounded-[14px] border border-slate-200 border-s-[3px] border-s-primary bg-slate-50 px-3 py-2.5">
+        <div className="relative rounded-xl border border-slate-200 border-s-[3px] border-s-primary bg-slate-50 px-3 py-2.5">
           <span className="pointer-events-none absolute end-2 top-1 select-none font-serif text-[1.45rem] leading-none text-primary/20" aria-hidden>
             «
           </span>
@@ -446,22 +432,22 @@ export default function GlobalExternalAlerts({ children }) {
               }}
               aria-hidden
             >
-              ✕
+              <CloseIcon className="h-3 w-3" aria-hidden />
             </span>
             <div
-              className="box-border flex w-full min-w-0 items-center gap-2 py-2 pe-[0.65rem] ps-2 will-change-transform max-[480px]:gap-[0.45rem]"
+              className="box-border flex w-full min-w-0 items-center gap-2 py-2 pe-[0.65rem] ps-2 will-change-transform [@media(max-width:480px)]:gap-[0.45rem]"
               style={{
                 transform: `translateX(${swipeX}px)`,
                 transition: draggingIdsRef.current.has(id) ? "none" : "transform 160ms ease",
               }}
             >
-              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-primary/10 text-primary" aria-hidden>
-                <BellGlyph className="block h-[1.05rem] w-[1.05rem]" />
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden>
+                <BellGlyph className="block h-5 w-5" />
               </span>
-              <p className="m-0 line-clamp-2 min-w-0 flex-1 whitespace-normal text-start text-[0.8rem] font-bold leading-[1.45] text-slate-900 [word-break:break-word] max-[480px]:text-[0.74rem]">{renderStripTitle(a.title)}</p>
+              <p className="m-0 line-clamp-2 min-w-0 flex-1 whitespace-normal text-start text-[0.8rem] font-bold leading-[1.45] text-slate-900 [word-break:break-word] [@media(max-width:480px)]:text-[0.74rem]">{renderStripTitle(a.title)}</p>
               <button
                 type="button"
-                className="press shrink-0 cursor-pointer whitespace-nowrap rounded-full border-none bg-primary px-[0.7rem] py-1 text-[0.7rem] font-bold leading-[1.35] text-white max-[480px]:px-[0.55rem] max-[480px]:text-[0.66rem]"
+                className="press shrink-0 cursor-pointer whitespace-nowrap rounded-full border-none bg-primary px-[0.7rem] py-1 text-[0.7rem] font-bold leading-[1.35] text-white [@media(max-width:480px)]:px-[0.55rem] [@media(max-width:480px)]:text-[0.66rem]"
                 onClick={(e) => {
                   e.stopPropagation();
                   openFullModal(id, a);
@@ -471,16 +457,14 @@ export default function GlobalExternalAlerts({ children }) {
               </button>
               <button
                 type="button"
-                className="press inline-flex h-[1.65rem] w-[1.65rem] shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-slate-50 p-0 text-slate-500 hover:text-slate-900"
+                className="press inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
                 aria-label="بستن اعلان"
                 onClick={(e) => {
                   e.stopPropagation();
                   dismissPreviewOnly(id);
                 }}
               >
-                <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <path d="M5 5l10 10M15 5L5 15" />
-                </svg>
+                <CloseIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
           </div>

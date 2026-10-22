@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import cn from "@/common/utils/classNames";
+import TrashIcon from "@/common/components/icons/trash";
 
 const BETA_BTN =
-  "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50";
 
 const BAR_WIDTH = 3;
 const BAR_GAP = 2;
@@ -212,11 +213,7 @@ export default function VoiceRecordingPanel({
         title="حذف ضبط"
         aria-label="حذف ضبط"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M3 6h18" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-        </svg>
+        <TrashIcon className="h-5 w-5" aria-hidden />
       </button>
       <span
         className={cn("inline-flex shrink-0 items-center gap-1.5 text-sm tabular-nums", nearLimit ? "text-red-600" : "text-slate-900")}
@@ -234,8 +231,8 @@ export default function VoiceRecordingPanel({
       </span>
       <div
         className={cn(
-          "mx-auto flex h-7 min-w-0 max-w-[360px] flex-1 items-center justify-center rounded-full border px-2.5 py-1",
-          nearLimit ? "border-red-500/15 bg-red-500/5" : "border-primary/10 bg-primary/5"
+          "mx-auto flex h-8 min-w-0 max-w-[360px] flex-1 items-center justify-center rounded-full px-2.5 py-1",
+          nearLimit ? "bg-red-50" : "bg-primary/5"
         )}
         ref={waveWrapRef}
       >
@@ -250,9 +247,7 @@ export default function VoiceRecordingPanel({
           title="توقف برای شنیدن قبل از ارسال"
           aria-label="توقف برای شنیدن قبل از ارسال"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
-            <rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" />
-          </svg>
+          <span className="block h-3.5 w-3.5 rounded-[4px] bg-current" aria-hidden />
         </button>
       ) : null}
     </div>

@@ -1,24 +1,4 @@
-/* قاعده‌های مشترک با AudioWaveformPlayer و MessageAttachments؛ خودِ حلقه Tailwind است */
-.voice-track--uploading {
-  position: relative;
-}
-
-.voice-track__upload-fill {
-  position: absolute;
-  inset-inline-start: 0;
-  bottom: 0;
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--color-primary, #3861fb), #60a5fa);
-  transition: width 0.15s linear;
-  pointer-events: none;
-}
-
-.waveform-player-modern--uploading .voice-time-display {
-  color: var(--color-primary, #3861fb);
-  font-weight: 600;
-}
-
+/* فقط برای MessageAttachments (پوشش آپلود روی گالری)؛ پس از تبدیل آن فایل این CSS حذف شود. خودِ حلقه Tailwind است */
 .attachment-upload-overlay {
   position: absolute;
   inset: 0;
@@ -27,16 +7,10 @@
   align-items: center;
   justify-content: center;
   border-radius: inherit;
-  background: rgba(15, 23, 42, 0.28);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgba(15, 23, 42, 0.4);
   pointer-events: auto;
 }
 
 .attachment-upload-overlay--gallery {
   border-radius: 12px;
-}
-
-[data-theme="dark"] .attachment-upload-overlay {
-  background: rgba(0, 0, 0, 0.38);
 }

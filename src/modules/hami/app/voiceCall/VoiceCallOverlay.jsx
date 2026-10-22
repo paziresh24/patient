@@ -5,6 +5,13 @@ import { toPersianDigits } from "../utils/persianDate";
 import CallScreenShell, { vcBtn } from "./CallScreenShell";
 import { ringsNatively } from "./nativeRing";
 import cn from "@/common/utils/classNames";
+import PhoneIcon from "@/common/components/icons/phone";
+import ChevronIcon from "@/common/components/icons/chevron";
+import MicIcon from "../icons/MicIcon";
+import MicOffIcon from "../icons/MicOffIcon";
+import VideoIcon from "../icons/VideoIcon";
+import VideoOffIcon from "../icons/VideoOffIcon";
+import VolumeIcon from "../icons/VolumeIcon";
 
 const CONSENT_TEXT = "این تماس برای پیگیری کیفیت ضبط می‌شود.";
 const VIDEO_CONSENT_TEXT = "تصویر و صدای این تماس برای پیگیری کیفیت ضبط می‌شود.";
@@ -18,75 +25,15 @@ const QUALITY_LABEL = {
 };
 
 function Icon({ name }) {
-  const common = {
-    width: 26,
-    height: 26,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "aria-hidden": true,
-  };
-  if (name === "phone") {
-    return (
-      <svg {...common}>
-        <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
-      </svg>
-    );
-  }
-  if (name === "hangup") {
-    return (
-      <svg {...common} style={{ transform: "rotate(135deg)" }}>
-        <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
-      </svg>
-    );
-  }
-  if (name === "minimize") {
-    return (
-      <svg {...common}>
-        <path d="m6 9 6 6 6-6" />
-      </svg>
-    );
-  }
-  if (name === "cam") {
-    return (
-      <svg {...common}>
-        <path d="m16 10 5-3v10l-5-3" />
-        <rect x="2" y="6" width="14" height="12" rx="2" />
-      </svg>
-    );
-  }
-  if (name === "cam-off") {
-    return (
-      <svg {...common}>
-        <path d="M2 2l20 20M16 16v.5A1.5 1.5 0 0 1 14.5 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2m4 0h4.5A1.5 1.5 0 0 1 16 7.5V10l5-3v10" />
-      </svg>
-    );
-  }
-  if (name === "mic") {
-    return (
-      <svg {...common}>
-        <path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3Z" />
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" />
-      </svg>
-    );
-  }
-  if (name === "mic-off") {
-    return (
-      <svg {...common}>
-        <path d="M2 2l20 20M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.6" />
-        <path d="M17 16.9A7 7 0 0 1 5 12v-2m14 0v2c0 .8-.1 1.5-.4 2.2M12 19v3" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...common}>
-      <path d="M11 5 6 9H2v6h4l5 4V5z" />
-      <path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" />
-    </svg>
-  );
+  const cls = "h-[26px] w-[26px]";
+  if (name === "phone") return <PhoneIcon className={cls} aria-hidden />;
+  if (name === "hangup") return <PhoneIcon className={cls} style={{ transform: "rotate(135deg)" }} aria-hidden />;
+  if (name === "minimize") return <ChevronIcon dir="bottom" className="h-5 w-5" aria-hidden />;
+  if (name === "cam") return <VideoIcon className={cls} />;
+  if (name === "cam-off") return <VideoOffIcon className={cls} />;
+  if (name === "mic") return <MicIcon className={cls} />;
+  if (name === "mic-off") return <MicOffIcon className={cls} />;
+  return <VolumeIcon className={cls} />;
 }
 
 /** یک تراکِ تصویری از LiveKit را در یک <video> نشان می‌دهد */
@@ -183,7 +130,7 @@ function CallBar({ state, name, statusText, onExpand, onToggleMute, onHangUp }) 
   const active = state.phase === "active";
   return (
     <div
-      className="pointer-events-auto fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+68px)] mx-auto flex w-[min(420px,calc(100vw-24px))] animate-doctor-fade-up items-center gap-1.5 rounded-full bg-[#16233b] p-1.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] motion-reduce:animate-none min-[769px]:inset-x-auto min-[769px]:bottom-6 min-[769px]:right-6 min-[769px]:top-auto min-[769px]:mx-0 min-[769px]:w-[min(360px,calc(100vw-48px))]"
+      className="pointer-events-auto fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+68px)] mx-auto flex w-[min(420px,calc(100vw-24px))] animate-doctor-fade-up items-center gap-1.5 rounded-full bg-[#16233b] p-1.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] motion-reduce:animate-none [@media(min-width:769px)]:inset-x-auto [@media(min-width:769px)]:bottom-6 [@media(min-width:769px)]:right-6 [@media(min-width:769px)]:top-auto [@media(min-width:769px)]:mx-0 [@media(min-width:769px)]:w-[min(360px,calc(100vw-48px))]"
       role="region" aria-label="تماس در جریان">
       <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-2.5 py-1.5 text-start font-[inherit] text-inherit" onClick={onExpand} aria-label="باز کردن صفحه‌ی تماس">
         <span className="size-2 rounded-full bg-[#e53935] motion-safe:animate-pulse" aria-hidden title="در حال ضبط" />
@@ -259,7 +206,7 @@ export default function VoiceCallOverlay({
 
   if (state.phase === "rejoin") {
     content = (
-      <div className="w-full max-w-[380px] rounded-[18px] bg-white p-5 text-slate-900 shadow-[0_12px_40px_rgba(0,0,0,0.25)]" role="dialog" aria-modal="true" aria-labelledby="vc-rejoin-title">
+      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-rejoin-title">
         <h2 id="vc-rejoin-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">تماس هنوز برقرار است</h2>
         <p className="mx-0 mb-[18px] mt-0 leading-[1.8]">{name}</p>
         <div className="flex gap-2">
@@ -289,7 +236,7 @@ export default function VoiceCallOverlay({
     );
   } else if (state.phase === "consent") {
     content = (
-      <div className="w-full max-w-[380px] rounded-[18px] bg-white p-5 text-slate-900 shadow-[0_12px_40px_rgba(0,0,0,0.25)]" role="dialog" aria-modal="true" aria-labelledby="vc-consent-title">
+      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-consent-title">
         <h2 id="vc-consent-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">
           {state.direction === "in" ? "پاسخ به تماس" : callTitle}
         </h2>
@@ -306,7 +253,7 @@ export default function VoiceCallOverlay({
     );
   } else if (state.phase === "declined") {
     content = (
-      <div className="w-full max-w-[380px] rounded-[18px] bg-white p-5 text-slate-900 shadow-[0_12px_40px_rgba(0,0,0,0.25)]" role="dialog" aria-modal="true" aria-labelledby="vc-declined-title">
+      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-declined-title">
         <h2 id="vc-declined-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">تماس بدون ضبط</h2>
         <p className="mx-0 mb-[18px] mt-0 leading-[1.8]">می‌توانید از تماس امن استفاده کنید.</p>
         <div className="flex gap-2">
@@ -384,7 +331,7 @@ export default function VoiceCallOverlay({
               <VideoView track={state.localVideo} className="absolute bottom-[calc(120px+env(safe-area-inset-bottom))] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:h-[120px] md:w-40 end-4" mirror />
             )}
             {state.phase !== "ended" && onMinimize && (
-              <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-10 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
+              <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
                 <Icon name="minimize" />
               </button>
             )}

@@ -1,4 +1,5 @@
 import classNames from "@/common/utils/classNames";
+import CloseIcon from "@/common/components/icons/close";
 import UserAvatar from "./UserAvatar";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 
@@ -50,18 +51,18 @@ export default function ViolationModalHeader({
           </div>
         ) : null}
         <div className="min-w-0">
-          <h2 className="m-0 truncate text-[0.98rem] font-extrabold tracking-tight text-slate-900">{heading}</h2>
+          <h2 className="m-0 truncate text-[0.98rem] font-medium tracking-tight text-slate-900">{heading}</h2>
           {sub ? <p className="m-0 mt-0.5 text-xs leading-[1.4] text-slate-500">{sub}</p> : null}
         </div>
       </div>
       {onClose ? (
         <button
           type="button"
-          className="h-[34px] w-[34px] shrink-0 cursor-pointer rounded-[10px] border-0 bg-slate-900/5 text-xl leading-none text-slate-500"
+          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
           onClick={onClose}
           aria-label="بستن"
         >
-          ×
+          <CloseIcon className="h-5 w-5" />
         </button>
       ) : null}
     </header>

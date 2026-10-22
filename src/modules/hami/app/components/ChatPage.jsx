@@ -335,6 +335,15 @@ import { voiceFileName } from "../utils/voiceFileName";
 import { setTicketPinnedMessage } from "../api/pinnedMessage";
 import "./ChatPageIndicators.css";
 import "./ChatPage.css";
+import CloseIcon from "@/common/components/icons/close";
+import CopyIcon from "@/common/components/icons/copy";
+import TrashIcon from "@/common/components/icons/trash";
+import BellIcon from "@/common/components/icons/bell";
+import CommentIcon from "@/common/components/icons/comment";
+import ClockIcon from "../icons/ClockIcon";
+import LockIcon from "../icons/LockIcon";
+import ForwardIcon from "../icons/ForwardIcon";
+import ArrowDownIcon from "../icons/ArrowDownIcon";
 
 // react-hot-toast replacements for the old Mantine notification helpers
 function showErrorToast(message) {
@@ -350,40 +359,40 @@ function showWarningToast(message) {
   toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
 }
 
-const GLASS_SHADOW_AMBER = "shadow-[0_4px_16px_rgba(245,158,11,0.1),inset_0_1px_0_rgba(255,255,255,0.65)]";
 const REOPEN_BTN =
-  "mt-1 cursor-pointer rounded-full border border-white/20 bg-primary px-3.5 py-2 text-[0.8125rem] font-bold text-white shadow-[0_3px_12px_rgba(56,97,251,0.28)] transition [font-family:inherit] enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70";
-const REOPEN_BTN_SECONDARY = "border-slate-200 bg-transparent text-slate-500 shadow-none";
+  "mt-1 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-primary px-4 text-sm font-medium text-white transition [font-family:inherit] enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70";
+const REOPEN_BTN_SECONDARY =
+  "!border !border-solid border-slate-200 !bg-white !text-slate-600";
 const APPROVE_BTN =
-  "cursor-pointer rounded-full border border-white/20 bg-gradient-to-br from-emerald-400 to-green-600 px-3.5 py-2 text-[0.8125rem] font-bold text-white shadow-[0_3px_12px_rgba(34,197,94,0.24)] transition enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-70";
+  "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-green-600 px-4 text-sm font-medium text-white transition enabled:active:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70";
 const APPROVE_BTN_SECONDARY =
-  "border-white/50 bg-none bg-white/40 text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.55)] enabled:hover:bg-white/60";
+  "!border !border-solid !border-slate-200 !bg-white !text-slate-600 enabled:active:!bg-slate-100";
 const BANNER_SLOT = "mx-2.5 mb-2 box-border w-[calc(100%_-_20px)] max-w-[calc(100%_-_20px)]";
 const ICON_BTN =
-  "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/45 bg-white/35 transition hover:bg-white/55 active:scale-[0.96]";
+  "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition active:bg-black/[0.06]";
 const NOTIF_BANNER = classNames(
-  "chat-page__notifications-banner flex min-h-[34px] shrink-0 items-center gap-2 rounded-[14px] border border-blue-300/40 bg-gradient-to-br from-white/95 to-sky-50/85 py-[5px] pe-2 ps-1.5 backdrop-blur-[12px] shadow-[0_2px_10px_rgba(56,97,251,0.08),inset_0_1px_0_rgba(255,255,255,0.72)]",
+  "chat-page__notifications-banner flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white py-1.5 pe-1.5 ps-3",
   BANNER_SLOT
 );
 const NOTIF_ICON =
-  "inline-flex size-6 shrink-0 items-center justify-center rounded-lg border border-white/45 bg-white/35 text-primary backdrop-blur-[8px] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]";
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary";
 const NOTIF_TEXT =
-  "m-0 min-w-0 flex-1 text-[0.72rem] font-semibold leading-[1.35] text-slate-900 max-[380px]:text-[0.68rem]";
+  "m-0 min-w-0 flex-1 text-xs font-medium leading-[1.5] text-slate-800";
 const NOTIF_BTN =
-  "chat-page__notifications-banner-btn inline-flex shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-white/20 bg-primary px-[9px] py-1 text-[0.68rem] font-bold text-white shadow-[0_1px_6px_rgba(56,97,251,0.22)] transition enabled:hover:brightness-105 enabled:active:scale-[0.97] disabled:cursor-wait disabled:opacity-70 max-[380px]:px-[7px]";
+  "chat-page__notifications-banner-btn inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border-0 bg-primary px-3 text-xs font-medium text-white transition enabled:active:bg-primary/90 disabled:cursor-wait disabled:opacity-70";
 const NOTIF_CLOSE = classNames(ICON_BTN, "text-slate-500 hover:text-slate-900 [&_svg]:pointer-events-none [&_svg]:block");
-const GLASS_BAR =
-  "rounded-[var(--chat-glass-radius,22px)] border border-[color:var(--chat-glass-border,rgba(15,23,42,0.08))] backdrop-blur-[16px] [background:var(--chat-glass-bg,rgba(255,255,255,0.82))] [box-shadow:var(--chat-glass-shadow,0_8px_32px_rgba(15,23,42,0.08))]";
+const CARD_BAR =
+  "rounded-2xl border border-slate-200 bg-white";
 const SEL_BAR_BTN =
-  "inline-flex min-h-11 min-w-[120px] cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-primary px-5 text-[15px] font-semibold text-white enabled:hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex min-h-11 min-w-[120px] cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-primary px-5 text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:h-5 [&_svg]:w-5";
 const SEL_BAR_BTN_SECONDARY =
-  "border-[1.5px] border-primary bg-transparent text-primary enabled:hover:bg-primary/10 enabled:hover:brightness-100";
+  "border border-solid border-primary bg-white text-primary enabled:active:bg-primary/10";
 const PINNED_BAR =
-  "chat-page__pinned-bar mt-1.5 flex items-center gap-1 rounded-[14px] border border-slate-200 bg-white py-1 pe-1 ps-1.5 [direction:rtl]";
+  "chat-page__pinned-bar mt-1.5 flex items-center gap-1 rounded-2xl border border-slate-200 bg-white py-1 pe-1 ps-1.5 [direction:rtl]";
 const PINNED_MAIN =
   "flex min-w-0 flex-1 cursor-pointer items-stretch gap-2 border-0 bg-transparent px-1.5 py-0.5 text-start [font:inherit]";
 const PINNED_CLOSE =
-  "flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400";
+  "flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400 active:bg-black/[0.06]";
 
 function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
   const [loading, setLoading] = useState(false);
@@ -477,33 +486,21 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
   return (
     <div
       className={classNames(
-        "chat-page__cannot-reopen flex w-full items-start gap-3 rounded-[var(--chat-glass-radius,22px)] border px-3.5 py-3 text-start backdrop-blur-[14px]",
-        GLASS_SHADOW_AMBER,
-        stateKind === "pending" &&
-          "border-blue-300/50 bg-gradient-to-br from-white/95 to-sky-50/85 shadow-[0_4px_16px_rgba(56,97,251,0.1),inset_0_1px_0_rgba(255,255,255,0.72)]",
-        stateKind === "closed" && "border-amber-200/55 bg-gradient-to-br from-amber-50/95 to-amber-100/80",
-        stateKind === "legacy" &&
-          "border-slate-300/55 bg-gradient-to-br from-white/90 to-slate-100/85 shadow-[0_4px_16px_rgba(100,116,139,0.08),inset_0_1px_0_rgba(255,255,255,0.72)]",
+        "chat-page__cannot-reopen flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-start",
         stateClass
       )}
     >
       <div
         className={classNames(
-          "inline-flex size-[38px] shrink-0 items-center justify-center rounded-xl border border-white/45 bg-white/35 backdrop-blur-[8px] shadow-[inset_0_1px_0_rgba(255,255,255,0.55)]",
-          stateKind === "pending" ? "text-primary" : stateKind === "legacy" ? "text-slate-500" : "text-amber-600"
+          "inline-flex size-10 shrink-0 items-center justify-center rounded-xl [&_svg]:h-6 [&_svg]:w-6",
+          stateKind === "pending" ? "bg-primary/10 text-primary" : stateKind === "legacy" ? "bg-slate-100 text-slate-500" : "bg-amber-50 text-amber-600"
         )}
         aria-hidden="true"
       >
         {reopenRequested ? (
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <polyline points="12 6 12 12 16 14" />
-          </svg>
+          <ClockIcon />
         ) : (
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
+          <LockIcon />
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
@@ -528,7 +525,7 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
         {showReasonInput && (
           <div className="mt-1 flex w-full flex-col gap-2">
             <textarea
-              className="min-h-[72px] w-full resize-y rounded-[10px] border border-slate-200 px-3 py-2.5 text-sm [font-family:inherit]"
+              className="min-h-[72px] w-full resize-y rounded-xl border border-slate-200 px-3 py-2.5 text-sm [font-family:inherit] focus:border-primary focus:outline-none"
               rows={3}
               placeholder="دلیل درخواست بازگشایی را بنویسید..."
               value={reason}
@@ -614,10 +611,10 @@ function ApproveReopenSection({ ticket, ticketId, onApproveSuccess }) {
   };
 
   return (
-    <div className="chat-page__approve-reopen flex w-full flex-col items-center gap-2.5 rounded-[var(--chat-glass-radius,22px)] border border-green-300/45 bg-gradient-to-br from-green-50/95 to-green-100/80 px-3.5 py-3 text-center backdrop-blur-[14px] shadow-[0_4px_16px_rgba(34,197,94,0.1),inset_0_1px_0_rgba(255,255,255,0.65)]">
+    <div className="chat-page__approve-reopen flex w-full flex-col items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-center">
       <p className="m-0 text-[13px] text-slate-800">آغاز کننده گفتگو می‌خواهد برای شما پیامی بفرستد.</p>
       {reason && (
-        <p className="m-0 mb-2 rounded-[10px] bg-slate-50 px-3 py-2.5 text-[13px] leading-normal text-slate-800">
+        <p className="m-0 mb-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] leading-normal text-slate-800">
           <strong>دلیل:</strong> {reason}
         </p>
       )}
@@ -2868,7 +2865,7 @@ export default function ChatPage() {
   if (!id) {
     return (
       <div
-        className="chat-page chat-page--empty flex h-[var(--viewport-height,100dvh)] min-h-0 items-center justify-center p-4 text-center max-[319px]:h-full max-[319px]:min-h-full"
+        className="chat-page chat-page--empty flex h-[var(--viewport-height,100dvh)] min-h-0 items-center justify-center p-4 text-center [@media(max-width:319px)]:h-full [@media(max-width:319px)]:min-h-full"
         dir="rtl"
       >
         <ErrorState
@@ -2959,24 +2956,21 @@ export default function ChatPage() {
           ref={topOverlayRef}
         >
         {selectionMode ? (
-          <div className={classNames("chat-page__selection-header mx-2 flex min-h-14 items-center gap-3 px-3 py-2", GLASS_BAR)} dir="rtl">
+          <div className={classNames("chat-page__selection-header mx-2 flex min-h-14 items-center gap-3 px-3 py-2", CARD_BAR)} dir="rtl">
             <button
               type="button"
-              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 hover:bg-slate-900/[0.06]"
+              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 active:bg-black/[0.06]"
               onClick={handleExitSelectionMode}
               aria-label="لغو انتخاب"
             >
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <CloseIcon className="h-6 w-6" />
             </button>
             <span className="flex-1 text-center text-[15px] font-semibold text-slate-900">
               {selectedCount.toLocaleString("fa-IR")} انتخاب شده
             </span>
             <button
               type="button"
-              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 hover:bg-slate-900/[0.06] text-sm font-semibold !text-primary"
+              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 active:bg-black/[0.06] text-sm font-semibold !text-primary"
               onClick={handleSelectAllForwardable}
             >
               همه
@@ -3033,9 +3027,7 @@ export default function ChatPage() {
                   setApptDismissed((n) => n + 1);
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
+                <CloseIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
           );
@@ -3076,9 +3068,7 @@ export default function ChatPage() {
                 aria-label="برداشتن سنجاق"
                 title="برداشتن سنجاق"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
+                <CloseIcon className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
           </div>
@@ -3086,7 +3076,7 @@ export default function ChatPage() {
         {deleteError && (
           <div
             className={classNames(
-              "chat-page__delete-error flex shrink-0 items-center justify-between gap-2 rounded-[var(--app-alert-radius,var(--chat-glass-radius,22px))] border border-[color:var(--app-alert-error-border)] px-3.5 py-2.5 text-[0.8125rem] font-semibold leading-[1.45] text-[color:var(--app-alert-error-color)] backdrop-blur-[14px] [background:var(--app-alert-error-bg)] [box-shadow:var(--app-alert-error-shadow)]",
+              "chat-page__delete-error flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium leading-[1.5] text-red-700",
               BANNER_SLOT
             )}
             role="alert"
@@ -3104,20 +3094,7 @@ export default function ChatPage() {
             aria-label="از دریافت پیام‌های جدید با خبر شوید"
           >
             <div className={NOTIF_ICON} aria-hidden="true">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-              </svg>
+              <BellIcon className="h-5 w-5" />
             </div>
             <p className={NOTIF_TEXT}>
               از دریافت پیام‌های جدید با خبر شوید
@@ -3136,21 +3113,7 @@ export default function ChatPage() {
               aria-label="بستن"
               title="بستن"
             >
-              <svg
-                viewBox="0 0 20 20"
-                width="14"
-                height="14"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path
-                  d="M5 5l10 10M15 5L5 15"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseIcon className="h-4 w-4" aria-hidden />
             </button>
           </div>
         )}
@@ -3161,19 +3124,7 @@ export default function ChatPage() {
             aria-label="خاموش کردن اطلاع‌رسانی پیامکی"
           >
             <div className={NOTIF_ICON} aria-hidden="true">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-              </svg>
+              <CommentIcon className="h-5 w-5" />
             </div>
             <p className={NOTIF_TEXT}>
               پوش نوتیفیکیشن فعال است؛ برای جلوگیری از اطلاع‌رسانی دوگانه می‌توانید پیامک را خاموش کنید.
@@ -3193,21 +3144,7 @@ export default function ChatPage() {
               aria-label="بستن"
               title="بستن"
             >
-              <svg
-                viewBox="0 0 20 20"
-                width="14"
-                height="14"
-                aria-hidden="true"
-                focusable="false"
-              >
-                <path
-                  d="M5 5l10 10M15 5L5 15"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <CloseIcon className="h-4 w-4" aria-hidden />
             </button>
           </div>
         )}
@@ -3217,7 +3154,7 @@ export default function ChatPage() {
           {showScrollToBottom && (
             <button
               type="button"
-              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive absolute bottom-[calc(var(--compose-height,150px)_+_8px)] start-5 z-10 flex size-11 cursor-pointer items-center justify-center overflow-visible rounded-full border border-white/60 bg-[rgba(253,254,255,0.9)] text-slate-500 shadow-[0_4px_24px_rgba(0,0,0,0.06),0_1px_3px_rgba(0,0,0,0.04)] transition hover:border-white/70 hover:bg-[rgba(251,252,255,0.85)] hover:text-primary hover:shadow-[0_4px_24px_rgba(56,97,251,0.15)]"
+              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive absolute bottom-[calc(var(--compose-height,150px)_+_8px)] start-5 z-10 flex size-11 cursor-pointer items-center justify-center overflow-visible rounded-full border border-slate-200 bg-white text-slate-600 shadow-card transition active:bg-slate-100"
               onClick={() => {
                 // کادر تازه (beta): اگر پیام تازه آمده، به اولینش برو
                 const key = betaNewBelow.firstKey;
@@ -3234,10 +3171,7 @@ export default function ChatPage() {
               aria-label="برو به پایین"
               title="برو به پایین"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 5v14" />
-                <path d="M19 12l-7 7-7-7" />
-              </svg>
+              <ArrowDownIcon className="h-6 w-6" />
               {betaNewBelow.count > 0 ? (
                 <span className="absolute -top-1.5 -start-1 min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] text-white">
                   {betaNewBelow.count > 99 ? "99+" : betaNewBelow.count.toLocaleString("fa-IR")}
@@ -3255,7 +3189,7 @@ export default function ChatPage() {
             onScroll={handleScroll}
           >
             {extRefPatientEnabled && (
-              <button type="button" className="ext-ref-notice__link" style={{ margin: "0 0.75rem" }} onClick={() => setExtRefReportOpen(true)}>
+              <button type="button" className="mx-3 mt-1.5 min-h-11 cursor-pointer border-0 bg-transparent px-0 py-1.5 text-start text-[13px] text-primary underline [font-family:inherit]" onClick={() => setExtRefReportOpen(true)}>
                 پیام پزشک مرا به بیرون از حامی می‌برد
               </button>
             )}
@@ -3337,17 +3271,14 @@ export default function ChatPage() {
           ref={composeRef}
         >
           {selectionMode ? (
-            <div className={classNames("chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 px-4 py-2.5", GLASS_BAR)} dir="rtl">
+            <div className={classNames("chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 px-4 py-2.5", CARD_BAR)} dir="rtl">
               <button
                 type="button"
                 className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY)}
                 disabled={selectedCount === 0}
                 onClick={handleCopySelectedMessages}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                  <rect x="9" y="9" width="11" height="13" rx="2" ry="2" />
-                  <rect x="4" y="4" width="11" height="13" rx="2" ry="2" />
-                </svg>
+                <CopyIcon aria-hidden />
                 <span>کپی</span>
               </button>
               {selectedDeletable.length > 0 && (
@@ -3356,11 +3287,7 @@ export default function ChatPage() {
                   className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY, "border-red-600/50 text-red-600")}
                   onClick={handleDeleteSelectedMessages}
                 >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M3 6h18" />
-                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                  </svg>
+                  <TrashIcon aria-hidden />
                   <span>حذف</span>
                 </button>
               )}
@@ -3370,12 +3297,7 @@ export default function ChatPage() {
                 disabled={selectedCount === 0}
                 onClick={handleForwardSelectedMessages}
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="forward-icon" aria-hidden>
-                  <path d="M15 17h5l-1.4-1.4a2 2 0 0 0-2.1-.5l-4.2 1.3" />
-                  <path d="M4 12h11" />
-                  <path d="M4 12l4-4" />
-                  <path d="M4 12l4 4" />
-                </svg>
+                <ForwardIcon className="forward-icon" aria-hidden />
                 <span>هدایت</span>
               </button>
             </div>

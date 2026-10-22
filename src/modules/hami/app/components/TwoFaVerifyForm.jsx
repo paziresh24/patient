@@ -3,6 +3,7 @@
  * شش باکس جدا، خودکار تأیید با تکمیل ۶ رقم.
  */
 
+import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { verifyTotp } from "../api/twoFa";
 import { showErrorToast } from "../utils/notifications";
@@ -38,9 +39,7 @@ export default function TwoFaVerifyForm({ onSuccess }) {
           className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary"
           aria-hidden
         >
-          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-7 w-7">
-            <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z" fill="currentColor"/>
-          </svg>
+          <ShieldCheck className="h-7 w-7" strokeWidth={1.8} />
         </div>
         <h1 className="mb-2 text-center text-[18px] font-semibold text-[#222]">احراز هویت دو مرحله‌ای</h1>
         <p className="mb-6 text-center text-[13.5px] leading-[24px] text-[#767c86]">

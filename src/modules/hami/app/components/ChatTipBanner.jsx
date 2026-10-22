@@ -1,11 +1,13 @@
 import Paziresh24Logo from "./icons/Paziresh24Logo";
 import P24Collapsible from "./P24Collapsible";
+import CloseIcon from "@/common/components/icons/close";
+import classNames from "@/common/utils/classNames";
 import { betaP24SenderEnabled } from "../utils/betaP24Sender";
 import { useNarrowScreen } from "../utils/betaCompactTop";
 
 /**
  * نوار راهنمای بالای گفتگو (فیلد tip گفتگو، مثل پیام خوش‌آمد ویزیت آنلاین).
- * همان قالب پیام‌های پذیرش۲۴، با نشان و اسم در خط اول.
+ * کارت تخت سایت؛ در حالت p24 مثل یک پیام وسط جریان گفتگو، با نشان و اسم در خط اول.
  */
 export default function ChatTipBanner({ text, onDismiss, p24 = betaP24SenderEnabled, hideClose = false }) {
   const narrowScreen = useNarrowScreen();
@@ -14,45 +16,35 @@ export default function ChatTipBanner({ text, onDismiss, p24 = betaP24SenderEnab
   const collapsible = hideClose && narrowScreen;
   return (
     <div
-      className={`chat-page__tip-banner${p24 ? " chat-page__tip-banner--p24" : ""}${hideClose ? " chat-page__tip-banner--inline" : ""}`}
+      className={classNames(
+        "mb-3 flex animate-doctor-fade-up items-start justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] leading-[1.7] text-slate-700",
+        p24 ? "relative mx-auto w-fit max-w-[85%] font-normal" : "sticky top-2 z-[4] font-medium",
+        hideClose && "flex-col items-stretch"
+      )}
       role="note"
       aria-live="polite"
     >
       {p24 ? (
-        <span className="chat-page__tip-banner-text">
-          <span className="chat-page__tip-banner-p24">
+        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+          <span className="mb-1 flex items-center gap-1">
             <Paziresh24Logo size={16} />
-            <b>پذیرش۲۴</b>
+            <b className="font-medium text-slate-900">پذیرش۲۴</b>
           </span>
           {collapsible ? <P24Collapsible as="span">{text}</P24Collapsible> : text}
         </span>
       ) : (
-        <span className="chat-page__tip-banner-text">{text}</span>
+        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{text}</span>
       )}
       {hideClose ? null : (
-      <button
-        type="button"
-        className="chat-page__tip-banner-close"
-        onClick={onDismiss}
-        aria-label="بستن راهنما"
-        title="بستن"
-      >
-        <svg
-          viewBox="0 0 20 20"
-          width="14"
-          height="14"
-          aria-hidden="true"
-          focusable="false"
+        <button
+          type="button"
+          className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
+          onClick={onDismiss}
+          aria-label="بستن راهنما"
+          title="بستن"
         >
-          <path
-            d="M5 5l10 10M15 5L5 15"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </svg>
-      </button>
+          <CloseIcon className="pointer-events-none block h-4 w-4" />
+        </button>
       )}
     </div>
   );

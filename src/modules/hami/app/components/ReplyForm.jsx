@@ -48,6 +48,24 @@ import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
 import cn from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
+import CloseIcon from "@/common/components/icons/close";
+import EditIcon from "@/common/components/icons/edit";
+import TrashIcon from "@/common/components/icons/trash";
+import QuotesIcon from "@/common/components/icons/quotes";
+import EyeSlashIcon from "@/common/components/icons/eyeSlash";
+import CheckIcon from "@/common/components/icons/check";
+import PlusIcon from "@/common/components/icons/plus";
+import SparkleIcon from "@/common/components/icons/sparkle";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import MicIcon from "../icons/MicIcon";
+import VideoIcon from "../icons/VideoIcon";
+import LockIcon from "../icons/LockIcon";
+import PaperclipIcon from "../icons/PaperclipIcon";
+import ArrowUpIcon from "../icons/ArrowUpIcon";
+import PlayIcon from "../icons/PlayIcon";
+import PauseIcon from "../icons/PauseIcon";
+import DownloadIcon from "../icons/DownloadIcon";
+import DotsIcon from "../icons/DotsIcon";
 import { toUserMessage } from "../utils/userMessage";
 
 const MAX_RECORDING_TIME = 5 * 60 * 1000; // 5 minutes
@@ -161,17 +179,17 @@ async function compressImages(files, enabled = true) {
 }
 
 const BETA_BTN =
-  "flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 disabled:cursor-not-allowed disabled:opacity-50";
+  "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50";
 const CLEAR_BTN =
-  "absolute end-0 top-1/2 flex h-[26px] w-[26px] -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 opacity-70 transition hover:bg-black/5 hover:text-slate-500 hover:opacity-100 active:scale-95";
+  "absolute end-0 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 transition active:bg-black/[0.06]";
 const ICON_SWAP =
   "absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.34,1.35,0.64,1)]";
 const QR_CHIP =
-  "max-w-40 flex-none cursor-pointer select-none truncate rounded-2xl border border-slate-200 bg-white px-3 py-[5px] font-[inherit] text-[12.5px] text-slate-900 [-webkit-touch-callout:none]";
+  "max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-[#c8d6e240] px-3 py-1.5 font-[inherit] text-xs font-semibold text-slate-700 [-webkit-touch-callout:none]";
 const QR_MENU_ITEM =
-  "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-4 py-[13px] text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 hover:bg-primary/5";
+  "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-1 py-3.5 text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 active:bg-slate-50";
 const DOCK_ROW =
-  "flex w-full cursor-pointer items-baseline gap-2.5 border-0 border-b border-slate-100 bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-slate-900 last:border-b-0 hover:bg-primary/10";
+  "flex w-full cursor-pointer items-baseline gap-2.5 border-0 border-b border-slate-100 bg-transparent px-4 py-3 text-start font-[inherit] text-slate-900 last:border-b-0 active:bg-slate-50";
 // quoted-message preview renders formatted HTML (mentions, links, quick-chat labels)
 const QUOTE_HTML =
   "[&_*]:whitespace-nowrap [&_.mention-highlight]:mx-0.5 [&_.mention-highlight]:inline-flex [&_.mention-highlight]:items-center [&_.mention-highlight]:rounded [&_.mention-highlight]:bg-primary/10 [&_.mention-highlight]:px-1.5 [&_.mention-highlight]:py-0.5 [&_.mention-highlight]:align-middle [&_.mention-highlight]:font-medium [&_.mention-highlight]:text-primary [&_.ticket-link-button]:inline-block [&_.ticket-link-button]:rounded-md [&_.ticket-link-button]:bg-primary [&_.ticket-link-button]:px-2 [&_.ticket-link-button]:py-0.5 [&_.ticket-link-button]:text-[0.85rem] [&_.ticket-link-button]:text-white [&_a:not(.ticket-link-button)]:text-primary [&_a:not(.ticket-link-button)]:underline [&_.quote-quickchat-action-label]:whitespace-nowrap [&_.quote-quickchat-action-label]:rounded [&_.quote-quickchat-action-label]:bg-primary/10 [&_.quote-quickchat-action-label]:px-1.5 [&_.quote-quickchat-action-label]:py-px [&_.quote-quickchat-action-label]:font-bold [&_.quote-quickchat-action-label]:text-primary";
@@ -243,29 +261,20 @@ function AudioPreviewWithWaveform({
         title="حذف ضبط"
         aria-label="حذف ضبط"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M3 6h18" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-        </svg>
+        <TrashIcon className="h-5 w-5" aria-hidden />
       </button>
       <button
         type="button"
-        className={cn(BETA_BTN, "bg-indigo-50 text-primary")}
+        className={cn(BETA_BTN, "bg-primary/10 text-primary")}
         onClick={() => wavesurfer?.playPause()}
         disabled={sending}
         title={isPlaying ? "مکث" : "پخش"}
         aria-label={isPlaying ? "مکث" : "پخش"}
       >
         {isPlaying ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-            <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" />
-            <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" />
-          </svg>
+          <PauseIcon className="h-4 w-4" />
         ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-            <path d="M8 5v14l11-7z" fill="currentColor" />
-          </svg>
+          <PlayIcon className="h-4 w-4" />
         )}
       </button>
       <div ref={containerRef} className="h-7 min-w-0 flex-1 cursor-pointer" dir="ltr" />
@@ -2320,7 +2329,7 @@ export default function ReplyForm({
   return (
     <form
       ref={formRef}
-      className="relative w-full shrink-0 bg-transparent py-0.5 pb-[max(0.35rem,env(safe-area-inset-bottom))]"
+      className="relative w-full shrink-0 bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       dir="rtl"
       onSubmit={handleSend}
     >
@@ -2343,10 +2352,10 @@ export default function ReplyForm({
         </div>
       )}
       {betaQuickReplyEnabled && aiInsertedRef.current && typedPrefix && (
-        <div className="mx-3 mb-1 text-[11.5px] text-violet-700">✨ پیشنهاد هوشمند — پیش از ارسال بخوانید</div>
+        <div className="mx-3 mb-1 text-[11.5px] text-primary">پیشنهاد هوشمند — پیش از ارسال بخوانید</div>
       )}
       {betaQuickReplyEnabled && learnOffer && !typedPrefix && (
-        <div className="mx-2 mb-1.5 flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-[9px] text-[12.5px]">
+        <div className="mx-2 mb-1.5 flex items-center gap-2.5 rounded-2xl bg-slate-100 px-3 py-2 text-[12.5px]">
           <span className="min-w-0 flex-1">این پاسخ را زیاد می‌فرستید. پاسخ سریع شود؟</span>
           <button
             type="button"
@@ -2359,8 +2368,8 @@ export default function ReplyForm({
           >
             ذخیره
           </button>
-          <button type="button" className="cursor-pointer border-0 bg-transparent font-[inherit] text-base leading-none text-slate-500" aria-label="بستن" onClick={() => setLearnOffer(null)}>
-            ×
+          <button type="button" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]" aria-label="بستن" onClick={() => setLearnOffer(null)}>
+            <CloseIcon className="h-4 w-4" aria-hidden />
           </button>
         </div>
       )}
@@ -2369,7 +2378,7 @@ export default function ReplyForm({
           <div className="mx-2 mb-1.5">
             <button
               type="button"
-              className="flex w-full cursor-pointer items-baseline gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-[9px] text-start font-[inherit] shadow-[0_-2px_10px_rgba(15,23,42,0.06)]"
+              className="flex w-full cursor-pointer items-baseline gap-2.5 rounded-2xl border-0 bg-slate-100 px-3.5 py-2.5 text-start font-[inherit]"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => insertQuickReplyReplacing(suggestedQuickReply)}
             >
@@ -2387,25 +2396,25 @@ export default function ReplyForm({
             {/* «افزودن» اول ردیف، تا هر چند پاسخ سریع که باشد همیشه دم دست بماند */}
             <button
               type="button"
-              className={cn(QR_CHIP, "w-[30px] border-dashed !px-0 text-[15px] leading-none text-primary")}
+              className={cn(QR_CHIP, "flex h-7 w-7 items-center justify-center !px-0 text-primary")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => window.dispatchEvent(new Event("openAddQuickReplyModal"))}
               aria-label="افزودن پاسخ سریع"
               title="افزودن پاسخ سریع"
             >
-              ＋
+              <PlusIcon className="h-4 w-4" aria-hidden />
             </button>
             {aiChips.map((o, i) => (
               <button
                 type="button"
                 key={`ai-${i}`}
                 role="listitem"
-                className={cn(QR_CHIP, "max-w-[150px] border-violet-200 bg-violet-50 text-violet-700")}
+                className={cn(QR_CHIP, "max-w-[150px] bg-primary/10 text-primary")}
                 title={o.body}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertAiSuggestion(o)}
               >
-                ✨ {o.short}
+                <SparkleIcon className="me-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />{o.short}
               </button>
             ))}
             {starterChips.map((st) => (
@@ -2413,7 +2422,7 @@ export default function ReplyForm({
                 type="button"
                 key={`starter-${st.shortcut}`}
                 role="listitem"
-                className={cn(QR_CHIP, "border-dashed bg-transparent text-slate-500")}
+                className={cn(QR_CHIP, "border border-dashed border-slate-300 bg-transparent text-slate-500")}
                 title={st.content}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => adoptStarter(st)}
@@ -2426,7 +2435,7 @@ export default function ReplyForm({
                 type="button"
                 key={qr.id}
                 role="listitem"
-                className={cn(QR_CHIP, relevantQuickReplyIds.has(qr.id) && "border-primary text-primary")}
+                className={cn(QR_CHIP, relevantQuickReplyIds.has(qr.id) && "bg-primary/10 text-primary")}
                 title={qr.content}
                 onMouseDown={(e) => e.preventDefault()}
                 onPointerDown={() => startQrPress(qr)}
@@ -2453,13 +2462,10 @@ export default function ReplyForm({
           </>
         ) : null
       )}
-      {qrMenu && (
-        <div className="fixed inset-0 z-[10040] flex items-end justify-center bg-black/40 px-2 pb-[max(10px,env(safe-area-inset-bottom))]" onClick={() => setQrMenu(null)} role="presentation">
-          <div className="w-full max-w-[420px] overflow-hidden rounded-[14px] bg-white" role="menu" dir="rtl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex flex-col gap-0.5 border-b border-slate-100 px-4 py-3">
-              <span className="text-[13.5px] font-semibold text-primary">{qrMenu.shortcut}</span>
-              <span className="line-clamp-2 text-[12.5px] leading-[1.7] text-slate-500">{qrMenu.content}</span>
-            </div>
+      <Modal isOpen={!!qrMenu} onClose={() => setQrMenu(null)} title={qrMenu?.shortcut} name="reply-quick-reply-menu" bodyClassName="!py-1">
+        {qrMenu ? (
+          <div role="menu">
+            <p className="mb-1 line-clamp-2 text-[13px] leading-[1.7] text-slate-500">{qrMenu.content}</p>
             <button type="button" role="menuitem" className={QR_MENU_ITEM} onClick={() => editQuickReplyBeforeSend(qrMenu)}>
               ویرایش پیش از ارسال
             </button>
@@ -2479,10 +2485,10 @@ export default function ReplyForm({
               حذف
             </button>
           </div>
-        </div>
-      )}
+        ) : null}
+      </Modal>
       {quickReplyOpen && (
-        <div className="absolute inset-x-2 bottom-[calc(100%+4px)] z-40 overflow-hidden rounded-[14px] border border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.1)]" ref={quickReplyPanelRef} role="listbox" aria-label="پاسخ سریع">
+        <div className="absolute inset-x-2 bottom-[calc(100%+4px)] z-40 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card" ref={quickReplyPanelRef} role="listbox" aria-label="پاسخ سریع">
           <div className="scrollbar-auto-hide max-h-[min(240px,38vh)] overflow-y-auto">
             {quickReplyLoading && quickReplies.length === 0 ? (
               <div className="p-3.5 text-center text-[13px] text-slate-500">در حال بارگذاری...</div>
@@ -2517,19 +2523,16 @@ export default function ReplyForm({
                 window.dispatchEvent(new Event("openAddQuickReplyModal"));
               }}
             >
-              ＋ افزودن پاسخ سریع
+              + افزودن پاسخ سریع
             </button>
           )}
         </div>
       )}
       {isEditing && (
-        <div className="mb-1.5 flex min-h-8 items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.06)]">
+        <div className="mb-1.5 flex min-h-8 items-center justify-between gap-2 rounded-2xl bg-slate-100 px-3 py-1.5">
           <div className="flex min-w-0 flex-1 flex-row items-center gap-1.5">
             <span className="inline-flex shrink-0 items-center gap-[5px] text-xs font-semibold text-primary">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
+              <EditIcon className="h-3.5 w-3.5" aria-hidden />
               ویرایش پیام
             </span>
             {editPreviewText && (
@@ -2541,15 +2544,12 @@ export default function ReplyForm({
           </div>
           <button
             type="button"
-            className="flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-black/5 p-1 text-slate-400 transition hover:bg-red-500/10 hover:text-red-500"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
             onClick={onClearEditing}
             aria-label="لغو ویرایش"
             title="لغو ویرایش"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            <CloseIcon className="h-4 w-4" aria-hidden />
           </button>
         </div>
       )}
@@ -2577,29 +2577,22 @@ export default function ReplyForm({
             {!betaMobile && onOpenTagsIsland && (
             <button
               type="button"
-              className="relative z-[1] flex h-9 w-9 min-h-9 min-w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-slate-200 bg-transparent p-0 text-slate-500 transition hover:scale-105 hover:text-slate-700 md:h-[38px] md:w-[38px]"
+              className="relative z-[1] flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-slate-100 p-0 text-slate-600 active:bg-slate-200"
               onClick={onOpenTagsIsland}
               aria-label="باز کردن پاسخ‌های سریع و اطلاعات"
               title="پاسخ‌های سریع و اطلاعات"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="6" r="1.5" />
-                <circle cx="12" cy="12" r="1.5" />
-                <circle cx="12" cy="18" r="1.5" />
-              </svg>
+              <ThreeDotsIcon className="h-5 w-5" aria-hidden />
             </button>
             )}
           </div>
         )}
-      <div className="order-1 min-w-0 flex-1 rounded-3xl border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.06)] transition focus-within:border-primary focus-within:shadow-[0_0_0_2px_rgba(56,97,251,0.12)] max-md:ps-[42px]">
+      <div className="order-1 min-w-0 flex-1 rounded-2xl bg-slate-100 transition focus-within:bg-white focus-within:ring-1 focus-within:ring-primary max-md:ps-[46px]">
         {quotedMessage && (
-          <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-[22px] border-b border-slate-100 bg-slate-50 px-3.5 py-2">
+          <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3.5 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <span className="flex shrink-0 items-center justify-center text-primary" aria-hidden>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                  <path d="M15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <QuotesIcon className="h-4 w-4" />
               </span>
               <span className="shrink-0 text-xs font-semibold text-slate-800">{quotedMessage.sender_name || "کاربر"}</span>
               <div
@@ -2609,7 +2602,7 @@ export default function ReplyForm({
             </div>
             <button
               type="button"
-              className="flex shrink-0 cursor-pointer items-center justify-center rounded border-0 bg-transparent p-1 text-slate-400 transition hover:bg-red-500/10 hover:text-red-500"
+              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
               onClick={() => {
                 onClearQuote?.();
                 if (editingMessage) onClearEditing?.();
@@ -2617,10 +2610,7 @@ export default function ReplyForm({
               title="حذف پاسخ"
               aria-label="حذف پاسخ"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" stroke="currentColor" strokeWidth="2">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
+              <CloseIcon className="h-4 w-4" aria-hidden />
             </button>
           </div>
         )}
@@ -2638,7 +2628,7 @@ export default function ReplyForm({
                 <button
                   type="button"
                   className={cn(
-                    "absolute end-[3px] top-[3px] h-[18px] w-[18px] cursor-pointer rounded-full border-0 bg-black/55 p-0 text-[10px] leading-[18px] text-white",
+                    "absolute end-[3px] top-[3px] h-[18px] w-[18px] cursor-pointer rounded-full border-0 bg-black/55 p-0 text-white flex items-center justify-center",
                     inChip && "end-1.5 top-1/2 -translate-y-1/2 bg-black/35"
                   )}
                   onClick={(e) => {
@@ -2647,7 +2637,7 @@ export default function ReplyForm({
                   }}
                   aria-label="حذف"
                 >
-                  ✕
+                  <CloseIcon className="h-3 w-3" aria-hidden />
                 </button>
               );
               if (isImg || isVid) {
@@ -2655,17 +2645,17 @@ export default function ReplyForm({
                   <div
                     key={attachKey(file)}
                     role="listitem"
-                    className="relative h-[58px] w-[58px] flex-none cursor-pointer overflow-hidden rounded-[10px] bg-slate-100"
+                    className="relative h-[58px] w-[58px] flex-none cursor-pointer overflow-hidden rounded-xl bg-white"
                     onClick={() => setMediaEditorIndex(idx)}
                   >
                     {isImg ? (
                       imagePreviewUrls[idx] ? <img src={imagePreviewUrls[idx]} alt="" className="block h-full w-full object-cover" /> : null
                     ) : (
-                      <span className="absolute inset-0 flex items-center justify-center bg-[#3b4150] text-lg text-white" aria-hidden>▶</span>
+                      <span className="absolute inset-0 flex items-center justify-center bg-slate-600 text-white" aria-hidden><PlayIcon className="h-5 w-5" /></span>
                     )}
                     {spoiler && (
                       <span className="absolute bottom-1 end-1 flex text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" aria-label="پوشیده">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.1A10 10 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.6A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 5.4-1.6" /></svg>
+                        <EyeSlashIcon className="h-3.5 w-3.5" />
                       </span>
                     )}
                     {showProgress && (
@@ -2677,7 +2667,7 @@ export default function ReplyForm({
               }
               const ext = (String(file.name || "").split(".").pop() || "").slice(0, 4).toUpperCase();
               return (
-                <div key={attachKey(file)} role="listitem" className="relative flex h-[58px] max-w-[220px] flex-none items-center gap-2 overflow-hidden rounded-xl bg-slate-100 pe-[30px] ps-2" title={file.name}>
+                <div key={attachKey(file)} role="listitem" className="relative flex h-[58px] max-w-[220px] flex-none items-center gap-2 overflow-hidden rounded-xl bg-white pe-[30px] ps-2" title={file.name}>
                   <span className={cn("flex h-9 w-[30px] flex-none items-end justify-center rounded-[5px] pb-1 text-[9px] font-bold text-white", ext === "PDF" ? "bg-red-600" : "bg-slate-400")}>
                     {ext || "FILE"}
                   </span>
@@ -2695,14 +2685,14 @@ export default function ReplyForm({
             {uploadedFiles.length < MAX_FILES && !isEditing && (
               <button
                 type="button"
-                className="relative flex h-[58px] w-[58px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-[10px] border-[1.5px] border-dashed border-slate-300 bg-transparent text-[22px] text-slate-500"
+                className="relative flex h-[58px] w-[58px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-xl border-[1.5px] border-dashed border-slate-300 bg-transparent text-slate-500"
                 aria-label="افزودن پیوست"
                 onClick={() => {
                   if (isMobileWebOrNative()) openNativeAttachmentChooser();
                   else fileInputRef.current?.click();
                 }}
               >
-                +
+                <PlusIcon className="h-5 w-5" aria-hidden />
               </button>
             )}
           </div>
@@ -2712,7 +2702,7 @@ export default function ReplyForm({
             "flex min-h-0 flex-auto",
             isAudioMode
               ? "flex-col items-stretch px-1.5 py-[5px] md:px-2 md:py-1.5"
-              : "flex-row items-center gap-[3px] py-[5px] pe-2 ps-1.5 md:gap-1 md:py-1.5 md:pe-2.5 md:ps-2"
+              : "flex-row items-center gap-0.5 py-1 pe-2 ps-1 md:gap-1 md:pe-2.5 md:ps-2"
           )}
         >
         {isRecording ? (
@@ -2748,25 +2738,17 @@ export default function ReplyForm({
                   <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden whitespace-pre-wrap break-words py-2 pe-[30px] ps-1 text-start font-[inherit] text-base font-normal leading-[22px] text-[color-mix(in_srgb,#94a3b8_72%,#3861fb_28%)] opacity-90 [overflow-wrap:anywhere] md:pe-11 md:ps-1.5" aria-hidden>
                     {copilotDraft}
                   </div>
-                  <kbd className="pointer-events-none absolute bottom-1.5 end-1 z-[2] hidden rounded-md border border-primary/20 bg-white/80 px-1.5 py-px font-[inherit] text-[10px] font-semibold leading-4 tracking-wide text-slate-500 [@media(min-width:769px)_and_(hover:hover)_and_(pointer:fine)]:inline-flex">Tab</kbd>
+                  <kbd className="pointer-events-none absolute bottom-1.5 end-1 z-[2] hidden rounded-md border border-slate-300 bg-white px-1.5 py-px font-[inherit] text-[10px] font-semibold leading-4 tracking-wide text-slate-500 [@media(min-width:769px)_and_(hover:hover)_and_(pointer:fine)]:inline-flex">Tab</kbd>
                   <button
                     type="button"
-                    className="absolute bottom-1 end-0.5 z-[3] flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary shadow-[0_1px_6px_rgba(15,23,42,0.08)] [-webkit-tap-highlight-color:transparent] active:scale-95 md:hidden"
+                    className="absolute bottom-1 end-0.5 z-[3] flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary [-webkit-tap-highlight-color:transparent] active:scale-95 md:hidden"
                     onMouseDown={(e) => e.preventDefault()}
                     onPointerDown={preventControlFocusSteal}
                     onClick={acceptCopilotDraft}
                     aria-label="درج پیشنهاد در کادر"
                     title="درج پیشنهاد"
                   >
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
-                      <path
-                        d="M5 12.5l5 5 9-11"
-                        stroke="currentColor"
-                        strokeWidth="2.4"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
+                    <CheckIcon className="h-4 w-4" aria-hidden />
                   </button>
                 </>
               ) : null}
@@ -2875,11 +2857,7 @@ export default function ReplyForm({
                   aria-label="باز کردن پاسخ‌های سریع و اطلاعات"
                   title="پاسخ‌های سریع و اطلاعات"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="6" cy="12" r="1.5" />
-                    <circle cx="12" cy="12" r="1.5" />
-                    <circle cx="18" cy="12" r="1.5" />
-                  </svg>
+                  <DotsIcon className="h-5 w-5" aria-hidden />
                 </button>
               )}
               {showClearText && !betaMobile ? (
@@ -2890,14 +2868,7 @@ export default function ReplyForm({
                   aria-label="پاک کردن متن"
                   title="پاک کردن متن"
                 >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
-                    <path
-                      d="M18 6L6 18M6 6l12 12"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
+                  <CloseIcon className="h-4 w-4" aria-hidden />
                 </button>
               ) : null}
             </div>
@@ -2911,8 +2882,8 @@ export default function ReplyForm({
             <button
               type="button"
               className={cn(
-                "flex h-[30px] w-[30px] min-h-[30px] min-w-[30px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 transition-all duration-200 enabled:hover:scale-105 enabled:hover:bg-slate-900/5 enabled:hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50",
-                uploadedFiles.length > 0 && "bg-emerald-500/15 text-green-600 enabled:hover:bg-emerald-500/15 enabled:hover:text-green-600"
+                "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 transition-colors enabled:active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50",
+                uploadedFiles.length > 0 && "bg-primary/10 text-primary"
               )}
               onClick={() => {
                 if (isEditing) return;
@@ -2926,19 +2897,7 @@ export default function ReplyForm({
               aria-label="پیوست فایل"
               title={isEditing ? "در حالت ویرایش امکان پیوست فایل وجود ندارد" : "پیوست فایل"}
             >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
-              </svg>
+              <PaperclipIcon className="h-6 w-6" aria-hidden />
             </button>
             </div>
           </>
@@ -2946,22 +2905,17 @@ export default function ReplyForm({
         </div>
       </div>
       <div
-        className="relative flex shrink-0 items-end self-end pb-0.5 max-md:absolute max-md:bottom-1.5 max-md:start-1.5 max-md:z-[2] max-md:pb-0"
+        className="relative flex shrink-0 items-end self-end pb-0.5 max-md:absolute max-md:bottom-1 max-md:start-1 max-md:z-[2] max-md:pb-0"
       >
         {betaHolding && !betaLocked && holdModeRef.current === "voice" && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] z-[10060] mx-auto flex w-fit animate-bounce-slow flex-col items-center gap-1 rounded-[18px] bg-white px-1.5 py-2 text-primary shadow-[0_4px_14px_rgba(15,23,42,0.15)]" aria-hidden>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="5" y="11" width="14" height="10" rx="2" />
-              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-            </svg>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 19V5M6 11l6-6 6 6" />
-            </svg>
+          <span className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] z-[10060] mx-auto flex w-fit animate-bounce-slow flex-col items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-2 text-primary shadow-card" aria-hidden>
+            <LockIcon className="h-4 w-4" />
+            <ArrowUpIcon className="h-4 w-4" />
           </span>
         )}
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
-          className="relative flex shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white shadow-[0_4px_14px_rgba(56,97,251,0.32)] transition duration-200 [-webkit-touch-callout:none] enabled:hover:bg-[#547efc] enabled:hover:shadow-[0_6px_18px_rgba(56,97,251,0.38)] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 h-9 w-9 md:h-11 md:w-11"
+          className="relative flex shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 h-10 w-10 md:h-11 md:w-11"
           onClick={(e) => {
             if (suppressClickRef.current) {
               suppressClickRef.current = false;
@@ -3015,31 +2969,7 @@ export default function ReplyForm({
                 )}
                 aria-hidden={primaryActionIsSend}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  {betaRecordMode === "video" ? (
-                    <>
-<path d="M15 10l4.55-2.28A1 1 0 0 1 21 8.62v6.76a1 1 0 0 1-1.45.9L15 14" />
-                      <rect x="3" y="6" width="12" height="12" rx="2" />
-                    </>
-                  ) : (
-                    <>
-                      <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                      <line x1="12" y1="19" x2="12" y2="23" />
-                      <line x1="12" y1="23" x2="16" y2="23" />
-                    </>
-                  )}
-                </svg>
+                {betaRecordMode === "video" ? <VideoIcon className="h-6 w-6" /> : <MicIcon className="h-6 w-6" />}
               </span>
               <span
                 className={cn(
@@ -3048,28 +2978,7 @@ export default function ReplyForm({
                 )}
                 aria-hidden={!primaryActionIsSend}
               >
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M12 19V5"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M5 12l7-7 7 7"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                <ArrowUpIcon className="h-6 w-6" strokeWidth="2" />
               </span>
             </>
           )}
@@ -3120,9 +3029,7 @@ export default function ReplyForm({
         createPortal(
           <div className="pointer-events-none fixed inset-0 z-[5000] flex items-center justify-center bg-black/25 p-6" aria-hidden>
             <div className="flex min-h-[220px] w-[min(520px,100%)] flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-primary bg-white text-base font-semibold text-primary">
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
-              </svg>
+              <DownloadIcon className="h-9 w-9" />
               <span>فایل را اینجا رها کنید</span>
             </div>
           </div>,
@@ -3150,9 +3057,8 @@ export default function ReplyForm({
       <Modal
         isOpen={attachSheetOpen}
         onClose={() => setAttachSheetOpen(false)}
-        noHeader
-        noLine
-        bodyClassName="!p-0 !pb-0"
+        title="افزودن پیوست"
+        bodyClassName="!px-0 !pb-2 !pt-0"
         name="reply-attach"
       >
         {attachSheetOpen ? (

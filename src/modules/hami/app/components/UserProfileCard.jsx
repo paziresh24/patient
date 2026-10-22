@@ -8,14 +8,14 @@ import { usePresence } from "../context/PresenceContext";
 import { getUserProfile } from "../api/profile";
 import { pazireshProfileAvatarUrl } from "../utils/pazireshAvatarUrl";
 import { useQuickChatUserOpener } from "../hooks/useQuickChatUserOpener";
-import ProfileHeroShell, { ProfileHeroAction, ProfileHeroActionLink, ProfileHeroGlassButton } from "./ProfileHeroShell";
+import { Link2, X, ChevronDown } from "lucide-react";
+import BackIcon from "@/common/components/icons/back";
+import ProfileHeroShell, { GLASS_BASE, GLASS_ROUND, ProfileHeroAction, ProfileHeroActionLink, ProfileHeroGlassButton } from "./ProfileHeroShell";
 import ProfileShareButton from "./ProfileShareButton";
 import QuickChatIcon from "./QuickChatIcon";
 import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import UserProfileChatsList from "./UserProfileChatsList";
 import HealthRecordProfileSection from "./healthRecord/HealthRecordProfileSection";
-import "./UserProfileCard.css";
-import "./ProfilePage.css";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 
@@ -125,7 +125,7 @@ export default function UserProfileCard({
         onClick={() => handleOpenQuickChatUser(quickChatUser, { tickets: sharedTickets })}
         icon={
           isQuickChatLoading ? (
-            <span className="profile-hero__action-spinner" aria-hidden />
+            <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
           ) : (
             <QuickChatIcon size={15} />
           )
@@ -141,10 +141,7 @@ export default function UserProfileCard({
         label={linkLabel}
         title={linkLabel}
         icon={
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-          </svg>
+          <Link2 size={18} strokeWidth={2} aria-hidden />
         }
       />
     );
@@ -160,16 +157,16 @@ export default function UserProfileCard({
 
   const bodyTags =
     !loading && displayTags.length > 0 ? (
-      <div className="profile-body__tags">
+      <div className="flex flex-wrap gap-1.5 px-1 pb-1">
         {visibleTags.map((tag, index) => (
-          <span key={`${tag}-${index}`} className="profile-body__tag">
+          <span key={`${tag}-${index}`} className="inline-flex items-center rounded-full bg-primary/10 px-3 py-[5px] text-[12px] font-medium leading-[1.2] text-primary">
             {tag}
           </span>
         ))}
         {!tagsExpanded && displayTags.length > 6 && (
           <button
             type="button"
-            className="profile-body__tag profile-body__tag--more"
+            className="inline-flex cursor-pointer items-center rounded-full border border-dashed border-primary/30 bg-primary/5 px-3 py-[5px] text-[12px] font-medium leading-[1.2] text-primary active:bg-primary/10"
             onClick={() => setTagsExpanded(true)}
             aria-label={`مشاهده ${displayTags.length - 6} برچسب دیگر`}
           >
@@ -182,7 +179,7 @@ export default function UserProfileCard({
   return (
     <div
       className={classNames(
-        "user-profile-card flex flex-col bg-slate-100",
+        "user-profile-card flex flex-col bg-[#F2F2F2]",
         `user-profile-card--${layout}`,
         layout === "page"
           ? "min-h-[var(--viewport-height,100dvh)]"
@@ -199,62 +196,50 @@ export default function UserProfileCard({
         name={userDisplayName}
         subtitle={heroSubtitle}
         toolbarStart={
-          isCurrentUser && !loading ? (
-            <Link to="/chat-profile" className="profile-hero__glass-btn" onClick={onClose}>
-              ویرایش
+          layout === "page" ? (
+            <Link to="/chats" className={classNames(GLASS_BASE, GLASS_ROUND)} aria-label="بازگشت به لیست گفتگوها">
+              <BackIcon className="h-6 w-6" aria-hidden />
             </Link>
+          ) : onClose ? (
+            <ProfileHeroGlassButton className={GLASS_ROUND} onClick={onClose} aria-label="بستن">
+              <X size={22} strokeWidth={1.8} aria-hidden />
+            </ProfileHeroGlassButton>
           ) : null
         }
         toolbarEnd={
-          layout === "page" ? (
-            <Link
-              to="/chats"
-              className="profile-hero__glass-btn profile-hero__glass-btn--round"
-              aria-label="بازگشت به لیست گفتگوها"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-                <path d="m15 18-6-6 6-6" />
-              </svg>
+          isCurrentUser && !loading ? (
+            <Link to="/chat-profile" className={GLASS_BASE} onClick={onClose}>
+              ویرایش
             </Link>
-          ) : onClose ? (
-            <ProfileHeroGlassButton
-              className="profile-hero__glass-btn--round"
-              onClick={onClose}
-              aria-label="بستن"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-                <path d="M18 6 6 18M6 6l12 12" />
-              </svg>
-            </ProfileHeroGlassButton>
           ) : null
         }
         actions={heroActions.length > 0 ? heroActions : null}
       />
 
       {loading && (
-        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
           <div className="flex items-center justify-center gap-2.5 py-6 text-center text-sm text-slate-400">
-            <span className="profile-page__loading-dot" />
+            <span className="size-2 animate-pulse rounded-full bg-primary" />
             <span>در حال بارگذاری...</span>
           </div>
         </div>
       )}
 
       {error && (
-        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
           <div className="user-profile-card__error flex w-full items-center justify-center text-center">{error}</div>
         </div>
       )}
 
       {!loading && !error && (
-        <div className="user-profile-card__body relative z-[1] flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto rounded-t-[20px] bg-slate-100 px-2.5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_24px_rgba(15,23,42,0.08)]">
+        <div className="user-profile-card__body relative z-[1] flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
           {bodyTags}
 
           {hasBio && (
-            <section className="user-profile-card__bio-card rounded-2xl bg-white px-4 pb-3 pt-3.5 shadow-card">
+            <section className="user-profile-card__bio-card rounded-[14px] bg-white px-[18px] pb-3 pt-3.5">
               <p
                 className={classNames(
-                  "user-profile-card__bio-text m-0 whitespace-pre-wrap text-[0.94rem] leading-[1.65] text-slate-800",
+                  "user-profile-card__bio-text m-0 whitespace-pre-wrap text-[15px] leading-[26px] text-[#222]",
                   !isCurrentUser && !longExpanded && "user-profile-card__bio-text--clamped line-clamp-4"
                 )}
               >
@@ -270,9 +255,7 @@ export default function UserProfileCard({
                   onClick={() => setLongExpanded((value) => !value)}
                   aria-label={longExpanded ? "جمع‌کردن" : "ادامه مطلب"}
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
+                  <ChevronDown size={18} strokeWidth={2} aria-hidden />
                 </button>
               )}
             </section>

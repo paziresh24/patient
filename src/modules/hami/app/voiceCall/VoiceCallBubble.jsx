@@ -6,6 +6,15 @@
 
 import { callLabel, useTicketCall } from "./useTicketCall";
 import { formatCallDuration } from "./format";
+import PhoneIcon from "@/common/components/icons/phone";
+
+function CallArrowIcon({ out, ...rest }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
+      <path d={out ? "M7 17L17 7M9 7h8v8" : "M17 7L7 17M15 17H7V9"} />
+    </svg>
+  );
+}
 
 function sameId(a, b) {
   return a != null && b != null && String(a) === String(b);
@@ -38,29 +47,17 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}
           </span>
           <span className="vc-bubble__meta inline-flex items-center gap-1 text-xs opacity-75">
-            <svg
-              className={`vc-bubble__arrow vc-bubble__arrow--${connected ? "ok" : "fail"} ${connected ? "text-green-600" : "text-red-600"}`}
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d={out ? "M7 17L17 7M9 7h8v8" : "M17 7L7 17M15 17H7V9"} />
-            </svg>
+            <CallArrowIcon
+              className={`vc-bubble__arrow vc-bubble__arrow--${connected ? "ok" : "fail"} h-3.5 w-3.5 ${connected ? "text-green-600" : "text-red-600"}`}
+              out={out}
+            />
             {time}
             {connected && call.durationSec > 0 ? ` · ${formatCallDuration(call.durationSec)}` : null}
           </span>
         </div>
         {canCallAgain && (
-          <button type="button" className="vc-bubble__again flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-white/60 text-inherit" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5 -2.5l5 2v4a2 2 0 0 1 -2 2a16 16 0 0 1 -15 -15a2 2 0 0 1 2 -2" />
-            </svg>
+          <button type="button" className="vc-bubble__again flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-slate-100 text-slate-700 active:bg-slate-200" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
+            <PhoneIcon className="h-5 w-5" aria-hidden="true" />
           </button>
         )}
       </div>

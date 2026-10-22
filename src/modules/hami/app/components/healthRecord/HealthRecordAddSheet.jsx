@@ -11,7 +11,8 @@ import { toUserMessage } from "../../utils/userMessage";
 import Button from "@/common/components/atom/button";
 import Switch from "@/common/components/atom/switch";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
-
+import CloseIcon from "@/common/components/icons/close";
+import BackIcon from "@/common/components/icons/back";
 const toLatin = (s) => String(s ?? "").replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
 
 function Field({ label, children, as = "label" }) {
@@ -131,16 +132,12 @@ export default function HealthRecordAddSheet({ open, subject, onClose, onAdded }
         <div className={HR.sheetHead}>
           {kind ? (
             <button type="button" className={HR.iconBtn} onClick={() => setKind(null)} aria-label="بازگشت">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                <path d="m9 18 6-6-6-6" />
-              </svg>
+              <BackIcon className="h-6 w-6" aria-hidden />
             </button>
           ) : null}
           <div className={HR.sheetTitle}>{title}</div>
           <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <CloseIcon className="h-5 w-5" aria-hidden />
           </button>
         </div>
       }

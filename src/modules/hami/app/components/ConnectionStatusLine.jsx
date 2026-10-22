@@ -49,7 +49,7 @@ export default function ConnectionStatusLine({ line, className = "" }) {
       className={cn(
         "connection-line inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-normal text-slate-500",
         // `connection-line--title`: بالای فهرست گفتگوها، جای عنوان «پیام‌ها» (TicketsSidebar)
-        "[&.connection-line--title]:text-base [&.connection-line--title_.connection-line__spinner]:h-[13px] [&.connection-line--title_.connection-line__spinner]:w-[13px]",
+        "[&.connection-line--title]:text-base [&.connection-line--title]:font-medium [&.connection-line--title_.connection-line__spinner]:h-[13px] [&.connection-line--title_.connection-line__spinner]:w-[13px]",
         className
       )}
       role="status"
@@ -65,7 +65,7 @@ export default function ConnectionStatusLine({ line, className = "" }) {
       {line.onRetry && (
         <button
           type="button"
-          className="ms-1 cursor-pointer rounded-md border-none bg-transparent px-1 py-0.5 font-[inherit] font-semibold text-primary disabled:cursor-progress disabled:opacity-60"
+          className="ms-1 cursor-pointer rounded-full border-none bg-transparent px-1.5 py-0.5 font-[inherit] font-medium text-primary disabled:cursor-progress disabled:opacity-60"
           onClick={(e) => {
             e.stopPropagation();
             line.onRetry();

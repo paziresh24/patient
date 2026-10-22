@@ -14,6 +14,18 @@ import classNames from "@/common/utils/classNames";
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { toUserMessage } from "../utils/userMessage";
+import CloseIcon from "@/common/components/icons/close";
+import ChevronIcon from "@/common/components/icons/chevron";
+import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import EyeIcon from "@/common/components/icons/eye";
+import HeartIcon from "@/common/components/icons/heart";
+import CheckIcon from "@/common/components/icons/check";
+import { UsersIcon } from "@/common/components/icons/users";
+import WifiIcon from "@/common/components/icons/wifi";
+import FrownIcon from "@/common/components/icons/frown";
+import BlockIcon from "../icons/BlockIcon";
+import PauseIcon from "../icons/PauseIcon";
+import GlobeIcon from "../icons/GlobeIcon";
 
 const STORY_POST_BLOCK_DURATION_OPTIONS = [
   { value: "week", label: "یک هفته", hint: "۷ روز" },
@@ -22,61 +34,14 @@ const STORY_POST_BLOCK_DURATION_OPTIONS = [
   { value: "permanent", label: "دائم", hint: "بدون پایان" },
 ];
 
-const IconBlockBan = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="10" />
-    <path d="m4.9 4.9 14.2 14.2" />
-  </svg>
-);
-
-const IconDotsVertical = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="6" r="1.5" />
-    <circle cx="12" cy="12" r="1.5" />
-    <circle cx="12" cy="18" r="1.5" />
-  </svg>
-);
-
-const IconPause = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-    <rect x="6" y="4" width="4" height="16" rx="1" />
-    <rect x="14" y="4" width="4" height="16" rx="1" />
-  </svg>
-);
-
-const IconEye = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-    <circle cx="12" cy="12" r="3" />
-  </svg>
-);
-
-const IconGlobe = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <circle cx="12" cy="12" r="10" />
-    <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-  </svg>
-);
-
-const IconUsers = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-const IconHeart = ({ filled = false }) => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
-  </svg>
-);
-
-const IconCheck = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <polyline points="20 6 9 17 4 12" />
-  </svg>
-);
+const IconBlockBan = () => <BlockIcon className="h-[22px] w-[22px]" />;
+const IconDotsVertical = () => <ThreeDotsIcon className="h-[18px] w-[5px]" />;
+const IconPause = () => <PauseIcon className="h-12 w-12" />;
+const IconEye = () => <EyeIcon className="h-4 w-4" aria-hidden />;
+const IconGlobe = () => <GlobeIcon className="h-[18px] w-[18px]" />;
+const IconUsers = () => <UsersIcon className="h-[18px] w-[18px]" aria-hidden />;
+const IconHeart = ({ filled = false }) => <HeartIcon className="h-6 w-6" fill={filled ? "currentColor" : "none"} aria-hidden />;
+const IconCheck = () => <CheckIcon className="h-3.5 w-3.5" aria-hidden />;
 
 const VIEWER_BASE =
   "fixed inset-0 z-[1000] flex flex-col min-h-[100dvh] overflow-hidden box-border text-[#e8e8e8]";
@@ -84,7 +49,7 @@ const VIEWER_BG = "bg-[linear-gradient(165deg,#1a1b2e_0%,#16213e_40%,#0f3460_100
 // کلاس story-viewer-close / story-viewer__author / story-viewer__canvas-button-pill / story-viewer__nav
 // توسط isStoryInteractiveTarget (closest) خوانده می‌شوند و نباید حذف شوند.
 const CLOSE_BTN_CLS =
-  "story-viewer-close absolute z-[12] flex items-center justify-center w-10 h-10 rounded-full border-0 bg-black/45 text-white text-[22px] leading-none cursor-pointer shadow-[0_4px_12px_rgba(0,0,0,0.35)] hover:bg-black/60 top-[calc(12px+env(safe-area-inset-top,0px))] left-[calc(12px+env(safe-area-inset-left,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]";
+  "story-viewer-close absolute z-[12] flex items-center justify-center w-12 h-12 rounded-full border-0 bg-black/40 text-white cursor-pointer active:bg-black/60 top-[calc(12px+env(safe-area-inset-top,0px))] left-[calc(12px+env(safe-area-inset-left,0px))] [html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]";
 
 const FILL_BASE = "h-full w-full rounded-sm bg-white/95 origin-right scale-x-0";
 const FILL_ACTIVE = "animate-[story-viewer-segment-progress_linear_forwards]";
@@ -110,18 +75,15 @@ const SLIDE_LAYER_CLS = {
 };
 
 const VISIBILITY_BADGE_CLS = {
-  public:
-    "text-[#bbf7d0] border-[rgba(21,128,61,0.9)] bg-[radial-gradient(circle_at_30%_0%,rgba(34,197,94,0.85),rgba(6,95,70,0.9))] shadow-[0_0_0_1px_rgba(34,197,94,0.6),0_0_10px_rgba(34,197,94,0.35)]",
-  contacts:
-    "text-[#e5e5e5] border-[rgba(55,65,81,0.95)] bg-[radial-gradient(circle_at_30%_0%,rgba(75,85,99,0.95),rgba(31,41,55,0.98))] shadow-[0_0_0_1px_rgba(75,85,99,0.9),0_0_10px_rgba(75,85,99,0.5)]",
-  doctors:
-    "text-[#dbeafe] border-[rgba(37,99,235,0.95)] bg-[radial-gradient(circle_at_30%_0%,rgba(59,130,246,0.95),rgba(30,64,175,0.98))] shadow-[0_0_0_1px_rgba(59,130,246,0.9),0_0_10px_rgba(59,130,246,0.5)]",
+  public: "text-emerald-100 border-emerald-700 bg-emerald-700",
+  contacts: "text-slate-100 border-slate-600 bg-slate-600",
+  doctors: "text-blue-50 border-primary bg-primary",
 };
 
 const VISIBILITY_MENU_BTN_CLS = {
-  public: "bg-[linear-gradient(135deg,#22c55e,#16a34a)] border-[rgba(21,128,61,0.9)] text-[#ecfdf5]",
-  contacts: "bg-[linear-gradient(135deg,#737373,#525252)] border-[rgba(55,65,81,0.95)] text-[#fafafa]",
-  doctors: "bg-[linear-gradient(135deg,#3b82f6,#1d4ed8)] border-[rgba(37,99,235,0.95)] text-[#eff6ff]",
+  public: "bg-emerald-600 border-emerald-700 text-emerald-50",
+  contacts: "bg-slate-600 border-slate-600 text-slate-50",
+  doctors: "bg-primary border-primary text-blue-50",
 };
 
 const VISIBILITY_OPTION_CLS = {
@@ -143,7 +105,7 @@ function StoryDialog({ open, onClose, title, bare = false, className, children }
   if (!open) return null;
   return (
     <div
-      className="absolute inset-0 z-[30] flex items-center justify-center p-4 bg-[rgba(8,10,18,0.72)] backdrop-blur-[10px]"
+      className="absolute inset-0 z-[30] flex items-center justify-center p-4 bg-black/70"
       role="presentation"
       onClick={onClose}
       onPointerDown={(e) => e.stopPropagation()}
@@ -167,9 +129,9 @@ function StoryDialog({ open, onClose, title, bare = false, className, children }
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="flex items-center justify-center w-8 h-8 text-xl leading-none border-0 rounded-full cursor-pointer bg-transparent text-slate-600 hover:bg-slate-100"
+              className="flex items-center justify-center w-10 h-10 border-0 rounded-full cursor-pointer bg-transparent text-slate-600 active:bg-black/[0.06]"
             >
-              ×
+              <CloseIcon className="h-5 w-5" aria-hidden />
             </button>
           </div>
         )}
@@ -234,9 +196,9 @@ function PopMenuItem({ onClick, className, rightSection, children }) {
 
 const SLIDE_LAYER_BASE_CLS = "absolute inset-0 w-full h-full will-change-[transform,opacity]";
 const NAV_BTN_CLS =
-  "story-viewer__nav absolute top-0 bottom-0 z-[5] hidden min-[769px]:flex items-center justify-center w-20 p-0 border-0 bg-transparent text-white/70 cursor-pointer transition-colors enabled:hover:text-white enabled:hover:bg-black/15 disabled:cursor-default disabled:opacity-35";
+  "story-viewer__nav absolute top-0 bottom-0 z-[5] hidden [@media(min-width:769px)]:flex items-center justify-center w-20 p-0 border-0 bg-transparent text-white/70 cursor-pointer transition-colors enabled:hover:text-white enabled:hover:bg-black/15 disabled:cursor-default disabled:opacity-35";
 const SBM_CLS =
-  "text-[#f3f5f8] rounded-[22px] border border-white/[0.08] px-5 pt-5 pb-[18px] max-[420px]:px-3.5 max-[420px]:pt-4 max-[420px]:pb-3.5 max-[420px]:rounded-[18px] shadow-[0_24px_60px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] bg-[radial-gradient(120%_80%_at_100%_0%,rgba(232,93,76,0.18),transparent_55%),radial-gradient(90%_70%_at_0%_100%,rgba(56,120,180,0.12),transparent_50%),linear-gradient(165deg,#1a2030_0%,#12161f_100%)]";
+  "text-slate-100 rounded-2xl border border-white/10 px-5 pt-5 pb-[18px] [@media(max-width:420px)]:px-3.5 [@media(max-width:420px)]:pt-4 [@media(max-width:420px)]:pb-3.5 bg-slate-900";
 const SBM_BTN_CLS =
   "px-[18px] py-[11px] border-0 rounded-[13px] font-[inherit] font-bold cursor-pointer transition-[transform,opacity,background-color] duration-100 disabled:opacity-65 disabled:cursor-wait enabled:active:scale-[0.98]";
 const SBM_BTN_GHOST_CLS =
@@ -303,7 +265,7 @@ function renderStoryTextBlock(block, i) {
     <div
       key={i}
       className={classNames(
-        "px-[18px] py-3.5 rounded-[14px] border border-white/[0.08] bg-black/35 backdrop-blur-[8px] leading-normal [@media(max-height:700px)]:px-3.5 [@media(max-height:700px)]:py-2.5",
+        "px-[18px] py-3.5 rounded-[14px] bg-black/40 leading-normal [@media(max-height:700px)]:px-3.5 [@media(max-height:700px)]:py-2.5",
         TEXT_SIZE_CLS[size] || TEXT_SIZE_CLS.medium,
         center && "text-center",
       )}
@@ -342,7 +304,7 @@ function StoryAuthorBar({ story, onAuthorClick }) {
   return (
     <button
       type="button"
-      className="story-viewer__author absolute z-20 pointer-events-auto inline-flex items-center gap-1.5 py-1 ps-2 pe-1 rounded-full border-0 bg-black/[0.28] backdrop-blur-[12px] text-white/95 cursor-pointer font-[inherit] shadow-[0_1px_3px_rgba(0,0,0,0.15)] transition-[background-color,transform,box-shadow] duration-200 hover:bg-black/[0.42] hover:scale-[1.03] hover:shadow-[0_2px_8px_rgba(0,0,0,0.2)] active:scale-[0.98] top-[calc(10px+env(safe-area-inset-top,0px))] start-[calc(10px+env(safe-area-inset-right,0px))] [html.app-native-shell_&]:top-[calc(16px+env(safe-area-inset-top,0px)+36px)]"
+      className="story-viewer__author absolute z-20 pointer-events-auto inline-flex items-center gap-1.5 py-1 ps-2 pe-1 rounded-full border-0 bg-black/40 text-white cursor-pointer font-[inherit] transition-colors duration-200 hover:bg-black/50 active:bg-black/60 top-[calc(10px+env(safe-area-inset-top,0px))] start-[calc(10px+env(safe-area-inset-right,0px))] [html.app-native-shell_&]:top-[calc(16px+env(safe-area-inset-top,0px)+36px)]"
       onPointerDown={stopBubble}
       onPointerUp={stopBubble}
       onClick={handleAuthorClick}
@@ -376,7 +338,7 @@ function StoryCanvas({ story, loadedImageUrls, onImageLoad, onButtonClick }) {
     <div
       className={classNames(
         "relative flex flex-col w-full h-full min-h-0 max-w-full max-h-full overflow-hidden",
-        "min-[769px]:max-w-[400px] min-[769px]:h-auto min-[769px]:max-h-[min(88vh,720px)] min-[769px]:aspect-[9/16] min-[769px]:rounded-[20px] min-[769px]:border min-[769px]:border-white/10 min-[769px]:shadow-[0_20px_50px_rgba(0,0,0,0.35)]",
+        "[@media(min-width:769px)]:max-w-[400px] [@media(min-width:769px)]:h-auto [@media(min-width:769px)]:max-h-[min(88vh,720px)] [@media(min-width:769px)]:aspect-[9/16] [@media(min-width:769px)]:rounded-[20px] [@media(min-width:769px)]:border [@media(min-width:769px)]:border-white/10 [@media(min-width:769px)]:shadow-[0_20px_50px_rgba(0,0,0,0.35)]",
         CANVAS_BG[background],
       )}
     >
@@ -405,7 +367,7 @@ function StoryCanvas({ story, loadedImageUrls, onImageLoad, onButtonClick }) {
         {hasButton && buttonDisplayLabel && (
           <button
             type="button"
-            className="story-viewer__canvas-button-pill shrink-0 z-[2] px-5 py-2.5 rounded-full border-0 bg-primary text-white text-[0.9rem] font-semibold font-[inherit] cursor-pointer shadow-[0_4px_14px_rgba(59,130,246,0.4)] transition-[background-color,box-shadow,transform] duration-200 hover:scale-[1.02] hover:shadow-[0_6px_18px_rgba(59,130,246,0.5)] [@media(max-height:700px)]:px-[18px] [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[0.8rem]"
+            className="story-viewer__canvas-button-pill shrink-0 z-[2] px-5 py-2.5 rounded-full border-0 bg-primary text-white text-[0.9rem] font-semibold font-[inherit] cursor-pointer transition-[background-color,box-shadow,transform] duration-200 hover:scale-[1.02] hover:shadow-[0_6px_18px_rgba(59,130,246,0.5)] [@media(max-height:700px)]:px-[18px] [@media(max-height:700px)]:py-2 [@media(max-height:700px)]:text-[0.8rem]"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
@@ -1421,7 +1383,7 @@ export default function StoryViewer() {
     return (
       <div className={classNames(VIEWER_BASE, "items-center justify-center bg-black")}>
         <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
-          ×
+          <CloseIcon className="h-5 w-5" aria-hidden />
         </div>
         <div className="w-10 h-10 rounded-full border-[3px] border-white/20 border-t-white animate-spin" aria-label="در حال بارگذاری" />
       </div>
@@ -1437,25 +1399,25 @@ export default function StoryViewer() {
         error.toLowerCase().includes("load failed") ||
         error.toLowerCase().includes("قابل دسترسی نیست"));
     return (
-      <div className={classNames(VIEWER_BASE, VIEWER_BG, "items-center justify-center p-5 min-h-screen")}>
-        <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
-          ×
+      <div className={classNames(VIEWER_BASE, "bg-slate-100 text-slate-900 items-center justify-center p-5 min-h-screen")}>
+        <div className={classNames(CLOSE_BTN_CLS, "!bg-white !text-slate-700")} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
+          <CloseIcon className="h-5 w-5" aria-hidden />
         </div>
-        <div className="flex flex-col items-center max-w-[320px] px-6 py-8 text-center rounded-3xl border border-white/[0.12] bg-white/[0.08] backdrop-blur-[16px] shadow-[0_8px_32px_rgba(0,0,0,0.2)]">
-          <span className="block mb-4 text-[4rem] leading-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.2)]" aria-hidden>
-            {isConnectionError ? "📡" : "😕"}
+        <div className="flex flex-col items-center max-w-[320px] px-6 py-8 text-center rounded-2xl border border-slate-200 bg-white">
+          <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-500" aria-hidden>
+            {isConnectionError ? <WifiIcon className="h-7 w-7" /> : <FrownIcon className="h-7 w-7" />}
           </span>
-          <h2 className="m-0 mb-3 text-[1.35rem] font-bold tracking-[-0.02em] text-white">
+          <h2 className="m-0 mb-3 text-xl font-bold text-slate-900">
             {isConnectionError ? "قطع شدیم" : "نشد بارگذاری"}
           </h2>
-          <p className="m-0 mb-6 text-[0.95rem] leading-[1.55] text-white/85">
+          <p className="m-0 mb-6 text-sm leading-[1.8] text-slate-500">
             {isConnectionError
               ? "یه لحظه صبر کن و دوباره امتحان کن."
               : "استوری پیدا نشد یا در بارگذاریش مشکلی پیش اومد."}
           </p>
           <button
             type="button"
-            className="px-6 py-3 text-base font-semibold font-[inherit] text-white rounded-full border border-white/30 bg-white/20 cursor-pointer transition-[background-color,transform] duration-200 hover:bg-white/[0.28] hover:scale-[1.03] active:scale-[0.98]"
+            className="h-12 px-6 text-base font-medium font-[inherit] text-white rounded-xl border-0 bg-primary cursor-pointer active:opacity-90"
             onClick={() => {
               setError(null);
               setRetryCount((c) => c + 1);
@@ -1534,7 +1496,7 @@ export default function StoryViewer() {
         )}
       </div>
       <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
-        ×
+        <CloseIcon className="h-5 w-5" aria-hidden />
       </div>
       <StoryDialog open={isVisibilityInfoOpen} onClose={() => setIsVisibilityInfoOpen(false)} title={visibilityTitle}>
         <p className="m-0 text-sm leading-7">
@@ -1599,7 +1561,7 @@ export default function StoryViewer() {
             <header className="flex items-start justify-between gap-3 mb-4">
               <div className="flex items-center min-w-0 gap-3">
                 <span
-                  className="grid shrink-0 place-items-center w-11 h-11 rounded-[14px] text-[#ff8f82] border border-[rgba(232,93,76,0.28)] bg-[linear-gradient(145deg,rgba(232,93,76,0.28),rgba(232,93,76,0.08))] shadow-[0_8px_20px_rgba(232,93,76,0.15)]"
+                  className="grid shrink-0 place-items-center w-11 h-11 rounded-xl text-red-400 bg-red-500/15"
                   aria-hidden
                 >
                   <IconBlockBan />
@@ -1615,11 +1577,11 @@ export default function StoryViewer() {
               </div>
               <button
                 type="button"
-                className="shrink-0 w-[34px] h-[34px] border-0 rounded-[11px] bg-white/[0.06] text-white/70 text-[1.35rem] leading-none cursor-pointer transition-colors hover:bg-white/[0.12] hover:text-white"
+                className="shrink-0 w-[34px] h-[34px] border-0 rounded-[11px] bg-white/[0.06] text-white/70 cursor-pointer inline-flex items-center justify-center transition-colors hover:bg-white/[0.12] hover:text-white"
                 onClick={closeStoryPostBlockModal}
                 aria-label="بستن"
               >
-                ×
+                <CloseIcon className="h-5 w-5" aria-hidden />
               </button>
             </header>
 
@@ -1647,7 +1609,7 @@ export default function StoryViewer() {
 
             <div className="flex flex-col gap-1.5 mb-4">
               <span className="text-[0.86rem] font-bold text-[rgba(243,245,248,0.92)]">مدت بلاک</span>
-              <div className="grid grid-cols-2 gap-2 mt-1 max-[420px]:gap-[7px]" role="radiogroup" aria-label="مدت بلاک">
+              <div className="grid grid-cols-2 gap-2 mt-1 [@media(max-width:420px)]:gap-[7px]" role="radiogroup" aria-label="مدت بلاک">
                 {STORY_POST_BLOCK_DURATION_OPTIONS.map((opt) => {
                   const selected = blockDurationDraft === opt.value;
                   return (
@@ -1657,9 +1619,9 @@ export default function StoryViewer() {
                       role="radio"
                       aria-checked={selected}
                       className={classNames(
-                        "flex flex-col items-start gap-0.5 px-3.5 py-3 rounded-[14px] border text-inherit font-[inherit] text-start cursor-pointer transition-[border-color,background,transform,box-shadow] duration-150",
+                        "flex flex-col items-start gap-0.5 px-3.5 py-3 rounded-xl border text-inherit font-[inherit] text-start cursor-pointer transition-[border-color,background,transform,box-shadow] duration-150",
                         selected
-                          ? "-translate-y-px bg-[linear-gradient(160deg,rgba(232,93,76,0.22),rgba(232,93,76,0.08))] shadow-[0_0_0_1px_rgba(232,93,76,0.2),0_8px_18px_rgba(232,93,76,0.12)]"
+                          ? "bg-red-500/15"
                           : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/[0.18]",
                         selected && (opt.value === "permanent" ? "border-[rgba(255,120,90,0.75)]" : "border-[rgba(232,93,76,0.65)]"),
                       )}
@@ -1692,7 +1654,7 @@ export default function StoryViewer() {
               </span>
             </label>
 
-            <footer className="flex items-center justify-between gap-2.5 pt-1 mt-1 max-[420px]:flex-wrap">
+            <footer className="flex items-center justify-between gap-2.5 pt-1 mt-1 [@media(max-width:420px)]:flex-wrap">
               {authorStoryPostBlocked ? (
                 <button
                   type="button"
@@ -1711,7 +1673,7 @@ export default function StoryViewer() {
                 type="button"
                 className={classNames(
                   SBM_BTN_CLS,
-                  "ms-auto text-white bg-[linear-gradient(135deg,#f06a58_0%,#d44538_100%)] shadow-[0_10px_24px_rgba(212,69,56,0.35)] enabled:hover:brightness-105 max-[420px]:w-full max-[420px]:ms-0",
+                  "ms-auto text-white bg-red-600 enabled:hover:brightness-105 [@media(max-width:420px)]:w-full [@media(max-width:420px)]:ms-0",
                 )}
                 disabled={storyPostBlockSaving}
                 onClick={handleSaveStoryPostBlock}
@@ -1865,7 +1827,7 @@ export default function StoryViewer() {
         ref={canvasWrapRef}
         className={classNames(
           "relative flex flex-1 items-stretch justify-center w-full min-h-0 box-border touch-none",
-          "min-[769px]:px-4 min-[769px]:items-center",
+          "[@media(min-width:769px)]:px-4 [@media(min-width:769px)]:items-center",
           isSliding && "pointer-events-none",
         )}
         onClick={handleCanvasClick}
@@ -1905,7 +1867,7 @@ export default function StoryViewer() {
           aria-label="استوری قبل"
           title="استوری قبل"
         >
-          <span className="text-5xl font-light leading-none" aria-hidden>‹</span>
+          <ChevronIcon dir="left" className="h-6 w-6" aria-hidden />
         </button>
         <button
           type="button"
@@ -1914,10 +1876,10 @@ export default function StoryViewer() {
           aria-label={hasNextForNav ? "استوری بعد" : "بستن و بازگشت"}
           title={hasNextForNav ? "استوری بعد" : "بستن"}
         >
-          <span className="text-5xl font-light leading-none" aria-hidden>›</span>
+          <ChevronIcon dir="right" className="h-6 w-6" aria-hidden />
         </button>
         <div
-          className="relative z-[1] flex flex-col flex-1 w-full min-h-0 min-[769px]:max-w-[400px] min-[769px]:flex-[0_1_auto] min-[769px]:max-h-[min(88vh,720px)] min-[769px]:aspect-[9/16] min-[769px]:self-center"
+          className="relative z-[1] flex flex-col flex-1 w-full min-h-0 [@media(min-width:769px)]:max-w-[400px] [@media(min-width:769px)]:flex-[0_1_auto] [@media(min-width:769px)]:max-h-[min(88vh,720px)] [@media(min-width:769px)]:aspect-[9/16] [@media(min-width:769px)]:self-center"
           ref={canvasFrameRef}
         >
           <StoryAuthorBar story={authorDisplayStory} onAuthorClick={handleStoryAuthorClick} />

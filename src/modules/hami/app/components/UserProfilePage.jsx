@@ -5,7 +5,6 @@
 import { useParams, Navigate } from "react-router-dom";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import UserProfileCard from "./UserProfileCard";
-import "./ProfilePage.css";
 
 export default function UserProfilePage() {
   const { remoteId } = useParams();

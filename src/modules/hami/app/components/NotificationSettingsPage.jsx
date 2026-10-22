@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { Bell, MessageSquare } from "lucide-react";
+import InfoIcon from "@/common/components/icons/info";
 import { useNavigate } from "react-router-dom";
 import {
   getNotificationSettings,
@@ -225,6 +227,8 @@ export default function NotificationSettingsPage() {
                 </StatusPill>
               </div>
               <SwitchRow
+                icon={Bell}
+                iconColor="bg-blue-500"
                 title={pushSaving ? "در حال ذخیره..." : pushEnabled ? "روشن" : "خاموش"}
                 label={
                   pushEnabled
@@ -246,6 +250,8 @@ export default function NotificationSettingsPage() {
                 </StatusPill>
               </div>
               <SwitchRow
+                icon={MessageSquare}
+                iconColor="bg-green-500"
                 title={smsSaving ? "در حال ذخیره..." : smsEnabled ? "روشن" : "خاموش"}
                 label={smsEnabled ? "غیرفعال کردن اطلاع‌رسانی پیامکی" : "فعال کردن اطلاع‌رسانی پیامکی"}
                 checked={smsEnabled}
@@ -257,10 +263,7 @@ export default function NotificationSettingsPage() {
 
             <Note aria-label="نکات" className="flex items-start gap-2">
               <span className="mt-0.5 shrink-0 text-primary" aria-hidden>
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 16v-4M12 8h.01" />
-                </svg>
+                <InfoIcon className="h-5 w-5" />
               </span>
               <p>
                 اعلان درون‌برنامه‌ای و پیامک مستقل از هم هستند. می‌توانید هر کدام را جداگانه روشن یا خاموش کنید.

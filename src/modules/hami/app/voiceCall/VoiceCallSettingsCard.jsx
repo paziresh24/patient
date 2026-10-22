@@ -3,6 +3,7 @@
  * اگر سرویس تنظیمات تماس نبود، کارت دیده نمی‌شود.
  */
 
+import { Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getVoiceCallSettings, updateVoiceCallSettings } from "../api/voiceCall";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
@@ -44,6 +45,8 @@ export default function VoiceCallSettingsCard() {
   return (
     <SettingsCard title="تماس صوتی" desc="تماس‌ها برای پیگیری کیفیت ضبط می‌شوند.">
       <SwitchRow
+        icon={Phone}
+        iconColor="bg-green-500"
         title="بیمار بتواند تماس بگیرد"
         desc="اگر خاموش باشد، فقط شما می‌توانید تماس بگیرید."
         label="بیمار بتواند تماس بگیرد"

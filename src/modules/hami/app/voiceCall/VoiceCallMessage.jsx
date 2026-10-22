@@ -12,8 +12,6 @@ import { formatCallDuration } from "./format";
 import { audioDownloadName, audioExtension, saveAudioBlob } from "../utils/audioDownload";
 import { SHARE_RESULT, shareOrDownloadBlob } from "../utils/fileShare";
 import { toUserMessage } from "../utils/userMessage";
-// فقط قاعده‌های :has(> .vc-message) برای حباب سیستمیِ والد (MessageList) هنوز اینجاست
-import "./voiceCall.css";
 
 /**
  * پخش ضبط تماس با همان پخش‌کننده‌ی پیام‌های صوتیِ گفتگو (موج صدا، سرعت، نوار پخش بالای صفحه).

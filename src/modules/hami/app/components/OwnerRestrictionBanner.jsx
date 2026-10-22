@@ -8,7 +8,7 @@ export default function OwnerRestrictionBanner({ restriction }) {
   const supportUrl = restriction.support_url || DEFAULT_SUPPORT_URL;
 
   return (
-    <div className="mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-xl border-[1.5px] border-red-500/35 bg-red-50 px-4 py-3.5 shadow-[0_1px_4px_rgba(250,82,82,0.08)]" role="status" dir="rtl">
+    <div className="mx-3 mb-2 flex max-h-[55dvh] flex-col gap-2.5 overflow-y-auto overscroll-contain rounded-2xl border border-red-200 bg-red-50 px-4 py-3.5" role="status" dir="rtl">
       <p className="m-0 text-[0.9rem] font-bold text-red-800">محدودیت دسترسی</p>
       <p className="m-0 text-[0.8125rem] leading-[1.6] text-slate-900">
         دسترسی شما به برخی امکانات سامانه به دلیل بررسی فعالیت حساب محدود شده است.

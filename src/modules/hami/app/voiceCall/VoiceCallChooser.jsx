@@ -7,13 +7,16 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import cn from "@/common/utils/classNames";
 import { vcBtn } from "./CallScreenShell";
+import WifiIcon from "@/common/components/icons/wifi";
+import SecuritySafeIcon from "@/common/components/icons/securitySafe";
+import VideoIcon from "../icons/VideoIcon";
 
 function Option({ title, subtitle, note, suggested, disabled, onClick, icon }) {
   return (
     <button
       type="button"
       className={cn(
-        "flex w-full cursor-pointer items-start gap-3 rounded-[14px] border border-slate-200 bg-transparent p-3.5 text-start font-[inherit] text-inherit disabled:cursor-not-allowed disabled:opacity-55",
+        "flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-transparent p-3.5 text-start font-[inherit] text-inherit disabled:cursor-not-allowed disabled:opacity-55",
         suggested && "border-primary bg-primary/5"
       )}
       disabled={disabled}
@@ -34,26 +37,9 @@ function Option({ title, subtitle, note, suggested, disabled, onClick, icon }) {
   );
 }
 
-const WIFI = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0" />
-    <circle cx="12" cy="19.5" r="1" fill="currentColor" />
-  </svg>
-);
-
-const CAMERA = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="m16 10 5-3v10l-5-3" />
-    <rect x="2" y="6" width="14" height="12" rx="2" />
-  </svg>
-);
-
-const SHIELD = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <path d="m9 12 2 2 4-4" />
-  </svg>
-);
+const WIFI = <WifiIcon className="h-6 w-6" />;
+const CAMERA = <VideoIcon className="h-6 w-6" />;
+const SHIELD = <SecuritySafeIcon className="h-6 w-6" />;
 
 /**
  * @param {{ inApp: null | { allowed: boolean, reasonText: string }, onInApp: (kind: "voice" | "video") => void, safe: null | { allowed: boolean, reasonText: string }, onSafe: () => void, onClose: () => void }} props
@@ -72,9 +58,9 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
   const safeAllowed = !!safe?.allowed;
 
   return createPortal(
-    <div className="fixed inset-0 z-[10500] flex items-end justify-center bg-[rgba(10,14,22,0.55)]" dir="rtl" onClick={onClose}>
+    <div className="fixed inset-0 z-[10500] flex items-end justify-center bg-slate-900/55" dir="rtl" onClick={onClose}>
       <div
-        className="w-full max-w-[520px] animate-doctor-content-in rounded-t-[20px] bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5 text-slate-900 shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
+        className="w-full max-w-[520px] animate-doctor-content-in rounded-t-2xl bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5 text-slate-900"
         role="dialog"
         aria-modal="true"
         aria-labelledby="vc-chooser-title"

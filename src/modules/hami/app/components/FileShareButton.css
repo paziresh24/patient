@@ -1,4 +1,4 @@
-/* قاعده‌های مشترک با MessageAttachments و ImageGallery؛ خودِ دکمه‌ی اشتراک Tailwind است */
+/* فقط برای MessageAttachments (ردیف دانلود زیر سند)؛ پس از تبدیل آن فایل این CSS حذف شود. خودِ دکمه‌ی اشتراک Tailwind است */
 /* ردیفِ «دانلود» و «اشتراک» زیرِ سند */
 .file-actions-row {
   display: flex;
@@ -21,33 +21,16 @@
   font-weight: 600;
   cursor: pointer;
   color: var(--color-text-secondary, #64748b);
-  background: rgba(15, 23, 42, 0.06);
+  background: #f1f5f9;
   transition: background 0.15s, color 0.15s;
 }
 
 .file-download-pill:hover:not(:disabled) {
-  background: rgba(15, 23, 42, 0.1);
+  background: #e2e8f0;
   color: var(--color-text-primary, #404040);
 }
 
 .file-download-pill:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-/* نمایشگرِ تصویر: کنارِ دکمه‌ی دانلود */
-.gallery-share-button {
-  position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  right: calc(64px + env(safe-area-inset-right, 0px));
-  z-index: 10002;
-}
-
-@media (max-width: 768px) {
-  .file-share-btn.gallery-share-button {
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    right: calc(56px + env(safe-area-inset-right, 0px));
-    width: 36px;
-    height: 36px;
-  }
 }

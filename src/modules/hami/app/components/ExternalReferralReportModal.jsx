@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { reportExternalReferral } from "../api/externalReferral";
 import toast from "react-hot-toast";
-import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
+import Button from "@/common/components/atom/button";
 import { toUserMessage } from "../utils/userMessage";
 
 const REASONS = [
@@ -11,8 +12,6 @@ const REASONS = [
 ];
 
 const flat = (v) => String(v ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-
-const btn = "min-h-11 cursor-pointer rounded-[10px] border border-slate-300 bg-transparent px-5 text-inherit disabled:cursor-default disabled:opacity-50";
 
 /** گزارش بیمار: یکی از آخرین پیام‌های پزشک را انتخاب می‌کند. گزارش فقط به پشتیبانی می‌رسد. */
 export default function ExternalReferralReportModal({ ticket, messages, onClose }) {
@@ -46,16 +45,15 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-end justify-center bg-[rgba(20,24,33,0.45)]" role="dialog" aria-modal="true" aria-label="گزارش پیام" dir="rtl">
-      <div className="box-border max-h-[90dvh] w-[min(480px,100%)] overflow-y-auto rounded-t-[20px] bg-white px-4 pb-6 pt-5 text-slate-800">
-        <h3 className="m-0 mb-2">گزارش یک پیام</h3>
-        <p className="text-sm leading-[1.9]">پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.</p>
+    <Modal isOpen onClose={onClose} title="گزارش یک پیام">
+      <div dir="rtl" role="dialog" aria-modal="true" aria-label="گزارش پیام" className="text-slate-800">
+        <p className="m-0 mb-2 text-sm leading-[1.9]">پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.</p>
         {candidates.length === 0 ? (
           <p className="text-sm leading-[1.9]">پیامی از پزشک برای گزارش نیست.</p>
         ) : (
           <>
             <fieldset className="m-0 my-3 border-0 p-0">
-              <legend className="mb-1 font-bold">کدام پیام؟</legend>
+              <legend className="mb-1 text-sm font-medium text-primary">کدام پیام؟</legend>
               {candidates.map((m) => (
                 <label key={m.id} className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="radio" name="ext-ref-msg" checked={messageId === m.id} onChange={() => setMessageId(m.id)} />
@@ -64,7 +62,7 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
               ))}
             </fieldset>
             <fieldset className="m-0 my-3 border-0 p-0">
-              <legend className="mb-1 font-bold">چه شده؟</legend>
+              <legend className="mb-1 text-sm font-medium text-primary">چه شده؟</legend>
               {REASONS.map((r) => (
                 <label key={r.id} className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="radio" name="ext-ref-reason" checked={reason === r.id} onChange={() => setReason(r.id)} />
@@ -75,13 +73,13 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
           </>
         )}
         <div className="mb-2 mt-4 flex gap-2">
-          <button type="button" className={classNames(btn, "border-blue-600 bg-blue-600 font-bold text-white")} disabled={busy || !messageId} onClick={submit}>
-            {busy ? "در حال ارسال..." : "ارسال گزارش"}
-          </button>
-          <button type="button" className={btn} onClick={onClose}>انصراف</button>
+          <Button type="button" size="sm" loading={busy} disabled={busy || !messageId} onClick={submit}>
+            ارسال گزارش
+          </Button>
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>انصراف</Button>
         </div>
-        <small className="text-sm leading-[1.9]">گزارش شما فقط به پشتیبانی می‌رسد و پزشک آن را نمی‌بیند.</small>
+        <small className="text-xs leading-[1.9] text-slate-500">گزارش شما فقط به پشتیبانی می‌رسد و پزشک آن را نمی‌بیند.</small>
       </div>
-    </div>
+    </Modal>
   );
 }

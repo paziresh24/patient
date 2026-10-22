@@ -1,4 +1,0 @@
-/* Leftover from the Tailwind migration of ChatsList: this rule styles the TicketsSidebar header, not the list.
-   Delete this file (and the import in ChatsList.jsx) once TicketsSidebar.jsx hides its header island in
-   selection mode itself, e.g. with the class "[.hami-selecting_&]:!hidden" on the .tickets-sidebar__header-island element. */
-.hami-selecting .tickets-sidebar__header-island { display: none !important; }

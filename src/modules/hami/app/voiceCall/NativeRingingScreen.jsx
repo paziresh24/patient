@@ -9,6 +9,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import cn from "@/common/utils/classNames";
+import PhoneIcon from "@/common/components/icons/phone";
+import VideoIcon from "../icons/VideoIcon";
 
 const STATUS = {
   incoming: "در حال زنگ خوردن…",
@@ -22,21 +24,11 @@ const AUTO_CLOSE_MS = 2500;
 const ACT =
   "group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90";
 const CIRCLE =
-  "grid size-[72px] place-items-center rounded-full transition-transform duration-[120ms] group-active:scale-90 [&_svg]:size-7 [&_svg]:fill-none [&_svg]:stroke-current [&_svg]:stroke-[1.9] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]";
+  "grid size-[72px] place-items-center rounded-full transition-transform duration-[120ms] group-active:scale-90 [&_svg]:size-7";
 
-function PhoneIcon({ video, hangup }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" style={hangup ? { transform: "rotate(135deg)" } : undefined}>
-      {video ? (
-        <>
-          <rect x="3" y="6" width="13" height="12" rx="2" />
-          <path d="m16 10 5-3v10l-5-3" />
-        </>
-      ) : (
-        <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-      )}
-    </svg>
-  );
+function CallGlyph({ video, hangup }) {
+  if (video) return <VideoIcon aria-hidden />;
+  return <PhoneIcon aria-hidden style={hangup ? { transform: "rotate(135deg)" } : undefined} />;
 }
 
 export default function NativeRingingScreen() {
@@ -145,13 +137,13 @@ export default function NativeRingingScreen() {
           )}>
           <button type="button" className={ACT} onClick={() => send("decline")}>
             <span className={cn(CIRCLE, "bg-[#e5383b]")}>
-              <PhoneIcon hangup />
+              <CallGlyph hangup />
             </span>
             رد تماس
           </button>
           <button type="button" className={ACT} onClick={() => send("answer")}>
             <span className={cn(CIRCLE, "bg-[#22c35e] motion-safe:animate-bounce-slow")}>
-              <PhoneIcon video={video} />
+              <CallGlyph video={video} />
             </span>
             پاسخ
           </button>
@@ -161,7 +153,7 @@ export default function NativeRingingScreen() {
         <div className="mb-6 flex w-full max-w-[360px] items-start justify-around">
           <button type="button" className={ACT} onClick={() => send("hangup")}>
             <span className={cn(CIRCLE, "bg-[#e5383b]")}>
-              <PhoneIcon hangup />
+              <CallGlyph hangup />
             </span>
             پایان
           </button>

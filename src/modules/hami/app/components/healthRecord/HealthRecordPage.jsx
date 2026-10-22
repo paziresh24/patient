@@ -39,7 +39,9 @@ import AppSheetModal from "../AppSheetModal";
 import Button from "@/common/components/atom/button";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
-
+import BackIcon from "@/common/components/icons/back";
+import ChevronIcon from "@/common/components/icons/chevron";
+import PlusIcon from "@/common/components/icons/plus";
 const SECTIONS = [
   ["overview", "خلاصه"],
   ["visits", "ویزیت‌ها"],
@@ -520,9 +522,7 @@ export default function HealthRecordPage() {
           <div className={HR.head}>
             {!embedded && (
               <Link to="/chats" className={HR.iconBtn} aria-label="بازگشت">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
+                <BackIcon className="h-6 w-6" aria-hidden />
               </Link>
             )}
             <h1 className={HR.title}>پرونده‌ی سلامت</h1>
@@ -707,19 +707,7 @@ export default function HealthRecordPage() {
                             {entry.editedByDoctor && <span className={cn(HR.badge, HR.badgeKind.edited)}>اصلاح‌شده توسط پزشک</span>}
                           </span>
                         </span>
-                        <svg
-                          className={cn(HR.caret, open && HR.caretOpen)}
-                          width="18"
-                          height="18"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          aria-hidden
-                        >
-                          <path d="m6 9 6 6 6-6" />
-                        </svg>
+                        <ChevronIcon dir={open ? "top" : "bottom"} className={cn(HR.caret, "h-3 w-3")} aria-hidden />
                       </button>
                       {v.ticket_id != null && (
                         <ItemMenuButton
@@ -970,9 +958,7 @@ export default function HealthRecordPage() {
 
       {record && (
         <button type="button" className={HR.fab} onClick={() => setAdding(true)}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          <PlusIcon className="h-5 w-5" aria-hidden />
           <span>افزودن</span>
         </button>
       )}

@@ -38,7 +38,7 @@ function promptLiftReason() {
           <div className="mt-4 flex justify-end gap-2">
             <button
               type="button"
-              className="rounded-[10px] border border-slate-200 bg-white px-4 py-2 text-[14px] text-[#222]"
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-[14px] text-[#222]"
               onClick={() => {
                 modals.closeAll();
                 resolve(null);
@@ -48,7 +48,7 @@ function promptLiftReason() {
             </button>
             <button
               type="button"
-              className="rounded-[10px] bg-red-500 px-4 py-2 text-[14px] font-medium text-white"
+              className="rounded-xl bg-red-500 px-4 py-2 text-[14px] font-medium text-white"
               onClick={() => {
                 const trimmed = reason.trim();
                 if (!trimmed) {
@@ -250,7 +250,7 @@ export default function OwnerTrustAdminPage() {
   const listClass = "m-0 list-disc ps-[18px] text-[13px] leading-[1.6] text-[#222] [&>li]:mb-1.5";
   const emptyClass = "text-[14px] text-[#767c86]";
   const btnClass =
-    "rounded-[10px] border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-[#222] hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-60";
+    "rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-[13px] font-semibold text-[#222] hover:border-primary/40 disabled:cursor-not-allowed disabled:opacity-60";
   const btnPrimary = "!border-primary !bg-primary !text-white";
   const btnDanger = "!border-red-200 !bg-red-50 !text-red-700";
 
@@ -312,7 +312,7 @@ export default function OwnerTrustAdminPage() {
         </ul>
       </SettingsCard>
 
-      <div className="grid grid-cols-1 gap-3 min-[900px]:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 [@media(min-width:900px)]:grid-cols-2">
         <SettingsCard title="پرونده‌ها">
           <div className="flex flex-col gap-2">
             {cases.map((item) => (

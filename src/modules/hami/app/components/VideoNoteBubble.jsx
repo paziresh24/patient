@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import classNames from "@/common/utils/classNames";
+import PlayIcon from "../icons/PlayIcon";
+import PauseIcon from "../icons/PauseIcon";
 
 const SIZE = 220;
 const R = 104; // شعاع حلقه‌ی پیشرفت
@@ -204,20 +206,11 @@ export default function VideoNoteBubble({ url }) {
 
       {!playing && !seeking && (
         <span className="pointer-events-none absolute inset-0 m-auto flex h-12 w-12 items-center justify-center rounded-full bg-black/45 text-white" aria-hidden>
-          {paused ? (
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <rect x="6" y="5" width="4" height="14" rx="1" />
-              <rect x="14" y="5" width="4" height="14" rx="1" />
-            </svg>
-          ) : (
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="8 5 19 12 8 19 8 5" />
-            </svg>
-          )}
+          {paused ? <PauseIcon className="h-[22px] w-[22px]" /> : <PlayIcon className="h-[22px] w-[22px]" />}
         </span>
       )}
 
-      <span className="pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-[10px] bg-black/45 px-2 py-0.5 text-xs tabular-nums text-white [direction:ltr]" aria-hidden>
+      <span className="pointer-events-none absolute bottom-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-xs tabular-nums text-white [direction:ltr]" aria-hidden>
         {started ? `${fmt(current)} / ${fmt(duration)}` : fmt(duration)}
       </span>
     </div>
