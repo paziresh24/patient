@@ -1,5 +1,4 @@
 import { useGetReceiptDetails } from '@/common/apis/services/booking/getReceiptDetails';
-import { useGetServerTime } from '@/common/apis/services/general/getServerTime';
 import Alert from '@/common/components/atom/alert';
 import Button from '@/common/components/atom/button';
 import Chips from '@/common/components/atom/chips';
@@ -190,17 +189,17 @@ const Receipt = () => {
   const rateAppModalInfo = useFeatureValue<any>('receipt:rate-app-info', {});
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPednding = useUserInfoStore(state => state.pending);
-  const serverTime = useGetServerTime();
   const { handleOpenLoginModal } = useLoginModalContext();
   const centerType = centerId === '5532' ? CenterType.consult : CenterType.clinic;
   const bookDetailsData = useMemo(
     () => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data,
     [getReceiptDetails.status, getReceiptDetails?.data],
   );
-  const possibilityBeingVisited = bookDetailsData?.book_time
+  // current_time: server now (unix seconds) sent with the book by /user/v1/book; no separate time API.
+  const possibilityBeingVisited = bookDetailsData?.book_time && bookDetailsData?.current_time != null
     ? !isAfterPastDaysFromTimestamp({
       numberDay: 3,
-      currentTime: serverTime?.data?.data?.data.timestamp,
+      currentTime: bookDetailsData.current_time,
       timestamp: bookDetailsData.book_time,
     })
     : false;
@@ -548,7 +547,7 @@ const Receipt = () => {
   const duration = moment.duration(
     moment(bookDetailsData.book_time * 1000)
       .add(1, 'hour')
-      .diff(moment(serverTime?.data?.data?.data.timestamp * 1000)),
+      .diff(moment(bookDetailsData?.current_time * 1000)),
   );
 
   let minutes = Math.floor(duration.minutes());
@@ -1501,7 +1500,7 @@ const Receipt = () => {
                   {!!bookDetailsData &&
                     !turnStatus.deletedTurn &&
                     possibilityBeingVisited &&
-                    serverTime?.data?.data?.data.timestamp > moment(bookDetailsData.book_time * 1000).unix() && (
+                    bookDetailsData?.current_time > moment(bookDetailsData.book_time * 1000).unix() && (
                       <>
                         <Divider />
                         <div className="relative flex flex-col space-y-2">
@@ -1512,14 +1511,14 @@ const Receipt = () => {
                             variant="secondary"
                             onClick={handleOpenWaitingTimeFollowUpModal}
                             disabled={
-                              serverTime?.data?.data?.data.timestamp <
+                              bookDetailsData?.current_time <
                               moment(bookDetailsData.book_time * 1000)
                                 .add(1, 'hour')
                                 .unix()
                             }
                           >
                             پیگیری تاخیر پزشک
-                            {serverTime?.data?.data?.data.timestamp <
+                            {bookDetailsData?.current_time <
                               moment(bookDetailsData.book_time * 1000)
                                 .add(1, 'hour')
                                 .unix() && (
@@ -1529,7 +1528,7 @@ const Receipt = () => {
                                   target={
                                     moment(bookDetailsData.book_time * 1000)
                                       .add(1, 'hour')
-                                      .unix() - serverTime?.data?.data?.data.timestamp
+                                      .unix() - bookDetailsData?.current_time
                                   }
                                   className="!text-slate-800 font-medium"
                                 />
