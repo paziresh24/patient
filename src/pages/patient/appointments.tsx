@@ -6,7 +6,6 @@ import Loading from '@/components/atom/loading';
 import Skeleton from '@/components/atom/skeleton';
 import { Tab, Tabs } from '@/components/atom/tabs';
 
-import { useServerNow } from '@/common/apis/services/general/getServerTime';
 import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -52,7 +51,6 @@ export const Appointments = () => {
   const [type, setType] = useState<BookType>(query.type === 'book_request' ? 'book_request' : 'book');
   const { handleOpenLoginModal } = useLoginModalContext();
   const university = useCustomize(state => state.customize?.partnerKey);
-  const currentTime = useServerNow();
   const user = useUserInfoStore(state => state.info);
   const reviewedBookIdsQuery = useReviewedBookIds(user.id);
   const reviewedBookIds = useMemo(() => new Set(reviewedBookIdsQuery.data ?? []), [reviewedBookIdsQuery.data]);
@@ -221,7 +219,8 @@ export const Appointments = () => {
                 respiteDeleteTurn: turn.respite_to_refund_after_delete ?? '',
                 notRefundable: turn.payment_status === 'paid' && turn.refundable === 0,
                 possibilityBeingVisited:
-                  currentTime !== undefined && !isAfterPastDaysFromTimestamp({ numberDay: 3, currentTime, timestamp: turn.from }),
+                  turn.current_time != null &&
+                  !isAfterPastDaysFromTimestamp({ numberDay: 3, currentTime: turn.current_time, timestamp: turn.from }),
               }}
               location={{
                 lat: turn.center?.map?.lat,
@@ -242,7 +241,8 @@ export const Appointments = () => {
                   : null
               }
               hasReviewed={reviewedBookIds.has(String(turn.book_id))}
-              currentTime={currentTime}
+              // Server now (unix seconds) sent with each book by /V1/patient/visits; no separate time API.
+              currentTime={turn.current_time ?? undefined}
               prescription={{
                 ...turn.prescription,
               }}
