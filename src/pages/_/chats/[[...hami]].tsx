@@ -8,6 +8,8 @@ import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel
 import { ChatsSkeleton } from '@/modules/hami/components/chatsSkeleton';
 import { getHamiChatIdFromRoute, isHamiMainChatsRoute } from '@/modules/hami/hamiRoutes';
 import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
+import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
@@ -23,12 +25,16 @@ const HamiApp = dynamic(() => import('@/modules/hami/app/HamiApp'), {
 export const ChatsPage = (props: any) => {
   const router = useRouter();
   const [route, setRoute] = useState<string | null>(null);
+  const isFloatingNav = useIsNewAppShell();
 
   const handleRouteChange = useCallback((pathname: string) => setRoute(pathname), []);
 
   if (router.query.legacy === '1') return <LegacyIframeChatsPage {...props} />;
 
   const chatId = route ? getHamiChatIdFromRoute(route) : null;
+  const showBottomNavigation = route === null || isHamiMainChatsRoute(route);
+  // New app: the floating nav overlays the page, so the messenger runs full height under it and pads its list.
+  const underNav = isFloatingNav && showBottomNavigation;
 
   return (
     <LayoutWithHeaderAndFooter
@@ -36,11 +42,15 @@ export const ChatsPage = (props: any) => {
       shouldShowPromoteApp={false}
       showFooter={false}
       showHeader={false}
-      showBottomNavigation={route === null || isHamiMainChatsRoute(route)}
+      showBottomNavigation={showBottomNavigation}
+      fullBleedUnderBottomNav={underNav}
       className="!h-svh !min-h-svh !max-h-svh:"
     >
       <Seo title={'گفت‌وگو‌ها'} noIndex />
-      <div className="relative flex md:h-[calc(100vh-80px)] h-full w-full flex-grow flex-col items-center justify-center overflow-hidden">
+      <div
+        className="relative flex md:h-[calc(100vh-80px)] h-full w-full flex-grow flex-col items-center justify-center overflow-hidden"
+        style={{ ['--hami-bottom-inset' as string]: `${underNav ? getFloatingNavInset() : 0}px` }}
+      >
         <ChatAssistantDrawer
           isActive={!!chatId}
           chatId={chatId}

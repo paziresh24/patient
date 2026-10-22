@@ -280,3 +280,10 @@
 [data-theme="dark"] .app-warning-toast .mantine-Notification-closeButton:hover {
   background: rgba(255, 255, 255, 0.14) !important;
 }
+
+/* The site's floating bottom navigation overlays the page: the list runs full height under it and
+   pads its end by the space the nav covers (--hami-bottom-inset, set by the /_/chats page). */
+.hami-root .tickets-sidebar__list.tickets-sidebar__list,
+.hami-root .tickets-sidebar__search-results.tickets-sidebar__search-results {
+  padding-bottom: calc(16px + var(--hami-bottom-inset, 0px));
+}
