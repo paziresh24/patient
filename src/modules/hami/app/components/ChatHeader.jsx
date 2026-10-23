@@ -44,6 +44,7 @@ import EditIcon from "@/common/components/icons/edit";
 import TrashIcon from "@/common/components/icons/trash";
 import SparkleIcon from "@/common/components/icons/sparkle";
 import CalenderIcon from "@/common/components/icons/calender";
+import CommentIcon from "@/common/components/icons/comment";
 import TransferIcon from "../icons/TransferIcon";
 import LockIcon from "../icons/LockIcon";
 import BlockIcon from "../icons/BlockIcon";
@@ -876,6 +877,20 @@ export default function ChatHeader({
                       >
                         <SparkleIcon aria-hidden />
                         <span>{vardast.label}</span>
+                      </button>
+                    ) : null}
+                    {showOtherChatsMenuItem ? (
+                      <button
+                        type="button"
+                        className={MENU_ITEM}
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          handleOpenOtherPerson();
+                        }}
+                        aria-label={`مشاهده پروفایل — ${otherChatsTitle}`}
+                      >
+                        <CommentIcon />
+                        <span>{otherChatsTitle}</span>
                       </button>
                     ) : null}
                     <button
