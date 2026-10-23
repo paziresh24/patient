@@ -229,7 +229,7 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
           )}
           {mode === 'member' && (
             <div className="flex flex-col px-3.5 py-2.5 mt-3.5 border border-solid rounded-xl border-slate-200" data-testid="dabbeh-sheet-patient">
-              <small className="text-xs text-slate-500">نوبت به نام</small>
+              <small className="text-xs text-slate-500">جایگاه صف به نام</small>
               <b className="text-sm font-bold text-slate-800">
                 {membership?.patient ? membership.patient.name || 'بیمار انتخاب‌شده' : personName(patients.owner) || 'خودم'}
               </b>
