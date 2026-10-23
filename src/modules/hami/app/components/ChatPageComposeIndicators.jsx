@@ -17,8 +17,6 @@ const DOCK_COMPACT =
   "[&>button]:h-[34px] [&>button]:w-[34px] [&>button]:min-w-[34px] [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:mx-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-0";
 const DOCK_EXPANDED =
   "[&>button]:gap-[5px] [&>button]:rounded-full [&>button]:px-3 [&>button]:py-1.5 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-[120px] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-100";
-const TOGGLE_ITEM =
-  "pointer-events-auto flex animate-doctor-pop [animation-fill-mode:backwards] [&>button]:h-6 [&>button]:w-6 [&>button]:min-w-[24px] [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:hidden [&_.easybook-paid-badge__check]:h-3.5 [&_.easybook-paid-badge__check]:w-3.5 [&_.easybook-paid-badge__check]:text-[9px] [&_[data-indicator-icon]]:text-[10px] [&:nth-child(1)]:[animation-delay:0.04s] [&:nth-child(2)]:[animation-delay:0.1s] [&:nth-child(3)]:[animation-delay:0.16s]";
 
 const COMPACT_DELAY_MS = 4200;
 const EXPAND_HOLD_MS = 2600;
@@ -117,7 +115,7 @@ export default function ChatPageComposeIndicators({
     : "flex shrink-0 flex-col items-stretch justify-center gap-1.5 self-center animate-doctor-content-slide";
 
   const itemClass = (key) => {
-    if (isToggle) return classNames(TOGGLE_ITEM, EASYBOOK_COMPOSE);
+    if (isToggle) return "pointer-events-auto flex animate-doctor-pop shadow-[0_1px_3px_rgba(0,0,0,0.12)] rounded-full";
     const expanded = expandedKey === key;
     return classNames(
       "flex",

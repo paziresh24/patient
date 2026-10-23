@@ -516,6 +516,7 @@ function formatDateLabel(dateInput) {
  * این کلاس‌ها از utils/formatMessageBody.js می‌آیند، پس با variant روی والد (متن پیام) استایل می‌شوند.
  */
 const RICH_TEXT = [
+  "[&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg [&_img]:align-middle",
   "[&_.conversation-quote]:my-[0.4em] [&_.conversation-quote]:[direction:rtl] [&_.conversation-quote]:text-start",
   "[&_.conversation-quote_.quote-header]:flex [&_.conversation-quote_.quote-header]:items-center [&_.conversation-quote_.quote-header]:gap-1.5 [&_.conversation-quote_.quote-header]:pt-1.5 [&_.conversation-quote_.quote-header]:pb-1 [&_.conversation-quote_.quote-header]:text-xs [&_.conversation-quote_.quote-header]:font-semibold [&_.conversation-quote_.quote-header]:mb-1",
   "[&_.conversation-quote_.quote-header_svg]:h-3.5 [&_.conversation-quote_.quote-header_svg]:w-3.5 [&_.conversation-quote_.quote-header_svg]:shrink-0",
@@ -1443,7 +1444,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             hasQuickChatAction
               ? "block max-w-[min(92%,360px)] rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
               : betaP24SenderEnabled
-                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-full border-none bg-white px-3 py-1 text-center text-xs text-slate-600"
+                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-2xl border-none bg-white/90 px-3 py-1.5 text-center text-xs text-slate-600"
                 : "inline-flex max-w-[80%] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-center text-xs md:px-4 md:py-2.5 md:text-[13px]"
           )}
         >
