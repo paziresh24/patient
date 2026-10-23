@@ -20,6 +20,14 @@ import type { LocalPrivateSpecialistsConfig } from './config';
  *                 tier (tiered profiles) — which kind of suggestion patients choose
  *   click-more    target (the search page opened)
  *
+ * Plan profiles (config.plan — Dr. Norouzi, Dr. Ebrahimi, Dr. Sakhanvar, Dr. Talebian) also carry `scenario: plan`, and:
+ *   view          shown_tiers (preferred | local-online | office | national-online), shown_modes
+ *                 (in-person | online), shown_lines (the line above each button), title (the heading shown),
+ *                 bookable_tiers (count per tier after Saman), candidate_tiers (count per tier before Saman)
+ *   empty         candidate_tiers
+ *   click-doctor  tier, mode, line, target (where the button leads: profile or online invoice), slot (the
+ *                 Saman in-person slot shown, when there is one)
+ *
  * Clicks are sent with `keepalive`: the profile navigates away right after, which would otherwise
  * cancel the request before it reaches Splunk.
  */
@@ -42,6 +50,7 @@ export const buildLocalSpecialistsEvent = (
     variant: LOCAL_SPECIALISTS_VARIANT,
     city: base.config.city,
     expertise: base.config.expertiseName,
+    ...(base.config.plan && { scenario: 'plan' }),
     ...fields,
   },
   ...(type.startsWith('click') && { keepalive: true }),
