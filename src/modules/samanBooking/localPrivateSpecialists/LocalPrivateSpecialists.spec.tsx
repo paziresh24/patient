@@ -67,13 +67,15 @@ jest.mock('@/modules/search/components/card/card', () => ({
     </div>
   ),
 }));
-jest.mock('lodash/random', () => ({ __esModule: true, default: () => 0 }));
+var mockRandom = jest.fn(() => 0); // eslint-disable-line no-var
+jest.mock('lodash/random', () => ({ __esModule: true, default: (...args: any[]) => (mockRandom as any)(...args) }));
 
 import { LOCAL_PRIVATE_SPECIALISTS } from './config';
 import { LocalPrivateSpecialistSuggestion, LocalPrivateSpecialistsRecommend } from './LocalPrivateSpecialists';
 
 const OWN = 'دکتر-عبدالمجید-طاهری-0';
-const config = LOCAL_PRIVATE_SPECIALISTS[OWN];
+// The simple list mode (no plan, random pick): Dr. Taheri used to run it; he has a plan now (owner 2026-10-24).
+const config = { ...LOCAL_PRIVATE_SPECIALISTS[OWN], plan: undefined, order: undefined };
 const hit = (slug: string, extra: Record<string, unknown> = {}) => ({
   id: slug,
   type: 'doctor',
@@ -214,9 +216,92 @@ describe('LocalPrivateSpecialistSuggestion (profile)', () => {
   });
 });
 
+describe('simple list mode: the random pick', () => {
+  it('is made once per mount — a refetch must not swap the card under the visitor', async () => {
+    mockRandom.mockClear();
+    mockRandom.mockReturnValue(1);
+    const { rerender } = renderWith(<LocalPrivateSpecialistSuggestion config={config} ownSlug={OWN} />);
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent('second'));
+    rerender(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <LocalPrivateSpecialistSuggestion config={config} ownSlug={OWN} />
+      </QueryClientProvider>,
+    );
+    expect(mockRandom).toHaveBeenCalledTimes(1);
+    mockRandom.mockReturnValue(0);
+  });
+});
+
+describe('Dr. Taheri (plan, owner 2026-10-24)', () => {
+  const taheri = LOCAL_PRIVATE_SPECIALISTS[OWN];
+  const JAFARI = 'دکتر-عصمت-جعفری-دهکردی';
+  const KIANI = 'دکتر-حسن-کیانی-هرچگانی-0';
+  const MORADI = 'دکتر-الهام-مرادی-8';
+  const status = (inPerson: boolean, slot: string | null, onlineOk = false) => ({
+    in_person_availability: { booking_available: inPerson, nearest_time_slot: slot },
+    online_visit_availability: { booking_available: onlineOk },
+  });
+  const searched: string[] = [];
+
+  beforeEach(() => {
+    searched.length = 0;
+    mockSearchResult = [
+      hit(OWN),
+      hit(KIANI, { satisfaction: 95, rates_count: 300, consult_active_booking: true, consult_freeturn: 1792509900 }),
+      hit(JAFARI, { satisfaction: 92, rates_count: 308 }),
+      hit(MORADI, { satisfaction: 93, rates_count: 142 }),
+      hit('office-x', { satisfaction: 99, rates_count: 400 }),
+    ];
+    mockSamanFull = {
+      [JAFARI]: status(true, '2026-10-24T09:50:00+03:30'),
+      // Kiani is on the same day AND has a bookable online visit: inside one group that bonus would put him first
+      [KIANI]: status(true, '2026-10-24T17:30:00+03:30', true),
+      [MORADI]: status(true, '2026-10-24T17:20:00+03:30'),
+      'office-x': status(true, '2026-10-24T08:00:00+03:30'),
+    };
+  });
+
+  it('Dr. Jafari is first whenever she is bookable, then Moradi / Kiani, then the offices; no online doctors', async () => {
+    renderWith(<LocalPrivateSpecialistsRecommend config={taheri} ownSlug={OWN} />);
+    await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(4));
+    const cards = screen.getAllByTestId('recommend-card').map(card => (card.textContent ?? '').split(' | ')[0]);
+    expect(cards[0]).toBe(JAFARI);
+    expect(cards.slice(1, 3).sort()).toEqual([KIANI, MORADI].sort());
+    expect(cards[3]).toBe('office-x');
+    expect(screen.getAllByTestId('recommend-card').every(card => !/ویزیت آنلاین/.test(card.textContent ?? ''))).toBe(true);
+  });
+
+  it('the profile card is Jafari, the same one every time; with her full, the next group', async () => {
+    renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`${JAFARI} | دریافت نوبت از دکتر ${JAFARI}`));
+    expect(screen.getByText('سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, JAFARI],
+    [4, JAFARI],
+    [5, KIANI], // the 2nd doctor of the list (Kiani: same day as Moradi, but with a bookable online visit)
+    [7, KIANI],
+    [8, MORADI],
+    [9, MORADI],
+  ])('the profile card rotates over the first three doctors (draw %i → %s)', async (draw, expected) => {
+    mockRandom.mockReturnValue(draw);
+    renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`دریافت نوبت از دکتر ${expected}`));
+    expect(mockRandom).toHaveBeenCalledWith(0, 9); // [5,3,2] → one draw in 0..9
+    mockRandom.mockReturnValue(0);
+  });
+
+  it('Dr. Jafari full → Moradi / Kiani in their group order, not a random office', async () => {
+    mockSamanFull[JAFARI] = status(false, null);
+    renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(/دریافت نوبت از دکتر (دکتر-الهام-مرادی-8|دکتر-حسن-کیانی-هرچگانی-0)/));
+  });
+});
+
 describe('Dr. Asilian (any center, quality floor, earliest turn)', () => {
   const ASILIAN = 'دکتر-علی-اصیلیان';
-  const asilian = LOCAL_PRIVATE_SPECIALISTS[ASILIAN];
+  const asilian = { ...LOCAL_PRIVATE_SPECIALISTS[ASILIAN], plan: undefined }; // the pre-2026-10-24 rules (plan has its own describe)
   const derm = (slug: string, freeturn: string, center: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
     hit(slug, {
       display_expertise: 'متخصص بیماریهای پوست',
@@ -329,7 +414,7 @@ describe('Dr. Norouzi (one card per doctor)', () => {
 
 describe('Dr. Asilian tiers in the UI', () => {
   const ASILIAN = 'دکتر-علی-اصیلیان';
-  const asilian = LOCAL_PRIVATE_SPECIALISTS[ASILIAN];
+  const asilian = { ...LOCAL_PRIVATE_SPECIALISTS[ASILIAN], plan: undefined }; // tiers mode, kept as a supported mode
   const CLINIC = 'b894f993-5968-11eb-9fd5-005056b09c11';
   const derm = (slug: string, extra: Record<string, unknown> = {}) =>
     hit(slug, {
@@ -560,6 +645,11 @@ describe('plan mode in the UI (Dr. Sakhanvar)', () => {
     await waitFor(() => expect(screen.getByText('booking card')).toBeInTheDocument());
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(container.querySelector('[data-testid="local-private-specialists"]')).toBeNull();
+    // ...and the catch is logged (it used to vanish silently: visitors with an error looked like visitors never shown a card)
+    expect(sent('error')?.event).toEqual(
+      expect.objectContaining({ slug: SAKHANVAR, placement: 'profile', scenario: 'plan', name: expect.any(String), message: expect.any(String) }),
+    );
+    expect(sent('error')?.event.message.length).toBeLessThanOrEqual(200);
     spy.mockRestore();
   });
 

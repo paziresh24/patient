@@ -1,5 +1,5 @@
 import { LOCAL_PRIVATE_SPECIALISTS, LocalPrivateSpecialistsConfig, SuggestionPlan } from './config';
-import { assemblePlan, interleave, planCandidates, planSlug, tierCounts } from './plan';
+import { assemblePlan, interleave, planCandidates, planSlug, tierCounts, weightedPosition } from './plan';
 
 const OWN = 'own';
 const plan: SuggestionPlan = {
@@ -33,6 +33,51 @@ const hit = (slug: string, extra: Record<string, unknown> = {}) => ({
   rates_count: 100,
   centers: local,
   ...extra,
+});
+
+describe('planCandidates: a group of the profile doctor\'s own clinic (centerIds)', () => {
+  const CLINIC = 'clinic-center';
+  const atClinic = (extra: Record<string, unknown> = {}) => ({ centers: [{ id: CLINIC, city_name: 'کرمانشاه', map: { lat: 1, lon: 1 } }], ...extra });
+  const clinicPlan: SuggestionPlan = { ...plan, preferred: [{ slugs: [], centerIds: [CLINIC], badge: 'نوبت در همین کلینیک' }, { slugs: ['named'] }] };
+  const clinicConfig = { ...config, plan: clinicPlan } as LocalPrivateSpecialistsConfig & { plan: SuggestionPlan };
+  const result = planCandidates(
+    [
+      hit(OWN, atClinic()),
+      hit('colleague', atClinic()),
+      hit('colleague-resident', atClinic({ display_expertise: 'دانشجوی تخصص بیماریهای پوست' })), // not the specialty
+      hit('colleague-weak', atClinic({ satisfaction: 50 })), // below the quality floor
+      hit('colleague-phone', atClinic({ is_bulk: true })), // phone-only: never
+      hit('named', { centers: elsewhere, satisfaction: 40, rates_count: 1 }), // named: exempt from the floor
+      hit('other'),
+    ],
+    [],
+    clinicConfig,
+    OWN,
+  );
+
+  it('keeps the clinic colleagues (specialty, quality floor, never own or phone-only) as group 0', () => {
+    expect(result.preferred.map(planSlug)).toEqual(['colleague', 'named']);
+    expect(result.preferred.map(doctor => doctor._group)).toEqual([0, 1]);
+  });
+
+  it('clinic colleagues come first, ahead of the named doctors', () => {
+    const saman = Object.fromEntries(['colleague', 'named'].map(slug => [slug, { in_person_availability: { booking_available: true, nearest_time_slot: '2026-10-24T10:00:00+03:30' } }]));
+    expect(assemblePlan(result, saman, clinicPlan, config.includeExpertise).map(planSlug)).toEqual(['colleague', 'named']);
+  });
+});
+
+describe('weightedPosition', () => {
+  it('maps the draw onto the weights: [5,3,2] → 0 for 0-4, 1 for 5-7, 2 for 8-9', () => {
+    const picks = Array.from({ length: 10 }, (_, draw) => weightedPosition([5, 3, 2], 5, draw));
+    expect(picks).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 2, 2]);
+  });
+
+  it('only uses weights that have a doctor, always a valid index', () => {
+    expect(Array.from({ length: 10 }, (_, draw) => weightedPosition([5, 3, 2], 2, draw))).toEqual([0, 0, 0, 0, 0, 1, 1, 1, 0, 0]);
+    expect(weightedPosition([5, 3, 2], 1, 9)).toBe(0);
+    expect(weightedPosition([0, 0], 3, 4)).toBe(0);
+    expect(weightedPosition([], 3, 4)).toBe(0);
+  });
 });
 
 describe('planCandidates', () => {

@@ -26,7 +26,7 @@ import {
   tierCandidates,
   uniqueByDoctorName,
 } from './rankLocalSpecialists';
-import { assemblePlan, planCandidates, planSlug, tierCounts } from './plan';
+import { assemblePlan, planCandidates, planSlug, tierCounts, weightedPosition } from './plan';
 
 const searchPageUrl = (config: LocalPrivateSpecialistsConfig) => {
   const query = Object.entries(searchFilters(config))
@@ -149,7 +149,10 @@ const useLocalPrivateSpecialists = (
       ...(plan?.extraRoutes ?? []).flatMap(extra =>
         Array.from({ length: extra.pages ?? 1 }, (_, index) => ({ route: extra.route, query: { limit: 50, page: index + 1 } })),
       ),
-      ...(plan ? [{ route: plan.nationalOnline.route, query: { turn_type: 'consult', limit: 50 }, national: true }] : []),
+      // `max: 0` = this profile has no national online tier (radiology: nobody to offer) — skip the request.
+      ...(plan && plan.nationalOnline.max > 0
+        ? [{ route: plan.nationalOnline.route, query: { turn_type: 'consult', limit: 50 }, national: true }]
+        : []),
     ].map(({ national, ...params }: any) => ({
       // Own key: the value is wrapped ({ national, data }), so it must not share the plain search cache.
       queryKey: [ServerStateKeysEnum.Search, 'local-specialists-plan', params],
@@ -332,9 +335,10 @@ const Recommend = ({ config, ownSlug }: Props) => {
 
   return (
     <div className="flex flex-col space-y-3" data-testid="local-private-specialists">
-      <Text fontSize="sm" fontWeight="bold" className="leading-6">
-        {localPrivateSpecialistsTitle(config)}
-      </Text>
+      {/* Same green heading as the profile card, where the suggestion converts better than in this modal. */}
+      <div className="px-3 py-2 text-white bg-green-600 border border-green-700 rounded-md">
+        <Text className="text-sm font-bold leading-6">{localPrivateSpecialistsTitle(config)}</Text>
+      </div>
       {isLoading ? (
         <div className="flex pb-5 overflow-auto no-scroll space-s-3">
           <Skeleton w="15rem" h="13rem" rounded="lg" className="min-w-[15rem]" />
@@ -383,10 +387,19 @@ const Suggestion = ({ config, ownSlug, placement = 'profile' }: SuggestionProps)
     ownSlug,
     placement,
   );
+  // One random pick per mount: a Saman refetch (new `doctors`) must not swap the card under the visitor,
+  // and the `view` event has to describe the card that stays on screen.
+  const rotation = config.order === 'first-turn' ? config.profileRotation : undefined;
+  const randomPick = useRef<number | null>(null);
+  if (randomPick.current === null) {
+    const total = rotation ? rotation.reduce((sum, weight) => sum + Math.max(0, weight), 0) : 0;
+    randomPick.current = rotation && total > 0 ? random(0, total - 1) : random(0, 2);
+  }
   const position = useMemo(() => {
     if (isLoading || !doctors.length) return -1;
-    return config.order === 'first-turn' ? 0 : random(0, Math.min(2, doctors.length - 1));
-  }, [doctors, isLoading, config.order]);
+    if (config.order !== 'first-turn') return Math.min(randomPick.current ?? 0, doctors.length - 1);
+    return rotation ? weightedPosition(rotation, doctors.length, randomPick.current ?? 0) : 0;
+  }, [doctors, isLoading, config.order, rotation]);
   const doctor = position >= 0 ? doctors[position] : undefined;
   const shown = useMemo(() => (doctor ? [doctor] : undefined), [doctor]);
   const title = doctor ? suggestionTitle(doctor, config) : localPrivateSpecialistsTitle(config);
@@ -447,14 +460,19 @@ const Suggestion = ({ config, ownSlug, placement = 'profile' }: SuggestionProps)
  * Both surfaces behind an error boundary: an unexpected error in the suggestion hides only the
  * suggestion — never the profile's booking card or the booking page around it.
  */
+const logRenderError = (placement: LocalSpecialistsPlacement, { config, ownSlug }: Props) => (error: Error) =>
+  splunkInstance('search').sendEvent(
+    buildLocalSpecialistsEvent('error', { slug: ownSlug, placement, config }, { name: error?.name, message: String(error?.message ?? '').slice(0, 200) }),
+  );
+
 export const LocalPrivateSpecialistsRecommend = (props: Props) => (
-  <ErrorBoundary>
+  <ErrorBoundary onError={logRenderError('booking-full', props)}>
     <Recommend {...props} />
   </ErrorBoundary>
 );
 
 export const LocalPrivateSpecialistSuggestion = (props: SuggestionProps) => (
-  <ErrorBoundary>
+  <ErrorBoundary onError={logRenderError(props.placement ?? 'profile', props)}>
     <Suggestion {...props} />
   </ErrorBoundary>
 );

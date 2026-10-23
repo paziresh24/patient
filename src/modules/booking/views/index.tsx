@@ -1232,8 +1232,9 @@ const BookingSteps = (props: BookingStepsProps) => {
             <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
               نوبت پزشک پر شده است.
             </Text>
-            {mmdpClinicSupportLink}
+            {/* The suggestion first: the support link used to push it below the fold of the modal. */}
             <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
+            {mmdpClinicSupportLink}
           </div>
         ) : (
         <div className="flex flex-col space-y-5">

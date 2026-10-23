@@ -3,6 +3,8 @@ import React from 'react';
 interface Props {
   children: React.ReactNode;
   fallback?: React.ReactNode;
+  /** Optional hook for the caller to log the error; a throw inside it never reaches the page. */
+  onError?: (error: Error, errorInfo: React.ErrorInfo) => void;
 }
 
 interface State {
@@ -20,6 +22,11 @@ class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    try {
+      this.props.onError?.(error, errorInfo);
+    } catch {
+      // logging must never break the boundary
+    }
     if (process.env.NODE_ENV === 'production') {
       // const throttledsplunkInstance = throttle(splunkInstance('error').sendEvent, 2000);
       // throttledsplunkInstance({
