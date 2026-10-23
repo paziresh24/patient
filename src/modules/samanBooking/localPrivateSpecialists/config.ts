@@ -44,11 +44,19 @@ export interface LocalPrivateSpecialistsConfig {
   tiers?: { clinicCenterIds: string[]; onlineIncludeExpertise: string[] };
   /** Scenario mode (plan.ts) — preferred doctors, then online and offices. Takes precedence over `tiers`. */
   plan?: SuggestionPlan;
+  /**
+   * `first-turn` profiles only: the profile card does not always show the first doctor — position i of the list is
+   * shown to about weights[i] / sum(weights) of the visitors (one draw per page view). Spreads the patients over the
+   * best few doctors instead of sending every one to the same calendar; the modal lists everyone anyway.
+   */
+  profileRotation?: number[];
 }
 
 /** One priority group of preferred doctors (all slugs of the same doctor may be listed). */
 export interface PreferredGroup {
   slugs: string[];
+  /** Also every doctor working at one of these centers (the profile doctor's own clinic), within the specialty and quality rules. */
+  centerIds?: string[];
   /** Profile card heading while one of this group is shown; default localPrivateSpecialistsTitle. */
   title?: string;
   /** Prefix of the line above the button (e.g. «متخصص داخلی») when the group is another specialty. */
@@ -104,6 +112,29 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     expertiseName: 'رادیولوژی',
     includeExpertise: ['متخصص رادیولوژی'],
     excludeExpertise: ['دهان و فک'],
+    // 2026-10-24 (30 days of Splunk, 752 visitors who hit his full booking, 146 booked another doctor): Dr. Jafari
+    // alone took 31 of them (21%; 10 of the 25 who clicked her card booked), Dr. Kiani and Dr. Moradi 9 and 8, everyone
+    // else ≤ 6. So: Jafari first whenever she is bookable (own group — otherwise Kiani's online visit would outrank her
+    // on the same day), then Moradi / Kiani, then the offices list. Radiology has no online visit to offer.
+    order: 'first-turn',
+    // The profile card is not always Jafari (owner): ~50% her, 30% the second, 20% the third doctor of the list — the
+    // calendars share the patients and Moradi / Kiani get their own numbers. The modal lists them all in order.
+    profileRotation: [5, 3, 2],
+    plan: {
+      preferred: [
+        { slugs: ['دکتر-عصمت-جعفری-دهکردی'] },
+        { slugs: ['دکتر-الهام-مرادی-8', 'دکتر-حسن-کیانی-هرچگانی-0', 'دکتر-حسن-کیانی'] },
+      ],
+      localOnline: { includeExpertise: ['متخصص رادیولوژی'], max: 0, title: 'ویزیت آنلاین با پزشکان رادیولوژی شهرکرد', mixIntoPreferred: false },
+      nationalOnline: {
+        route: 'ir/imaging',
+        includeExpertise: ['متخصص رادیولوژی'],
+        minSatisfaction: 90,
+        minRates: 50,
+        max: 0,
+        title: 'ویزیت آنلاین با پزشکان برتر رادیولوژی',
+      },
+    },
   },
   // Dermatologist in Isfahan, often fully booked. Any center type, specialists only (residents have
   // no office licence), well rated, earliest turn first, within ~10 km of his Chaharbagh Bala office
@@ -129,6 +160,41 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     tiers: {
       clinicCenterIds: ['b894f993-5968-11eb-9fd5-005056b09c11'],
       onlineIncludeExpertise: ['تخصص بیماریهای پوست'],
+    },
+    // 2026-10-24: `plan` below takes precedence (`tiers` is kept for its tests and as the old rules). On 10-23
+    // the tiered card had 166 visitors, 6 clicks (all on the online tier — the clinic tier was empty at the time)
+    // and 0 bookings. 30 days of Splunk: of 1880 visitors who hit his full booking only 68 (3.6%) booked another
+    // dermatologist; the biggest single destination is his own clinic (15 of the 68 — Bahrami, Mahabadi, Mokhtari,
+    // Iraji), so (owner) the clinic's colleagues stay FIRST, then the other doctors with ≥ 3 each. Local online
+    // (residents allowed, as the owner asked for Dr. Asilian) is mixed in, then the offices list with the
+    // platform's best online doctors. The profile card rotates over the first three (clinic colleagues first).
+    profileRotation: [2, 1, 1],
+    plan: {
+      preferred: [
+        { slugs: [], centerIds: ['b894f993-5968-11eb-9fd5-005056b09c11'], badge: 'نوبت در همین کلینیک' },
+        {
+          slugs: [
+            'دکتر-نسرین-معتمدی-فرد-0',
+            'دکتر-اکبر-قلمکاری',
+            'دکتر-الناز-پوستیان-1',
+            'دکتر-یاسر-عسکری-سبزکوهی-0',
+          ],
+        },
+      ],
+      localOnline: {
+        includeExpertise: ['بیماریهای پوست'],
+        max: 2,
+        title: 'ویزیت آنلاین با پزشکان پوست اصفهان',
+        mixIntoPreferred: true,
+      },
+      nationalOnline: {
+        route: 'ir/dermatology',
+        includeExpertise: ['بیماریهای پوست'],
+        minSatisfaction: 90,
+        minRates: 50,
+        max: 3,
+        title: 'ویزیت آنلاین با پزشکان برتر پوست',
+      },
     },
   },
   // Orthopedist in Malayer (Fakhrieh clinic + Imam Hossein hospital clinic), often fully booked. Same
@@ -246,7 +312,9 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     showWhenBookable: true,
     plan: {
       preferred: [
-        { slugs: ['دکتر-حمیده-الفتی-2', 'دکتر-حمیده-الفتی-1'] },
+        // 2026-10-24 (owner): + Dr. Davood Mosavat (gastroenterology fellow; Vilayat hospital 66%/19 reviews, office 84%/9) —
+        // on the first day all 3 of the patients who booked "someone else" went to him.
+        { slugs: ['دکتر-حمیده-الفتی-2', 'دکتر-حمیده-الفتی-1', 'دکتر-داود-مساوات-4', 'دکتر-داود-مساوات-3'] },
         {
           slugs: [
             'دکتر-آزاده-زاهدی-فر-2',

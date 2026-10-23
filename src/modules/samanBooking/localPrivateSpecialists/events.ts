@@ -19,6 +19,8 @@ import type { LocalPrivateSpecialistsConfig } from './config';
  *   click-doctor  doctor (slug), position (1-based in display order), element, first_turn,
  *                 tier (tiered profiles) — which kind of suggestion patients choose
  *   click-more    target (the search page opened)
+ *   error         message, name (the render error the boundary caught; the card is hidden — before this event
+ *                 existed such a visitor looked the same as one who was never shown a card)
  *
  * Plan profiles (config.plan — Dr. Norouzi, Dr. Ebrahimi, Dr. Sakhanvar, Dr. Talebian) also carry `scenario: plan`, and:
  *   view          shown_tiers (preferred | local-online | office | national-online), shown_modes
@@ -35,7 +37,7 @@ export const LOCAL_SPECIALISTS_EVENT_GROUP = 'profile_local_private_specialists'
 export const LOCAL_SPECIALISTS_VARIANT = 'local-private-specialists';
 
 export type LocalSpecialistsPlacement = 'profile' | 'profile-open' | 'booking-full';
-export type LocalSpecialistsEventType = 'view' | 'empty' | 'click-doctor' | 'click-more';
+export type LocalSpecialistsEventType = 'view' | 'empty' | 'click-doctor' | 'click-more' | 'error';
 
 export const buildLocalSpecialistsEvent = (
   type: LocalSpecialistsEventType,

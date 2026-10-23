@@ -142,7 +142,6 @@ describe('Dr. Asilian rules', () => {
   it('never applies these rules to Dr. Taheri', () => {
     expect(config.near).toBeUndefined();
     expect(config.minSatisfaction).toBeUndefined();
-    expect(config.order).toBeUndefined();
     const ranked = rankLocalSpecialists([hit('no-centers', { satisfaction: 50, rates_count: 1 })], config);
     expect(ranked.map(item => item.title)).toEqual(['no-centers']);
   });

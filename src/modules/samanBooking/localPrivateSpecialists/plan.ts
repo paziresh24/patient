@@ -74,7 +74,18 @@ export const planCandidates = (
 ) => {
   const { plan } = config;
   const city = uniqueBySlug((cityResults ?? []).filter(hit => isOtherDoctor(hit, ownSlug)));
-  const groupOf = (hit: any) => plan.preferred.findIndex(group => group.slugs.includes(planSlug(hit)));
+  // A hit belongs to the first preferred group that names its slug, or — for a group with `centerIds` — whose
+  // center it works at (Dr. Asilian's clinic colleagues); center-matched doctors still need the profile's
+  // specialty and the quality floor, named ones are exempt (patients chose them).
+  const groupOf = (hit: any) =>
+    plan.preferred.findIndex(
+      group =>
+        group.slugs.includes(planSlug(hit)) ||
+        (!!group.centerIds?.length &&
+          (hit?.centers ?? []).some((center: any) => group.centerIds!.includes(String(center?.id))) &&
+          expertiseMatches(hit, config.includeExpertise, config.excludeExpertise) &&
+          meetsQualityFloor(hit, config)),
+    );
 
   const preferred = city.filter(hit => groupOf(hit) >= 0 && !hit?.is_bulk).map(hit => ({ ...hit, _group: groupOf(hit) }));
   const isPreferred = (hit: any) => groupOf(hit) >= 0;
@@ -237,6 +248,23 @@ export const assemblePlan = (
   const notTaken = <T>(hits: T[]) => uniqueByDoctorName(hits).filter(hit => !taken.has(doctorNameKey(hit)));
   const tail = interleave(notTaken(office), notTaken(nationalOnline), OFFICES_BEFORE_EACH_ONLINE, plan.nationalOnline.max);
   return uniqueByDoctorName([...head, ...tail]);
+};
+
+/**
+ * Which of the first doctors the profile card shows: `weights[i]` is the share of visitors who get the doctor at
+ * position i (`draw` is one random integer in [0, sum(weights) - 1]). With fewer doctors than weights the draw is
+ * folded onto the weights that have a doctor, so there is always a valid index.
+ */
+export const weightedPosition = (weights: number[], available: number, draw: number): number => {
+  const usable = weights.slice(0, Math.max(1, available)).map(weight => Math.max(0, weight));
+  const total = usable.reduce((sum, weight) => sum + weight, 0);
+  if (!total) return 0;
+  let rest = Math.abs(Math.trunc(draw)) % total;
+  for (let index = 0; index < usable.length; index += 1) {
+    if (rest < usable[index]) return index;
+    rest -= usable[index];
+  }
+  return 0;
 };
 
 /** Count per tier, for analytics (view event). */

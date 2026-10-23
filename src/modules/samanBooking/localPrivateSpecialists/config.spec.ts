@@ -81,6 +81,8 @@ describe('plan profiles (owner 2026-10-23)', () => {
   it('Dr. Sakhanvar: Dr. Alfati first, then the two internists under their own heading', () => {
     const plan = getLocalPrivateSpecialistsConfig('دکتر-همایون-سخنور-0')!.plan!;
     expect(plan.preferred[0].slugs).toContain('دکتر-حمیده-الفتی-2');
+    // owner 2026-10-24: Dr. Davood Mosavat (both profiles) next to Dr. Alfati
+    expect(plan.preferred[0].slugs).toEqual(expect.arrayContaining(['دکتر-داود-مساوات-4', 'دکتر-داود-مساوات-3']));
     expect(plan.preferred[1]).toEqual(expect.objectContaining({ title: 'متخصصان داخلی قزوین', badge: 'متخصص داخلی' }));
     expect(plan.extraRoutes).toEqual([{ route: 'qazvin/internal', pages: 2 }]);
     expect(plan.specialtyFirst).toBe(true);
@@ -91,9 +93,27 @@ describe('plan profiles (owner 2026-10-23)', () => {
     expect(plan.preferred[0].slugs).toEqual(expect.arrayContaining(['دکتر-نادر-ترکاشوند-1', 'دکتر-امیر-وفائی', 'دکتر-سیامک-یوسف-سیبدری']));
   });
 
-  it('Taheri and Asilian keep their own modes (no plan)', () => {
-    expect(getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')?.plan).toBeUndefined();
-    expect(getLocalPrivateSpecialistsConfig('دکتر-علی-اصیلیان')?.plan).toBeUndefined();
-    expect(getLocalPrivateSpecialistsConfig('دکتر-علی-اصیلیان')?.tiers).toBeDefined();
+  it('Dr. Taheri (owner 2026-10-24): Dr. Jafari alone first, Dr. Moradi / Dr. Kiani next, no online tiers', () => {
+    const config = getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')!;
+    const plan = config.plan!;
+    expect(config.order).toBe('first-turn');
+    expect(config.profileRotation).toEqual([5, 3, 2]); // the profile card is not always Jafari
+    expect(plan.preferred[0].slugs).toEqual(['دکتر-عصمت-جعفری-دهکردی']);
+    expect(plan.preferred[1].slugs).toEqual(expect.arrayContaining(['دکتر-الهام-مرادی-8', 'دکتر-حسن-کیانی-هرچگانی-0']));
+    expect(plan.localOnline.max).toBe(0);
+    expect(plan.nationalOnline.max).toBe(0);
+    expect(localPrivateSpecialistsTitle(config)).toBe('سایر پزشکان رادیولوژی شهرکرد');
+  });
+
+  it('Dr. Asilian (owner 2026-10-24): plan with in-person doctors first and online visit mixed in; the old tiers stay as data', () => {
+    const config = getLocalPrivateSpecialistsConfig('دکتر-علی-اصیلیان')!;
+    // owner 2026-10-24: his own clinic's colleagues first (they are the biggest destination), then the data-picked doctors
+    expect(config.plan?.preferred[0].centerIds).toEqual(['b894f993-5968-11eb-9fd5-005056b09c11']);
+    expect(config.plan?.preferred[1].slugs).toEqual(expect.arrayContaining(['دکتر-نسرین-معتمدی-فرد-0', 'دکتر-الناز-پوستیان-1']));
+    expect(config.profileRotation).toEqual([2, 1, 1]);
+    expect(config.plan?.localOnline).toEqual(expect.objectContaining({ max: 2, mixIntoPreferred: true }));
+    expect(config.plan?.localOnline.excludeExpertise).toBeUndefined(); // residents may offer online visits
+    expect(config.plan?.nationalOnline.max).toBeGreaterThan(0);
+    expect(config.tiers).toBeDefined();
   });
 });
