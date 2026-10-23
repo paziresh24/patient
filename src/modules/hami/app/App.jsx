@@ -10,6 +10,7 @@ import { UserProfileModalProvider } from "./context/UserProfileModalContext";
 import { StoriesProvider } from "./context/StoriesContext";
 import ChatsListPage from "./components/ChatsListPage";
 import ChatsShell from "./components/ChatsShell";
+import SiteSettingsRedirect from "./components/SiteSettingsRedirect";
 import TwoFaVerifyForm from "./components/TwoFaVerifyForm";
 import { NEED_TWO_FA_EVENT } from "./api/client";
 import GlobalExternalAlerts, { ExternalPushPreviewAnchor } from "./components/GlobalExternalAlerts";
@@ -29,17 +30,9 @@ function lazyPage(load) {
   return Page;
 }
 const ChatPage = lazyPage(() => import("./components/ChatPage"));
-const ChatSettingsPage = lazyPage(() => import("./components/ChatSettingsPage"));
-const ProfilePage = lazyPage(() => import("./components/ProfilePage"));
 const UserProfilePage = lazyPage(() => import("./components/UserProfilePage"));
 const HealthRecordPage = lazyPage(() => import("./components/healthRecord/HealthRecordPage"));
-const AutoReplySettingsPage = lazyPage(() => import("./components/AutoReplySettingsPage"));
-const SmartAssistantSettingsPage = lazyPage(() => import("./components/SmartAssistantSettingsPage"));
 const SmartIntakePlaygroundPage = lazyPage(() => import("./components/SmartIntakePlaygroundPage"));
-const ChatLifecycleSettingsPage = lazyPage(() => import("./components/ChatLifecycleSettingsPage"));
-const TwoFactorSettingsPage = lazyPage(() => import("./components/TwoFactorSettingsPage"));
-const QuickChatSettingsPage = lazyPage(() => import("./components/QuickChatSettingsPage"));
-const NotificationSettingsPage = lazyPage(() => import("./components/NotificationSettingsPage"));
 const OwnerTrustAdminPage = lazyPage(() => import("./components/OwnerTrustAdminPage"));
 const StoriesPage = lazyPage(() => import("./components/StoriesPage"));
 const StoryViewer = lazyPage(() => import("./components/StoryViewer"));
@@ -194,20 +187,20 @@ export default function App() {
                 <Route path="/" element={<Navigate to="/chats" replace />} />
                 <Route path="/chats" element={<ChatsShell />}>
                   <Route index element={<ChatsListPage />} />
-                  <Route path="settings/auto-reply" element={<AutoReplySettingsPage />} />
-                  <Route path="settings/smart-assistant" element={<SmartAssistantSettingsPage />} />
+                  <Route path="settings/auto-reply" element={<SiteSettingsRedirect screen="autoReply" />} />
+                  <Route path="settings/smart-assistant" element={<SiteSettingsRedirect screen="smartAssistant" />} />
                   <Route path="settings/auto-reply/playground" element={<SmartIntakePlaygroundPage />} />
-                  <Route path="settings/chat-lifecycle" element={<ChatLifecycleSettingsPage />} />
-                  <Route path="settings/two-factor" element={<TwoFactorSettingsPage />} />
-                  <Route path="settings/notifications" element={<NotificationSettingsPage />} />
-                  <Route path="settings/chat" element={<ChatSettingsPage />} />
-                  <Route path="settings/quick-chat" element={<QuickChatSettingsPage />} />
+                  <Route path="settings/chat-lifecycle" element={<SiteSettingsRedirect screen="chatClose" />} />
+                  <Route path="settings/two-factor" element={<SiteSettingsRedirect screen="twoFactor" />} />
+                  <Route path="settings/notifications" element={<SiteSettingsRedirect screen="notifications" />} />
+                  <Route path="settings/chat" element={<SiteSettingsRedirect screen="chat" />} />
+                  <Route path="settings/quick-chat" element={<SiteSettingsRedirect screen="chat" />} />
                   <Route path="settings/owner-trust" element={<OwnerTrustAdminPage />} />
                   <Route path=":id" element={<ChatPage />} />
                 </Route>
                 <Route path="/calls/room" element={<CallRoomPage />} />
                 <Route path="/chat-profile/:remoteId" element={<UserProfilePage />} />
-                <Route path="/chat-profile" element={<ProfilePage />} />
+                <Route path="/chat-profile" element={<SiteSettingsRedirect />} />
                 <Route path="/chat-health-record" element={<HealthRecordPage />} />
                 <Route path="/settings/auto-reply" element={<Navigate to="/chats/settings/auto-reply" replace />} />
                 <Route path="/settings/smart-assistant" element={<Navigate to="/chats/settings/smart-assistant" replace />} />

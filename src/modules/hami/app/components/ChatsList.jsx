@@ -81,15 +81,15 @@ function shouldSkipTicketActionsMenuForEventTarget(target) {
   const roleButton = target.closest("[role='button']");
   return !!(roleButton && !roleButton.hasAttribute("data-chat-row"));
 }
-const CHAT_LIST_AVATAR_SIZE = 54;
+const CHAT_LIST_AVATAR_SIZE = 48;
 
 // Sizes live in CSS vars set on the list root (phone-first: 46 / 42 / 38px). Fallbacks keep the avatar
 // sane when it renders outside the list (the ChatPeek portal).
 const LIST_ROOT_VARS =
-  "[--chat-list-avatar-size:54px] [--chat-list-avatar-dual-width:81px] [--chat-list-item-pad-y:9px] [--chat-list-item-pad-x:12px] [--chat-list-item-gap:12px] [--chat-list-content-gap:3px] [--chat-list-time-width:4.35em] [--hami-story-ring-pad:3px] " +
+  "[--chat-list-avatar-size:48px] [--chat-list-avatar-dual-width:72px] [--chat-list-item-pad-y:9px] [--chat-list-item-pad-x:14px] [--chat-list-item-gap:12px] [--chat-list-content-gap:2px] [--chat-list-time-width:4.35em] [--hami-story-ring-pad:3px] " +
   "[--chat-list-avatar-story-outer:calc(var(--chat-list-avatar-size)_+_2_*_var(--hami-story-ring-pad))] " +
-  "[@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-size:50px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-dual-width:75px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-y:10px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-x:10px] " +
-  "[@media(max-width:360px)]:[--chat-list-avatar-size:46px] [@media(max-width:360px)]:[--chat-list-avatar-dual-width:69px] [@media(max-width:360px)]:[--chat-list-item-pad-y:9px] [@media(max-width:360px)]:[--chat-list-item-pad-x:8px] [@media(max-width:360px)]:[--chat-list-item-gap:8px]";
+  "[@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-size:46px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-dual-width:69px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-y:10px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-x:10px] " +
+  "[@media(max-width:360px)]:[--chat-list-avatar-size:42px] [@media(max-width:360px)]:[--chat-list-avatar-dual-width:63px] [@media(max-width:360px)]:[--chat-list-item-pad-y:9px] [@media(max-width:360px)]:[--chat-list-item-pad-x:8px] [@media(max-width:360px)]:[--chat-list-item-gap:8px]";
 
 const ROW_BASE =
   "relative flex min-h-[56px] [@media(max-width:360px)]:min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
@@ -289,22 +289,22 @@ function AttachmentIcon({ attachment }) {
 // Avatar wrappers: `ring` means a story ring (shared .hami-story-ring supplies the gradient, padding and
 // inline-grid); the ring is bigger than the avatar so the avatar keeps its own size inside it.
 const AVATAR_WRAP = {
-  single: "relative box-border inline-flex size-[var(--chat-list-avatar-size,54px)] shrink-0 items-center justify-center overflow-visible",
+  single: "relative box-border inline-flex size-[var(--chat-list-avatar-size,48px)] shrink-0 items-center justify-center overflow-visible",
   singleRing: "relative box-border shrink-0 !size-[var(--chat-list-avatar-story-outer,52px)]",
   dual: "absolute inset-0 box-border size-full overflow-visible",
   dualRing: "relative box-border !size-full",
 };
 const AVATAR_IMG = {
   single: "box-border size-full overflow-hidden rounded-full font-bold text-white group-hover/av:brightness-95",
-  ring: "box-border !size-[var(--chat-list-avatar-size,54px)] max-h-[var(--chat-list-avatar-size,46px)] max-w-[var(--chat-list-avatar-size,46px)] overflow-hidden rounded-full group-hover/av:brightness-95",
+  ring: "box-border !size-[var(--chat-list-avatar-size,48px)] max-h-[var(--chat-list-avatar-size,46px)] max-w-[var(--chat-list-avatar-size,46px)] overflow-hidden rounded-full group-hover/av:brightness-95",
   dual: "absolute inset-0 box-border size-full overflow-hidden rounded-full border-2 border-white font-bold text-white group-hover/av:brightness-95",
 };
 const AVATAR_DOT =
   "avatar-online-dot pointer-events-none absolute z-[2] box-border size-2.5 rounded-full border-2 border-white bg-green-500";
 const AVATAR_BTN = "group/av cursor-pointer border-0 bg-transparent p-0";
-const AVATAR_BTN_SINGLE = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-size,54px)]";
+const AVATAR_BTN_SINGLE = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-size,48px)]";
 const AVATAR_BTN_SINGLE_RING = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-story-outer,52px)]";
-const AVATAR_BTN_DUAL = "absolute top-0 size-[var(--chat-list-avatar-size,54px)] overflow-visible";
+const AVATAR_BTN_DUAL = "absolute top-0 size-[var(--chat-list-avatar-size,48px)] overflow-visible";
 const AVATAR_BTN_DUAL_RING = "absolute top-0 size-[var(--chat-list-avatar-story-outer,52px)] overflow-visible";
 
 /** یک آواتار (با تصویر یا حرف اول و رنگ). storyRing: 'unseen' | 'seen' | null برای بوردر استوری. */
@@ -1347,7 +1347,7 @@ function ChatsListContent({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-base leading-tight [@media(max-width:420px)]:text-[15px]">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-[15px] leading-tight">
                       <span
                         className={cn(
                           "min-w-0 flex-1 truncate",
@@ -1416,7 +1416,7 @@ function ChatsListContent({
                       )}
                       <span
                         className={cn(
-                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-xs leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
+                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-[11px] leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
                           isSelectedRow ? "font-semibold text-primary/70" : "font-normal text-slate-400"
                         )}
                       >
@@ -1443,13 +1443,13 @@ function ChatsListContent({
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
-                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-[15px] font-normal leading-[1.35] text-slate-500 [@media(max-width:420px)]:text-sm">
+                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-[13px] font-normal leading-[1.4] text-slate-500">
                       {peopleLine && !hasMessagePreview && !typingStatus && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
                           title={peopleLine}
                         >
-                          <span className="min-w-0 truncate align-middle text-[13px] font-normal text-slate-500">{peopleLine}</span>
+                          <span className="min-w-0 truncate align-middle text-xs font-normal text-slate-500">{peopleLine}</span>
                           {showPeopleSep && (
                             <span className="mx-1 shrink-0 select-none text-[10px] leading-none text-slate-400" aria-hidden="true">
                               ·
@@ -1521,7 +1521,7 @@ function ChatsListContent({
                       {displayUnreadCount > 0 && (
                         <span className={STATUS_ICONS}>
                           <span
-                            className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-[6px] text-[13px] font-medium leading-none text-white [font-feature-settings:'ss02']"
+                            className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-[6px] text-xs font-medium leading-none text-white [font-feature-settings:'ss02']"
                             aria-label={`${displayUnreadCount} پیام خوانده‌نشده`}
                           >
                             {displayUnreadCount > 99 ? "99+" : displayUnreadCount}

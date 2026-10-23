@@ -855,11 +855,11 @@ export default function TicketsSidebar({
                 </div>
               </div>
             </div>
-            <p className="m-0 min-w-0 flex-1 text-[15px] font-medium text-slate-900">پروفایل خود را در حامی تکمیل کنید</p>
+            <p className="m-0 min-w-0 flex-1 text-[13px] font-medium text-slate-900">پروفایل خود را در حامی تکمیل کنید</p>
             <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                className="cursor-pointer rounded-xl border-0 bg-primary px-3.5 py-2 text-[0.8rem] font-medium text-white active:opacity-90"
+                className="cursor-pointer rounded-xl border-0 bg-primary px-3 py-1.5 text-xs font-medium text-white active:opacity-90"
                 onClick={() => navigate("/chat-profile")}
               >
                 تکمیل پروفایل
@@ -1008,7 +1008,7 @@ export default function TicketsSidebar({
               <div className="flex w-full min-w-0 flex-col">
                 <div className="relative flex h-12 items-center justify-between">
                   <HeaderUserInfo />
-                  <h2 className="tickets-sidebar__beta-title pointer-events-none absolute inset-x-0 m-0 text-center text-[17px] font-semibold text-slate-900">
+                  <h2 className="tickets-sidebar__beta-title pointer-events-none absolute inset-x-0 m-0 text-center text-base font-semibold text-slate-900">
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                     ) : (
@@ -1019,7 +1019,7 @@ export default function TicketsSidebar({
                 <button
                   type="button"
                   onClick={handleOpenSearch}
-                  className="mb-1 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-slate-200/70 px-3 text-[15px] text-slate-500 [font-family:inherit]"
+                  className="mb-1 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-slate-200/70 px-3 text-sm text-slate-500 [font-family:inherit]"
                   aria-label="جستجو"
                 >
                   <SearchIcon className="h-[18px] w-[18px]" />
@@ -1030,7 +1030,7 @@ export default function TicketsSidebar({
                   const unreadOn = betaListFilter === "unread";
                   const tab = (on) =>
                     cn(
-                      "relative flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent text-[15px] [font-family:inherit]",
+                      "relative flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent text-sm [font-family:inherit]",
                       on ? "font-semibold text-primary after:absolute after:inset-x-6 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary after:content-['']" : "text-slate-500"
                     );
                   return (

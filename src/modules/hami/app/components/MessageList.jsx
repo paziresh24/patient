@@ -2191,7 +2191,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     !hasQuickChatAction ? getPaziresh24LinkPreview(bodyText) : null;
 
   const messageBodyClass = classNames(
-    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-[15px] leading-[1.5] text-slate-900 [word-break:break-word] md:mb-1 md:text-[15px] md:leading-normal",
+    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-sm leading-[1.55] text-slate-900 [word-break:break-word] md:mb-1 md:text-sm md:leading-normal",
     "[&_p]:mb-[0.5em] [&_p]:mt-0 [&_p:last-child]:mb-0",
     isCompactBubble && "inline !m-0 p-0 !leading-[1.45]",
     isP24System && "text-[13px] text-inherit [&_*]:text-[13px] [&_*]:text-inherit",
