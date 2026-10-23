@@ -335,10 +335,9 @@ const Recommend = ({ config, ownSlug }: Props) => {
 
   return (
     <div className="flex flex-col space-y-3" data-testid="local-private-specialists">
-      {/* Same green heading as the profile card, where the suggestion converts better than in this modal. */}
-      <div className="px-3 py-2 text-white bg-green-600 border border-green-700 rounded-md">
-        <Text className="text-sm font-bold leading-6">{localPrivateSpecialistsTitle(config)}</Text>
-      </div>
+      <Text fontSize="sm" fontWeight="bold" className="leading-6">
+        {localPrivateSpecialistsTitle(config)}
+      </Text>
       {isLoading ? (
         <div className="flex pb-5 overflow-auto no-scroll space-s-3">
           <Skeleton w="15rem" h="13rem" rounded="lg" className="min-w-[15rem]" />

@@ -60,9 +60,48 @@ describe('planCandidates: a group of the profile doctor\'s own clinic (centerIds
     expect(result.preferred.map(doctor => doctor._group)).toEqual([0, 1]);
   });
 
-  it('clinic colleagues come first, ahead of the named doctors', () => {
-    const saman = Object.fromEntries(['colleague', 'named'].map(slug => [slug, { in_person_availability: { booking_available: true, nearest_time_slot: '2026-10-24T10:00:00+03:30' } }]));
-    expect(assemblePlan(result, saman, clinicPlan, config.includeExpertise).map(planSlug)).toEqual(['colleague', 'named']);
+  const bookable = (slot: string) => ({ in_person_availability: { booking_available: true, nearest_time_slot: slot } });
+
+  it('clinic colleagues come first, ahead of the named doctors, with the CLINIC\'s own slot', () => {
+    const saman = {
+      colleague: { ...bookable('2026-10-26T08:00:00+03:30'), centers: [{ id: CLINIC, availability_status: { booking_available: true, nearest_time_slot: '2026-10-24T10:00:00+03:30' } }] },
+      named: bookable('2026-10-24T09:00:00+03:30'),
+    };
+    const list = assemblePlan(result, saman, clinicPlan, config.includeExpertise);
+    expect(list.map(planSlug)).toEqual(['colleague', 'named']);
+    expect(list[0]._slot).toBe('2026-10-24T10:00:00+03:30');
+  });
+
+  it('a colleague bookable only at ANOTHER center is not shown as «this clinic»', () => {
+    const saman = {
+      // overall flag true (other center), the clinic itself closed — the case that said «همین کلینیک» but opened a closed booking
+      colleague: {
+        ...bookable('2026-10-26T08:15:00+03:30'),
+        centers: [
+          { id: CLINIC, availability_status: { booking_available: false, nearest_time_slot: '2026-10-26T08:15:00+03:30' } },
+          { id: 'hospital', availability_status: { booking_available: true, nearest_time_slot: '2026-10-28T08:20:00+03:30' } },
+        ],
+      },
+      named: bookable('2026-10-24T09:00:00+03:30'),
+    };
+    const list = assemblePlan(result, saman, clinicPlan, config.includeExpertise);
+    // not in the clinic group: if shown at all it is an ordinary office doctor, with the aggregate slot
+    expect(list.filter(doctor => doctor._tier === 'preferred').map(planSlug)).toEqual(['named']);
+    expect(list.find(doctor => planSlug(doctor) === 'colleague')?._tier).toBe('office');
+  });
+
+  it('the same colleague can still come as an ordinary office doctor (bookable elsewhere), never twice', () => {
+    const saman = {
+      colleague: {
+        ...bookable('2026-10-26T08:15:00+03:30'),
+        centers: [{ id: CLINIC, availability_status: { booking_available: false } }, { id: 'hospital', availability_status: { booking_available: true } }],
+      },
+      named: bookable('2026-10-24T09:00:00+03:30'),
+    };
+    const withOffices = planCandidates([hit(OWN, atClinic()), hit('colleague', atClinic()), hit('named', { centers: elsewhere })], [], clinicConfig, OWN);
+    const list = assemblePlan(withOffices, saman, clinicPlan, config.includeExpertise);
+    expect(list.map(planSlug)).toEqual(['named', 'colleague']);
+    expect(list.map(doctor => doctor._tier)).toEqual(['preferred', 'office']);
   });
 });
 
