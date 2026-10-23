@@ -980,9 +980,9 @@ export default function TicketsSidebar({
       >
         <div
           className={cn(
-            "tickets-sidebar__top-overlay pointer-events-auto absolute inset-x-0 top-0 z-20 bg-slate-100 before:!hidden after:!hidden [&>*]:relative [&>*]:z-[1]",
+            "tickets-sidebar__top-overlay pointer-events-auto absolute inset-x-0 top-0 z-20 bg-white before:!hidden after:!hidden [&>*]:relative [&>*]:z-[1]",
             "pt-[env(safe-area-inset-top,0px)]",
-            isListLayout ? "px-2.5" : "px-2"
+            isListLayout ? "px-0" : "px-2"
           )}
           ref={topOverlayRef}
         >
@@ -990,7 +990,7 @@ export default function TicketsSidebar({
             className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:!hidden"
             ref={headerIslandRef}
           >
-            <div className="box-border flex h-14 min-w-0 max-w-full shrink-0 items-center justify-between gap-2 overflow-visible px-2.5">
+            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "px-3" : "h-14 items-center px-2.5")}>
             {isSearchOpen ? (
               <>
                 <button
@@ -1005,46 +1005,51 @@ export default function TicketsSidebar({
                 <h2 className="m-0 min-w-0 flex-1 text-start text-base font-medium text-slate-900">جستجو</h2>
               </>
             ) : isListLayout ? (
-              <>
-                <h2 className="tickets-sidebar__beta-title m-0 min-w-0 text-xl font-bold text-slate-900">
-                  {connectionLine ? (
-                    <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
-                  ) : (
-                    "پیام‌ها"
-                  )}
-                </h2>
-                <div className="flex shrink-0 items-center gap-1">
-                  {(() => {
-                    const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
-                    const on = betaListFilter === "unread";
-                    return (
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        className={cn(
-                          "tickets-sidebar__beta-chip me-1 inline-flex h-8 flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[13px] [font-family:inherit]",
-                          on ? "is-on border-primary bg-primary text-white" : "border-slate-200 bg-white text-slate-700"
-                        )}
-                        onClick={() => setBetaListFilter(on ? "all" : "unread")}
-                      >
+              <div className="flex w-full min-w-0 flex-col">
+                <div className="relative flex h-12 items-center justify-between">
+                  <HeaderUserInfo />
+                  <h2 className="tickets-sidebar__beta-title pointer-events-none absolute inset-x-0 m-0 text-center text-[17px] font-semibold text-slate-900">
+                    {connectionLine ? (
+                      <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
+                    ) : (
+                      "پیام‌ها"
+                    )}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenSearch}
+                  className="mb-1 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-slate-200/70 px-3 text-[15px] text-slate-500 [font-family:inherit]"
+                  aria-label="جستجو"
+                >
+                  <SearchIcon className="h-[18px] w-[18px]" />
+                  جستجو
+                </button>
+                {(() => {
+                  const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
+                  const unreadOn = betaListFilter === "unread";
+                  const tab = (on) =>
+                    cn(
+                      "relative flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent text-[15px] [font-family:inherit]",
+                      on ? "font-semibold text-primary after:absolute after:inset-x-6 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary after:content-['']" : "text-slate-500"
+                    );
+                  return (
+                    <div className="flex w-full">
+                      <button type="button" className={tab(!unreadOn)} onClick={() => setBetaListFilter("all")}>
+                        همه
+                      </button>
+                      <button type="button" className={tab(unreadOn)} onClick={() => setBetaListFilter("unread")}>
                         خوانده‌نشده
                         {unreadCount > 0 ? (
-                          <span className={cn("tickets-sidebar__beta-chip-count min-w-[18px] rounded-full px-[5px] text-center text-[11px] leading-[18px]", on ? "bg-white text-primary" : "bg-primary text-white")}>
+                          <span className="min-w-[20px] rounded-full bg-slate-400 px-1.5 text-center text-xs leading-5 text-white">
                             {unreadCount > 99 ? "99+" : unreadCount.toLocaleString("fa-IR")}
                           </span>
                         ) : null}
                       </button>
-                    );
-                  })()}
-                  <SidebarSearchRefreshIsland
-                    onOpenSearch={handleOpenSearch}
-                    onRefresh={handleRefresh}
-                    loading={loading}
-                    ticketsCount={tickets.length}
-                  />
-                  <HeaderUserInfo />
-                </div>
-              </>
+                    </div>
+                  );
+                })()}
+              </div>
             ) : (
               <>
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 [&>div]:min-w-0 [&>div]:overflow-hidden">

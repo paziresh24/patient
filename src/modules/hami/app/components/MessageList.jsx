@@ -560,7 +560,7 @@ const TS_TICK_DOUBLE =
 /** حباب پیام: رنگ و سایه بر اساس نوع پیام (حباب خودم = رنگ اصلی سایت، دیگران = سفید) */
 const BUBBLE_TONE = {
   other: "bg-white text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
-  owner: "bg-[#dfe9ff] text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
+  owner: "bg-[#e3f6cf] text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)]",
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
   auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
   smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
@@ -2104,7 +2104,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       : classNames(
           isMediaOnlyMessage ? "rounded-[18px]" : "rounded-2xl md:rounded-[18px]",
           !hasBodyContent && !isMediaOnlyMessage && "md:rounded-t-[10px]",
-          isMine ? "rounded-es-[6px] md:rounded-es-[6px]" : "rounded-ee-[6px] md:rounded-ee-[6px]"
+          isMine ? "rounded-es-[4px] md:rounded-es-[4px]" : "rounded-ee-[4px] md:rounded-ee-[4px]"
         );
   const bubbleClassName = classNames(
     "message-item__bubble relative my-0.5",
@@ -2146,7 +2146,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         : bubbleTone === "private"
           ? "text-indigo-500 opacity-[0.85]"
           : bubbleTone === "owner"
-            ? "text-primary/80"
+            ? "text-green-700/70"
             : "text-slate-400";
   const tsIconClass = isMediaOnlyMessage
     ? TS_ICON_MEDIA

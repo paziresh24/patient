@@ -7,8 +7,9 @@
 .chat-page,
 .chat-page-skeleton,
 .chats-shell__wallpaper {
-  /* the site's page grey; the messenger used to paint a pastel gradient here */
-  background-color: #f2f2f2;
+  /* Telegram-like day wallpaper: soft green-to-blue gradient */
+  background-color: #cfe1cd;
+  background-image: linear-gradient(165deg, #dbe8c6 0%, #c8dfd0 48%, #b5d1e3 100%);
 }
 
 .chat-page {
