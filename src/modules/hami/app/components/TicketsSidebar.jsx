@@ -11,7 +11,6 @@ import { getMyProfile } from "../api/profile";
 import { useQuickChatUserOpener } from "../hooks/useQuickChatUserOpener";
 import { useCurrentUser } from "../context/CurrentUserContext";
 // import { useStories } from "../context/StoriesContext";
-import HeaderUserInfo from "./HeaderUserInfo";
 import { ExternalPushPreviewAnchor } from "./GlobalExternalAlerts";
 import ChatsList from "./ChatsList";
 import GlassLoadIndicator from "./GlassLoadIndicator";
@@ -38,7 +37,6 @@ import toast from "react-hot-toast";
 import cn from "@/common/utils/classNames";
 import { betaArchiveEnabled } from "../utils/betaArchive";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
-import "./TicketsSidebar.css"; // فقط قواعد header-user (HeaderUserInfo) تا آن فایل هم تبدیل شود
 import SearchIcon from "@/common/components/icons/search";
 import CloseIcon from "@/common/components/icons/close";
 import BackIcon from "@/common/components/icons/back";
@@ -1006,9 +1004,8 @@ export default function TicketsSidebar({
               </>
             ) : isListLayout ? (
               <div className="flex w-full min-w-0 flex-col">
-                <div className="relative flex h-12 items-center justify-between">
-                  <HeaderUserInfo />
-                  <h2 className="tickets-sidebar__beta-title pointer-events-none absolute inset-x-0 m-0 text-center text-base font-semibold text-slate-900">
+                <div className="relative flex h-12 items-center justify-center">
+                  <h2 className="tickets-sidebar__beta-title m-0 text-center text-base font-semibold text-slate-900">
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                     ) : (
