@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchTicketsWithPerson } from "../utils/fetchTicketsWithPerson";
-import { formatPersianDateSmart } from "../utils/persianDate";
+import { formatChatListTime } from "../utils/persianDate";
 import { toPersianDigits } from "../utils/persianDate";
 import { getChatListPreviewPlainText } from "../utils/chatListPreview";
 import cn from "@/common/utils/classNames";
@@ -75,7 +75,7 @@ export default function UserProfileChatsList({
   return (
     <section className="flex flex-col gap-2" aria-label="گفتگوهای مشترک">
       <header className="flex items-center justify-between gap-2 px-1 pb-0 pt-0.5">
-        <span className="text-sm font-medium text-primary">گفتگوهای مشترک</span>
+        <span className="text-[14px] font-semibold text-primary">گفتگوهای مشترک</span>
         {!loading && (
           <span
             className={cn(
@@ -101,11 +101,11 @@ export default function UserProfileChatsList({
           <p className="m-0 text-[15px] font-medium text-slate-900">گفتگوی مشترکی ندارید</p>
         </div>
       ) : (
-        <div className="flex flex-col divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <div className="flex flex-col divide-y divide-slate-100 overflow-hidden rounded-xl bg-white">
           {tickets.map((ticket) => {
             const isActive =
               currentTicketId != null && Number(currentTicketId) === Number(ticket.id);
-            const timeLabel = formatPersianDateSmart(ticket.updated_at || ticket.created_at);
+            const timeLabel = formatChatListTime(ticket.updated_at || ticket.created_at);
             return (
               <button
                 key={ticket.id}
@@ -118,10 +118,10 @@ export default function UserProfileChatsList({
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                   <span className="truncate text-[15px] font-medium text-slate-900">{getTicketTitle(ticket)}</span>
-                  <span className="truncate text-[0.8rem] leading-[1.45] text-slate-500">{getTicketPreview(ticket)}</span>
+                  <span className="truncate text-[14px] leading-5 text-slate-500">{getTicketPreview(ticket)}</span>
                 </div>
                 {timeLabel ? (
-                  <span className="shrink-0 whitespace-nowrap pt-0.5 text-[0.72rem] text-slate-400">{timeLabel}</span>
+                  <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-slate-400">{timeLabel}</span>
                 ) : null}
               </button>
             );

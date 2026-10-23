@@ -125,9 +125,9 @@ export default function UserProfileCard({
         onClick={() => handleOpenQuickChatUser(quickChatUser, { tickets: sharedTickets })}
         icon={
           isQuickChatLoading ? (
-            <span className="inline-block size-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
+            <span className="inline-block size-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden />
           ) : (
-            <QuickChatIcon size={15} />
+            <QuickChatIcon size={24} />
           )
         }
       />
@@ -141,7 +141,7 @@ export default function UserProfileCard({
         label={linkLabel}
         title={linkLabel}
         icon={
-          <Link2 size={18} strokeWidth={2} aria-hidden />
+          <Link2 size={24} strokeWidth={1.5} aria-hidden />
         }
       />
     );

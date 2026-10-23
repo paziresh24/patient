@@ -81,20 +81,20 @@ function shouldSkipTicketActionsMenuForEventTarget(target) {
   const roleButton = target.closest("[role='button']");
   return !!(roleButton && !roleButton.hasAttribute("data-chat-row"));
 }
-const CHAT_LIST_AVATAR_SIZE = 48;
+const CHAT_LIST_AVATAR_SIZE = 52;
 
 // Sizes live in CSS vars set on the list root (phone-first: 46 / 42 / 38px). Fallbacks keep the avatar
 // sane when it renders outside the list (the ChatPeek portal).
 const LIST_ROOT_VARS =
-  "[--chat-list-avatar-size:48px] [--chat-list-avatar-dual-width:72px] [--chat-list-item-pad-y:9px] [--chat-list-item-pad-x:14px] [--chat-list-item-gap:12px] [--chat-list-content-gap:2px] [--chat-list-time-width:4.35em] [--hami-story-ring-pad:3px] " +
+  // Telegram mobile: 52px avatar, 70px row, 12px gaps; one fixed avatar column so every name starts on the same line
+  "[--chat-list-avatar-size:52px] [--chat-list-avatar-dual-width:52px] [--chat-list-item-pad-y:9px] [--chat-list-item-pad-x:12px] [--chat-list-item-gap:12px] [--chat-list-content-gap:3px] [--chat-list-time-width:4.35em] [--hami-story-ring-pad:2px] " +
   "[--chat-list-avatar-story-outer:calc(var(--chat-list-avatar-size)_+_2_*_var(--hami-story-ring-pad))] " +
-  "[@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-size:46px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-avatar-dual-width:69px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-y:10px] [@media(min-width:361px)_and_(max-width:420px)]:[--chat-list-item-pad-x:10px] " +
-  "[@media(max-width:360px)]:[--chat-list-avatar-size:42px] [@media(max-width:360px)]:[--chat-list-avatar-dual-width:63px] [@media(max-width:360px)]:[--chat-list-item-pad-y:9px] [@media(max-width:360px)]:[--chat-list-item-pad-x:8px] [@media(max-width:360px)]:[--chat-list-item-gap:8px]";
+  "[@media(max-width:360px)]:[--chat-list-avatar-size:48px] [@media(max-width:360px)]:[--chat-list-avatar-dual-width:48px] [@media(max-width:360px)]:[--chat-list-item-pad-x:10px] [@media(max-width:360px)]:[--chat-list-item-gap:10px]";
 
 const ROW_BASE =
-  "relative flex min-h-[56px] [@media(max-width:360px)]:min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
+  "relative flex min-h-[70px] [@media(max-width:360px)]:min-h-[66px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
   // thin separator that starts after the avatar, like Telegram
-  "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:hidden " +
+  "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:h-px after:bg-black/[0.06] last:after:hidden " +
   "[@media(hover:hover)_and_(pointer:fine)]:[contain-intrinsic-size:auto_62px] [@media(hover:hover)_and_(pointer:fine)]:[contain:layout_style_paint] [@media(hover:hover)_and_(pointer:fine)]:[content-visibility:auto]";
 
 const SELECT_ACTION_BTN =
@@ -304,8 +304,8 @@ const AVATAR_DOT =
 const AVATAR_BTN = "group/av cursor-pointer border-0 bg-transparent p-0";
 const AVATAR_BTN_SINGLE = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-size,48px)]";
 const AVATAR_BTN_SINGLE_RING = "relative inline-flex shrink-0 items-center justify-center overflow-visible size-[var(--chat-list-avatar-story-outer,52px)]";
-const AVATAR_BTN_DUAL = "absolute top-0 size-[var(--chat-list-avatar-size,48px)] overflow-visible";
-const AVATAR_BTN_DUAL_RING = "absolute top-0 size-[var(--chat-list-avatar-story-outer,52px)] overflow-visible";
+const AVATAR_BTN_DUAL = "absolute size-[calc(var(--chat-list-avatar-size,52px)_*_0.7)] overflow-visible";
+const AVATAR_BTN_DUAL_RING = "absolute size-[calc(var(--chat-list-avatar-size,52px)_*_0.7_+_4px)] overflow-visible";
 
 /** یک آواتار (با تصویر یا حرف اول و رنگ). storyRing: 'unseen' | 'seen' | null برای بوردر استوری. */
 function TicketUserAvatar({
@@ -651,16 +651,13 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
     return (
       <div
         className={cn(
-          "relative w-[var(--chat-list-avatar-dual-width,69px)] shrink-0 overflow-visible",
-          ownerRing || assigneeRing
-            ? "h-[var(--chat-list-avatar-story-outer,52px)]"
-            : "h-[var(--chat-list-avatar-size,46px)]"
+          "relative size-[var(--chat-list-avatar-size,52px)] shrink-0 overflow-visible"
         )}
       >
         <button
           type="button"
           data-avatar-btn
-          className={cn(AVATAR_BTN, ownerRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "start-0 z-[2]")}
+          className={cn(AVATAR_BTN, ownerRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "bottom-0 start-0 z-[2]")}
           onClick={(e) => {
             e.stopPropagation();
             onAvatarClick?.(ticket.owner?.remote_id, {
@@ -674,7 +671,7 @@ function TicketListAvatar({ ticket, currentUserRemoteId, avatarImages, isOnline,
         <button
           type="button"
           data-avatar-btn
-          className={cn(AVATAR_BTN, assigneeRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "start-[calc(var(--chat-list-avatar-dual-width,69px)_-_var(--chat-list-avatar-size,46px))] z-[1]")}
+          className={cn(AVATAR_BTN, assigneeRing ? AVATAR_BTN_DUAL_RING : AVATAR_BTN_DUAL, "end-0 top-0 z-[1]")}
           onClick={(e) => {
             e.stopPropagation();
             onAvatarClick?.(ticket.assignee?.remote_id, {
@@ -742,6 +739,8 @@ function ChatsListContent({
   canParticipate = false,
   currentUserRemoteId = null,
   hideNames = false,
+  // search results carry no reliable status: no «waiting for reply» dot there
+  showWaitingDot = true,
   onPinToggle = null,
   pinningTicketId = null,
   onArchiveToggle = null,
@@ -1189,7 +1188,6 @@ function ChatsListContent({
           const isMarkedUnread = !isSelected && ticket.marked_unread === true && displayUnreadCount === 0;
           const isChecked = selectedIds.has(ticket.id);
           const isSelectedRow = !!isSelected && !selectionMode;
-          const isHighlighted = isSelectedRow || isActive;
           const isPinning = pinningTicketId === ticket.id;
           const isClosed = ticketStatus === 5;
           const isMenuOpen = openMenuTicketId === ticket.id;
@@ -1207,7 +1205,7 @@ function ChatsListContent({
               className={cn(
                 ROW_BASE,
                 // مثل تلگرام: ردیف انتخاب‌شده/منتظر پاسخ روشن، و روی ردیف‌های دیگر hover فقط با ماوس
-                isHighlighted
+                isSelectedRow
                   ? "bg-primary/[0.06]"
                   : isChecked
                     ? "bg-primary/[0.12]"
@@ -1347,11 +1345,11 @@ function ChatsListContent({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-base leading-tight">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden text-[15px] leading-5">
                       <span
                         className={cn(
-                          "min-w-0 flex-1 truncate",
-                          isSelectedRow ? "font-semibold text-primary" : "font-medium text-slate-900"
+                          "min-w-0 truncate",
+                          isSelectedRow ? "font-semibold text-primary" : "font-semibold text-slate-900"
                         )}
                         title={rowParts.conversationTitle}
                       >
@@ -1405,19 +1403,10 @@ function ChatsListContent({
                       )}
                     </h3>
                     <div className="flex shrink-0 items-center gap-[5px]">
-                      {isPinned && !hideNames && (
-                        <span
-                          className="inline-flex shrink-0 items-center justify-center leading-[0] text-primary [&_svg]:size-3"
-                          title="سنجاق شده"
-                          aria-label="سنجاق شده"
-                        >
-                          <IconPin filled />
-                        </span>
-                      )}
                       <span
                         className={cn(
-                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-xs leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
-                          isSelectedRow ? "font-semibold text-primary/70" : "font-normal text-slate-400"
+                          "flex-none whitespace-nowrap text-xs leading-5 [font-feature-settings:'ss02']",
+                          isSelectedRow ? "font-medium text-primary/70" : "font-normal text-slate-400"
                         )}
                       >
                         {time}
@@ -1443,7 +1432,7 @@ function ChatsListContent({
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
-                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-sm font-normal leading-[1.4] text-slate-500">
+                    <div className="flex min-h-5 w-full min-w-0 items-center gap-1.5 text-sm font-normal leading-5 text-slate-500">
                       {peopleLine && !hasMessagePreview && !typingStatus && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
@@ -1460,22 +1449,22 @@ function ChatsListContent({
                       {typingStatus ? (
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[8px] font-semibold",
-                            typingStatus === "typing" ? "bg-teal-600/[0.14] text-teal-600" : "bg-red-600/[0.14] text-red-600"
+                            "inline-flex min-w-0 flex-1 items-center gap-1 truncate text-sm",
+                            "text-primary"
                           )}
                           aria-live="polite"
                         >
                           {typingStatus === "typing" && (
                             <>
                               <span className="inline-flex shrink-0" aria-hidden>
-                                <EditIcon className="h-[9px] w-[9px]" />
+                                <EditIcon className="h-3.5 w-3.5" />
                               </span>
                               در حال نوشتن...
                             </>
                           )}
                           {typingStatus === "recording" && (
                             <>
-                              <TicketPreviewAudioIcon className="text-red-600" />
+                              <TicketPreviewAudioIcon className="text-primary" />
                               در حال ضبط صدا...
                             </>
                           )}
@@ -1513,15 +1502,26 @@ function ChatsListContent({
                           )}
                         </div>
                       )}
+                      {showWaitingDot && isActive && ticket.ticket_status != null && !isSelectedRow && !isMarkedUnread && !(displayUnreadCount > 0) && (
+                        // waiting for a reply: a small accent dot in the badge slot instead of tinting the whole row
+                        <span className={STATUS_ICONS} title="منتظر پاسخ" aria-label="منتظر پاسخ">
+                          <span className="inline-block size-2.5 rounded-full bg-primary" />
+                        </span>
+                      )}
+                      {isPinned && !hideNames && !(showWaitingDot && isActive && ticket.ticket_status != null) && !isMarkedUnread && !(displayUnreadCount > 0) && (
+                        <span className={cn(STATUS_ICONS, "text-slate-400 [&_svg]:size-[18px] [&_svg]:rotate-45")} title="سنجاق شده" aria-label="سنجاق شده">
+                          <IconPin />
+                        </span>
+                      )}
                       {isMarkedUnread && (
                         <span className={STATUS_ICONS}>
-                          <span className="inline-block size-3 rounded-full bg-primary" aria-label="خوانده‌نشده" />
+                          <span className="inline-block size-[22px] rounded-full bg-primary" aria-label="خوانده‌نشده" />
                         </span>
                       )}
                       {displayUnreadCount > 0 && (
                         <span className={STATUS_ICONS}>
                           <span
-                            className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-[6px] text-xs font-medium leading-none text-white [font-feature-settings:'ss02']"
+                            className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold leading-none text-white [font-feature-settings:'ss02']"
                             aria-label={`${displayUnreadCount} پیام خوانده‌نشده`}
                           >
                             {displayUnreadCount > 99 ? "99+" : displayUnreadCount}

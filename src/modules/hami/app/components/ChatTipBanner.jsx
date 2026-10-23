@@ -17,7 +17,7 @@ export default function ChatTipBanner({ text, onDismiss, p24 = betaP24SenderEnab
   return (
     <div
       className={classNames(
-        "mb-3 flex animate-doctor-fade-up items-start justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] leading-[1.7] text-slate-700",
+        "mx-2.5 mb-3 flex animate-doctor-fade-up items-start justify-between gap-2.5 rounded-[18px] border-0 bg-white px-3.5 py-2.5 text-[14px] leading-[1.55] text-slate-800 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
         p24 ? "relative mx-auto w-fit max-w-[85%] font-normal" : "sticky top-2 z-[4] font-medium",
         hideClose && "flex-col items-stretch"
       )}

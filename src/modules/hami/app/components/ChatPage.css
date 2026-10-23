@@ -42,18 +42,7 @@
   /* نقطه‌ی کاملاً شفاف درست روی لبه‌ی بالای ردیف پاسخ‌های سریع (کادر پایین از --compose-height حدود ۴ پیکسل کوتاه‌تر می‌نشیند) */
   --fade-clear: calc(var(--compose-height, 120px) - 4px);
   --fade-zone: 24px;
-  -webkit-mask-image: linear-gradient(
-    to top,
-    transparent 0,
-    transparent var(--fade-clear),
-    #000 calc(var(--fade-clear) + var(--fade-zone))
-  );
-  mask-image: linear-gradient(
-    to top,
-    transparent 0,
-    transparent var(--fade-clear),
-    #000 calc(var(--fade-clear) + var(--fade-zone))
-  );
+
   /* ته فهرست: آخرین پیام حدود ۸ پیکسل بالای پاسخ‌های سریع (حاشیه‌ی خود پیام‌ها ۱۳ پیکسل است) */
   padding-bottom: calc(var(--fade-clear) - 6px);
 }
@@ -69,18 +58,7 @@
 .chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list {
   /* پنل دسکتاپ فاصله‌ی پایین بیشتری دارد: آخرین پیام همان حدود ۸ پیکسل بالای پاسخ‌های سریع */
   padding-bottom: calc(var(--fade-clear) - 13px);
-  -webkit-mask-image: linear-gradient(
-    to top,
-    transparent 0,
-    transparent var(--fade-clear),
-    #000 calc(var(--fade-clear) + var(--fade-zone))
-  );
-  mask-image: linear-gradient(
-    to top,
-    transparent 0,
-    transparent var(--fade-clear),
-    #000 calc(var(--fade-clear) + var(--fade-zone))
-  );
+
 }
 .chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list.chat-page__list--at-end {
   -webkit-mask-image: none;

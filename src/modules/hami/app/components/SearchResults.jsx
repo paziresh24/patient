@@ -13,31 +13,19 @@ import { isBrowserOffline } from "../utils/offline";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import cn from "@/common/utils/classNames";
 import SearchIcon from "@/common/components/icons/search";
-import UsersIcon from "@/common/components/icons/users";
-import ChatIcon from "@/common/components/icons/chat";
 import ChevronIcon from "@/common/components/icons/chevron";
-import ListLinesIcon from "../icons/ListLinesIcon";
 
-const SECTION_ICON = {
-  user: UsersIcon,
-  title: ListLinesIcon,
-  message: ChatIcon,
-};
 
 /** ChatsList inside search results: same rows as the main list (flat white, hairline separators). */
 const RESULTS_CHATS_LIST_CLASS = "flex w-full flex-col items-stretch bg-white p-0";
 
+// Telegram search: a thin grey band names each group of results
+// eslint-disable-next-line no-unused-vars
 function SearchSectionHeader({ type, label, count }) {
-  const Icon = SECTION_ICON[type] || ChatIcon;
   return (
-    <h3 className="m-0 flex items-center justify-start gap-1.5 px-4 pb-2 pt-4 text-start text-sm font-medium text-primary">
-      <Icon className="size-5 shrink-0" aria-hidden />
+    <h3 className="m-0 flex items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 text-start text-[14px] font-medium text-slate-500">
       <span className="min-w-0 flex-1">{label}</span>
-      {count > 0 && (
-        <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 px-1.5 text-[11px] font-medium text-primary">
-          {count}
-        </span>
-      )}
+      {count > 0 && <span className="shrink-0 text-[13px] font-normal text-slate-400">{count.toLocaleString("fa-IR")}</span>}
     </h3>
   );
 }
@@ -167,8 +155,8 @@ function SearchListUserAvatar({ user, avatarImages }) {
         remoteId={user.remote_id}
         fullName={getUserDisplayName(user)}
         avatarUrl={url}
-        className="size-[38px]"
-        style={{ fontSize: 15 }}
+        className="size-12"
+        style={{ fontSize: 18 }}
       />
     </div>
   );
@@ -182,7 +170,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
       <div
         role="button"
         tabIndex={loading ? -1 : 0}
-        className="group flex min-h-14 cursor-pointer items-center gap-3 border-b border-slate-100 bg-white px-4 py-2.5 text-start font-[inherit] [-webkit-tap-highlight-color:transparent] active:bg-slate-50 aria-disabled:pointer-events-none aria-disabled:cursor-wait aria-disabled:opacity-75"
+        className="group flex min-h-[70px] cursor-pointer items-center gap-3 border-b border-slate-100 bg-white px-3 py-2.5 text-start font-[inherit] [-webkit-tap-highlight-color:transparent] active:bg-slate-50 aria-disabled:pointer-events-none aria-disabled:cursor-wait aria-disabled:opacity-75"
         onClick={() => {
           if (loading || user?.remote_id == null) return;
           onOpen?.(user, { tickets });
@@ -337,10 +325,10 @@ function SearchResultsContent({
     const isIdle = trimmedQuery.length < 3;
 
     return (
-      <div className="search-results motion-content-enter flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 pb-8 pt-6 text-start">
+      <div className="search-results motion-content-enter flex flex-1 flex-col items-center justify-start overflow-y-auto px-4 pb-8 pt-16 text-start">
         <div className="flex w-[min(100%,300px)] flex-col items-center gap-2 text-center">
-          <div className="mb-1 flex size-14 items-center justify-center rounded-full bg-slate-100 text-slate-400" aria-hidden>
-            <SearchIcon className="h-7 w-7" />
+          <div className="mb-1 flex items-center justify-center text-slate-300" aria-hidden>
+            <SearchIcon className="h-12 w-12" />
           </div>
           <p className="m-0 text-center text-[15px] font-medium leading-[1.45] text-slate-900">
             {isIdle ? "جستجو در گفتگوها" : "نتیجه‌ای یافت نشد"}
@@ -413,6 +401,7 @@ function SearchResultsContent({
                           currentUserRemoteId={currentUserRemoteId}
                           externalAvatarImages={avatarImages}
                           className={RESULTS_CHATS_LIST_CLASS}
+                          showWaitingDot={false}
                         />
                       )}
                     </div>
@@ -443,6 +432,7 @@ function SearchResultsContent({
               currentUserRemoteId={currentUserRemoteId}
               externalAvatarImages={avatarImages}
               className={RESULTS_CHATS_LIST_CLASS}
+              showWaitingDot={false}
             />
           </div>
         );

@@ -38,15 +38,15 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
 
   return (
     <div
-      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call my-0.5 flex w-full ${out ? "justify-start" : "justify-end"}`}
+      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call mt-2 flex w-full px-2.5 ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
-      <div className={`message-item__bubble vc-bubble flex min-w-[168px] max-w-[80%] items-center gap-3 rounded-2xl px-3 py-2 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] ${out ? "rounded-es-[4px] bg-[#effdde]" : "rounded-ee-[4px] bg-white"}`}>
+      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[80%] items-center gap-3 rounded-[18px] py-2 pe-2 ps-3 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] after:absolute after:bottom-0 after:h-[14px] after:w-[9px] after:content-[''] ${out ? "rounded-es-[4px] bg-[#effdde] after:-right-[8px] after:bg-[#effdde] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]" : "rounded-ee-[4px] bg-white after:-left-[8px] after:bg-white after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"}`}>
         <div className="vc-bubble__text flex min-w-0 flex-1 flex-col">
-          <span className="vc-bubble__title text-sm font-medium">
+          <span className="vc-bubble__title text-[15px] font-medium leading-5">
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}
           </span>
-          <span className="vc-bubble__meta inline-flex items-center gap-1 text-[11px] text-slate-500">
+          <span className="vc-bubble__meta mt-0.5 inline-flex items-center gap-1 text-[13px] leading-[18px] text-slate-500">
             <CallArrowIcon
               className={`vc-bubble__arrow vc-bubble__arrow--${connected ? "ok" : "fail"} h-3.5 w-3.5 ${connected ? "text-green-600" : "text-red-600"}`}
               out={out}
@@ -56,8 +56,8 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
           </span>
         </div>
         {canCallAgain && (
-          <button type="button" className="vc-bubble__again flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-black/[0.06] text-slate-700 active:bg-black/10" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
-            <PhoneIcon className="h-4 w-4" aria-hidden="true" />
+          <button type="button" className="vc-bubble__again flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-primary active:bg-black/[0.06]" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
+            <PhoneIcon className="h-6 w-6" aria-hidden="true" />
           </button>
         )}
       </div>

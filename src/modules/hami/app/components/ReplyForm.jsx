@@ -185,7 +185,7 @@ const CLEAR_BTN =
 const ICON_SWAP =
   "absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.34,1.35,0.64,1)]";
 const QR_CHIP =
-  "max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-white px-3 py-1.5 font-[inherit] text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(0,0,0,0.14)] [-webkit-touch-callout:none]";
+  "h-8 max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-slate-100 px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 active:bg-slate-200 [-webkit-touch-callout:none]";
 const QR_MENU_ITEM =
   "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-1 py-3.5 text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 active:bg-slate-50";
 const DOCK_ROW =
@@ -837,6 +837,7 @@ export default function ReplyForm({
     });
   }, []);
   const typedPrefix = (text || "").trim();
+  const hasComposeIndicators = !!(composeIndicators && (composeIndicators.showPaid || composeIndicators.showQuickChat || composeIndicators.showMarham));
   const suggestedQuickReply = useMemo(() => {
     if (!betaQuickReplyEnabled || slashQuery !== null || typedPrefix.length < 2 || typedPrefix.includes("\n")) return null;
     // هم با اسم پاسخ (مثلاً «پیگ») و هم با اول خود متن (مثلاً «ببخ») پیدا می‌شود
@@ -2326,10 +2327,15 @@ export default function ReplyForm({
     return firstLine ? formatMessageBody(firstLine) : "";
   }, [quotedMessage?.content, quotedMessage?.body]);
 
+  // the badges (paid / quick chat) sit in the chip row when it is shown, else float above the bar
+  const qrChipRowShown =
+    betaQuickReplyEnabled && canQuickReply && !isEditing && !quickReplyOpen && !isRecording && !audioBlob && !learnOffer &&
+    !suggestedQuickReply && !typedPrefix && uploadedFiles.length === 0;
+
   return (
     <form
       ref={formRef}
-      className="relative w-full shrink-0 bg-transparent px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="relative w-full shrink-0 bg-white px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(0,0,0,0.08)]"
       dir="rtl"
       onSubmit={handleSend}
     >
@@ -2392,11 +2398,22 @@ export default function ReplyForm({
           {starterChips.length > 0 && (
             <div className="mx-3 mb-0.5 text-[11.5px] text-slate-500">پاسخ‌های پیشنهادی — با یک لمس مال شما می‌شوند</div>
           )}
-          <div className="scrollbar-auto-hide mx-2 mb-1.5 flex gap-1.5 overflow-x-auto py-0.5" role="list" aria-label="پاسخ‌های سریع پرکاربرد">
+          <div className="scrollbar-auto-hide mx-1 mb-1 flex gap-1.5 overflow-x-auto py-0.5" role="list" aria-label="پاسخ‌های سریع پرکاربرد">
+            {hasComposeIndicators ? (
+              <ChatPageComposeIndicators
+                placement="chip"
+                showPaid={composeIndicators.showPaid}
+                showQuickChat={composeIndicators.showQuickChat}
+                showMarham={composeIndicators.showMarham}
+                onPaidClick={composeIndicators.onPaidClick}
+                onQuickChatClick={composeIndicators.onQuickChatClick}
+                onMarhamClick={composeIndicators.onMarhamClick}
+              />
+            ) : null}
             {/* «افزودن» اول ردیف، تا هر چند پاسخ سریع که باشد همیشه دم دست بماند */}
             <button
               type="button"
-              className={cn(QR_CHIP, "flex h-7 w-7 items-center justify-center !px-0 text-primary")}
+              className={cn(QR_CHIP, "flex w-8 items-center justify-center !px-0 text-primary")}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => window.dispatchEvent(new Event("openAddQuickReplyModal"))}
               aria-label="افزودن پاسخ سریع"
@@ -2554,7 +2571,7 @@ export default function ReplyForm({
         </div>
       )}
       <div className="relative flex w-full min-w-0 items-end gap-1.5 md:gap-2">
-        {!isAudioMode && tagsIslandCollapsed &&
+        {!isAudioMode && tagsIslandCollapsed && !(qrChipRowShown && hasComposeIndicators) &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
             composeIndicators?.showQuickChat ||
@@ -2587,7 +2604,7 @@ export default function ReplyForm({
             )}
           </div>
         )}
-      <div className="order-1 min-w-0 flex-1 rounded-3xl bg-white shadow-[0_1px_3px_rgba(0,0,0,0.14)] transition focus-within:ring-1 focus-within:ring-primary max-md:ps-[46px]">
+      <div className="order-1 min-w-0 flex-1 bg-transparent">
         {quotedMessage && (
           <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3.5 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -2759,7 +2776,7 @@ export default function ReplyForm({
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
                   showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary"
                 )}
-                placeholder={showCopilotGhost ? "" : uploadedFiles.length > 0 ? "توضیح بنویسید ..." : canQuickReply && !isEditing && !betaQuickReplyEnabled ? "پیام… یا / برای پاسخ سریع" : "پیامی بنویسید ..."}
+                placeholder={showCopilotGhost ? "" : uploadedFiles.length > 0 ? "توضیح" : canQuickReply && !isEditing && !betaQuickReplyEnabled ? "پیام… یا / برای پاسخ سریع" : "پیام"}
                 value={text}
                 onChange={handleInputChange}
                 onPaste={handlePaste}
@@ -2905,7 +2922,7 @@ export default function ReplyForm({
         </div>
       </div>
       <div
-        className="relative flex shrink-0 items-end self-end pb-0.5 max-md:absolute max-md:bottom-1 max-md:start-1 max-md:z-[2] max-md:pb-0"
+        className="relative order-3 flex shrink-0 items-end self-end pb-1"
       >
         {betaHolding && !betaLocked && holdModeRef.current === "voice" && (
           <span className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] z-[10060] mx-auto flex w-fit animate-bounce-slow flex-col items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-2 text-primary shadow-card" aria-hidden>
@@ -2915,7 +2932,11 @@ export default function ReplyForm({
         )}
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
-          className="relative flex shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 h-10 w-10 md:h-11 md:w-11"
+          className={cn(
+            "relative flex h-10 w-10 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60",
+            // Telegram: the mic is a plain grey icon; it turns into a filled blue send button once there is something to send
+            primaryActionIsSend || isAudioMode ? "bg-primary text-white enabled:active:bg-primary/90" : "bg-transparent text-slate-500 enabled:active:bg-black/[0.06]"
+          )}
           onClick={(e) => {
             if (suppressClickRef.current) {
               suppressClickRef.current = false;
@@ -3057,8 +3078,8 @@ export default function ReplyForm({
       <Modal
         isOpen={attachSheetOpen}
         onClose={() => setAttachSheetOpen(false)}
-        title="افزودن پیوست"
-        bodyClassName="!px-0 !pb-2 !pt-0"
+        noHeader
+        bodyClassName="!px-0 !pb-0 !pt-0"
         name="reply-attach"
       >
         {attachSheetOpen ? (

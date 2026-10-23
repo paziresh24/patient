@@ -52,6 +52,27 @@ export function formatPersianDateSmart(dateInput, now = new Date()) {
   );
 }
 
+/**
+ * تاریخ مثل تلگرام: امسال «۲۱ مهر»، سال‌های دیگر «۲۱ مهر ۱۴۰۳».
+ * short=true (ستون زمان لیست): سال‌های دیگر «۱۴۰۳/۰۷/۲۱» تا ستون باریک بماند.
+ */
+export function formatPersianDayMonth(dateInput, now = new Date(), { short = false } = {}) {
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return "";
+  const sameYear = getPersianYear(date) === getPersianYear(now);
+  if (sameYear) {
+    return toPersianDigits(date.toLocaleDateString("fa-IR-u-ca-persian", { day: "numeric", month: "long" }));
+  }
+  if (short) {
+    return toPersianDigits(
+      date.toLocaleDateString("fa-IR-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit" })
+    );
+  }
+  return toPersianDigits(
+    date.toLocaleDateString("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric" })
+  );
+}
+
 function startOfLocalDay(dateInput) {
   const date = dateInput instanceof Date ? new Date(dateInput) : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return null;
@@ -105,7 +126,7 @@ export function formatChatListTime(dateInput, now = new Date()) {
     return PERSIAN_WEEKDAYS[date.getDay()] || "";
   }
 
-  return formatPersianDateSmart(date, now);
+  return formatPersianDayMonth(date, now, { short: true });
 }
 
 /**

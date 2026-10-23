@@ -309,7 +309,7 @@ export default function ForwardDestinationSheet({
     <div className="forward-destination-sheet relative flex h-full max-h-full min-h-0 w-full flex-auto flex-col overflow-hidden bg-transparent" dir="rtl">
       <div className="forward-destination-sheet__header flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 pb-3 pt-1">
         <div className="forward-destination-sheet__header-text min-w-0">
-          <h2 className="forward-destination-sheet__title m-0 text-base font-bold leading-8 text-slate-900">
+          <h2 className="forward-destination-sheet__title m-0 text-[17px] font-semibold leading-8 text-slate-900">
             {forwardCount > 1 ? `بازارسال ${forwardCount} پیام` : "بازارسال به گفتگو"}
           </h2>
         </div>
@@ -408,7 +408,7 @@ export default function ForwardDestinationSheet({
           )
         ) : (
           <>
-            <p className="forward-destination-sheet__section-label m-0 shrink-0 px-4 pb-2 pt-1 text-[0.72rem] font-semibold text-slate-500">آخرین گفتگوها</p>
+            <p className="forward-destination-sheet__section-label m-0 shrink-0 bg-slate-50 px-4 py-1.5 text-[14px] font-medium text-slate-500">آخرین گفتگوها</p>
             <ChatsListWithoutRouter
               tickets={recentTickets}
               loading={recentLoading && recentTickets.length === 0}
@@ -417,8 +417,9 @@ export default function ForwardDestinationSheet({
               onSelectTicket={handleSelectTicket}
               onRetry={fetchRecentTickets}
               listRef={recentListRef}
-              className="forward-destination-sheet__chats-list scrollbar-auto-hide flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto overflow-x-hidden px-1 [-webkit-overflow-scrolling:touch]"
+              className="forward-destination-sheet__chats-list scrollbar-auto-hide flex min-h-0 flex-1 basis-0 flex-col overflow-y-auto overflow-x-hidden px-0 [-webkit-overflow-scrolling:touch]"
               currentUserRemoteId={currentUserRemoteId}
+              showWaitingDot={false}
             />
           </>
         )}

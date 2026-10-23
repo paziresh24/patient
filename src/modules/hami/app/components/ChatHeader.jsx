@@ -71,15 +71,15 @@ const VOICE_CALL_BTN =
 
 // آیتم‌های منوی سه‌نقطه
 const MENU_ITEM =
-  "chat-header__more-item flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2.5 text-start text-sm font-medium text-slate-800 transition-colors [direction:rtl] enabled:hover:bg-slate-100 enabled:active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:text-slate-500";
+  "chat-header__more-item flex h-12 w-full min-w-0 cursor-pointer items-center gap-4 whitespace-nowrap border-0 bg-transparent px-4 text-start text-[15px] font-normal text-slate-900 transition-colors [direction:rtl] enabled:hover:bg-slate-100 enabled:active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:shrink-0 [&_svg]:text-slate-500";
 const MENU_ITEM_DANGER =
-  "chat-header__more-item chat-header__more-item--danger flex w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-3 py-2.5 text-start text-sm font-medium text-red-600 transition-colors [direction:rtl] enabled:hover:bg-red-50 enabled:active:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:text-red-600";
+  "chat-header__more-item chat-header__more-item--danger flex h-12 w-full min-w-0 cursor-pointer items-center gap-4 whitespace-nowrap border-0 bg-transparent px-4 text-start text-[15px] font-normal text-red-600 transition-colors [direction:rtl] enabled:hover:bg-red-50 enabled:active:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:shrink-0 [&_svg]:text-red-600";
 const MENU_SPINNER =
   "inline-block h-5 w-5 rounded-full border-2 border-red-600/30 border-t-red-600 animate-spin";
 const PERSON_META_SEP =
   "hidden";
 const PRESENCE =
-  "min-w-0 basis-full truncate text-xs font-normal leading-[1.3] text-slate-500";
+  "min-w-0 basis-full truncate text-[13px] font-normal leading-[18px] text-slate-500";
 const INDICATOR_IN_TITLE = "-ms-px hidden shrink-0 [@media(min-width:769px)]:block";
 
 function toPersianDigits(n) {
@@ -517,7 +517,7 @@ export default function ChatHeader({
     const btn = moreBtnRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const menuHeight = 12 + moreMenuItemCount * 44;
+    const menuHeight = 12 + moreMenuItemCount * 48;
     const padding = 8;
     const edgePad = 12;
     const vw = document.documentElement.clientWidth;
@@ -529,21 +529,15 @@ export default function ChatHeader({
 
     const isMobileMenu = vw <= 767;
     const menuMinW = isMobileMenu ? (vw <= 399 ? 168 : 192) : 240;
-    const menuTargetW = isMobileMenu ? (vw <= 399 ? 200 : 220) : 280;
-    const menuMaxW = Math.min(isMobileMenu ? 260 : 320, vw - 2 * edgePad);
-    let menuWidth = Math.max(menuMinW, Math.min(menuTargetW, menuMaxW));
-    let menuLeft = rect.right - menuWidth;
-    if (menuLeft < edgePad) menuLeft = edgePad;
-    if (menuLeft + menuWidth > vw - edgePad) menuLeft = vw - edgePad - menuWidth;
-    if (menuLeft < edgePad) menuWidth = vw - 2 * edgePad;
 
     setMenuPosition({
-      top: openDown ? Math.min(rect.bottom + padding, maxTop) : undefined,
+      top: openDown ? Math.min(rect.top + 4, maxTop) : undefined,
       bottom: openDown
         ? undefined
         : Math.min(vh - rect.top + padding, vh - minBottom),
-      left: menuLeft,
-      width: menuWidth,
+      // Telegram: the menu hangs from the ⋮ corner and is as wide as its longest row
+      left: Math.max(edgePad, Math.min(rect.left, vw - edgePad - menuMinW)),
+      maxWidth: vw - 2 * edgePad,
     });
   }, [moreMenuItemCount]);
 
@@ -748,7 +742,7 @@ export default function ChatHeader({
             alt={otherName || ""}
           />
         </button>
-        {showAvatarOnlineDot && (
+        {false && showAvatarOnlineDot && (
           <span
             className={classNames(
               "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
@@ -775,7 +769,7 @@ export default function ChatHeader({
     <>
       {typingStatus && (
         <span
-          className={classNames("me-1 inline-flex align-middle", typingStatus === "recording" ? "text-red-600" : "text-teal-600")}
+          className={classNames("me-1 inline-flex align-middle", "text-primary")}
           aria-live="polite"
         >
           {typingStatus === "recording" ? "در حال ضبط صدا…" : "در حال نوشتن…"}
@@ -785,7 +779,7 @@ export default function ChatHeader({
         <ConnectionStatusLine line={connectionLine} className={PRESENCE} />
       ) : null}
       {!typingStatus && !connectionLine && (otherIsOnline || lastSeenText) ? (
-        <span className={otherIsOnline ? "text-green-600" : undefined} title={otherIsOnline ? "آنلاین" : lastSeenText}>
+        <span className={otherIsOnline ? "text-primary" : undefined} title={otherIsOnline ? "آنلاین" : lastSeenText}>
           {otherIsOnline ? "آنلاین" : lastSeenText}
         </span>
       ) : null}
@@ -816,7 +810,7 @@ export default function ChatHeader({
   return (
     <>
       <AppBar
-        className="chat-header !top-2 mx-2 mt-2 !w-auto rounded-2xl shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
+        className="chat-header shadow-[0_1px_0_rgba(0,0,0,0.08)]"
         backButton={!isDesktopSplit}
         onBackClick={() => navigate("/chats")}
         backBadge={unreadElsewhere}
@@ -866,14 +860,15 @@ export default function ChatHeader({
               {moreMenuOpen &&
                 createPortal(
                   <div
-                    className="chat-header__more-menu fixed z-[10001] min-w-[200px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [direction:rtl]"
+                    className="chat-header__more-menu fixed z-[10001] min-w-[220px] overflow-hidden rounded-xl border-0 bg-white py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.18)] [direction:rtl] animate-doctor-pop"
                     ref={menuPortalRef}
                     style={{
                       position: "fixed",
                       top: menuPosition.top,
                       bottom: menuPosition.bottom,
                       left: menuPosition.left,
-                      width: menuPosition.width,
+                      width: "max-content",
+                      maxWidth: menuPosition.maxWidth,
                     }}
                   >
                     {betaCompactTopEnabled && vardast.available ? (

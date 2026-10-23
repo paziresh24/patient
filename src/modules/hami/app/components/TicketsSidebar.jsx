@@ -65,6 +65,8 @@ const PROFILE_PROMPT_DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 // const SMART_INTAKE_PROMPT_DISMISSED_KEY = "hami_smart_intake_prompt_dismissed_until";
 // const SMART_INTAKE_PROMPT_DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 
+const toPersianDigitsSafe = (n) => String(n ?? "").replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+
 function loadSearchFromStorage() {
   try {
     const raw = sessionStorage.getItem(SEARCH_CACHE_KEY);
@@ -831,52 +833,38 @@ export default function TicketsSidebar({
           <>
         <ExternalPushPreviewAnchor variant="sidebar" />
         {showProfileBanner && (
+          // Telegram's suggestion row («Set your birthday…»): bold title, grey line, a close at the end; the row opens it
           <div
-            className="mb-0 flex shrink-0 items-center gap-3 border-0 border-b border-slate-100 bg-white px-4 py-2.5"
-            role="region" aria-label="پیام پروفایل">
-            <div className="w-20 shrink-0" aria-hidden>
-              <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/[0.08]">
-                <div className="h-full shrink-0 rounded-s-full bg-yellow-500 transition-[width] duration-200" style={{ width: "25%" }} />
-                <div className="flex min-w-0 flex-1">
-                  <span
-                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 1 && "rounded-none border-s-0 bg-yellow-500")}
-                  />
-                  <span
-                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 2 && "rounded-none border-s-0 bg-yellow-500")}
-                  />
-                  <span
-                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 3 && "rounded-none border-s-0 bg-yellow-500")}
-                  />
-                  <span
-                    className={cn("min-w-0 flex-1 border-s border-black/[0.12] bg-transparent transition-colors first:border-s-0", filledCount >= 4 && "rounded-none border-s-0 bg-yellow-500")}
-                  />
-                </div>
-              </div>
+            className="relative flex shrink-0 cursor-pointer items-center gap-3 bg-white py-2.5 pe-2 ps-4 after:absolute after:bottom-0 after:end-0 after:start-4 after:h-px after:bg-black/[0.06] active:bg-slate-50"
+            role="button"
+            tabIndex={0}
+            aria-label="تکمیل پروفایل"
+            onClick={() => navigate("/chat-profile")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") navigate("/chat-profile");
+            }}
+          >
+            <div className="min-w-0 flex-1">
+              <p className="m-0 text-[15px] font-semibold leading-5 text-slate-900">پروفایل خود را تکمیل کنید</p>
+              <p className="m-0 mt-0.5 truncate text-[13px] leading-[18px] text-slate-500">
+                {toPersianDigitsSafe(filledCount)} از ۴ بخش کامل شده؛ بیماران راحت‌تر شما را پیدا می‌کنند
+              </p>
             </div>
-            <p className="m-0 min-w-0 flex-1 text-[13px] font-medium text-slate-900">پروفایل خود را در حامی تکمیل کنید</p>
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                className="cursor-pointer rounded-xl border-0 bg-primary px-3 py-1.5 text-xs font-medium text-white active:opacity-90"
-                onClick={() => navigate("/chat-profile")}
-              >
-                تکمیل پروفایل
-              </button>
-              <button
-                type="button"
-                className="flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
-                onClick={() => {
-                  try {
-                    localStorage.setItem(PROFILE_PROMPT_DISMISSED_KEY, String(Date.now() + PROFILE_PROMPT_DISMISS_MS));
-                  } catch (_) {}
-                  setProfileBannerDismissed(true);
-                }}
-                aria-label="بستن"
-                title="بستن (تا یک هفته نمایش داده نمی‌شود)"
-              >
-                <CloseIcon className="h-[18px] w-[18px]" />
-              </button>
-            </div>
+            <button
+              type="button"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 active:bg-black/[0.06]"
+              onClick={(e) => {
+                e.stopPropagation();
+                try {
+                  localStorage.setItem(PROFILE_PROMPT_DISMISSED_KEY, String(Date.now() + PROFILE_PROMPT_DISMISS_MS));
+                } catch (_) {}
+                setProfileBannerDismissed(true);
+              }}
+              aria-label="بستن"
+              title="بستن (تا یک هفته نمایش داده نمی‌شود)"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
           </div>
         )}
         {/* {showSmartIntakeBanner && (
@@ -1005,7 +993,7 @@ export default function TicketsSidebar({
             ) : isListLayout ? (
               <div className="flex w-full min-w-0 flex-col">
                 <div className="relative flex h-12 items-center justify-center">
-                  <h2 className="tickets-sidebar__beta-title m-0 text-center text-base font-semibold text-slate-900">
+                  <h2 className="tickets-sidebar__beta-title m-0 text-center text-[17px] font-semibold text-slate-900">
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                     ) : (
@@ -1016,29 +1004,30 @@ export default function TicketsSidebar({
                 <button
                   type="button"
                   onClick={handleOpenSearch}
-                  className="mb-1 flex h-9 w-full cursor-pointer items-center gap-2 rounded-[10px] border-0 bg-slate-200/70 px-3 text-sm text-slate-500 [font-family:inherit]"
+                  className="mb-1.5 flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-slate-100 px-2.5 text-[15px] text-slate-400 [font-family:inherit] active:bg-slate-200/70"
                   aria-label="جستجو"
                 >
-                  <SearchIcon className="h-[18px] w-[18px]" />
+                  <SearchIcon className="h-[18px] w-[18px] text-slate-400" />
                   جستجو
                 </button>
                 {(() => {
                   const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
                   const unreadOn = betaListFilter === "unread";
+                  // Telegram folder tabs: start-aligned, the indicator is as wide as the label and rounded on top
                   const tab = (on) =>
                     cn(
-                      "relative flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent text-sm [font-family:inherit]",
-                      on ? "font-semibold text-primary after:absolute after:inset-x-6 after:bottom-0 after:h-[3px] after:rounded-full after:bg-primary after:content-['']" : "text-slate-500"
+                      "relative flex h-10 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-3 text-[15px] font-medium [font-family:inherit]",
+                      on ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-[3px] after:bg-primary after:content-['']" : "text-slate-500"
                     );
                   return (
-                    <div className="flex w-full">
+                    <div className="-mx-3 flex w-[calc(100%+24px)] px-1 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]">
                       <button type="button" className={tab(!unreadOn)} onClick={() => setBetaListFilter("all")}>
                         همه
                       </button>
                       <button type="button" className={tab(unreadOn)} onClick={() => setBetaListFilter("unread")}>
                         خوانده‌نشده
                         {unreadCount > 0 ? (
-                          <span className="min-w-[20px] rounded-full bg-slate-400 px-1.5 text-center text-xs leading-5 text-white">
+                          <span className={cn("min-w-[18px] rounded-full px-1 text-center text-[11px] font-semibold leading-[18px] text-white", unreadOn ? "bg-primary" : "bg-slate-400")}>
                             {unreadCount > 99 ? "99+" : unreadCount.toLocaleString("fa-IR")}
                           </span>
                         ) : null}

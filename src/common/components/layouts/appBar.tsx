@@ -56,7 +56,9 @@ export const AppBar = ({
         'line-clamp-1',
         // collapsing (profile) titles are a step smaller than page titles
         isApp &&
-          (largeTitle
+          (subtitle
+            ? '!text-[16px] !leading-5 text-[#222]'
+            : largeTitle
             ? '!text-[18px] !leading-7 text-[#222]'
             : titleRevealed !== undefined
             ? '!text-[16px] !leading-6 text-[#222]'
@@ -145,7 +147,7 @@ export const AppBar = ({
           {subtitle ? (
             <div className="flex min-w-0 flex-col">
               {titleText}
-              <div className="line-clamp-1 text-xs leading-4 text-slate-500">{subtitle}</div>
+              <div className="mt-0.5 line-clamp-1 text-[13px] leading-[18px] text-slate-500">{subtitle}</div>
             </div>
           ) : (
             titleText

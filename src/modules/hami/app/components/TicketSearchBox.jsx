@@ -8,18 +8,14 @@ import { getApiUrl } from "../api/client";
 import cn from "@/common/utils/classNames";
 import SearchIcon from "@/common/components/icons/search";
 import CloseIcon from "@/common/components/icons/close";
-import UsersIcon from "@/common/components/icons/users";
-import ChatIcon from "@/common/components/icons/chat";
-import ListLinesIcon from "../icons/ListLinesIcon";
 
 const DEBOUNCE_MS = 300;
 
-const SCOPE_ICON = "h-4 w-4";
 const SEARCH_SCOPES = [
-  { id: "all", label: "همه", icon: <SearchIcon className={SCOPE_ICON} /> },
-  { id: "titles", label: "عنوان", icon: <ListLinesIcon className={SCOPE_ICON} /> },
-  { id: "users", label: "کاربر", icon: <UsersIcon className={SCOPE_ICON} /> },
-  { id: "messages", label: "پیام", icon: <ChatIcon className={SCOPE_ICON} /> },
+  { id: "all", label: "همه" },
+  { id: "titles", label: "گفتگوها" },
+  { id: "users", label: "افراد" },
+  { id: "messages", label: "پیام‌ها" },
 ];
 
 const TicketSearchBox = forwardRef(function TicketSearchBox(
@@ -138,17 +134,17 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
     <div
       className={cn(
         "ticket-search-box motion-content-enter group relative flex shrink-0 flex-col items-stretch bg-transparent",
-        compact ? "p-0" : "px-2.5 pb-2"
+        compact ? "p-0" : "px-3"
       )}
       dir="rtl"
     >
-      <div className={cn("flex flex-col", compact ? "gap-0" : "gap-2")}>
+      <div className={cn("flex flex-col", compact ? "gap-0" : "gap-1.5")}>
         <div className="relative">
           <span
-            className="pointer-events-none absolute start-3 top-1/2 inline-flex -translate-y-1/2 text-slate-400 transition-colors duration-200 group-focus-within:text-primary"
+            className="pointer-events-none absolute start-2.5 top-1/2 inline-flex -translate-y-1/2 text-slate-400"
             aria-hidden
           >
-            <SearchIcon className="h-5 w-5" />
+            <SearchIcon className="h-[18px] w-[18px]" />
           </span>
           <input
             ref={inputRef}
@@ -156,10 +152,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
             inputMode="search"
             enterKeyHint="search"
             className={cn(
-              "w-full border border-slate-200 bg-white text-start text-slate-900 outline-none transition-colors duration-150 placeholder:text-slate-400 focus:border-primary",
-              compact
-                ? "min-h-[40px] rounded-xl py-[7px] ps-10 pe-9 text-[0.875rem]"
-                : "min-h-[44px] rounded-xl py-2.5 ps-10 pe-10 text-[0.9375rem]"
+              "h-9 w-full appearance-none rounded-[10px] border-0 bg-slate-100 pe-9 ps-9 text-start text-[15px] text-slate-900 shadow-none outline-none ring-0 placeholder:text-slate-400 focus:outline-none focus:ring-0 focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
             )}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -170,12 +163,12 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           {value && !isSearching && (
             <button
               type="button"
-              className="absolute end-2 top-1/2 -mt-[14px] flex size-7 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 transition-colors duration-150 active:bg-black/[0.06]"
+              className="absolute end-1.5 top-1/2 -mt-[12px] flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-slate-400 p-0 text-white transition-colors duration-150 active:bg-slate-500"
               onClick={clearSearch}
               aria-label="پاک کردن جستجو"
               title="پاک کردن"
             >
-              <CloseIcon className="h-4 w-4" />
+              <CloseIcon className="h-3.5 w-3.5" />
             </button>
           )}
           {isSearching && (
@@ -186,16 +179,16 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           )}
         </div>
         {!hideScopes && (
-          <div className="flex flex-wrap items-center justify-start gap-1.5" role="group" aria-label="محدوده جستجو">
+          <div className="-mx-3 flex items-center justify-start px-1 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]" role="group" aria-label="محدوده جستجو">
             {SEARCH_SCOPES.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className={cn(
-                  "group/scope inline-flex h-8 cursor-pointer flex-row items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[13px] transition-colors duration-150 [font-family:inherit]",
+                  "relative inline-flex h-10 cursor-pointer items-center whitespace-nowrap border-0 bg-transparent px-3 text-[15px] font-medium transition-colors duration-150 [font-family:inherit]",
                   (lockedScope || scope) === item.id
-                    ? "border-primary bg-primary text-white"
-                    : "border-slate-200 bg-white text-slate-700 active:bg-slate-50"
+                    ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-[3px] after:bg-primary after:content-['']"
+                    : "text-slate-500"
                 )}
                 onClick={() => {
                   if (lockedScope) return;
@@ -204,9 +197,6 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
                 aria-pressed={(lockedScope || scope) === item.id}
                 disabled={!!lockedScope}
               >
-                <span className="inline-flex items-center justify-center" aria-hidden>
-                  {item.icon}
-                </span>
                 <span>{item.label}</span>
               </button>
             ))}

@@ -76,7 +76,8 @@ import {
   stripQuickChatTokensForDisplay,
 } from "../utils/easybookPayment";
 import { isBrowserOffline } from "../utils/offline";
-import { formatPersianDateSmart } from "../utils/persianDate.js";
+import { formatPersianDateSmart, formatPersianDayMonth } from "../utils/persianDate.js";
+import { POPUP_MENU, POPUP_MENU_ITEM } from "../styles/popupMenu.js";
 import { copyMessageTextsToClipboard } from "../utils/copyMessageText";
 import {
   downloadMessageAttachment,
@@ -159,7 +160,7 @@ function isMobileMessageInteraction() {
 const MESSAGE_LONG_PRESS_MS = 500;
 const MESSAGE_LONG_PRESS_MOVE_TOLERANCE = 10;
 const ACTIONS_MENU_VIEWPORT_PADDING = 8;
-const ACTIONS_MENU_ITEM_HEIGHT = 44;
+const ACTIONS_MENU_ITEM_HEIGHT = 48;
 /** جلوگیری از کلیک/لمس ghost بعد از باز شدن منو (موبایل ~300ms) */
 const ACTIONS_MENU_GHOST_CLICK_MS = 450;
 
@@ -508,7 +509,7 @@ function formatDateLabel(dateInput) {
 
   if (sameDay(d, today)) return "امروز";
   if (sameDay(d, yesterday)) return "دیروز";
-  return formatPersianDateSmart(d);
+  return formatPersianDayMonth(d);
 }
 
 /**
@@ -540,8 +541,7 @@ const RICH_TEXT = [
   "[&_a:not(.ticket-link-button):not(.wp-block-button__link):hover]:no-underline",
 ].join(" ");
 
-const MENU_ITEM =
-  "flex w-full cursor-pointer items-center gap-2.5 border-none bg-transparent px-3.5 py-2.5 text-start font-[inherit] text-[13px] font-medium text-slate-800 transition-colors duration-150 [direction:rtl] hover:enabled:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70";
+const MENU_ITEM = POPUP_MENU_ITEM;
 const AVATAR_CLASS =
   "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
 
@@ -565,20 +565,21 @@ const BUBBLE_TONE = {
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
   auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
   smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
-  p24: "border-none bg-white text-slate-600",
+  p24: "border-none bg-white text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
 };
+
+/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the wallpaper, white medium text */
+const SERVICE_CHIP = "bg-[rgba(74,88,112,0.34)] text-white";
 
 function DateSeparator({ date }) {
   const label = formatDateLabel(date);
   if (!label) return null;
 
   return (
-    <div className="message-date-separator mb-1.5 mt-2 flex items-center gap-1.5 md:mb-2 md:mt-3 md:gap-2">
-      <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
-      <span className="message-date-separator__text whitespace-nowrap rounded-full bg-white px-3 py-1 text-xs font-medium text-slate-600">
+    <div className="message-date-separator my-2 flex justify-center">
+      <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)}>
         {label}
       </span>
-      <div className="message-date-separator__line h-px flex-1 bg-slate-200" />
     </div>
   );
 }
@@ -1305,7 +1306,7 @@ function isFormerOwnerSender(message, ticket, formerOwnerIds) {
   );
 }
 
-const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null }) {
+const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null }) {
   const isOptimisticPending =
     message.isOptimistic &&
     (message.status === "pending" || message.status === "sending");
@@ -1443,17 +1444,17 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
     const systemNode = (
       <div
-        className="message-item relative my-0.5 flex shrink-0 items-end justify-center gap-1.5 overflow-visible md:my-3 md:gap-2"
+        className="message-item relative my-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
         data-message-id={message.id ?? message._messageKey}
       >
         <div
           className={classNames(
             "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
             hasQuickChatAction
-              ? "block max-w-[min(92%,360px)] rounded-2xl border border-slate-200 bg-white px-4 pb-4 pt-3.5 text-start text-xs [@media(max-width:480px)]:max-w-[94%] md:text-[13px]"
+              ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
               : betaP24SenderEnabled
-                ? "inline-flex max-w-[85%] items-center gap-1.5 rounded-2xl border-none bg-white/90 px-3 py-1.5 text-center text-xs text-slate-600"
-                : "inline-flex max-w-[80%] items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 text-center text-xs md:px-4 md:py-2.5 md:text-[13px]"
+                ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[14px] border-none px-2.5 py-[3px] text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
+                : classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[14px] border-none px-2.5 py-[3px] text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
           )}
         >
           {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
@@ -1531,11 +1532,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
             bodyHtml && (
               <>
               <span className="inline-flex items-center gap-1.5">
-                <SystemMessageIcon message={message} />
                 <span
                   className={classNames(
                           "whitespace-pre-wrap [word-break:break-word]",
-                          isReturnVisitResolvedPill && "font-semibold text-emerald-800",
+                          isReturnVisitResolvedPill && "font-semibold",
                           RICH_TEXT
                         )}
                   onClick={(e) => {
@@ -1554,6 +1554,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           <div
             className={classNames(
               "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
+              // Telegram service messages carry no time; quick-chat cards (white) keep theirs
+              !hasQuickChatAction && !isVoiceCallSystemMessage(message) && "!hidden",
               betaP24SenderEnabled
                 ? "m-0 text-[11px] before:me-1 before:content-['·']"
                 : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
@@ -2088,49 +2090,46 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
   // عکس/ویدیوی بدون کپشن: حباب شفاف، ساعت روی رسانه
   const bubblePlainMedia = isMediaOnlyMessage && (bubbleTone === "owner" || bubbleTone === "other");
   const bubblePadClass = isP24System
-    ? ""
+    ? "px-3 pb-1.5 pt-2"
     : isMediaOnlyMessage
       ? "p-0"
       : !hasBodyContent
-        ? "px-2 pb-1.5 pt-[5px] md:px-2.5 md:pb-2 md:pt-1.5"
+        ? "px-2 pb-1.5 pt-1.5"
         : isCompactBubble
-          ? "px-2.5 pb-1.5 pt-2 md:px-3 md:pb-2 md:pt-2.5"
-          : "px-2.5 py-2 md:px-4 md:py-3";
+          ? "px-2.5 pb-1.5 pt-1.5"
+          : "px-2.5 pb-1.5 pt-2";
   // MessageAttachments.css این دو متغیر را برای کشیدن رسانه تا لبهٔ حباب می‌خواند
   const bubblePadVars = isMediaOnlyMessage
     ? "[--bubble-pad-block:0px] [--bubble-pad-inline:0px]"
     : isAttachmentOnlyMessage
       ? "[--bubble-pad-block:8px] [--bubble-pad-inline:8px] md:[--bubble-pad-block:6px]"
       : isCompactBubble
-        ? "[--bubble-pad-block:8px] [--bubble-pad-inline:10px] md:[--bubble-pad-block:10px] md:[--bubble-pad-inline:12px]"
-        : "[--bubble-pad-block:8px] [--bubble-pad-inline:10px] md:[--bubble-pad-block:12px] md:[--bubble-pad-inline:16px]";
+        ? "[--bubble-pad-block:6px] [--bubble-pad-inline:10px]"
+        : "[--bubble-pad-block:8px] [--bubble-pad-inline:10px]";
   const bubbleShapeClass = isP24System
-    ? p24IsLong
-      ? "rounded-[14px]"
-      : "rounded-2xl"
-    : isGrouped
-      ? "rounded-[10px] md:rounded-xl"
-      : classNames(
-          isMediaOnlyMessage ? "rounded-[18px]" : "rounded-2xl md:rounded-[18px]",
-          !hasBodyContent && !isMediaOnlyMessage && "md:rounded-t-[10px]",
-          isMine ? "rounded-es-[4px] md:rounded-es-[4px]" : "rounded-ee-[4px] md:rounded-ee-[4px]"
-        );
+    ? classNames("rounded-[18px]", isGrouped && "rounded-se-[6px]", hasNextInGroup ? "rounded-ee-[6px]" : "rounded-ee-[4px]")
+    : // Telegram: on the sender's side the corners between bubbles of one group are small; the last one gets the tail
+      classNames(
+        "rounded-[18px]",
+        isGrouped && (isMine ? "rounded-ss-[6px]" : "rounded-se-[6px]"),
+        hasNextInGroup ? (isMine ? "rounded-es-[6px]" : "rounded-ee-[6px]") : !isMediaOnlyMessage && !hasAttachments && (isMine ? "rounded-es-[4px]" : "rounded-ee-[4px]")
+      );
   const bubbleClassName = classNames(
-    "message-item__bubble relative my-0.5",
+    "message-item__bubble relative",
     isP24System && "message-item__system-bubble",
     isAttachmentOnlyMessage && "message-item__bubble--attachment-only",
     isImageOnlyMessage && "message-item__bubble--image-only",
     isVideoOnlyMessage && "message-item__bubble--video-only",
     hasAttachments && !hasSenderHeader && "message-item__bubble--attachments-no-header",
-    isGrouped ? "mt-1" : !hasBodyContent && "mt-0",
+
     isP24System
-      ? "block w-auto max-w-[min(85%,640px)] text-center text-[13px] px-4 py-2.5"
+      ? "block w-auto min-w-0 max-w-[80%] text-start md:max-w-[70%]"
       : classNames(
           "min-w-0 [-webkit-touch-callout:none]",
           hasBodyContent ? "w-fit" : "w-auto",
           hasAttachments
             ? "max-w-[min(84%,500px)] overflow-hidden md:max-w-[min(82%,500px)]"
-            : "max-w-[78%] md:max-w-[70%]",
+            : "max-w-[80%] md:max-w-[70%]",
           isAttachmentOnlyMessage &&
             "overflow-hidden [&:has(.audio-attachment)]:min-w-[min(220px,100%)] md:[&:has(.audio-attachment)]:min-w-[min(260px,100%)]",
           isCompactBubble &&
@@ -2140,14 +2139,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         ),
     bubblePadClass,
     bubbleShapeClass,
-    !isP24System &&
-      !hasAttachments &&
+    !hasAttachments &&
       !isMediaOnlyMessage &&
-      !isGrouped &&
-      (bubbleTone === "owner" || bubbleTone === "other") &&
+      !hasNextInGroup &&
+      (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24") &&
       (isMine
-        ? "after:absolute after:-right-[7px] after:bottom-0 after:h-[10px] after:w-[8px] after:bg-[#effdde] after:content-[''] after:[clip-path:polygon(0_0,0_100%,100%_100%)]"
-        : "after:absolute after:-left-[7px] after:bottom-0 after:h-[10px] after:w-[8px] after:bg-white after:content-[''] after:[clip-path:polygon(100%_0,100%_100%,0_100%)]"),
+        ? "after:absolute after:-right-[8px] after:bottom-0 after:h-[14px] after:w-[9px] after:bg-[#effdde] after:content-[''] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]"
+        : "after:absolute after:-left-[8px] after:bottom-0 after:h-[14px] after:w-[9px] after:bg-white after:content-[''] after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
     isHighlighted &&
@@ -2170,15 +2168,21 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     : bubbleTone === "smart" || bubbleTone === "auto" || bubbleTone === "private"
       ? TS_ICON_TONED
       : TS_ICON_DEFAULT;
+  // Telegram private chat: no avatars next to bubbles; they only help a third person (admin) tell the two sides apart
+  const viewerIsParticipant =
+    ticket?.viewer_remote_id != null &&
+    [ticket?.owner?.remote_id, ticket?.assignee?.remote_id].some((rid) => rid != null && Number(rid) === Number(ticket.viewer_remote_id));
   const messageItemClassName = classNames(
-    "message-item relative flex shrink-0 items-end gap-1.5 overflow-visible md:gap-2",
+    "message-item relative flex shrink-0 items-end gap-1.5 overflow-visible px-2.5 md:gap-2",
     isMine ? "message-item--owner" : "message-item--other",
-    isGrouped ? "!my-[3px]" : isP24System ? "my-0.5 md:my-3" : "my-0.5 md:my-1",
-    isP24System ? "message-item--p24-system justify-center" : isMine ? "justify-start" : "justify-end",
+    // Telegram rhythm: 2px between bubbles of one sender, 8px when the sender changes
+    isGrouped ? "mb-0 mt-0.5" : "mb-0 mt-2",
+    // پذیرش۲۴ like a bot in Telegram: an ordinary incoming bubble
+    isP24System ? "message-item--p24-system justify-end" : isMine ? "justify-start" : "justify-end",
     isPrivate && "message-item--private",
     !isP24System && showBotReplyStyle && "message-item--auto-reply",
     isAppearing && "message-item--appearing",
-    selectionMode && "message-item--selecting cursor-pointer ps-[30px]"
+    selectionMode && "message-item--selecting cursor-pointer !ps-10"
   );
 
   const messageAttachmentsEl = hasAttachments ? (
@@ -2208,10 +2212,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     !hasQuickChatAction ? getPaziresh24LinkPreview(bodyText) : null;
 
   const messageBodyClass = classNames(
-    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-[15px] leading-[1.55] text-slate-900 [word-break:break-word] md:mb-1 md:text-[15px] md:leading-normal",
+    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-[15px] leading-[1.4] text-slate-900 [word-break:break-word]",
     "[&_p]:mb-[0.5em] [&_p]:mt-0 [&_p:last-child]:mb-0",
-    isCompactBubble && "inline !m-0 p-0 !leading-[1.45]",
-    isP24System && "text-[13px] text-inherit [&_*]:text-[13px] [&_*]:text-inherit",
+    isCompactBubble && "inline !m-0 p-0 !leading-[1.4]",
+
     RICH_TEXT
   );
   const messageBodyEl = hasBodyContent ? (
@@ -2327,7 +2331,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
       {selectionMode && canSelectMessage && (
         <div
           className={classNames(
-            "pointer-events-none absolute start-0.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 text-white",
+            "pointer-events-none absolute start-2.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 text-white",
             isSelected ? "border-primary bg-primary" : "border-slate-400 bg-white"
           )}
           aria-hidden
@@ -2455,17 +2459,23 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           >
             <div
               className={classNames(
-                "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-[9px] mt-0 md:mt-0.5 md:text-[10px] [direction:rtl]",
+                "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-[11px] leading-4 mt-0 [direction:rtl]",
                 tsToneClass,
                 isCompactBubble && "!mt-0 whitespace-nowrap",
                 isMediaOnlyMessage && "!mt-0 !text-[11px] leading-[1.2]",
-                isP24System && "!text-[10.5px]"
+                isP24System && "!text-[11px]"
               )}
             >
               {message.edited_at && !message.system ? (
-                <span className="me-1 whitespace-nowrap text-[0.7rem] opacity-75">ویرایش‌شده</span>
+                <span className="me-1 whitespace-nowrap opacity-80">ویرایش‌شده</span>
               ) : null}
-              <span>{formatClockTime(message.created_at)}</span>
+              {/* Telegram: incoming bubbles show only the time (tap it for the full date) */}
+              <span
+                className={!isMine ? "cursor-pointer" : undefined}
+                onClick={!isMine ? (e) => showTimeTooltip(e, message.created_at, null) : undefined}
+              >
+                {formatClockTime(message.created_at)}
+              </span>
               {canCancelOutboundUpload ? null : isMine && isOptimisticPending ? (
               <span
                 className={classNames(TS_ICON_BASE, tsIconClass)}
@@ -2484,7 +2494,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               >
                 <RefreshIcon className="h-3.5 w-3.5" />
               </button>
-            ) : (
+            ) : !isMine ? null : (
               <button
                 type="button"
                 className={classNames(TS_ICON_BASE, tsIconClass)}
@@ -2606,7 +2616,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>
       )}
-      {!isMine && showSenderInfo && !isP24System && (() => {
+      {!isMine && showSenderInfo && !isP24System && !viewerIsParticipant && (() => {
         const colorId =
           assigneeAvatarId != null ? assigneeAvatarId : senderId;
         const avatarEl = (
@@ -2639,7 +2649,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           </div>
         );
       })()}
-      {!isMine && !showSenderInfo && !isP24System && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
+      {!isMine && !showSenderInfo && !isP24System && !viewerIsParticipant && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
     </div>
   );
 });
@@ -3556,7 +3566,7 @@ const MessageList = forwardRef(function MessageList({
   }
 
   return (
-    <div className="message-list flex min-h-min w-full flex-col gap-2.5 md:gap-4" dir="rtl">
+    <div className="message-list flex min-h-min w-full flex-col" dir="rtl">
       {easybookPaymentStatus === "unpaid" && (
         <EasybookPaymentBanner
           actionPart={easybookActionPart}
@@ -3572,6 +3582,8 @@ const MessageList = forwardRef(function MessageList({
       {sortedMessages.map((msg, index) => {
         const previous = index > 0 ? sortedMessages[index - 1] : null;
         const isGrouped = shouldGroupMessages(msg, previous);
+        const next = sortedMessages[index + 1] ?? null;
+        const hasNextInGroup = !!next && shouldGroupMessages(next, msg) && !shouldShowDateSeparator(next, msg);
         const showSenderInfo = shouldShowSenderInfo(msg, previous);
         const showDateSeparator = shouldShowDateSeparator(msg, previous);
         const isMine = isMessageFromCurrentUser(msg, effectiveCurrentUserId);
@@ -3583,10 +3595,10 @@ const MessageList = forwardRef(function MessageList({
             {showDateSeparator && <DateSeparator date={msg.created_at} />}
             {unreadAnchor && (msg.id ?? msg._messageKey) === unreadAnchor.key ? (
               <div
-                className="my-3 flex items-center gap-2 text-xs text-primary before:h-px before:flex-1 before:bg-indigo-200 before:content-[''] after:h-px after:flex-1 after:bg-indigo-200 after:content-['']"
+                className="my-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
                 role="separator"
               >
-                <span className="rounded-full bg-indigo-50 px-2.5 py-0.5">{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>
+                <span>{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>
               </div>
             ) : null}
             <MessageItem
@@ -3595,6 +3607,7 @@ const MessageList = forwardRef(function MessageList({
               formerOwnerIds={formerOwnerIds}
               isMine={!!isMine}
               isGrouped={isGrouped}
+              hasNextInGroup={hasNextInGroup}
               showSenderInfo={showSenderInfo}
               avatarImages={avatarImages}
               ticketId={ticketId}
@@ -3663,7 +3676,7 @@ const MessageList = forwardRef(function MessageList({
         const canDownloadAudio = downloadableAudioAttachments.length > 0;
         if (canDownloadAudio) menuItemCount += 1;
         const menuEstHeight = menuItemCount * ACTIONS_MENU_ITEM_HEIGHT + 8;
-        const menuEstWidth = 180;
+        const menuEstWidth = 220;
         const menuPosition = computeActionsMenuFixedStyle({
           anchorX: actionsMenu.anchorX,
           anchorY: actionsMenu.anchorY,
@@ -3677,7 +3690,7 @@ const MessageList = forwardRef(function MessageList({
             <div
               ref={actionsMenuPortalRef}
               className={classNames(
-                "fixed z-[10001] flex min-w-[150px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-card [direction:rtl]",
+                "fixed z-[10001] flex min-w-[200px] flex-col animate-doctor-pop", POPUP_MENU,
                 actionsMenuInputBlocked && "pointer-events-none"
               )}
               role="menu"
@@ -3686,7 +3699,7 @@ const MessageList = forwardRef(function MessageList({
               onPointerUpCapture={shieldGhostMenuActivation}
               style={{
                 ...menuPosition,
-                minWidth: "150px",
+                minWidth: "200px",
                 zIndex: 10002,
               }}
             >
@@ -3907,7 +3920,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="delete"
-                className={classNames(MENU_ITEM, "order-8 mt-1 border-t border-slate-100 text-red-600 hover:enabled:bg-red-50")}
+                className={classNames(MENU_ITEM, "order-8 !text-red-600 hover:enabled:bg-red-50 [&_svg]:!text-red-600")}
                 role="menuitem"
                 onClick={() => {
                   onDeleteMessage(actionsMenuMsg);

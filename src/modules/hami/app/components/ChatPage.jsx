@@ -367,19 +367,19 @@ const APPROVE_BTN =
   "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-green-600 px-4 text-sm font-medium text-white transition enabled:active:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70";
 const APPROVE_BTN_SECONDARY =
   "!border !border-solid !border-slate-200 !bg-white !text-slate-600 enabled:active:!bg-slate-100";
-const BANNER_SLOT = "mx-2 mb-1 box-border w-[calc(100%_-_16px)] max-w-[calc(100%_-_16px)]";
+const BANNER_SLOT = "box-border w-full shadow-[0_1px_0_rgba(0,0,0,0.08)]";
 const ICON_BTN =
   "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition active:bg-black/[0.06]";
 const NOTIF_BANNER = classNames(
-  "chat-page__notifications-banner flex min-h-10 shrink-0 items-center gap-2 rounded-2xl border-0 bg-white py-1 pe-1 ps-3 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
+  "chat-page__notifications-banner flex min-h-12 shrink-0 items-center gap-2 border-0 bg-white py-1.5 pe-1.5 ps-4",
   BANNER_SLOT
 );
 const NOTIF_ICON =
   "hidden";
 const NOTIF_TEXT =
-  "m-0 min-w-0 flex-1 text-xs leading-[1.45] text-slate-600";
+  "m-0 min-w-0 flex-1 text-[13px] leading-[18px] text-slate-700";
 const NOTIF_BTN =
-  "chat-page__notifications-banner-btn inline-flex h-7 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-xs font-medium text-primary transition enabled:active:bg-primary/90 disabled:cursor-wait disabled:opacity-70";
+  "chat-page__notifications-banner-btn inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg border-0 bg-transparent px-2 text-[14px] font-semibold text-primary transition enabled:active:bg-primary/10 disabled:cursor-wait disabled:opacity-70";
 const NOTIF_CLOSE = classNames(ICON_BTN, "text-slate-500 hover:text-slate-900 [&_svg]:pointer-events-none [&_svg]:block");
 const CARD_BAR =
   "rounded-2xl border border-slate-200 bg-white";
@@ -388,11 +388,11 @@ const SEL_BAR_BTN =
 const SEL_BAR_BTN_SECONDARY =
   "border border-solid border-primary bg-white text-primary enabled:active:bg-primary/10";
 const PINNED_BAR =
-  "chat-page__pinned-bar mt-1.5 flex items-center gap-1 rounded-2xl border border-slate-200 bg-white py-1 pe-1 ps-1.5 [direction:rtl]";
+  "chat-page__pinned-bar flex min-h-12 items-center gap-1 bg-white py-1 pe-1.5 ps-2.5 shadow-[0_1px_0_rgba(0,0,0,0.08)] [direction:rtl]";
 const PINNED_MAIN =
   "flex min-w-0 flex-1 cursor-pointer items-stretch gap-2 border-0 bg-transparent px-1.5 py-0.5 text-start [font:inherit]";
 const PINNED_CLOSE =
-  "flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400 active:bg-black/[0.06]";
+  "flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-400 active:bg-black/[0.06] [&_svg]:!size-5";
 
 function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
   const [loading, setLoading] = useState(false);
@@ -2956,7 +2956,7 @@ export default function ChatPage() {
           ref={topOverlayRef}
         >
         {selectionMode ? (
-          <div className={classNames("chat-page__selection-header mx-2 flex min-h-14 items-center gap-3 px-3 py-2", CARD_BAR)} dir="rtl">
+          <div className="chat-page__selection-header flex h-14 items-center gap-2 bg-white px-1 shadow-[0_1px_0_rgba(0,0,0,0.08)]" dir="rtl">
             <button
               type="button"
               className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 active:bg-black/[0.06]"
@@ -2965,7 +2965,7 @@ export default function ChatPage() {
             >
               <CloseIcon className="h-6 w-6" />
             </button>
-            <span className="flex-1 text-center text-[15px] font-semibold text-slate-900">
+            <span className="flex-1 text-start text-[16px] font-semibold text-slate-900">
               {selectedCount.toLocaleString("fa-IR")} انتخاب شده
             </span>
             <button
@@ -3010,8 +3010,8 @@ export default function ChatPage() {
               <button type="button" className={PINNED_MAIN} onClick={() => openChatInfoSheet()}>
                 <span className="w-[3px] flex-none rounded-sm bg-primary" aria-hidden />
                 <span className="flex min-w-0 flex-col">
-                  <b className="text-xs font-semibold text-primary">نوبت امروز</b>
-                  <span className="truncate text-[13px] text-slate-700">ساعت {appt.time}</span>
+                  <b className="text-[13px] font-semibold leading-[18px] text-primary">نوبت امروز</b>
+                  <span className="truncate text-[14px] leading-5 text-slate-700">ساعت {appt.time}</span>
                 </span>
               </button>
               <button
@@ -3053,8 +3053,8 @@ export default function ChatPage() {
             <button type="button" className={PINNED_MAIN} onClick={jumpToPinnedMessage}>
               <span className="w-[3px] flex-none rounded-sm bg-primary" aria-hidden />
               <span className="flex min-w-0 flex-col">
-                <b className="text-xs font-semibold text-primary">پیام سنجاق‌شده</b>
-                <span className="truncate text-[13px] text-slate-700">
+                <b className="text-[13px] font-semibold leading-[18px] text-primary">پیام سنجاق‌شده</b>
+                <span className="truncate text-[14px] leading-5 text-slate-700">
                   {ticket.pinned_message.body ||
                     (ticket.pinned_message.has_attachments ? "پیوست" : "پیام")}
                 </span>
@@ -3076,7 +3076,7 @@ export default function ChatPage() {
         {deleteError && (
           <div
             className={classNames(
-              "chat-page__delete-error flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] font-medium leading-[1.5] text-red-700",
+              "chat-page__delete-error flex min-h-12 shrink-0 items-center justify-between gap-2 bg-red-50 py-1.5 pe-1.5 ps-4 text-[13px] font-medium leading-[18px] text-red-700",
               BANNER_SLOT
             )}
             role="alert"
@@ -3127,7 +3127,7 @@ export default function ChatPage() {
               <CommentIcon className="h-5 w-5" />
             </div>
             <p className={NOTIF_TEXT}>
-              پوش نوتیفیکیشن فعال است؛ برای جلوگیری از اطلاع‌رسانی دوگانه می‌توانید پیامک را خاموش کنید.
+              اعلان‌ها روشن است؛ پیامک اطلاع‌رسانی دیگر لازم نیست.
             </p>
             <button
               type="button"
@@ -3181,7 +3181,7 @@ export default function ChatPage() {
           )}
           <div
             className={classNames(
-              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-2.5 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [transition:opacity_var(--motion-duration-fast,160ms)_var(--motion-ease-out,ease-out)] [&>.message-list]:mt-auto",
+              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_8px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [transition:opacity_var(--motion-duration-fast,160ms)_var(--motion-ease-out,ease-out)] [&>.message-list]:mt-auto",
               { "scrollbar-auto-hide--active": isListScrolling },
               { "chat-page__list--pre-reveal opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}
@@ -3271,7 +3271,7 @@ export default function ChatPage() {
           ref={composeRef}
         >
           {selectionMode ? (
-            <div className={classNames("chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 px-4 py-2.5", CARD_BAR)} dir="rtl">
+            <div className="chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 bg-white px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(0,0,0,0.08)]" dir="rtl">
               <button
                 type="button"
                 className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY)}

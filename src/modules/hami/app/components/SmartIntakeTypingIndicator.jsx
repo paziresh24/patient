@@ -11,7 +11,7 @@ export default function SmartIntakeTypingIndicator({
 }) {
   return (
     <div
-      className={classNames("my-1 mb-2.5 flex animate-doctor-content-in flex-col items-end justify-end gap-1.5 self-stretch ps-[18%] pe-0", className)}
+      className={classNames("my-1 mb-2.5 flex animate-doctor-content-in flex-col items-end justify-end gap-1.5 self-stretch ps-[18%] pe-2.5", className)}
       role="status"
       aria-live="polite"
       aria-label="دستیار در حال نوشتن پاسخ"

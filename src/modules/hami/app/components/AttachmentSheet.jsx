@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { formatPersianDateSmart, toPersianDigits } from "../utils/persianDate";
 import cn from "@/common/utils/classNames";
-import ChevronIcon from "@/common/components/icons/chevron";
 import ChatIcon from "@/common/components/icons/chat";
 import ImageIcon from "../icons/ImageIcon";
 import FileIcon from "../icons/FileIcon";
 import CameraIcon from "../icons/CameraIcon";
 import VideoIcon from "../icons/VideoIcon";
+import VideoNoteIcon from "../icons/VideoNoteIcon";
 
 // برگه‌ی پیوست: ردیف‌های شیت سایت (چیپ آیکن رنگی + عنوان)، درون Modal سایت
 
@@ -49,29 +49,35 @@ function relativeDate(value) {
   return formatPersianDateSmart(date);
 }
 
-const CHIP_COLORS = {
-  green: "bg-emerald-50 text-emerald-600",
-  yellow: "bg-amber-50 text-amber-600",
-  blue: "bg-primary/10 text-primary",
-  red: "bg-red-50 text-red-500",
+// Telegram attach menu: solid round buttons with a label under each
+const BTN_COLORS = {
+  gallery: "bg-[#4a9df5]",
+  camera: "bg-[#8e85ee]",
+  video: "bg-[#ef6b6b]",
+  file: "bg-[#41b8ec]",
+  videonote: "bg-[#f2a33a]",
+  quick: "bg-[#5fc06a]",
 };
 
-function SheetRow({ color, icon, title, subtitle, onClick, trailing, disabled }) {
+const TILE_COLORS = {
+  pdf: "bg-[#e5584f]",
+  audio: "bg-[#f2a33a]",
+  doc: "bg-[#4a9df5]",
+  other: "bg-slate-400",
+};
+
+function AttachButton({ kind, icon, label, onClick }) {
   return (
     <button
       type="button"
-      className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-5 py-3 text-start text-inherit enabled:active:bg-slate-50 disabled:cursor-default"
+      role="menuitem"
+      className="flex min-w-0 cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent p-0 text-slate-600 [-webkit-tap-highlight-color:transparent] active:opacity-80"
       onClick={onClick}
-      disabled={disabled}
     >
-      <span className={cn("inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", CHIP_COLORS[color] || CHIP_COLORS.blue)} aria-hidden>
+      <span className={cn("inline-flex h-[54px] w-[54px] items-center justify-center rounded-full text-white [&_svg]:h-[26px] [&_svg]:w-[26px]", BTN_COLORS[kind])} aria-hidden>
         {icon}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="overflow-hidden text-ellipsis whitespace-nowrap text-[15px] font-medium text-slate-900">{title}</span>
-        {subtitle ? <span className="mt-px text-[13px] text-slate-500">{subtitle}</span> : null}
-      </span>
-      {trailing}
+      <span className="max-w-full truncate text-[13px] leading-4">{label}</span>
     </button>
   );
 }
@@ -83,6 +89,7 @@ function SheetRow({ color, icon, title, subtitle, onClick, trailing, disabled })
 export default function AttachmentSheet({
   recentFiles = [],
   onGallery,
+  // eslint-disable-next-line no-unused-vars
   onGalleryOriginal,
   onFiles,
   onCamera,
@@ -91,16 +98,15 @@ export default function AttachmentSheet({
   onQuickReply,
   onPickRecent,
 }) {
-  // هیچ ردیفی از اول باز نیست؛ هر ردیف مستقیم کار خودش را می‌کند، جز دوربین
-  const [tab, setTab] = useState(null);
   const [loadingKey, setLoadingKey] = useState(null);
 
-  const rows = [
-    { id: "gallery", label: "گالری", color: "green", icon: <ImageIcon className="h-5 w-5" />, action: onGallery },
-    { id: "file", label: "فایل", color: "yellow", icon: <FileIcon className="h-5 w-5" />, action: onFiles },
-    { id: "camera", label: "دوربین", color: "blue", icon: <CameraIcon className="h-5 w-5" /> },
-    onVideoNote && { id: "videonote", label: "پیام ویدیویی", color: "red", icon: <VideoIcon className="h-5 w-5" />, action: onVideoNote },
-    onQuickReply && { id: "quick", label: "پاسخ سریع", color: "blue", icon: <ChatIcon className="h-5 w-5" />, action: onQuickReply },
+  const buttons = [
+    { id: "gallery", label: "گالری", icon: <ImageIcon />, action: onGallery },
+    { id: "camera", label: "عکس", icon: <CameraIcon />, action: onCamera },
+    onVideoCamera && { id: "video", label: "فیلم", icon: <VideoIcon />, action: onVideoCamera },
+    { id: "file", label: "فایل", icon: <FileIcon />, action: onFiles },
+    onVideoNote && { id: "videonote", label: "پیام ویدیویی", icon: <VideoNoteIcon />, action: onVideoNote },
+    onQuickReply && { id: "quick", label: "پاسخ سریع", icon: <ChatIcon />, action: onQuickReply },
   ].filter(Boolean);
 
   const pickRecent = async (item) => {
@@ -113,25 +119,43 @@ export default function AttachmentSheet({
     }
   };
 
+  const recent = (recentFiles || []).slice(0, 6);
+
   return (
-    <div className="flex flex-col divide-y divide-slate-100 pb-[env(safe-area-inset-bottom,0px)] text-slate-900" role="menu">
-      {rows.map((t) => (
-        <div key={t.id} className="flex flex-col divide-y divide-slate-100">
-          <SheetRow
-            color={t.color}
-            icon={t.icon}
-            title={t.label}
-            onClick={() => (t.action ? t.action() : setTab(tab === t.id ? null : t.id))}
-            trailing={t.action ? null : <ChevronIcon dir={tab === t.id ? "bottom" : "left"} className="h-3 w-3 text-slate-400" />}
-          />
-          {t.id === "camera" && tab === "camera" && (
-            <div className="flex flex-col bg-slate-50 ps-6">
-              <SheetRow color="blue" icon={<CameraIcon className="h-5 w-5" />} title="عکس" onClick={onCamera} />
-              <SheetRow color="red" icon={<VideoIcon className="h-5 w-5" />} title="فیلم‌برداری" onClick={onVideoCamera} />
-            </div>
-          )}
+    <div className="flex flex-col pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] text-slate-900" role="menu">
+      <div className="grid grid-cols-4 gap-x-2 gap-y-4 px-4 pb-4 pt-3">
+        {buttons.map((b) => (
+          <AttachButton key={b.id} kind={b.id} icon={b.icon} label={b.label} onClick={b.action} />
+        ))}
+      </div>
+      {recent.length > 0 && onPickRecent ? (
+        <div className="border-t border-slate-100 pt-2">
+          <div className="px-4 pb-1 text-[14px] font-semibold text-primary">فایل‌های اخیر</div>
+          {recent.map((item) => {
+            const ext = fileExtension(item.name);
+            const kind = tileKind(ext, item.mimetype);
+            const meta = [formatSize(item.size), relativeDate(item.createdAt)].filter(Boolean).join(" · ");
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="menuitem"
+                className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-4 py-2 text-start enabled:active:bg-slate-50 disabled:cursor-progress disabled:opacity-60"
+                onClick={() => pickRecent(item)}
+                disabled={!!loadingKey}
+              >
+                <span className={cn("inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[11px] font-bold uppercase text-white", TILE_COLORS[kind])} aria-hidden>
+                  {(ext || "file").slice(0, 4)}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] text-slate-900">{stripSpoilerPrefix(item.name)}</span>
+                  {meta ? <span className="text-[13px] text-slate-500">{loadingKey === item.key ? "در حال افزودن…" : meta}</span> : null}
+                </span>
+              </button>
+            );
+          })}
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }

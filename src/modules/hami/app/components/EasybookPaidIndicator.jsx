@@ -3,14 +3,17 @@ import Modal from "@/common/components/atom/modal";
 import classNames from "@/common/utils/classNames";
 
 const BADGE_VARIANT = {
+  compose: "h-8 gap-1.5 border-transparent px-3",
   pill: "gap-1 px-[7px] py-0.5 [@media(min-width:501px)]:gap-[5px] [@media(min-width:501px)]:px-2.5 [@media(min-width:501px)]:py-[3px] [@media(min-width:769px)]:gap-1 [@media(min-width:769px)]:py-0.5",
   float: "gap-[5px] px-[11px] py-[5px]",
 };
 const CHECK_VARIANT = {
+  compose: "h-4 w-4 text-[10px]",
   pill: "h-3 w-3 text-[8px] [@media(min-width:501px)]:h-3.5 [@media(min-width:501px)]:w-3.5 [@media(min-width:501px)]:text-[9px] [@media(min-width:769px)]:text-[8px]",
   float: "h-[13px] w-[13px] text-[8px]",
 };
 const TEXT_VARIANT = {
+  compose: "!font-medium text-[13px]",
   pill: "text-[10px] [@media(min-width:501px)]:text-[11px] [@media(min-width:769px)]:text-[10px]",
   float: "text-[10px]",
 };

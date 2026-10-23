@@ -32,12 +32,13 @@ export function ProfileHeroGlassLink({ className = "", children, ...props }) {
   );
 }
 
+// Telegram profile actions: equal white tiles, accent icon over a small accent label
 const ACTION_BASE =
-  "inline-flex min-h-[40px] max-w-[min(100%,220px)] cursor-pointer flex-row items-center justify-center gap-[7px] rounded-full border px-4 no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-55";
+  "flex h-[62px] min-w-0 flex-1 basis-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-0 px-1.5 no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-55 [&_svg]:h-6 [&_svg]:w-6";
 
 const ACTION_VARIANTS = {
-  glass: "border-slate-200 bg-white text-slate-900 active:enabled:bg-black/[0.06]",
-  primary: "border-transparent bg-primary text-white active:enabled:opacity-85",
+  glass: "bg-white text-primary active:enabled:bg-slate-100",
+  primary: "bg-white text-primary active:enabled:bg-slate-100",
 };
 
 function actionClass(variant, className) {
@@ -50,7 +51,7 @@ function ActionIcon({ icon, variant }) {
     <span
       className={classNames(
         "inline-flex shrink-0 items-center justify-center",
-        variant === "primary" ? "text-white" : "text-primary"
+        "text-primary"
       )}
       aria-hidden
     >
@@ -63,8 +64,8 @@ function ActionLabel({ label, variant }) {
   return (
     <span
       className={classNames(
-        "overflow-hidden text-ellipsis whitespace-nowrap text-[13px] leading-[1.2]",
-        variant === "primary" ? "font-bold" : "font-semibold"
+        "max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-[12px] font-medium leading-4 text-primary",
+        variant === "primary" && "font-semibold"
       )}
     >
       {label}
@@ -140,7 +141,7 @@ export default function ProfileHeroShell({
       </div>
 
       <div className="mx-auto flex max-w-lg flex-col items-center px-3 pb-3 pt-1 text-center">
-        <div className="relative size-[84px] overflow-hidden rounded-full bg-slate-200">
+        <div className="relative size-[90px] overflow-hidden rounded-full bg-slate-200">
           <ProfileHeroPhoto remoteId={remoteId} fullName={fullName} avatarUrl={avatarUrl} alt={avatarAlt} />
         </div>
 
@@ -150,7 +151,7 @@ export default function ProfileHeroShell({
         </div>
 
         {actions ? (
-          <div className="mt-3 flex w-full flex-wrap items-center justify-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="mt-4 flex w-full items-stretch gap-2">
             {actions}
           </div>
         ) : null}

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { POPUP_MENU, POPUP_MENU_ITEM, POPUP_MENU_ITEM_DANGER } from "../styles/popupMenu.js";
 import { createPortal } from "react-dom";
 import { readTicketCacheSync } from "../utils/ticketCache";
 import { loadTicketFromNetwork } from "../utils/prefetchTicket";
@@ -175,15 +176,14 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
             )}
           </div>
         </div>
-        <div className="min-w-[220px] flex-none self-start overflow-hidden rounded-2xl text-slate-900 bg-white" role="menu">
+        <div className={classNames("min-w-[220px] flex-none self-start", POPUP_MENU)} role="menu">
           {items.map((it) => (
             <button
               key={it.key}
               type="button"
               role="menuitem"
               className={classNames(
-                "flex w-full cursor-pointer items-center gap-3.5 border-b border-slate-100 bg-transparent px-4 py-[11px] text-start text-sm last:border-b-0 enabled:active:bg-slate-100 disabled:cursor-progress disabled:opacity-55",
-                it.danger ? "text-red-600" : "text-inherit"
+                it.danger ? POPUP_MENU_ITEM_DANGER : POPUP_MENU_ITEM
               )}
               onClick={(e) => {
                 e.stopPropagation();
@@ -194,7 +194,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
             >
               <span
                 className={classNames(
-                  "inline-flex w-5 justify-center",
+                  "inline-flex w-[22px] justify-center [&_svg]:!h-[22px] [&_svg]:!w-[22px]",
                   it.danger ? "text-red-600" : "text-slate-500"
                 )}
                 aria-hidden

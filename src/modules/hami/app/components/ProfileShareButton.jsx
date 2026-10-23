@@ -31,6 +31,7 @@ export default function ProfileShareButton({
         onClick={handleShare}
         title="اشتراک‌گذاری پروفایل"
         aria-label="اشتراک‌گذاری پروفایل"
+        label="اشتراک"
         icon={<ShareIcon className="h-5 w-5" aria-hidden />}
       />
     );

@@ -110,8 +110,18 @@ export default function ChatPageComposeIndicators({
   if (!hasAny) return null;
 
   const isToggle = placement === "toggle";
+  // "chip": first items of the quick-reply chip row in the composer bar
+  if (placement === "chip") {
+    return (
+      <div className="flex shrink-0 items-center gap-1.5" aria-label="نشان‌های گفتگو">
+        {showPaid && <EasybookPaidBadge onClick={handleBadgeClick("paid", onPaidClick)} variant="compose" />}
+        {showQuickChat && <QuickChatIndicatorBadge onClick={handleBadgeClick("quick-chat", onQuickChatClick)} variant="compose" />}
+        {showMarham && <MarhamIndicatorBadge onClick={handleBadgeClick("marham", onMarhamClick)} variant="compose" />}
+      </div>
+    );
+  }
   const rootClass = isToggle
-    ? "pointer-events-none absolute bottom-full left-4 z-[3] mb-1 flex shrink-0 flex-row-reverse items-center gap-1"
+    ? "pointer-events-none absolute bottom-full end-2 z-[3] mb-2 flex shrink-0 flex-row-reverse items-center gap-1"
     : "flex shrink-0 flex-col items-stretch justify-center gap-1.5 self-center animate-doctor-content-slide";
 
   const itemClass = (key) => {

@@ -7,22 +7,22 @@ const BASE =
 // pill = داخل هدر، float/compose = چیپ تخت
 const SIZE = {
   pill: "gap-1 px-[7px] py-0.5 [@media(min-width:501px)]:gap-[5px] [@media(min-width:501px)]:px-2.5 [@media(min-width:501px)]:py-[3px] [@media(min-width:769px)]:gap-1 [@media(min-width:769px)]:py-0.5",
-  glass: "gap-[5px] px-[11px] py-[5px]",
+  glass: "h-8 gap-1.5 px-3",
 };
 
 const TEXT_SIZE = {
   pill: "text-[10px] [@media(min-width:501px)]:text-[11px] [@media(min-width:769px)]:text-[10px]",
-  glass: "text-[10px]",
+  glass: "text-[13px]",
 };
 
 const TONE = {
   quick: {
     pill: "border-primary/25 bg-primary/10 text-primary",
-    glass: "border-primary/25 bg-primary/10 text-primary",
+    glass: "border-transparent bg-primary/10 text-primary",
   },
   marham: {
     pill: "border-green-600/25 bg-green-50 text-green-700",
-    glass: "border-green-600/25 bg-green-50 text-green-700",
+    glass: "border-transparent bg-green-50 text-green-700",
   },
 };
 
@@ -34,7 +34,7 @@ function badgeClass(tone, variant) {
 
 function textClass(variant) {
   const key = variant === "float" || variant === "compose" ? "glass" : "pill";
-  return classNames("whitespace-nowrap font-bold leading-[1.2] tracking-[-0.01em]", TEXT_SIZE[key]);
+  return classNames("whitespace-nowrap leading-[1.2]", key === "glass" ? "font-medium" : "font-bold tracking-[-0.01em]", TEXT_SIZE[key]);
 }
 
 /** نوار badgeهای موبایل — داخل top-overlay، زیر هدر */
@@ -58,7 +58,7 @@ export function QuickChatIndicatorBadge({ onClick, variant = "pill" }) {
       aria-label="گفت‌وگوی سریع — نمایش اطلاعات"
       title="گفت‌وگوی سریع"
     >
-      <QuickChatIcon className="shrink-0 leading-[0]" size={12} />
+      <QuickChatIcon className="shrink-0 leading-[0]" size={variant === "compose" ? 15 : 12} />
       <span data-indicator-text className={textClass(variant)}>
         گفتگوی سریع
       </span>
