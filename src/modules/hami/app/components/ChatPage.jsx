@@ -371,15 +371,15 @@ const BANNER_SLOT = "mx-2 mb-1 box-border w-[calc(100%_-_16px)] max-w-[calc(100%
 const ICON_BTN =
   "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition active:bg-black/[0.06]";
 const NOTIF_BANNER = classNames(
-  "chat-page__notifications-banner flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border-0 bg-white py-1.5 pe-1.5 ps-3 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
+  "chat-page__notifications-banner flex min-h-10 shrink-0 items-center gap-2 rounded-2xl border-0 bg-white py-1 pe-1 ps-3 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
   BANNER_SLOT
 );
 const NOTIF_ICON =
-  "inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary";
+  "hidden";
 const NOTIF_TEXT =
-  "m-0 min-w-0 flex-1 text-xs font-medium leading-[1.5] text-slate-800";
+  "m-0 min-w-0 flex-1 text-xs leading-[1.45] text-slate-600";
 const NOTIF_BTN =
-  "chat-page__notifications-banner-btn inline-flex h-8 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border-0 bg-primary px-3 text-xs font-medium text-white transition enabled:active:bg-primary/90 disabled:cursor-wait disabled:opacity-70";
+  "chat-page__notifications-banner-btn inline-flex h-7 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-xs font-medium text-primary transition enabled:active:bg-primary/90 disabled:cursor-wait disabled:opacity-70";
 const NOTIF_CLOSE = classNames(ICON_BTN, "text-slate-500 hover:text-slate-900 [&_svg]:pointer-events-none [&_svg]:block");
 const CARD_BAR =
   "rounded-2xl border border-slate-200 bg-white";
