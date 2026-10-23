@@ -94,7 +94,7 @@ const LIST_ROOT_VARS =
 const ROW_BASE =
   "relative flex min-h-[56px] [@media(max-width:360px)]:min-h-[52px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
   // thin separator that starts after the avatar, like Telegram
-  "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:h-px after:bg-slate-100 after:content-[''] " +
+  "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:hidden " +
   "[@media(hover:hover)_and_(pointer:fine)]:[contain-intrinsic-size:auto_62px] [@media(hover:hover)_and_(pointer:fine)]:[contain:layout_style_paint] [@media(hover:hover)_and_(pointer:fine)]:[content-visibility:auto]";
 
 const SELECT_ACTION_BTN =
@@ -1068,7 +1068,7 @@ function ChatsListContent({
   return (
     <div
       className={cn(
-        "chats-list mx-2 overflow-hidden rounded-2xl bg-white pb-1 shadow-[0_1px_3px_rgba(0,0,0,0.14)] [contain:layout_style]",
+        "chats-list mx-3 overflow-hidden rounded-2xl bg-white pb-1 shadow-[0_1px_3px_rgba(0,0,0,0.14)] [contain:layout_style]",
         LIST_ROOT_VARS,
         // an error state fills the list instead of stacking under the stories strip
         "has-[>.error-state--embedded]:flex has-[>.error-state--embedded]:min-h-0 has-[>.error-state--embedded]:flex-col",
@@ -1347,11 +1347,11 @@ function ChatsListContent({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-[15px] leading-tight">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-[5px] overflow-hidden text-base leading-tight">
                       <span
                         className={cn(
                           "min-w-0 flex-1 truncate",
-                          isSelectedRow ? "font-semibold text-primary" : "font-semibold text-slate-900"
+                          isSelectedRow ? "font-semibold text-primary" : "font-medium text-slate-900"
                         )}
                         title={rowParts.conversationTitle}
                       >
@@ -1416,7 +1416,7 @@ function ChatsListContent({
                       )}
                       <span
                         className={cn(
-                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-[11px] leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
+                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-xs leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
                           isSelectedRow ? "font-semibold text-primary/70" : "font-normal text-slate-400"
                         )}
                       >
@@ -1443,7 +1443,7 @@ function ChatsListContent({
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
-                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-[13px] font-normal leading-[1.4] text-slate-500">
+                    <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-sm font-normal leading-[1.4] text-slate-500">
                       {peopleLine && !hasMessagePreview && !typingStatus && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"

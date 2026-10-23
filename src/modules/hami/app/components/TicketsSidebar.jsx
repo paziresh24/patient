@@ -988,7 +988,7 @@ export default function TicketsSidebar({
             className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:!hidden"
             ref={headerIslandRef}
           >
-            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "rounded-2xl bg-white px-3 pb-0 shadow-[0_1px_3px_rgba(0,0,0,0.14)]" : "h-14 items-center px-2.5")}>
+            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "mx-1 rounded-2xl bg-white px-3 pb-0 shadow-[0_1px_3px_rgba(0,0,0,0.14)]" : "h-14 items-center px-2.5")}>
             {isSearchOpen ? (
               <>
                 <button
