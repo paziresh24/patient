@@ -66,7 +66,7 @@ export const QUEUE_CALL_TIMEOUT_MS = 12_000;
 
 const UNREACHABLE = 'ارتباط با صف برقرار نشد؛ دوباره تلاش کنید.';
 
-const call = async <T>(path: string, init: Parameters<typeof fetch>[1] = {}): Promise<T> => {
+const call = async <T>(path: string, init: Parameters<typeof fetch>[1] = {}, { clock = true } = {}): Promise<T> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QUEUE_CALL_TIMEOUT_MS);
   const sentAt = Date.now();
@@ -79,7 +79,8 @@ const call = async <T>(path: string, init: Parameters<typeof fetch>[1] = {}): Pr
       headers: { ...(init?.body ? { 'content-type': 'application/json' } : {}), ...(init?.headers as Record<string, string>) },
     });
     // the service's clock, for the hold countdown (./functions/serverClock.ts)
-    noteServerDate(response.headers?.get?.('date'), sentAt);
+    // (not from an answer a cache may have kept: its Date is that old)
+    if (clock && !response.headers?.get?.('age')) noteServerDate(response.headers?.get?.('date'), sentAt);
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new QueueApiError(response.status, body?.code, body?.message || UNREACHABLE);
     return body as T;
@@ -94,7 +95,8 @@ const call = async <T>(path: string, init: Parameters<typeof fetch>[1] = {}): Pr
 const slugPath = (slug: string) => encodeURIComponent(slug);
 
 export const queueApi = {
-  summary: (slug: string) => call<{ enabled: boolean; waiting?: number; hold_minutes?: number }>(`/v1/queues/${slugPath(slug)}`),
+  // cacheable for 30 s: never used for the countdown's clock
+  summary: (slug: string) => call<{ enabled: boolean; waiting?: number; hold_minutes?: number }>(`/v1/queues/${slugPath(slug)}`, {}, { clock: false }),
   mySeats: () => call<{ seats: ServerSeat[] }>('/v1/me/seats').then(body => body.seats),
   join: (slug: string, patient?: DabbehPatient | null) =>
     call<{ seat: ServerSeat }>(`/v1/queues/${slugPath(slug)}/seats`, {

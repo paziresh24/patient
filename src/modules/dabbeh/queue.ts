@@ -91,10 +91,9 @@ export const syncQueueSeats = async () => {
 export const forgetOtherAccount = (userId: string | null) => {
   if (!isQueueApi()) return false;
   const forgotten = useDabbehStore.getState().forgetOtherAccount(userId);
-  if (forgotten) {
-    changes += 1;
-    clearPendingBooking();
-  }
+  // the slots waiting for `booked` stay: the service only accepts them from their own account, and a
+  // booking made just before signing out must still end its seat (or it expires and is told «missed»)
+  if (forgotten) changes += 1;
   return forgotten;
 };
 
@@ -360,6 +359,10 @@ export const confirmQueueOffer = async (
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const offer = current.offer!;
     if (!offer.requestCode || !offer.centerId || !offer.serverId || !offer.userCenterId) return toForm(current);
+    // remembered before asking: an answer that comes too late (the booking may still go through) is found
+    // in «نوبت‌های من»'s list and told to the service then
+    const before = pendingOf(current);
+    if (before) savePendingBooking(before);
     const answer = await withTimeout(book({
       request_code: offer.requestCode,
       center_id: offer.centerId,

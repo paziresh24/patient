@@ -426,6 +426,12 @@ const BookingSteps = (props: BookingStepsProps) => {
       reserveId = freeturnData.timeId;
     }
 
+    // «صف ثبت نوبت» (rollout profile only): a slot the queue holds is booked with the code it holds now (it
+    // takes the slot again every few minutes); loaded on demand, nothing for any other doctor
+    const dabbeh = isDabbehRolloutSlug(slug) && reserveId ? await import('@/modules/dabbeh/formBooking').catch(() => null) : null;
+    const queueSlot = !!dabbeh && !!reserveId && dabbeh.isQueueSlot(reserveId);
+    if (dabbeh && queueSlot && reserveId) reserveId = await dabbeh.currentQueueRequestCode(reserveId);
+
     if (!!bookEvent?.skip_call_booking && !!bookEvent?.destination) {
       const compiled = template(bookEvent?.destination);
       const destination = compiled({
@@ -456,6 +462,8 @@ const BookingSteps = (props: BookingStepsProps) => {
       },
       {
         onSuccess(data) {
+          // the queue hears `booked` now, not only once «نوبت‌های من» is opened
+          if (dabbeh && queueSlot && reserveId) void dabbeh.reportFormBooking(reserveId, data?.book_info?.id);
           splunkInstance('booking').sendEvent({
             group: 'booking',
             type: 'book-date',
@@ -511,6 +519,9 @@ const BookingSteps = (props: BookingStepsProps) => {
         },
         onExpire(data) {
           toast.error(toastActionble({ ...data }), { duration: data?.duration ?? 10000 });
+          // a slot the queue held: its card in «نوبت‌های من» has the slot as it is now (a full doctor has no
+          // times to pick from)
+          if (queueSlot) return void router.push('/patient/appointments/');
           handleChangeStep('SELECT_TIME');
         },
         onError(data) {

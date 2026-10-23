@@ -394,12 +394,12 @@ describe('hold countdown and shared phones', () => {
     expect(holdEnded(seat)).toBe(false);
   });
 
-  it('signed out: the seats and the slots waiting for `booked` leave the device', async () => {
+  it('signed out: the seats leave the device, the slots waiting for `booked` stay (only their account can report them)', async () => {
     await syncSeatsWith(offered());
     savePendingBooking({ offerId: 5, slug: SLUG, centerId: 'c1', savedAt: new Date().toISOString() });
     expect(forgetOtherAccount(null)).toBe(true);
     expect(useDabbehStore.getState().memberships).toEqual({});
-    expect(readPendingBookings()).toEqual([]);
+    expect(readPendingBookings()).toMatchObject([{ offerId: 5 }]);
   });
 });
 
