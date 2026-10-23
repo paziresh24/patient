@@ -28,6 +28,7 @@ import { formatLastSeenCompact } from "../utils/lastSeen";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import UserAvatar from "./UserAvatar";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
+import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocalCache";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { EasybookPaidBadge } from "./EasybookPaidIndicator";
 import { MarhamIndicatorBadge, QuickChatIndicatorBadge } from "./ChatPageIndicators";
@@ -803,12 +804,22 @@ export default function ChatHeader({
       ? conversationTitle
       : ticket?.title || `گفتگو #${ticketId}`;
 
+  // Telegram-style total of unread chats on the back arrow (from the list cache; this chat itself excluded)
+  const unreadElsewhere = useMemo(() => {
+    const cached = loadTicketsSidebarCacheFromStorage({ allowStale: true });
+    if (!cached?.tickets) return 0;
+    return cached.tickets.filter(
+      (t) => String(t.id) !== String(ticketId) && (Number(t.unread_count) > 0 || t.marked_unread === true)
+    ).length;
+  }, [ticketId]);
+
   return (
     <>
       <AppBar
         className="chat-header !top-2 mx-2 mt-2 !w-auto rounded-2xl shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
         backButton={!isDesktopSplit}
         onBackClick={() => navigate("/chats")}
+        backBadge={unreadElsewhere}
         notification={false}
         titleLeading={headerAvatar}
         title={headerTitle}

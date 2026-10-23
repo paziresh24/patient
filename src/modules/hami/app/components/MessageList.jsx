@@ -802,6 +802,14 @@ function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceCl
  * - روزهای قبل در همان سال: ساعت و دقیقه + روز و ماه
  * - سال‌های قبل: ساعت و دقیقه + روز، ماه و سال
  */
+/** Telegram shows just the clock inside a bubble; the day is already in the date separator. */
+function formatClockTime(isoDate) {
+  if (!isoDate) return "";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
+}
+
 function formatRelativeTime(isoDate) {
   if (!isoDate) return "";
   try {
@@ -1572,7 +1580,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
           message={message}
           ticketId={ticketId}
           viewerRemoteId={viewerRemoteId}
-          time={formatRelativeTime(message.created_at)}
+          time={formatClockTime(message.created_at)}
           fallback={systemNode}
         />
       );
@@ -2132,6 +2140,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
         ),
     bubblePadClass,
     bubbleShapeClass,
+    !isP24System &&
+      !hasAttachments &&
+      !isMediaOnlyMessage &&
+      !isGrouped &&
+      (bubbleTone === "owner" || bubbleTone === "other") &&
+      (isMine
+        ? "after:absolute after:-right-[7px] after:bottom-0 after:h-[10px] after:w-[8px] after:bg-[#effdde] after:content-[''] after:[clip-path:polygon(0_0,0_100%,100%_100%)]"
+        : "after:absolute after:-left-[7px] after:bottom-0 after:h-[10px] after:w-[8px] after:bg-white after:content-[''] after:[clip-path:polygon(100%_0,100%_100%,0_100%)]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
     isHighlighted &&
@@ -2449,7 +2465,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
               {message.edited_at && !message.system ? (
                 <span className="me-1 whitespace-nowrap text-[0.7rem] opacity-75">ویرایش‌شده</span>
               ) : null}
-              <span>{formatRelativeTime(message.created_at)}</span>
+              <span>{formatClockTime(message.created_at)}</span>
               {canCancelOutboundUpload ? null : isMine && isOptimisticPending ? (
               <span
                 className={classNames(TS_ICON_BASE, tsIconClass)}

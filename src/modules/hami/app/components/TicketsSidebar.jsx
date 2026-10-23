@@ -832,7 +832,7 @@ export default function TicketsSidebar({
         <ExternalPushPreviewAnchor variant="sidebar" />
         {showProfileBanner && (
           <div
-            className="mb-0 flex shrink-0 items-center gap-3 border-0 border-b border-slate-200 bg-white px-4 py-2.5"
+            className="mx-2 mb-2 flex shrink-0 items-center gap-3 rounded-2xl border-0 bg-white px-4 py-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.14)]"
             role="region" aria-label="پیام پروفایل">
             <div className="w-20 shrink-0" aria-hidden>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/[0.08]">
@@ -959,7 +959,7 @@ export default function TicketsSidebar({
           isListLayout
             ? [
                 `tickets-sidebar--${mode}`,
-                "relative flex h-full w-full max-w-none flex-auto flex-col overflow-hidden bg-slate-100 shadow-none",
+                "relative flex h-full w-full max-w-none flex-auto flex-col overflow-hidden shadow-none",
                 "[&_.stories-strip]:pb-1.5 [&_.chats-list-skeleton]:bg-transparent",
               ]
             : [
@@ -978,9 +978,9 @@ export default function TicketsSidebar({
       >
         <div
           className={cn(
-            "tickets-sidebar__top-overlay pointer-events-auto absolute inset-x-0 top-0 z-20 bg-white before:!hidden after:!hidden [&>*]:relative [&>*]:z-[1]",
+            "tickets-sidebar__top-overlay pointer-events-auto absolute inset-x-0 top-0 z-20 bg-transparent before:!hidden after:!hidden [&>*]:relative [&>*]:z-[1]",
             "pt-[env(safe-area-inset-top,0px)]",
-            isListLayout ? "px-0" : "px-2"
+            isListLayout ? "px-2 pt-2" : "px-2"
           )}
           ref={topOverlayRef}
         >
@@ -988,7 +988,7 @@ export default function TicketsSidebar({
             className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:!hidden"
             ref={headerIslandRef}
           >
-            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "px-3" : "h-14 items-center px-2.5")}>
+            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "rounded-2xl bg-white px-3 pb-0 shadow-[0_1px_3px_rgba(0,0,0,0.14)]" : "h-14 items-center px-2.5")}>
             {isSearchOpen ? (
               <>
                 <button

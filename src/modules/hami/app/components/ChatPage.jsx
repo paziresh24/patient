@@ -367,11 +367,11 @@ const APPROVE_BTN =
   "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-green-600 px-4 text-sm font-medium text-white transition enabled:active:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70";
 const APPROVE_BTN_SECONDARY =
   "!border !border-solid !border-slate-200 !bg-white !text-slate-600 enabled:active:!bg-slate-100";
-const BANNER_SLOT = "box-border w-full max-w-full";
+const BANNER_SLOT = "mx-2 mb-1 box-border w-[calc(100%_-_16px)] max-w-[calc(100%_-_16px)]";
 const ICON_BTN =
   "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition active:bg-black/[0.06]";
 const NOTIF_BANNER = classNames(
-  "chat-page__notifications-banner flex min-h-12 shrink-0 items-center gap-2 rounded-none border-0 border-b border-slate-200 bg-white/95 py-1.5 pe-1.5 ps-3",
+  "chat-page__notifications-banner flex min-h-12 shrink-0 items-center gap-2 rounded-2xl border-0 bg-white py-1.5 pe-1.5 ps-3 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
   BANNER_SLOT
 );
 const NOTIF_ICON =
