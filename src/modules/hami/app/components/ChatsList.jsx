@@ -1068,7 +1068,7 @@ function ChatsListContent({
   return (
     <div
       className={cn(
-        "chats-list mx-3 overflow-hidden rounded-2xl bg-white pb-1 shadow-[0_1px_3px_rgba(0,0,0,0.14)] [contain:layout_style]",
+        "chats-list bg-white pb-1 [contain:layout_style]",
         LIST_ROOT_VARS,
         // an error state fills the list instead of stacking under the stories strip
         "has-[>.error-state--embedded]:flex has-[>.error-state--embedded]:min-h-0 has-[>.error-state--embedded]:flex-col",

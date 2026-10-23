@@ -288,12 +288,10 @@
   padding-bottom: calc(16px + var(--hami-bottom-inset, 0px));
 }
 
-/* Hami's own wallpaper: soft colourful mesh (chat, and the list behind its floating cards) */
+/* Hami's own wallpaper: soft colourful mesh (chat only; the list is plain white like Telegram) */
 .chat-page,
 .chat-page-skeleton,
-.chats-shell__wallpaper,
-.tickets-sidebar--fullpage,
-.tickets-sidebar--pane {
+.chats-shell__wallpaper {
   background-color: #f2f2f2;
   background-image:
     radial-gradient(ellipse 540px 400px at 94% 2%, rgba(186, 168, 255, 0.42), transparent 66%),
