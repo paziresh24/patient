@@ -1,3 +1,4 @@
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { ensurePlusSdkLoaded } from '../../lib/plus/plusClient';
 import { DABBEH_PLUS_PRODUCT, DABBEH_PRICE_TOMAN, DABBEH_SUBSCRIPTION_DAYS } from './constants';
 import type { DabbehSubscription } from './types';
@@ -37,12 +38,21 @@ export interface PlusStatus {
 export interface PlusInstance {
   getPlans: () => Promise<PlusPlan[]>;
   getStatus: () => Promise<PlusStatus>;
-  startCheckout: (priceId: string, options?: { autoRenew?: boolean }) => Promise<{ ok?: boolean; status?: PlusStatus; redirecting?: boolean } | undefined>;
+  startCheckout: (
+    priceId: string,
+    options?: { autoRenew?: boolean },
+  ) => Promise<{ ok?: boolean; status?: PlusStatus; redirecting?: boolean; dismissed?: boolean } | undefined>;
   closePaywall: (immediate?: boolean) => void;
   resumeIfNeeded: () => Promise<void>;
 }
 
 let instance: Promise<PlusInstance> | null = null;
+/** The account `instance` was made for: the SDK keeps its customer for good, so another account gets its own. */
+let instanceFor: string | null = null;
+const currentAccount = () => {
+  const id = useUserInfoStore.getState?.()?.info?.id;
+  return id ? String(id) : null;
+};
 
 /**
  * plus.js with `create()`, for the queue only. Plus's CDN still serves an older SDK (no `create()`) for the
@@ -70,7 +80,10 @@ const loadCurrentSdk = () =>
 /** This product's own Plus instance (other teams' Plus products on the page stay apart). */
 export const loadPlus = (): Promise<PlusInstance> => {
   if (!isRealBilling()) return Promise.reject(new Error('plus off'));
-  if (instance) return instance;
+  // signed out and in as someone else on this page (no reload): never the previous account's customer
+  const account = currentAccount();
+  if (instance && instanceFor === account) return instance;
+  instanceFor = account;
   instance = ensurePlusSdkLoaded()
     .catch(() => null)
     .then(root => (typeof (root as any)?.create === 'function' ? root : loadCurrentSdk()))
@@ -102,12 +115,15 @@ export const toDabbehSubscription = (status: PlusStatus | null | undefined, pric
   };
 };
 
-/** The one-month plan (falls back to the first plan Plus offers). */
+/**
+ * The one-month plan — the only plan the screens sell («اشتراک یک‌ماهه»). Another plan is never charged in
+ * its place; a product with a single plan is taken as that one.
+ */
 export const fetchPlan = async (): Promise<PlusPlan | null> => {
   if (!isRealBilling()) return null;
   try {
     const plans = await (await loadPlus()).getPlans();
-    return plans.find(plan => plan.months === 1) ?? plans[0] ?? null;
+    return plans.find(plan => plan.months === 1) ?? (plans.length === 1 ? plans[0] : null);
   } catch {
     return null;
   }
