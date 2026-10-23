@@ -92,6 +92,12 @@ export const DabbehQueueSheet = ({ isOpen, onClose, doctor }: DabbehQueueSheetPr
   // the person tapped (or just added) is kept here too: the list is read again on every open and after an
   // add, and while it reloads it would otherwise fall back to the owner — and lock the owner on the seat
   const [picked, setPicked] = useState<UserInfo | null>(null);
+  // another account signed in on this page: its people, never the previous account's choice
+  const ownerId = patients.owner.id ? String(patients.owner.id) : null;
+  useEffect(() => {
+    setPatientId(null);
+    setPicked(null);
+  }, [ownerId]);
   const chosen = patients.find(patientId) ?? (picked && String(picked.id) === patientId ? picked : null) ?? (patients.owner.id ? patients.owner : null);
   /** Nobody waiting yet (also for a subscriber, whose mode is `subscriber`): no people in the picture, no «۰ نفر». */
   const emptyQueue = !membership && queueAhead === 0;
