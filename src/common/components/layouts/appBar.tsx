@@ -22,6 +22,8 @@ interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   titleRevealed?: boolean;
   /** Settings-style bar (Telegram/Eitaa): 20px medium title. */
   largeTitle?: boolean;
+  /** Small muted line under the title (e.g. «online» in a chat). */
+  subtitle?: ReactNode;
 }
 
 export const AppBar = ({
@@ -35,6 +37,7 @@ export const AppBar = ({
   titleLeading,
   titleRevealed,
   largeTitle,
+  subtitle,
   ...rest
 }: AppBarProps) => {
   const router = useRouter();
@@ -42,6 +45,24 @@ export const AppBar = ({
   const handleBack = onBackClick ?? (() => router.back());
   // New Android app: app-style bar (Divar/Digikala/Telegram) — 48px back target, 16px medium title, no divider.
   const isApp = useIsNewAppShell();
+  const titleText = (
+    <Text
+      fontWeight={isApp ? 'semiBold' : 'bold'}
+      fontSize="sm"
+      className={classNames(
+        'line-clamp-1',
+        // collapsing (profile) titles are a step smaller than page titles
+        isApp &&
+          (largeTitle
+            ? '!text-[18px] !leading-7 text-[#222]'
+            : titleRevealed !== undefined
+            ? '!text-[16px] !leading-6 text-[#222]'
+            : '!text-[18px] !leading-7 text-[#222]'),
+      )}
+    >
+      {title}
+    </Text>
+  );
   return (
     <div
       data-app-bar=""
@@ -113,22 +134,14 @@ export const AppBar = ({
           )}
         >
           {titleLeading}
-          <Text
-            fontWeight={isApp ? 'semiBold' : 'bold'}
-            fontSize="sm"
-            className={classNames(
-              'line-clamp-1',
-              // collapsing (profile) titles are a step smaller than page titles
-              isApp &&
-                (largeTitle
-                  ? '!text-[18px] !leading-7 text-[#222]'
-                  : titleRevealed !== undefined
-                  ? '!text-[16px] !leading-6 text-[#222]'
-                  : '!text-[18px] !leading-7 text-[#222]'),
-            )}
-          >
-            {title}
-          </Text>
+          {subtitle ? (
+            <div className="flex min-w-0 flex-col">
+              {titleText}
+              <div className="line-clamp-1 text-xs leading-4 text-slate-500">{subtitle}</div>
+            </div>
+          ) : (
+            titleText
+          )}
         </div>
       )}
 

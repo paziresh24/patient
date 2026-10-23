@@ -10,6 +10,7 @@ import { betaCompactTopEnabled } from "../utils/betaCompactTop";
 import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
@@ -36,7 +37,7 @@ import ChatLifecycleUserOverrideModal from "./ChatLifecycleUserOverrideModal";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
-import BackIcon from "@/common/components/icons/back";
+import AppBar from "@/common/components/layouts/appBar";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import ShareIcon from "@/common/components/icons/share";
 import EditIcon from "@/common/components/icons/edit";
@@ -216,6 +217,7 @@ export default function ChatHeader({
 }) {
   const vardast = useVardastBridge();
   const chatInfo = useChatInfo();
+  const isDesktopSplit = useDesktopSplitLayout();
   // نوبت امروز یک خط زیر اسم
   const compactAppt =
     betaCompactTopEnabled && chatInfo.ticketId != null && String(chatInfo.ticketId) === String(ticket?.id ?? ticketId)
@@ -722,384 +724,267 @@ export default function ChatHeader({
           confirm: "بستن گفتگو",
         };
 
-  return (
-    <header
-      className={classNames(
-        "chat-header relative z-[1] flex min-h-14 min-w-0 shrink-0 items-center justify-between gap-1 overflow-visible bg-white pe-2 ps-1 pt-[env(safe-area-inset-top)] text-[#222]"
-      )}
-    >
-      <button
-        type="button"
-        className={classNames(HEADER_BTN, "chat-header__btn--back !h-12 !w-12 [.chats-shell--split_&]:[@media(min-width:1081px)]:hidden")}
-        onClick={() => navigate("/chats")}
-        aria-label="بازگشت به لیست گفتگوها"
-        title="بازگشت به لیست"
+  const headerAvatar = otherPerson ? (
+      <div
+        className={storyRingWrapClass(
+          storyRing,
+          "chat-header__avatar-wrap relative col-start-1 row-start-1 inline-block shrink-0 self-center overflow-visible"
+        )}
       >
-        <BackIcon />
-      </button>
-      <div className="flex min-w-0 flex-[1_1_0] items-center gap-2">
-        {otherPerson ? (
-          <>
-            <div className="grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3">
-              <div
-                className={storyRingWrapClass(
-                  storyRing,
-                  "chat-header__avatar-wrap relative col-start-1 row-start-1 inline-block shrink-0 self-center overflow-visible"
-                )}
+        <button
+          type="button"
+          className="chat-header__user-avatar-btn block h-10 w-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
+          onClick={handleOpenOtherPerson}
+          aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
+          aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
+        >
+          <UserAvatar
+            className="chat-header__avatar h-10 w-10"
+            remoteId={otherPerson.remote_id}
+            fullName={otherName}
+            avatarUrl={otherPersonAvatarUrl}
+            alt={otherName || ""}
+          />
+        </button>
+        {showAvatarOnlineDot && (
+          <span
+            className={classNames(
+              "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
+              compactChats && "animate-doctor-pop"
+            )}
+            aria-hidden
+          />
+        )}
+      </div>
+  ) : (
+    <div className="chat-header__avatar-wrap relative inline-block shrink-0 overflow-visible">
+      <UserAvatar
+        className="chat-header__avatar h-10 w-10"
+        remoteId={ticketId ?? ticket?.id}
+        fullName={ticket?.title || `گفتگو #${ticketId}`}
+        avatarUrl={null}
+        aria-hidden
+      />
+    </div>
+  );
+
+  // typing / connection / presence / today's appointment: the muted line under the name
+  const headerSubtitle = otherPerson ? (
+    <>
+      {typingStatus && (
+        <span
+          className={classNames("me-1 inline-flex align-middle", typingStatus === "recording" ? "text-red-600" : "text-teal-600")}
+          aria-live="polite"
+        >
+          {typingStatus === "recording" ? "در حال ضبط صدا…" : "در حال نوشتن…"}
+        </span>
+      )}
+      {!typingStatus && connectionLine ? (
+        <ConnectionStatusLine line={connectionLine} className={PRESENCE} />
+      ) : null}
+      {!typingStatus && !connectionLine && (otherIsOnline || lastSeenText) ? (
+        <span className={otherIsOnline ? "text-green-600" : undefined} title={otherIsOnline ? "آنلاین" : lastSeenText}>
+          {otherIsOnline ? "آنلاین" : lastSeenText}
+        </span>
+      ) : null}
+      {compactAppt ? (
+        <span className="chat-header__appt-line ms-2 inline-flex items-center gap-1 whitespace-nowrap">
+          <CalenderIcon className="h-3.5 w-3.5" aria-hidden />
+          نوبت امروز {compactAppt.time}
+        </span>
+      ) : null}
+    </>
+  ) : undefined;
+
+  const headerTitle = otherPerson
+    ? otherName || "کاربر"
+    : typeof conversationTitle === "string"
+      ? conversationTitle
+      : ticket?.title || `گفتگو #${ticketId}`;
+
+  return (
+    <>
+      <AppBar
+        className="chat-header"
+        backButton={!isDesktopSplit}
+        onBackClick={() => navigate("/chats")}
+        notification={false}
+        titleLeading={headerAvatar}
+        title={headerTitle}
+        subtitle={headerSubtitle}
+        actionButton={
+      <div
+            className={classNames(
+              "chat-header__actions inline-flex shrink-0 items-center gap-0",
+              VOICE_CALL_BTN
+            )}
+          >
+            {vardast.available && !betaCompactTopEnabled && (
+              <button
+                type="button"
+                className="me-1 inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-[13px] font-medium text-primary active:bg-primary/20"
+                onClick={vardast.open}
+                aria-label={`باز کردن ${vardast.label}`}
+                title={vardast.label}
               >
-                <button
-                  type="button"
-                  className="chat-header__user-avatar-btn block h-10 w-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
-                  onClick={handleOpenOtherPerson}
-                  aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
-                  aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
-                >
-                  <UserAvatar
-                    className="chat-header__avatar h-10 w-10"
-                    remoteId={otherPerson.remote_id}
-                    fullName={otherName}
-                    avatarUrl={otherPersonAvatarUrl}
-                    alt={otherName || ""}
-                  />
-                </button>
-                {showOtherChatsMenuItem && (
-                  <button
-                    type="button"
-                    className={classNames(
-                      "chat-header__avatar-other-chats absolute bottom-0 z-[4] inline-flex cursor-pointer whitespace-nowrap rounded-full border border-primary/25 bg-white text-primary transition-[transform,padding,gap,min-width,width,height] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] active:bg-slate-100",
-                      compactChats
-                        ? "start-0 h-[21px] w-[21px] min-w-[21px] translate-y-[3px] items-center justify-center gap-0 p-0"
-                        : "left-1/2 -translate-x-1/2 translate-y-[42%] items-baseline justify-center gap-0.5 px-[7px] py-0.5"
-                    )}
-                    onClick={handleOpenOtherPerson}
-                    title={otherChatsTitle}
-                    aria-label={`مشاهده پروفایل — ${otherChatsTitle}`}
-                  >
-                    <span
-                      className={classNames(
-                        "tabular-nums",
-                        compactChats
-                          ? "text-[11px] font-bold leading-none"
-                          : "text-[10.5px] font-bold leading-[1.1]"
-                      )}
-                    >
-                      {otherChatsCountLabel}
-                    </span>
-                    <span
-                      className={classNames(
-                        "inline-block overflow-hidden whitespace-nowrap text-[8.5px] font-semibold leading-[1.1] transition-[max-width,opacity,margin] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-                        compactChats ? "mx-0 max-w-0 opacity-0" : "max-w-[3.2em] opacity-100"
-                      )}
-                    >
-                      گفتگو
-                    </span>
-                  </button>
-                )}
-                {showAvatarOnlineDot && (
-                  <span
-                    className={classNames(
-                      "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
-                      compactChats && "animate-doctor-pop"
-                    )}
-                    aria-hidden
-                  />
-                )}
-              </div>
-              <div
-                className={classNames(
-                  "chat-header__info-pill col-start-2 row-start-1 flex min-w-0 cursor-pointer flex-col justify-center gap-px py-1"
-                )}
-                role="button"
-                tabIndex={0}
-                aria-label="اطلاعات گفتگو"
-                onClick={() => openChatInfoSheet({ peerName: otherName || "" })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") openChatInfoSheet({ peerName: otherName || "" });
+                <SparkleIcon className="h-4 w-4" aria-hidden />
+                <span>{vardast.label}</span>
+              </button>
+            )}
+            {otherPerson && (isOwner || isAssignee) && (
+              <VoiceCallButton ticketId={ticketId} peerName={otherName} viewerIsPatient={isOwner} isClosed={isClosed} />
+            )}
+            <div className="relative flex items-center">
+              <button
+                ref={moreBtnRef}
+                type="button"
+                className={classNames("chat-header__btn--more relative", HEADER_BTN)}
+                data-vardast-available={betaWhatsNewEnabled && vardast.available ? "1" : undefined}
+                onClick={() => {
+                  const next = !moreMenuOpen;
+                  if (next) updateMenuPosition();
+                  setMoreMenuOpen(next);
                 }}
+                aria-label="منوی بیشتر"
+                title="منوی بیشتر"
+                aria-expanded={moreMenuOpen}
               >
-                {conversationTitle && !betaCompactTopEnabled ? (
-                  <ConversationTitleRow title={conversationTitle} titleIndicators={titleIndicators} />
-                ) : null}
-                <div className="flex w-full min-w-0 flex-row items-center gap-0">
-                  <div className={classNames("flex min-w-0 max-w-full flex-wrap items-center gap-0")}>
-                    {typingStatus && (
-                      <span
-                        className={classNames(
-                          "me-1 mt-0 inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full p-0",
-                          typingStatus === "recording"
-                            ? "bg-red-50 text-red-600"
-                            : "bg-teal-50 text-teal-600"
-                        )}
-                        aria-live="polite"
-                        aria-label={typingStatus === "recording" ? "در حال ضبط صدا" : "در حال نوشتن"}
-                        title={typingStatus === "recording" ? "در حال ضبط صدا" : "در حال نوشتن"}
-                      >
-                        {typingStatus === "typing" ? (
-                          <span className="inline-flex shrink-0" aria-hidden>
-                            <EditIcon className="h-3 w-3" />
-                          </span>
-                        ) : (
-                          <span className="inline-flex shrink-0" aria-hidden>
-                            <MicIcon className="h-3 w-3" />
-                          </span>
-                        )}
-                      </span>
-                    )}
-                    <div className="inline-flex min-w-0 max-w-full flex-[0_1_auto] items-center gap-1">
+                <ThreeDotsIcon className="!h-5 !w-[5px]" />
+              </button>
+              {moreMenuOpen &&
+                createPortal(
+                  <div
+                    className="chat-header__more-menu fixed z-[10001] min-w-[200px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [direction:rtl]"
+                    ref={menuPortalRef}
+                    style={{
+                      position: "fixed",
+                      top: menuPosition.top,
+                      bottom: menuPosition.bottom,
+                      left: menuPosition.left,
+                      width: menuPosition.width,
+                    }}
+                  >
+                    {betaCompactTopEnabled && vardast.available ? (
                       <button
                         type="button"
-                        className="inline-flex min-w-0 cursor-pointer border-0 bg-transparent p-0 text-start text-inherit hover:opacity-90"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openChatInfoSheet({ peerName: otherName || "" });
+                        className={MENU_ITEM}
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          vardast.open();
                         }}
-                        aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
-                        aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
+                        aria-label={`باز کردن ${vardast.label}`}
                       >
-                        <h1
-                          className={classNames(
-                            "m-0 min-w-0 flex-[0_1_auto] truncate text-[15px] font-medium leading-6 text-[#222]"
-                          )}
-                        >
-                          {otherName || "کاربر"}
-                        </h1>
+                        <SparkleIcon aria-hidden />
+                        <span>{vardast.label}</span>
                       </button>
-                    </div>
-                    {compactAppt ? (
-                      <span className="chat-header__appt-line order-[10] inline-flex basis-full items-center gap-1 whitespace-nowrap text-xs leading-[1.4] text-slate-500">
-                        <CalenderIcon className="h-3.5 w-3.5" aria-hidden />
-                        نوبت امروز {compactAppt.time}
-                      </span>
                     ) : null}
-                    {connectionLine ? (
-                      <>
-                        <span className={PERSON_META_SEP} aria-hidden="true">
-                          ·
-                        </span>
-                        <ConnectionStatusLine line={connectionLine} className={PRESENCE} />
-                      </>
-                    ) : (otherIsOnline || lastSeenText) && (
-                      <>
-                        <span className={PERSON_META_SEP} aria-hidden="true">
-                          ·
-                        </span>
-                        <span
-                          className={classNames(
-                            PRESENCE,
-                            otherIsOnline &&
-                              "text-green-600"
-                          )}
-                          title={otherIsOnline ? "آنلاین" : lastSeenText}
-                        >
-                          {otherIsOnline ? "آنلاین" : lastSeenText}
-                        </span>
-                      </>
+                    <button
+                      type="button"
+                      className={MENU_ITEM}
+                      onClick={handleShare}
+                      aria-label="اشتراک‌گذاری لینک گفتگو"
+                    >
+                      <ShareIcon />
+                      <span>اشتراک‌گذاری</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={MENU_ITEM}
+                      onClick={handleChangeTitle}
+                      aria-label="تغییر عنوان گفتگو"
+                    >
+                      <EditIcon />
+                      <span>تغییر عنوان</span>
+                    </button>
+                    {isOwner && !isClosed && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM}
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setTransferOpen(true);
+                        }}
+                        aria-label="انتقال گفتگو به شخص دیگر"
+                      >
+                        <TransferIcon />
+                        <span>انتقال به شخص دیگر</span>
+                      </button>
                     )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="chat-header__avatar-wrap relative inline-block shrink-0 overflow-visible">
-              <UserAvatar
-                className="chat-header__avatar h-10 w-10"
-                remoteId={ticketId ?? ticket?.id}
-                fullName={ticket?.title || `گفتگو #${ticketId}`}
-                avatarUrl={null}
-                aria-hidden
-              />
-            </div>
-            <div
-              className={classNames(
-                "chat-header__info-pill flex min-w-0 flex-1 flex-col justify-center gap-px py-1"
-              )}
-            >
-              <div className="flex min-w-0 flex-[1_1_0] flex-col items-start justify-center gap-[5px]">
-                {conversationTitle ? (
-                  <ConversationTitleRow
-                    title={conversationTitle}
-                    solo
-                    titleIndicators={titleIndicators}
-                  />
-                ) : null}
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-
-      <div
-        className={classNames(
-          "chat-header__actions inline-flex shrink-0 items-center gap-0",
-          VOICE_CALL_BTN
-        )}
-      >
-        {vardast.available && !betaCompactTopEnabled && (
-          <button
-            type="button"
-            className="me-1 inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-[13px] font-medium text-primary active:bg-primary/20"
-            onClick={vardast.open}
-            aria-label={`باز کردن ${vardast.label}`}
-            title={vardast.label}
-          >
-            <SparkleIcon className="h-4 w-4" aria-hidden />
-            <span>{vardast.label}</span>
-          </button>
-        )}
-        {otherPerson && (isOwner || isAssignee) && (
-          <VoiceCallButton ticketId={ticketId} peerName={otherName} viewerIsPatient={isOwner} isClosed={isClosed} />
-        )}
-        <div className="relative flex items-center">
-          <button
-            ref={moreBtnRef}
-            type="button"
-            className={classNames("chat-header__btn--more relative", HEADER_BTN)}
-            data-vardast-available={betaWhatsNewEnabled && vardast.available ? "1" : undefined}
-            onClick={() => {
-              const next = !moreMenuOpen;
-              if (next) updateMenuPosition();
-              setMoreMenuOpen(next);
-            }}
-            aria-label="منوی بیشتر"
-            title="منوی بیشتر"
-            aria-expanded={moreMenuOpen}
-          >
-            <ThreeDotsIcon className="!h-5 !w-[5px]" />
-          </button>
-          {moreMenuOpen &&
-            createPortal(
-              <div
-                className="chat-header__more-menu fixed z-[10001] min-w-[200px] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [direction:rtl]"
-                ref={menuPortalRef}
-                style={{
-                  position: "fixed",
-                  top: menuPosition.top,
-                  bottom: menuPosition.bottom,
-                  left: menuPosition.left,
-                  width: menuPosition.width,
-                }}
-              >
-                {betaCompactTopEnabled && vardast.available ? (
-                  <button
-                    type="button"
-                    className={MENU_ITEM}
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      vardast.open();
-                    }}
-                    aria-label={`باز کردن ${vardast.label}`}
-                  >
-                    <SparkleIcon aria-hidden />
-                    <span>{vardast.label}</span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={MENU_ITEM}
-                  onClick={handleShare}
-                  aria-label="اشتراک‌گذاری لینک گفتگو"
-                >
-                  <ShareIcon />
-                  <span>اشتراک‌گذاری</span>
-                </button>
-                <button
-                  type="button"
-                  className={MENU_ITEM}
-                  onClick={handleChangeTitle}
-                  aria-label="تغییر عنوان گفتگو"
-                >
-                  <EditIcon />
-                  <span>تغییر عنوان</span>
-                </button>
-                {isOwner && !isClosed && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM}
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      setTransferOpen(true);
-                    }}
-                    aria-label="انتقال گفتگو به شخص دیگر"
-                  >
-                    <TransferIcon />
-                    <span>انتقال به شخص دیگر</span>
-                  </button>
-                )}
-                {canManageLifecycleOverride && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM}
-                    onClick={() => {
-                      setMoreMenuOpen(false);
-                      setLifecycleOverrideOpen(true);
-                    }}
-                    aria-label="تنظیمات بستن برای این کاربر"
-                  >
-                    <LockIcon />
-                    <span>تنظیمات بستن برای این کاربر</span>
-                  </button>
-                )}
-                {otherPerson && !blockStatus?.is_blocked && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM_DANGER}
-                    onClick={handleBlockUser}
-                    aria-label="مسدود کردن این کاربر"
-                  >
-                    <BlockIcon />
-                    <span>مسدود کردن این کاربر</span>
-                  </button>
-                )}
-                {otherPerson && blockStatus?.blocked_by_me && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM}
-                    onClick={handleUnblockUser}
-                    disabled={unblocking}
-                    aria-label="لغو مسدود کردن"
-                  >
-                    <span>{unblocking ? "در حال لغو مسدود کردن..." : "لغو مسدود کردن"}</span>
-                  </button>
-                )}
-                {isOwner && !isClosed && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM}
-                    onClick={handleCloseTicket}
-                    disabled={closing}
-                    aria-label="بستن گفتگو"
-                  >
-                    {closing ? (
-                      <span className={MENU_SPINNER} aria-hidden />
-                    ) : (
-                      <LockIcon />
+                    {canManageLifecycleOverride && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM}
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          setLifecycleOverrideOpen(true);
+                        }}
+                        aria-label="تنظیمات بستن برای این کاربر"
+                      >
+                        <LockIcon />
+                        <span>تنظیمات بستن برای این کاربر</span>
+                      </button>
                     )}
-                    <span>{closing ? "در حال بستن..." : "بستن گفتگو"}</span>
-                  </button>
-                )}
-                {isOwner && (
-                  <button
-                    type="button"
-                    className={MENU_ITEM_DANGER}
-                    onClick={handleDeleteTicket}
-                    disabled={deleting}
-                    aria-label="حذف گفتگو"
-                  >
-                    {deleting ? (
-                      <span className={MENU_SPINNER} aria-hidden />
-                    ) : (
-                      <TrashIcon />
+                    {otherPerson && !blockStatus?.is_blocked && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM_DANGER}
+                        onClick={handleBlockUser}
+                        aria-label="مسدود کردن این کاربر"
+                      >
+                        <BlockIcon />
+                        <span>مسدود کردن این کاربر</span>
+                      </button>
                     )}
-                    <span>{deleting ? "در حال حذف..." : "حذف گفتگو"}</span>
-                  </button>
+                    {otherPerson && blockStatus?.blocked_by_me && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM}
+                        onClick={handleUnblockUser}
+                        disabled={unblocking}
+                        aria-label="لغو مسدود کردن"
+                      >
+                        <span>{unblocking ? "در حال لغو مسدود کردن..." : "لغو مسدود کردن"}</span>
+                      </button>
+                    )}
+                    {isOwner && !isClosed && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM}
+                        onClick={handleCloseTicket}
+                        disabled={closing}
+                        aria-label="بستن گفتگو"
+                      >
+                        {closing ? (
+                          <span className={MENU_SPINNER} aria-hidden />
+                        ) : (
+                          <LockIcon />
+                        )}
+                        <span>{closing ? "در حال بستن..." : "بستن گفتگو"}</span>
+                      </button>
+                    )}
+                    {isOwner && (
+                      <button
+                        type="button"
+                        className={MENU_ITEM_DANGER}
+                        onClick={handleDeleteTicket}
+                        disabled={deleting}
+                        aria-label="حذف گفتگو"
+                      >
+                        {deleting ? (
+                          <span className={MENU_SPINNER} aria-hidden />
+                        ) : (
+                          <TrashIcon />
+                        )}
+                        <span>{deleting ? "در حال حذف..." : "حذف گفتگو"}</span>
+                      </button>
+                    )}
+                  </div>,
+                  document.body
                 )}
-              </div>,
-              document.body
-            )}
-        </div>
-      </div>
+            </div>
+          </div>
+        }
+      />
       <Modal
         isOpen={confirmKind != null}
         onClose={() => {
@@ -1184,6 +1069,6 @@ export default function ChatHeader({
           onBlockStatusChange?.();
         }}
       />
-    </header>
+    </>
   );
 }
