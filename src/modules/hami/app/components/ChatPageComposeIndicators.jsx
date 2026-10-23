@@ -113,7 +113,7 @@ export default function ChatPageComposeIndicators({
 
   const isToggle = placement === "toggle";
   const rootClass = isToggle
-    ? "pointer-events-none absolute -end-1 -top-[22px] z-[3] flex shrink-0 flex-row-reverse items-center gap-1"
+    ? "pointer-events-none absolute bottom-full left-4 z-[3] mb-1 flex shrink-0 flex-row-reverse items-center gap-1"
     : "flex shrink-0 flex-col items-stretch justify-center gap-1.5 self-center animate-doctor-content-slide";
 
   const itemClass = (key) => {

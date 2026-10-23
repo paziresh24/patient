@@ -2559,7 +2559,7 @@ export default function ReplyForm({
             composeIndicators?.showPaid ||
             composeIndicators?.showQuickChat ||
             composeIndicators?.showMarham) && (
-          <div className="relative order-2 shrink-0">
+          <div className={cn("order-2 shrink-0", !betaMobile && "relative")}>
             {composeIndicators &&
               (composeIndicators.showPaid ||
                 composeIndicators.showQuickChat ||
