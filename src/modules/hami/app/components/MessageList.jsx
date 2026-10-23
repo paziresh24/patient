@@ -561,7 +561,7 @@ const TS_TICK_DOUBLE =
 /** حباب پیام: رنگ و سایه بر اساس نوع پیام (حباب خودم = رنگ اصلی سایت، دیگران = سفید) */
 const BUBBLE_TONE = {
   other: "bg-white text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
-  owner: "bg-[#e3f6cf] text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)]",
+  owner: "bg-[#effdde] text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)]",
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
   auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
   smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
@@ -2192,7 +2192,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, show
     !hasQuickChatAction ? getPaziresh24LinkPreview(bodyText) : null;
 
   const messageBodyClass = classNames(
-    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-sm leading-[1.55] text-slate-900 [word-break:break-word] md:mb-1 md:text-sm md:leading-normal",
+    "m-0 mb-0.5 w-auto min-w-0 max-w-full flex-auto whitespace-normal text-[15px] leading-[1.55] text-slate-900 [word-break:break-word] md:mb-1 md:text-[15px] md:leading-normal",
     "[&_p]:mb-[0.5em] [&_p]:mt-0 [&_p:last-child]:mb-0",
     isCompactBubble && "inline !m-0 p-0 !leading-[1.45]",
     isP24System && "text-[13px] text-inherit [&_*]:text-[13px] [&_*]:text-inherit",

@@ -41,7 +41,7 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
       className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call my-0.5 flex w-full ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
-      <div className={`message-item__bubble vc-bubble flex min-w-[168px] max-w-[80%] items-center gap-3 rounded-2xl px-3 py-2 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] ${out ? "rounded-es-[4px] bg-[#e3f6cf]" : "rounded-ee-[4px] bg-white"}`}>
+      <div className={`message-item__bubble vc-bubble flex min-w-[168px] max-w-[80%] items-center gap-3 rounded-2xl px-3 py-2 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] ${out ? "rounded-es-[4px] bg-[#effdde]" : "rounded-ee-[4px] bg-white"}`}>
         <div className="vc-bubble__text flex min-w-0 flex-1 flex-col">
           <span className="vc-bubble__title text-sm font-medium">
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}

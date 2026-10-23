@@ -806,7 +806,7 @@ export default function ChatHeader({
   return (
     <>
       <AppBar
-        className="chat-header"
+        className="chat-header !top-2 mx-2 mt-2 !w-auto rounded-2xl shadow-[0_1px_4px_rgba(0,0,0,0.14)]"
         backButton={!isDesktopSplit}
         onBackClick={() => navigate("/chats")}
         notification={false}
