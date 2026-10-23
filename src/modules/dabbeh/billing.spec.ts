@@ -41,6 +41,22 @@ describe('dabbeh billing (Plus, product patient_plus)', () => {
     expect(created).toEqual([{ productName: 'patient_plus', baseUrl: PLUS_BASE_URL }]);
   });
 
+  it('another account signed in on the same page gets its own Plus instance (never the previous customer)', async () => {
+    const { useUserInfoStore } = jest.requireMock('@/modules/login/store/userInfo');
+    const before = created.length;
+    useUserInfoStore.getState = () => ({ info: { id: 'A' } });
+    try {
+      await loadPlus();
+      await loadPlus();
+      expect(created.length).toBe(before + 1);
+      useUserInfoStore.getState = () => ({ info: { id: 'B' } });
+      await loadPlus();
+      expect(created.length).toBe(before + 2);
+    } finally {
+      delete useUserInfoStore.getState;
+    }
+  });
+
   it('sells the one-month plan at Plus’s own price', async () => {
     await expect(fetchPlan()).resolves.toEqual({ id: 'price_1', months: 1, amount: 49000 });
     await expect(fetchPlanPrice()).resolves.toBe(49000);

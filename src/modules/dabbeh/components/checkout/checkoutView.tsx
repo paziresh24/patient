@@ -108,6 +108,7 @@ export const DabbehCheckoutView = () => {
    * A ref for the redirect effect (set in the same commit), a state for rendering.
    */
   const returningRef = useRef(false);
+  const payingRef = useRef(false);
   const [returning, setReturning] = useState(false);
 
   /** Paid (or already subscribed): seat the patient in the draft doctor's queue and show the receipt. */
@@ -141,8 +142,17 @@ export const DabbehCheckoutView = () => {
       returningRef.current = true;
       setReturning(true);
     }
+    // Plus strips its marker with history.replaceState, which drops Next's own history state (Back to this
+    // page would then be ignored): the page's address is written again through the router
+    const keepHistory = () => void router.replace(window.location.pathname, undefined, { shallow: true }).catch(() => undefined);
+    // a cancelled / failed top-up: said above the button too (Plus's own sheet may not be the one shown)
+    if (isReturningFromGateway(search) && gatewayFailed(search)) {
+      setFailure('پرداخت انجام نشد. اگر مبلغی از حساب شما کسر شده باشد، حداکثر تا ۷۲ ساعت آینده بازگردانده می‌شود.');
+      keepHistory();
+      return;
+    }
     // (the price hook loads the SDK either way, so its own «ناموفق» sheet runs)
-    if (!isReturningFromGateway(search) || gatewayFailed(search)) return;
+    if (!isReturningFromGateway(search)) return;
     let cancelled = false;
     setPaying(true);
     (async () => {
@@ -161,6 +171,7 @@ export const DabbehCheckoutView = () => {
       if (cancelled) return;
       if (!paid) {
         setPaying(false);
+        keepHistory();
         toast.error('پرداخت شما هنوز تأیید نشده است. چند دقیقهٔ دیگر دوباره «پرداخت و ورود به صف» را بزنید؛ اگر مبلغ کسر شده، دوباره کسر نمی‌شود.', {
           duration: 12000,
         });
@@ -185,6 +196,17 @@ export const DabbehCheckoutView = () => {
   const validUntil = formatDate(new Date(Date.now() + DABBEH_SUBSCRIPTION_DAYS * DAY).toISOString());
 
   const pay = async () => {
+    // a second tap while one is on its way would close the first invoice sheet (read as «not paid»)
+    if (payingRef.current) return;
+    payingRef.current = true;
+    try {
+      await payOnce();
+    } finally {
+      payingRef.current = false;
+    }
+  };
+
+  const payOnce = async () => {
     setPaying(true);
     setFailure(null);
     let paid: DabbehSubscription | null = null;
@@ -202,6 +224,11 @@ export const DabbehCheckoutView = () => {
           // from the wallet; if it is short, on to the Katibe gateway — the page comes back here (effect above)
           const result = await plus.startCheckout(plan.id);
           if (result?.redirecting) return;
+          // the patient closed Plus's invoice sheet (or it was already open): nothing paid, nothing failed
+          if (!result || result.dismissed) {
+            setPaying(false);
+            return;
+          }
           paid = toDabbehSubscription(result?.status, plan.amount);
           if (!paid) throw new Error('پرداخت تأیید نشد؛ دوباره تلاش کنید.');
         }

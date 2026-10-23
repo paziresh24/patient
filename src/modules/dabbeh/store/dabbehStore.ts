@@ -113,7 +113,8 @@ export const useDabbehStore = create<DabbehStore>()(
         const membership = existing
           ? { ...existing, doctor, status: 'waiting' as const, offer: undefined, position: get().queueAhead + 1, viaSubscription: false }
           : newMembership(doctor, get().queueAhead, false, get().draftPatient);
-        set({ subscription, memberships: { ...get().memberships, [doctor.slug]: membership } });
+        // just paid: active — not the «none» an earlier answer of Plus left on this page (renewal)
+        set({ subscription, plusAnswer: 'active', memberships: { ...get().memberships, [doctor.slug]: membership } });
         return membership;
       },
       joinWithSubscription: doctor => {
