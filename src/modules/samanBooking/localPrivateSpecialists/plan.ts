@@ -29,7 +29,15 @@ export const OFFICES_BEFORE_EACH_ONLINE = 2;
 export const NATIONAL_ONLINE_CHECKED = 8;
 
 type Availability = { booking_available?: boolean; nearest_time_slot?: string | null } | null | undefined;
-export type PlanSaman = { in_person_availability?: Availability; online_visit_availability?: Availability } | null | undefined;
+export type PlanSaman =
+  | {
+      in_person_availability?: Availability;
+      online_visit_availability?: Availability;
+      /** Per-center status — the only truth for «bookable at THIS clinic» (the overall flag also counts the doctor's other centers). */
+      centers?: { id: string; availability_status?: Availability }[];
+    }
+  | null
+  | undefined;
 
 export const planSlug = (hit: any) => {
   const raw = hit?.slug || hit?.url;
@@ -87,8 +95,19 @@ export const planCandidates = (
           meetsQualityFloor(hit, config)),
     );
 
-  const preferred = city.filter(hit => groupOf(hit) >= 0 && !hit?.is_bulk).map(hit => ({ ...hit, _group: groupOf(hit) }));
-  const isPreferred = (hit: any) => groupOf(hit) >= 0;
+  // `_clinicIds`: matched only by working at the group's center(s) — then «bookable» means bookable AT that
+  // center (assemblePlan), not anywhere (the card says «نوبت در همین کلینیک», so it must be true).
+  const preferred = city
+    .filter(hit => groupOf(hit) >= 0 && !hit?.is_bulk)
+    .map(hit => {
+      const group = groupOf(hit);
+      const viaCenter = !plan.preferred[group].slugs.includes(planSlug(hit));
+      return { ...hit, _group: group, ...(viaCenter && { _clinicIds: plan.preferred[group].centerIds }) };
+    });
+  // Named doctors are only ever shown as preferred. A clinic colleague (matched by center) whose clinic turns are
+  // gone may still be bookable elsewhere (online, another office): he stays a candidate of those tiers, and
+  // «one card per doctor» (name) keeps him from being listed twice.
+  const isPreferred = (hit: any) => plan.preferred.some(group => group.slugs.includes(planSlug(hit)));
 
   const localOnline = city.filter(
     hit =>
@@ -177,14 +196,23 @@ export const assemblePlan = (
   const online = (hit: any) => status(hit)?.online_visit_availability?.booking_available === true;
   const slot = (hit: any) => status(hit)?.in_person_availability?.nearest_time_slot ?? null;
 
+  // Clinic colleagues (matched by center): only when that center itself has a bookable turn; its own slot is shown.
+  const clinicStatus = (hit: any): Availability =>
+    status(hit)?.centers?.find(center => hit._clinicIds?.includes(String(center.id)) && center.availability_status?.booking_available === true)
+      ?.availability_status;
+
   const preferred = candidates.preferred
-    .filter(hit => inPerson(hit) || online(hit))
-    .map(hit => ({
-      ...hit,
-      _tier: 'preferred' as PlanTier,
-      _mode: (inPerson(hit) ? 'in-person' : 'online') as PlanMode,
-      _slot: inPerson(hit) ? slot(hit) : null,
-    }))
+    .filter(hit => (hit._clinicIds ? !!clinicStatus(hit) : inPerson(hit) || online(hit)))
+    .map(hit =>
+      hit._clinicIds
+        ? { ...hit, _tier: 'preferred' as PlanTier, _mode: 'in-person' as PlanMode, _slot: clinicStatus(hit)?.nearest_time_slot ?? null }
+        : {
+            ...hit,
+            _tier: 'preferred' as PlanTier,
+            _mode: (inPerson(hit) ? 'in-person' : 'online') as PlanMode,
+            _slot: inPerson(hit) ? slot(hit) : null,
+          },
+    )
     .sort((a, b) => {
       if (a._group !== b._group) return a._group - b._group;
       if (a._mode !== b._mode) return a._mode === 'in-person' ? -1 : 1;
