@@ -49,11 +49,11 @@ export const DabbehPatientPicker = ({ people, ownerId, selectedId, onSelect, loa
 
   return (
     <div className="flex flex-col gap-2 mt-4" data-testid="dabbeh-patient-picker">
-      <span className="text-[13px] font-bold text-slate-600">نوبت به نام</span>
+      <span className="text-[13px] font-bold text-slate-600">جایگاه صف به نام</span>
       {loading && !people.length ? (
         <Skeleton w="100%" h="3.5rem" rounded="lg" />
       ) : (
-        <div className="overflow-hidden border border-solid rounded-xl border-slate-200" role="radiogroup" aria-label="نوبت به نام">
+        <div className="overflow-hidden border border-solid rounded-xl border-slate-200" role="radiogroup" aria-label="جایگاه صف به نام">
           {people.map((person, index) => {
             const on = String(person.id) === String(selectedId);
             return (
@@ -106,7 +106,6 @@ export const DabbehPatientPicker = ({ people, ownerId, selectedId, onSelect, loa
           </button>
         </div>
       )}
-      <p className="m-0 text-xs leading-[1.8] text-slate-500">نوبتی که از این صف می‌رسد، به نام همین بیمار ثبت می‌شود.</p>
       {/* on top of the queue sheet: a nested sheet, so dragging this form never moves or closes the one below */}
       <Modal name="dabbeh-new-patient" title="کاربر جدید" nested {...addProps}>
         <PatinetProfileForm
