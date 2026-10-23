@@ -834,7 +834,7 @@ export default function TicketsSidebar({
         <ExternalPushPreviewAnchor variant="sidebar" />
         {showProfileBanner && (
           <div
-            className="mx-2.5 mb-2 flex shrink-0 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2.5"
+            className="mb-0 flex shrink-0 items-center gap-3 border-0 border-b border-slate-200 bg-white px-4 py-2.5"
             role="region" aria-label="پیام پروفایل">
             <div className="w-20 shrink-0" aria-hidden>
               <div className="flex h-2 w-full overflow-hidden rounded-full bg-black/[0.08]">

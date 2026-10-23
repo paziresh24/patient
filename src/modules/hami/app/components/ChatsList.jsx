@@ -1416,7 +1416,7 @@ function ChatsListContent({
                       )}
                       <span
                         className={cn(
-                          "w-[var(--chat-list-time-width,4.35em)] min-w-[var(--chat-list-time-width,4.35em)] flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-xs leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
+                          "flex-none overflow-hidden text-ellipsis whitespace-nowrap text-start text-xs leading-[1.2] [direction:ltr] [font-feature-settings:'ss02']",
                           isSelectedRow ? "font-semibold text-primary/70" : "font-normal text-slate-400"
                         )}
                       >
@@ -1439,17 +1439,17 @@ function ChatsListContent({
                   const typingStatus = statusMap && otherIds.length ? otherIds.map((rid) => statusMap.get(rid)).find(Boolean) : null;
                   const hasMessagePreview =
                     Boolean(formattedPreview.html || getPreview(rawPreview) || ticket.last_message_attachment || ticket.last_message_owner);
-                  const showPeopleSep = peopleLine && (typingStatus || hasMessagePreview);
+                  const showPeopleSep = false;
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
                     <div className="flex min-h-[1.3em] w-full min-w-0 items-center gap-[5px] text-[15px] font-normal leading-[1.35] text-slate-500 [@media(max-width:420px)]:text-sm">
-                      {peopleLine && (
+                      {peopleLine && !hasMessagePreview && !typingStatus && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
                           title={peopleLine}
                         >
-                          <span className="min-w-0 truncate align-middle text-[10px] font-medium text-slate-500">{peopleLine}</span>
+                          <span className="min-w-0 truncate align-middle text-[13px] font-normal text-slate-500">{peopleLine}</span>
                           {showPeopleSep && (
                             <span className="mx-1 shrink-0 select-none text-[10px] leading-none text-slate-400" aria-hidden="true">
                               ·

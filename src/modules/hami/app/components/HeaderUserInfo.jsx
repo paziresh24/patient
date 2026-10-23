@@ -126,7 +126,7 @@ export default function HeaderUserInfo() {
         />
       </button>
       {open && (
-        <div className="header-user__dropdown absolute end-0 [direction:rtl] top-[calc(100%+6px)] z-[10050] inline-grid w-max min-w-[200px] max-w-[min(340px,calc(100vw-24px))] animate-[header-user-dropdown-in_0.14s_ease] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [.chats-shell__list_&]:max-w-[min(260px,calc(100%-12px))] [@media(min-width:769px)]:min-w-[260px]" role="menu">
+        <div className="header-user__dropdown absolute !left-auto !right-0 [direction:rtl] top-[calc(100%+6px)] z-[10050] inline-grid w-max min-w-[200px] max-w-[min(340px,calc(100vw-24px))] animate-[header-user-dropdown-in_0.14s_ease] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card [.chats-shell__list_&]:max-w-[min(260px,calc(100%-12px))] [@media(min-width:769px)]:min-w-[260px]" role="menu">
           <Link
             to="/chat-profile"
             className={ITEM_CLASS}
