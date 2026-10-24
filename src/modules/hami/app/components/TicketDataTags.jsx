@@ -1756,13 +1756,13 @@ export default function TicketDataTags({
               dir="rtl"
             >
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <button type="button" className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-sm text-slate-500" onClick={() => setShowAddQrModal(false)}>
+                <button type="button" className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-[15px] text-primary" onClick={() => setShowAddQrModal(false)}>
                   انصراف
                 </button>
-                <span className="text-[15px] font-semibold">{addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}</span>
+                <span className="text-[17px] font-semibold">{addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}</span>
                 <button
                   type="button"
-                  className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-sm font-semibold text-primary disabled:cursor-default disabled:text-slate-300"
+                  className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-[15px] font-semibold text-primary disabled:cursor-default disabled:text-slate-300"
                   onClick={handleCreateQuickReply}
                   disabled={addQrSaving || !addQrForm.shortcut?.trim() || !addQrForm.content?.trim()}
                 >
@@ -1770,11 +1770,11 @@ export default function TicketDataTags({
                 </button>
               </div>
               <label className="block px-4 pt-3.5">
-                <span className="mb-1.5 block text-xs text-slate-500">میانبر</span>
-                <span className="flex items-center border-b-2 border-primary pb-1">
+                <span className="mb-1 block text-[13px] font-medium text-primary">میانبر</span>
+                <span className="flex items-center border-b border-slate-200 pb-1 focus-within:border-b-2 focus-within:border-primary">
                   <span className="me-0.5 text-[17px] font-bold text-primary" aria-hidden>/</span>
                   <input
-                    className="min-w-0 flex-1 border-0 bg-transparent py-0.5 text-base text-inherit outline-none"
+                    className="min-w-0 flex-1 border-0 bg-transparent py-0.5 text-base text-inherit outline-none focus-visible:outline-none"
                     type="text"
                     value={addQrForm.shortcut}
                     onChange={(e) =>
@@ -1787,9 +1787,9 @@ export default function TicketDataTags({
                 </span>
               </label>
               <label className="block px-4 pt-3.5">
-                <span className="mb-1.5 block text-xs text-slate-500">متن پیام</span>
+                <span className="mb-1 block text-[13px] font-medium text-primary">متن پیام</span>
                 <textarea
-                  className="box-border block w-full resize-none rounded-[14px] border-0 bg-slate-50 px-3 py-2.5 text-[15px] leading-[1.8] text-inherit outline-none"
+                  className="box-border block w-full resize-none rounded-none border-0 border-b border-slate-200 bg-transparent px-0 py-1.5 text-[15px] leading-[1.7] text-inherit outline-none focus:border-b-2 focus:border-primary focus-visible:outline-none"
                   value={addQrForm.content}
                   onChange={(e) => setAddQrForm((p) => ({ ...p, content: e.target.value }))}
                   placeholder="متنی که با این میانبر داخل خانه‌ی پیام می‌نشیند"

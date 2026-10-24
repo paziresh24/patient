@@ -2571,7 +2571,7 @@ export default function ReplyForm({
         </div>
       )}
       <div className="relative flex w-full min-w-0 items-end gap-1.5 md:gap-2">
-        {!isAudioMode && tagsIslandCollapsed && !(qrChipRowShown && hasComposeIndicators) &&
+        {!isAudioMode && tagsIslandCollapsed && !(qrChipRowShown && hasComposeIndicators) && !typedPrefix &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
             composeIndicators?.showQuickChat ||
@@ -2772,7 +2772,7 @@ export default function ReplyForm({
               <textarea
                 ref={inputRef}
                 className={cn(
-                  "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-slate-400 placeholder:opacity-70 focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
+                  "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-slate-400 placeholder:opacity-70 focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
                   showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary"
                 )}

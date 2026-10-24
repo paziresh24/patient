@@ -27,8 +27,8 @@ function canManageQuickChatStatus(ticket, currentUserRemoteId) {
 }
 
 const MODAL_TITLE = (
-  <span className="inline-flex items-center gap-2 text-primary">
-    <QuickChatIcon className="shrink-0" size={17} />
+  <span className="inline-flex items-center gap-2 text-slate-900">
+    <QuickChatIcon className="shrink-0 text-primary" size={20} />
     <span>گفت‌وگوی سریع</span>
   </span>
 );
@@ -132,8 +132,8 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
         {showStatusControls && (
           <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0 flex-[1_1_160px]">
-              <strong className="mb-1 block text-[0.8125rem] font-medium text-slate-900">وضعیت سرویس</strong>
-              <p className="m-0 text-[0.8125rem] leading-[1.6] text-slate-600">
+              <strong className="mb-0.5 block text-[15px] font-normal text-slate-900">نمایش در جستجو</strong>
+              <p className="m-0 text-[13px] leading-[1.5] text-slate-500">
                 {statusLoading
                   ? "در حال بررسی..."
                   : quickChatStatus
@@ -143,7 +143,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
             </div>
             <span
               className={classNames(
-                "inline-flex items-center rounded-full border px-2.5 py-[5px] text-xs font-medium",
+                "hidden",
                 statusLoading
                   ? "border-blue-200 bg-blue-100 text-blue-900"
                   : quickChatStatus
@@ -157,7 +157,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
               <button
                 type="button"
                 className={classNames(
-                  "h-[34px] w-[58px] cursor-pointer rounded-full border-0 p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-70",
+                  "h-6 w-10 cursor-pointer rounded-full border-0 p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-70",
                   quickChatStatus ? "bg-primary" : "bg-slate-300"
                 )}
                 onClick={handleToggleQuickChatStatus}
@@ -167,8 +167,8 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
               >
                 <span
                   className={classNames(
-                    "block h-[26px] w-[26px] rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.2)] transition-transform",
-                    quickChatStatus ? "-translate-x-6" : "translate-x-0"
+                    "block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] transition-transform",
+                    quickChatStatus ? "-translate-x-4" : "translate-x-0"
                   )}
                 />
               </button>
@@ -182,7 +182,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
           </div>
         )}
 
-        <p className="m-0 mt-3.5 rounded-2xl border border-blue-300/35 bg-blue-50/60 px-3 py-[11px] text-[0.8125rem] leading-[1.65] text-slate-600">
+        <p className="m-0 mt-3.5 text-[13px] leading-[1.65] text-slate-500">
           {QUICK_CHAT_NOTE}
         </p>
 

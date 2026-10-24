@@ -300,3 +300,8 @@
     radial-gradient(ellipse 380px 300px at 12% 16%, rgba(255, 182, 200, 0.3), transparent 72%),
     linear-gradient(168deg, #f0f3f8 0%, #e2e7ef 42%, #dce2eb 100%);
 }
+
+/* Telegram: text fields show the caret, not a focus ring (the site-wide :focus-visible outline is for buttons/links) */
+.hami-root :where(input:not([type="checkbox"]):not([type="radio"]), textarea):focus-visible {
+  outline: none;
+}
