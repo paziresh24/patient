@@ -49,16 +49,6 @@ function relativeDate(value) {
   return formatPersianDateSmart(date);
 }
 
-// Telegram attach menu: solid round buttons with a label under each
-const BTN_COLORS = {
-  gallery: "bg-[#4a9df5]",
-  camera: "bg-[#8e85ee]",
-  video: "bg-[#ef6b6b]",
-  file: "bg-[#41b8ec]",
-  videonote: "bg-[#f2a33a]",
-  quick: "bg-[#5fc06a]",
-};
-
 const TILE_COLORS = {
   pdf: "bg-[#e5584f]",
   audio: "bg-[#f2a33a]",
@@ -66,18 +56,23 @@ const TILE_COLORS = {
   other: "bg-slate-400",
 };
 
-function AttachButton({ kind, icon, label, onClick }) {
+// Telegram (current Android): the choices sit in a floating white tab bar at the bottom of the sheet —
+// an outline icon over a short label; the first one is lit like Telegram's selected «Gallery» tab
+function AttachTab({ icon, label, onClick, active = false }) {
   return (
     <button
       type="button"
       role="menuitem"
-      className="flex min-w-0 cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent p-0 text-slate-600 [-webkit-tap-highlight-color:transparent] active:opacity-80"
+      className={cn(
+        "flex h-[58px] min-w-[60px] shrink-0 grow cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full border-0 px-2.5 [-webkit-tap-highlight-color:transparent] active:bg-black/[0.05]",
+        active ? "bg-primary/10 text-primary" : "bg-transparent text-slate-700"
+      )}
       onClick={onClick}
     >
-      <span className={cn("inline-flex h-[54px] w-[54px] items-center justify-center rounded-full text-white [&_svg]:h-[26px] [&_svg]:w-[26px]", BTN_COLORS[kind])} aria-hidden>
+      <span className="inline-flex h-[26px] w-[26px] items-center justify-center [&_svg]:h-[26px] [&_svg]:w-[26px]" aria-hidden>
         {icon}
       </span>
-      <span className="max-w-full truncate text-[13px] leading-4">{label}</span>
+      <span className="whitespace-nowrap text-[12.5px] font-medium leading-4">{label}</span>
     </button>
   );
 }
@@ -102,7 +97,7 @@ export default function AttachmentSheet({
 
   const buttons = [
     { id: "gallery", label: "گالری", icon: <ImageIcon />, action: onGallery },
-    { id: "camera", label: "عکس", icon: <CameraIcon />, action: onCamera },
+    { id: "camera", label: "دوربین", icon: <CameraIcon />, action: onCamera },
     onVideoCamera && { id: "video", label: "فیلم", icon: <VideoIcon />, action: onVideoCamera },
     { id: "file", label: "فایل", icon: <FileIcon />, action: onFiles },
     onVideoNote && { id: "videonote", label: "پیام ویدیویی", icon: <VideoNoteIcon />, action: onVideoNote },
@@ -123,13 +118,8 @@ export default function AttachmentSheet({
 
   return (
     <div className="flex flex-col pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] text-slate-900" role="menu">
-      <div className="grid grid-cols-4 gap-x-2 gap-y-4 px-4 pb-4 pt-3">
-        {buttons.map((b) => (
-          <AttachButton key={b.id} kind={b.id} icon={b.icon} label={b.label} onClick={b.action} />
-        ))}
-      </div>
       {recent.length > 0 && onPickRecent ? (
-        <div className="border-t border-slate-100 pt-2">
+        <div className="pt-1">
           <div className="px-4 pb-1 text-[14px] font-semibold text-primary">فایل‌های اخیر</div>
           {recent.map((item) => {
             const ext = fileExtension(item.name);
@@ -156,6 +146,11 @@ export default function AttachmentSheet({
           })}
         </div>
       ) : null}
+      <div className="mx-2 mb-1 mt-2 flex gap-0.5 overflow-x-auto rounded-full bg-white p-1 shadow-[0_1px_6px_rgba(0,0,0,0.14)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {buttons.map((b, i) => (
+          <AttachTab key={b.id} icon={b.icon} label={b.label} onClick={b.action} active={i === 0} />
+        ))}
+      </div>
     </div>
   );
 }

@@ -2709,7 +2709,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             {isMine && isOptimisticFailed && message._errorMessage ? (
               <p
                 className={classNames(
-                  "m-0 mt-1 px-1 text-xs font-semibold leading-[1.45] text-red-700",
+                  "m-0 mt-1 min-w-0 flex-1 px-1 text-xs font-semibold leading-[1.45] text-red-700 [overflow-wrap:anywhere]",
                   isMine ? "text-right" : "text-left"
                 )}
                 role="alert"
@@ -2798,9 +2798,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       </div>
       {onQuoteMessage && swipeOffset > 8 && (
         <div
-          className="pointer-events-none absolute left-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-slate-100 text-primary transition-opacity duration-150 ease-out"
+          // Telegram: a round reply badge in the service colour grows in as the bubble slides
+          className={classNames("pointer-events-none absolute left-2.5 top-1/2 flex h-8 w-8 items-center justify-center rounded-full text-white", SERVICE_CHIP)}
           aria-hidden
-          style={{ opacity: Math.min(swipeOffset / 60, 1) }}
+          style={{
+            opacity: Math.min(swipeOffset / 60, 1),
+            transform: `translateY(-50%) scale(${0.5 + Math.min(swipeOffset / 60, 1) * 0.5})`,
+          }}
         >
           <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>

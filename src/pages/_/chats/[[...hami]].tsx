@@ -13,6 +13,7 @@ import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigatio
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useFeatureIsOn, useGrowthBook } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
+import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useCallback, useEffect, useState } from 'react';
@@ -50,6 +51,14 @@ export const ChatsPage = (props: any) => {
   const underNav = isFloatingNav && showBottomNavigation;
 
   return (
+    <>
+    {/* Android Chrome: the keyboard shrinks the page (like Telegram) instead of panning the header off-screen */}
+    <Head>
+      <meta
+        name="viewport"
+        content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content"
+      />
+    </Head>
     <LayoutWithHeaderAndFooter
       {...props.config}
       shouldShowPromoteApp={false}
@@ -76,6 +85,7 @@ export const ChatsPage = (props: any) => {
         <ChatRecoveryDock chatId={chatId} active={!!chatId} onInteractiveChange={() => undefined} />
       </div>
     </LayoutWithHeaderAndFooter>
+    </>
   );
 };
 

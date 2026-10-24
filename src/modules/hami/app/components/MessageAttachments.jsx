@@ -82,11 +82,19 @@ function isLocalBlobUrl(url) {
   return typeof url === "string" && url.startsWith("blob:");
 }
 
+/** size of an image as it loaded, for attachments the server sends without width/height */
+const loadedImageDims = new Map();
+function loadedDimsKey(att) {
+  return att ? getImageCacheId(att) || (att.id != null ? String(att.id) : null) : null;
+}
+
 function getImageLayoutDimensions(att, outboundPreview) {
   const width = att?.width || outboundPreview?.width || 0;
   const height = att?.height || outboundPreview?.height || 0;
   if (width > 0 && height > 0) return { width, height };
-  return null;
+  // Telegram keeps a photo's own shape: once it has loaded, use its real size instead of a 4:3 crop
+  const loaded = loadedImageDims.get(loadedDimsKey(att));
+  return loaded || null;
 }
 
 function computeSingleImageDisplaySize(width, height, maxWidth = 320, maxHeight = 440) {
@@ -1035,7 +1043,7 @@ export default function MessageAttachments({
         "[[class*=bubble--video-only]_&]:mx-0 [[class*=bubble--video-only]_&]:overflow-hidden [[class*=bubble--video-only]_&]:rounded-[inherit]",
         messageHasContent && "enhanced-attachments-container--with-content mb-2.5",
         isAttachmentOnly &&
-          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class*=bubble--video-only]_&]:mb-0 [[class*=bubble--video-only]_&]:min-w-0 [&:has(.audio-attachment):not(:has(.enhanced-attachment-item:nth-child(2)))]:mb-0",
+          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class*=bubble--video-only]_&]:mb-0 [[class*=bubble--video-only]_&]:min-w-0 [[class*=bubble--image-only]_&]:min-w-0 [&:has(.audio-attachment):not(:has(.enhanced-attachment-item:nth-child(2)))]:mb-0",
         !hasHeaderAbove && "enhanced-attachments-container--no-header mt-0"
       )}
     >
@@ -1056,7 +1064,8 @@ export default function MessageAttachments({
             galleryCount === 1 && "min-w-0 grid-cols-1",
             galleryCount === 1 &&
               "[[class*=bubble--attachment-only]_&]:w-full [[class*=bubble--attachment-only]_&]:min-w-[260px] [[class*=bubble--attachment-only]_&]:max-w-[420px]",
-            gallerySized && "w-auto",
+            // a narrow (portrait) photo makes a narrow bubble, as in Telegram — no grey band beside it
+            gallerySized && "w-auto [[class*=bubble--attachment-only]_&]:!min-w-0",
             galleryCount === 2 && "grid-cols-2",
             galleryCount === 3 && "grid-cols-[2fr_1fr] grid-rows-2",
             galleryCount === 4 && "grid-cols-2"
@@ -1296,7 +1305,12 @@ export default function MessageAttachments({
                       }
                       handleImageError(attachmentKey);
                     }}
-                    onLoad={() => {
+                    onLoad={(e) => {
+                      const img = e?.currentTarget;
+                      const dimsKey = loadedDimsKey(att);
+                      if (dimsKey && img?.naturalWidth > 0 && img.naturalHeight > 0 && !loadedImageDims.has(dimsKey)) {
+                        loadedImageDims.set(dimsKey, { width: img.naturalWidth, height: img.naturalHeight });
+                      }
                       setLoadedThumbs((prev) => ({ ...prev, [thumbStateKey]: true }));
                       imageRetryCountRef.current[attachmentKey] = 0;
                       clearError(attachmentKey);

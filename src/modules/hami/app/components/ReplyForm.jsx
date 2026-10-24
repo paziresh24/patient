@@ -2774,6 +2774,8 @@ export default function ReplyForm({
               ) : null}
               <textarea
                 ref={inputRef}
+                // Telegram: the line runs the way its first letter does (Latin text from the left)
+                dir={/^[^A-Za-z\u0600-\u06FF]*[A-Za-z]/.test(text) ? "ltr" : "rtl"}
                 className={cn(
                   "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
@@ -3000,7 +3002,16 @@ export default function ReplyForm({
                 )}
                 aria-hidden={!primaryActionIsSend}
               >
-                <ArrowUpIcon className="h-6 w-6" strokeWidth="2" />
+                {/* Telegram: a paper plane (pointing the way the text runs), a tick when saving an edit */}
+                {isEditing ? (
+                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M5 12.5l4.5 4.5L19 7.5" />
+                  </svg>
+                ) : (
+                  <svg className="h-[22px] w-[22px] -scale-x-100" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                    <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8Z" />
+                  </svg>
+                )}
               </span>
             </>
           )}
