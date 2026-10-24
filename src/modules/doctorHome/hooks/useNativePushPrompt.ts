@@ -1,7 +1,8 @@
-import { claimAndroidDeviceHandoff, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
+import { claimAndroidDeviceHandoff, getNotificationPreferences, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   NATIVE_PUSH_RESULT_EVENT,
+  clearNativePushEnabled,
   isNativePushCapable,
   isNativePushEnabled,
   markNativePushEnabled,
@@ -31,6 +32,8 @@ export const useNativePushPrompt = ({
 } = {}) => {
   const [canAsk, setCanAsk] = useState(false);
   const [outcome, setOutcome] = useState<NativePushOutcome | null>(null);
+  /** Bumps when a stale local «enabled» flag was dropped because the server has no phone for this account. */
+  const [staleCleared, setStaleCleared] = useState(0);
   const onEventRef = useRef(onEvent);
   /** Set while the app is asking; cleared once an answer arrives by either route. */
   const handoffRef = useRef<string | null>(null);
@@ -64,6 +67,18 @@ export const useNativePushPrompt = ({
     };
     handle();
     setCanAsk(isNativePushCapable() && !isNativePushEnabled());
+    // The flag lives in the browser and survives a reinstall of the app, while the server revokes the
+    // old phone: trust the server, so the card and the switch ask again instead of lying.
+    if (isNativePushCapable() && isNativePushEnabled()) {
+      getNotificationPreferences()
+        .then(prefs => {
+          if (prefs.android_device !== false) return;
+          clearNativePushEnabled();
+          setCanAsk(true);
+          setStaleCleared(n => n + 1);
+        })
+        .catch(() => undefined);
+    }
     // New apps answer live over the TWA message channel (no reload); see NATIVE_PUSH_INLINE_SCRIPT.
     window.addEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
 
@@ -106,5 +121,5 @@ export const useNativePushPrompt = ({
 
   const dismissOutcome = useCallback(() => setOutcome(null), []);
 
-  return { canAsk, outcome, enable, dismissOutcome };
+  return { canAsk, outcome, enable, dismissOutcome, staleCleared };
 };

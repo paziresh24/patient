@@ -39,12 +39,12 @@ export const NotificationsPanel = () => {
     settings: false,
   });
   // A refused permission is never linked to the account; the switch simply stays off and says why.
-  const { outcome, enable, dismissOutcome } = useNativePushPrompt({ linkOnDenied: false });
+  const { outcome, enable, dismissOutcome, staleCleared } = useNativePushPrompt({ linkOnDenied: false });
   const [denied, setDenied] = useState(false);
 
   useEffect(() => {
     setPhone({ capable: isNativePushCapable(), enabled: isNativePushEnabled(), settings: canOpenNativePushSettings() });
-  }, [outcome]);
+  }, [outcome, staleCleared]);
 
   // The answer to the permission dialog shows on the switch itself, not as a toast.
   useEffect(() => {
