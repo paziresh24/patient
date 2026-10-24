@@ -791,6 +791,8 @@ export default function ChatHeader({
     </>
   ) : undefined;
 
+  const hasHeaderBadges = !!(showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator);
+
   const headerTitle = otherPerson
     ? otherName || "کاربر"
     : typeof conversationTitle === "string"
@@ -831,17 +833,22 @@ export default function ChatHeader({
         <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
           <div className="flex min-w-0 flex-1 flex-col">
+            {/* the name keeps the whole line, as in Telegram */}
             <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900">{headerTitle}</span>
-            {headerSubtitle ? <span className="truncate text-[13px] leading-[17px] text-slate-500">{headerSubtitle}</span> : null}
+            {headerSubtitle || hasHeaderBadges ? (
+              <div className="flex min-w-0 items-center gap-1.5">
+                {headerSubtitle ? <span className="min-w-0 truncate text-[13px] leading-[17px] text-slate-500">{headerSubtitle}</span> : null}
+                {/* paid / quick-chat / marham: small badges after the status line */}
+                {hasHeaderBadges ? (
+                  <div className="flex shrink-0 items-center gap-1 [&_button]:!py-0">
+                    {showEasybookPaidIndicator && <EasybookPaidBadge onClick={onPaidBadgeClick} variant="pill" />}
+                    {showQuickChatIndicator && <QuickChatIndicatorBadge onClick={onQuickChatBadgeClick} variant="pill" />}
+                    {showMarhamIndicator && <MarhamIndicatorBadge onClick={onMarhamBadgeClick} variant="pill" />}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          {/* paid / quick-chat / marham: small badges at the end of the name pill */}
-          {showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator ? (
-            <div className="-me-3 flex shrink-0 items-center gap-1">
-              {showEasybookPaidIndicator && <EasybookPaidBadge onClick={onPaidBadgeClick} variant="pill" />}
-              {showQuickChatIndicator && <QuickChatIndicatorBadge onClick={onQuickChatBadgeClick} variant="pill" />}
-              {showMarhamIndicator && <MarhamIndicatorBadge onClick={onMarhamBadgeClick} variant="pill" />}
-            </div>
-          ) : null}
         </div>
         <div className="flex h-[46px] shrink-0 items-center rounded-full bg-white px-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
       <div

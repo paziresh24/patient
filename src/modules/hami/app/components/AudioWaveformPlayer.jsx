@@ -31,10 +31,11 @@ const PLACEHOLDER_BARS_BOX =
   "absolute inset-0 box-border flex h-full min-h-4 items-center justify-start gap-px overflow-hidden rounded p-0";
 const PLACEHOLDER_BAR = "min-h-[2px] w-[2px] shrink-0 rounded-[1px] bg-blue-500/35";
 const TIME_INFO =
-  "voice-time-info shrink-0 text-left text-[12px] font-normal leading-4 text-slate-400 [.message-item--owner_&]:text-blue-500";
+  "voice-time-info shrink-0 text-left text-[13px] font-normal leading-4 text-slate-400 [.message-item--owner_&]:text-blue-500";
 const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1 self-start";
 const ACTION_BTN =
-  "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-full border-0 bg-slate-100 p-0 font-[inherit] text-slate-700 transition-colors enabled:hover:bg-slate-200 enabled:active:bg-slate-300 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
+  // Telegram: a small tinted rounded square next to the waveform
+  "relative inline-flex h-6 w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-[8px] border-0 bg-primary/10 p-0 font-[inherit] text-primary transition-colors enabled:hover:bg-primary/15 enabled:active:bg-primary/20 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
 const ACTION_SPINNER =
   "absolute inset-0 animate-[spin_1.2s_linear_infinite] rounded-full border-[1.5px] border-dashed border-primary";
 const GLYPH = "inline-flex items-center gap-px font-bold leading-none";
@@ -206,9 +207,9 @@ function RemoteAudioWaveformPlayer({
           {isLoading ? (
             <span className={PLAY_SPINNER} aria-hidden="true" />
           ) : isPlaying ? (
-            <PauseIcon className="h-[18px] w-[18px]" />
+            <PauseIcon className="h-7 w-7" />
           ) : (
-            <PlayIcon className="h-[18px] w-[18px]" />
+            <PlayIcon className="h-7 w-7" />
           )}
         </button>
       )}
@@ -460,9 +461,9 @@ export default function AudioWaveformPlayer({
         {isLoading ? (
           <span className={PLAY_SPINNER} aria-hidden="true" />
         ) : playing ? (
-          <PauseIcon className="h-[18px] w-[18px]" />
+          <PauseIcon className="h-7 w-7" />
         ) : (
-          <PlayIcon className="h-[18px] w-[18px]" />
+          <PlayIcon className="h-7 w-7" />
         )}
       </button>
 

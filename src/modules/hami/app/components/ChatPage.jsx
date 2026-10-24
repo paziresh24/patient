@@ -337,6 +337,7 @@ import "./ChatPageIndicators.css";
 import "./ChatPage.css";
 import CloseIcon from "@/common/components/icons/close";
 import CopyIcon from "@/common/components/icons/copy";
+import SiteReplyIcon from "@/common/components/icons/reply";
 import TrashIcon from "@/common/components/icons/trash";
 import BellIcon from "@/common/components/icons/bell";
 import CommentIcon from "@/common/components/icons/comment";
@@ -382,10 +383,21 @@ const NOTIF_BTN =
 const NOTIF_CLOSE = classNames(ICON_BTN, "text-slate-500 hover:text-slate-900 [&_svg]:pointer-events-none [&_svg]:block");
 const CARD_BAR =
   "rounded-2xl border border-slate-200 bg-white";
-const SEL_BAR_BTN =
-  "inline-flex min-h-11 min-w-[120px] cursor-pointer items-center justify-center gap-2 rounded-xl border-0 bg-primary px-5 text-[15px] font-medium text-white disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:h-5 [&_svg]:w-5";
-const SEL_BAR_BTN_SECONDARY =
-  "border border-solid border-primary bg-white text-primary enabled:active:bg-primary/10";
+function SelectAllIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2.5 12.5l4 4 8-9M10.5 15.5l1 1 10-11" />
+    </svg>
+  );
+}
+
+// Telegram selection mode: white floating pills like the chat header
+const SEL_PILL_ROUND =
+  "relative flex size-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-slate-100";
+const SEL_PILL_ICON_BTN =
+  "flex size-[42px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-900 active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:h-[22px] [&_svg]:w-[22px]";
+const SEL_BAR_PILL =
+  "flex h-[46px] min-w-0 flex-1 cursor-pointer items-center justify-center gap-2.5 rounded-full border-0 bg-white text-[15px] font-medium text-slate-600 shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-45 [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:text-slate-500";
 const PINNED_BAR =
   "chat-page__pinned-bar mx-2 mt-1 flex min-h-12 items-center gap-1 rounded-2xl bg-white py-1 pe-1.5 ps-2.5 shadow-[0_1px_4px_rgba(0,0,0,0.14)] [direction:rtl]";
 const PINNED_MAIN =
@@ -1704,6 +1716,20 @@ export default function ChatPage() {
     handleExitSelectionMode();
   }, [mergedMessages, selectedMessageIds, handleExitSelectionMode, handleForwardMessage]);
 
+  // Telegram: «پاسخ» در حالت انتخاب، وقتی فقط یک پیام انتخاب شده
+  const handleReplyToSelectedMessage = useCallback(() => {
+    const m = mergedMessages.find((x) => x.id != null && selectedMessageIds.has(Number(x.id)));
+    if (!m) return;
+    setQuotedMessage({
+      id: m.id ?? m._messageKey,
+      content: m.body || m.content || "",
+      body: m.body || m.content || "",
+      sender_name: m.user?.full_name || m.user?.name || "کاربر",
+      user: m.user,
+    });
+    handleExitSelectionMode();
+  }, [mergedMessages, selectedMessageIds, handleExitSelectionMode]);
+
   // حذف چند پیامِ انتخاب‌شده با هم، فقط وقتی همه‌شان قابل حذف‌اند (همان قاعده‌ی منوی پیام)
   const selectedDeletable = useMemo(() => {
     const selected = mergedMessages.filter(
@@ -2955,25 +2981,32 @@ export default function ChatPage() {
           ref={topOverlayRef}
         >
         {selectionMode ? (
-          <div className="chat-page__selection-header flex h-14 items-center gap-2 bg-white px-1 shadow-[0_1px_0_rgba(0,0,0,0.08)]" dir="rtl">
+          // Telegram: the header turns into floating pills — close, the count, and the actions
+          <div className="chat-page__selection-header pointer-events-none flex items-center gap-1.5 px-1.5 pb-1 pt-[calc(5px+env(safe-area-inset-top,0px))] [&>*]:pointer-events-auto" dir="rtl">
             <button
               type="button"
-              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 active:bg-black/[0.06]"
+              className={SEL_PILL_ROUND}
               onClick={handleExitSelectionMode}
               aria-label="لغو انتخاب"
             >
               <CloseIcon className="h-6 w-6" />
             </button>
-            <span className="flex-1 text-start text-[16px] font-semibold text-slate-900">
+            <span className="flex h-[46px] items-center rounded-full bg-white px-5 text-[16px] font-semibold text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
               {selectedCount.toLocaleString("fa-IR")} انتخاب شده
             </span>
-            <button
-              type="button"
-              className="chat-page__selection-header-btn inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border-none bg-transparent px-2.5 text-slate-900 active:bg-black/[0.06] text-sm font-semibold !text-primary"
-              onClick={handleSelectAllForwardable}
-            >
-              همه
-            </button>
+            <div className="ms-auto flex h-[46px] items-center rounded-full bg-white px-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+              <button type="button" className={SEL_PILL_ICON_BTN} onClick={handleSelectAllForwardable} aria-label="انتخاب همه" title="انتخاب همه">
+                <SelectAllIcon />
+              </button>
+              <button type="button" className={SEL_PILL_ICON_BTN} disabled={selectedCount === 0} onClick={handleCopySelectedMessages} aria-label="کپی" title="کپی">
+                <CopyIcon aria-hidden />
+              </button>
+              {selectedDeletable.length > 0 && (
+                <button type="button" className={SEL_PILL_ICON_BTN} onClick={handleDeleteSelectedMessages} aria-label="حذف" title="حذف">
+                  <TrashIcon aria-hidden />
+                </button>
+              )}
+            </div>
           </div>
         ) : (
         <ChatHeader
@@ -3177,7 +3210,7 @@ export default function ChatPage() {
                 <path d="M5 9l7 7 7-7" />
               </svg>
               {betaNewBelow.count > 0 ? (
-                <span className="absolute -top-1.5 -start-1 min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] text-white">
+                <span className="absolute -top-2.5 left-1/2 min-w-[20px] -translate-x-1/2 rounded-full bg-primary px-1.5 text-center text-[12px] font-medium leading-5 text-white">
                   {betaNewBelow.count > 99 ? "99+" : betaNewBelow.count.toLocaleString("fa-IR")}
                 </span>
               ) : null}
@@ -3275,29 +3308,17 @@ export default function ChatPage() {
           ref={composeRef}
         >
           {selectionMode ? (
-            <div className="chat-page__selection-bar flex min-h-14 items-center justify-center gap-3 bg-white px-4 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(0,0,0,0.08)]" dir="rtl">
-              <button
-                type="button"
-                className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY)}
-                disabled={selectedCount === 0}
-                onClick={handleCopySelectedMessages}
-              >
-                <CopyIcon aria-hidden />
-                <span>کپی</span>
-              </button>
-              {selectedDeletable.length > 0 && (
-                <button
-                  type="button"
-                  className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN, SEL_BAR_BTN_SECONDARY, "border-red-600/50 text-red-600")}
-                  onClick={handleDeleteSelectedMessages}
-                >
-                  <TrashIcon aria-hidden />
-                  <span>حذف</span>
+            // Telegram: two floating pills at the bottom — reply (one message) and forward
+            <div className="chat-page__selection-bar flex items-center gap-2 px-1.5 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-1" dir="rtl">
+              {selectedCount === 1 && !editingMessage && (
+                <button type="button" className={SEL_BAR_PILL} onClick={handleReplyToSelectedMessage}>
+                  <SiteReplyIcon aria-hidden />
+                  <span>پاسخ</span>
                 </button>
               )}
               <button
                 type="button"
-                className={classNames("chat-page__selection-bar-btn", SEL_BAR_BTN)}
+                className={SEL_BAR_PILL}
                 disabled={selectedCount === 0}
                 onClick={handleForwardSelectedMessages}
               >

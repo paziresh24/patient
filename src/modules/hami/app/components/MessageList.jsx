@@ -6,7 +6,7 @@ import { betaCompactTopEnabled, useNarrowScreen } from "../utils/betaCompactTop"
 import P24Collapsible from "./P24Collapsible";
 import { attributePatientIntakeToOwner } from "../utils/betaP24Sender";
 import VoiceCallMessage from "../voiceCall/VoiceCallMessage";
-import { isVoiceCallSystemMessage } from "../api/voiceCall";
+import { isVoiceCallSystemMessage, listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";
 import VoiceCallBubble from "../voiceCall/VoiceCallBubble";
 import SystemMessageIcon, { PATHS as SYSTEM_ICON_PATHS } from "./SystemMessageIcon";
 import { isHealthRecordAccessMessage, moveHealthRecordItem, removeHealthRecordItem } from "../api/healthRecord";
@@ -176,6 +176,37 @@ function getActionsMenuAnchors(clientX, clientY) {
   };
 }
 
+/**
+ * Telegram: while a message menu is open the chat dims and only that message stays lit.
+ * A still copy of its row is laid over the dimmed chat at the same place.
+ */
+function MessageSpotlight({ bubbleEl }) {
+  const hostRef = useRef(null);
+  const row = bubbleEl?.closest?.(".message-item") || null;
+  const [rect, setRect] = useState(() => row?.getBoundingClientRect() ?? null);
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !row) return undefined;
+    const copy = row.cloneNode(true);
+    copy.style.margin = "0";
+    copy.style.width = "100%";
+    copy.removeAttribute("data-message-id");
+    host.replaceChildren(copy);
+    setRect(row.getBoundingClientRect());
+    return () => host.replaceChildren();
+  }, [row]);
+  if (!row || !rect) return null;
+  return (
+    <div
+      ref={hostRef}
+      className="pointer-events-none fixed z-[10001]"
+      dir="rtl"
+      style={{ top: rect.top, left: rect.left, width: rect.width, height: rect.height }}
+      aria-hidden
+    />
+  );
+}
+
 function getClosedActionsMenuState() {
   return { message: null, rect: null, anchorX: null, anchorY: null };
 }
@@ -229,10 +260,11 @@ function computeActionsMenuFixedStyle({
     bottom = Math.min(bottom, vh - padding - menuEstHeight);
   }
 
-  const menuLeftEdge = bubbleRect.right - menuEstWidth;
-  const keepRight = menuLeftEdge >= padding;
+  // Telegram: the menu hangs off the side the bubble sits on
+  const bubbleOnLeft = bubbleRect.left + bubbleRect.width / 2 < vw / 2;
+  const keepRight = !bubbleOnLeft && bubbleRect.right - menuEstWidth >= padding;
   const right = keepRight ? vw - bubbleRect.right : undefined;
-  const left = keepRight ? "auto" : padding;
+  const left = keepRight ? "auto" : Math.max(padding, Math.min(bubbleRect.left, vw - padding - menuEstWidth));
 
   return {
     position: "fixed",
@@ -444,12 +476,48 @@ function messageShowsReportPrompt(message, isMine) {
   return message.show_report_prompt === true || message.offensive_content_detected === true;
 }
 
-function shouldGroupMessages(current, previous) {
-  if (!current || !previous) return false;
-  if (current.system || previous.system) return false;
+/** a call bubble belongs to whoever placed the call (Telegram); other system messages to no one */
+function getGroupSenderId(msg, callCallers) {
+  if (msg.system) {
+    if (!callCallers || !betaP24SenderEnabled || !isVoiceCallSystemMessage(msg)) return null;
+    return callCallers.get(String(msg.id)) ?? null;
+  }
+  return getSenderId(msg);
+}
 
-  const currentSenderId = getSenderId(current);
-  const previousSenderId = getSenderId(previous);
+/** systemMessageId → caller, so consecutive calls group like messages of one sender */
+function useCallCallers(ticketId, messages) {
+  const hasCalls = betaP24SenderEnabled && (messages || []).some(isVoiceCallSystemMessage);
+  const [callers, setCallers] = useState(null);
+  useEffect(() => {
+    if (!hasCalls || ticketId == null) return undefined;
+    let cancelled = false;
+    const load = (force) =>
+      listTicketVoiceCalls(ticketId, { force }).then((calls) => {
+        if (cancelled) return;
+        const map = new Map();
+        for (const c of calls) {
+          if (c?.systemMessageId != null && c.callerUserId != null) map.set(String(c.systemMessageId), Number(c.callerUserId));
+        }
+        setCallers(map);
+      });
+    load(false);
+    const off = subscribeToTicketVoiceCallsInvalidation((tid) => {
+      if (tid === String(ticketId)) load(true);
+    });
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [hasCalls, ticketId]);
+  return callers;
+}
+
+function shouldGroupMessages(current, previous, callCallers = null) {
+  if (!current || !previous) return false;
+
+  const currentSenderId = getGroupSenderId(current, callCallers);
+  const previousSenderId = getGroupSenderId(previous, callCallers);
   if (currentSenderId == null || previousSenderId == null) return false;
   if (currentSenderId !== previousSenderId) return false;
 
@@ -551,7 +619,8 @@ const AVATAR_CLASS =
 const TS_ICON_BASE =
   "time-info-icon me-0.5 inline-flex h-3.5 w-3.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-px transition duration-200 md:h-4 md:w-4 [&_svg]:block [&_svg]:h-3.5 [&_svg]:w-3.5";
 const TS_ICON_DEFAULT =
-  "text-emerald-500 opacity-70 hover:scale-110 hover:bg-slate-100 hover:text-slate-500 hover:opacity-100 active:scale-95";
+  // Telegram: the ticks take the time's colour
+  "text-inherit hover:scale-110 hover:bg-slate-100 hover:text-slate-500 hover:opacity-100 active:scale-95";
 const TS_ICON_TONED = "text-inherit hover:scale-110 hover:bg-slate-100 active:scale-95";
 const TS_ICON_MEDIA =
   "!me-0 !h-3.5 !w-3.5 text-white/95 hover:bg-white/15 hover:text-white [&_svg]:!h-[13px] [&_svg]:!w-[13px]";
@@ -583,6 +652,76 @@ function DateSeparator({ date }) {
         {label}
       </span>
     </div>
+  );
+}
+
+/**
+ * Telegram: while the chat scrolls, the date of the topmost messages floats under the header;
+ * the next day's chip pushes it up, and it fades out a moment after the scrolling stops.
+ */
+function FloatingDateChip({ listRef }) {
+  const [state, setState] = useState({ label: null, top: 0, shift: 0, visible: false });
+  useEffect(() => {
+    const list = listRef.current;
+    const scroller = list?.closest(".chat-page__list") || list?.parentElement;
+    if (!list || !scroller) return undefined;
+    let hideTimer = null;
+    let raf = 0;
+    const update = (fromScroll) => {
+      raf = 0;
+      const box = scroller.getBoundingClientRect();
+      const overlay = parseFloat(getComputedStyle(scroller).getPropertyValue("--top-overlay-height")) || 72;
+      const line = box.top + overlay + 4;
+      const chips = list.querySelectorAll(".message-date-separator");
+      let current = null;
+      let nextTop = Infinity;
+      for (const el of chips) {
+        const r = el.getBoundingClientRect();
+        if (r.top + 8 <= line) current = el;
+        else {
+          nextTop = r.top + 8;
+          break;
+        }
+      }
+      if (!current) {
+        setState((p) => (p.visible ? { ...p, visible: false } : p));
+        return;
+      }
+      const label = current.textContent;
+      // the next day's chip pushes the floating one up (22px chip + 4px gap)
+      const shift = Math.min(0, nextTop - (line + 26));
+      setState((p) => ({ label, top: line, shift, visible: fromScroll ? true : p.visible }));
+      if (fromScroll) {
+        window.clearTimeout(hideTimer);
+        hideTimer = window.setTimeout(() => setState((p) => ({ ...p, visible: false })), 1200);
+      }
+    };
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(() => update(true));
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener("scroll", onScroll);
+      window.clearTimeout(hideTimer);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [listRef]);
+  if (!state.label || typeof document === "undefined") return null;
+  // the chat page sits in a transformed container, so the chip is laid out from <body>
+  return createPortal(
+    <div
+      className={classNames(
+        "pointer-events-none fixed inset-x-0 z-[25] flex justify-center transition-opacity duration-200",
+        state.visible ? "opacity-100" : "opacity-0"
+      )}
+      style={{ top: state.top, transform: state.shift ? `translateY(${state.shift}px)` : undefined }}
+      aria-hidden
+    >
+      <span className={classNames("whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-medium leading-[18px]", SERVICE_CHIP)}>
+        {state.label}
+      </span>
+    </div>,
+    document.body
   );
 }
 
@@ -1582,6 +1721,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       return (
         <VoiceCallBubble
           message={message}
+          isGrouped={isGrouped}
+          hasNextInGroup={hasNextInGroup}
           ticketId={ticketId}
           viewerRemoteId={viewerRemoteId}
           time={formatClockTime(message.created_at)}
@@ -2146,8 +2287,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         ? "[--bubble-pad-block:6px] [--bubble-pad-inline:10px]"
         : "[--bubble-pad-block:8px] [--bubble-pad-inline:10px]";
   // Telegram: 17px corners, 6px on the sender's side between bubbles of one group; the last one grows the tail
+  // voice messages keep their tail too (Telegram); photos/videos are clipped to the bubble, so they do not
   const hasBubbleTail =
-    !hasAttachments && !isMediaOnlyMessage && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24");
+    (!hasAttachments || isVoiceOnlyMessage) && !isMediaOnlyMessage && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24");
   const tailOnStart = isMine && !isP24System;
   const bubbleShapeClass = classNames(
     "rounded-[17px]",
@@ -2165,7 +2307,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isP24System
       ? "block w-auto min-w-0 max-w-[80%] text-start md:max-w-[70%]"
       : classNames(
-          "min-w-0 [-webkit-touch-callout:none]",
+          // Telegram: a long press selects the message, never a run of text
+          "min-w-0 [-webkit-touch-callout:none] [@media(max-width:768px)]:select-none",
           hasBodyContent ? "w-fit" : "w-auto",
           hasAttachments
             ? "max-w-[min(84%,500px)] overflow-hidden md:max-w-[min(82%,500px)]"
@@ -2175,6 +2318,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           isCompactBubble &&
             "inline-flex flex-wrap items-end justify-start gap-x-[5px] gap-y-0.5 md:gap-x-1.5 [&_.enhanced-attachments-container--with-content]:mb-1 [&_.message-item__attachments]:w-full [&_.message-item__attachments]:basis-full",
           (isMediaOnlyMessage || isVoiceOnlyMessage) && "[&_.message-item__attachments]:mb-0",
+          isVoiceOnlyMessage && "!overflow-visible",
           bubblePadVars
         ),
     bubblePadClass,
@@ -2182,7 +2326,6 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
-    isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
     isHighlighted && "message-item__bubble--highlighted",
     isHighlighted &&
       "before:pointer-events-none before:absolute before:inset-0 before:animate-[message-highlight-bg_2.2s_ease-out_forwards] before:rounded-[inherit] before:bg-[rgba(74,144,226,0.2)] before:content-['']"
@@ -2214,7 +2357,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isPrivate && "message-item--private",
     !isP24System && showBotReplyStyle && "message-item--auto-reply",
     isAppearing && "message-item--appearing",
-    selectionMode && "message-item--selecting cursor-pointer !ps-10"
+    selectionMode && "message-item--selecting cursor-pointer !ps-10",
+    // Telegram: the whole row of a selected message is tinted, the bubble stays as it is
+    isSelected && "bg-primary/[0.12]"
   );
 
   const messageAttachmentsEl = hasAttachments ? (
@@ -2371,8 +2516,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       {selectionMode && canSelectMessage && (
         <div
           className={classNames(
-            "pointer-events-none absolute start-2.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 text-white",
-            isSelected ? "border-primary bg-primary" : "border-slate-400 bg-white"
+            "pointer-events-none absolute start-2.5 top-1/2 z-[2] flex h-[22px] w-[22px] -translate-y-1/2 items-center justify-center rounded-full border-2 border-white text-white shadow-[0_0_0_1px_rgba(0,0,0,0.08)]",
+            isSelected ? "bg-primary" : "bg-black/[0.12]"
           )}
           aria-hidden
         >
@@ -3067,6 +3212,8 @@ const MessageList = forwardRef(function MessageList({
   useEffect(() => {
     if (!actionsMenu.message) return;
     const handler = (e) => {
+      // the tap that opened the menu still sends its mouse events; they land on the dim layer
+      if (Date.now() - actionsMenuOpenedAtRef.current < ACTIONS_MENU_GHOST_CLICK_MS) return;
       const inBtn = actionsMenuBtnRef.current?.contains(e.target);
       const inMenu = actionsMenuPortalRef.current?.contains(e.target);
       const inReaction = reactionBarPortalRef.current?.contains(e.target);
@@ -3322,6 +3469,8 @@ const MessageList = forwardRef(function MessageList({
     return attributePatientIntakeToOwner(list, ticket);
   }, [messages, ticket]);
   const formerOwnerIds = useMemo(() => collectFormerOwnerIds(messages), [messages]);
+  const callCallers = useCallCallers(ticketId, sortedMessages);
+  const messageListRootRef = useRef(null);
   const easybookActionPart = useMemo(
     () => findLatestEasybookActionPart(sortedMessages, quickChatActionsEnabled),
     [sortedMessages, quickChatActionsEnabled]
@@ -3610,7 +3759,8 @@ const MessageList = forwardRef(function MessageList({
   }
 
   return (
-    <div className="message-list flex min-h-min w-full flex-col" dir="rtl">
+    <div className="message-list flex min-h-min w-full flex-col" dir="rtl" ref={messageListRootRef}>
+      <FloatingDateChip listRef={messageListRootRef} />
       {easybookPaymentStatus === "unpaid" && (
         <EasybookPaymentBanner
           actionPart={easybookActionPart}
@@ -3625,9 +3775,9 @@ const MessageList = forwardRef(function MessageList({
       )}
       {sortedMessages.map((msg, index) => {
         const previous = index > 0 ? sortedMessages[index - 1] : null;
-        const isGrouped = shouldGroupMessages(msg, previous);
+        const isGrouped = shouldGroupMessages(msg, previous, callCallers);
         const next = sortedMessages[index + 1] ?? null;
-        const hasNextInGroup = !!next && shouldGroupMessages(next, msg) && !shouldShowDateSeparator(next, msg);
+        const hasNextInGroup = !!next && shouldGroupMessages(next, msg, callCallers) && !shouldShowDateSeparator(next, msg);
         const showSenderInfo = shouldShowSenderInfo(msg, previous);
         const showDateSeparator = shouldShowDateSeparator(msg, previous);
         const isMine = isMessageFromCurrentUser(msg, effectiveCurrentUserId);
@@ -3731,6 +3881,8 @@ const MessageList = forwardRef(function MessageList({
 
         return createPortal(
           <>
+            <div className="fixed inset-0 z-[10000] bg-black/25 animate-[message-menu-scrim_0.15s_ease-out]" aria-hidden />
+            <MessageSpotlight bubbleEl={actionsMenuBtnRef.current} />
             <div
               ref={actionsMenuPortalRef}
               className={classNames(
@@ -3956,7 +4108,7 @@ const MessageList = forwardRef(function MessageList({
               <button
                 type="button"
                 data-action="save-quick-reply"
-                className={MENU_ITEM}
+                className={classNames(MENU_ITEM, "order-6")}
                 role="menuitem"
                 onClick={() => {
                   const content = String(actionsMenuMsg?.body ?? actionsMenuMsg?.content ?? "").trim();

@@ -52,6 +52,7 @@ import CloseIcon from "@/common/components/icons/close";
 import EditIcon from "@/common/components/icons/edit";
 import TrashIcon from "@/common/components/icons/trash";
 import QuotesIcon from "@/common/components/icons/quotes";
+import SiteReplyIcon from "@/common/components/icons/reply";
 import EyeSlashIcon from "@/common/components/icons/eyeSlash";
 import CheckIcon from "@/common/components/icons/check";
 import PlusIcon from "@/common/components/icons/plus";
@@ -2130,7 +2131,6 @@ export default function ReplyForm({
   const hasFloatingSend =
     Boolean(text.trim()) ||
     uploadedFiles.length > 0 ||
-    Boolean(quotedMessage) ||
     isEditing;
   const primaryActionIsSend = hasFloatingSend || isAudioMode;
   const primaryActionLabel = isAudioMode
@@ -2606,20 +2606,23 @@ export default function ReplyForm({
         )}
       <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[22px]">
         {quotedMessage && (
-          <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3.5 py-2">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span className="flex shrink-0 items-center justify-center text-primary" aria-hidden>
-                <QuotesIcon className="h-4 w-4" />
+          // Telegram: a row inside the same pill — reply arrow, «پاسخ به …» in the accent colour, the text under it, ✕
+          <div className="flex min-h-0 flex-nowrap items-center gap-3 overflow-hidden pb-0.5 pe-1.5 ps-3.5 pt-2">
+            <span className="flex shrink-0 items-center justify-center text-primary" aria-hidden>
+              <SiteReplyIcon className="h-[22px] w-[22px]" />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-[14px] font-medium leading-[19px] text-primary">
+                {editingMessage?.id ? "ویرایش پیام" : `پاسخ به ${quotedMessage.sender_name || "کاربر"}`}
               </span>
-              <span className="shrink-0 text-xs font-semibold text-slate-800">{quotedMessage.sender_name || "کاربر"}</span>
               <div
-                className={cn("min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-xs text-slate-500", QUOTE_HTML)}
+                className={cn("min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-[14px] leading-[19px] text-slate-500", QUOTE_HTML)}
                 dangerouslySetInnerHTML={{ __html: quotePreviewHtml }}
               />
             </div>
             <button
               type="button"
-              className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
               onClick={() => {
                 onClearQuote?.();
                 if (editingMessage) onClearEditing?.();
@@ -2627,7 +2630,7 @@ export default function ReplyForm({
               title="حذف پاسخ"
               aria-label="حذف پاسخ"
             >
-              <CloseIcon className="h-4 w-4" aria-hidden />
+              <CloseIcon className="h-5 w-5" aria-hidden />
             </button>
           </div>
         )}
@@ -2772,7 +2775,7 @@ export default function ReplyForm({
               <textarea
                 ref={inputRef}
                 className={cn(
-                  "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-slate-400 placeholder:opacity-70 focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
+                  "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
                   showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary"
                 )}

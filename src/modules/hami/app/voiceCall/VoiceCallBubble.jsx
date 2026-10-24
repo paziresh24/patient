@@ -6,12 +6,20 @@
 
 import { callLabel, useTicketCall } from "./useTicketCall";
 import { formatCallDuration } from "./format";
-import PhoneIcon from "@/common/components/icons/phone";
 
 function CallArrowIcon({ out, ...rest }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...rest}>
       <path d={out ? "M7 17L17 7M9 7h8v8" : "M17 7L7 17M15 17H7V9"} />
+    </svg>
+  );
+}
+
+/** Telegram draws the call-again phone filled */
+function FilledPhoneIcon(props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" {...props}>
+      <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z" />
     </svg>
   );
 }
@@ -26,7 +34,7 @@ function callAgain() {
   if (btn) btn.click();
 }
 
-export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, time, fallback = null }) {
+export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, time, fallback = null, isGrouped = false, hasNextInGroup = false }) {
   const call = useTicketCall(ticketId ?? message.ticket_id, message.id);
   // تا بارگذاری تمام نشده چیزی نشان نده، وگرنه پیام ساده اول دیده می‌شود و بعد به حباب تبدیل می‌شود
   if (call === undefined) return null;
@@ -34,19 +42,28 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
 
   const out = sameId(call.callerUserId, viewerRemoteId);
   const connected = call.status === "ended" || call.status === "accepted";
-  const canCallAgain = typeof document !== "undefined" && !!document.querySelector(".chat-header__btn--voice-call");
 
   return (
     <div
-      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call mt-2 flex w-full px-[11px] ${out ? "justify-start" : "justify-end"}`}
+      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call ${isGrouped ? "mt-0.5" : "mt-2"} flex w-full px-[11px] ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
-      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[calc(100%-36px)] items-center gap-3 rounded-[17px] py-[7px] pe-1.5 ps-[11px] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)] ${out ? "tg-tail tg-tail--out rounded-es-none bg-[#dbeafe]" : "tg-tail tg-tail--in rounded-ee-none bg-white"}`}>
+      {/* Telegram: 17px corners, 6px on the caller side inside a group; only the last one has the tail */}
+      <div
+        className={[
+          "message-item__bubble vc-bubble relative flex min-w-[256px] max-w-[calc(100%-36px)] items-center gap-3 rounded-[17px] py-2 pe-2 ps-[11px] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
+          out ? "bg-[#dbeafe]" : "bg-white",
+          isGrouped && (out ? "rounded-ss-[6px]" : "rounded-se-[6px]"),
+          hasNextInGroup
+            ? out ? "rounded-es-[6px]" : "rounded-ee-[6px]"
+            : out ? "tg-tail tg-tail--out rounded-es-none" : "tg-tail tg-tail--in rounded-ee-none",
+        ].filter(Boolean).join(" ")}
+      >
         <div className="vc-bubble__text flex min-w-0 flex-1 flex-col">
           <span className="vc-bubble__title text-[14px] font-medium leading-[18.75px]">
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}
           </span>
-          <span className="vc-bubble__meta mt-0.5 inline-flex items-center gap-1 text-[12px] leading-4 text-slate-500">
+          <span className="vc-bubble__meta mt-1 inline-flex items-center gap-1 text-[12px] leading-4 text-slate-500">
             <CallArrowIcon
               className={`vc-bubble__arrow vc-bubble__arrow--${connected ? "ok" : "fail"} h-3.5 w-3.5 ${connected ? "text-green-600" : "text-red-600"}`}
               out={out}
@@ -55,11 +72,10 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
             {connected && call.durationSec > 0 ? ` · ${formatCallDuration(call.durationSec)}` : null}
           </span>
         </div>
-        {canCallAgain && (
-          <button type="button" className="vc-bubble__again flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-primary active:bg-black/[0.06]" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
-            <PhoneIcon className="h-6 w-6" aria-hidden="true" />
-          </button>
-        )}
+        {/* Telegram always shows the phone; it calls back through the header button when that exists */}
+        <button type="button" className="vc-bubble__again flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-primary active:bg-black/[0.06]" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
+          <FilledPhoneIcon className="h-6 w-6" />
+        </button>
       </div>
     </div>
   );

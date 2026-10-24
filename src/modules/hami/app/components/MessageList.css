@@ -144,3 +144,9 @@ html.beta-compacttop .chat-page__tip-banner.chat-page__tip-banner--inline {
   width: auto;
   height: 15.6px;
 }
+
+/* the dimmed chat behind an open message menu (Telegram) */
+@keyframes message-menu-scrim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
