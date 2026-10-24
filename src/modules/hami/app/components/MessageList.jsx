@@ -576,7 +576,7 @@ function DateSeparator({ date }) {
   if (!label) return null;
 
   return (
-    <div className="message-date-separator my-2 flex justify-center">
+    <div className="message-date-separator mb-0 mt-2 flex justify-center">
       <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)}>
         {label}
       </span>
@@ -1444,7 +1444,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
     const systemNode = (
       <div
-        className="message-item relative my-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
+        className="message-item relative mb-0 mt-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
         data-message-id={message.id ?? message._messageKey}
       >
         <div
@@ -1601,6 +1601,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const isImageOnlyMessage = isAttachmentOnlyMessage && isImageOnlyAttachments(allAttachments);
   const isVideoOnlyMessage = isAttachmentOnlyMessage && isVideoOnlyAttachments(allAttachments);
   const isMediaOnlyMessage = isImageOnlyMessage || isVideoOnlyMessage;
+  // Telegram voice bubble: the time sits in the bottom corner instead of a row of its own
+  const isVoiceOnlyMessage =
+    isAttachmentOnlyMessage && allAttachments.every((a) => String(a?.mimetype || "").toLowerCase().startsWith("audio/"));
   const isAppearing =
     isMine &&
     (message.isOptimistic === true || (message._messageKey && !message.id)) &&
@@ -2445,7 +2448,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             "flex w-full items-center justify-start gap-2 [direction:ltr]",
             isMediaOnlyMessage
               ? "pointer-events-none absolute bottom-1.5 left-1.5 right-auto z-[4] m-0 w-auto gap-1 [&>*]:pointer-events-auto [&_.message-feedback__trigger--readonly]:p-0 [&_.message-feedback__trigger--readonly]:text-white/95 [&_.message-feedback__trigger:hover]:bg-transparent [&_.message-feedback__trigger:hover]:text-white [&_.message-feedback__trigger]:p-0 [&_.message-feedback__trigger]:text-white/95"
-              : "mt-0.5",
+              : isVoiceOnlyMessage
+                ? "absolute bottom-1.5 right-2.5 m-0 w-auto"
+                : "mt-0.5",
             isCompactBubble && "m-0 w-auto flex-none self-end me-auto"
           )}
         >
@@ -3595,7 +3600,7 @@ const MessageList = forwardRef(function MessageList({
             {showDateSeparator && <DateSeparator date={msg.created_at} />}
             {unreadAnchor && (msg.id ?? msg._messageKey) === unreadAnchor.key ? (
               <div
-                className="my-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
+                className="mb-0 mt-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
                 role="separator"
               >
                 <span>{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>

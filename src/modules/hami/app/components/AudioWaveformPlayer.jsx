@@ -22,17 +22,17 @@ const showErrorToast = (message) => {
 const PLAYER_ROOT =
   "compact-voice-player relative flex w-full min-w-[200px] max-w-full items-center gap-[7px] rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none md:min-w-[220px]";
 const PLAY_BTN =
-  "m-0 box-border flex h-9 w-9 min-w-9 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-primary/90 enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70 md:h-[34px] md:w-[34px] md:min-w-[34px]";
+  "m-0 box-border flex h-11 w-11 min-w-11 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-primary/90 enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70";
 const PLAY_SPINNER =
   "inline-block h-3 w-3 animate-[spin_0.6s_linear_infinite] rounded-full border-2 border-white/40 border-t-white";
-const TRACK = "voice-track flex min-w-[56px] flex-[1_1_56px] items-center md:min-w-[72px] md:basis-[72px]";
-const WAVE_WRAPPER = "relative h-[22px] min-h-[22px] min-w-0 flex-1 overflow-hidden rounded";
+const TRACK = "voice-track flex min-w-[56px] flex-[1_1_56px] flex-col items-stretch gap-1 md:min-w-[72px] md:basis-[72px]";
+const WAVE_WRAPPER = "relative h-[22px] min-h-[22px] w-full min-w-0 flex-none overflow-hidden rounded";
 const PLACEHOLDER_BARS_BOX =
   "absolute inset-0 box-border flex h-full min-h-[22px] items-center justify-start gap-px overflow-hidden rounded p-0";
 const PLACEHOLDER_BAR = "min-h-[3px] w-px shrink-0 rounded-[1px] bg-blue-500/35";
 const TIME_INFO =
-  "voice-time-info min-w-[2.35rem] shrink-0 text-left text-[11px] font-medium leading-none text-slate-500 [.message-item--owner_&]:text-blue-500";
-const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1";
+  "voice-time-info shrink-0 text-left text-[11px] font-medium leading-none text-slate-500 [.message-item--owner_&]:text-blue-500";
+const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1 self-start";
 const ACTION_BTN =
   "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-full border-0 bg-slate-100 p-0 font-[inherit] text-slate-700 transition-colors enabled:hover:bg-slate-200 enabled:active:bg-slate-300 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
 const ACTION_SPINNER =
@@ -248,11 +248,10 @@ function RemoteAudioWaveformPlayer({
             aria-hidden
           />
         ) : null}
+        <span className={TIME_INFO} dir="ltr">
+          <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
+        </span>
       </div>
-
-      <span className={TIME_INFO} dir="ltr">
-        <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
-      </span>
 
       {(showAudioToText || typeof onDownload === "function" || typeof onShare === "function") && (
         <div className={INLINE_ACTIONS}>
@@ -478,15 +477,14 @@ export default function AudioWaveformPlayer({
             </div>
           )}
         </div>
+        <span className={TIME_INFO} dir="ltr">
+          {isPlaceholder || isLoading ? (
+            <span className="tabular-nums text-slate-400">—:——</span>
+          ) : (
+            <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
+          )}
+        </span>
       </div>
-
-      <span className={TIME_INFO} dir="ltr">
-        {isPlaceholder || isLoading ? (
-          <span className="tabular-nums text-slate-400">—:——</span>
-        ) : (
-          <span className="voice-time-display tabular-nums">{formatTime(displayTimeSec)}</span>
-        )}
-      </span>
 
       {(showAudioToText || typeof onDownload === "function" || typeof onShare === "function") && (
         <div className={INLINE_ACTIONS}>
