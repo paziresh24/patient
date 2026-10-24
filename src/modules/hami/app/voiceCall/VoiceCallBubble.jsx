@@ -41,7 +41,7 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
       className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call mt-2 flex w-full px-2.5 ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
-      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[80%] items-center gap-3 rounded-[18px] py-2 pe-2 ps-3 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] after:absolute after:bottom-0 after:h-[14px] after:w-[9px] after:content-[''] ${out ? "rounded-es-[4px] bg-[#dbeafe] after:-right-[8px] after:bg-[#dbeafe] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]" : "rounded-ee-[4px] bg-white shadow-[0_0_0_1px_#e2e8f0] after:-left-[8px] after:bg-white after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"}`}>
+      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[80%] items-center gap-3 rounded-[18px] py-2 pe-2 ps-3 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] after:absolute after:bottom-0 after:h-[14px] after:w-[9px] after:content-[''] ${out ? "rounded-es-[4px] bg-[#effdde] after:-right-[8px] after:bg-[#effdde] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]" : "rounded-ee-[4px] bg-white after:-left-[8px] after:bg-white after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"}`}>
         <div className="vc-bubble__text flex min-w-0 flex-1 flex-col">
           <span className="vc-bubble__title text-[15px] font-medium leading-5">
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}

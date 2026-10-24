@@ -28,7 +28,7 @@ function SkeletonBubble({ msg }) {
       <div
         className={cn(
           "flex w-fit min-w-0 max-w-[80%] flex-col gap-1.5 rounded-[18px] px-2.5 pb-1.5 pt-2 shadow-[0_1px_1.5px_rgba(0,0,0,0.1)]",
-          isOther ? "rounded-ee-[4px] bg-white" : "rounded-es-[4px] bg-[#dbeafe]"
+          isOther ? "rounded-ee-[4px] bg-white" : "rounded-es-[4px] bg-[#effdde]"
         )}
         style={{ maxWidth: msg.w }}
       >

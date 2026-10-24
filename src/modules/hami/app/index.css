@@ -288,12 +288,17 @@
   padding-bottom: calc(16px + var(--hami-bottom-inset, 0px));
 }
 
-/* Chat background: the same flat light grey as hami.paziresh24.com */
+/* Hami's own wallpaper: soft colourful mesh (chat only; the list is plain white like Telegram) */
 .chat-page,
 .chat-page-skeleton,
 .chats-shell__wallpaper {
-  background-color: #f8f8f8;
-  background-image: none;
+  background-color: #f2f2f2;
+  background-image:
+    radial-gradient(ellipse 540px 400px at 94% 2%, rgba(186, 168, 255, 0.42), transparent 66%),
+    radial-gradient(ellipse 500px 380px at 6% 98%, rgba(152, 228, 200, 0.34), transparent 68%),
+    radial-gradient(ellipse 440px 340px at 80% 90%, rgba(148, 198, 255, 0.4), transparent 70%),
+    radial-gradient(ellipse 380px 300px at 12% 16%, rgba(255, 182, 200, 0.3), transparent 72%),
+    linear-gradient(168deg, #f0f3f8 0%, #e2e7ef 42%, #dce2eb 100%);
 }
 
 /* Telegram: text fields show the caret, not a focus ring (the site-wide :focus-visible outline is for buttons/links) */

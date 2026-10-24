@@ -560,16 +560,16 @@ const TS_TICK_DOUBLE =
 
 /** حباب پیام: رنگ و سایه بر اساس نوع پیام (حباب خودم = رنگ اصلی سایت، دیگران = سفید) */
 const BUBBLE_TONE = {
-  other: "bg-white text-slate-900 shadow-[0_0_0_1px_#e2e8f0,0_1px_2px_rgba(15,23,42,0.06)]",
-  owner: "bg-[#dbeafe] text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.06)]",
+  other: "bg-white text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
+  owner: "bg-[#effdde] text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)]",
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
   auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
   smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
-  p24: "border-none bg-white text-slate-900 shadow-[0_0_0_1px_#e2e8f0,0_1px_2px_rgba(15,23,42,0.06)]",
+  p24: "border-none bg-white text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]",
 };
 
-/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the chat background, white medium text, no border */
-const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
+/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the wallpaper, white medium text */
+const SERVICE_CHIP = "bg-[rgba(74,88,112,0.34)] text-white";
 
 function DateSeparator({ date }) {
   const label = formatDateLabel(date);
@@ -577,7 +577,7 @@ function DateSeparator({ date }) {
 
   return (
     <div className="message-date-separator my-2 flex justify-center">
-      <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-medium leading-[18px]", SERVICE_CHIP)}>
+      <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)}>
         {label}
       </span>
     </div>
@@ -2148,7 +2148,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       !hasNextInGroup &&
       (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24") &&
       (isMine
-        ? "after:absolute after:-right-[8px] after:bottom-0 after:h-[14px] after:w-[9px] after:bg-[#dbeafe] after:content-[''] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]"
+        ? "after:absolute after:-right-[8px] after:bottom-0 after:h-[14px] after:w-[9px] after:bg-[#effdde] after:content-[''] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]"
         : "after:absolute after:-left-[8px] after:bottom-0 after:h-[14px] after:w-[9px] after:bg-white after:content-[''] after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     isSelected && "outline outline-2 outline-offset-1 outline-blue-600/55",
@@ -2165,7 +2165,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         : bubbleTone === "private"
           ? "text-indigo-500 opacity-[0.85]"
           : bubbleTone === "owner"
-            ? "text-primary/70"
+            ? "text-green-700/70"
             : "text-slate-400";
   const tsIconClass = isMediaOnlyMessage
     ? TS_ICON_MEDIA
