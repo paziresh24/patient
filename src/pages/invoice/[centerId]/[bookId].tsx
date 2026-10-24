@@ -15,7 +15,6 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
 import { useGetBookingInvoice } from '@/modules/receipt/apis/bookingInvoice';
 import { buildInvoiceSummary, KatibeInvoiceState } from '@/modules/receipt/utils/invoiceSummary';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import md5 from 'md5';
 import { useRouter } from 'next/router';
@@ -30,7 +29,6 @@ const Invoice = () => {
 
   const userId = useUserInfoStore(state => state.info.id);
   const isLogin = useUserInfoStore(state => state.isLogin);
-  const isPaidAmountInvoiceOn = useFeatureIsOn('booking:invoice-paid-amount');
 
   const userPincode = (pincode as string) ?? (userId && md5(userId));
   const getReceiptDetails = useGetReceiptDetails({
@@ -42,7 +40,7 @@ const Invoice = () => {
   const bookDetailsData = useMemo(() => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data, [getReceiptDetails.status]);
 
   // Shared links (?pincode=) are opened by people who are not the payer: keep the legacy view.
-  const useKatibeAmounts = isPaidAmountInvoiceOn && isLogin && !pincode;
+  const useKatibeAmounts = isLogin && !pincode;
   const getBookingInvoice = useGetBookingInvoice(bookId as string, useKatibeAmounts);
   const katibeState: KatibeInvoiceState = !useKatibeAmounts
     ? { status: 'off' }
