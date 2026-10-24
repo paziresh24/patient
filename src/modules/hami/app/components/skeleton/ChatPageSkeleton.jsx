@@ -63,14 +63,13 @@ export function ChatHeaderSkeleton() {
   return (
     <header className="flex min-w-0 shrink-0 items-center gap-2 px-2 pb-1 pt-[calc(8px+env(safe-area-inset-top,0px))]">
       <div className="size-12 shrink-0 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]" aria-hidden />
-      <div className="flex h-12 w-[190px] items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+      <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
         <div className={cn(SKEL, "h-10 w-10 shrink-0 rounded-full")} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className={cn(SKEL, "h-3.5 w-[100px] rounded-md")} />
           <div className={cn(SKEL, "h-2.5 w-14 rounded")} />
         </div>
       </div>
-      <div className="flex-1" />
       <div className="size-12 shrink-0 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]" aria-hidden />
     </header>
   );

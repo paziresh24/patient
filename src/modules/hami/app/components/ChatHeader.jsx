@@ -828,14 +828,13 @@ export default function ChatHeader({
             ) : null}
           </button>
         )}
-        <div className="flex h-12 min-w-0 shrink items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+        <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
           {headerAvatar}
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-[16px] font-semibold leading-5 text-slate-900">{headerTitle}</span>
             {headerSubtitle ? <span className="truncate text-[13px] leading-[18px] text-slate-500">{headerSubtitle}</span> : null}
           </div>
         </div>
-        <div className="min-w-0 flex-1" />
         <div className="flex h-12 shrink-0 items-center rounded-full bg-white px-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
       <div
             className={classNames(
