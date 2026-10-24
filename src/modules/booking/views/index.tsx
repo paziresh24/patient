@@ -45,7 +45,7 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
+import { MMDP24_BALE_URL } from '../utils/mmdpClinicSupport';
 
 // Global Store
 import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -215,7 +215,9 @@ const BookingSteps = (props: BookingStepsProps) => {
   const [insuranceName, setInsuranceName] = useState('');
   const [firstFreeTimeErrorText, setFirstFreeTimeErrorText] = useState('');
   /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
-  const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  // موقتاً برای همه پزشکان غیرفعال شد (برای فعال‌سازی دوباره خط زیر را برگردانید)
+  // const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  const showMmdpClinicSupport = false;
   const mmdpClinicSupportLink = showMmdpClinicSupport ? (
     <a
       href={MMDP24_BALE_URL}
