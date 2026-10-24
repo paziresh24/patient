@@ -1430,7 +1430,7 @@ export default function MessageAttachments({
           }
           return (
             <div key={attachmentKey} className={classNames(ITEM_BASE, "audio-attachment w-full max-w-full overflow-visible rounded-none", showUploadOverlay && "relative")}>
-              <div className="audio-player-with-actions relative flex w-full min-w-[220px] max-w-full flex-row items-center gap-1.5 [@media(min-width:481px)]:gap-2">
+              <div className="audio-player-with-actions relative flex w-full min-w-[240px] max-w-full flex-row items-center gap-1.5 [@media(min-width:481px)]:gap-2">
                 <div className="audio-player-main w-full min-w-0 flex-auto">
                   <AudioWaveformPlayer
                     attachmentKey={attachmentKey}
@@ -1458,16 +1458,7 @@ export default function MessageAttachments({
                     audioToTextLoading={audioToTextLoadingKey === attachmentKey}
                     uploadProgress={showUploadOverlay ? uploadPercent : null}
                     onCancelUpload={showUploadOverlay ? handleCancelOutboundUpload : undefined}
-                    onDownload={
-                      !showUploadOverlay && isAttachmentDownloadable(att)
-                        ? () => handleAudioDownload(att, validUrl, cleanFilename)
-                        : undefined
-                    }
-                    onShare={
-                      !showUploadOverlay && isAttachmentDownloadable(att)
-                        ? () => handleAudioShare(att, validUrl, cleanFilename)
-                        : undefined
-                    }
+                    // Telegram: download / share live in the message menu, the bubble keeps only «to text»
                     shareNeedsConfirm={
                       audioKindFromName(att.name || att.filename || validUrl) === "safeCall"
                     }

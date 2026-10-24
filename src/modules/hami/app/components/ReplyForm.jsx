@@ -2335,7 +2335,7 @@ export default function ReplyForm({
   return (
     <form
       ref={formRef}
-      className="relative w-full shrink-0 bg-transparent px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      className="relative w-full shrink-0 bg-transparent px-2 pt-1 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))]"
       dir="rtl"
       onSubmit={handleSend}
     >

@@ -20,7 +20,7 @@ const showErrorToast = (message) => {
 
 /* compact-voice-player stays a class: MessageList.jsx closest() uses it to skip the actions menu */
 const PLAYER_ROOT =
-  "compact-voice-player relative flex w-full min-w-[200px] max-w-full items-center gap-[7px] rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none md:min-w-[220px]";
+  "compact-voice-player relative flex w-full min-w-[240px] max-w-full items-center gap-2 rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none";
 const PLAY_BTN =
   "m-0 box-border flex h-11 w-11 min-w-11 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-primary/90 enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70";
 const PLAY_SPINNER =

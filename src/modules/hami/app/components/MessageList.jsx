@@ -102,6 +102,9 @@ import WarningIcon from "@/common/components/icons/warning";
 import CheckCircleIcon from "../icons/CheckCircleIcon";
 import ForwardIcon from "../icons/ForwardIcon";
 import DownloadIcon from "../icons/DownloadIcon";
+import { ShareIcon } from "@/common/components/icons/share";
+import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
+import { shareOrDownloadBlob } from "../utils/fileShare";
 import PinIcon from "../icons/PinIcon";
 import FolderMoveIcon from "../icons/FolderMoveIcon";
 import FolderRemoveIcon from "../icons/FolderRemoveIcon";
@@ -3679,7 +3682,7 @@ const MessageList = forwardRef(function MessageList({
         if (actionsMenuRecordItem) menuItemCount += 2;
         const downloadableAudioAttachments = getDownloadableAudioAttachments(actionsMenuMsg);
         const canDownloadAudio = downloadableAudioAttachments.length > 0;
-        if (canDownloadAudio) menuItemCount += 1;
+        if (canDownloadAudio) menuItemCount += 2;
         const menuEstHeight = menuItemCount * ACTIONS_MENU_ITEM_HEIGHT + 8;
         const menuEstWidth = 220;
         const menuPosition = computeActionsMenuFixedStyle({
@@ -3822,6 +3825,29 @@ const MessageList = forwardRef(function MessageList({
                     ? "در حال دانلود..."
                     : "دانلود"}
                 </span>
+              </button>
+            )}
+            {canDownloadAudio && (
+              <button
+                type="button"
+                data-action="share"
+                className={classNames(MENU_ITEM, "order-6")}
+                role="menuitem"
+                onClick={async () => {
+                  const audios = getDownloadableAudioAttachments(actionsMenuMsg);
+                  finishActionsMenuSelection();
+                  const att = audios[0];
+                  if (!att) return;
+                  try {
+                    const blob = await fetchAttachmentBlob(att);
+                    await shareOrDownloadBlob(blob, getAttachmentDownloadName(att, "audio-file"));
+                  } catch (error) {
+                    if (error?.name !== "AbortError") showErrorToast("اشتراک‌گذاری فایل صوتی ممکن نشد.");
+                  }
+                }}
+              >
+                <ShareIcon className="h-4 w-4" aria-hidden />
+                <span>اشتراک‌گذاری</span>
               </button>
             )}
             {!isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) && (
