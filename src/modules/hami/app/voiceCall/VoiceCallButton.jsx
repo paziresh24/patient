@@ -97,7 +97,7 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
     <>
       <button
         type="button"
-        className="chat-header__btn chat-header__btn--voice-call aria-disabled:opacity-45"
+        className="chat-header__btn chat-header__btn--voice-call flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-700 active:bg-black/[0.06] aria-disabled:opacity-45 [&_svg]:h-6 [&_svg]:w-6"
         aria-disabled={disabled}
         aria-haspopup="dialog"
         aria-label={label}
