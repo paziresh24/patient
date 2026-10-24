@@ -20,18 +20,18 @@ const showErrorToast = (message) => {
 
 /* compact-voice-player stays a class: MessageList.jsx closest() uses it to skip the actions menu */
 const PLAYER_ROOT =
-  "compact-voice-player relative flex w-full min-w-[240px] max-w-full items-center gap-2 rounded-none border-0 bg-transparent px-0 py-0.5 shadow-none";
+  "compact-voice-player relative flex w-full min-w-[210px] max-w-full items-start gap-[11.7px] rounded-none border-0 bg-transparent p-0 shadow-none";
 const PLAY_BTN =
   "m-0 box-border flex h-11 w-11 min-w-11 shrink-0 cursor-pointer select-none appearance-none items-center justify-center rounded-full border-0 bg-primary p-0 text-white shadow-none transition [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] enabled:hover:bg-primary/90 enabled:active:scale-[0.94] disabled:cursor-wait disabled:opacity-70";
 const PLAY_SPINNER =
   "inline-block h-3 w-3 animate-[spin_0.6s_linear_infinite] rounded-full border-2 border-white/40 border-t-white";
-const TRACK = "voice-track flex min-w-[56px] flex-[1_1_56px] flex-col items-stretch gap-1 md:min-w-[72px] md:basis-[72px]";
-const WAVE_WRAPPER = "relative h-[22px] min-h-[22px] w-full min-w-0 flex-none overflow-hidden rounded";
+const TRACK = "voice-track mt-1.5 flex min-w-[56px] flex-[1_1_56px] flex-col items-stretch gap-[7px] md:min-w-[72px] md:basis-[72px]";
+const WAVE_WRAPPER = "relative h-4 min-h-4 w-full min-w-0 flex-none overflow-hidden rounded";
 const PLACEHOLDER_BARS_BOX =
-  "absolute inset-0 box-border flex h-full min-h-[22px] items-center justify-start gap-px overflow-hidden rounded p-0";
-const PLACEHOLDER_BAR = "min-h-[3px] w-px shrink-0 rounded-[1px] bg-blue-500/35";
+  "absolute inset-0 box-border flex h-full min-h-4 items-center justify-start gap-px overflow-hidden rounded p-0";
+const PLACEHOLDER_BAR = "min-h-[2px] w-[2px] shrink-0 rounded-[1px] bg-blue-500/35";
 const TIME_INFO =
-  "voice-time-info shrink-0 text-left text-[11px] font-medium leading-none text-slate-500 [.message-item--owner_&]:text-blue-500";
+  "voice-time-info shrink-0 text-left text-[12px] font-normal leading-4 text-slate-400 [.message-item--owner_&]:text-blue-500";
 const INLINE_ACTIONS = "inline-flex shrink-0 items-center gap-1 self-start";
 const ACTION_BTN =
   "relative inline-flex h-[30px] w-[30px] min-w-[30px] cursor-pointer items-center justify-center gap-0 rounded-full border-0 bg-slate-100 p-0 font-[inherit] text-slate-700 transition-colors enabled:hover:bg-slate-200 enabled:active:bg-slate-300 disabled:cursor-progress disabled:bg-transparent [&_svg]:shrink-0";
@@ -350,8 +350,8 @@ export default function AudioWaveformPlayer({
     progressColor: "var(--color-primary, #3b82f6)",
     cursorColor: "var(--color-primary, #3b82f6)",
     cursorWidth: 1,
-    height: 22,
-    barWidth: 1,
+    height: 16,
+    barWidth: 2,
     barGap: 1,
     barRadius: 1,
     normalize: true,
@@ -413,7 +413,7 @@ export default function AudioWaveformPlayer({
     const el = wrapperRef.current;
     const updateCount = () => {
       const w = el.offsetWidth || 0;
-      const barWidth = 1;
+      const barWidth = 2;
       const gap = 1;
       const count = Math.max(placeholderHeights.length, Math.floor(w / (barWidth + gap)));
       setPlaceholderBarCount(count);

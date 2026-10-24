@@ -343,7 +343,6 @@ import CommentIcon from "@/common/components/icons/comment";
 import ClockIcon from "../icons/ClockIcon";
 import LockIcon from "../icons/LockIcon";
 import ForwardIcon from "../icons/ForwardIcon";
-import ArrowDownIcon from "../icons/ArrowDownIcon";
 
 // react-hot-toast replacements for the old Mantine notification helpers
 function showErrorToast(message) {
@@ -3157,7 +3156,7 @@ export default function ChatPage() {
           {showScrollToBottom && (
             <button
               type="button"
-              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive absolute bottom-[calc(var(--compose-height,150px)_+_8px)] start-5 z-10 flex size-11 cursor-pointer items-center justify-center overflow-visible rounded-full border border-slate-200 bg-white text-slate-600 shadow-card transition active:bg-slate-100"
+              className="chat-page__scroll-to-bottom motion-pop-in motion-interactive absolute bottom-[calc(var(--compose-height,150px)_+_10px)] start-2 z-10 flex size-[43px] cursor-pointer items-center justify-center overflow-visible rounded-full border-0 bg-white text-slate-500 shadow-[0_1px_3px_rgba(0,0,0,0.15)] transition active:bg-slate-100"
               onClick={() => {
                 // کادر تازه (beta): اگر پیام تازه آمده، به اولینش برو
                 const key = betaNewBelow.firstKey;
@@ -3174,7 +3173,9 @@ export default function ChatPage() {
               aria-label="برو به پایین"
               title="برو به پایین"
             >
-              <ArrowDownIcon className="h-6 w-6" />
+              <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 9l7 7 7-7" />
+              </svg>
               {betaNewBelow.count > 0 ? (
                 <span className="absolute -top-1.5 -start-1 min-w-[18px] rounded-full bg-primary px-[5px] text-center text-[11px] leading-[18px] text-white">
                   {betaNewBelow.count > 99 ? "99+" : betaNewBelow.count.toLocaleString("fa-IR")}

@@ -38,15 +38,15 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
 
   return (
     <div
-      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call mt-2 flex w-full px-2.5 ${out ? "justify-start" : "justify-end"}`}
+      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call mt-2 flex w-full px-[11px] ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
-      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[80%] items-center gap-3 rounded-[18px] py-2 pe-2 ps-3 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.13)] after:absolute after:bottom-0 after:h-[14px] after:w-[9px] after:content-[''] ${out ? "rounded-es-[4px] bg-[#dbeafe] after:-right-[8px] after:bg-[#dbeafe] after:[clip-path:polygon(0_0,0_100%,100%_100%,60%_75%)]" : "rounded-ee-[4px] bg-white shadow-[0_0_0_1px_#e2e8f0] after:-left-[8px] after:bg-white after:[clip-path:polygon(100%_0,100%_100%,0_100%,40%_75%)]"}`}>
+      <div className={`message-item__bubble vc-bubble relative flex min-w-[180px] max-w-[calc(100%-36px)] items-center gap-3 rounded-[17px] py-[7px] pe-1.5 ps-[11px] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)] ${out ? "tg-tail tg-tail--out rounded-es-none bg-[#dbeafe]" : "tg-tail tg-tail--in rounded-ee-none bg-white"}`}>
         <div className="vc-bubble__text flex min-w-0 flex-1 flex-col">
-          <span className="vc-bubble__title text-[15px] font-medium leading-5">
+          <span className="vc-bubble__title text-[14px] font-medium leading-[18.75px]">
             {call.kind === "video" ? callLabel(call.status, out).replace("تماس", "تماس تصویری") : callLabel(call.status, out)}
           </span>
-          <span className="vc-bubble__meta mt-0.5 inline-flex items-center gap-1 text-[13px] leading-[18px] text-slate-500">
+          <span className="vc-bubble__meta mt-0.5 inline-flex items-center gap-1 text-[12px] leading-4 text-slate-500">
             <CallArrowIcon
               className={`vc-bubble__arrow vc-bubble__arrow--${connected ? "ok" : "fail"} h-3.5 w-3.5 ${connected ? "text-green-600" : "text-red-600"}`}
               out={out}

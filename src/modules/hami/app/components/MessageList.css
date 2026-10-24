@@ -87,3 +87,60 @@
 html.beta-compacttop .chat-page__tip-banner.chat-page__tip-banner--inline {
   max-width: min(85%, 640px);
 }
+
+/*
+ * Telegram bubble tail (MessageDrawable): 6px wide, 12px tall, a concave curve from the
+ * bubble edge 12px above the bottom out to the tip at the bottom corner. The fill is the
+ * bubble's own colour (clip-path keeps the curve crisp); ::before is its 1px shadow, kept
+ * off the bubble so it does not darken the bubble's own shadow.
+ */
+.tg-tail::after,
+.tg-tail:not(.message-item__bubble--highlighted)::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 12px;
+  pointer-events: none;
+}
+.tg-tail::after {
+  background: inherit;
+}
+.tg-tail:not(.message-item__bubble--highlighted)::before {
+  bottom: -1px;
+  /* only its lowest 1px shows under the tail: fade it like the bubble's own blurred shadow */
+  background: linear-gradient(rgba(0, 0, 0, 0.2) 91%, rgba(0, 0, 0, 0));
+}
+.tg-tail--in::after,
+.tg-tail--in::before {
+  left: -6px;
+}
+.tg-tail--in::after {
+  clip-path: path("M6 0A6.5 11 0 0 1 .29 10.92L.6 12H7V0Z");
+}
+.tg-tail--in::before {
+  clip-path: path("M6 0A6.5 11 0 0 1 .29 10.92L.6 12H6Z");
+}
+.tg-tail--out::after,
+.tg-tail--out::before {
+  right: -6px;
+}
+.tg-tail--out::after {
+  clip-path: path("M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H0V0Z");
+}
+.tg-tail--out::before {
+  clip-path: path("M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H1Z");
+}
+
+/* the time block's width at the end of the text, so the last line leaves room for it (Telegram) */
+.tg-time-spacer {
+  display: inline-block;
+  width: calc(var(--tg-time-w, var(--tg-time-w-fallback, 40px)) + 6px);
+  height: 1px;
+  vertical-align: baseline;
+}
+.message-item__bubble[data-tg-time-own-line] .tg-time-spacer {
+  display: block;
+  width: auto;
+  height: 15.6px;
+}

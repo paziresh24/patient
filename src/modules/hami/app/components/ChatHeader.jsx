@@ -728,13 +728,13 @@ export default function ChatHeader({
       >
         <button
           type="button"
-          className="chat-header__user-avatar-btn block h-10 w-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
+          className="chat-header__user-avatar-btn block h-[42px] w-[42px] cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
           onClick={handleOpenOtherPerson}
           aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
           aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
         >
           <UserAvatar
-            className="chat-header__avatar h-10 w-10"
+            className="chat-header__avatar h-[42px] w-[42px]"
             remoteId={otherPerson.remote_id}
             fullName={otherName}
             avatarUrl={otherPersonAvatarUrl}
@@ -754,7 +754,7 @@ export default function ChatHeader({
   ) : (
     <div className="chat-header__avatar-wrap relative inline-block shrink-0 overflow-visible">
       <UserAvatar
-        className="chat-header__avatar h-10 w-10"
+        className="chat-header__avatar h-[42px] w-[42px]"
         remoteId={ticketId ?? ticket?.id}
         fullName={ticket?.title || `گفتگو #${ticketId}`}
         avatarUrl={null}
@@ -810,11 +810,11 @@ export default function ChatHeader({
     <>
       {/* Telegram (Android, current): floating pieces over the wallpaper — a round back button,
           a pill with the avatar and name, and a pill with the actions */}
-      <div className="chat-header pointer-events-none flex items-center gap-2 px-2 pb-1 pt-[calc(8px+env(safe-area-inset-top,0px))] [&>*]:pointer-events-auto">
+      <div className="chat-header pointer-events-none flex items-center gap-1.5 px-1.5 pb-1 pt-[calc(5px+env(safe-area-inset-top,0px))] [&>*]:pointer-events-auto">
         {!isDesktopSplit && (
           <button
             type="button"
-            className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-slate-900 shadow-[0_1px_4px_rgba(0,0,0,0.16)] active:bg-slate-100"
+            className="relative flex size-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-slate-100"
             onClick={() => navigate("/chats")}
             aria-label="بازگشت"
           >
@@ -828,11 +828,11 @@ export default function ChatHeader({
             ) : null}
           </button>
         )}
-        <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+        <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[16px] font-semibold leading-5 text-slate-900">{headerTitle}</span>
-            {headerSubtitle ? <span className="truncate text-[13px] leading-[18px] text-slate-500">{headerSubtitle}</span> : null}
+            <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900">{headerTitle}</span>
+            {headerSubtitle ? <span className="truncate text-[13px] leading-[17px] text-slate-500">{headerSubtitle}</span> : null}
           </div>
           {/* paid / quick-chat / marham: small badges at the end of the name pill */}
           {showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator ? (
@@ -843,7 +843,7 @@ export default function ChatHeader({
             </div>
           ) : null}
         </div>
-        <div className="flex h-12 shrink-0 items-center rounded-full bg-white px-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+        <div className="flex h-[46px] shrink-0 items-center rounded-full bg-white px-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
       <div
             className={classNames(
               "chat-header__actions inline-flex shrink-0 items-center gap-0",

@@ -2570,7 +2570,7 @@ export default function ReplyForm({
           </button>
         </div>
       )}
-      <div className="relative flex w-full min-w-0 items-end gap-1.5 md:gap-2">
+      <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[22px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
         {!isAudioMode && tagsIslandCollapsed && !(qrChipRowShown && hasComposeIndicators) && !typedPrefix &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
@@ -2604,7 +2604,7 @@ export default function ReplyForm({
             )}
           </div>
         )}
-      <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[24px] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+      <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[22px]">
         {quotedMessage && (
           <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3.5 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -2719,7 +2719,7 @@ export default function ReplyForm({
             "flex min-h-0 flex-auto",
             isAudioMode
               ? "flex-col items-stretch px-1.5 py-[5px] md:px-2 md:py-1.5"
-              : "min-h-12 flex-row items-center gap-0.5 py-1 pe-1 ps-4"
+              : "min-h-[44px] flex-row items-center gap-0.5 py-0.5 pe-0.5 ps-4"
           )}
         >
         {isRecording ? (
@@ -2933,7 +2933,7 @@ export default function ReplyForm({
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
           className={cn(
-            "relative flex h-12 w-12 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            "relative m-[3px] flex size-[38px] shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           )}
           onClick={(e) => {
             if (suppressClickRef.current) {

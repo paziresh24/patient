@@ -1035,7 +1035,7 @@ export default function MessageAttachments({
         "[[class*=bubble--video-only]_&]:mx-0 [[class*=bubble--video-only]_&]:overflow-hidden [[class*=bubble--video-only]_&]:rounded-[inherit]",
         messageHasContent && "enhanced-attachments-container--with-content mb-2.5",
         isAttachmentOnly &&
-          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class*=bubble--video-only]_&]:mb-0 [[class*=bubble--video-only]_&]:min-w-0",
+          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class*=bubble--video-only]_&]:mb-0 [[class*=bubble--video-only]_&]:min-w-0 [&:has(.audio-attachment):not(:has(.enhanced-attachment-item:nth-child(2)))]:mb-0",
         !hasHeaderAbove && "enhanced-attachments-container--no-header mt-0"
       )}
     >
