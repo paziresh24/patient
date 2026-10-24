@@ -2952,7 +2952,7 @@ export default function ChatPage() {
         ) : (
           <>
         <div
-          className="chat-page__top-overlay pointer-events-none absolute inset-x-0 top-0 z-20 before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-6 before:top-0 before:z-0 before:bg-[rgba(248,248,248,0.72)] before:backdrop-blur-[14px] before:content-[''] before:[mask-image:linear-gradient(to_bottom,#000_calc(100%-28px),transparent)] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1] [&>.external-push-preview-anchor]:mx-2.5 [&>.external-push-preview-anchor]:mb-2 [&>.external-push-preview-anchor]:box-border [&>.external-push-preview-anchor]:w-[calc(100%_-_20px)] [&>.external-push-preview-anchor]:max-w-[calc(100%_-_20px)]"
+          className="chat-page__top-overlay pointer-events-none absolute inset-x-0 top-0 z-20 before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-6 before:top-0 before:z-0 before:bg-[linear-gradient(to_bottom,rgba(248,248,248,0.85),rgba(248,248,248,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1] [&>.external-push-preview-anchor]:mx-2.5 [&>.external-push-preview-anchor]:mb-2 [&>.external-push-preview-anchor]:box-border [&>.external-push-preview-anchor]:w-[calc(100%_-_20px)] [&>.external-push-preview-anchor]:max-w-[calc(100%_-_20px)]"
           ref={topOverlayRef}
         >
         {selectionMode ? (
@@ -3267,7 +3267,7 @@ export default function ChatPage() {
           {showSmartIntakeTyping && <SmartIntakeTypingIndicator />}
           </div>
           <div
-          className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:z-0 before:bg-[rgba(248,248,248,0.72)] before:backdrop-blur-[14px] before:content-[''] before:[mask-image:linear-gradient(to_top,#000_calc(100%-28px),transparent)] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
+          className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:z-0 before:bg-[linear-gradient(to_top,rgba(248,248,248,0.85),rgba(248,248,248,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
           ref={composeRef}
         >
           {selectionMode ? (
