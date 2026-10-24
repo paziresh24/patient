@@ -185,7 +185,7 @@ const CLEAR_BTN =
 const ICON_SWAP =
   "absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.34,1.35,0.64,1)]";
 const QR_CHIP =
-  "h-8 max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-slate-100 px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 active:bg-slate-200 [-webkit-touch-callout:none]";
+  "h-8 max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-white px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)] active:bg-slate-100 [-webkit-touch-callout:none]";
 const QR_MENU_ITEM =
   "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-1 py-3.5 text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 active:bg-slate-50";
 const DOCK_ROW =
@@ -2335,7 +2335,7 @@ export default function ReplyForm({
   return (
     <form
       ref={formRef}
-      className="relative w-full shrink-0 bg-white px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_rgba(0,0,0,0.08)]"
+      className="relative w-full shrink-0 bg-transparent px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       dir="rtl"
       onSubmit={handleSend}
     >
@@ -2604,7 +2604,7 @@ export default function ReplyForm({
             )}
           </div>
         )}
-      <div className="order-1 min-w-0 flex-1 bg-transparent">
+      <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[24px] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
         {quotedMessage && (
           <div className="flex min-h-0 flex-nowrap items-center justify-between gap-2 overflow-hidden rounded-t-2xl border-b border-slate-200 bg-slate-50 px-3.5 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -2719,7 +2719,7 @@ export default function ReplyForm({
             "flex min-h-0 flex-auto",
             isAudioMode
               ? "flex-col items-stretch px-1.5 py-[5px] md:px-2 md:py-1.5"
-              : "flex-row items-center gap-0.5 py-1 pe-2 ps-1 md:gap-1 md:pe-2.5 md:ps-2"
+              : "min-h-12 flex-row items-center gap-0.5 py-1 pe-1 ps-4"
           )}
         >
         {isRecording ? (
@@ -2891,7 +2891,7 @@ export default function ReplyForm({
             </div>
             <div
               className={cn(
-                "order-1 flex max-w-12 shrink-0 items-center self-center transition-[opacity,max-width] duration-[180ms]",
+                "order-3 flex max-w-12 shrink-0 items-center self-center transition-[opacity,max-width] duration-[180ms]",
                 betaHideAttach && "pointer-events-none max-w-0 overflow-hidden opacity-0"
               )}
               aria-hidden={betaHideAttach || undefined}
@@ -2922,7 +2922,7 @@ export default function ReplyForm({
         </div>
       </div>
       <div
-        className="relative order-3 flex shrink-0 items-end self-end pb-1"
+        className="relative order-3 flex shrink-0 items-end self-end"
       >
         {betaHolding && !betaLocked && holdModeRef.current === "voice" && (
           <span className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] z-[10060] mx-auto flex w-fit animate-bounce-slow flex-col items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-2 text-primary shadow-card" aria-hidden>
@@ -2933,9 +2933,7 @@ export default function ReplyForm({
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
           className={cn(
-            "relative flex h-10 w-10 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 disabled:cursor-not-allowed disabled:opacity-60",
-            // Telegram: the mic is a plain grey icon; it turns into a filled blue send button once there is something to send
-            primaryActionIsSend || isAudioMode ? "bg-primary text-white enabled:active:bg-primary/90" : "bg-transparent text-slate-500 enabled:active:bg-black/[0.06]"
+            "relative flex h-12 w-12 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white shadow-[0_1px_4px_rgba(0,0,0,0.16)] transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           )}
           onClick={(e) => {
             if (suppressClickRef.current) {

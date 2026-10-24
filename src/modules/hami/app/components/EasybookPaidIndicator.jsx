@@ -3,7 +3,7 @@ import Modal from "@/common/components/atom/modal";
 import classNames from "@/common/utils/classNames";
 
 const BADGE_VARIANT = {
-  compose: "h-8 gap-1.5 border-transparent px-3",
+  compose: "h-8 gap-1.5 border-transparent !bg-white px-3 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
   pill: "gap-1 px-[7px] py-0.5 [@media(min-width:501px)]:gap-[5px] [@media(min-width:501px)]:px-2.5 [@media(min-width:501px)]:py-[3px] [@media(min-width:769px)]:gap-1 [@media(min-width:769px)]:py-0.5",
   float: "gap-[5px] px-[11px] py-[5px]",
 };

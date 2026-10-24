@@ -38,7 +38,6 @@ import ChatLifecycleUserOverrideModal from "./ChatLifecycleUserOverrideModal";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
-import AppBar from "@/common/components/layouts/appBar";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import ShareIcon from "@/common/components/icons/share";
 import EditIcon from "@/common/components/icons/edit";
@@ -809,16 +808,35 @@ export default function ChatHeader({
 
   return (
     <>
-      <AppBar
-        className="chat-header shadow-[0_1px_0_rgba(0,0,0,0.08)]"
-        backButton={!isDesktopSplit}
-        onBackClick={() => navigate("/chats")}
-        backBadge={unreadElsewhere}
-        notification={false}
-        titleLeading={headerAvatar}
-        title={headerTitle}
-        subtitle={headerSubtitle}
-        actionButton={
+      {/* Telegram (Android, current): floating pieces over the wallpaper — a round back button,
+          a pill with the avatar and name, and a pill with the actions */}
+      <div className="chat-header pointer-events-none flex items-center gap-2 px-2 pb-1 pt-[calc(8px+env(safe-area-inset-top,0px))] [&>*]:pointer-events-auto">
+        {!isDesktopSplit && (
+          <button
+            type="button"
+            className="relative flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-slate-900 shadow-[0_1px_4px_rgba(0,0,0,0.16)] active:bg-slate-100"
+            onClick={() => navigate("/chats")}
+            aria-label="بازگشت"
+          >
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M14.43 5.93 20.5 12l-6.07 6.07M3.5 12h16.83" />
+            </svg>
+            {unreadElsewhere ? (
+              <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-white">
+                {unreadElsewhere > 99 ? "99+" : unreadElsewhere.toLocaleString("fa-IR")}
+              </span>
+            ) : null}
+          </button>
+        )}
+        <div className="flex h-12 min-w-0 shrink items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+          {headerAvatar}
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate text-[16px] font-semibold leading-5 text-slate-900">{headerTitle}</span>
+            {headerSubtitle ? <span className="truncate text-[13px] leading-[18px] text-slate-500">{headerSubtitle}</span> : null}
+          </div>
+        </div>
+        <div className="min-w-0 flex-1" />
+        <div className="flex h-12 shrink-0 items-center rounded-full bg-white px-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
       <div
             className={classNames(
               "chat-header__actions inline-flex shrink-0 items-center gap-0",
@@ -1004,8 +1022,8 @@ export default function ChatHeader({
                 )}
             </div>
           </div>
-        }
-      />
+        </div>
+      </div>
       <Modal
         isOpen={confirmKind != null}
         onClose={() => {

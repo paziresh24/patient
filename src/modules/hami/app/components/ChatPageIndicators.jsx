@@ -18,11 +18,11 @@ const TEXT_SIZE = {
 const TONE = {
   quick: {
     pill: "border-primary/25 bg-primary/10 text-primary",
-    glass: "border-transparent bg-primary/10 text-primary",
+    glass: "border-transparent bg-white text-primary shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
   },
   marham: {
     pill: "border-green-600/25 bg-green-50 text-green-700",
-    glass: "border-transparent bg-green-50 text-green-700",
+    glass: "border-transparent bg-white text-green-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)]",
   },
 };
 

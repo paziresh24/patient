@@ -179,16 +179,14 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           )}
         </div>
         {!hideScopes && (
-          <div className="-mx-3 flex items-center justify-start px-1 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]" role="group" aria-label="محدوده جستجو">
+          <div className="flex items-center justify-start gap-1 pb-2" role="group" aria-label="محدوده جستجو">
             {SEARCH_SCOPES.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className={cn(
-                  "relative inline-flex h-10 cursor-pointer items-center whitespace-nowrap border-0 bg-transparent px-3 text-[15px] font-medium transition-colors duration-150 [font-family:inherit]",
-                  (lockedScope || scope) === item.id
-                    ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-[3px] after:bg-primary after:content-['']"
-                    : "text-slate-500"
+                  "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border-0 px-3.5 text-[15px] font-medium transition-colors duration-150 [font-family:inherit]",
+                  (lockedScope || scope) === item.id ? "bg-slate-100 text-slate-900" : "bg-transparent text-slate-500 active:bg-slate-50"
                 )}
                 onClick={() => {
                   if (lockedScope) return;

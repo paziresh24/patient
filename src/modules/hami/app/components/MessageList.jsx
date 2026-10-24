@@ -1605,7 +1605,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isMine &&
     (message.isOptimistic === true || (message._messageKey && !message.id)) &&
     !isAttachmentOnlyMessage;
-  const hasSenderHeader = (!isMine && showSenderInfo && !isAutoReply) || isAutoReply;
+  // Telegram private chat: no avatars or sender names on bubbles; they only help a third person (admin) tell the two sides apart
+  const viewerIsParticipant =
+    ticket?.viewer_remote_id != null &&
+    [ticket?.owner?.remote_id, ticket?.assignee?.remote_id].some((rid) => rid != null && Number(rid) === Number(ticket.viewer_remote_id));
+  const hasSenderHeader = (!isMine && showSenderInfo && !isAutoReply && !viewerIsParticipant) || isAutoReply;
   const isShortTextMessage = isShortMessageText(bodyText);
   const isCompactBubble =
     !!bodyHtml &&
@@ -2168,10 +2172,6 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     : bubbleTone === "smart" || bubbleTone === "auto" || bubbleTone === "private"
       ? TS_ICON_TONED
       : TS_ICON_DEFAULT;
-  // Telegram private chat: no avatars next to bubbles; they only help a third person (admin) tell the two sides apart
-  const viewerIsParticipant =
-    ticket?.viewer_remote_id != null &&
-    [ticket?.owner?.remote_id, ticket?.assignee?.remote_id].some((rid) => rid != null && Number(rid) === Number(ticket.viewer_remote_id));
   const messageItemClassName = classNames(
     "message-item relative flex shrink-0 items-end gap-1.5 overflow-visible px-2.5 md:gap-2",
     isMine ? "message-item--owner" : "message-item--other",
@@ -2370,7 +2370,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             {DOUBLE_TAP_LIKE_CHAR}
           </span>
         )}
-        {!isMine && showSenderInfo && !isAutoReply && (
+        {!isMine && showSenderInfo && !isAutoReply && !viewerIsParticipant && (
           <span
             className={classNames(
               "mb-0.5 block text-[11px] font-semibold text-slate-600 md:mb-1 md:text-xs",

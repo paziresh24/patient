@@ -61,14 +61,17 @@ function SkeletonBubble({ msg }) {
 
 export function ChatHeaderSkeleton() {
   return (
-    <header className="flex h-14 min-w-0 shrink-0 items-center gap-0.5 bg-white pe-2 ps-1 pt-[env(safe-area-inset-top,0px)] shadow-[0_1px_0_rgba(0,0,0,0.08)]">
-      <div className="h-12 w-12 shrink-0" aria-hidden />
-      <div className={cn(SKEL, "h-10 w-10 shrink-0 rounded-full")} />
-      <div className="flex min-w-0 flex-1 flex-col gap-2 px-2">
-        <div className={cn(SKEL, "h-3.5 w-[110px] rounded-md")} />
-        <div className={cn(SKEL, "h-2.5 w-16 rounded")} />
+    <header className="flex min-w-0 shrink-0 items-center gap-2 px-2 pb-1 pt-[calc(8px+env(safe-area-inset-top,0px))]">
+      <div className="size-12 shrink-0 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]" aria-hidden />
+      <div className="flex h-12 w-[190px] items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+        <div className={cn(SKEL, "h-10 w-10 shrink-0 rounded-full")} />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className={cn(SKEL, "h-3.5 w-[100px] rounded-md")} />
+          <div className={cn(SKEL, "h-2.5 w-14 rounded")} />
+        </div>
       </div>
-      <div className={cn(SKEL, ROUND_BTN, "h-6 w-6 shrink-0")} />
+      <div className="flex-1" />
+      <div className="size-12 shrink-0 rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.16)]" aria-hidden />
     </header>
   );
 }
@@ -78,15 +81,17 @@ export function ChatComposeSkeleton() {
   return (
     <div
       className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-0 z-20 shrink-0 bg-white px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1 shadow-[0_-1px_0_rgba(0,0,0,0.08)]",
+        "pointer-events-none absolute inset-x-0 bottom-0 z-20 shrink-0 bg-transparent px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1",
         "[&>*]:pointer-events-auto [&>*]:relative"
       )}
     >
-      <div className="flex h-12 flex-row items-center gap-2 px-2">
-        <div className={cn(SKEL, ROUND_BTN, "h-6 w-6 shrink-0")} />
-        <div className={cn(SKEL, "h-3 w-14 rounded")} />
-        <div className="flex-1" />
-        <div className={cn(SKEL, ROUND_BTN, "h-6 w-6 shrink-0")} />
+      <div className="flex flex-row items-end gap-2">
+        <div className="flex h-12 flex-1 items-center gap-2 rounded-[24px] bg-white pe-3 ps-4 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
+          <div className={cn(SKEL, "h-3 w-14 rounded")} />
+          <div className="flex-1" />
+          <div className={cn(SKEL, ROUND_BTN, "h-6 w-6 shrink-0")} />
+        </div>
+        <div className="size-12 shrink-0 rounded-full bg-primary/80 shadow-[0_1px_4px_rgba(0,0,0,0.16)]" aria-hidden />
       </div>
     </div>
   );

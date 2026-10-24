@@ -367,7 +367,7 @@ const APPROVE_BTN =
   "inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-green-600 px-4 text-sm font-medium text-white transition enabled:active:bg-green-700 disabled:cursor-not-allowed disabled:opacity-70";
 const APPROVE_BTN_SECONDARY =
   "!border !border-solid !border-slate-200 !bg-white !text-slate-600 enabled:active:!bg-slate-100";
-const BANNER_SLOT = "box-border w-full shadow-[0_1px_0_rgba(0,0,0,0.08)]";
+const BANNER_SLOT = "mx-2 mt-1 box-border w-[calc(100%_-_16px)] rounded-2xl shadow-[0_1px_4px_rgba(0,0,0,0.14)]";
 const ICON_BTN =
   "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent transition active:bg-black/[0.06]";
 const NOTIF_BANNER = classNames(
@@ -388,7 +388,7 @@ const SEL_BAR_BTN =
 const SEL_BAR_BTN_SECONDARY =
   "border border-solid border-primary bg-white text-primary enabled:active:bg-primary/10";
 const PINNED_BAR =
-  "chat-page__pinned-bar flex min-h-12 items-center gap-1 bg-white py-1 pe-1.5 ps-2.5 shadow-[0_1px_0_rgba(0,0,0,0.08)] [direction:rtl]";
+  "chat-page__pinned-bar mx-2 mt-1 flex min-h-12 items-center gap-1 rounded-2xl bg-white py-1 pe-1.5 ps-2.5 shadow-[0_1px_4px_rgba(0,0,0,0.14)] [direction:rtl]";
 const PINNED_MAIN =
   "flex min-w-0 flex-1 cursor-pointer items-stretch gap-2 border-0 bg-transparent px-1.5 py-0.5 text-start [font:inherit]";
 const PINNED_CLOSE =

@@ -1013,21 +1013,21 @@ export default function TicketsSidebar({
                 {(() => {
                   const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
                   const unreadOn = betaListFilter === "unread";
-                  // Telegram folder tabs: start-aligned, the indicator is as wide as the label and rounded on top
+                  // Telegram folder tabs (current app): capsules; the chosen one sits on a grey pill, no underline
                   const tab = (on) =>
                     cn(
-                      "relative flex h-10 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-3 text-[15px] font-medium [font-family:inherit]",
-                      on ? "text-primary after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-[3px] after:bg-primary after:content-['']" : "text-slate-500"
+                      "flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 text-[15px] font-medium [font-family:inherit] transition-colors",
+                      on ? "bg-slate-100 text-slate-900" : "bg-transparent text-slate-500 active:bg-slate-50"
                     );
                   return (
-                    <div className="-mx-3 flex w-[calc(100%+24px)] px-1 shadow-[inset_0_-1px_0_rgba(0,0,0,0.06)]">
+                    <div className="flex w-full gap-1 pb-2 pt-0.5">
                       <button type="button" className={tab(!unreadOn)} onClick={() => setBetaListFilter("all")}>
                         همه
                       </button>
                       <button type="button" className={tab(unreadOn)} onClick={() => setBetaListFilter("unread")}>
                         خوانده‌نشده
                         {unreadCount > 0 ? (
-                          <span className={cn("min-w-[18px] rounded-full px-1 text-center text-[11px] font-semibold leading-[18px] text-white", unreadOn ? "bg-primary" : "bg-slate-400")}>
+                          <span className={cn("min-w-[20px] rounded-full px-1.5 text-center text-[12px] font-semibold leading-5", unreadOn ? "bg-primary text-white" : "bg-slate-200 text-slate-600")}>
                             {unreadCount > 99 ? "99+" : unreadCount.toLocaleString("fa-IR")}
                           </span>
                         ) : null}
