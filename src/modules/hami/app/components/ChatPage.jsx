@@ -2981,9 +2981,12 @@ export default function ChatPage() {
           ticket={ticket}
           ticketId={id}
           messages={messages}
-          showEasybookPaidIndicator={false}
-          showQuickChatIndicator={false}
-          showMarhamIndicator={false}
+          showEasybookPaidIndicator={showEasybookPaidInHeader}
+          onPaidBadgeClick={openPaidInfo}
+          showQuickChatIndicator={showQuickChatInChat}
+          onQuickChatBadgeClick={handleQuickChatBadgeClick}
+          showMarhamIndicator={showMarhamInChat}
+          onMarhamBadgeClick={handleMarhamBadgeClick}
           onTicketUpdated={handleTicketUpdated}
           blockStatus={blockStatus}
           onBlockStatusChange={refreshBlockStatus}
@@ -3407,9 +3410,10 @@ export default function ChatPage() {
               sendOnEnter={sendOnEnter}
               onRequestEditLastMessage={handleEditLastEditableMessage}
               composeIndicators={{
-                showPaid: showEasybookPaidInHeader,
-                showQuickChat: showQuickChatInChat,
-                showMarham: showMarhamInChat,
+                // paid / quick-chat / marham badges live in the header name pill now
+                showPaid: false,
+                showQuickChat: false,
+                showMarham: false,
                 onPaidClick: openPaidInfo,
                 onQuickChatClick: handleQuickChatBadgeClick,
                 onMarhamClick: handleMarhamBadgeClick,

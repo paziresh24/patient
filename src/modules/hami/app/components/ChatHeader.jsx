@@ -830,10 +830,18 @@ export default function ChatHeader({
         )}
         <div className="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-white pe-5 ps-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
           {headerAvatar}
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[16px] font-semibold leading-5 text-slate-900">{headerTitle}</span>
             {headerSubtitle ? <span className="truncate text-[13px] leading-[18px] text-slate-500">{headerSubtitle}</span> : null}
           </div>
+          {/* paid / quick-chat / marham: small badges at the end of the name pill */}
+          {showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator ? (
+            <div className="-me-3 flex shrink-0 items-center gap-1">
+              {showEasybookPaidIndicator && <EasybookPaidBadge onClick={onPaidBadgeClick} variant="pill" />}
+              {showQuickChatIndicator && <QuickChatIndicatorBadge onClick={onQuickChatBadgeClick} variant="pill" />}
+              {showMarhamIndicator && <MarhamIndicatorBadge onClick={onMarhamBadgeClick} variant="pill" />}
+            </div>
+          ) : null}
         </div>
         <div className="flex h-12 shrink-0 items-center rounded-full bg-white px-1 shadow-[0_1px_4px_rgba(0,0,0,0.16)]">
       <div
