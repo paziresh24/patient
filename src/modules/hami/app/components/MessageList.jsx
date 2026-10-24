@@ -2181,8 +2181,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const messageItemClassName = classNames(
     "message-item relative flex shrink-0 items-end gap-1.5 overflow-visible px-2.5 md:gap-2",
     isMine ? "message-item--owner" : "message-item--other",
-    // Telegram rhythm: 2px between bubbles of one sender, 8px when the sender changes
-    isGrouped ? "mb-0 mt-0.5" : "mb-0 mt-2",
+    // 6px between bubbles of one sender (white on the light grey needs a visible gap), 8px when the sender changes
+    isGrouped ? "mb-0 mt-1.5" : "mb-0 mt-2",
     // پذیرش۲۴ like a bot in Telegram: an ordinary incoming bubble
     isP24System ? "message-item--p24-system justify-end" : isMine ? "justify-start" : "justify-end",
     isPrivate && "message-item--private",
