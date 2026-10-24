@@ -568,8 +568,8 @@ const BUBBLE_TONE = {
   p24: "border-none bg-white text-slate-900 shadow-[0_0_0_1px_#e2e8f0,0_1px_2px_rgba(15,23,42,0.06)]",
 };
 
-/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the wallpaper, white medium text */
-const SERVICE_CHIP = "border border-slate-200 bg-white text-slate-700";
+/** Telegram date chip: translucent dark on the chat background, white medium text, no border */
+const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
 
 function DateSeparator({ date }) {
   const label = formatDateLabel(date);
@@ -577,7 +577,7 @@ function DateSeparator({ date }) {
 
   return (
     <div className="message-date-separator my-2 flex justify-center">
-      <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-3 py-[3px] text-[12px] font-medium leading-[18px]", SERVICE_CHIP)}>
+      <span className={classNames("message-date-separator__text whitespace-nowrap rounded-full px-2.5 py-[3px] text-[13px] font-medium leading-[18px]", SERVICE_CHIP)}>
         {label}
       </span>
     </div>
