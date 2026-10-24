@@ -568,7 +568,7 @@ const BUBBLE_TONE = {
   p24: "border-none bg-white text-slate-900 shadow-[0_0_0_1px_#e2e8f0,0_1px_2px_rgba(15,23,42,0.06)]",
 };
 
-/** Telegram date chip: translucent dark on the chat background, white medium text, no border */
+/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the chat background, white medium text, no border */
 const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
 
 function DateSeparator({ date }) {
@@ -1453,8 +1453,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             hasQuickChatAction
               ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
               : betaP24SenderEnabled
-                ? "inline-flex max-w-[88%] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start text-[13px] leading-[1.6] text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                : "inline-flex max-w-[88%] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-start text-[13px] leading-[1.6] text-slate-700 shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[14px] border-none px-2.5 py-[3px] text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
+                : classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[14px] border-none px-2.5 py-[3px] text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
           )}
         >
           {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
@@ -1531,8 +1531,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           ) : (
             bodyHtml && (
               <>
-              <span className="inline-flex items-center gap-2">
-                <SystemMessageIcon message={message} />
+              <span className="inline-flex items-center gap-1.5">
                 <span
                   className={classNames(
                           "whitespace-pre-wrap [word-break:break-word]",
@@ -1555,6 +1554,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           <div
             className={classNames(
               "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
+              // Telegram service messages carry no time; quick-chat cards (white) keep theirs
+              !hasQuickChatAction && !isVoiceCallSystemMessage(message) && "!hidden",
               betaP24SenderEnabled
                 ? "m-0 text-[11px] before:me-1 before:content-['·']"
                 : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
