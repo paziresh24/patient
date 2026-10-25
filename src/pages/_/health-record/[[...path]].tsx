@@ -113,10 +113,24 @@ export const HealthRecordPage = (props: any) => {
   );
 };
 
-export const getServerSideProps = withCSR(
+const legacyGetServerSideProps = withCSR(
   withServerUtils(async (context: GetServerSidePropsContext) => {
     return { props: { query: context.query } };
   }),
 );
+
+// خودِ پرونده‌ی سلامت حالا صفحه‌ی بومی دارد؛ زیرمسیرها (که آنجا معادلی ندارند) هنوز iframe می‌مانند.
+const NATIVE_ROUTE = '/_/chat-health-record';
+
+export const getServerSideProps = async (context: GetServerSidePropsContext) => {
+  const segments = context.query.path;
+  const hasSubPath = Array.isArray(segments) ? segments.length > 0 : !!segments;
+  if (!hasSubPath) {
+    const queryIndex = context.resolvedUrl?.indexOf('?') ?? -1;
+    const search = queryIndex >= 0 ? context.resolvedUrl.slice(queryIndex) : '';
+    return { redirect: { destination: `${NATIVE_ROUTE}${search}`, permanent: false } };
+  }
+  return legacyGetServerSideProps(context);
+};
 
 export default HealthRecordPage;

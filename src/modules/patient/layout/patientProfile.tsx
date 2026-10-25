@@ -69,7 +69,7 @@ export const PatientProfileLayout = ({ children }: { children: ReactElement }) =
             <Text fontWeight="medium">{t('menu.myTurns')}</Text>
           </Link>
           {showHealthRecord && (
-            <Link href="/_/health-record" className="flex items-center py-4 space-s-3 whitespace-nowrap">
+            <Link href="/_/chat-health-record" className="flex items-center py-4 space-s-3 whitespace-nowrap">
               <HeartIcon fill="none" />
               <Text fontWeight="medium">پرونده‌ی سلامت</Text>
             </Link>

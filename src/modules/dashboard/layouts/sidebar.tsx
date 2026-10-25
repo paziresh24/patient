@@ -220,7 +220,7 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
     {
       icon: <HeartIcon fill="none" />,
       label: 'پرونده‌ی سلامت',
-      url: '/_/health-record',
+      url: '/_/chat-health-record',
       shouldShowDoctor: true,
       shouldShow: showHealthRecord,
     },
