@@ -5,7 +5,20 @@
 import { apiFetch } from "./client";
 import { toUserMessage } from "../utils/userMessage";
 
-export async function getAssigneeEligibility() {
+let eligibilityPromise = null;
+
+/** One request per page: the header and the tags panel both ask on every chat open. */
+export function getAssigneeEligibility() {
+  if (!eligibilityPromise) {
+    eligibilityPromise = loadAssigneeEligibility().catch((err) => {
+      eligibilityPromise = null;
+      throw err;
+    });
+  }
+  return eligibilityPromise;
+}
+
+async function loadAssigneeEligibility() {
   const res = await apiFetch("/assignee-eligibility");
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

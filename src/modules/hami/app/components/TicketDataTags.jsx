@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState, useRef, useCallback } from "react";
+import { fetchQuickRepliesList } from "../api/quickReplies";
 import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { createPortal } from "react-dom";
@@ -555,18 +556,10 @@ export default function TicketDataTags({
           return;
         } catch (_) {}
       }
-      const res = await fetch(getApiUrl("/quick-replies"), {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const list = data?.data || [];
-        setQuickReplies(list);
-        sessionStorage.setItem(cacheKey, JSON.stringify(list));
-        sessionStorage.setItem(cacheTimeKey, String(Date.now()));
-      } else {
-        setQuickReplies([]);
-      }
+      const list = await fetchQuickRepliesList();
+      setQuickReplies(list);
+      sessionStorage.setItem(cacheKey, JSON.stringify(list));
+      sessionStorage.setItem(cacheTimeKey, String(Date.now()));
     } catch (err) {
       console.error("Failed to fetch quick replies:", err);
       setQuickReplies([]);

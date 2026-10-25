@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
+import { fetchQuickRepliesList } from "../api/quickReplies";
 import { STARTER_QUICK_REPLIES, STARTER_HIDE_AT } from "../utils/starterQuickReplies";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { createPortal } from "react-dom";
@@ -704,10 +705,7 @@ export default function ReplyForm({
       try {
         const saved = readSavedQuickReplies();
         if (!e && saved && Date.now() - saved.time < 5 * 60 * 1000) return;
-        const res = await fetch(getApiUrl("/quick-replies"), { credentials: "include" });
-        if (!res.ok) return;
-        const data = await res.json();
-        const list = data?.data || [];
+        const list = await fetchQuickRepliesList();
         try {
           localStorage.setItem(QUICK_REPLIES_KEY, JSON.stringify({ list, time: Date.now() }));
         } catch {
@@ -957,18 +955,10 @@ export default function ReplyForm({
           return;
         } catch (_) {}
       }
-      const res = await fetch(getApiUrl("/quick-replies"), {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const list = data?.data || [];
-        setQuickReplies(list);
-        sessionStorage.setItem(cacheKey, JSON.stringify(list));
-        sessionStorage.setItem(cacheTimeKey, String(Date.now()));
-      } else {
-        setQuickReplies([]);
-      }
+      const list = await fetchQuickRepliesList();
+      setQuickReplies(list);
+      sessionStorage.setItem(cacheKey, JSON.stringify(list));
+      sessionStorage.setItem(cacheTimeKey, String(Date.now()));
     } catch (err) {
       console.error("Failed to fetch quick replies:", err);
       setQuickReplies([]);

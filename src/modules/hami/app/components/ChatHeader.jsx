@@ -375,6 +375,8 @@ export default function ChatHeader({
       p.set("hostname", window.location.hostname || "");
       return p;
     };
+    // Only a menu badge: wait until the messages have the connection to themselves.
+    const timer = setTimeout(() => {
     fetch(getApiUrl(`/tickets?${base().toString()}&owner_id=${otherPerson.remote_id}`), {
       method: "GET",
       credentials: "include",
@@ -393,7 +395,9 @@ export default function ChatHeader({
       .then((text) => (text?.trim() ? JSON.parse(text) : { status: "OK", data: [] }))
       .then((data) => merge(data.status === "OK" && Array.isArray(data.data) ? data.data : []))
       .catch(() => { pending -= 1; if (pending === 0) setCountOnDone(0); });
+    }, 1500);
     return () => {
+      clearTimeout(timer);
       otherChatsFetchedRef.current = false;
     };
   }, [otherPerson?.remote_id, ticketId]);
