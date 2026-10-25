@@ -136,21 +136,19 @@ export function waitForTicketPrefetch(ticketId) {
  * Seed a lightweight stub from list-row data so header can render immediately.
  * Does not overwrite an existing full cache entry.
  */
-export function seedTicketStubFromListItem(listTicket) {
+export function seedTicketStubFromListItem(listTicket, viewerRemoteId = null) {
   const id = listTicket?.id;
   if (!id) return;
 
   const existing = readTicketCacheSync(id);
   if (existing?.contents?.length) return;
 
+  // everything the list row knows (badges, participants…) plus who is looking, so the chat's
+  // header shows the other person's name and photo at once — not the chat title first
   const stub = {
+    ...listTicket,
     id,
-    title: listTicket.title,
-    owner: listTicket.owner,
-    assignee: listTicket.assignee,
-    ticket_status: listTicket.ticket_status,
-    updated_at: listTicket.updated_at,
-    created_at: listTicket.created_at,
+    viewer_remote_id: listTicket.viewer_remote_id ?? viewerRemoteId ?? undefined,
     contents: existing?.contents || [],
     contents_has_older: existing?.contents_has_older ?? false,
     _listStub: true,

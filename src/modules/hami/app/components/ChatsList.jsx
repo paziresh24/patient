@@ -910,9 +910,9 @@ function ChatsListContent({
   const showInitialSkeleton = loading && tickets.length === 0 && !error;
 
   const warmTicketForOpen = useCallback((ticket) => {
-    seedTicketStubFromListItem(ticket);
+    seedTicketStubFromListItem(ticket, currentUserRemoteId);
     prefetchTicket(ticket.id);
-  }, []);
+  }, [currentUserRemoteId]);
 
   useEffect(() => {
     if (!topContent) return;

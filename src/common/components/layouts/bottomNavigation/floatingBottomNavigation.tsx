@@ -15,10 +15,30 @@ const HIDE_GRACE_MS = 400;
  * its own hidden copy, so the selection pill could never slide reliably between tabs.
  * Layouts only say whether the visible page wants the nav (BottomNavigationSlot).
  */
-const useFloatingNavRequests = create<{ count: number; add: (delta: number) => void }>(set => ({
+const useFloatingNavRequests = create<{
+  count: number;
+  add: (delta: number) => void;
+  /** pages that explicitly have no nav (a chat): it goes at once, without the grace below */
+  suppressed: number;
+  suppress: (delta: number) => void;
+}>(set => ({
   count: 0,
   add: delta => set(state => ({ count: state.count + delta })),
+  suppressed: 0,
+  suppress: delta => set(state => ({ suppressed: state.suppressed + delta })),
 }));
+
+/** What a layout renders when its page has no bottom nav: in the new app the nav leaves in the same frame. */
+export const BottomNavigationSuppressor = () => {
+  const active = useKeepAliveActive();
+  const suppress = useFloatingNavRequests(state => state.suppress);
+  useIsomorphicLayoutEffect(() => {
+    if (!active) return;
+    suppress(1);
+    return () => suppress(-1);
+  }, [active, suppress]);
+  return null;
+};
 
 /** What page layouts render: the classic per-page nav on the site, a request in the new app. */
 export const BottomNavigationSlot = () => {
@@ -66,6 +86,7 @@ export const getFloatingNavInset = () => {
 export const FloatingBottomNavigation = () => {
   const isFloating = useIsNewAppShell();
   const requested = useFloatingNavRequests(state => state.count > 0);
+  const suppressed = useFloatingNavRequests(state => state.suppressed > 0);
   const [shown, setShown] = useState(false);
 
   // A page change can drop the count to 0 for a commit before the next page asks again (e.g. the
@@ -77,5 +98,5 @@ export const FloatingBottomNavigation = () => {
     return () => clearTimeout(timer);
   }, [requested]);
 
-  return isFloating && shown ? <BottomNavigation /> : null;
+  return isFloating && shown && !suppressed ? <BottomNavigation /> : null;
 };

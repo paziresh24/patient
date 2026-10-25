@@ -3252,8 +3252,11 @@ export default function ChatPage() {
               label="در حال بارگذاری پیام‌های قبلی"
             />
           )}
-          {/* Telegram: an empty thread while the messages load — no grey bubbles that turn into others */}
-          {showMessagesSkeleton ? null : (
+          {/* Telegram: no grey bubbles that turn into others while the messages load — only, if it takes
+              a moment (a chat not on the device yet), a small spinner in the middle */}
+          {showMessagesSkeleton ? (
+            <DelayedMessagesLoader />
+          ) : (
             <MessageList
               ref={messageListRef}
               unreadAnchor={
@@ -3538,5 +3541,20 @@ export default function ChatPage() {
           </>
         )}
       </div>
+  );
+}
+
+/** Shown only if loading the messages takes longer than a blink, so fast opens never flash it. */
+function DelayedMessagesLoader() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), 300);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!visible) return null;
+  return (
+    <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
+      <GlassLoadIndicator size="sm" label="در حال بارگذاری پیام‌ها" />
+    </div>
   );
 }

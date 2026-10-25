@@ -49,11 +49,19 @@ export function installAudioUnlock() {
   if (unlockInstalled || typeof window === "undefined") return;
   unlockInstalled = true;
   const events = ["pointerdown", "keydown", "touchend"];
+  let pending = null;
+  // not inside the tap itself: creating the AudioContext blocks the page for ~100ms, and the first
+  // tap is usually the one opening a chat. Chrome keeps the page's user activation, so a moment later
+  // still unlocks the sound.
   const handler = () => {
-    unlockAudio();
-    if (ctx && ctx.state === "running") {
-      events.forEach((e) => window.removeEventListener(e, handler, true));
-    }
+    if (pending) return;
+    pending = setTimeout(() => {
+      pending = null;
+      unlockAudio();
+      if (ctx && ctx.state === "running") {
+        events.forEach((e) => window.removeEventListener(e, handler, true));
+      }
+    }, 1000);
   };
   events.forEach((e) => window.addEventListener(e, handler, true));
 }
