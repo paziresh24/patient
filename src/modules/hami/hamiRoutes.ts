@@ -17,9 +17,7 @@ export const getHamiChatIdFromRoute = (route: string) => {
 
 /** Next page templates (router.pathname) of the messenger's screens. */
 export const HAMI_PAGE_PATHNAMES = [
-  '/_/chats',
-  '/_/chats/[id]',
-  '/_/chats/settings/[...screen]',
+  '/_/chats/[[...slug]]',
   '/_/chat-profile',
   '/_/chat-profile/[remoteId]',
   '/_/chat-health-record',

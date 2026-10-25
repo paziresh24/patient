@@ -7,7 +7,7 @@ import { isNewAppShell } from '@/common/utils/newAppShell';
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
-import { NativeChatsSkeleton } from '@/modules/hami/components/nativeChatsSkeleton';
+import { RouteChatsSkeleton } from '@/modules/hami/components/nativeChatsSkeleton';
 import { decideHamiFront, parseForce } from '@/modules/hami/hamiFront';
 import { getHamiChatIdFromRoute, isHamiMainChatsRoute } from '@/modules/hami/hamiRoutes';
 import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
@@ -16,13 +16,11 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ReactElement, ReactNode, useState } from 'react';
 
-const isChatDetailPath = () => typeof window !== 'undefined' && /\/_\/chats\/[^/]+/.test(window.location.pathname);
-
 // The messenger's shared shell (auth, user, presence, calls); its first frame is the same skeleton
 // the page shows before it, so nothing jumps.
 const HamiApp = dynamic(() => import('@/modules/hami/app/HamiApp'), {
   ssr: false,
-  loading: () => <NativeChatsSkeleton chatDetail={isChatDetailPath()} />,
+  loading: () => <RouteChatsSkeleton />,
 });
 
 /** The messenger's own path for the current URL: «/_/chats/12/» → «/chats/12». */
@@ -84,7 +82,7 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
               <ChatAssistantPanel isOpen={isOpen} chatId={chatId} hasChatWidget={hasChatWidget} isWidgetsLoading={isWidgetsLoading} />
             )}
           >
-            {front === 'native' ? <HamiApp>{children}</HamiApp> : <NativeChatsSkeleton chatDetail={isChatDetailPath()} />}
+            {front === 'native' ? <HamiApp>{children}</HamiApp> : <RouteChatsSkeleton />}
           </ChatAssistantDrawer>
           <ChatRecoveryDock chatId={chatId} active={!!chatId} onInteractiveChange={() => undefined} />
         </div>

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import Router from "next/router";
 import { useLocation, useNavigate } from "./router";
 import { notifyBootShellReady } from "./utils/bootShell";
 import AuthGate from "./components/AuthGate";
@@ -103,13 +102,6 @@ function NativeTelegramBackBehavior() {
  */
 export default function App({ children }) {
   const [showTwoFaModal, setShowTwoFaModal] = useState(false);
-
-  // Opening a chat is the next thing almost everyone does: fetch its page once the list has settled.
-  useEffect(() => {
-    const idle = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 1500));
-    const handle = idle(() => Router.prefetch("/_/chats/0/").catch(() => {}));
-    return () => (window.cancelIdleCallback || window.clearTimeout)(handle);
-  }, []);
 
   useEffect(() => {
     const isCapacitor = !!(window.Capacitor?.isNativePlatform());

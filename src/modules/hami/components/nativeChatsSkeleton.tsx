@@ -1,3 +1,5 @@
+import { useRouter } from 'next/router';
+
 /**
  * The messenger's own first frame, shown from the moment /_/chats opens until the real list is
  * on screen — the same header (title + search), chips and 70px rows as the list itself, so the
@@ -52,3 +54,12 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
       ))}
     </div>
   );
+
+/** The skeleton for the current URL — from the router, so the server and the first client render agree. */
+export const RouteChatsSkeleton = () => {
+  const { asPath } = useRouter();
+  return <NativeChatsSkeleton chatDetail={isChatDetailAsPath(asPath)} />;
+};
+
+/** «/_/chats/12/» is a chat; the list and «/_/chats/settings/…» are not. */
+export const isChatDetailAsPath = (asPath: string) => /^\/_\/chats\/(?!settings(\/|$))[^/?#]+/.test(asPath);

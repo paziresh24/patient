@@ -16,7 +16,7 @@ import "./styles/app-sheet-modal.css";
 import App from "./App.jsx";
 import AppErrorBoundary from "./components/AppErrorBoundary";
 import HamiStyles from "./HamiStyles";
-import { NativeChatsSkeleton } from "../components/nativeChatsSkeleton";
+import { RouteChatsSkeleton } from "../components/nativeChatsSkeleton";
 import { hydrateAppDataCache } from "./utils/appDataCache";
 import { bootstrapPendingSendQueue } from "./utils/pendingSendQueue";
 import { applySplitListPaneWidthCssVar } from "./utils/splitListPaneWidth";
@@ -46,7 +46,7 @@ export default function HamiApp({ children }) {
     return (
       <>
         <HamiStyles />
-        <NativeChatsSkeleton chatDetail={/\/_\/chats\/[^/]+/.test(window.location.pathname)} />
+        <RouteChatsSkeleton />
       </>
     );
 

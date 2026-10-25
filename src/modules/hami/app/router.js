@@ -78,6 +78,16 @@ function normalizedAsPath(asPath) {
   return `${pathname.replace(/\/?$/, "/")}${search}${hash}`;
 }
 
+// Which Next page a browser path belongs to: the list, chats and chat settings are one page.
+function pageOf(browserPathname) {
+  return /^\/_\/chats(\/|$)/.test(browserPathname) ? "/_/chats" : browserPathname.replace(/\/?$/, "/");
+}
+
+/** Same Next page: a shallow route change — no data request, nothing remounted. */
+function isSamePage(href) {
+  return pageOf(splitPath(href).pathname) === pageOf(splitPath(Router.asPath || "/").pathname);
+}
+
 export function navigateTo(to, options = {}) {
   if (typeof to === "number") {
     navigationType = "POP";
@@ -89,9 +99,7 @@ export function navigateTo(to, options = {}) {
   else stateByHref.delete(href);
   navigationType = options.replace ? "REPLACE" : "PUSH";
   const go = options.replace ? Router.replace : Router.push;
-  // only the query changes (?m=…, ?callback=…): stay on the same page instance
-  const samePage = splitPath(href).pathname === splitPath(normalizedAsPath(Router.asPath || "/")).pathname;
-  go.call(Router, href, undefined, { scroll: false, shallow: samePage });
+  go.call(Router, href, undefined, { scroll: false, shallow: isSamePage(href) });
 }
 
 export function useNavigate() {
@@ -118,17 +126,19 @@ export function useNavigationType() {
   return navigationType;
 }
 
-/** Dynamic segments of the Next page («[id]», «[remoteId]»), as strings. */
+// The messenger's dynamic paths and the names its screens read them by.
+const PARAM_PATTERNS = ["/chats/settings/*", "/chats/:id", "/chat-profile/:remoteId", "/stories/:id"];
+
+/** Dynamic segments of the current messenger path: «/chats/12» → { id: "12" }. */
 export function useParams() {
-  const { query } = useRouter();
+  const { pathname } = useLocation();
   return useMemo(() => {
-    const params = {};
-    for (const key of ["id", "remoteId"]) {
-      const value = query[key];
-      if (value != null) params[key] = Array.isArray(value) ? value.join("/") : String(value);
+    for (const pattern of PARAM_PATTERNS) {
+      const m = matchPath(pattern, pathname);
+      if (m) return pattern === "/chats/settings/*" ? {} : m.params;
     }
-    return params;
-  }, [query]);
+    return {};
+  }, [pathname]);
 }
 
 export function useSearchParams() {
@@ -173,6 +183,7 @@ export const Link = forwardRef(function Link({ to, replace, state, onClick, chil
       href={href}
       replace={replace}
       scroll={false}
+      shallow={isSamePage(href)}
       prefetch={false}
       onClick={(e) => {
         onClick?.(e);
