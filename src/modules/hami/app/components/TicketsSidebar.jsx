@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
 import { useNavigate, useLocation } from "../router";
@@ -381,10 +382,8 @@ export default function TicketsSidebar({
 
   useEffect(() => {
     if (!isOpen) return;
-    fetch(`${getApiUrl("/permissions/can-participate")}`, { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : { can_participate: false }))
-      .then((data) => setCanParticipate(Boolean(data?.can_participate)))
-      .catch(() => setCanParticipate(false));
+    // the same answer AuthGate waited for (one request per page load, started with the page)
+    getSessionCheck().then(({ canParticipate }) => setCanParticipate(canParticipate));
   }, [isOpen]);
 
   const handlePinToggle = useCallback(async (ticket) => {

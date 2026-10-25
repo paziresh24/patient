@@ -128,7 +128,7 @@ export default function UserAvatar({
   return (
     <div
       ref={rootRef}
-      className={cn("user-avatar-root relative block shrink-0 overflow-hidden box-border", className)}
+      className={cn("user-avatar-root relative block shrink-0 overflow-hidden box-border", instant && "bg-slate-200", className)}
       style={{ borderRadius, ...style }}
       {...rest}
     >

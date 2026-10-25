@@ -32,7 +32,9 @@ export function getApiUrl(path) {
   const p = path.startsWith("/") ? path : `/${path}`;
   const base = BASE_URL.replace(/\/$/, "");
   if (base.startsWith("/")) {
-    return `${base}${p}`;
+    // the site runs with trailingSlash: true — without the slash every call through this
+    // same-origin door was answered with a 308 first and sent again (one more round trip each)
+    return `${base}${p.replace(/^([^?#]*?)\/?(?=[?#]|$)/, "$1/")}`;
   }
   return `${base}${p}`;
 }

@@ -141,6 +141,7 @@ export function loadPazireshPicUrl(rawUrl, { skipThumb = false } = {}) {
   const promise = loadFromDiskOrNetwork(url).then((result) => {
     if (result) {
       memoryCache.set(url, { status: "ok", src: result });
+      rememberLoadedAvatar(url);
     } else {
       memoryCache.set(url, { status: "fail" });
     }
@@ -169,13 +170,48 @@ export function peekPazireshPicUrl(rawUrl, { skipThumb = false } = {}) {
   return undefined;
 }
 
+// URLs that loaded before. The photo service's CORS header is not reliable (the CDN caches one
+// origin for everybody), so the blob copy often cannot be saved; the browser's own HTTP cache still
+// has the image, and knowing it loaded is enough to draw it at once instead of the letter.
+const LOADED_KEY = "hami:avatars-loaded";
+const LOADED_MAX = 400;
+let loadedUrls = null;
+function readLoadedAvatars() {
+  if (loadedUrls) return loadedUrls;
+  try {
+    const list = JSON.parse(localStorage.getItem(LOADED_KEY) || "[]");
+    loadedUrls = new Set(Array.isArray(list) ? list : []);
+  } catch {
+    loadedUrls = new Set();
+  }
+  return loadedUrls;
+}
+let saveLoadedTimer = null;
+function rememberLoadedAvatar(url) {
+  const set = readLoadedAvatars();
+  if (set.has(url)) return;
+  set.add(url);
+  if (saveLoadedTimer) return;
+  saveLoadedTimer = setTimeout(() => {
+    saveLoadedTimer = null;
+    try {
+      localStorage.setItem(LOADED_KEY, JSON.stringify([...set].slice(-LOADED_MAX)));
+    } catch {
+      // storage full: only the next reload's first frame is affected
+    }
+  }, 1000);
+}
+
 let warmPromise = null;
 /** Saved avatars into memory (blob URLs, decoded ahead), so a reload draws faces in its first frame. */
 export function warmPazireshAvatarCache() {
   if (!warmPromise) {
+    for (const url of readLoadedAvatars()) {
+      if (!memoryCache.has(url)) memoryCache.set(url, { status: "ok", src: url });
+    }
     warmPromise = getAllCachedAvatarBlobs().then((entries) => {
       for (const [url, blob] of entries) {
-        if (memoryCache.has(url)) continue;
+        if (memoryCache.get(url)?.src?.startsWith?.("blob:")) continue;
         const src = blobUrlFor(url, blob);
         memoryCache.set(url, { status: "ok", src });
         const img = new Image();

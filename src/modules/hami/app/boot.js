@@ -12,16 +12,19 @@ import { warmPazireshAvatarCache } from "./utils/pazireshAvatarLoader";
 
 let sessionPromise = null;
 
-/** { status, needTwoFa } of the session check; one request per page load. */
+/** { status, needTwoFa, canParticipate } of the session check; one request per page load. */
 export function getSessionCheck() {
   if (!sessionPromise) {
     sessionPromise = fetch(getApiUrl("/permissions/can-participate"), { credentials: "include" })
       .then(async (res) => {
-        if (res.status !== 403) return { status: res.status, needTwoFa: false };
-        const data = await res.clone().json().catch(() => ({}));
-        return { status: res.status, needTwoFa: data?.needTwoFa === true };
+        const data = await res.json().catch(() => ({}));
+        return {
+          status: res.status,
+          needTwoFa: res.status === 403 && data?.needTwoFa === true,
+          canParticipate: res.ok && Boolean(data?.can_participate),
+        };
       })
-      .catch(() => ({ status: 0, needTwoFa: false }));
+      .catch(() => ({ status: 0, needTwoFa: false, canParticipate: false }));
   }
   return sessionPromise;
 }
