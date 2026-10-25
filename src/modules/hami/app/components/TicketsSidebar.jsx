@@ -992,24 +992,25 @@ export default function TicketsSidebar({
               </>
             ) : isListLayout ? (
               <div className="flex w-full min-w-0 flex-col">
-                <div className="relative flex h-12 items-center justify-center">
-                  <h2 className="tickets-sidebar__beta-title m-0 text-center text-[17px] font-semibold text-slate-900">
+                {/* title on the start side, the search button on the end side, the folder chips under them */}
+                <div className="flex h-14 items-center justify-between gap-2">
+                  <h2 className="tickets-sidebar__beta-title m-0 min-w-0 truncate text-start text-[22px] font-bold text-slate-900">
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                     ) : (
-                      "پیام‌ها"
+                      "گفت‌وگوها"
                     )}
                   </h2>
+                  <button
+                    type="button"
+                    onClick={handleOpenSearch}
+                    className="-me-1.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-700 active:bg-slate-100"
+                    aria-label="جستجو"
+                    title="جستجو"
+                  >
+                    <SearchIcon className="h-6 w-6" />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenSearch}
-                  className="mb-1.5 flex h-9 w-full cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-slate-100 px-2.5 text-[15px] text-slate-400 [font-family:inherit] active:bg-slate-200/70"
-                  aria-label="جستجو"
-                >
-                  <SearchIcon className="h-[18px] w-[18px] text-slate-400" />
-                  جستجو
-                </button>
                 {(() => {
                   const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
                   const unreadOn = betaListFilter === "unread";
