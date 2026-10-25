@@ -781,12 +781,13 @@ const Receipt = () => {
   const refundChoice = useRefundDestinationChoice({
     bookId: bookId as string,
     isOpen: removeModalProps.isOpen,
-    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
     eligible:
       !turnStatus.requestedTurn &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
-      !!cancellationPolicy?.refundable,
+      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
   });
 
   /** Saves the refund destination the patient picked; `false` = do not cancel. */

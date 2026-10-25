@@ -160,7 +160,9 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
     )
       getCancellationPolicyStatus.refetch();
   }, [removeTurnProp.isOpen, serverId, isRefundChoiceOn]);
-  // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
+  // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+  // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود؛ لغو ویزیت آنلاین همیشه مسترد می‌شود
+  // (حتی بعد از زمان نوبت؛ UI امروز هم این مقدار را فقط برای server_id≠1 نشان می‌دهد). پس آنجا فقط is_paid لازم است.
   const refundChoice = useRefundDestinationChoice({
     bookId: id,
     isOpen: removeTurnProp.isOpen,
@@ -169,7 +171,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
       !notRefundable &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
-      !!cancellationPolicy?.refundable,
+      (isOnlineVisitTurn || !!cancellationPolicy?.refundable),
   });
   const shouldShowRemoveTurn =
     !isDelete &&
