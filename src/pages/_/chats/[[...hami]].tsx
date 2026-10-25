@@ -6,17 +6,18 @@ import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
 import { NativeChatsSkeleton } from '@/modules/hami/components/nativeChatsSkeleton';
-import { decideHamiFront, HAMI_FLAG_WAIT_MS, HAMI_NATIVE_FLAG, parseForce } from '@/modules/hami/hamiFront';
+import { decideHamiFront, parseForce } from '@/modules/hami/hamiFront';
 import { getHamiChatIdFromRoute, isHamiMainChatsRoute } from '@/modules/hami/hamiRoutes';
 import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
 import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
-import { useFeatureIsOn, useGrowthBook } from '@growthbook/growthbook-react';
+import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
+import { isNewAppShell } from '@/common/utils/newAppShell';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 
 // The messenger is part of this site now (it used to be the standalone Hami site in an iframe).
 // Client only: it is a single-page app with its own router that owns everything under /_/chats.
@@ -27,9 +28,6 @@ const HamiApp = dynamic(loadHamiApp, {
   ssr: false,
   loading: () => <NativeChatsSkeleton chatDetail={isChatDetailPath()} />,
 });
-// Who saw the messenger last time very likely sees it again: start downloading it while the
-// GrowthBook flag is still on its way, instead of only after it arrives.
-const LAST_FRONT_KEY = 'hami:last-front';
 
 export const ChatsPage = (props: any) => {
   const router = useRouter();
@@ -38,31 +36,12 @@ export const ChatsPage = (props: any) => {
 
   const handleRouteChange = useCallback((pathname: string) => setRoute(pathname), []);
 
-  // Native front end only behind the GrowthBook flag; otherwise the old iframe, untouched.
-  const growthbook = useGrowthBook();
-  const flagOn = useFeatureIsOn(HAMI_NATIVE_FLAG);
-  const [waitedOut, setWaitedOut] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setWaitedOut(true), HAMI_FLAG_WAIT_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  // The native messenger is for the new Android app only; the website and older builds keep the iframe.
+  // The new app is known from the <html> flag its head script sets, read before the first paint.
+  const [newApp, setNewApp] = useState<boolean | null>(null);
+  useIsomorphicLayoutEffect(() => setNewApp(isNewAppShell()), []);
   const force = router.query.legacy === '1' ? false : parseForce(router.query.native, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
-  const front = router.isReady ? decideHamiFront({ force, flagsReady: !!growthbook?.ready, flagOn, waitedOut }) : 'pending';
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(LAST_FRONT_KEY) === 'native' || force === true) loadHamiApp();
-    } catch {
-      // storage unavailable
-    }
-  }, [force]);
-  useEffect(() => {
-    if (front === 'pending') return;
-    try {
-      localStorage.setItem(LAST_FRONT_KEY, front);
-    } catch {
-      // storage unavailable
-    }
-  }, [front]);
+  const front = router.isReady ? decideHamiFront({ force, newApp }) : 'pending';
 
   if (front === 'legacy') return <LegacyIframeChatsPage {...props} />;
 
