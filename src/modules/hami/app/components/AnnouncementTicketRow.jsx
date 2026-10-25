@@ -3,14 +3,15 @@
  * ردیفِ ساده و امن، بدون منوی سه‌نقطه/سنجاق/آرشیو/انتخاب که برای این ردیف معنی ندارند.
  * رتبه‌اش در لیست را TicketsSidebar با merge کردن در آرایه‌ی مرتب‌شده تعیین می‌کند — با
  * رسیدن پیام تازه در یک گفتگوی دیگر، همین‌جا به‌طور طبیعی پایین می‌رود.
+ * همان قالب ردیف‌های گفتگو (rowClassName و previewClassName از ChatsList می‌آید).
  */
+import cn from "@/common/utils/classNames";
 import { useNavigate } from "../router";
 import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList } from "../utils/chatListPreview.js";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
-import "./AnnouncementTicketRow.css";
 
-export default function AnnouncementTicketRow({ ticket, isSelected }) {
+export default function AnnouncementTicketRow({ ticket, isSelected, rowClassName, previewClassName }) {
   const navigate = useNavigate();
   const time = formatChatListTime(ticket.updated_at);
   const preview = formatPreviewForList(ticket.last_message_content || "");
@@ -21,7 +22,8 @@ export default function AnnouncementTicketRow({ ticket, isSelected }) {
     <div
       role="button"
       tabIndex={0}
-      className={`chats-list__item modern-ticket-item announcement-ticket-item${isSelected ? " selected" : ""}`}
+      data-chat-row
+      className={cn(rowClassName, isSelected ? "bg-primary/[0.06]" : "bg-white [@media(hover:hover)]:hover:bg-slate-50")}
       onClick={open}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -30,29 +32,23 @@ export default function AnnouncementTicketRow({ ticket, isSelected }) {
         }
       }}
     >
-      <div className="ticket-avatar-wrapper">
-        <div className="announcement-ticket-item__avatar" aria-hidden>
-          <Paziresh24Logo size={26} />
-        </div>
+      <div
+        className="flex size-[var(--chat-list-avatar-size,52px)] shrink-0 items-center justify-center rounded-full border border-primary/15 bg-white"
+        aria-hidden
+      >
+        <Paziresh24Logo size={28} />
       </div>
-      <div className="ticket-content">
-        <div className="ticket-header">
-          <div className="ticket-title-row">
-            <h3 className="ticket-title">
-              <span className="ticket-title-text">اطلاع‌رسانی پذیرش۲۴</span>
-            </h3>
-            <div className="ticket-header-right">
-              <span className="ticket-time">{time}</span>
-            </div>
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="m-0 min-w-0 flex-1 truncate text-[14px] font-semibold leading-5 text-slate-900">اطلاع‌رسانی پذیرش۲۴</h3>
+          <span className="flex-none whitespace-nowrap text-[11px] font-normal leading-5 text-slate-400 [font-feature-settings:'ss02']">{time}</span>
         </div>
-        <div className="announcement-ticket-item__preview-row">
-          <span
-            className="announcement-ticket-item__preview-text"
-            dangerouslySetInnerHTML={{ __html: preview.html || "" }}
-          />
+        <div className="flex min-h-5 w-full min-w-0 items-center gap-1.5 text-[13px] font-normal leading-5 text-slate-500">
+          <span className={previewClassName} dangerouslySetInnerHTML={{ __html: preview.html || "" }} />
           {unread > 0 && (
-            <span className="announcement-ticket-item__badge">{unread.toLocaleString("fa-IR")}</span>
+            <span className="ms-auto inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold leading-none text-white [font-feature-settings:'ss02']">
+              {unread.toLocaleString("fa-IR")}
+            </span>
           )}
         </div>
       </div>

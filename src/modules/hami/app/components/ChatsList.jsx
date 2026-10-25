@@ -1183,7 +1183,7 @@ function ChatsListContent({
       {!error && tickets.length > 0 &&
         tickets.map((ticket) => {
           if (ticket.__isAnnouncement) {
-            return <AnnouncementTicketRow key="announcement" ticket={ticket} isSelected={false} />;
+            return <AnnouncementTicketRow key="announcement" ticket={ticket} isSelected={false} rowClassName={ROW_BASE} previewClassName={PREVIEW_TEXT} />;
           }
           const isReopenPending = isAssigneeReopenPending(ticket, currentUserRemoteId);
           const isSelected = currentTicketId && Number(currentTicketId) === ticket.id;
