@@ -175,7 +175,8 @@ export function prefetchTicket(ticketId) {
   void loadTicketFromNetwork(id);
 }
 
-const peekInflight = new Set();
+/** @type {Map<string, Promise<void>>} */
+const peekInflight = new Map();
 
 /**
  * Latest messages of a chat without opening it: GET /tickets/:id/messages only reads, unlike
@@ -207,8 +208,7 @@ export function peekTicketMessages(listTicket, viewerRemoteId = null) {
     return Promise.resolve();
   }
 
-  peekInflight.add(id);
-  return fetchLatestTicketMessages(id)
+  const promise = fetchLatestTicketMessages(id)
     .then((latest) => {
       if (!latest) return;
       const { messages, hasOlder } = latest;
@@ -229,4 +229,11 @@ export function peekTicketMessages(listTicket, viewerRemoteId = null) {
     .finally(() => {
       peekInflight.delete(id);
     });
+  peekInflight.set(id, promise);
+  return promise;
+}
+
+/** Resolves when the read-only messages fetch for this chat (if one is running) has landed in the cache. */
+export function waitForTicketPeek(ticketId) {
+  return peekInflight.get(String(ticketId)) || Promise.resolve();
 }

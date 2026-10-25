@@ -18,7 +18,7 @@ import {
   publishLocalMessagesRead,
 } from "../api/wsShared";
 import { isBrowserOffline } from "../utils/offline";
-import { loadTicketFromNetwork, waitForTicketPrefetch } from "../utils/prefetchTicket";
+import { loadTicketFromNetwork, waitForTicketPeek, waitForTicketPrefetch } from "../utils/prefetchTicket";
 import { readTicketCache, readTicketCacheSync, saveTicketCache } from "../utils/ticketCache";
 import { deriveCanChangeFeedback } from "../utils/messageFeedback";
 import { deriveBlockStatusFromEvent } from "../utils/blockStatus";
@@ -65,6 +65,7 @@ export function useTicket(ticketId) {
   const [error, setError] = useState(null);
   const [messages, setMessages] = useState(initial.messages);
   const [hasOlder, setHasOlder] = useState(initial.hasOlder);
+  const messagesLengthRef = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [blockStatus, setBlockStatus] = useState(null);
   const isFetchingRef = useRef(false);
@@ -195,6 +196,27 @@ export function useTicket(ticketId) {
         cancelled = true;
       };
     }
+  }, [ticketId]);
+
+  messagesLengthRef.current = messages.length;
+
+  // the tap started a read-only fetch of the latest messages: show them as soon as they land,
+  // without waiting for the full load (which is the one that marks the chat seen)
+  useEffect(() => {
+    if (!ticketId) return undefined;
+    let alive = true;
+    waitForTicketPeek(ticketId).then(() => {
+      if (!alive) return;
+      const peeked = readTicketCacheSync(ticketId);
+      if (!peeked?.contents?.length) return;
+      if (messagesLengthRef.current) return;
+      setMessages(peeked.contents);
+      setHasOlder(Boolean(peeked.contents_has_older));
+      setTicket((prev) => (prev?.contents?.length ? prev : { ...prev, ...peeked }));
+    });
+    return () => {
+      alive = false;
+    };
   }, [ticketId]);
 
   const fetchTicket = useCallback(
