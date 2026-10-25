@@ -13,6 +13,9 @@ import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../app/utils/pageTitle"
 
 const SmartIntakePlaygroundPage = dynamic(() => import("../app/components/SmartIntakePlaygroundPage"), { ssr: false });
 const OwnerTrustAdminPage = dynamic(() => import("../app/components/OwnerTrustAdminPage"), { ssr: false });
+const AnnouncementsPage = dynamic(() => import("../app/components/AnnouncementsPage"), { ssr: false });
+const CreateAnnouncementPage = dynamic(() => import("../app/components/CreateAnnouncementPage"), { ssr: false });
+const AnnouncementManagePage = dynamic(() => import("../app/components/AnnouncementManagePage"), { ssr: false });
 
 // /chats/settings/<screen>: most of the messenger's settings live on the site's settings pages now.
 const SITE_SCREENS = {
@@ -25,6 +28,14 @@ const SITE_SCREENS = {
   "quick-chat": "chat",
 };
 
+// /chats/announcements[/create|/manage]: Paziresh24's news feed, a pane like a chat
+function AnnouncementsScreen({ screen, split }) {
+  const page =
+    screen === "create" ? <CreateAnnouncementPage /> : screen === "manage" ? <AnnouncementManagePage /> : screen ? null : <AnnouncementsPage />;
+  if (!page) return <Navigate to="/chats/announcements" replace />;
+  return <div className={split ? "absolute inset-0 overflow-hidden" : "fixed inset-0 z-10 overflow-hidden"}>{page}</div>;
+}
+
 function SettingsScreen({ screen }) {
   if (screen === "auto-reply/playground") return <SmartIntakePlaygroundPage />;
   if (screen === "owner-trust") return <OwnerTrustAdminPage />;
@@ -36,9 +47,16 @@ export default function ChatsScreen() {
   const { pathname } = useLocation();
   const isDesktopSplit = useDesktopSplitLayout();
   const settings = matchPath("/chats/settings/*", pathname);
-  const chat = settings ? null : matchPath("/chats/:id", pathname);
+  const announcements = settings ? null : matchPath("/chats/announcements/*", pathname) || matchPath("/chats/announcements", pathname);
+  const chat = settings || announcements ? null : matchPath("/chats/:id", pathname);
 
-  const detail = settings ? <SettingsScreen screen={settings.params["*"]} /> : chat ? <ChatPage /> : null;
+  const detail = settings ? (
+    <SettingsScreen screen={settings.params["*"]} />
+  ) : announcements ? (
+    <AnnouncementsScreen screen={announcements.params?.["*"] || ""} split={isDesktopSplit} />
+  ) : chat ? (
+    <ChatPage />
+  ) : null;
   const onList = !detail;
 
   // One element for the life of the screen: React skips the whole list on every route change

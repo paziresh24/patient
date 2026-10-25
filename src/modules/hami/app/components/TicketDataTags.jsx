@@ -22,6 +22,8 @@ import IntakeSummaryCard from "./IntakeSummaryCard";
 import DoctorHealthRecordChip from "./healthRecord/DoctorHealthRecordChip";
 import { OPEN_SAFE_CALL_EVENT, setSafeCallAvailable } from "../voiceCall/voiceCallContext";
 import { toUserMessage } from "../utils/userMessage";
+import { cancelTicketBooking } from "../api/cancelBooking";
+import { fetchPatientInsurance } from "../api/patientInsurance";
 
 const MAX_TAG_VALUE_LENGTH = 100;
 
@@ -168,6 +170,16 @@ function normalizeTicketData(raw) {
         if (uuid) fields.push({ isMarhamSafeCall: true, uuid });
         continue;
       }
+      if (key === "patient_insurance") {
+        if (typeof value === "string" ? value.trim() : value) fields.push({ isPatientInsurance: true });
+        continue;
+      }
+      if (key === "cancel_booking") {
+        if (typeof value === "string" ? value.trim() : value) {
+          fields.push({ isCancelBooking: true, cancelled: value === "cancelled" });
+        }
+        continue;
+      }
       fields.push({ label: key, value });
     }
     sections.push({ title, fields });
@@ -194,6 +206,14 @@ function normalizeTicketData(raw) {
           type: "marhamSafeCall",
           uuid: field.uuid,
         });
+        return;
+      }
+      if (field.isPatientInsurance) {
+        buttons.push({ key: "patient-insurance", type: "patientInsurance" });
+        return;
+      }
+      if (field.isCancelBooking) {
+        buttons.push({ key: "cancel-booking", type: "cancelBooking", cancelled: Boolean(field.cancelled) });
         return;
       }
       if (field.label === "book_safe_call" && typeof field.value === "string" && field.value.trim()) {
@@ -471,6 +491,8 @@ export default function TicketDataTags({
   const [editQrError, setEditQrError] = useState(null);
   const [highlightTarget, setHighlightTarget] = useState(null); // { type: 'tag'|'qr', key: string }
   const [bookSafeCallLoading, setBookSafeCallLoading] = useState(null); // uuid when loading
+  const [cancellingBooking, setCancellingBooking] = useState(false);
+  const [bookingCancelled, setBookingCancelled] = useState(false);
   const [pageRefreshing, setPageRefreshing] = useState(false);
   const [canAccessAssigneeSettings, setCanAccessAssigneeSettings] = useState(false);
   const [confirmDialog, setConfirmDialog] = useState(null); // { title, message, confirmLabel, cancelLabel, danger?, keepOpen?, onConfirm }
@@ -690,7 +712,7 @@ export default function TicketDataTags({
 
   // زدن روی برچسب (شماره تماس، کد ملی، ...) مستقیم کپی می‌کند؛ نگه داشتن، همان پنجره‌ی قبلی را باز می‌کند
   const tagLongPressRef = useRef({ timer: null, fired: false });
-  const copyTagValue = useCallback(async (item) => {
+  const copyTagValue = useCallback(async (item, { silent = false } = {}) => {
     const plainText = getPlainTextContent(item.value);
     if (!plainText) return false;
     let ok = false;
@@ -712,9 +734,21 @@ export default function TicketDataTags({
         ok = false;
       }
     }
-    if (ok) showSuccessToast(`${item.label || "مقدار"} کپی شد`);
+    if (ok && !silent) showSuccessToast(`${item.label || "مقدار"} کپی شد`);
     return ok;
   }, []);
+  // بازخورد کپی در همان ردیفِ پنجره‌ی اطلاعات: «ok» یا «fail» برای ۲ ثانیه
+  const [sheetCopy, setSheetCopy] = useState({ key: null, state: null });
+  const sheetCopyTimerRef = useRef(null);
+  const copySheetRow = useCallback(
+    async (tg) => {
+      const ok = await copyTagValue(tg, { silent: true });
+      setSheetCopy({ key: tg.key, state: ok ? "ok" : "fail" });
+      if (sheetCopyTimerRef.current) window.clearTimeout(sheetCopyTimerRef.current);
+      sheetCopyTimerRef.current = window.setTimeout(() => setSheetCopy({ key: null, state: null }), 2000);
+    },
+    [copyTagValue]
+  );
   const openTagSheet = useCallback((item) => {
     setPopover({ type: "tag", title: item.label, value: item.value, tagKey: item.key });
     setEditingQr(null);
@@ -845,6 +879,22 @@ export default function TicketDataTags({
     }
   }, []);
 
+  const handleCancelBooking = useCallback(async () => {
+    if (!ticketId) return;
+    setCancellingBooking(true);
+    try {
+      const res = await cancelTicketBooking(ticketId);
+      showSuccessToast(res?.message || "نوبت لغو شد.");
+      setBookingCancelled(true);
+      // کش ۲۴ساعته‌ی اطلاعات گفتگو هنوز «لغو نشده» می‌گوید؛ با دوباره‌خواندن، حالت لغو ماندگار می‌شود
+      fetchTicketData({ skipCache: true, clearExisting: false, showGlobalLoading: false });
+    } catch (err) {
+      showErrorToast(err instanceof Error ? err.message : "لغو نوبت انجام نشد.");
+    } finally {
+      setCancellingBooking(false);
+    }
+  }, [ticketId, fetchTicketData]);
+
   // صفحه‌ی اطلاعات گفتگو (لمس عنوان گفتگو)، به‌جای نوار اطلاعات پایین صفحه
   const [infoSheet, setInfoSheet] = useState(null);
   useEffect(() => {
@@ -852,6 +902,43 @@ export default function TicketDataTags({
     window.addEventListener("openChatInfoSheet", open);
     return () => window.removeEventListener("openChatInfoSheet", open);
   }, []);
+  // بیمه‌ی بیمار: استعلام کند است، پس فقط وقتی پنجره باز می‌شود صدا زده می‌شود (نه با باز شدن چت)
+  const [patientInsurance, setPatientInsurance] = useState({ status: "idle" });
+  const hasInsuranceRows = infoButtons.some((b) => b.type === "patientInsurance");
+  const insuranceNationalCode = infoTags.find((tg) => tg.label === "کد ملی")?.value;
+  const loadPatientInsurance = useCallback(async () => {
+    if (!ticketId) return;
+    if (!insuranceNationalCode) {
+      setPatientInsurance({ status: "ok", primary: null, supplementary: null });
+      return;
+    }
+    setPatientInsurance({ status: "loading" });
+    try {
+      const d = await fetchPatientInsurance(insuranceNationalCode);
+      setPatientInsurance({ status: "ok", primary: d.primary, supplementary: d.supplementary });
+    } catch (_) {
+      setPatientInsurance({ status: "error" });
+    }
+  }, [ticketId, insuranceNationalCode]);
+  useEffect(() => {
+    setPatientInsurance({ status: "idle" });
+    setBookingCancelled(false);
+  }, [ticketId]);
+  // نوبت ممکن است بعد از ذخیره‌ی کش (۲۴ ساعت) از جای دیگر لغو شده باشد؛ با باز شدن پنجره یک بار بی‌صدا تازه می‌شود
+  const hasLiveCancelButton = infoButtons.some((b) => b.type === "cancelBooking" && !b.cancelled);
+  const cancelRefreshedForRef = useRef(null);
+  useEffect(() => {
+    if (!infoSheet) {
+      cancelRefreshedForRef.current = null;
+      return;
+    }
+    if (!hasLiveCancelButton || cancelRefreshedForRef.current === ticketId) return;
+    cancelRefreshedForRef.current = ticketId;
+    fetchTicketData({ skipCache: true, clearExisting: false, showGlobalLoading: false });
+  }, [infoSheet, hasLiveCancelButton, ticketId, fetchTicketData]);
+  useEffect(() => {
+    if (infoSheet && hasInsuranceRows && patientInsurance.status === "idle") loadPatientInsurance();
+  }, [infoSheet, hasInsuranceRows, insuranceNationalCode, patientInsurance.status, loadPatientInsurance]);
   useEffect(() => {
     setChatInfo({ ticketId: ticketId != null ? String(ticketId) : null, todayAppointment: findTodayAppointment(infoTags) });
   }, [ticketId, infoTags]);
@@ -951,6 +1038,15 @@ export default function TicketDataTags({
         confirmLabel: "تماس",
         cancelLabel: "لغو",
         onConfirm: () => handleMarhamSafeCall(uuid),
+      });
+    } else if (item.type === "cancelBooking") {
+      openConfirmModal({
+        title: "لغو نوبت",
+        children: "این نوبت لغو و وجه آن به بیمار بازمی‌گردد. این کار برگشت‌پذیر نیست.",
+        labels: { confirm: "لغو نوبت", cancel: "انصراف" },
+        confirmProps: { color: "red" },
+        zIndex: 100000,
+        onConfirm: handleCancelBooking,
       });
     }
   };
@@ -1678,26 +1774,89 @@ export default function TicketDataTags({
               ) : infoTags.length === 0 ? (
                 <div className="px-4 py-2.5 text-[12.5px] text-slate-500">اطلاعاتی برای این گفتگو نیست.</div>
               ) : (
-                infoTags.map((tg) => (
-                  <div key={tg.key} className={INFO_ROW}>
-                    <span className="w-24 flex-none text-xs text-slate-500">{tg.label}</span>
-                    {/* اطلاعات شخصی نوبت (مثل کد ملی) در ضبط Clarity پوشانده می‌شود */}
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-clarity-mask="True">
-                      {tg.label === "کد ملی"
-                        ? String(tg.value ?? "").replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])
-                        : tg.value}
-                    </span>
-                    <button
-                      type="button"
-                      className="inline-flex flex-none cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-1.5 text-xs text-primary hover:bg-primary/10"
-                      onClick={() => handleCopyToClipboard(tg.value)}
+                infoTags.map((tg) => {
+                  const copyState = sheetCopy.key === tg.key ? sheetCopy.state : null;
+                  return (
+                    // کل ردیف قابل لمس است و آیکن درست کنار مقدار می‌نشیند، تا ردیف‌ها با هم قاطی نشوند
+                    <div
+                      key={tg.key}
+                      className={INFO_ROW + " cursor-pointer rounded-lg hover:bg-primary/[0.07] focus-visible:bg-primary/[0.07] focus-visible:outline-none"}
+                      role="button"
+                      tabIndex={0}
                       aria-label={`کپی ${tg.label}`}
-                      title="کپی"
+                      onClick={() => copySheetRow(tg)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          copySheetRow(tg);
+                        }
+                      }}
                     >
-                      <CopyIcon className="size-5" aria-hidden />
-                    </button>
+                      <span className="w-24 flex-none text-xs text-slate-500">{tg.label}</span>
+                      {/* اطلاعات شخصی نوبت (مثل کد ملی) در ضبط Clarity پوشانده می‌شود */}
+                      <span className="min-w-0 [overflow-wrap:anywhere]" data-clarity-mask="True">
+                        {tg.label === "کد ملی"
+                          ? String(tg.value ?? "").replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])
+                          : tg.value}
+                      </span>
+                      <span
+                        className={classNames(
+                          "inline-flex flex-none items-center gap-1 text-xs",
+                          copyState === "ok" ? "text-emerald-600" : copyState === "fail" ? "text-red-600" : "text-primary"
+                        )}
+                        aria-live="polite"
+                      >
+                        {copyState === "ok" ? (
+                          <>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                              <path d="M5 13l4 4L19 7" />
+                            </svg>
+                            <span>کپی شد</span>
+                          </>
+                        ) : copyState === "fail" ? (
+                          <span>کپی نشد</span>
+                        ) : (
+                          <CopyIcon className="size-5" aria-hidden />
+                        )}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+              {hasInsuranceRows &&
+                [
+                  ["بیمه‌ی پایه", "primary"],
+                  ["بیمه‌ی تکمیلی", "supplementary"],
+                ].map(([label, field]) => (
+                  <div key={field} className={INFO_ROW}>
+                    <span className="w-24 flex-none text-xs text-slate-500">{label}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-clarity-mask="True">
+                      {patientInsurance.status === "idle" || patientInsurance.status === "loading" ? (
+                        <span className="inline-block h-3.5 w-28 animate-pulse rounded bg-slate-200 align-middle" />
+                      ) : patientInsurance.status === "error" ? (
+                        <span className="inline-flex items-center gap-2 text-amber-700">
+                          استعلام نشد
+                          {field === "primary" && (
+                            <button type="button" className="cursor-pointer border-0 bg-transparent p-0 text-xs text-primary" onClick={loadPatientInsurance}>
+                              تلاش دوباره
+                            </button>
+                          )}
+                        </span>
+                      ) : (
+                        patientInsurance[field] || <span className="text-slate-400">ثبت نشده</span>
+                      )}
+                    </span>
                   </div>
-                ))
+                ))}
+              {infoButtons.some((b) => b.type === "cancelBooking") && (
+                <button
+                  type="button"
+                  className="mx-4 my-2.5 w-fit cursor-pointer rounded-[10px] border-0 bg-[#e53935] px-5 py-[9px] text-[13.5px] font-bold text-white hover:enabled:bg-[#c62828] disabled:cursor-default disabled:bg-[#e1e4e8] disabled:text-[#707579]"
+                  disabled={cancellingBooking || bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled)}
+                  onClick={() => handleTagClick({ type: "cancelBooking" })}
+                >
+                  {bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled) ? "این نوبت لغو شده" : cancellingBooking ? "در حال لغو..." : "لغو این نوبت"}
+                </button>
               )}
               {infoButtons.some((b) => b.type === "button" && b.url) && (
                 <>

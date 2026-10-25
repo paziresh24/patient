@@ -41,12 +41,12 @@ function visibleRect(selector) {
 }
 
 /** راهنمای «تازه‌ها»: فقط راهنماهای دیده‌نشده، حداکثر ۳ پشت هم، هر کدام یک بار. */
-export default function WhatsNewTips({ ready, page = "chat", ctx }) {
+export default function WhatsNewTips({ ready, page = "chat", ctx, onlyReleased = false }) {
   const otherName = ctx?.otherName || "";
   const isBookingReceiver = !!ctx?.isBookingReceiver;
   const candidates = useMemo(
-    () => TIPS.filter((t) => t.page === page && !isSeen(t) && t.audience({ otherName, isBookingReceiver })),
-    [page, otherName, isBookingReceiver]
+    () => TIPS.filter((t) => t.page === page && (!onlyReleased || t.release) && !isSeen(t) && t.audience({ otherName, isBookingReceiver })),
+    [page, otherName, isBookingReceiver, onlyReleased]
   );
   const [shown, setShown] = useState([]); // [{ tip, rect }]
   const [index, setIndex] = useState(0);

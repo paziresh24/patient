@@ -11,7 +11,7 @@ export const isHamiMainChatsRoute = (route: string) => {
 /** Ticket id of an open conversation; null on the list, settings, stories and profiles. */
 export const getHamiChatIdFromRoute = (route: string) => {
   const match = normalize(route).match(/^\/chats\/([^/]+)$/);
-  if (!match || match[1] === 'settings') return null;
+  if (!match || match[1] === 'settings' || match[1] === 'announcements') return null;
   return decodeURIComponent(match[1]);
 };
 

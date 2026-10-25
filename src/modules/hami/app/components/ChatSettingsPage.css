@@ -73,10 +73,36 @@
   color: inherit;
 }
 .chat-info-sheet__k { flex: none; width: 96px; font-size: 12px; color: #707579; }
-.chat-info-sheet__v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chat-info-sheet__v { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.chat-info-sheet__row--copy { cursor: pointer; border-radius: 8px; }
+.chat-info-sheet__row--copy:hover, .chat-info-sheet__row--copy:focus-visible { background: rgba(51, 144, 236, 0.07); outline: none; }
+html .chat-info-sheet__row.chat-info-sheet__row--danger {
+  width: fit-content;
+  margin: 10px auto 10px 16px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  background: #e53935;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+html .chat-info-sheet__row.chat-info-sheet__row--danger:hover:not(:disabled) { background: #c62828; }
+html .chat-info-sheet__row.chat-info-sheet__row--danger:disabled {
+  background: #e1e4e8;
+  color: #707579;
+  cursor: default;
+}
+html[data-theme="dark"] .chat-info-sheet__row.chat-info-sheet__row--danger:disabled { background: #333; color: #aaa; }
 .chat-info-sheet__a { flex: none; border: none; background: transparent; color: var(--color-primary, #3390ec); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
 .chat-info-sheet__icon { display: inline-flex; align-items: center; justify-content: center; padding: 6px; border-radius: 8px; }
-.chat-info-sheet__icon:hover { background: rgba(51, 144, 236, 0.1); }
+.chat-info-sheet__icon { gap: 4px; color: var(--color-primary, #3390ec); }
+.chat-info-sheet__icon--ok { color: #2e7d32; }
+.chat-info-sheet__icon--fail { color: #c62828; }
+.chat-info-sheet__copy-msg { font-size: 12px; white-space: nowrap; }
 .chat-info-sheet__link { cursor: pointer; color: var(--color-primary, #3390ec); }
 .chat-info-sheet__muted { padding: 10px 16px; font-size: 12.5px; color: #707579; }
+.chat-info-sheet__none { color: #707579; }
+.chat-info-sheet__warn { color: #b26a00; display: inline-flex; gap: 8px; align-items: center; }
+.chat-info-sheet__skeleton { display: inline-block; height: 12px; width: 110px; border-radius: 6px; background: linear-gradient(90deg, #eceff3, #f7f8fa, #eceff3); background-size: 200% 100%; animation: chatInfoShimmer 1.2s linear infinite; }
+@keyframes chatInfoShimmer { to { background-position: -200% 0; } }
 [data-theme="dark"] .chat-info-sheet { background: #212121; color: #fff; }

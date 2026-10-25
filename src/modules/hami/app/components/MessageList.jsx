@@ -156,7 +156,8 @@ const AUTO_REPLY_SENDER_REMOTE_ID = 20144525;
 function isMobileMessageInteraction() {
   if (typeof window === "undefined") return false;
   if (window.Capacitor?.isNativePlatform?.()) return true;
-  return window.matchMedia("(max-width: 768px)").matches;
+  // a touch screen, not a narrow window: with a mouse, right-click opens the menu at any width
+  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }
 
 const MESSAGE_LONG_PRESS_MS = 500;
@@ -1181,7 +1182,8 @@ async function executeReturnVisitChoice(part) {
   if (!res.ok || String(data?.status).toUpperCase() === "ERROR") {
     throw new Error(message);
   }
-  // تأییدش همین‌جا در چت می‌آید (پیام سامانه‌ی ویرایش‌شده)؛ تکرارش با توست لازم نیست.
+  // تأیید واقعی همین‌جا در چت می‌آید (پیام سامانه‌ی ویرایش‌شده)؛ تا آن موقع، همین متن را که خودِ درخواست برگردانده، فوراً نشان می‌دهیم.
+  return message;
 }
 
 async function executeQuickChatAction(part) {
@@ -1232,7 +1234,7 @@ async function postCloseQuickChatTicket(ticketId) {
     return {
       ok: false,
       status: 0,
-      message: "شناسه تیکت نامعتبر است.",
+      message: "شناسه گفتگو نامعتبر است.",
     };
   }
   const url = `${CLOSE_QUICK_CHAT_URL_BASE}/${encodeURIComponent(id)}`;
@@ -1453,7 +1455,7 @@ function isFormerOwnerSender(message, ticket, formerOwnerIds) {
   );
 }
 
-const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null }) {
+const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, onReconnectSync, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null }) {
   const isOptimisticPending =
     message.isOptimistic &&
     (message.status === "pending" || message.status === "sending");
@@ -1562,6 +1564,17 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   }, [quickChatActionsEnabled, bodyText]);
   const hasQuickChatAction = !!quickChatParts?.some((part) => part.type === "quickchat-action");
   const [activeQuickChatIndex, setActiveQuickChatIndex] = useState(null);
+  // تا پیام زنده (یا رفرش) برسد، نتیجه‌ی موفقِ همین کلیک را فوراً نشان بده — منتظر
+  // وب‌ساکت نمان، چون آن کانال گاهی چند ثانیه طول می‌کشد.
+  const [optimisticRvChoiceN, setOptimisticRvChoiceN] = useState(null);
+  const [optimisticRvConfirmText, setOptimisticRvConfirmText] = useState(null);
+  useEffect(() => {
+    if (optimisticRvChoiceN != null && rvAnsweredN === optimisticRvChoiceN) {
+      setOptimisticRvChoiceN(null);
+    }
+  }, [rvAnsweredN, optimisticRvChoiceN]);
+  const effectiveRvAnsweredN = optimisticRvChoiceN ?? rvAnsweredN;
+  const effectiveRvIsAnswered = optimisticRvChoiceN != null || rvIsAnswered;
   // پرونده‌ی سلامت (آزمایشی): تا سرور نگوید روشن است، enabled=false و هیچ چیزی اضافه نمی‌شود.
   const healthRecord = useHealthRecord({ loadRecord: true });
   const healthRecordGallery = useHealthRecordGallery();
@@ -1577,168 +1590,26 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     if (isEasybookPaymentTriggerSlug(slug) && !easybookPayAllowedForViewer) return;
     setActiveQuickChatIndex(partIndex);
     try {
-      await executeQuickChatAction(part);
+      const result = await executeQuickChatAction(part);
+      if (slug === RETURN_VISIT_CHOICE_SLUG) {
+        const chosenN = Number(part?.payload?.n);
+        if (Number.isFinite(chosenN)) setOptimisticRvChoiceN(chosenN);
+        if (typeof result === "string" && result) setOptimisticRvConfirmText(result);
+        // خودِ پیام تاییدیه‌ی واقعی یک رکورد جداست که فقط از طریق وب‌ساکت آپدیت می‌شد؛ رفرش
+        // ساکت تضمین می‌کند بدون وابستگی به آن کانال هم درست شود.
+        if (typeof onReconnectSync === "function") {
+          onReconnectSync().catch(() => {});
+        }
+      }
     } catch (error) {
       console.error("Quick chat action failed:", error);
       showErrorToast(toUserMessage(error?.message, "در برقراری ارتباط با سرویس رزرو خطا رخ داد."));
     } finally {
       setActiveQuickChatIndex(null);
     }
-  }, [activeQuickChatIndex, easybookPayAllowedForViewer]);
+  }, [activeQuickChatIndex, easybookPayAllowedForViewer, onReconnectSync]);
 
   const handleChatRecoverySagaLinkClick = useChatRecoverySagaLink();
-
-  if (message.system) {
-    const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
-    const systemNode = (
-      <div
-        className="message-item relative mb-0 mt-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
-        data-message-id={message.id ?? message._messageKey}
-      >
-        <div
-          className={classNames(
-            "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
-            hasQuickChatAction
-              ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
-              : betaP24SenderEnabled
-                ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
-                : classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
-          )}
-        >
-          {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
-            <HealthRecordAccessCard message={message} ticketId={ticketId ?? message.ticket_id} />
-          ) : hasQuickChatAction ? (
-            <div className="inline-flex items-center gap-1.5">
-              <SystemMessageIcon message={message} />
-              <div className="flex w-full flex-col items-stretch gap-2">
-                {quickChatParts.map((part, partIndex) => {
-                  if (part.type === "text") {
-                    if (!part.text || !part.text.trim()) return null;
-                    const partHtml = formatMessageBody(part.text);
-                    return partHtml && partHtml.trim() ? (
-                      <span
-                        key={`sys-quickchat-text-${partIndex}`}
-                        className={classNames(
-                          "whitespace-pre-wrap [word-break:break-word]",
-                          isReturnVisitResolvedPill && "font-semibold text-emerald-800",
-                          RICH_TEXT
-                        )}
-                        onClick={(e) => {
-                          const linkEl = e.target.closest("a[href]");
-                          if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
-                        }}
-                        dangerouslySetInnerHTML={{ __html: partHtml }}
-                      />
-                    ) : null;
-                  }
-                  const isSubmitting = activeQuickChatIndex === partIndex;
-                  const { number, text: optionText } = splitQuickChatLabel(part.label);
-                  const optionIcon = quickChatOptionIcon(optionText);
-                  const optionN = Number(part?.payload?.n);
-                  const isSelected = rvIsAnswered && optionN === rvAnsweredN;
-                  const isDimmed = rvIsAnswered && !isSelected;
-                  const btnClass = classNames(
-                    "flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 font-[inherit] text-[13px] leading-[1.4] text-slate-800 transition duration-150 hover:enabled:bg-slate-50 disabled:cursor-default [@media(min-width:481px)]:min-h-11",
-                    isSelected && "border-primary bg-primary text-white opacity-100 hover:enabled:bg-primary",
-                    isDimmed && "border-slate-200 bg-transparent text-slate-400 opacity-70"
-                  );
-                  return (
-                    <button
-                      key={`sys-quickchat-action-${partIndex}`}
-                      type="button"
-                      className={btnClass}
-                      disabled={isSubmitting || activeQuickChatIndex != null}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleQuickChatAction(part, partIndex);
-                      }}
-                    >
-                      {number && (
-                        <span
-                          className={classNames(
-                            "min-w-4 flex-none text-center text-xs font-semibold text-slate-400",
-                            isSelected && "bg-white/25 text-white"
-                          )}
-                        >
-                          {number}
-                        </span>
-                      )}
-                      <span className="flex-1 text-start">{isSubmitting ? "در حال ثبت..." : optionText}</span>
-                      {isSelected ? (
-                        <CheckIcon className="h-4 w-4 flex-none text-white opacity-85" />
-                      ) : optionIcon ? (
-                        <svg className="h-4 w-4 flex-none text-primary opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d={SYSTEM_ICON_PATHS[optionIcon]} />
-                        </svg>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            bodyHtml && (
-              <>
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className={classNames(
-                          "whitespace-pre-wrap [word-break:break-word]",
-                          isReturnVisitResolvedPill && "font-semibold",
-                          RICH_TEXT
-                        )}
-                  onClick={(e) => {
-                    const linkEl = e.target.closest("a[href]");
-                    if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
-                  }}
-                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
-                />
-              </span>
-              </>
-            )
-          )}
-          {isVoiceCallSystemMessage(message) && (
-            <VoiceCallMessage ticketId={ticketId ?? message.ticket_id} messageId={message.id} />
-          )}
-          <div
-            className={classNames(
-              "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
-              // Telegram service messages carry no time; quick-chat cards (white) keep theirs
-              !hasQuickChatAction && !isVoiceCallSystemMessage(message) && "!hidden",
-              betaP24SenderEnabled
-                ? "m-0 text-[11px] before:me-1 before:content-['·']"
-                : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
-            )}
-          >
-            <span>{formatRelativeTime(message.created_at)}</span>
-            <button
-              type="button"
-              className={classNames(TS_ICON_BASE, TS_ICON_DEFAULT)}
-              onClick={(e) => showTimeTooltip(e, message.created_at)}
-              title="نمایش تاریخ کامل"
-              aria-label="نمایش تاریخ کامل"
-            >
-              <TimeInfoIcon />
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-    // آزمایشی ?beta=p24sender: تماس حباب خودش را سمتِ کسی که زنگ زده می‌گیرد
-    if (betaP24SenderEnabled && isVoiceCallSystemMessage(message)) {
-      return (
-        <VoiceCallBubble
-          message={message}
-          isGrouped={isGrouped}
-          hasNextInGroup={hasNextInGroup}
-          ticketId={ticketId}
-          viewerRemoteId={viewerRemoteId}
-          time={formatClockTime(message.created_at)}
-          fallback={systemNode}
-        />
-      );
-    }
-    return systemNode;
-  }
 
   // فایل ضبط تماس امن داخل گفتگو نشان داده نمی‌شود (فقط پیش پشتیبانی می‌ماند)
   const allAttachments = (Array.isArray(message.attachments) ? message.attachments : []).filter(
@@ -2516,6 +2387,164 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       ) : null}
     </div>
   ) : null;
+
+  // نکته: این بلوک عمداً بعد از همه‌ی هوک‌های بالا و درست قبل از return اصلی قرار دارد
+  // (نه قبل‌تر، نه با یک return زودهنگام) تا تعداد هوک‌های فراخوانی‌شده برای پیام سیستمی
+  // و غیرسیستمی همیشه یکسان بماند؛ وگرنه React با خطای #300 کرش می‌کند.
+  if (message.system) {
+    const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
+    const systemNode = (
+      <div
+        className="message-item relative mb-0 mt-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
+        data-message-id={message.id ?? message._messageKey}
+      >
+        <div
+          className={classNames(
+            "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
+            hasQuickChatAction
+              ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
+              : betaP24SenderEnabled
+                ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
+                : classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
+          )}
+        >
+          {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
+            <HealthRecordAccessCard message={message} ticketId={ticketId ?? message.ticket_id} />
+          ) : hasQuickChatAction ? (
+            <div className="inline-flex items-center gap-1.5">
+              <SystemMessageIcon message={message} />
+              <div className="flex w-full flex-col items-stretch gap-2">
+                {quickChatParts.map((part, partIndex) => {
+                  if (part.type === "text") {
+                    if (!part.text || !part.text.trim()) return null;
+                    const partHtml = formatMessageBody(part.text);
+                    return partHtml && partHtml.trim() ? (
+                      <span
+                        key={`sys-quickchat-text-${partIndex}`}
+                        className={classNames(
+                          "whitespace-pre-wrap [word-break:break-word]",
+                          isReturnVisitResolvedPill && "font-semibold text-emerald-800",
+                          RICH_TEXT
+                        )}
+                        onClick={(e) => {
+                          const linkEl = e.target.closest("a[href]");
+                          if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
+                        }}
+                        dangerouslySetInnerHTML={{ __html: partHtml }}
+                      />
+                    ) : null;
+                  }
+                  const isSubmitting = activeQuickChatIndex === partIndex;
+                  const { number, text: optionText } = splitQuickChatLabel(part.label);
+                  const optionIcon = quickChatOptionIcon(optionText);
+                  const optionN = Number(part?.payload?.n);
+                  const isSelected = effectiveRvIsAnswered && optionN === effectiveRvAnsweredN;
+                  const isDimmed = effectiveRvIsAnswered && !isSelected;
+                  const btnClass = classNames(
+                    "flex min-h-12 w-full cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 font-[inherit] text-[13px] leading-[1.4] text-slate-800 transition duration-150 hover:enabled:bg-slate-50 disabled:cursor-default [@media(min-width:481px)]:min-h-11",
+                    isSelected && "border-primary bg-primary text-white opacity-100 hover:enabled:bg-primary",
+                    isDimmed && "border-slate-200 bg-transparent text-slate-400 opacity-70"
+                  );
+                  return (
+                    <button
+                      key={`sys-quickchat-action-${partIndex}`}
+                      type="button"
+                      className={btnClass}
+                      disabled={isSubmitting || activeQuickChatIndex != null}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleQuickChatAction(part, partIndex);
+                      }}
+                    >
+                      {number && (
+                        <span
+                          className={classNames(
+                            "min-w-4 flex-none text-center text-xs font-semibold text-slate-400",
+                            isSelected && "bg-white/25 text-white"
+                          )}
+                        >
+                          {number}
+                        </span>
+                      )}
+                      <span className="flex-1 text-start">{isSubmitting ? "در حال ثبت..." : optionText}</span>
+                      {isSelected ? (
+                        <CheckIcon className="h-4 w-4 flex-none text-white opacity-85" />
+                      ) : optionIcon ? (
+                        <svg className="h-4 w-4 flex-none text-primary opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                          <path d={SYSTEM_ICON_PATHS[optionIcon]} />
+                        </svg>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+              {optimisticRvConfirmText ? (
+                <div className="mt-2 text-[13px] font-semibold text-emerald-800">{optimisticRvConfirmText}</div>
+              ) : null}
+            </div>
+          ) : (
+            bodyHtml && (
+              <>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={classNames(
+                          "whitespace-pre-wrap [word-break:break-word]",
+                          isReturnVisitResolvedPill && "font-semibold",
+                          RICH_TEXT
+                        )}
+                  onClick={(e) => {
+                    const linkEl = e.target.closest("a[href]");
+                    if (linkEl) handleChatRecoverySagaLinkClick(e, linkEl.getAttribute("href"));
+                  }}
+                  dangerouslySetInnerHTML={{ __html: bodyHtml }}
+                />
+              </span>
+              </>
+            )
+          )}
+          {isVoiceCallSystemMessage(message) && (
+            <VoiceCallMessage ticketId={ticketId ?? message.ticket_id} messageId={message.id} />
+          )}
+          <div
+            className={classNames(
+              "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
+              // Telegram service messages carry no time; quick-chat cards (white) keep theirs
+              !hasQuickChatAction && !isVoiceCallSystemMessage(message) && "!hidden",
+              betaP24SenderEnabled
+                ? "m-0 text-[11px] before:me-1 before:content-['·']"
+                : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
+            )}
+          >
+            <span>{formatRelativeTime(message.created_at)}</span>
+            <button
+              type="button"
+              className={classNames(TS_ICON_BASE, TS_ICON_DEFAULT)}
+              onClick={(e) => showTimeTooltip(e, message.created_at)}
+              title="نمایش تاریخ کامل"
+              aria-label="نمایش تاریخ کامل"
+            >
+              <TimeInfoIcon />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+    // آزمایشی ?beta=p24sender: تماس حباب خودش را سمتِ کسی که زنگ زده می‌گیرد
+    if (betaP24SenderEnabled && isVoiceCallSystemMessage(message)) {
+      return (
+        <VoiceCallBubble
+          message={message}
+          isGrouped={isGrouped}
+          hasNextInGroup={hasNextInGroup}
+          ticketId={ticketId}
+          viewerRemoteId={viewerRemoteId}
+          time={formatClockTime(message.created_at)}
+          fallback={systemNode}
+        />
+      );
+    }
+    return systemNode;
+  }
 
   return (
     <div
@@ -3834,6 +3863,7 @@ const MessageList = forwardRef(function MessageList({
               onRetryMessage={onRetryMessage}
               onCancelUpload={onCancelUpload}
               onFeedbackSuccess={onFeedbackSuccess}
+              onReconnectSync={onReconnectSync}
               isHighlighted={highlightedMessageId != null && (msg.id == highlightedMessageId || msg._messageKey === highlightedMessageId)}
               onActionsMenuToggle={selectionMode ? undefined : handleActionsMenuToggle}
               onCloseActionsMenu={closeActionsMenu}

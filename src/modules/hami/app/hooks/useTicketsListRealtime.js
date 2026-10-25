@@ -31,6 +31,7 @@ export function useTicketsListRealtime({
   currentTicketId = null,
   currentUserRemoteId = null,
   onTicketsChange,
+  onUnknownTicket,
   enabled = true,
 }) {
   const navigate = useNavigate();
@@ -55,6 +56,7 @@ export function useTicketsListRealtime({
         currentTicketId != null && Number(currentTicketId) === ticketId;
 
       setTickets((prev) => {
+        const knownTicket = prev.some((t) => Number(t.id) === ticketId);
         const updated = applyTicketListUpdate(prev, update, {
           currentTicketId,
           currentUserRemoteId,
@@ -65,6 +67,7 @@ export function useTicketsListRealtime({
             : updated;
         ticketsRef.current = sorted;
         onTicketsChange?.(sorted);
+        if (!knownTicket) onUnknownTicket?.(ticketId);
         return sorted;
       });
 
@@ -144,6 +147,7 @@ export function useTicketsListRealtime({
     currentTicketId,
     currentUserRemoteId,
     onTicketsChange,
+    onUnknownTicket,
     navigate,
   ]);
 }

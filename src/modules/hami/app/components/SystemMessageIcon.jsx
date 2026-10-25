@@ -25,6 +25,7 @@ export function systemMessageKind(message) {
   const type = String(message?.system || "").toUpperCase();
   const text = plainText(message?.body);
 
+  if (type === "OFF_HOURS_NOTICE") return { icon: "clock", tone: "amber" };
   if (type === "RETURN_VISIT_OFFER") return { icon: "calendar", tone: "blue" };
   if (type === "RETURN_VISIT_RESOLVED") return { icon: "check", tone: "green" };
   if (type === "VOICE_CALL") {

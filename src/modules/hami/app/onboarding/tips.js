@@ -7,6 +7,7 @@
  *  audience  (ctx) => bool، چه کسی ببیند
  *  addedAt   تاریخ افزوده شدن
  *  legacyKey اگر این کلید قدیمی در حافظه بود، راهنما دیده‌شده حساب می‌شود
+ *  release   اگر true باشد، حتی با خاموش بودن حالت آزمایشی «تازه‌ها» برای همه نشان داده می‌شود
  * متن بی‌نقش (حامی پیام‌رسان است): «طرف گفتگو» یا اسم خود آدم.
  */
 export const LEGACY_CHAT_INFO_KEY = "hami_onboard_chat_info_v1";
@@ -63,5 +64,15 @@ export const TIPS = [
     // همان شرط سرور برای فرستادن کد ملی: گیرنده‌ی نوبتِ ویزیت آنلاین
     audience: (ctx) => !!ctx.isBookingReceiver,
     addedAt: "2026-10-14",
+  },
+  {
+    id: "patient-insurance-and-cancel",
+    release: true,
+    selector: ".chat-header__info-pill",
+    text: "بیمه‌ی پایه و تکمیلی بیمار و دکمه‌ی لغو نوبت حالا داخل اطلاعات نوبت است، لمس کنید",
+    page: "chat",
+    // همان شرط سرور: پزشکِ گیرنده‌ی نوبتِ ویزیت آنلاین
+    audience: (ctx) => !!ctx.isBookingReceiver,
+    addedAt: "2026-10-24",
   },
 ];

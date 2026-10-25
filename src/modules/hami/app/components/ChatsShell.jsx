@@ -55,8 +55,9 @@ const RESIZE_HANDLE_CLASS =
 export default function ChatsShell({ children }) {
   const isDesktopSplit = useDesktopSplitLayout();
   const settingsMatch = useMatch("/chats/settings/*");
+  const announcementsMatch = useMatch("/chats/announcements/*");
   const chatMatch = useMatch("/chats/:id");
-  const isSettingsPane = !!settingsMatch;
+  const isSettingsPane = !!settingsMatch || !!announcementsMatch;
   const currentTicketId = isSettingsPane ? null : (chatMatch?.params?.id ?? null);
   const showDetailOutlet = isSettingsPane || !!currentTicketId;
   const { setHasAssigneeTicket } = useDoctorProfile();
@@ -122,7 +123,7 @@ export default function ChatsShell({ children }) {
       </aside>
       <main
         className={cn(DETAIL_CLASS, isSettingsPane && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
-        aria-label={isSettingsPane ? "تنظیمات" : "گفتگو"}>
+        aria-label={announcementsMatch ? "اطلاع‌رسانی" : isSettingsPane ? "تنظیمات" : "گفتگو"}>
         {showDetailOutlet ? children : <ChatsEmptyPane />}
       </main>
     </div>

@@ -35,6 +35,123 @@
   }
 }
 
+/* کارت خوش‌آمد (tip_card پایلوت): همیشه کامل دیده می‌شود، بدون برش/جزئیات بیشتر موبایل */
+.chat-page__tip-banner.chat-page__tip-banner--card {
+  max-width: min(420px, 92%);
+}
+
+.ov-welcome-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-text-primary, #0f172a);
+}
+
+.ov-welcome-card__title {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.ov-welcome-card__visit {
+  font-weight: 600;
+}
+
+.ov-welcome-card__section-title {
+  margin-top: 4px;
+  font-weight: 600;
+  color: var(--color-text-secondary, #64748b);
+  font-size: 12px;
+}
+
+.ov-welcome-card__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ov-welcome-card__row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ov-welcome-card__row--leave,
+.ov-welcome-card__row--more {
+  opacity: 0.65;
+}
+
+.ov-welcome-card__row-day {
+  flex-shrink: 0;
+  min-width: 64px;
+  font-weight: 600;
+}
+
+.ov-welcome-card__row-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ov-welcome-card__slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ov-welcome-card__slot--highlighted {
+  font-weight: 600;
+}
+
+.ov-welcome-card__now-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+
+.ov-welcome-card__slot-label {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.12);
+  color: var(--color-text-secondary, #64748b);
+}
+
+.ov-welcome-card__slot--highlighted .ov-welcome-card__slot-label {
+  background: rgba(34, 197, 94, 0.14);
+  color: #16803c;
+}
+
+.ov-welcome-card__placeholder,
+.ov-welcome-card__note {
+  color: var(--color-text-secondary, #64748b);
+}
+
+.ov-welcome-card__guide {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-primary, #0f172a);
+}
+
+.ov-welcome-card__secure-call-note {
+  color: var(--color-text-secondary, #64748b);
+  font-size: 12px;
+}
+
+[data-theme="dark"] .ov-welcome-card__slot-label {
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .ov-welcome-card__slot--highlighted .ov-welcome-card__slot-label {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
 /* پیام‌ها پیش از رسیدن به ردیف پاسخ سریع و کادر نوشتن کامل محو می‌شوند.
    فقط ماسک روی خودِ فهرست است (لایه‌ای روی صفحه نیست، پس لمس‌ها آزادند).
    --compose-height را ChatPage با ResizeObserver از ارتفاع واقعی کادر پایین (با پاسخ‌های سریع) می‌گذارد. */

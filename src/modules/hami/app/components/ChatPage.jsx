@@ -6,6 +6,7 @@ import { getExternalReferralStatus } from "../api/externalReferral";
 import { betaCompactTopEnabled } from "../utils/betaCompactTop";
 import ChatInfoCoachMarks from "./ChatInfoCoachMarks";
 import WhatsNewTips from "./WhatsNewTips";
+import { LEGACY_CHAT_INFO_KEY } from "../onboarding/tips";
 import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { useChatInfo, openChatInfoSheet } from "../utils/chatInfoStore";
 import { useRef, useCallback, useEffect, useLayoutEffect, useState, useMemo } from "react";
@@ -29,6 +30,14 @@ import {
   subscribePendingSends,
 } from "../utils/pendingSendQueue";
 import { toUserMessage } from "../utils/userMessage";
+
+function hasSeenLegacyChatInfoTip() {
+  try {
+    return !!localStorage.getItem(LEGACY_CHAT_INFO_KEY);
+  } catch {
+    return false;
+  }
+}
 
 function simpleHash(str) {
   let hash = 0;
@@ -329,6 +338,7 @@ import NotificationPermissionGuideModal from "./NotificationPermissionGuideModal
 import { isMarhamTicket, isQuickChatTicket, isTicketAssigneeViewer } from "../utils/ticketType";
 import { voiceFileName } from "../utils/voiceFileName";
 import { setTicketPinnedMessage } from "../api/pinnedMessage";
+import OvWelcomeCard from "./OvWelcomeCard";
 import "./ChatPageIndicators.css";
 import "./ChatPage.css";
 import CloseIcon from "@/common/components/icons/close";
@@ -731,24 +741,32 @@ export default function ChatPage() {
     setTimeout(() => target.classList.remove("message-flash"), 1600);
   };
   const tipText = useMemo(() => {
-    const rawTip = searchParams.get("tip");
-    if (rawTip && rawTip.trim()) return rawTip.trim();
     if (ticket?.tip && typeof ticket.tip === "string" && ticket.tip.trim()) {
       return ticket.tip.trim();
     }
     return "";
-  }, [searchParams, ticket?.tip]);
+  }, [ticket?.tip]);
+
+  // کارت خوش‌آمد پایلوت (tip_card، طرح v3) — جایگزین متن ساده‌ی بالا، فقط وقتی پاکتش معتبر است.
+  // اعتبارسنجی عمیق‌تر (طول فیلدها، الگوها) سمت سرور انجام شده؛ اینجا فقط پاکت را چک می‌کنیم.
+  const tipCard = useMemo(() => {
+    const raw = ticket?.tip_card;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (raw.version !== 1 || raw.type !== "ov_welcome") return null;
+    return raw;
+  }, [ticket?.tip_card]);
 
   const tipStorageKey = useMemo(() => {
-    if (!tipText) return null;
-    const hash = simpleHash(tipText);
+    const basis = tipCard ? JSON.stringify(tipCard) : tipText;
+    if (!basis) return null;
+    const hash = simpleHash(basis);
     return id ? `hami_tip_dismissed_${id}_${hash}` : `hami_tip_dismissed_${hash}`;
-  }, [id, tipText]);
+  }, [id, tipCard, tipText]);
 
   const [dismissedTipKeys, setDismissedTipKeys] = useState(() => new Set());
 
   const shouldShowTipBanner = useMemo(() => {
-    if (!tipText || !tipStorageKey) return false;
+    if ((!tipText && !tipCard) || !tipStorageKey) return false;
     if (dismissedTipKeys.has(tipStorageKey)) return false;
     try {
       if (localStorage.getItem(tipStorageKey) === "true") return false;
@@ -756,7 +774,7 @@ export default function ChatPage() {
       // ignore
     }
     return true;
-  }, [tipText, tipStorageKey, dismissedTipKeys]);
+  }, [tipText, tipCard, tipStorageKey, dismissedTipKeys]);
 
   const handleDismissTipBanner = useCallback(() => {
     if (!tipStorageKey) return;
@@ -3081,7 +3099,22 @@ export default function ChatPage() {
             }}
           />
         ) : (
-          <ChatInfoCoachMarks ready={!!ticket} otherName={otherPersonName} />
+          <>
+            <ChatInfoCoachMarks ready={!!ticket} otherName={otherPersonName} />
+            {/* فقط راهنماهای منتشرشده‌ی «تازه‌ها»؛ بعد از راهنمای قدیمی تا دو پوشش روی هم نیفتد */}
+            <WhatsNewTips
+              onlyReleased
+              ready={!!ticket && hasSeenLegacyChatInfoTip()}
+              page="chat"
+              ctx={{
+                otherName: String(otherPersonName || "").trim(),
+                isBookingReceiver:
+                  Number(ticket?.to_department?.id) === 6 &&
+                  ticket?.assignee?.remote_id != null &&
+                  Number(ticket?.viewer_remote_id) === Number(ticket.assignee.remote_id),
+              }}
+            />
+          </>
         )}
         {ticket?.pinned_message ? (
           <div className={PINNED_BAR} role="region" aria-label="پیام سنجاق‌شده">
@@ -3235,7 +3268,9 @@ export default function ChatPage() {
             )}
             {shouldShowTipBanner &&
               !(
-                // اگر همین پیام خوش‌آمد در گفتگو هست، یک بار کافی است
+                // اگر همین پیام خوش‌آمد در گفتگو هست، یک بار کافی است (کارت را شامل نمی‌شود:
+                // کارت پیام نیست و همیشه باید کامل دیده شود)
+                !tipCard &&
                 betaCompactTopEnabled &&
                 visibleMessages?.some((m) => {
                   const flat = (v) => String(v ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
@@ -3243,7 +3278,12 @@ export default function ChatPage() {
                   return tip.length > 0 && flat(m?.body ?? m?.content).includes(tip.slice(0, 80));
                 })
               ) && (
-              <ChatTipBanner text={tipText} onDismiss={handleDismissTipBanner} hideClose={betaCompactTopEnabled} />
+              <ChatTipBanner
+                text={tipText}
+                card={tipCard ? <OvWelcomeCard card={tipCard} /> : null}
+                onDismiss={handleDismissTipBanner}
+                hideClose={betaCompactTopEnabled}
+              />
             )}
             {loadingOlder && (
             <GlassLoadIndicator

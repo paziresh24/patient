@@ -22,7 +22,8 @@ import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
-import { publishLocalMessagesRead } from "../api/wsShared";
+import { publishLocalMessagesRead, subscribeToAnnouncements } from "../api/wsShared";
+import { fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
 // import { getAutoReplySettings } from "../api/autoReply";
 import {
@@ -197,6 +198,7 @@ export default function TicketsSidebar({
   // بایگانی (beta): archiveView یعنی پوشه‌ی «بایگانی‌شده‌ها» باز است
   const [archiveView, setArchiveView] = useState(false);
   const [archivedCount, setArchivedCount] = useState(0);
+  const [archivedUnreadCount, setArchivedUnreadCount] = useState(0);
   const archiveViewRef = useRef(false);
   archiveViewRef.current = archiveView;
   const [searchLoading, setSearchLoading] = useState(false);
@@ -250,8 +252,77 @@ export default function TicketsSidebar({
   const sortTicketsRef = useRef(sortTickets);
   sortTicketsRef.current = sortTickets;
 
+  // اطلاع‌رسانی پذیرش۲۴: مثل یک گفتگوی واقعی داخل همین لیست می‌نشیند و بر اساس زمانِ
+  // آخرین خبر مرتب می‌شود (نه سنجاق‌شده‌ی ثابت) — با پیام تازه در گفتگوی دیگر پایین می‌رود.
+  const [latestAnnouncement, setLatestAnnouncement] = useState(null);
+  const [announcementUnread, setAnnouncementUnread] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAnnouncements()
+      .then((list) => {
+        if (cancelled || !list.length) return;
+        setLatestAnnouncement(list[0]);
+        setAnnouncementUnread(list.filter((a) => !a.seen_by_viewer).length);
+      })
+      .catch(() => {});
+    const unsubscribe = subscribeToAnnouncements((evt) => {
+      setLatestAnnouncement({
+        id: evt.id,
+        title: evt.title,
+        published_at: evt.created_at,
+      });
+      setAnnouncementUnread((prev) => prev + 1);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, []);
+
+  const announcementTicket = useMemo(() => {
+    if (!latestAnnouncement) return null;
+    return {
+      id: "announcement",
+      __isAnnouncement: true,
+      title: "اطلاع‌رسانی پذیرش۲۴",
+      updated_at: latestAnnouncement.published_at,
+      created_at: latestAnnouncement.published_at,
+      last_message_content: latestAnnouncement.title,
+      unread_count: announcementUnread,
+      owner: null,
+      assignee: null,
+      is_pinned: false,
+      pinned: 0,
+      reopen_request_pending: false,
+      ticket_status: 0,
+    };
+  }, [latestAnnouncement, announcementUnread]);
+
+  const displayTickets = useMemo(() => {
+    const base =
+      betaListFilter !== "all"
+        ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true)
+        : tickets;
+    if (archiveView || !announcementTicket) return base;
+    if (betaListFilter !== "all" && announcementUnread === 0) return base;
+    return sortTickets([...base, announcementTicket]);
+  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets]);
+
   const persistTickets = useCallback((nextTickets) => {
     saveTicketsToStorage(nextTickets, hasMoreRef.current, pageRef.current);
+  }, []);
+
+  // یک گفتگوی کاملاً تازه (مثلاً از یک نوبت تازه‌گرفته‌شده) در فهرست محلی نیست؛
+  // به‌جای نادیده گرفتن رویداد، صفحه‌ی اول را دوباره می‌گیریم تا بدون رفرش دستی دیده شود.
+  const fetchTicketsRef = useRef(null);
+  const refreshingForUnknownTicketRef = useRef(false);
+  const handleUnknownTicket = useCallback(() => {
+    if (refreshingForUnknownTicketRef.current) return;
+    refreshingForUnknownTicketRef.current = true;
+    Promise.resolve(fetchTicketsRef.current?.(1)).finally(() => {
+      refreshingForUnknownTicketRef.current = false;
+    });
   }, []);
 
   useTicketsListRealtime({
@@ -260,6 +331,7 @@ export default function TicketsSidebar({
     currentTicketId,
     currentUserRemoteId,
     onTicketsChange: persistTickets,
+    onUnknownTicket: handleUnknownTicket,
     enabled: isOpen,
   });
 
@@ -342,6 +414,7 @@ export default function TicketsSidebar({
       const sortedList = sortTicketsRef.current(applyLocalReadToTickets(list));
       if (isFirstPage && betaArchiveEnabled && !inArchive && data.archived_count !== undefined) {
         setArchivedCount(Number(data.archived_count) || 0);
+        setArchivedUnreadCount(Number(data.archived_unread_count) || 0);
       }
       if (isFirstPage) {
         setTickets(sortedList);
@@ -379,6 +452,8 @@ export default function TicketsSidebar({
       }
     }
   }, []);
+
+  fetchTicketsRef.current = fetchTickets;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -943,7 +1018,9 @@ export default function TicketsSidebar({
               <ArchiveIcon className="h-6 w-6" />
             </span>
             <span className="flex-1 font-medium">بایگانی‌شده‌ها</span>
-            <span className="min-w-[22px] rounded-full bg-slate-100 px-[7px] text-center text-xs leading-[22px] text-slate-600">{archivedCount.toLocaleString("fa-IR")}</span>
+            {archivedUnreadCount > 0 ? (
+              <span className="min-w-[22px] rounded-full bg-slate-100 px-[7px] text-center text-xs leading-[22px] text-slate-600">{archivedUnreadCount.toLocaleString("fa-IR")}</span>
+            ) : null}
           </button>
         ) : null)}
         {!archiveView && <StoriesStrip />}
@@ -951,7 +1028,7 @@ export default function TicketsSidebar({
         )}
       </div>
     );
-  }, [isListLayout, isSearchOpen, showProfileBanner, showSmartIntakeBanner, profileSections, navigate, archiveView, archivedCount, openArchiveView]);
+  }, [isListLayout, isSearchOpen, showProfileBanner, showSmartIntakeBanner, profileSections, navigate, archiveView, archivedCount, archivedUnreadCount, openArchiveView]);
 
   if (!active) return null;
 
@@ -1255,14 +1332,7 @@ export default function TicketsSidebar({
         )}
         {!isSearchOpen && (
           <ChatsList
-            tickets={
-              betaListFilter !== "all"
-                ? tickets.filter((t) =>
-                    // «خوانده‌نشده»: پیامِ نخوانده دارد، یا پزشک خودش علامتِ خوانده‌نشده زده
-                    Number(t.unread_count) > 0 || t.marked_unread === true
-                  )
-                : tickets
-            }
+            tickets={displayTickets}
             loading={loading}
             loadingMore={loadingMore}
             error={error}

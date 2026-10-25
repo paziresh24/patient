@@ -47,6 +47,9 @@ const typingStatusCallbacks = new Set();
 /** @type {Set<(evt: { type: string; alert?: object; alert_id?: string; meta?: object }) => void>} */
 const externalAlertCallbacks = new Set();
 
+/** @type {Set<(evt: { id: number; title: string; body: string; image_url: string; created_at: string }) => void>} */
+const announcementCallbacks = new Set();
+
 /** @type {Set<(evt: { type: string; call: object | null; durationSec: number | null; raw: object }) => void>} */
 const voiceCallCallbacks = new Set();
 
@@ -87,6 +90,14 @@ export function publishLocalMessagesRead(ticketId) {
 
 function notifyExternalAlert(evt) {
   externalAlertCallbacks.forEach((cb) => {
+    try {
+      cb(evt);
+    } catch (_) {}
+  });
+}
+
+function notifyAnnouncement(evt) {
+  announcementCallbacks.forEach((cb) => {
     try {
       cb(evt);
     } catch (_) {}
@@ -403,6 +414,14 @@ function ensureConnected(url) {
           type: "external_alert_dismiss",
           alert_id: String(data.alert_id),
         });
+      } else if (data.type === "announcement" && data.id != null) {
+        notifyAnnouncement({
+          id: Number(data.id),
+          title: data.title || "",
+          body: data.body || "",
+          image_url: data.image_url || "",
+          created_at: data.created_at || new Date().toISOString(),
+        });
       }
     } catch (_) {}
   };
@@ -689,6 +708,18 @@ export function subscribeToExternalAlerts(callback) {
   externalAlertCallbacks.add(callback);
   return () => {
     externalAlertCallbacks.delete(callback);
+  };
+}
+
+/**
+ * اطلاعیه‌ی تازه‌ی پذیرش۲۴ (آنی، همان کاربرانی که آنلاین‌اند).
+ * @param {(evt: { id: number; title: string; body: string; image_url: string; created_at: string }) => void} callback
+ * @returns {() => void}
+ */
+export function subscribeToAnnouncements(callback) {
+  announcementCallbacks.add(callback);
+  return () => {
+    announcementCallbacks.delete(callback);
   };
 }
 

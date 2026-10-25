@@ -55,6 +55,7 @@ import TrashIcon from "@/common/components/icons/trash";
 import CloseIcon from "@/common/components/icons/close";
 import CheckIcon from "@/common/components/icons/check";
 import EditIcon from "@/common/components/icons/edit";
+import AnnouncementTicketRow from "./AnnouncementTicketRow";
 import { bulkSetTicketsSeen } from "../utils/ticketSeenBulk";
 import { showErrorToast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
@@ -65,7 +66,8 @@ const TICKET_LIST_LONG_PRESS_MOVE_TOLERANCE = 8;
 
 function isMobileChatListInteraction() {
   if (typeof window === "undefined") return false;
-  return window.matchMedia("(max-width: 768px)").matches;
+  // a touch screen, not a narrow window: with a mouse, right-click opens the menu at any width
+  return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }
 
 /** آیا کلیک/لمس روی این هدف نباید منوی اکشن گفتگو را باز کند؟ */
@@ -919,7 +921,7 @@ function ChatsListContent({
   // messages at once instead of an empty chat for the server round trip
   useEffect(() => {
     if (loading || !tickets.length) return undefined;
-    const top = tickets.slice(0, 10);
+    const top = tickets.filter((t) => !t.__isAnnouncement).slice(0, 10);
     let cancelled = false;
     const run = async () => {
       for (let i = 0; i < top.length && !cancelled; i += 2) {
@@ -1180,6 +1182,9 @@ function ChatsListContent({
       )}
       {!error && tickets.length > 0 &&
         tickets.map((ticket) => {
+          if (ticket.__isAnnouncement) {
+            return <AnnouncementTicketRow key="announcement" ticket={ticket} isSelected={false} />;
+          }
           const isReopenPending = isAssigneeReopenPending(ticket, currentUserRemoteId);
           const isSelected = currentTicketId && Number(currentTicketId) === ticket.id;
           // مثل تلگرام: زیر اسم، آخرین پیام (قبلاً اولین پیام گفتگو نشان داده می‌شد)
