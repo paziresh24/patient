@@ -5,7 +5,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
-import { ChatsSkeleton } from '@/modules/hami/components/chatsSkeleton';
+import { NativeChatsSkeleton } from '@/modules/hami/components/nativeChatsSkeleton';
 import { decideHamiFront, HAMI_FLAG_WAIT_MS, HAMI_NATIVE_FLAG, parseForce } from '@/modules/hami/hamiFront';
 import { getHamiChatIdFromRoute, isHamiMainChatsRoute } from '@/modules/hami/hamiRoutes';
 import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
@@ -20,10 +20,16 @@ import { useCallback, useEffect, useState } from 'react';
 
 // The messenger is part of this site now (it used to be the standalone Hami site in an iframe).
 // Client only: it is a single-page app with its own router that owns everything under /_/chats.
-const HamiApp = dynamic(() => import('@/modules/hami/app/HamiApp'), {
+const loadHamiApp = () => import('@/modules/hami/app/HamiApp');
+// The messenger's first frame, the same one HamiApp keeps until its list is ready (no second skeleton).
+const isChatDetailPath = () => typeof window !== 'undefined' && /\/_\/chats\/[^/]+/.test(window.location.pathname);
+const HamiApp = dynamic(loadHamiApp, {
   ssr: false,
-  loading: () => <ChatsSkeleton chatDetail={false} />,
+  loading: () => <NativeChatsSkeleton chatDetail={isChatDetailPath()} />,
 });
+// Who saw the messenger last time very likely sees it again: start downloading it while the
+// GrowthBook flag is still on its way, instead of only after it arrives.
+const LAST_FRONT_KEY = 'hami:last-front';
 
 export const ChatsPage = (props: any) => {
   const router = useRouter();
@@ -42,6 +48,21 @@ export const ChatsPage = (props: any) => {
   }, []);
   const force = router.query.legacy === '1' ? false : parseForce(router.query.native, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
   const front = router.isReady ? decideHamiFront({ force, flagsReady: !!growthbook?.ready, flagOn, waitedOut }) : 'pending';
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(LAST_FRONT_KEY) === 'native' || force === true) loadHamiApp();
+    } catch {
+      // storage unavailable
+    }
+  }, [force]);
+  useEffect(() => {
+    if (front === 'pending') return;
+    try {
+      localStorage.setItem(LAST_FRONT_KEY, front);
+    } catch {
+      // storage unavailable
+    }
+  }, [front]);
 
   if (front === 'legacy') return <LegacyIframeChatsPage {...props} />;
 
@@ -80,7 +101,7 @@ export const ChatsPage = (props: any) => {
             <ChatAssistantPanel isOpen={isOpen} chatId={chatId} hasChatWidget={hasChatWidget} isWidgetsLoading={isWidgetsLoading} />
           )}
         >
-          {front === 'native' ? <HamiApp onRouteChange={handleRouteChange} /> : <ChatsSkeleton chatDetail={false} />}
+          {front === 'native' ? <HamiApp onRouteChange={handleRouteChange} /> : <NativeChatsSkeleton chatDetail={isChatDetailPath()} />}
         </ChatAssistantDrawer>
         <ChatRecoveryDock chatId={chatId} active={!!chatId} onInteractiveChange={() => undefined} />
       </div>
