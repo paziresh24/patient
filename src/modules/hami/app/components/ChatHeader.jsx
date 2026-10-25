@@ -836,7 +836,17 @@ export default function ChatHeader({
         )}
         <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
-          <div className="flex min-w-0 flex-1 flex-col">
+          {/* tapping the name opens the chat's info sheet (appointment details), as on hami.paziresh24.com */}
+          <div
+            className="flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
+            role="button"
+            tabIndex={0}
+            aria-label="اطلاعات گفتگو"
+            onClick={() => openChatInfoSheet({ peerName: otherName || "" })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") openChatInfoSheet({ peerName: otherName || "" });
+            }}
+          >
             {/* the name keeps the whole line, as in Telegram */}
             <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900">{headerTitle}</span>
             {headerSubtitle || hasHeaderBadges ? (
@@ -845,7 +855,7 @@ export default function ChatHeader({
                 {/* paid / quick-chat / marham: small badges at the start of the line, so the status
                     («آنلاین», «۱۶ ساعت پیش…») arriving or changing never moves them */}
                 {hasHeaderBadges ? (
-                  <div className="order-first flex shrink-0 items-center gap-1 [&_button]:!py-0">
+                  <div className="order-first flex shrink-0 items-center gap-1 [&_button]:!py-0" onClick={(e) => e.stopPropagation()}>
                     {showEasybookPaidIndicator && <EasybookPaidBadge onClick={onPaidBadgeClick} variant="pill" />}
                     {showQuickChatIndicator && <QuickChatIndicatorBadge onClick={onQuickChatBadgeClick} variant="pill" />}
                     {showMarhamIndicator && <MarhamIndicatorBadge onClick={onMarhamBadgeClick} variant="pill" />}
