@@ -45,7 +45,7 @@ const FLOATING_NAV_FADE = `linear-gradient(to top, rgb(255 255 255 / 0.9) 0%, rg
 const pillTransform = (index: number) => `translateX(calc(${-Math.max(index, 0)} * (100% + 2px)))`;
 
 /** `variant` draws one look regardless of the app (the first, server-rendered frame draws both; CSS shows the right one). */
-export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' } = {}) => {
+export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' }) => {
   const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const isLogin = useUserInfoStore(state => state.isLogin);
