@@ -281,7 +281,7 @@ export function useTicket(ticketId) {
       }
 
       try {
-        const result = await loadTicketFromNetwork(ticketId);
+        const result = await loadTicketFromNetwork(ticketId, forceRefetch ? { maxAgeMs: 0 } : undefined);
 
         if (!result) {
           setError({ message: "خطا در دریافت گفتگو." });

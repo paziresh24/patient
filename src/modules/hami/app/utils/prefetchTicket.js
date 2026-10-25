@@ -9,6 +9,8 @@ import { toUserMessage } from "./userMessage";
 
 /** @type {Map<string, Promise<import("./prefetchTicket").TicketFetchResult | null>>} */
 const inflight = new Map();
+/** @type {Map<string, { at: number, result: TicketFetchResult }>} */
+const lastLoaded = new Map();
 
 const API_ERROR_STATUSES = new Set([
   "ERROR",
@@ -49,12 +51,15 @@ function buildTicketLoadError(res, data, fallbackMessage = "خطا در دریا
  * @param {string|number} ticketId
  * @returns {Promise<TicketFetchResult | null>}
  */
-export function loadTicketFromNetwork(ticketId) {
+export function loadTicketFromNetwork(ticketId, { maxAgeMs = 3000 } = {}) {
   const id = ticketId != null ? String(ticketId) : "";
   if (!id) return Promise.resolve(null);
 
   const existing = inflight.get(id);
   if (existing) return existing;
+  // the tap already loaded it a moment ago: the chat page asking again would be the same answer
+  const last = lastLoaded.get(id);
+  if (last && Date.now() - last.at < maxAgeMs) return Promise.resolve(last.result);
 
   // the chat's calls in parallel with it: call bubbles (and how they group) are known when the
   // messages first render, instead of settling a moment later
@@ -117,6 +122,10 @@ export function loadTicketFromNetwork(ticketId) {
         message: toUserMessage(err?.message, "ارتباط با سرور برقرار نشد."),
       },
     }))
+    .then((result) => {
+      if (result?.ticket) lastLoaded.set(id, { at: Date.now(), result });
+      return result;
+    })
     .finally(() => {
       inflight.delete(id);
     });
@@ -169,6 +178,21 @@ export function prefetchTicket(ticketId) {
 const peekInflight = new Set();
 
 /**
+ * Latest messages of a chat without opening it: GET /tickets/:id/messages only reads, unlike
+ * GET /tickets/:id which marks the chat seen and moves its status.
+ * @returns {Promise<{ messages: object[], hasOlder: boolean } | null>}
+ */
+export function fetchLatestTicketMessages(ticketId) {
+  return fetch(getApiUrl(`/tickets/${ticketId}/messages`), { method: "GET", credentials: "include" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const messages = data?.status === "OK" ? data.data?.messages : null;
+      return Array.isArray(messages) ? { messages, hasOlder: Boolean(data.data.has_older) } : null;
+    })
+    .catch(() => null);
+}
+
+/**
  * Latest messages of a chat the user has not opened yet, so it opens with its messages on screen.
  * GET /tickets/:id/messages only reads: unlike GET /tickets/:id it does not mark the chat seen or
  * change its status. The result is a list stub; opening the chat still loads (and marks) it fully.
@@ -184,11 +208,10 @@ export function peekTicketMessages(listTicket, viewerRemoteId = null) {
   }
 
   peekInflight.add(id);
-  return fetch(getApiUrl(`/tickets/${id}/messages`), { method: "GET", credentials: "include" })
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      const messages = data?.status === "OK" ? data.data?.messages : null;
-      if (!Array.isArray(messages)) return;
+  return fetchLatestTicketMessages(id)
+    .then((latest) => {
+      if (!latest) return;
+      const { messages, hasOlder } = latest;
       // opened (and fully loaded) while this was on the way: that copy is newer
       const now = readTicketCacheSync(id);
       if (now?.contents?.length && !now._listStub) return;
@@ -198,12 +221,11 @@ export function peekTicketMessages(listTicket, viewerRemoteId = null) {
         id: listTicket.id,
         viewer_remote_id: listTicket.viewer_remote_id ?? viewerRemoteId ?? undefined,
         contents: messages,
-        contents_has_older: Boolean(data.data.has_older),
+        contents_has_older: hasOlder,
         _listStub: true,
         _peekedFor: stamp,
       });
     })
-    .catch(() => {})
     .finally(() => {
       peekInflight.delete(id);
     });

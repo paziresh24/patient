@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { POPUP_MENU, POPUP_MENU_ITEM, POPUP_MENU_ITEM_DANGER } from "../styles/popupMenu.js";
 import { createPortal } from "react-dom";
 import { readTicketCacheSync } from "../utils/ticketCache";
-import { loadTicketFromNetwork } from "../utils/prefetchTicket";
+import { fetchLatestTicketMessages } from "../utils/prefetchTicket";
 import { getMessageBodyPlainText } from "../utils/formatMessageBody";
 import classNames from "@/common/utils/classNames";
 
@@ -88,9 +88,10 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
 
   useEffect(() => {
     let alive = true;
-    loadTicketFromNetwork(ticketId).then((res) => {
+    // a peek must not count as opening the chat (seen, status): the read-only messages route
+    fetchLatestTicketMessages(ticketId).then((res) => {
       if (!alive) return;
-      if (Array.isArray(res?.ticket?.contents)) setMessages(res.ticket.contents);
+      if (res) setMessages(res.messages);
       else setMessages((prev) => prev || []);
     });
     return () => {
