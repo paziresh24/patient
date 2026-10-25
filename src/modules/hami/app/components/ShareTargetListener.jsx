@@ -1,6 +1,6 @@
 import { fromBrowserPath } from "../utils/hamiPaths";
 import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "../router";
 import {
   clearPendingShare,
   dispatchShareTargetApply,

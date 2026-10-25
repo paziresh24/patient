@@ -8,7 +8,7 @@ import { toBrowserPath } from "../utils/hamiPaths";
  * what they were doing) or open the chat. We never throw them into the chat on their own.
  */
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "../router";
 import { useVoiceCall } from "./voiceCallContext";
 import { chatPathAfterCall } from "./callRoom";
 import CallScreenShell, { vcBtn } from "./CallScreenShell";

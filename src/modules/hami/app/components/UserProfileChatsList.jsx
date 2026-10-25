@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { fetchTicketsWithPerson } from "../utils/fetchTicketsWithPerson";
 import { formatChatListTime } from "../utils/persianDate";
 import { toPersianDigits } from "../utils/persianDate";

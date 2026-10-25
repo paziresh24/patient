@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
+import Router from "next/router";
 import { getVoiceCallEligibility, voiceCallReasonText } from "../api/voiceCall";
 import { showWarningToast } from "../utils/notifications";
 import { openSafeCall, useSafeCallAvailable, useVoiceCall } from "./voiceCallContext";
@@ -41,7 +42,8 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
     callbackDone.current = true;
     params.delete("callback");
     const rest = params.toString();
-    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash);
+    // through Next, so its history entry keeps the router state Back needs
+    Router.replace(window.location.pathname + (rest ? `?${rest}` : "") + window.location.hash, undefined, { shallow: true, scroll: false });
     if (!result.eligibility.allowed || isClosed || voiceCall.busy) {
       showWarningToast(result.eligibility.reasonText || voiceCallReasonText("ticket_closed"));
       return;

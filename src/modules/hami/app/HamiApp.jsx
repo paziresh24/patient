@@ -2,8 +2,7 @@
  * The Hami messenger as a part of the site (it used to be a separate app inside an iframe).
  * Entry that replaces the old src/main.jsx: providers, styles and start-up work. Client only.
  */
-import { useEffect, useLayoutEffect, useState } from "react";
-import { BrowserRouter, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
 import "./utils/betaComposer";
 import "./api/client"; // fetch interceptor: 401 -> NEED_LOGIN_EVENT (login modal)
 import "./index.css";
@@ -22,19 +21,8 @@ import { hydrateAppDataCache } from "./utils/appDataCache";
 import { bootstrapPendingSendQueue } from "./utils/pendingSendQueue";
 import { applySplitListPaneWidthCssVar } from "./utils/splitListPaneWidth";
 
-import { HAMI_MOUNT } from "./utils/hamiPaths";
-
-// Tells the page around the messenger where it is (it decides bottom navigation and the assistant).
-function RouteReporter({ onRouteChange }) {
-  const { pathname } = useLocation();
-  // Before paint: the site's bottom navigation must go away in the same frame the chat appears.
-  useLayoutEffect(() => {
-    onRouteChange?.(pathname);
-  }, [pathname, onRouteChange]);
-  return null;
-}
-
-export default function HamiApp({ onRouteChange }) {
+/** The messenger's shared shell; children is the current screen (a Next page). */
+export default function HamiApp({ children }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -66,12 +54,9 @@ export default function HamiApp({ onRouteChange }) {
     <>
       <HamiStyles />
       <div className="hami-root">
-        <BrowserRouter basename={HAMI_MOUNT} unstable_useTransitions={false}>
-          <RouteReporter onRouteChange={onRouteChange} />
-          <AppErrorBoundary>
-            <App />
-          </AppErrorBoundary>
-        </BrowserRouter>
+        <AppErrorBoundary>
+          <App>{children}</App>
+        </AppErrorBoundary>
       </div>
     </>
   );

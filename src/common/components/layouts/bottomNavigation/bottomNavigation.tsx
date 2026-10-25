@@ -1,4 +1,5 @@
 import haptic from '@/common/utils/haptics';
+import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
@@ -134,7 +135,7 @@ export const BottomNavigation = () => {
       name: 'گفت‌وگو‌ها',
       ...icons.chat,
       link: `/_/chats`,
-      pattern: ['/_/chats', '/_/chats/[[...hami]]'],
+      pattern: HAMI_PAGE_PATHNAMES,
       privateRoute: true,
       exact: false,
     },
@@ -184,7 +185,7 @@ export const BottomNavigation = () => {
       name: 'گفت‌وگو‌ها',
       ...icons.chat,
       link: `/_/chats`,
-      pattern: ['/_/chats', '/_/chats/[[...hami]]'],
+      pattern: HAMI_PAGE_PATHNAMES,
       privateRoute: true,
       exact: false,
     },

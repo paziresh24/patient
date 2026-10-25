@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import UserAvatar from "./UserAvatar";
 import QuickChatIcon from "./QuickChatIcon";
 import ChatsList, { ChatsListWithoutRouter } from "./ChatsList";

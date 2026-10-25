@@ -5,7 +5,7 @@ import { fromBrowserPath } from "../utils/hamiPaths";
  */
 
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 
 export default function NotificationNavigation() {
   const navigate = useNavigate();

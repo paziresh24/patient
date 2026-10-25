@@ -5,7 +5,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "../router";
 import { getApiUrl } from "../api/client";
 import { getMyProfile } from "../api/profile";
 import { useQuickChatUserOpener } from "../hooks/useQuickChatUserOpener";

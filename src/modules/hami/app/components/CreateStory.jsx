@@ -3,7 +3,7 @@
  */
 
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { createStory, fetchStoryPostCapability } from "../api/stories";
 import { fetchAuthMe, getUserRemoteId } from "../api/authMe";
 import toast from "react-hot-toast";

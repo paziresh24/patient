@@ -2,7 +2,7 @@
  * ErrorState – نمایش یکپارچه خطا با امکان بازگشت و تلاش مجدد
  */
 
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { toUserMessage } from "../utils/userMessage";
 import cn from "@/common/utils/classNames";
 import ErrorIcon from "@/common/components/icons/error";

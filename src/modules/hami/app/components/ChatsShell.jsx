@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Outlet, useMatch } from "react-router-dom";
+import { useMatch } from "../router";
 import { useDoctorProfile } from "../context/DoctorProfileContext";
 import { AudioPlayerProvider } from "../context/AudioPlayerContext";
 import GlobalAudioPlayerEngine from "./GlobalAudioPlayerEngine";
@@ -49,10 +49,10 @@ const RESIZE_HANDLE_CLASS =
 
 /**
  * Layout shell for /chats routes.
- * Mobile (<1081px): single-pane — list OR chat/settings via nested routes.
+ * Mobile (<1081px): single-pane — the page's own screen (list, chat or settings).
  * Desktop (≥1081px): split-pane — list (right) + chat/settings/placeholder (left).
  */
-export default function ChatsShell() {
+export default function ChatsShell({ children }) {
   const isDesktopSplit = useDesktopSplitLayout();
   const settingsMatch = useMatch("/chats/settings/*");
   const chatMatch = useMatch("/chats/:id");
@@ -80,7 +80,7 @@ export default function ChatsShell() {
     return (
       <AudioPlayerProvider>
         <GlobalAudioPlayerEngine />
-        <Outlet />
+        {children}
       </AudioPlayerProvider>
     );
   }
@@ -123,7 +123,7 @@ export default function ChatsShell() {
       <main
         className={cn(DETAIL_CLASS, isSettingsPane && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
         aria-label={isSettingsPane ? "تنظیمات" : "گفتگو"}>
-        {showDetailOutlet ? <Outlet /> : <ChatsEmptyPane />}
+        {showDetailOutlet ? children : <ChatsEmptyPane />}
       </main>
     </div>
     </AudioPlayerProvider>

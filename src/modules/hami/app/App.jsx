@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Routes, Route, Navigate, useParams, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import Router from "next/router";
+import { useLocation, useNavigate } from "./router";
 import { notifyBootShellReady } from "./utils/bootShell";
 import AuthGate from "./components/AuthGate";
 import { CurrentUserProvider, useCurrentUser } from "./context/CurrentUserContext";
@@ -8,9 +9,6 @@ import { TypingProvider } from "./context/TypingContext";
 import { DoctorProfileProvider } from "./context/DoctorProfileContext";
 import { UserProfileModalProvider } from "./context/UserProfileModalContext";
 import { StoriesProvider } from "./context/StoriesContext";
-import ChatsListPage from "./components/ChatsListPage";
-import ChatsShell from "./components/ChatsShell";
-import SiteSettingsRedirect from "./components/SiteSettingsRedirect";
 import TwoFaVerifyForm from "./components/TwoFaVerifyForm";
 import { NEED_TWO_FA_EVENT } from "./api/client";
 import GlobalExternalAlerts, { ExternalPushPreviewAnchor } from "./components/GlobalExternalAlerts";
@@ -22,22 +20,6 @@ import PageTransition from "./components/motion/PageTransition";
 import VoiceCallProvider from "./voiceCall/VoiceCallProvider";
 import NotificationNavigation from "./push/NotificationNavigation";
 
-// Every page except the chat list loads on demand: the list is what people see first, and the
-// messenger's CSS (about 900 KB) and code for settings, stories and the rest should not block it.
-function lazyPage(load) {
-  const Page = lazy(load);
-  Page.preload = load;
-  return Page;
-}
-const ChatPage = lazyPage(() => import("./components/ChatPage"));
-const UserProfilePage = lazyPage(() => import("./components/UserProfilePage"));
-const HealthRecordPage = lazyPage(() => import("./components/healthRecord/HealthRecordPage"));
-const SmartIntakePlaygroundPage = lazyPage(() => import("./components/SmartIntakePlaygroundPage"));
-const OwnerTrustAdminPage = lazyPage(() => import("./components/OwnerTrustAdminPage"));
-const StoriesPage = lazyPage(() => import("./components/StoriesPage"));
-const StoryViewer = lazyPage(() => import("./components/StoryViewer"));
-const CreateStory = lazyPage(() => import("./components/CreateStory"));
-const CallRoomPage = lazyPage(() => import("./voiceCall/CallRoomPage"));
 
 function BootShellFallback() {
   const location = useLocation();
@@ -70,11 +52,6 @@ function ClarityIdentify() {
   }, [remoteId]);
 
   return null;
-}
-
-function RedirectTicketsToChats() {
-  const { id } = useParams();
-  return <Navigate to={`/chats/${id}`} replace />;
 }
 
 function NativeTelegramBackBehavior() {
@@ -119,13 +96,18 @@ function NativeTelegramBackBehavior() {
   return null;
 }
 
-export default function App() {
+/**
+ * Everything the messenger's screens share (auth, user, presence, calls, …). The screens themselves
+ * are Next pages (pages/_/chats, pages/_/chats/[id], …) rendered as children; this stays mounted
+ * between them through the pages' shared layout.
+ */
+export default function App({ children }) {
   const [showTwoFaModal, setShowTwoFaModal] = useState(false);
 
-  // Opening a chat is the next thing almost everyone does: fetch its code once the list has settled.
+  // Opening a chat is the next thing almost everyone does: fetch its page once the list has settled.
   useEffect(() => {
     const idle = window.requestIdleCallback || ((cb) => window.setTimeout(cb, 1500));
-    const handle = idle(() => ChatPage.preload());
+    const handle = idle(() => Router.prefetch("/_/chats/0/").catch(() => {}));
     return () => (window.cancelIdleCallback || window.clearTimeout)(handle);
   }, []);
 
@@ -182,45 +164,7 @@ export default function App() {
             <ConnectionStatusBar placement="fixed" />
             <ExternalPushPreviewAnchor variant="app" />
             <PageTransition>
-              <Suspense fallback={null}>
-              <Routes>
-                <Route path="/" element={<Navigate to="/chats" replace />} />
-                <Route path="/chats" element={<ChatsShell />}>
-                  <Route index element={<ChatsListPage />} />
-                  <Route path="settings/auto-reply" element={<SiteSettingsRedirect screen="autoReply" />} />
-                  <Route path="settings/smart-assistant" element={<SiteSettingsRedirect screen="smartAssistant" />} />
-                  <Route path="settings/auto-reply/playground" element={<SmartIntakePlaygroundPage />} />
-                  <Route path="settings/chat-lifecycle" element={<SiteSettingsRedirect screen="chatClose" />} />
-                  <Route path="settings/two-factor" element={<SiteSettingsRedirect screen="twoFactor" />} />
-                  <Route path="settings/notifications" element={<SiteSettingsRedirect screen="notifications" />} />
-                  <Route path="settings/chat" element={<SiteSettingsRedirect screen="chat" />} />
-                  <Route path="settings/quick-chat" element={<SiteSettingsRedirect screen="chat" />} />
-                  <Route path="settings/owner-trust" element={<OwnerTrustAdminPage />} />
-                  <Route path=":id" element={<ChatPage />} />
-                </Route>
-                <Route path="/calls/room" element={<CallRoomPage />} />
-                <Route path="/chat-profile/:remoteId" element={<UserProfilePage />} />
-                <Route path="/chat-profile" element={<SiteSettingsRedirect />} />
-                <Route path="/chat-health-record" element={<HealthRecordPage />} />
-                <Route path="/settings/auto-reply" element={<Navigate to="/chats/settings/auto-reply" replace />} />
-                <Route path="/settings/smart-assistant" element={<Navigate to="/chats/settings/smart-assistant" replace />} />
-                <Route
-                  path="/settings/auto-reply/playground"
-                  element={<Navigate to="/chats/settings/auto-reply/playground" replace />}
-                />
-                <Route path="/settings/chat-lifecycle" element={<Navigate to="/chats/settings/chat-lifecycle" replace />} />
-                <Route path="/settings/two-factor" element={<Navigate to="/chats/settings/two-factor" replace />} />
-                <Route path="/settings/notifications" element={<Navigate to="/chats/settings/notifications" replace />} />
-                <Route path="/settings/quick-chat" element={<Navigate to="/chats/settings/quick-chat" replace />} />
-                <Route path="/settings/owner-trust" element={<Navigate to="/chats/settings/owner-trust" replace />} />
-                <Route path="/stories" element={<StoriesPage />} />
-                <Route path="/stories/create" element={<CreateStory />} />
-                <Route path="/stories/:id" element={<StoryViewer />} />
-                <Route path="/tickets" element={<Navigate to="/chats" replace />} />
-                <Route path="/tickets/:id" element={<RedirectTicketsToChats />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-              </Suspense>
+              {children}
             </PageTransition>
             <div id="user-profile-modal-root" aria-hidden="true" />
           </main>

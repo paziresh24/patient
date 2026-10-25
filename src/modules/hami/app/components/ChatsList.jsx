@@ -7,7 +7,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import ChatPeek from "./ChatPeek";
 import ErrorState from "./ErrorState";
 import ChatsListBootContent from "./ChatsListBootContent";

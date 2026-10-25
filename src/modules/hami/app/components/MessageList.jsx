@@ -17,7 +17,7 @@ import { HealthRecordFileLine, MoveToFolderSheet } from "./healthRecord/HealthRe
 import { useHealthRecordGallery } from "./healthRecord/HealthRecordGallery";
 import { recordItemForMessage, refreshHealthRecord, useHealthRecord } from "./healthRecord/useHealthRecord";
 import { createPortal } from "react-dom";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "../router";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import MessageAttachments from "./MessageAttachments";

@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import { useParams, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams, useLocation } from "../router";
 import { fetchStory, fetchStories, recordStoryView, setStoryVisibility, setStoryPublic, deleteStory, toggleStoryLike, fetchStoryLikers, loadStoryAvatarStates, parseStoryResponse, createStoryPostBlock, fetchStoryPostBlock, removeStoryPostBlock, invalidateStoriesListCache, dispatchStoryListRefresh } from "../api/stories";
 import { useUserProfileModal } from "../context/UserProfileModalContext";
 import { usePresence } from "../context/PresenceContext";

@@ -7,7 +7,7 @@ import { fromBrowserPath } from "../utils/hamiPaths";
  * اگر 403 با needTwoFa برگردد → فرم وارد کردن کد TOTP نمایش داده می‌شود.
  */
 import { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "../router";
 import { getApiUrl, NEED_LOGIN_EVENT } from "../api/client";
 import { shouldInstantBootFromLocalTicketCache } from "../utils/ticketsSidebarLocalCache";
 import { isPublicStoryViewerPath } from "../utils/storyPublicAccess";

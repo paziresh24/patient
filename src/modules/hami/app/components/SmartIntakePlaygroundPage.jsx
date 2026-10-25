@@ -5,7 +5,7 @@
 import { RefreshCw, Send } from "lucide-react";
 import BackIcon from "@/common/components/icons/back";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "../router";
 import {
   initPlaygroundSession,
   sendPlaygroundMessage,

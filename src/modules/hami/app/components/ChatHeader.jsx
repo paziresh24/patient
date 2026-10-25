@@ -9,7 +9,7 @@ import { openChatInfoSheet, useChatInfo } from "../utils/chatInfoStore";
 import { betaCompactTopEnabled } from "../utils/betaCompactTop";
 import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";

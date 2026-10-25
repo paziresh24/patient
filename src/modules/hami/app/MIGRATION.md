@@ -28,7 +28,8 @@ contract for everyone working on it. Keep it up to date.
    The chat list pads its end by `--hami-bottom-inset` (set by the page, the floating bottom nav).
 9. **Do not change class names that JS looks up** (`querySelector('.x')`, `closest`, tests) unless you update the
    lookup in the same change. List of such selectors lives in `grep -rn "querySelector" app/`.
-10. Everything native stays behind the GrowthBook flag `hami:native-front`; nothing here may affect the old iframe path.
+10. The native messenger is for the new Android app only (`HamiLayout` + `isNewAppShell`); nothing here may affect the old iframe path.
+11. **Screens are Next pages** (`src/pages/_/chats`, `chats/[id]`, `chats/settings/[...screen]`, `stories/*`, `chat-profile/*`, `chat-health-record`, `calls/room`), all with `getHamiLayout` so the shared shell (`HamiApp` → `App`: auth, user, presence, calls) stays mounted between them. There is no react-router: import `useNavigate`, `useLocation`, `useParams`, `useSearchParams`, `useMatch`, `Link`, `Navigate` from `app/router.js` (on top of Next's router, same API). A new screen = a component in `modules/hami/screens/` + a page via `hamiScreenPage()`.
 
 ## Shared CSS (owned by the lead, do not edit)
 `index.css`, `App.css`, `MantineModals.css`, `styles/*.css`, `HamiApp.jsx`, `App.jsx`, `cssRegistry.js`, `HamiStyles.jsx`.

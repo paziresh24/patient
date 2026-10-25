@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "../router";
 import "./ChatSettingsPage.css";
 import ChatTipBanner from "./ChatTipBanner";
 import ExternalReferralReportModal from "./ExternalReferralReportModal";

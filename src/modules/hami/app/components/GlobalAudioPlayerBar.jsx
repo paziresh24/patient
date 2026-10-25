@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation } from "../router";
 import { useAudioPlayer, useSmoothPlaybackTime } from "../context/AudioPlayerContext";
 import { usePointerSeek } from "../utils/usePointerSeek";
 import UserAvatar from "./UserAvatar";

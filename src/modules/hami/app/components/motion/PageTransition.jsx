@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { useLocation, useNavigationType } from "../../router";
 import { getPageTransitionClass, getPageTransitionKey } from "../../motion/pageTransition";
 import { useDesktopSplitLayout } from "../../hooks/useMediaQuery";
 

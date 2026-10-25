@@ -4,7 +4,7 @@
  */
 
 import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { useStories } from "../context/StoriesContext";
 import UserAvatar from "./UserAvatar";

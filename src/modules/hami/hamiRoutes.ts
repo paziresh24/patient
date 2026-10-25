@@ -14,3 +14,17 @@ export const getHamiChatIdFromRoute = (route: string) => {
   if (!match || match[1] === 'settings') return null;
   return decodeURIComponent(match[1]);
 };
+
+/** Next page templates (router.pathname) of the messenger's screens. */
+export const HAMI_PAGE_PATHNAMES = [
+  '/_/chats',
+  '/_/chats/[id]',
+  '/_/chats/settings/[...screen]',
+  '/_/chat-profile',
+  '/_/chat-profile/[remoteId]',
+  '/_/chat-health-record',
+  '/_/stories',
+  '/_/stories/create',
+  '/_/stories/[id]',
+  '/_/calls/room',
+];

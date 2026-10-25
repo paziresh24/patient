@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../router";
 import { usePresence } from "../context/PresenceContext";
 import { getUserProfile } from "../api/profile";
 import { pazireshProfileAvatarUrl } from "../utils/pazireshAvatarUrl";

@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../../router";
 import { toPersianDigits } from "../../utils/persianDate";
 import { FOLDER_LABEL, HEALTH_RECORD_KINDS, KIND_LABEL, moveHealthRecordItem, normalizeScope, setHealthRecordGrantScope } from "../../api/healthRecord";
 import {

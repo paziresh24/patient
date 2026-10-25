@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { subscribeToMessagesRead, subscribeToTicketListUpdates } from "../api/wsShared";
 import { playNewMessageBeep } from "../utils/playNewMessageBeep";
 import {

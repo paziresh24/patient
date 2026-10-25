@@ -3,7 +3,7 @@
  * بدون قابلیت روشن، هیچ چیزی نمی‌سازد.
  */
 
-import { Link } from "react-router-dom";
+import { Link } from "../../router";
 import { useHealthRecord } from "./useHealthRecord";
 import { HR } from "./hrUi";
 import ChevronIcon from "@/common/components/icons/chevron";

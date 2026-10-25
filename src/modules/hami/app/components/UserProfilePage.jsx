@@ -2,7 +2,7 @@
  * UserProfilePage – dedicated URL for viewing any user's profile (/profile/:remoteId)
  */
 
-import { useParams, Navigate } from "react-router-dom";
+import { useParams, Navigate } from "../router";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import UserProfileCard from "./UserProfileCard";
 

@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { createQuickChatTicket, fetchQuickChatTickets } from "../api/quickChatTickets";
 import { findRecentChatWithin72Hours } from "../utils/quickChatRecent";
 import { showErrorToast } from "../utils/notifications";

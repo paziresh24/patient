@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from "../router";
 import { isChatRecoverySagaUrl, runChatRecoverySaga } from "../utils/chatRecoverySaga";
 import { chatRecoveryInplaceLinksEnabled } from "../utils/chatRecoverySagaConfig";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";

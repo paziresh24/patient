@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, useRef, useCallback } from "react";
 import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link } from "../router";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import ExpandIcon from "../icons/ExpandIcon";
