@@ -74,7 +74,9 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
         showFooter={false}
         showHeader={false}
         showBottomNavigation={showBottomNavigation}
-        fullBleedUnderBottomNav={underNav}
+        // always marked: the CSS that drops the docked bar's padding only applies in the new app
+        // (html[data-floating-bottom-nav]), and so it already holds in the server's first frame
+        fullBleedUnderBottomNav={showBottomNavigation}
         className="!h-svh !min-h-svh !max-h-svh:"
       >
         <Seo title={'گفت‌وگو‌ها'} noIndex />

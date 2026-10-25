@@ -157,6 +157,23 @@ export function getAvatarCacheId(url) {
   return trimmed ? `avatar:${trimmed}` : null;
 }
 
+/** Every unexpired saved avatar, as [url, blob] — read once at start-up so known faces are there in the first frame. */
+export async function getAllCachedAvatarBlobs() {
+  try {
+    const records = await runTransaction("readonly", (store, resolve, reject) => {
+      const req = store.getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error || new Error("Failed to read avatar cache"));
+    });
+    const now = Date.now();
+    return (records || [])
+      .filter((r) => r?.blob && typeof r.id === "string" && r.id.startsWith("avatar:") && !(r.expiresAt && r.expiresAt <= now))
+      .map((r) => [r.id.slice("avatar:".length), r.blob]);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * @param {string} url Normalized avatar URL (with thumb param).
  * @returns {Promise<Blob|null>}

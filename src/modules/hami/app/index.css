@@ -290,7 +290,6 @@
 
 /* Chat background: the same grey as the profile (settings) page, #EFEFF4 */
 .chat-page,
-.chat-page-skeleton,
 .chats-shell__wallpaper {
   background-color: #efeff4;
   background-image: none;

@@ -18,6 +18,7 @@ import AppErrorBoundary from "./components/AppErrorBoundary";
 import HamiStyles from "./HamiStyles";
 import { RouteChatsSkeleton } from "../components/nativeChatsSkeleton";
 import { hydrateAppDataCache } from "./utils/appDataCache";
+import { warmPazireshAvatarCache } from "./utils/pazireshAvatarLoader";
 import { bootstrapPendingSendQueue } from "./utils/pendingSendQueue";
 import { applySplitListPaneWidthCssVar } from "./utils/splitListPaneWidth";
 
@@ -29,11 +30,11 @@ export default function HamiApp({ children }) {
     document.documentElement.classList.add("beta-flat");
     bootstrapPendingSendQueue();
     applySplitListPaneWidthCssVar();
-    // Chats saved on the phone are read before the first paint, but never wait for more than 600 ms.
+    // Chats and avatars saved on the phone are read before the first paint, but never wait for more than 600 ms.
     let alive = true;
     // already started with the page (app/boot.js): usually done before this chunk even arrived
     Promise.race([
-      hydrateAppDataCache().catch(() => {}),
+      Promise.all([hydrateAppDataCache().catch(() => {}), warmPazireshAvatarCache().catch(() => {})]),
       new Promise((resolve) => setTimeout(resolve, 600)),
     ]).then(() => alive && setReady(true));
     return () => {

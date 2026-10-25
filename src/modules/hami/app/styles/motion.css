@@ -18,70 +18,15 @@
 
 /* ── Page transitions (route changes) ── */
 
-@keyframes motion-page-enter-default {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes motion-page-enter-forward {
-  from {
-    opacity: 0;
-    transform: translateX(var(--motion-distance-md));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes motion-page-enter-back {
-  from {
-    opacity: 0;
-    transform: translateX(calc(var(--motion-distance-md) * -1));
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
+/* No enter animation: a screen used to fade in from nothing (opacity 0 + a 6–16px slide) on every
+   load and screen change, so the shell's gradient flashed through and the page visibly jumped into
+   place. Screens now replace their skeleton in the same spot, at once (list ↔ chat keeps its own slide). */
 .motion-page {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
   width: 100%;
   min-height: var(--viewport-height, 100dvh);
-  animation: motion-page-enter-default var(--motion-duration-normal) var(--motion-ease-out) both;
-}
-
-.motion-page--forward.motion-page--chat {
-  animation-name: motion-page-enter-forward;
-  animation-duration: var(--motion-duration-slow);
-}
-
-.motion-page--back.motion-page--list {
-  animation-name: motion-page-enter-back;
-  animation-duration: var(--motion-duration-slow);
-}
-
-.motion-page--forward.motion-page--settings,
-.motion-page--forward.motion-page--stories {
-  animation-name: motion-page-enter-forward;
-}
-
-/* Desktop split layout: no slide between list and chat */
-@media (min-width: 1081px) {
-  .motion-page--desktop-split,
-  .motion-page--desktop-split.motion-page--forward.motion-page--chat,
-  .motion-page--desktop-split.motion-page--back.motion-page--list {
-    animation: none;
-  }
 }
 
 /* ── Content reveal (skeleton → real content) ── */

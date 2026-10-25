@@ -4,7 +4,7 @@ import {
   isPazireshPicUrl,
   PAZIRESH_PIC_LOAD_TIMEOUT_MS,
 } from "./pazireshAvatarUrl";
-import { getCachedAvatarBlob, setCachedAvatarBlob } from "./pazireshAvatarCache";
+import { getAllCachedAvatarBlobs, getCachedAvatarBlob, setCachedAvatarBlob } from "./pazireshAvatarCache";
 
 /** Keep below the browser's per-host connection limit (~6). */
 const MAX_CONCURRENT_LOADS = 4;
@@ -149,4 +149,40 @@ export function loadPazireshPicUrl(rawUrl, { skipThumb = false } = {}) {
 
   memoryCache.set(url, { status: "pending", promise });
   return promise;
+}
+
+function normalizedPicUrl(rawUrl, skipThumb = false) {
+  if (rawUrl == null || typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+  const trimmed = rawUrl.trim();
+  if (!isPazireshPicUrl(trimmed)) return null;
+  const url = skipThumb ? withoutPazireshAvatarThumbParam(trimmed) : withPazireshAvatarThumbParam(trimmed);
+  return url && isPazireshPicUrl(url) ? url : null;
+}
+
+/** Already-known result without waiting: the src, null (known to fail), or undefined (not known yet). */
+export function peekPazireshPicUrl(rawUrl, { skipThumb = false } = {}) {
+  const url = normalizedPicUrl(rawUrl, skipThumb);
+  if (!url) return undefined;
+  const cached = memoryCache.get(url);
+  if (cached?.status === "ok") return cached.src;
+  if (cached?.status === "fail") return null;
+  return undefined;
+}
+
+let warmPromise = null;
+/** Saved avatars into memory (blob URLs, decoded ahead), so a reload draws faces in its first frame. */
+export function warmPazireshAvatarCache() {
+  if (!warmPromise) {
+    warmPromise = getAllCachedAvatarBlobs().then((entries) => {
+      for (const [url, blob] of entries) {
+        if (memoryCache.has(url)) continue;
+        const src = blobUrlFor(url, blob);
+        memoryCache.set(url, { status: "ok", src });
+        const img = new Image();
+        img.src = src;
+        img.decode?.().catch(() => {});
+      }
+    });
+  }
+  return warmPromise;
 }

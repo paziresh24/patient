@@ -1,38 +1,17 @@
 import { useMemo } from "react";
-import { useLocation, useNavigationType } from "../../router";
-import { getPageTransitionClass, getPageTransitionKey } from "../../motion/pageTransition";
-import { useDesktopSplitLayout } from "../../hooks/useMediaQuery";
+import { useLocation } from "../../router";
+import { getPageTransitionKey } from "../../motion/pageTransition";
 
 /**
- * Wraps routed content with a keyed enter animation.
- * Phase 1: enter-only (no exit) — lightweight, Telegram/WhatsApp-like.
+ * One wrapper per screen (list, chat and chat settings share one, so moving between them never
+ * remounts). It has no enter animation: the screen takes its skeleton's place at once.
  */
 export default function PageTransition({ children }) {
   const location = useLocation();
-  const navigationType = useNavigationType();
-  const isDesktopSplit = useDesktopSplitLayout();
-
-  const className = useMemo(() => {
-    const classes = getPageTransitionClass(location.pathname, navigationType).split(" ");
-    const isChatsRoute =
-      location.pathname === "/" ||
-      location.pathname === "/chats" ||
-      location.pathname.startsWith("/chats/settings") ||
-      /^\/chats\/[^/]+/.test(location.pathname);
-
-    if (isDesktopSplit && isChatsRoute) {
-      return [...classes, "motion-page--desktop-split"].join(" ");
-    }
-    return classes.join(" ");
-  }, [location.pathname, navigationType, isDesktopSplit]);
-
-  const transitionKey = useMemo(
-    () => getPageTransitionKey(location.pathname),
-    [location.pathname]
-  );
+  const transitionKey = useMemo(() => getPageTransitionKey(location.pathname), [location.pathname]);
 
   return (
-    <div key={transitionKey} className={className}>
+    <div key={transitionKey} className="motion-page">
       {children}
     </div>
   );

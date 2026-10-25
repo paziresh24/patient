@@ -44,7 +44,8 @@ const FLOATING_NAV_FADE = `linear-gradient(to top, rgb(255 255 255 / 0.9) 0%, rg
 
 const pillTransform = (index: number) => `translateX(calc(${-Math.max(index, 0)} * (100% + 2px)))`;
 
-export const BottomNavigation = () => {
+/** `variant` draws one look regardless of the app (the first, server-rendered frame draws both; CSS shows the right one). */
+export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' } = {}) => {
   const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const isLogin = useUserInfoStore(state => state.isLogin);
@@ -55,7 +56,8 @@ export const BottomNavigation = () => {
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
   // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
-  const isFloating = useIsNewAppShell();
+  const isNewApp = useIsNewAppShell();
+  const isFloating = variant ? variant === 'floating' : isNewApp;
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);

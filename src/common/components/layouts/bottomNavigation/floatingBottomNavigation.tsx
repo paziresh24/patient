@@ -1,7 +1,8 @@
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
+import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { useKeepAliveActive } from '@/common/hooks/useKeepAliveShown';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { create } from 'zustand';
 
 const BottomNavigation = dynamic(() => import('./bottomNavigation'));
@@ -25,13 +26,26 @@ export const BottomNavigationSlot = () => {
   // false while this page is the hidden kept-alive copy
   const active = useKeepAliveActive();
   const add = useFloatingNavRequests(state => state.add);
+  // The server's frame (painted before any JS runs) cannot know the app: it draws both bars and
+  // CSS (globals.css, html[data-floating-bottom-nav]) shows the right one, so the new app's pill is
+  // there from the first paint instead of a grey docked bar that later turns into it.
+  const [resolved, setResolved] = useState(false);
 
-  useEffect(() => {
+  // layout effects: the hand-over to _app's nav happens before the browser paints — no frame without a bar
+  useIsomorphicLayoutEffect(() => setResolved(true), []);
+  useIsomorphicLayoutEffect(() => {
     if (!isFloating || !active) return;
     add(1);
     return () => add(-1);
   }, [isFloating, active, add]);
 
+  if (!resolved)
+    return (
+      <>
+        <BottomNavigation variant="docked" />
+        <BottomNavigation variant="floating" />
+      </>
+    );
   return isFloating ? null : <BottomNavigation />;
 };
 
@@ -57,7 +71,7 @@ export const FloatingBottomNavigation = () => {
   // A page change can drop the count to 0 for a commit before the next page asks again (e.g. the
   // kept-alive search page mounts separately); hide only if nobody asks within a moment, so the
   // nav is never remounted between two pages that both have it.
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (requested) return setShown(true);
     const timer = setTimeout(() => setShown(false), HIDE_GRACE_MS);
     return () => clearTimeout(timer);

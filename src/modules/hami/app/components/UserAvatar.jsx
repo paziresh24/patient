@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { withPazireshAvatarThumbParam, isPazireshPicUrl } from "../utils/pazireshAvatarUrl";
-import { loadPazireshPicUrl } from "../utils/pazireshAvatarLoader";
+import { loadPazireshPicUrl, peekPazireshPicUrl } from "../utils/pazireshAvatarLoader";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import cn from "@/common/utils/classNames";
 
@@ -42,10 +42,15 @@ export default function UserAvatar({
 }) {
   const online = useOnlineStatus();
   const rootRef = useRef(null);
+  // A face already loaded once (this page, or saved on the phone) is drawn in the first frame —
+  // no letter first, no fade: Telegram never shows a known avatar arriving.
+  const known = avatarUrl ? peekPazireshPicUrl(avatarUrl) : undefined;
+  const [instant, setInstant] = useState(() => typeof known === "string");
   const [shouldLoad, setShouldLoad] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [displaySrc, setDisplaySrc] = useState(null);
+  const [failed, setFailed] = useState(() => known === null);
+  const [displaySrc, setDisplaySrc] = useState(() => (typeof known === "string" ? known : null));
+  const srcKeyRef = useRef(`${avatarUrl}|${online}`);
 
   const resolvedAvatarSrc = useMemo(() => {
     if (!online || !avatarUrl) return null;
@@ -57,15 +62,20 @@ export default function UserAvatar({
   );
 
   useEffect(() => {
+    const k = `${avatarUrl}|${online}`;
+    if (srcKeyRef.current === k) return; // first mount: the state above is already right
+    srcKeyRef.current = k;
+    const peek = avatarUrl ? peekPazireshPicUrl(avatarUrl) : undefined;
+    setInstant(typeof peek === "string");
     setShouldLoad(false);
     setLoaded(false);
-    setFailed(false);
-    setDisplaySrc(null);
+    setFailed(peek === null);
+    setDisplaySrc(typeof peek === "string" ? peek : null);
   }, [avatarUrl, online]);
 
   useEffect(() => {
     const el = rootRef.current;
-    if (!el || !resolvedAvatarSrc) return undefined;
+    if (!el || !resolvedAvatarSrc || instant) return undefined;
 
     if (typeof IntersectionObserver === "undefined") {
       setShouldLoad(true);
@@ -112,7 +122,7 @@ export default function UserAvatar({
 
   const bg = getAvatarColorForUser(remoteId);
   const initials = getAvatarInitials(fullName);
-  const showInitials = !displaySrc || failed || !loaded;
+  const showInitials = !displaySrc || failed || (!loaded && !instant);
   const safeAlt = alt ?? fullName ?? "";
 
   return (
@@ -125,7 +135,7 @@ export default function UserAvatar({
       <span
         className="user-avatar-initials-layer pointer-events-none absolute inset-0 z-0 flex items-center justify-center rounded-[inherit] font-semibold text-white transition-opacity duration-200 [font-size:inherit]"
         aria-hidden
-        style={{ backgroundColor: bg, opacity: showInitials ? 1 : 0 }}
+        style={{ backgroundColor: bg, opacity: showInitials ? 1 : 0, transition: instant ? "none" : undefined }}
       >
         {initials}
       </span>
@@ -134,10 +144,11 @@ export default function UserAvatar({
           src={displaySrc}
           alt={safeAlt}
           className={cn("user-avatar-img-layer pointer-events-none absolute inset-0 z-[1] h-full w-full rounded-[inherit] object-cover transition-opacity duration-200", imgClassName)}
-          style={{ opacity: loaded ? 1 : 0 }}
+          style={instant ? { opacity: 1, transition: "none" } : { opacity: loaded ? 1 : 0 }}
           decoding="async"
           onLoad={() => setLoaded(true)}
           onError={() => {
+            setInstant(false);
             setFailed(true);
             setLoaded(false);
           }}

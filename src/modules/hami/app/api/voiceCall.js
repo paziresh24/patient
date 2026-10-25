@@ -5,6 +5,7 @@
 
 import { apiFetch, getApiUrl } from "./client";
 import { toPersianDigits } from "../utils/persianDate";
+import { getCacheSync, setCache } from "../utils/appDataCache";
 
 async function request(path, options = {}, fallbackMessage = "انجام نشد.") {
   const res = await apiFetch(path, options);
@@ -272,7 +273,18 @@ export function reportVoiceCallRecordingShared(callId) {
 
 /** @type {Map<string, Promise<object[]>>} */
 const callsByTicket = new Map();
+/** the last list seen per chat, readable in the first render (call bubbles are there with the messages) */
+const callsResolved = new Map();
 const callsListeners = new Set();
+const callsCacheKey = (ticketId) => `ticket_calls:${ticketId}`;
+
+/** Calls of a chat known right now (memory, else the copy saved on the phone); undefined if never loaded. */
+export function getTicketVoiceCallsSync(ticketId) {
+  const key = String(ticketId);
+  if (callsResolved.has(key)) return callsResolved.get(key);
+  const saved = getCacheSync(callsCacheKey(key), { allowStale: true });
+  return Array.isArray(saved?.data) ? saved.data : undefined;
+}
 
 export function listTicketVoiceCalls(ticketId, { force = false } = {}) {
   const key = String(ticketId);
@@ -280,7 +292,10 @@ export function listTicketVoiceCalls(ticketId, { force = false } = {}) {
   const p = request(`/tickets/${ticketId}/voice-calls`)
     .then((data) => {
       const list = Array.isArray(data) ? data : Array.isArray(data?.calls) ? data.calls : [];
-      return list.map(normalizeCall).filter(Boolean);
+      const calls = list.map(normalizeCall).filter(Boolean);
+      callsResolved.set(key, calls);
+      setCache(callsCacheKey(key), calls).catch(() => {});
+      return calls;
     })
     .catch(() => {
       callsByTicket.delete(key);

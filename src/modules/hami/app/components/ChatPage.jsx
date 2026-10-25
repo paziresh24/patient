@@ -304,11 +304,7 @@ import { clearChatScroll, findTopVisibleMessage, readChatScroll, saveChatScroll 
 import { getAttachmentFileType } from "../utils/attachmentDownload";
 import ReplyForm from "./ReplyForm";
 import { scrollWhenKeyboardSettles, scheduleComposeFocus, isIOSDevice } from "../utils/keyboardViewport";
-import {
-  ChatHeaderSkeleton,
-  ChatComposeSkeleton,
-  ChatMessagesSkeleton,
-} from "./skeleton/ChatPageSkeleton";
+import { NativeChatsSkeleton } from "../../components/nativeChatsSkeleton";
 import ImageGallery from "./ImageGallery";
 import VideoModal from "./VideoModal";
 import { isNotificationSupported, enablePushNotifications, showBrowserNotification } from "../notifications/browserNotifications";
@@ -2952,7 +2948,6 @@ export default function ChatPage() {
       <div
         ref={chatPageRef}
         className={classNames("chat-page", {
-          "chat-page-skeleton": showFullSkeleton,
           "chat-page--fade-bottom": betaCompactTopEnabled && !showFullSkeleton,
         })}
         dir="rtl"
@@ -2963,17 +2958,8 @@ export default function ChatPage() {
         }}
       >
         {showFullSkeleton ? (
-          <>
-            <div className="chat-page-skeleton__top-overlay">
-              <ChatHeaderSkeleton />
-            </div>
-            <div className="chat-page-skeleton__body">
-              <div className="chat-page-skeleton__list">
-                <ChatMessagesSkeleton />
-              </div>
-              <ChatComposeSkeleton />
-            </div>
-          </>
+          // the very skeleton the page showed before this chunk arrived: nothing changes until the chat is there
+          <NativeChatsSkeleton chatDetail />
         ) : (
           <>
         <div
@@ -3218,7 +3204,7 @@ export default function ChatPage() {
           )}
           <div
             className={classNames(
-              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_8px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [transition:opacity_var(--motion-duration-fast,160ms)_var(--motion-ease-out,ease-out)] [&>.message-list]:mt-auto",
+              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_8px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [&>.message-list]:mt-auto",
               { "scrollbar-auto-hide--active": isListScrolling },
               { "chat-page__list--pre-reveal opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}
@@ -3252,9 +3238,8 @@ export default function ChatPage() {
               label="در حال بارگذاری پیام‌های قبلی"
             />
           )}
-          {showMessagesSkeleton ? (
-            <ChatMessagesSkeleton />
-          ) : (
+          {/* Telegram: an empty thread while the messages load — no grey bubbles that turn into others */}
+          {showMessagesSkeleton ? null : (
             <MessageList
               ref={messageListRef}
               unreadAnchor={

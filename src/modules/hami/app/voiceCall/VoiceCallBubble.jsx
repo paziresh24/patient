@@ -36,8 +36,9 @@ function callAgain() {
 
 export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, time, fallback = null, isGrouped = false, hasNextInGroup = false }) {
   const call = useTicketCall(ticketId ?? message.ticket_id, message.id);
-  // تا بارگذاری تمام نشده چیزی نشان نده، وگرنه پیام ساده اول دیده می‌شود و بعد به حباب تبدیل می‌شود
-  if (call === undefined) return null;
+  // Still loading (a call newer than the saved list): hold the bubble's height so nothing moves when it arrives
+  if (call === undefined)
+    return <div aria-hidden="true" className={`message-item message-item--call ${isGrouped ? "mt-1.5" : "mt-2"} h-14 w-full`} data-message-id={message.id ?? message._messageKey} />;
   if (!call || viewerRemoteId == null) return fallback;
 
   const out = sameId(call.callerUserId, viewerRemoteId);

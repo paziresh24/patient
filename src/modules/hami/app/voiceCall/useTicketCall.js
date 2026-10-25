@@ -1,11 +1,26 @@
 /** تماسِ مربوط به یک پیام سامانه، از فهرست تماس‌های گفتگو (با system_message_id) */
 
 import { useEffect, useState } from "react";
-import { listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";
+import { getTicketVoiceCallsSync, listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";
+
+const findCall = (calls, messageId) => calls.find((c) => String(c.systemMessageId) === String(messageId)) || null;
+
+/** what is already known before any request: the bubble is drawn in the same frame as the messages */
+function knownCall(ticketId, messageId) {
+  if (ticketId == null || messageId == null) return undefined;
+  const calls = getTicketVoiceCallsSync(ticketId);
+  if (!calls) return undefined;
+  const call = findCall(calls, messageId);
+  // a call newer than the saved list: still loading, not «no call»
+  return call ?? undefined;
+}
 
 export function useTicketCall(ticketId, messageId) {
-  const [found, setFound] = useState({ key: null, call: null });
   const key = `${ticketId}:${messageId}`;
+  const [found, setFound] = useState(() => {
+    const call = knownCall(ticketId, messageId);
+    return call === undefined ? { key: null, call: null } : { key, call };
+  });
 
   useEffect(() => {
     if (ticketId == null || messageId == null) return undefined;
@@ -13,7 +28,7 @@ export function useTicketCall(ticketId, messageId) {
     const load = (force) =>
       listTicketVoiceCalls(ticketId, { force }).then((calls) => {
         if (cancelled) return;
-        const call = calls.find((c) => String(c.systemMessageId) === String(messageId)) || null;
+        const call = findCall(calls, messageId);
         setFound({ key, call });
       });
     load(false);

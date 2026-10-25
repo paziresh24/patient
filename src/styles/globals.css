@@ -754,6 +754,11 @@ html[data-bottom-nav-hidden] .follow-bottom-nav {
 html[data-floating-bottom-nav] {
   scrollbar-gutter: stable;
 }
+/* The server-rendered first frame draws both bottom bars (BottomNavigationSlot); show the one this app uses. */
+html[data-floating-bottom-nav] [data-bottom-nav='docked'],
+html:not([data-floating-bottom-nav]) [data-bottom-nav='floating'] {
+  display: none !important;
+}
 /* Embedded (iframe) pages run full height under the floating nav (LayoutWithHeaderAndFooter). */
 html[data-floating-bottom-nav] [data-nav-full-bleed] {
   padding-bottom: 0;

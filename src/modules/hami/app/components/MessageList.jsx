@@ -6,7 +6,7 @@ import { betaCompactTopEnabled, useNarrowScreen } from "../utils/betaCompactTop"
 import P24Collapsible from "./P24Collapsible";
 import { attributePatientIntakeToOwner } from "../utils/betaP24Sender";
 import VoiceCallMessage from "../voiceCall/VoiceCallMessage";
-import { isVoiceCallSystemMessage, listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";
+import { getTicketVoiceCallsSync, isVoiceCallSystemMessage, listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";
 import VoiceCallBubble from "../voiceCall/VoiceCallBubble";
 import SystemMessageIcon, { PATHS as SYSTEM_ICON_PATHS } from "./SystemMessageIcon";
 import { isHealthRecordAccessMessage, moveHealthRecordItem, removeHealthRecordItem } from "../api/healthRecord";
@@ -488,18 +488,25 @@ function getGroupSenderId(msg, callCallers) {
 /** systemMessageId → caller, so consecutive calls group like messages of one sender */
 function useCallCallers(ticketId, messages) {
   const hasCalls = betaP24SenderEnabled && (messages || []).some(isVoiceCallSystemMessage);
-  const [callers, setCallers] = useState(null);
+  const toCallers = (calls) => {
+    const map = new Map();
+    for (const c of calls) {
+      if (c?.systemMessageId != null && c.callerUserId != null) map.set(String(c.systemMessageId), Number(c.callerUserId));
+    }
+    return map;
+  };
+  // the saved list first, so the groups (and their gaps) are right in the first frame
+  const [callers, setCallers] = useState(() => {
+    const known = ticketId != null ? getTicketVoiceCallsSync(ticketId) : undefined;
+    return known ? toCallers(known) : null;
+  });
   useEffect(() => {
     if (!hasCalls || ticketId == null) return undefined;
     let cancelled = false;
     const load = (force) =>
       listTicketVoiceCalls(ticketId, { force }).then((calls) => {
         if (cancelled) return;
-        const map = new Map();
-        for (const c of calls) {
-          if (c?.systemMessageId != null && c.callerUserId != null) map.set(String(c.systemMessageId), Number(c.callerUserId));
-        }
-        setCallers(map);
+        setCallers(toCallers(calls));
       });
     load(false);
     const off = subscribeToTicketVoiceCallsInvalidation((tid) => {

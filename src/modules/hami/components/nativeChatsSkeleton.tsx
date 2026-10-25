@@ -21,8 +21,11 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
         <span className="block h-[46px] w-[88px] shrink-0 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
       </div>
       <div className="flex-1" />
-      <div className="px-1.5 pb-[calc(14px+env(safe-area-inset-bottom,0px))]">
-        <span className="block h-[44px] rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
+      {/* the composer's own box: white 44px pill with the blue mic at its end */}
+      <div className="px-2 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))] pt-1">
+        <span className="flex h-[44px] items-center justify-end rounded-[22px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+          <span className="m-[3px] block size-[38px] rounded-full bg-primary" />
+        </span>
       </div>
     </div>
   ) : (
@@ -55,10 +58,28 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
     </div>
   );
 
+/**
+ * First frame of the other messenger screens (profile, settings, stories, health record): their own
+ * #efeff4 page, empty — never the chat list's rows, which used to flash before e.g. the profile.
+ */
+export const NativeScreenSkeleton = () => (
+  <div className="absolute inset-0 z-10 h-full w-full bg-[#efeff4]" role="status" aria-label="در حال بارگذاری" dir="rtl" />
+);
+
+/** Which first frame a messenger URL gets. */
+export const skeletonKindOfAsPath = (asPath: string): 'list' | 'chat' | 'screen' => {
+  const path = asPath.split(/[?#]/)[0];
+  if (/^\/_\/chats\/?$/.test(path)) return 'list';
+  if (isChatDetailAsPath(path)) return 'chat';
+  return 'screen';
+};
+
 /** The skeleton for the current URL — from the router, so the server and the first client render agree. */
 export const RouteChatsSkeleton = () => {
   const { asPath } = useRouter();
-  return <NativeChatsSkeleton chatDetail={isChatDetailAsPath(asPath)} />;
+  const kind = skeletonKindOfAsPath(asPath);
+  if (kind === 'screen') return <NativeScreenSkeleton />;
+  return <NativeChatsSkeleton chatDetail={kind === 'chat'} />;
 };
 
 /** «/_/chats/12/» is a chat; the list and «/_/chats/settings/…» are not. */
