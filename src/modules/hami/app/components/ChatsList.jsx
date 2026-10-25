@@ -1345,7 +1345,7 @@ function ChatsListContent({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden text-[15px] leading-5">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden text-[14px] leading-5">
                       <span
                         className={cn(
                           "min-w-0 truncate",
@@ -1405,7 +1405,7 @@ function ChatsListContent({
                     <div className="flex shrink-0 items-center gap-[5px]">
                       <span
                         className={cn(
-                          "flex-none whitespace-nowrap text-xs leading-5 [font-feature-settings:'ss02']",
+                          "flex-none whitespace-nowrap text-[11px] leading-5 [font-feature-settings:'ss02']",
                           isSelectedRow ? "font-medium text-primary/70" : "font-normal text-slate-400"
                         )}
                       >
@@ -1432,7 +1432,7 @@ function ChatsListContent({
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
-                    <div className="flex min-h-5 w-full min-w-0 items-center gap-1.5 text-sm font-normal leading-5 text-slate-500">
+                    <div className="flex min-h-5 w-full min-w-0 items-center gap-1.5 text-[13px] font-normal leading-5 text-slate-500">
                       {peopleLine && !hasMessagePreview && !typingStatus && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
