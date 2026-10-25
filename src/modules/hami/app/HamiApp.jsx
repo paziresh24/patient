@@ -31,6 +31,7 @@ export default function HamiApp({ children }) {
     applySplitListPaneWidthCssVar();
     // Chats saved on the phone are read before the first paint, but never wait for more than 600 ms.
     let alive = true;
+    // already started with the page (app/boot.js): usually done before this chunk even arrived
     Promise.race([
       hydrateAppDataCache().catch(() => {}),
       new Promise((resolve) => setTimeout(resolve, 600)),

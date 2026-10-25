@@ -8,11 +8,13 @@ import { fromBrowserPath } from "../utils/hamiPaths";
  */
 import { useState, useEffect } from "react";
 import { useLocation } from "../router";
-import { getApiUrl, NEED_LOGIN_EVENT } from "../api/client";
+import { NEED_LOGIN_EVENT } from "../api/client";
 import { shouldInstantBootFromLocalTicketCache } from "../utils/ticketsSidebarLocalCache";
 import { isPublicStoryViewerPath } from "../utils/storyPublicAccess";
 import TwoFaVerifyForm from "./TwoFaVerifyForm";
 import LoginModal from "./LoginModal";
+import { getSessionCheck } from "../boot";
+import { RouteChatsSkeleton } from "../../components/nativeChatsSkeleton";
 import { notifyBootShellReady } from "../utils/bootShell";
 import { useViewportHeight } from "../hooks/useViewportHeight";
 
@@ -61,19 +63,19 @@ export default function AuthGate({ children }) {
     }
 
     let cancelled = false;
-    fetch(getApiUrl("/permissions/can-participate"), { credentials: "include" })
-      .then(async (res) => {
+    // started with the page (app/boot.js), so usually already answered by now
+    getSessionCheck()
+      .then(({ status, needTwoFa: twoFa }) => {
         if (cancelled) return;
-        if (res.status === 401) {
+        if (status === 401) {
           setSessionOk(false);
           setNeedLogin(true);
           setSessionChecked(true);
           notifyBootShellReady();
           return;
         }
-        if (res.status === 403) {
-          const data = await res.clone().json().catch(() => ({}));
-          if (data && data.needTwoFa === true) {
+        if (status === 403) {
+          if (twoFa) {
             setNeedTwoFa(true);
             setSessionOk(false);
             setSessionChecked(true);
@@ -81,12 +83,6 @@ export default function AuthGate({ children }) {
             return;
           }
         }
-        setSessionOk(true);
-        setSessionChecked(true);
-        notifyBootShellReady();
-      })
-      .catch(() => {
-        if (cancelled) return;
         setSessionOk(true);
         setSessionChecked(true);
         notifyBootShellReady();
@@ -99,8 +95,8 @@ export default function AuthGate({ children }) {
   if (needTwoFa && !publicStoryViewer) {
     return <TwoFaVerifyForm onSuccess={() => window.location.reload()} />;
   }
-  /* HTML #boot-loader همان shell را نشان می‌دهد تا React آماده شود */
-  if (!sessionChecked) return null;
+  // the same first frame as the page's own, not a blank screen, while the session is checked
+  if (!sessionChecked) return <RouteChatsSkeleton />;
 
   if (needLogin && !publicStoryViewer) {
     return (

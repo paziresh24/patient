@@ -8,6 +8,8 @@ import type { ComponentType } from 'react';
  * import) and gets its own chunk; while it loads, the same skeleton as the layout shows.
  */
 export function hamiScreenPage(load: () => Promise<{ default: ComponentType }>) {
+  // start downloading the screen with the page, not after the shell has rendered it
+  if (typeof window !== 'undefined') load();
   const Screen = dynamic(load, { ssr: false, loading: () => <RouteChatsSkeleton /> });
   const Page = () => <Screen />;
   Page.getLayout = getHamiLayout;

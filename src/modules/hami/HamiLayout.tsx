@@ -18,7 +18,14 @@ import { ReactElement, ReactNode, useState } from 'react';
 
 // The messenger's shared shell (auth, user, presence, calls); its first frame is the same skeleton
 // the page shows before it, so nothing jumps.
-const HamiApp = dynamic(() => import('@/modules/hami/app/HamiApp'), {
+const loadHamiApp = () => import('@/modules/hami/app/HamiApp');
+// In the browser, the moment this page's code runs: download the shell and start its start-up
+// work (session check, saved chats) at once, side by side with the screen's own chunk.
+if (typeof window !== 'undefined') {
+  loadHamiApp();
+  import('@/modules/hami/app/boot').then(boot => boot.startHamiBoot());
+}
+const HamiApp = dynamic(loadHamiApp, {
   ssr: false,
   loading: () => <RouteChatsSkeleton />,
 });
