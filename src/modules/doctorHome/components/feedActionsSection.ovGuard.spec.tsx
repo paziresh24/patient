@@ -337,3 +337,96 @@ describe('FeedActionsSection — مسیر گارد لوتولی فقط با فل
     expect(getSwitch().checked).toBe(true);
   });
 });
+
+/** ۴۰۹ مسیر قدیمی لوتولی (پزشکِ پیایلوتِ بی‌فلگ با چت باز) — شکل واقعی بدنهٔ خطای لوتولی */
+const legacyConflict409 = () =>
+  Object.assign(new Error('Request failed with status code 409'), {
+    isAxiosError: true,
+    response: {
+      status: 409,
+      data: {
+        errors: [
+          {
+            status: '409',
+            title: 'Conflict',
+            detail: 'فعال‌سازی ویزیت آنلاین ممکن نیست: 1 چت باز بی‌پاسخ دارید. ابتدا به چت‌ها پاسخ دهید، سپس دوباره فعال کنید.',
+          },
+        ],
+      },
+    },
+  });
+
+describe('FeedActionsSection — ۴۰۹ مسیر قدیمی = شیت چت‌ها، نه توست عمومی (تصمیم مالک ۲۰۲۶-۱۰-۲۵)', () => {
+  it('فلگ خاموش + ۴۰۹ هنگام فعال‌سازی → همان مسیر گارد صدا زده می‌شود و شیت چت‌ها باز می‌شود', async () => {
+    setServicesActive(false);
+    mockToggleLegacy.mockRejectedValue(legacyConflict409());
+    mockEnableGuarded.mockResolvedValue({
+      allowed: false,
+      open_count: 1,
+      chats: [{ ticket_id: 21, book_id: 'b-21', patient_name: 'مریم نادری', hours_overdue: 3.2, chat_url: 'https://hami.paziresh24.com/tickets/21' }],
+    });
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    const sheet = await screen.findByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' });
+    expect(mockToggleLegacy).toHaveBeenCalledWith('uc-online-1', 0);
+    expect(mockEnableGuarded).toHaveBeenCalledWith('uc-online-1');
+    expect(sheet).toHaveTextContent('مریم نادری');
+    expect(getSwitch().checked).toBe(false);
+    expect(switchLooksOn()).toBe(false);
+    expect(mockSetStatus).not.toHaveBeenCalled();
+  });
+
+  it('فلگ خاموش + ۴۰۹ و پاسخ‌داده‌شدن چت‌ها در این فاصله → مسیر گارد روشن می‌کند و read-back ملاک است', async () => {
+    setServicesActive(false);
+    mockToggleLegacy.mockRejectedValue(legacyConflict409());
+    mockEnableGuarded.mockResolvedValue({ allowed: true, can_booking: '1', verified: true });
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(getSwitch().checked).toBe(true);
+    });
+    expect(mockSetStatus).toHaveBeenCalledWith('uc-online-1', 1);
+    expect(screen.queryByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' })).toBeNull();
+  });
+
+  it('فلگ خاموش + ۴۰۹ و شکست مسیر گارد → سوییچ خاموش می‌ماند و قفل نمی‌ماند', async () => {
+    setServicesActive(false);
+    mockToggleLegacy.mockRejectedValue(legacyConflict409());
+    mockEnableGuarded.mockRejectedValue(new Error('network down'));
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockEnableGuarded).toHaveBeenCalledWith('uc-online-1');
+    });
+    await waitFor(() => {
+      expect(screen.getByText('ساعات کاری، مرخصی، تعرفه')).toBeInTheDocument();
+    });
+    expect(getSwitch().checked).toBe(false);
+    expect(getSwitch()).not.toBeDisabled();
+  });
+
+  it('فلگ خاموش + خطای غیر ۴۰۹ (۵۰۰) → مسیر گارد صدا زده نمی‌شود (رفتار قبلی)', async () => {
+    setServicesActive(false);
+    mockToggleLegacy.mockRejectedValue(
+      Object.assign(new Error('500'), { isAxiosError: true, response: { status: 500, data: {} } }),
+    );
+
+    render(<FeedActionsSection />);
+    fireEvent.click(getSwitch());
+
+    await waitFor(() => {
+      expect(mockToggleLegacy).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.getByText('ساعات کاری، مرخصی، تعرفه')).toBeInTheDocument();
+    });
+    expect(mockEnableGuarded).not.toHaveBeenCalled();
+    expect(getSwitch().checked).toBe(false);
+  });
+});

@@ -70,6 +70,7 @@ import projectcss from "./plasmic.module.css"; // plasmic-import: grxNYctbMek6PL
 import sty from "./PlasmicLauncherBlocksWidgetsNelson.module.css"; // plasmic-import: kPpI69i3raKy/css
 
 import LauncherIconsLoaderIcon from "./icons/PlasmicIcon__LauncherIconsLoader"; // plasmic-import: 4lP5I8e4Rz71/icon
+import { toggleOnlineVisitFromLauncher } from "@/modules/doctorHome/utils/launcherOnlineVisitSwitch";
 
 createPlasmicElementProxy;
 
@@ -491,44 +492,18 @@ function PlasmicLauncherBlocksWidgetsNelson__RenderFunc(props: {
             (async checked => {
               const $steps = {};
 
-              $steps["api"] = true
-                ? (() => {
-                    const actionArgs = {
-                      args: [
-                        "PATCH",
-                        "https://apigw.paziresh24.com/v1/canbookingon&off",
-                        undefined,
-                        (() => {
-                          try {
-                            return {
-                              user_center_id:
-                                $state.apiRequest2.data.data[0].user_center_id,
-                              can_booking: "0"
-                            };
-                          } catch (e) {
-                            if (
-                              e instanceof TypeError ||
-                              e?.plasmicType === "PlasmicUndefinedDataError"
-                            ) {
-                              return undefined;
-                            }
-                            throw e;
-                          }
-                        })()
-                      ]
-                    };
-                    return $globalActions["Fragment.apiRequest"]?.apply(null, [
-                      ...actionArgs.args
-                    ]);
-                  })()
-                : undefined;
-              if (
-                $steps["api"] != null &&
-                typeof $steps["api"] === "object" &&
-                typeof $steps["api"].then === "function"
-              ) {
-                $steps["api"] = await $steps["api"];
-              }
+              // وضعیت واقعی سرور در سوییچ می‌نشیند (۴۰۹ گارد چت باز/خطا ⇒ برمی‌گردد) — نه optimistic
+              const serverChecked = await toggleOnlineVisitFromLauncher(
+                (() => {
+                  try {
+                    return $state.apiRequest2.data.data[0].user_center_id;
+                  } catch {
+                    return undefined;
+                  }
+                })(),
+                Boolean(checked)
+              );
+              $state._switch.checked = serverChecked;
 
               $steps["sendLog"] = true
                 ? (() => {
