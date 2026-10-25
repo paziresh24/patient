@@ -1,5 +1,5 @@
 import { ENV } from "../env";
-import { useEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
+import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
 import { betaCompactTopEnabled, useNarrowScreen } from "../utils/betaCompactTop";
@@ -1774,18 +1774,21 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     !/\[QUOTE_/.test(bodyText) &&
     !(isOptimisticFailed && message._errorMessage) &&
     !(betaCompactTopEnabled && isP24System);
-  // the spacer at the end of the text takes the real width of the time block (edited, ticks, reaction)
-  useEffect(() => {
+  // the spacer at the end of the text takes the real width of the time block (edited, ticks, reaction);
+  // measured before the first paint too, so the bubble never grows a line after it is on screen
+  useLayoutEffect(() => {
     const el = timeBlockRef.current;
     const bubble = bubbleRef.current;
     if (!isTimeInline || !el || !bubble || typeof ResizeObserver === "undefined") return undefined;
     const text = bubble.querySelector(".tg-time-spacer")?.previousElementSibling;
-    const ro = new ResizeObserver(() => {
+    const measure = () => {
       bubble.style.setProperty("--tg-time-w", `${Math.ceil(el.offsetWidth)}px`);
       if (!text) return;
       const tops = new Set([...text.getClientRects()].map((r) => Math.round(r.top)));
       bubble.toggleAttribute("data-tg-time-own-line", tops.size > 1 && /[\u0600-\u06FF]/.test(text.textContent || ""));
-    });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     if (text) ro.observe(text.parentElement);
     return () => ro.disconnect();

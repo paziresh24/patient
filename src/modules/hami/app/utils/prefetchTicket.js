@@ -3,6 +3,7 @@
  */
 
 import { getApiUrl } from "../api/client";
+import { listTicketVoiceCalls } from "../api/voiceCall";
 import { readTicketCacheSync, saveTicketCache } from "./ticketCache";
 import { toUserMessage } from "./userMessage";
 
@@ -54,6 +55,10 @@ export function loadTicketFromNetwork(ticketId) {
 
   const existing = inflight.get(id);
   if (existing) return existing;
+
+  // the chat's calls in parallel with it: call bubbles (and how they group) are known when the
+  // messages first render, instead of settling a moment later
+  void listTicketVoiceCalls(id);
 
   const promise = fetch(getApiUrl(`/tickets/${id}`), {
     method: "GET",

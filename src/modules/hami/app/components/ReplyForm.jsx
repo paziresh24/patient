@@ -438,6 +438,17 @@ async function nativePhotoToFile(photo) {
   });
 }
 
+const QUICK_REPLIES_KEY = "hami:quick-replies";
+/** { list, time } saved by the last load, or null */
+function readSavedQuickReplies() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUICK_REPLIES_KEY) || "null");
+    return Array.isArray(saved?.list) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function ReplyForm({
   ticketId,
   ticket,
@@ -681,29 +692,27 @@ export default function ReplyForm({
   const effectiveQuickReplySearch = slashQuery !== null ? slashQuery : quickReplySearch;
 
   // نسخه‌ی آزمایشی: همه‌ی پاسخ‌های سریع از اول در دست باشند، برای ردیف پرکاربردها و پیشنهاد هنگام نوشتن
-  const [allQuickReplies, setAllQuickReplies] = useState([]);
-  const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(false);
+  // kept on the device (not per tab): the row of chips is there in the first frame of a reload instead
+  // of appearing a moment later and pushing the messages up; refreshed in the background
+  const [allQuickReplies, setAllQuickReplies] = useState(() => readSavedQuickReplies()?.list ?? []);
+  const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(() => readSavedQuickReplies() != null);
   const [starterToast, setStarterToast] = useState(null);
   useEffect(() => {
     if (!betaQuickReplyEnabled || !canQuickReply) return undefined;
     let cancelled = false;
-    const load = async () => {
+    const load = async (e) => {
       try {
-        const cached = sessionStorage.getItem("quick-replies-all");
-        const cacheTime = Number(sessionStorage.getItem("quick-replies-all-time") || 0);
-        if (cached && Date.now() - cacheTime < 5 * 60 * 1000) {
-          if (!cancelled) {
-            setAllQuickReplies(JSON.parse(cached) || []);
-            setQuickRepliesLoaded(true);
-          }
-          return;
-        }
+        const saved = readSavedQuickReplies();
+        if (!e && saved && Date.now() - saved.time < 5 * 60 * 1000) return;
         const res = await fetch(getApiUrl("/quick-replies"), { credentials: "include" });
         if (!res.ok) return;
         const data = await res.json();
         const list = data?.data || [];
-        sessionStorage.setItem("quick-replies-all", JSON.stringify(list));
-        sessionStorage.setItem("quick-replies-all-time", String(Date.now()));
+        try {
+          localStorage.setItem(QUICK_REPLIES_KEY, JSON.stringify({ list, time: Date.now() }));
+        } catch {
+          // storage full: the list still works for this page
+        }
         if (!cancelled) {
           setAllQuickReplies(list);
           setQuickRepliesLoaded(true);
@@ -796,6 +805,7 @@ export default function ReplyForm({
         try {
           sessionStorage.removeItem("quick-replies-all");
           sessionStorage.removeItem("quick-replies-all-time");
+          localStorage.removeItem(QUICK_REPLIES_KEY);
         } catch {
           // ignore
         }
@@ -916,6 +926,7 @@ export default function ReplyForm({
       try {
         sessionStorage.removeItem("quick-replies-all");
         sessionStorage.removeItem("quick-replies-all-time");
+        localStorage.removeItem(QUICK_REPLIES_KEY);
       } catch {
         // ignore
       }

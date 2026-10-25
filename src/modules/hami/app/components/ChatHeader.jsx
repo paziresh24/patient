@@ -838,9 +838,10 @@ export default function ChatHeader({
             {headerSubtitle || hasHeaderBadges ? (
               <div className="flex min-w-0 items-center gap-1.5">
                 {headerSubtitle ? <span className="min-w-0 truncate text-[13px] leading-[17px] text-slate-500">{headerSubtitle}</span> : null}
-                {/* paid / quick-chat / marham: small badges after the status line */}
+                {/* paid / quick-chat / marham: small badges at the start of the line, so the status
+                    («آنلاین», «۱۶ ساعت پیش…») arriving or changing never moves them */}
                 {hasHeaderBadges ? (
-                  <div className="flex shrink-0 items-center gap-1 [&_button]:!py-0">
+                  <div className="order-first flex shrink-0 items-center gap-1 [&_button]:!py-0">
                     {showEasybookPaidIndicator && <EasybookPaidBadge onClick={onPaidBadgeClick} variant="pill" />}
                     {showQuickChatIndicator && <QuickChatIndicatorBadge onClick={onQuickChatBadgeClick} variant="pill" />}
                     {showMarhamIndicator && <MarhamIndicatorBadge onClick={onMarhamBadgeClick} variant="pill" />}

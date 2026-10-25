@@ -1312,20 +1312,16 @@ function ChatsListContent({
                   isUnread={displayUnreadCount > 0 || isMarkedUnread}
                 />
               )}
-              {selectionMode && (
-                <span
-                  className={cn(
-                    "me-2.5 flex size-[22px] flex-none items-center justify-center self-center rounded-full border-2 text-white transition-colors duration-150",
-                    isChecked ? "border-primary bg-primary" : "border-slate-300"
-                  )}
-                  aria-hidden
-                >
-                  {isChecked && (
-                    <CheckIcon className="h-3 w-3" />
-                  )}
-                </span>
-              )}
               <div className="relative flex shrink-0 items-center justify-center" data-chat-avatar>
+                {/* Telegram: a selected chat gets a check on its avatar; nothing in the row moves */}
+                {selectionMode && isChecked && (
+                  <span
+                    className="pointer-events-none absolute -bottom-0.5 -end-0.5 z-[2] flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-primary text-white"
+                    aria-hidden
+                  >
+                    <CheckIcon className="h-3 w-3" />
+                  </span>
+                )}
                 <TicketListAvatar
                   ticket={ticket}
                   currentUserRemoteId={currentUserRemoteId}

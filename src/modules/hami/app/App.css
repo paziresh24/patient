@@ -1,8 +1,10 @@
 /* App layout – full viewport with centered window on wide screens */
+/* The shell is the same flat grey as the chat, settings and the screens' skeleton (#efeff4): the old
+   blue-violet glow showed through on stories / health record and flashed between screens. */
 .app-layout {
-  --app-shell-bg: linear-gradient(165deg, #eef2f8 0%, #e7edf6 38%, #e4ebf7 100%);
-  --app-shell-glow-a: radial-gradient(ellipse 64% 42% at 8% 6%, rgba(167, 194, 255, 0.26), transparent 72%);
-  --app-shell-glow-b: radial-gradient(ellipse 58% 38% at 94% 92%, rgba(188, 159, 255, 0.22), transparent 70%);
+  --app-shell-bg: #efeff4;
+  --app-shell-glow-a: none;
+  --app-shell-glow-b: none;
   min-height: 100dvh;
   padding-top: 0;
   padding-bottom: 0;
@@ -105,19 +107,6 @@
   .app-window {
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(245, 248, 255, 0.08) 100%);
   }
-}
-
-html.app-native-shell,
-body.app-native-shell {
-  background: #e9eef8;
-}
-
-html.app-native-shell #root {
-  background: transparent;
-}
-
-html.app-native-shell .app-layout {
-  --app-shell-bg: linear-gradient(168deg, #edf2fa 0%, #e6edf8 44%, #e4ecf8 100%);
 }
 
 /* 2FA verify overlay when a request returns 403 needTwoFa */

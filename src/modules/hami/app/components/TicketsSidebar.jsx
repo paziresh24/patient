@@ -3,7 +3,8 @@
  * درخواست به tickets list API می‌زند؛ با کلیک روی هر تیکت، آن تیکت در صفحه نمایش داده می‌شود.
  */
 
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
 import { useNavigate, useLocation } from "../router";
 import { getApiUrl } from "../api/client";
@@ -772,14 +773,17 @@ export default function TicketsSidebar({
     searchBoxRef.current?.focus();
   }, []);
 
-  const handleCloseSearch = useCallback(() => {
+  const closeSearchInternal = useCallback(() => {
     setIsSearchOpen(false);
     setSearchLoading(false);
   }, []);
+  // Telegram: the phone's back button closes search (it used to leave the messenger)
+  const handleCloseSearch = useBrowserBackToClose(isSearchOpen, closeSearchInternal);
 
   const active = isListLayout ? true : isOpen;
 
-  useEffect(() => {
+  // before paint: the list's top padding matches the header in the same frame (closing search moved the rows 42px)
+  useLayoutEffect(() => {
     if (!active) return;
     const overlay = topOverlayRef.current;
     const island = headerIslandRef.current;

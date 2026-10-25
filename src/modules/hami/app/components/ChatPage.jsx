@@ -1058,21 +1058,30 @@ export default function ChatPage() {
   const [editingMessageError, setEditingMessageError] = useState(null);
   const [editingMessageId, setEditingMessageId] = useState(null);
   const [selectionMode, setSelectionMode] = useState(false);
+  const selectionModeRef = useRef(false);
+  selectionModeRef.current = selectionMode;
   const [selectedMessageIds, setSelectedMessageIds] = useState(() => new Set());
 
-  const handleExitSelectionMode = useCallback(() => {
+  const exitSelectionModeInternal = useCallback(() => {
     setSelectionMode(false);
     setSelectedMessageIds(new Set());
   }, []);
+  // Telegram: the phone's back button leaves selection, not the chat
+  const handleExitSelectionMode = useBrowserBackToClose(selectionMode, exitSelectionModeInternal);
 
+  const selectionEnteredAtRef = useRef(0);
   const handleEnterSelectionMode = useCallback((message) => {
     if (!isMessageForwardable(message)) return;
+    selectionEnteredAtRef.current = Date.now();
     setSelectionMode(true);
     setSelectedMessageIds(new Set([Number(message.id)]));
   }, []);
 
   const handleToggleMessageSelection = useCallback((message) => {
     if (!isMessageForwardable(message)) return;
+    // the finger lifting off the long-press is not a tap: it used to unselect the message at once
+    // (or select the bubble that had slid under it)
+    if (Date.now() - selectionEnteredAtRef.current < 600) return;
     const msgId = Number(message.id);
     if (!msgId || Number.isNaN(msgId)) return;
     setSelectedMessageIds((prev) => {
@@ -2665,10 +2674,15 @@ export default function ChatPage() {
     };
   }, [id, messages?.length]);
 
-  useEffect(() => {
+  // measured before the first paint: the list's padding is right in the first frame (it used to
+  // paint with the 120px default and then move the messages)
+  useLayoutEffect(() => {
     const el = composeRef.current;
     if (!el) return;
     const updateHeight = () => {
+      // Telegram: selecting messages swaps the composer for the selection bar without moving the
+      // chat — the list keeps the composer's space while selecting
+      if (selectionModeRef.current) return;
       const h = el.getBoundingClientRect().height;
       setComposeHeight((prev) => {
         const next = Math.max(80, Math.ceil(h) + 4);
@@ -2858,7 +2872,7 @@ export default function ChatPage() {
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = topOverlayRef.current;
     if (!el) return;
     const updateHeight = () => {
