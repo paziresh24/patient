@@ -288,11 +288,11 @@
   padding-bottom: calc(16px + var(--hami-bottom-inset, 0px));
 }
 
-/* Chat background: the same flat light grey as hami.paziresh24.com */
+/* Chat background: the same grey as the profile (settings) page, #EFEFF4 */
 .chat-page,
 .chat-page-skeleton,
 .chats-shell__wallpaper {
-  background-color: #f8f8f8;
+  background-color: #efeff4;
   background-image: none;
 }
 
