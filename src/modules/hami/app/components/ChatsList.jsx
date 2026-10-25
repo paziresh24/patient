@@ -1445,12 +1445,12 @@ function ChatsListContent({
                   const typingStatus = statusMap && otherIds.length ? otherIds.map((rid) => statusMap.get(rid)).find(Boolean) : null;
                   const hasMessagePreview =
                     Boolean(formattedPreview.html || getPreview(rawPreview) || ticket.last_message_attachment || ticket.last_message_owner);
-                  const showPeopleSep = false;
+                  const showPeopleSep = Boolean(peopleLine && (typingStatus || hasMessagePreview));
                   const showPreview = peopleLine || hasMessagePreview || isActive || typingStatus;
                   if (!showPreview) return null;
                   return (
                     <div className="flex min-h-5 w-full min-w-0 items-center gap-1.5 text-[13px] font-normal leading-5 text-slate-500">
-                      {peopleLine && !hasMessagePreview && !typingStatus && (
+                      {peopleLine && (
                         <span
                           className="inline-flex min-w-0 max-w-[min(48%,140px)] shrink-0 items-center [@media(max-width:420px)]:max-w-[min(52%,120px)]"
                           title={peopleLine}
@@ -1525,7 +1525,7 @@ function ChatsListContent({
                           <span className="inline-block size-2.5 rounded-full bg-primary" />
                         </span>
                       )}
-                      {isPinned && !hideNames && !(showWaitingDot && isActive && ticket.ticket_status != null) && !isMarkedUnread && !(displayUnreadCount > 0) && (
+                      {isPinned && !hideNames && (
                         <span className={cn(STATUS_ICONS, "text-slate-400 [&_svg]:size-[18px] [&_svg]:rotate-45")} title="سنجاق شده" aria-label="سنجاق شده">
                           <IconPin />
                         </span>

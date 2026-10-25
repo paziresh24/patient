@@ -1472,7 +1472,17 @@ export default function MessageAttachments({
                     audioToTextLoading={audioToTextLoadingKey === attachmentKey}
                     uploadProgress={showUploadOverlay ? uploadPercent : null}
                     onCancelUpload={showUploadOverlay ? handleCancelOutboundUpload : undefined}
-                    // Telegram: download / share live in the message menu, the bubble keeps only «to text»
+                    onDownload={
+                      !showUploadOverlay && isAttachmentDownloadable(att)
+                        ? () => handleAudioDownload(att, validUrl, cleanFilename)
+                        : undefined
+                    }
+                    onShare={
+                      !showUploadOverlay && isAttachmentDownloadable(att)
+                        ? () => handleAudioShare(att, validUrl, cleanFilename)
+                        : undefined
+                    }
+                    // ضبط تماس: قبل از اشتراک تأیید می‌گیرد
                     shareNeedsConfirm={
                       audioKindFromName(att.name || att.filename || validUrl) === "safeCall"
                     }

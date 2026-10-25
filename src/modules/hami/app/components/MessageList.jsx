@@ -102,8 +102,10 @@ import CheckCircleIcon from "../icons/CheckCircleIcon";
 import ForwardIcon from "../icons/ForwardIcon";
 import DownloadIcon from "../icons/DownloadIcon";
 import { ShareIcon } from "@/common/components/icons/share";
-import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
+import { fetchAttachmentBlob, triggerBlobDownload } from "../utils/fetchAttachmentBlob";
 import { shareOrDownloadBlob } from "../utils/fileShare";
+import { audioKindFromName } from "../utils/audioDownload";
+import { RecordingShareConfirm } from "./FileShareButton";
 import PinIcon from "../icons/PinIcon";
 import FolderMoveIcon from "../icons/FolderMoveIcon";
 import FolderRemoveIcon from "../icons/FolderRemoveIcon";
@@ -1633,7 +1635,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const viewerIsParticipant =
     ticket?.viewer_remote_id != null &&
     [ticket?.owner?.remote_id, ticket?.assignee?.remote_id].some((rid) => rid != null && Number(rid) === Number(ticket.viewer_remote_id));
-  const hasSenderHeader = (!isMine && showSenderInfo && !isAutoReply && !viewerIsParticipant) || isAutoReply;
+  // only hide when the sender is the other side of the two-person chat; other staff, bots and former owners keep name/avatar
+  const senderIsParticipant =
+    senderId != null &&
+    !isFormerOwnerMessage &&
+    [ticket?.owner?.remote_id, ticket?.assignee?.remote_id].some((rid) => rid != null && Number(rid) === Number(senderId));
+  const hideSenderInfo = viewerIsParticipant && senderIsParticipant;
+  const hasSenderHeader = (!isMine && showSenderInfo && !isAutoReply && !hideSenderInfo) || isAutoReply;
   const isShortTextMessage = isShortMessageText(bodyText);
   // Telegram: the time sits on the last text line when it fits, else on a line of its own at the bubble's bottom end.
   // An invisible spacer as wide as the time block ends the text; the real time block is pinned to the corner.
@@ -2393,6 +2401,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // و غیرسیستمی همیشه یکسان بماند؛ وگرنه React با خطای #300 کرش می‌کند.
   if (message.system) {
     const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
+    // OFF_HOURS_NOTICE stays a two-line white card (its bold first line does not fit a chip)
+    const isOffHoursCard = message.system === "OFF_HOURS_NOTICE";
+    const isSystemCard = hasQuickChatAction || isOffHoursCard;
+    // Telegram chip shows no time; tapping the chip shows it instead
+    const isPlainSystemChip =
+      !isSystemCard &&
+      !isVoiceCallSystemMessage(message) &&
+      !(healthRecord.enabled && isHealthRecordAccessMessage(message));
     const systemNode = (
       <div
         className="message-item relative mb-0 mt-2 flex shrink-0 items-end justify-center gap-1.5 overflow-visible px-2.5"
@@ -2401,12 +2417,21 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         <div
           className={classNames(
             "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
-            hasQuickChatAction
+            betaP24SenderEnabled && "message-item__system-bubble--stacked",
+            isSystemCard
               ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
               : betaP24SenderEnabled
                 ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
                 : classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
           )}
+          onClick={
+            isPlainSystemChip
+              ? (e) => {
+                  if (e.target.closest("a[href], button")) return;
+                  showTimeTooltip(e, message.created_at);
+                }
+              : undefined
+          }
         >
           {healthRecord.enabled && isHealthRecordAccessMessage(message) ? (
             <HealthRecordAccessCard message={message} ticketId={ticketId ?? message.ticket_id} />
@@ -2485,7 +2510,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           ) : (
             bodyHtml && (
               <>
-              <span className="inline-flex items-center gap-1.5">
+              <span
+                className={classNames(
+                  "inline-flex items-center gap-1.5",
+                  // in the chip the icon shrinks to the text line so the chip keeps its height
+                  !isSystemCard && "[&>span:first-child]:h-[18px] [&>span:first-child]:w-[18px] [&>span:first-child>svg]:h-3 [&>span:first-child>svg]:w-3"
+                )}
+              >
+                <SystemMessageIcon message={message} />
                 <span
                   className={classNames(
                           "whitespace-pre-wrap [word-break:break-word]",
@@ -2509,7 +2541,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             className={classNames(
               "message-timestamp inline-flex shrink-0 items-center justify-start gap-0.5 text-slate-400 [direction:rtl]",
               // Telegram service messages carry no time; quick-chat cards (white) keep theirs
-              !hasQuickChatAction && !isVoiceCallSystemMessage(message) && "!hidden",
+              !isSystemCard && !isVoiceCallSystemMessage(message) && "!hidden",
               betaP24SenderEnabled
                 ? "m-0 text-[11px] before:me-1 before:content-['·']"
                 : "mt-0 text-[9px] md:mt-0.5 md:text-[10px]"
@@ -2594,7 +2626,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             {DOUBLE_TAP_LIKE_CHAR}
           </span>
         )}
-        {!isMine && showSenderInfo && !isAutoReply && !viewerIsParticipant && (
+        {!isMine && showSenderInfo && !isAutoReply && !hideSenderInfo && (
           <span
             className={classNames(
               "mb-0.5 block text-[11px] font-semibold text-slate-600 md:mb-1 md:text-xs",
@@ -2698,12 +2730,18 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                 <span className="me-1 whitespace-nowrap opacity-80">ویرایش‌شده</span>
               ) : null}
               {/* Telegram: incoming bubbles show only the time (tap it for the full date) */}
-              <span
-                className={!isMine ? "cursor-pointer" : undefined}
-                onClick={!isMine ? (e) => showTimeTooltip(e, message.created_at, null) : undefined}
-              >
-                {formatClockTime(message.created_at)}
-              </span>
+              {!isMine ? (
+                <button
+                  type="button"
+                  className="cursor-pointer border-none bg-transparent p-0 font-[inherit] text-inherit [line-height:inherit]"
+                  aria-label="نمایش تاریخ و زمان"
+                  onClick={(e) => showTimeTooltip(e, message.created_at, null)}
+                >
+                  {formatClockTime(message.created_at)}
+                </button>
+              ) : (
+                <span>{formatClockTime(message.created_at)}</span>
+              )}
               {canCancelOutboundUpload ? null : isMine && isOptimisticPending ? (
               <span
                 className={classNames(TS_ICON_BASE, tsIconClass)}
@@ -2848,7 +2886,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>
       )}
-      {!isMine && showSenderInfo && !isP24System && !viewerIsParticipant && (() => {
+      {!isMine && showSenderInfo && !isP24System && !hideSenderInfo && (() => {
         const colorId =
           assigneeAvatarId != null ? assigneeAvatarId : senderId;
         const avatarEl = (
@@ -2881,7 +2919,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           </div>
         );
       })()}
-      {!isMine && !showSenderInfo && !isP24System && !viewerIsParticipant && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
+      {!isMine && !showSenderInfo && !isP24System && !hideSenderInfo && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
     </div>
   );
 });
@@ -2945,6 +2983,31 @@ const MessageList = forwardRef(function MessageList({
   const highlightTimeoutRef = useRef(null);
   const [actionsMenu, setActionsMenu] = useState(getClosedActionsMenuState);
   const [downloadingAudioMessageId, setDownloadingAudioMessageId] = useState(null);
+  // ضبط تماس: صداهای منتظرِ تأیید قبل از اشتراک
+  const [recordingShareAudios, setRecordingShareAudios] = useState(null);
+  /** همه‌ی صداهای پیام را یکجا به اشتراک می‌گذارد؛ اگر نشد، دانلود می‌کند. */
+  const shareMessageAudios = useCallback(async (audios) => {
+    if (!audios?.length) return;
+    try {
+      const blobs = await Promise.all(audios.map((att) => fetchAttachmentBlob(att)));
+      const names = audios.map((att) => getAttachmentDownloadName(att, "audio-file"));
+      if (blobs.length === 1) {
+        await shareOrDownloadBlob(blobs[0], names[0]);
+        return;
+      }
+      const files =
+        typeof File === "function"
+          ? blobs.map((blob, i) => new File([blob], names[i], { type: blob.type || "audio/mpeg" }))
+          : [];
+      if (files.length && navigator.canShare?.({ files })) {
+        await navigator.share({ files });
+      } else {
+        blobs.forEach((blob, i) => triggerBlobDownload(blob, names[i]));
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") showErrorToast("اشتراک‌گذاری فایل صوتی ممکن نشد.");
+    }
+  }, []);
   const actionsMenuBtnRef = useRef(null);
   const actionsMenuPortalRef = useRef(null);
   const actionsMenuOpenedAtRef = useRef(0);
@@ -4065,17 +4128,16 @@ const MessageList = forwardRef(function MessageList({
                 data-action="share"
                 className={classNames(MENU_ITEM, "order-6")}
                 role="menuitem"
-                onClick={async () => {
+                onClick={() => {
                   const audios = getDownloadableAudioAttachments(actionsMenuMsg);
                   finishActionsMenuSelection();
-                  const att = audios[0];
-                  if (!att) return;
-                  try {
-                    const blob = await fetchAttachmentBlob(att);
-                    await shareOrDownloadBlob(blob, getAttachmentDownloadName(att, "audio-file"));
-                  } catch (error) {
-                    if (error?.name !== "AbortError") showErrorToast("اشتراک‌گذاری فایل صوتی ممکن نشد.");
-                  }
+                  if (!audios.length) return;
+                  // ضبط تماس صدای طرف مقابل را هم دارد: اول تأیید
+                  const hasCallRecording = audios.some(
+                    (att) => audioKindFromName(att.name || att.filename || att.url) === "safeCall"
+                  );
+                  if (hasCallRecording) setRecordingShareAudios(audios);
+                  else shareMessageAudios(audios);
                 }}
               >
                 <ShareIcon className="h-4 w-4" aria-hidden />
@@ -4252,6 +4314,15 @@ const MessageList = forwardRef(function MessageList({
           </div>
         </div>
       </Modal>
+      <RecordingShareConfirm
+        opened={!!recordingShareAudios}
+        onCancel={() => setRecordingShareAudios(null)}
+        onConfirm={() => {
+          const audios = recordingShareAudios;
+          setRecordingShareAudios(null);
+          shareMessageAudios(audios);
+        }}
+      />
       {healthRecordState.enabled && (
         <MoveToFolderSheet
           open={!!healthRecordMoveItem}

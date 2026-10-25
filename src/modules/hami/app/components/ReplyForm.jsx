@@ -2132,6 +2132,7 @@ export default function ReplyForm({
   const hasFloatingSend =
     Boolean(text.trim()) ||
     uploadedFiles.length > 0 ||
+    Boolean(quotedMessage) ||
     isEditing;
   const primaryActionIsSend = hasFloatingSend || isAudioMode;
   const primaryActionLabel = isAudioMode
@@ -2572,13 +2573,14 @@ export default function ReplyForm({
         </div>
       )}
       <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[22px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
-        {!isAudioMode && tagsIslandCollapsed && !(qrChipRowShown && hasComposeIndicators) && !typedPrefix &&
+        {!isAudioMode && tagsIslandCollapsed &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
             composeIndicators?.showQuickChat ||
             composeIndicators?.showMarham) && (
           <div className={cn("order-2 shrink-0", !betaMobile && "relative")}>
-            {composeIndicators &&
+            {/* indicators hide while the chip row shows them or "/" is typed; ⋮ stays */}
+            {!(qrChipRowShown && hasComposeIndicators) && !typedPrefix && composeIndicators &&
               (composeIndicators.showPaid ||
                 composeIndicators.showQuickChat ||
                 composeIndicators.showMarham) && (
@@ -2762,7 +2764,7 @@ export default function ReplyForm({
                   <kbd className="pointer-events-none absolute bottom-1.5 end-1 z-[2] hidden rounded-md border border-slate-300 bg-white px-1.5 py-px font-[inherit] text-[10px] font-semibold leading-4 tracking-wide text-slate-500 [@media(min-width:769px)_and_(hover:hover)_and_(pointer:fine)]:inline-flex">Tab</kbd>
                   <button
                     type="button"
-                    className="absolute bottom-1 end-0.5 z-[3] flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary [-webkit-tap-highlight-color:transparent] active:scale-95 md:hidden"
+                    className="absolute bottom-1 end-0.5 z-[3] h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary [-webkit-tap-highlight-color:transparent] active:scale-95 hidden [@media(max-width:768px)]:flex [@media(pointer:coarse)]:flex"
                     onMouseDown={(e) => e.preventDefault()}
                     onPointerDown={preventControlFocusSteal}
                     onClick={acceptCopilotDraft}

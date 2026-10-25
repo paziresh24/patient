@@ -745,7 +745,20 @@ export default function ChatHeader({
             alt={otherName || ""}
           />
         </button>
-        {false && showAvatarOnlineDot && (
+        {/* other chats with this person: «N گفتگو», shrinks to the count after a moment */}
+        {showOtherChatsMenuItem && (
+          <button
+            type="button"
+            className="chat-header__avatar-other-chats absolute -bottom-1 -start-1 z-[1] flex h-4 min-w-4 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap rounded-full border-[1.5px] border-white bg-primary px-1 text-[10px] font-semibold leading-none text-white active:opacity-80"
+            onClick={handleOpenOtherPerson}
+            title={otherChatsTitle}
+            aria-label={`مشاهده پروفایل — ${otherChatsTitle}`}
+          >
+            <span>{otherChatsCountLabel}</span>
+            {!otherChatsBadgeCompact && <span>گفتگو</span>}
+          </button>
+        )}
+        {showAvatarOnlineDot && (
           <span
             className={classNames(
               "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
@@ -795,6 +808,12 @@ export default function ChatHeader({
     </>
   ) : undefined;
 
+  // ticket title leads the line under the name (« · » before the status)
+  const showConversationTitle = Boolean(otherPerson && conversationTitle && !betaCompactTopEnabled);
+  const hasSubtitleStatus = Boolean(
+    otherPerson && (typingStatus || connectionLine || otherIsOnline || lastSeenText || compactAppt)
+  );
+
   const hasHeaderBadges = !!(showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator);
 
   const headerTitle = otherPerson
@@ -838,7 +857,7 @@ export default function ChatHeader({
           {headerAvatar}
           {/* tapping the name opens the chat's info sheet (appointment details), as on hami.paziresh24.com */}
           <div
-            className="flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
+            className="chat-header__info-pill flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
             role="button"
             tabIndex={0}
             aria-label="اطلاعات گفتگو"
@@ -849,9 +868,23 @@ export default function ChatHeader({
           >
             {/* the name keeps the whole line, as in Telegram */}
             <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900">{headerTitle}</span>
-            {headerSubtitle || hasHeaderBadges ? (
+            {headerSubtitle || hasHeaderBadges || showConversationTitle ? (
               <div className="flex min-w-0 items-center gap-1.5">
-                {headerSubtitle ? <span className="min-w-0 truncate text-[13px] leading-[17px] text-slate-500">{headerSubtitle}</span> : null}
+                {showConversationTitle || headerSubtitle ? (
+                  <div className="flex min-w-0 items-center text-[13px] leading-[17px] text-slate-500">
+                    {showConversationTitle ? (
+                      <span className="min-w-0 truncate" title={conversationTitle}>
+                        {conversationTitle}
+                      </span>
+                    ) : null}
+                    {showConversationTitle && hasSubtitleStatus ? <span className="shrink-0 px-1">·</span> : null}
+                    {headerSubtitle ? (
+                      <span className={classNames("min-w-0 truncate", showConversationTitle && "max-w-[65%] shrink-0")}>
+                        {headerSubtitle}
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
                 {/* paid / quick-chat / marham: small badges at the start of the line, so the status
                     («آنلاین», «۱۶ ساعت پیش…») arriving or changing never moves them */}
                 {hasHeaderBadges ? (
