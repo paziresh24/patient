@@ -23,7 +23,7 @@ import { isMarhamTicket, isQuickChatTicket, isTicketAssigneeViewer } from "../ut
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { isBrowserOffline } from "../utils/offline";
-import { peekTicketMessages, prefetchTicket, seedTicketStubFromListItem } from "../utils/prefetchTicket";
+import { peekTicketMessages, seedTicketStubFromListItem } from "../utils/prefetchTicket";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import {
   shareTicketLink,
@@ -910,8 +910,9 @@ function ChatsListContent({
   const showInitialSkeleton = loading && tickets.length === 0 && !error;
 
   const warmTicketForOpen = useCallback((ticket) => {
+    // a touch is not an open yet (scroll, long-press peek): only the read-only messages route
     seedTicketStubFromListItem(ticket, currentUserRemoteId);
-    prefetchTicket(ticket.id);
+    void peekTicketMessages(ticket, currentUserRemoteId);
   }, [currentUserRemoteId]);
 
   // the first chats' latest messages, once the list has settled: opening one then shows its
