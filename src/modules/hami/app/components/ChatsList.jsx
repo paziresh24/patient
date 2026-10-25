@@ -23,7 +23,7 @@ import { isMarhamTicket, isQuickChatTicket, isTicketAssigneeViewer } from "../ut
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { isBrowserOffline } from "../utils/offline";
-import { prefetchTicket, seedTicketStubFromListItem } from "../utils/prefetchTicket";
+import { peekTicketMessages, prefetchTicket, seedTicketStubFromListItem } from "../utils/prefetchTicket";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import {
   shareTicketLink,
@@ -913,6 +913,25 @@ function ChatsListContent({
     seedTicketStubFromListItem(ticket, currentUserRemoteId);
     prefetchTicket(ticket.id);
   }, [currentUserRemoteId]);
+
+  // the first chats' latest messages, once the list has settled: opening one then shows its
+  // messages at once instead of an empty chat for the server round trip
+  useEffect(() => {
+    if (loading || !tickets.length) return undefined;
+    const top = tickets.slice(0, 10);
+    let cancelled = false;
+    const run = async () => {
+      for (let i = 0; i < top.length && !cancelled; i += 2) {
+        if (document.visibilityState === "hidden") return;
+        await Promise.all(top.slice(i, i + 2).map((t) => peekTicketMessages(t, currentUserRemoteId)));
+      }
+    };
+    const timer = setTimeout(run, 1200);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [tickets, loading, currentUserRemoteId]);
 
   useEffect(() => {
     if (!topContent) return;

@@ -3,7 +3,7 @@
  */
 
 import { getApiUrl } from "../api/client";
-import { listTicketVoiceCalls } from "../api/voiceCall";
+import { isVoiceCallSystemMessage, listTicketVoiceCalls } from "../api/voiceCall";
 import { readTicketCacheSync, saveTicketCache } from "./ticketCache";
 import { toUserMessage } from "./userMessage";
 
@@ -164,4 +164,47 @@ export function prefetchTicket(ticketId) {
   if (inflight.has(id)) return;
 
   void loadTicketFromNetwork(id);
+}
+
+const peekInflight = new Set();
+
+/**
+ * Latest messages of a chat the user has not opened yet, so it opens with its messages on screen.
+ * GET /tickets/:id/messages only reads: unlike GET /tickets/:id it does not mark the chat seen or
+ * change its status. The result is a list stub; opening the chat still loads (and marks) it fully.
+ */
+export function peekTicketMessages(listTicket, viewerRemoteId = null) {
+  const id = listTicket?.id != null ? String(listTicket.id) : "";
+  if (!id || inflight.has(id) || peekInflight.has(id)) return Promise.resolve();
+
+  const stamp = String(listTicket.last_message_created_at ?? listTicket.updated_at ?? "");
+  const existing = readTicketCacheSync(id);
+  if (existing?.contents?.length && (!existing._listStub || existing._peekedFor === stamp)) {
+    return Promise.resolve();
+  }
+
+  peekInflight.add(id);
+  return fetch(getApiUrl(`/tickets/${id}/messages`), { method: "GET", credentials: "include" })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const messages = data?.status === "OK" ? data.data?.messages : null;
+      if (!Array.isArray(messages)) return;
+      // opened (and fully loaded) while this was on the way: that copy is newer
+      const now = readTicketCacheSync(id);
+      if (now?.contents?.length && !now._listStub) return;
+      if (messages.some(isVoiceCallSystemMessage)) void listTicketVoiceCalls(id);
+      void saveTicketCache(id, {
+        ...listTicket,
+        id: listTicket.id,
+        viewer_remote_id: listTicket.viewer_remote_id ?? viewerRemoteId ?? undefined,
+        contents: messages,
+        contents_has_older: Boolean(data.data.has_older),
+        _listStub: true,
+        _peekedFor: stamp,
+      });
+    })
+    .catch(() => {})
+    .finally(() => {
+      peekInflight.delete(id);
+    });
 }
