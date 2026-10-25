@@ -994,7 +994,7 @@ export default function TicketsSidebar({
               <div className="flex w-full min-w-0 flex-col">
                 {/* title on the start side, the search button on the end side, the folder chips under them */}
                 <div className="flex h-14 items-center justify-between gap-2">
-                  <h2 className="tickets-sidebar__beta-title m-0 min-w-0 truncate text-start text-[22px] font-bold text-slate-900">
+                  <h2 className="tickets-sidebar__beta-title m-0 min-w-0 truncate text-start text-[20px] font-semibold text-slate-900">
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} className="connection-line--title" />
                     ) : (

@@ -1349,7 +1349,7 @@ function ChatsListContent({
                       <span
                         className={cn(
                           "min-w-0 truncate",
-                          isSelectedRow ? "font-semibold text-primary" : "font-semibold text-slate-900"
+                          isSelectedRow ? "font-medium text-primary" : "font-medium text-slate-900"
                         )}
                         title={rowParts.conversationTitle}
                       >
