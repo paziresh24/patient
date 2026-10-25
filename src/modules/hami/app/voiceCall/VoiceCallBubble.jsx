@@ -45,7 +45,7 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
 
   return (
     <div
-      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call ${isGrouped ? "mt-0.5" : "mt-2"} flex w-full px-[11px] ${out ? "justify-start" : "justify-end"}`}
+      className={`message-item ${out ? "message-item--owner" : "message-item--other"} message-item--call ${isGrouped ? "mt-1.5" : "mt-2"} flex w-full px-[11px] ${out ? "justify-start" : "justify-end"}`}
       data-message-id={message.id ?? message._messageKey}
     >
       {/* Telegram: 17px corners, 6px on the caller side inside a group; only the last one has the tail */}
