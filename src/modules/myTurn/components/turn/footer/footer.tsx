@@ -166,9 +166,10 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
   const refundChoice = useRefundDestinationChoice({
     bookId: id,
     isOpen: removeTurnProp.isOpen,
+    // notRefundable (refundable=0 فهرست نوبت‌ها) هم همان مهلت است؛ برای ویزیت آنلاین (مثلاً نوبت expired) اعمال نمی‌شود.
     eligible:
       !isRequestVisitTurn &&
-      !notRefundable &&
+      (isOnlineVisitTurn || !notRefundable) &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
       (isOnlineVisitTurn || !!cancellationPolicy?.refundable),
