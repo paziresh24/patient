@@ -48,6 +48,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
+import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthMe } from '../apis/doctorAccount';
 import { shouldShowPrescriptionInsuranceUi } from '../apis/prescriptionInsurances';
@@ -389,7 +390,30 @@ export const DoctorProfileSettings = () => {
     enabled: !!slug,
     staleTime: Infinity,
   });
-  const showPrescription = medicalCode.isSuccess && shouldShowPrescriptionInsuranceUi(medicalCode.data?.medical_code);
+  // the last answer is kept on the device: the row is there in the first frame instead of arriving
+  // and pushing the sections below it down
+  const medicalCodeKey = slug ? `doctorMedicalCode:${slug}` : null;
+  // read before the first paint, after hydration (the server never knows it)
+  const [savedMedicalCode, setSavedMedicalCode] = useState<string | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!medicalCodeKey) return;
+    try {
+      setSavedMedicalCode(window.localStorage.getItem(medicalCodeKey));
+    } catch {
+      setSavedMedicalCode(null);
+    }
+  }, [medicalCodeKey]);
+  useEffect(() => {
+    if (!medicalCodeKey || !medicalCode.isSuccess) return;
+    try {
+      window.localStorage.setItem(medicalCodeKey, String(medicalCode.data?.medical_code ?? ''));
+    } catch {
+      // storage full: only the first frame is affected
+    }
+  }, [medicalCodeKey, medicalCode.isSuccess, medicalCode.data?.medical_code]);
+  const showPrescription = medicalCode.isSuccess
+    ? shouldShowPrescriptionInsuranceUi(medicalCode.data?.medical_code)
+    : savedMedicalCode != null && shouldShowPrescriptionInsuranceUi(savedMedicalCode);
 
   const renderScreen = (id: ScreenId) => {
     if (id === 'account') {
