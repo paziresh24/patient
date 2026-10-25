@@ -140,6 +140,16 @@ function saveTicketsToStorage(tickets, hasMore, currentPage) {
   void saveTicketsSidebarCache(tickets, hasMore, currentPage);
 }
 
+const PROFILE_SECTIONS_KEY = "hami:profile-sections";
+function readSavedProfileSections() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROFILE_SECTIONS_KEY) || "null");
+    return saved && typeof saved === "object" ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function TicketsSidebar({
   isOpen,
   onClose,
@@ -193,7 +203,17 @@ export default function TicketsSidebar({
   const [searchNoMore, setSearchNoMore] = useState(false);
   const [searchLoadingMore, setSearchLoadingMore] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [profileSections, setProfileSections] = useState(null); // { short, long, tags, links }
+  // { short, long, tags, links } — the last answer is kept on the device, so the «complete your
+  // profile» banner is in the list's first frame instead of pushing every row down when it arrives
+  const [profileSections, setProfileSectionsState] = useState(readSavedProfileSections);
+  const setProfileSections = useCallback((sections) => {
+    setProfileSectionsState(sections);
+    try {
+      localStorage.setItem(PROFILE_SECTIONS_KEY, JSON.stringify(sections));
+    } catch {
+      // storage full: the banner still works for this page
+    }
+  }, []);
   const [profileBannerDismissed, setProfileBannerDismissed] = useState(false);
   // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفتگوهای بارگذاری‌شده
   const [betaListFilter, setBetaListFilter] = useState("all");

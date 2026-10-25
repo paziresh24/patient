@@ -755,7 +755,23 @@ function ChatsListContent({
   const typing = useTyping();
   const { openProfile } = useUserProfileModal();
   const isOnline = presence?.isOnline ?? (() => false);
-  const [avatarImages, setAvatarImages] = useState({});
+  // پر کردن آواتارها بر اساس داده‌ای که از بکند همراه لیست تیکت‌ها برمی‌گردد — in the same render as the
+  // rows (it used to be an effect, so every row drew its letter first and the photo a frame later)
+  const avatarImages = useMemo(() => {
+    const next = {};
+    if (isBrowserOffline()) return next;
+    const applyFromUser = (user) => {
+      if (!user?.remote_id || user.hide_avatar) return;
+      if (next[user.remote_id] !== undefined) return;
+      next[user.remote_id] = getPazireshAvatarUrl(user.remote_id);
+    };
+    tickets.forEach((ticket) => {
+      applyFromUser(ticket.owner);
+      applyFromUser(ticket.assignee);
+      applyFromUser(ticket._searchParticipant);
+    });
+    return next;
+  }, [tickets]);
   const mergedAvatarImages = useMemo(
     () => ({ ...(externalAvatarImages || {}), ...avatarImages }),
     [externalAvatarImages, avatarImages]
@@ -843,26 +859,6 @@ function ChatsListContent({
     ticketId: null,
     fired: false,
   });
-
-  // پر کردن کش آواتارها بر اساس داده‌ای که از بکند همراه لیست تیکت‌ها برمی‌گردد
-  useEffect(() => {
-    if (isBrowserOffline()) return;
-    if (!tickets.length) return;
-    setAvatarImages((prev) => {
-      const next = { ...prev };
-      tickets.forEach((ticket) => {
-        const applyFromUser = (user) => {
-          if (!user?.remote_id || user.hide_avatar) return;
-          if (next[user.remote_id] !== undefined) return;
-          next[user.remote_id] = getPazireshAvatarUrl(user.remote_id);
-        };
-        applyFromUser(ticket.owner);
-        applyFromUser(ticket.assignee);
-        applyFromUser(ticket._searchParticipant);
-      });
-      return next;
-    });
-  }, [tickets]);
 
   useEffect(() => {
     if (!selectionMode) return undefined;
