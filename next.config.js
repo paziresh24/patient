@@ -366,6 +366,8 @@ const nextConfig = {
         source: '/robots.txt',
         destination: '/api/robots',
       },
+      // DR-43: neighbourhood listing pages (built from search-service's areas index; empty-but-valid on failure).
+      { source: '/sitemap-areas.xml', destination: '/api/sitemap-areas' },
       // Googlebot and browsers request /favicon.ico at the hostname root.
       // Keep this rewrite even if public/favicon.ico is missing from a given image.
       // trailingSlash:true can send some crawlers to /favicon.ico/.

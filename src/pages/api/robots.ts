@@ -12,5 +12,5 @@ export default function handler(req: NextApiRequest, res: NextApiResponse) {
   if (publicRuntimeConfig.NO_INDEX === 'true' || hostname !== 'www.paziresh24.com') {
     return res.send(`User-agent: *\nDisallow: /`);
   }
-  return res.send(`User-agent: *\nDisallow: *utm_*\nDisallow: /index.php/user/*\n\nUser-agent: Googlebot-Image\nDisallow: /user_images/*.jpg`);
+  return res.send(`User-agent: *\nDisallow: *utm_*\nDisallow: /index.php/user/*\n\nUser-agent: Googlebot-Image\nDisallow: /user_images/*.jpg\n\nSitemap: https://www.paziresh24.com/sitemap-areas.xml`);
 }

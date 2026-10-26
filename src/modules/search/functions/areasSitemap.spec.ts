@@ -1,0 +1,43 @@
+import { areaSitemapUrls, buildAreasSitemap, rowsOf } from './areasSitemap';
+
+const row = (o: object = {}) => ({ city: 'tehran', gexp: 'dermatology', area: 'vanak', count: 5, indexable: true, ...o });
+
+describe('areas sitemap (DR-43)', () => {
+  it('lists indexable rows with ≥3 doctors, no lastmod', () => {
+    const xml = buildAreasSitemap([row(), row({ area: 'saadat-abad', count: 3 })]);
+    expect(xml).toContain('<loc>https://www.paziresh24.com/s/tehran/dermatology/vanak/</loc>');
+    expect(xml).toContain('<loc>https://www.paziresh24.com/s/tehran/dermatology/saadat-abad/</loc>');
+    expect(xml).not.toContain('lastmod');
+    expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
+  });
+
+  it('leaves out thin, non-indexable and malformed rows', () => {
+    const urls = areaSitemapUrls([
+      row({ count: 2 }),
+      row({ area: 'a', indexable: false }),
+      row({ area: 'b', indexable: 'true' }),
+      row({ area: 'c d' }),
+      row({ gexp: '../x' }),
+      row({ count: '9' }),
+      null,
+      'x',
+      row({ area: 'ok' }),
+    ]);
+    expect(urls).toEqual(['https://www.paziresh24.com/s/tehran/dermatology/ok/']);
+  });
+
+  it('de-duplicates and sorts', () => {
+    expect(areaSitemapUrls([row({ area: 'b' }), row({ area: 'a' }), row({ area: 'b' })])).toEqual([
+      'https://www.paziresh24.com/s/tehran/dermatology/a/',
+      'https://www.paziresh24.com/s/tehran/dermatology/b/',
+    ]);
+  });
+
+  it('accepts wrapped payloads; garbage or an error body is a valid empty urlset', () => {
+    expect(rowsOf({ rows: [row()] })).toHaveLength(1);
+    expect(rowsOf({ data: [row()] })).toHaveLength(1);
+    for (const bad of [null, undefined, 'x', 5, {}, { rows: 'x' }]) {
+      expect(buildAreasSitemap(bad)).toBe('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n');
+    }
+  });
+});

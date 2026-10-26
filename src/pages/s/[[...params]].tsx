@@ -22,6 +22,8 @@ import { useSearchStore } from '@/modules/search/store/search';
 import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
+import AreaLinks from '@/modules/search/view/areaLinks';
+import { areaCanonicalUrl, areaRobots } from '@/modules/search/functions/areaPages';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
@@ -104,6 +106,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     isConsult,
     isInPersonView,
     responseData,
+    area,
   } = useSearch();
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
@@ -134,10 +137,11 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       changeRoute({ params: { city: '' }, replace: true });
     }
 
-    if (!isLoading && !selectedFilters.city && city.en_slug !== 'ir') {
+    // an area page keeps its own URL: the city redirect below would rebuild it as the city page
+    if (!isLoading && !area && !selectedFilters.city && city.en_slug !== 'ir') {
       changeRoute({ params: { city: city?.en_slug }, query: { lat: null, lon: null }, replace: true });
     }
-  }, [params, city, isLoading]);
+  }, [params, city, isLoading, area]);
 
   // ctr-false-drop-after-dr07 (ghane docs/bug-tickets): on SSR-hydrated loads this effect fires
   // twice for ONE search — commit 641616a0 changed useSearch's initial isLoading to
@@ -312,7 +316,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       ) : (
         <Seo
           {...seoInfo}
-          canonicalUrl={seoInfo?.canonical_link}
+          canonicalUrl={area ? areaCanonicalUrl(asPath) : seoInfo?.canonical_link}
+          robots={areaRobots(area)}
           jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
           host={host}
         />
@@ -433,6 +438,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <div>
           <SearchSeoBox />
         </div>
+        <AreaLinks />
       </div>
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
