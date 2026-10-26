@@ -98,7 +98,7 @@ const SCREENS = {
     Component: dynamic(() => import('./profileSettings/TwoFactorPanel')) as ComponentType<ScreenProps>,
   },
   chat: {
-    title: 'گفت‌وگو با مراجعین',
+    title: 'گفت‌وگو',
     Component: dynamic(() => import('./profileSettings/ChatSettingsPanel')) as ComponentType<ScreenProps>,
   },
   autoReply: {
@@ -559,7 +559,7 @@ export const DoctorProfileSettings = () => {
             <SettingsRow
               icon={MessagesSquare}
               iconColor="bg-teal-500"
-              title="گفت‌وگو با مراجعین"
+              title="گفت‌وگو"
               subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
               onClick={() => openScreen('chat')}
             />

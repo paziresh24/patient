@@ -49,7 +49,7 @@ export const ChatSettingsPanel = ({ onOpen }: Props) => {
     return (
       <div className="flex flex-col gap-3">
         <SettingsSection footer="تنظیمات گفت‌وگو برای این حساب فعال نیست.">
-          <SettingsRow icon={MessageCircleReply} title="گفت‌وگو با مراجعین" value="غیرفعال" />
+          <SettingsRow icon={MessageCircleReply} title="گفت‌وگو" value="غیرفعال" />
         </SettingsSection>
       </div>
     );
