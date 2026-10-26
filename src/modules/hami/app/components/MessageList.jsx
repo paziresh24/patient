@@ -214,68 +214,61 @@ function getClosedActionsMenuState() {
   return { message: null, rect: null, anchorX: null, anchorY: null };
 }
 
-function computeActionsMenuFixedStyle({
-  anchorX,
-  anchorY,
-  bubbleRect,
-  menuEstWidth,
-  menuEstHeight,
-  padding = ACTIONS_MENU_VIEWPORT_PADDING,
-}) {
+/**
+ * Telegram: the reaction row sits right above the menu and the two move as one block, below the
+ * message if it fits, else above it, else pinned inside the screen over the message. Uses the
+ * measured sizes, so neither part can end up off screen; a menu taller than the screen scrolls.
+ */
+function computeActionsStackLayout({ anchorX, anchorY, bubbleRect, menuW, menuH, barW, barH, hasBar }) {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  const pad = ACTIONS_MENU_VIEWPORT_PADDING;
+  const gap = 8;
+  const topLimit = pad + (window.visualViewport?.offsetTop || 0);
+  const bottomLimit = (window.visualViewport ? window.visualViewport.height + window.visualViewport.offsetTop : vh) - pad;
+  const barBlock = hasBar ? barH + gap : 0;
+  const maxMenuH = Math.max(120, bottomLimit - topLimit - barBlock);
+  const menuHeight = Math.min(menuH, maxMenuH);
+  const stackH = barBlock + menuHeight;
+  const clampTop = (t) => Math.max(topLimit, Math.min(t, bottomLimit - stackH));
 
+  let stackTop;
+  let menuLeft;
   if (anchorX != null && anchorY != null) {
-    let left = anchorX;
-    let top = anchorY;
-
-    if (left + menuEstWidth > vw - padding) {
-      left = Math.max(padding, vw - padding - menuEstWidth);
-    }
-    if (left < padding) left = padding;
-
-    if (top + menuEstHeight > vh - padding) {
-      top = Math.max(padding, vh - padding - menuEstHeight);
-    }
-    if (top < padding) top = padding;
-
-    return {
-      position: "fixed",
-      top,
-      left,
-      right: "auto",
-      bottom: "auto",
-    };
-  }
-
-  if (!bubbleRect) {
-    return { position: "fixed", top: padding, left: padding, right: "auto", bottom: "auto" };
-  }
-
-  const spaceBelow = vh - bubbleRect.bottom;
-  const openDown = spaceBelow >= menuEstHeight + padding;
-  let top = openDown ? bubbleRect.bottom + padding : undefined;
-  let bottom = openDown ? undefined : vh - bubbleRect.top + padding;
-  if (openDown) {
-    const maxTop = vh - padding - menuEstHeight;
-    if (top > maxTop) top = Math.max(padding, maxTop);
+    // right-click: the menu at the pointer, the reactions above it
+    stackTop = clampTop(anchorY - barBlock);
+    menuLeft = Math.max(pad, Math.min(anchorX, vw - pad - menuW));
+  } else if (bubbleRect) {
+    const below = bubbleRect.bottom + gap;
+    const above = bubbleRect.top - gap - stackH;
+    if (below + stackH <= bottomLimit) stackTop = below;
+    else if (above >= topLimit) stackTop = above;
+    else stackTop = clampTop(bottomLimit - stackH);
+    // the menu hangs off the side the bubble sits on
+    const bubbleOnLeft = bubbleRect.left + bubbleRect.width / 2 < vw / 2;
+    const preferred = bubbleOnLeft ? bubbleRect.left : bubbleRect.right - menuW;
+    menuLeft = Math.max(pad, Math.min(preferred, vw - pad - menuW));
   } else {
-    bottom = Math.min(bottom, vh - padding - menuEstHeight);
+    stackTop = topLimit;
+    menuLeft = pad;
   }
 
-  // Telegram: the menu hangs off the side the bubble sits on
-  const bubbleOnLeft = bubbleRect.left + bubbleRect.width / 2 < vw / 2;
-  const keepRight = !bubbleOnLeft && bubbleRect.right - menuEstWidth >= padding;
-  const right = keepRight ? vw - bubbleRect.right : undefined;
-  const left = keepRight ? "auto" : Math.max(padding, Math.min(bubbleRect.left, vw - padding - menuEstWidth));
-
-  return {
+  const menuStyle = {
     position: "fixed",
-    top,
-    bottom,
-    right,
-    left,
+    top: stackTop + barBlock,
+    left: menuLeft,
+    right: "auto",
+    bottom: "auto",
+    maxHeight: maxMenuH,
+    overflowY: menuH > maxMenuH ? "auto" : undefined,
   };
+  let barStyle = null;
+  if (hasBar) {
+    const anchorMid = bubbleRect ? bubbleRect.left + bubbleRect.width / 2 : menuLeft + menuW / 2;
+    const barLeft = Math.max(pad, Math.min(anchorMid - barW / 2, vw - pad - barW));
+    barStyle = { position: "fixed", top: stackTop, left: barLeft, zIndex: 10003 };
+  }
+  return { menuStyle, barStyle };
 }
 
 /** آیا کلیک/لمس روی این هدف نباید منوی اکشن پیام را باز کند؟ */
@@ -3013,6 +3006,7 @@ const MessageList = forwardRef(function MessageList({
   const actionsMenuOpenedAtRef = useRef(0);
   const [actionsMenuInputBlocked, setActionsMenuInputBlocked] = useState(false);
   const reactionBarPortalRef = useRef(null);
+  const [actionsStackSize, setActionsStackSize] = useState(null);
   const [reportModalState, setReportModalState] = useState({
     open: false,
     message: null,
@@ -3644,6 +3638,28 @@ const MessageList = forwardRef(function MessageList({
   const actionsMenuMsg = actionsMenu.message;
   const actionsMenuRect = actionsMenu.rect;
 
+  // the real size of the open menu and reaction row, before paint: the stack is placed from it
+  useLayoutEffect(() => {
+    if (!actionsMenuMsg) {
+      setActionsStackSize(null);
+      return;
+    }
+    const menu = actionsMenuPortalRef.current;
+    if (!menu) return;
+    const bar = reactionBarPortalRef.current;
+    const next = {
+      menuW: menu.offsetWidth,
+      menuH: menu.scrollHeight,
+      barW: bar?.offsetWidth || 0,
+      barH: bar?.offsetHeight || 0,
+    };
+    setActionsStackSize((prev) =>
+      prev && prev.menuW === next.menuW && prev.menuH === next.menuH && prev.barW === next.barW && prev.barH === next.barH
+        ? prev
+        : next
+    );
+  });
+
   const canReactToActionsMenuMsg = useMemo(() => {
     if (!actionsMenuMsg || !ticket || effectiveCurrentUserId == null) return false;
     const isMine = isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId);
@@ -3978,12 +3994,16 @@ const MessageList = forwardRef(function MessageList({
         if (canDownloadAudio) menuItemCount += 2;
         const menuEstHeight = menuItemCount * ACTIONS_MENU_ITEM_HEIGHT + 8;
         const menuEstWidth = 220;
-        const menuPosition = computeActionsMenuFixedStyle({
+        const hasReactionBar = Boolean(canReactToActionsMenuMsg && actionsMenuMsg.id);
+        const { menuStyle: menuPosition, barStyle: reactionBarStyle } = computeActionsStackLayout({
           anchorX: actionsMenu.anchorX,
           anchorY: actionsMenu.anchorY,
           bubbleRect: actionsMenuRect,
-          menuEstWidth,
-          menuEstHeight,
+          menuW: actionsStackSize?.menuW || menuEstWidth,
+          menuH: actionsStackSize?.menuH || menuEstHeight,
+          barW: actionsStackSize?.barW || 248,
+          barH: actionsStackSize?.barH || 52,
+          hasBar: hasReactionBar,
         });
 
         return createPortal(
@@ -4267,6 +4287,7 @@ const MessageList = forwardRef(function MessageList({
                 barRef={reactionBarPortalRef}
                 actionsMenuRef={actionsMenuPortalRef}
                 anchorRect={actionsMenuRect}
+                fixedStyle={reactionBarStyle}
                 messageId={actionsMenuMsg.id}
                 currentFeedback={actionsMenuMsg.feedback_emoji}
                 onSuccess={onFeedbackSuccess}

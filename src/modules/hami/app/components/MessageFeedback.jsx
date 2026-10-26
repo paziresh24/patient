@@ -198,6 +198,7 @@ function computeReactionBarStyle(anchorRect, barWidth, barHeight, actionsMenuRec
 
 export function MessageReactionBar({
   anchorRect,
+  fixedStyle = null,
   messageId,
   currentFeedback,
   onSuccess,
@@ -281,7 +282,7 @@ export function MessageReactionBar({
       className={classNames("message-feedback__popover message-feedback__popover--fixed message-reaction-bar", POPOVER_CLS)}
       role="toolbar"
       aria-label="انتخاب واکنش"
-      style={barStyle ?? fallbackStyle ?? undefined}
+      style={fixedStyle ?? barStyle ?? fallbackStyle ?? undefined}
     >
       <div className={EMOJIS_CLS}>
         {FEEDBACK_EMOJIS.map(({ key, emoji, label }) => (
