@@ -4277,7 +4277,7 @@ const MessageList = forwardRef(function MessageList({
           document.body
         );
       })()}
-      <Modal
+      <Modal name="external-link"
         isOpen={externalLinkModalState.open}
         onClose={closeExternalLinkModal}
         title={(

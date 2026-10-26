@@ -28,7 +28,7 @@ export default function QuickChatRecentChoiceModal({
   const ticketTitle = getQuickChatTicketTitle(recentTicket);
 
   return (
-    <Modal
+    <Modal name="quick-chat-recent"
       isOpen
       onClose={onClose}
       dismissible={!creating}

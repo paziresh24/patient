@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
 import { formatCallDuration } from "./format";
 import { toPersianDigits } from "../utils/persianDate";
 import CallScreenShell, { vcBtn } from "./CallScreenShell";
@@ -186,6 +187,8 @@ export default function VoiceCallOverlay({
   const video = (state.call?.kind || state.kind) === "video";
   const callTitle = video ? "تماس تصویری" : "تماس صوتی";
   let content = null;
+  /** برگهٔ پرسش (برگشت به تماس، رضایت ضبط، تماس بدون ضبط) — با شیت خود سایت، قابل بستن با کشیدن/بازگشت نیست */
+  let dialog = null;
 
   if (state.phase === "elsewhere") {
     // همین تماس در زبانه‌ی دیگری است. اینجا فقط خبر و دکمه‌ی پایان (پایان برای همه‌ی زبانه‌هاست)
@@ -205,9 +208,11 @@ export default function VoiceCallOverlay({
   }
 
   if (state.phase === "rejoin") {
-    content = (
-      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-rejoin-title">
-        <h2 id="vc-rejoin-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">تماس هنوز برقرار است</h2>
+    dialog = {
+      name: "voice-call-rejoin",
+      title: "تماس هنوز برقرار است",
+      body: (
+      <div className="text-slate-900" dir="rtl">
         <p className="mx-0 mb-[18px] mt-0 leading-[1.8]">{name}</p>
         <div className="flex gap-2">
           <button type="button" className={vcBtn({ primary: true })} onClick={onRejoin}>
@@ -218,7 +223,8 @@ export default function VoiceCallOverlay({
           </button>
         </div>
       </div>
-    );
+      ),
+    };
   } else if (state.phase === "consent" && state.autoAnswer) {
     content = (
       <CallScreenShell
@@ -235,11 +241,11 @@ export default function VoiceCallOverlay({
       </CallScreenShell>
     );
   } else if (state.phase === "consent") {
-    content = (
-      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-consent-title">
-        <h2 id="vc-consent-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">
-          {state.direction === "in" ? "پاسخ به تماس" : callTitle}
-        </h2>
+    dialog = {
+      name: "voice-call-consent",
+      title: state.direction === "in" ? "پاسخ به تماس" : callTitle,
+      body: (
+      <div className="text-slate-900" dir="rtl">
         <p className="mx-0 mb-[18px] mt-0 leading-[1.8]">{video ? VIDEO_CONSENT_TEXT : CONSENT_TEXT}</p>
         <div className="flex gap-2">
           <button type="button" className={vcBtn({ primary: true })} onClick={onAcceptConsent} disabled={!!state.busy}>
@@ -250,11 +256,14 @@ export default function VoiceCallOverlay({
           </button>
         </div>
       </div>
-    );
+      ),
+    };
   } else if (state.phase === "declined") {
-    content = (
-      <div className="w-full max-w-[380px] rounded-2xl bg-white p-5 text-slate-900" role="dialog" aria-modal="true" aria-labelledby="vc-declined-title">
-        <h2 id="vc-declined-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">تماس بدون ضبط</h2>
+    dialog = {
+      name: "voice-call-declined",
+      title: "تماس بدون ضبط",
+      body: (
+      <div className="text-slate-900" dir="rtl">
         <p className="mx-0 mb-[18px] mt-0 leading-[1.8]">می‌توانید از تماس امن استفاده کنید.</p>
         <div className="flex gap-2">
           <button type="button" className={vcBtn({ primary: true })} onClick={onUseSafeCall}>
@@ -265,7 +274,8 @@ export default function VoiceCallOverlay({
           </button>
         </div>
       </div>
-    );
+      ),
+    };
   } else if (state.phase === "incoming") {
     content = (
       <CallScreenShell
@@ -388,6 +398,14 @@ export default function VoiceCallOverlay({
           )}
         </div>
       </CallScreenShell>
+    );
+  }
+
+  if (dialog) {
+    return (
+      <Modal isOpen onClose={() => {}} dismissible={false} name={dialog.name} title={dialog.title}>
+        {dialog.body}
+      </Modal>
     );
   }
 

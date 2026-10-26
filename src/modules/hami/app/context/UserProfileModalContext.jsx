@@ -3,15 +3,11 @@
  */
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
 import UserProfileCard from "../components/UserProfileCard";
-import "../components/UserProfileModal.css";
 
+/** پس از بستن، محتوا تا پایان انیمیشن بسته‌شدن شیت سایت نگه داشته می‌شود */
 const PROFILE_MODAL_CLOSE_MS = 320;
-
-function getProfileModalPortalTarget() {
-  return document.getElementById("user-profile-modal-root") || document.body;
-}
 
 const UserProfileModalContext = createContext(null);
 
@@ -41,7 +37,7 @@ export function UserProfileModalProvider({ children }) {
     }
     setProfileUserId(numericId);
     setProfileOptions(options || null);
-    setPhase("entering");
+    setPhase("open");
   }, []);
 
   const closeProfile = useCallback(() => {
@@ -50,12 +46,6 @@ export function UserProfileModalProvider({ children }) {
       return "closing";
     });
   }, []);
-
-  useEffect(() => {
-    if (phase !== "entering") return undefined;
-    const frame = window.requestAnimationFrame(() => setPhase("open"));
-    return () => window.cancelAnimationFrame(frame);
-  }, [phase]);
 
   useEffect(() => {
     if (phase !== "closing") return undefined;
@@ -93,37 +83,33 @@ export function UserProfileModalProvider({ children }) {
 
   const value = { openProfile, closeProfile, profileUserId };
 
-  const isVisible = profileUserId != null && phase !== "closed";
+  const isOpen = profileUserId != null && phase === "open";
 
   return (
     <UserProfileModalContext.Provider value={value}>
       {children}
-      {isVisible &&
-        createPortal(
-          <div
-            className={`user-profile-modal user-profile-modal--${phase}`}
-            role="dialog"
-            aria-modal="true"
-            aria-label="پروفایل کاربر"
-            dir="rtl"
-            onClick={(e) => e.target === e.currentTarget && closeProfile()}
-          >
-            <div
-              className={`user-profile-modal__content user-profile-modal__content--${phase}`}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <UserProfileCard
-                userId={profileUserId}
-                onClose={closeProfile}
-                userDisplayName={profileOptions?.userDisplayName}
-                avatarUrl={profileOptions?.avatarUrl}
-                currentUserRemoteId={profileOptions?.currentUserRemoteId}
-                currentTicketId={profileOptions?.currentTicketId ?? null}
-              />
-            </div>
-          </div>,
-          getProfileModalPortalTarget()
+      <Modal
+        isOpen={isOpen}
+        onClose={closeProfile}
+        name="user-profile"
+        noHeader
+        noLine
+        fullScreen
+        bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
+      >
+        {profileUserId != null && (
+          <div className="flex h-full min-h-0 flex-1 flex-col [&>.user-profile-card]:flex-1" dir="rtl">
+            <UserProfileCard
+              userId={profileUserId}
+              onClose={closeProfile}
+              userDisplayName={profileOptions?.userDisplayName}
+              avatarUrl={profileOptions?.avatarUrl}
+              currentUserRemoteId={profileOptions?.currentUserRemoteId}
+              currentTicketId={profileOptions?.currentTicketId ?? null}
+            />
+          </div>
         )}
+      </Modal>
     </UserProfileModalContext.Provider>
   );
 }

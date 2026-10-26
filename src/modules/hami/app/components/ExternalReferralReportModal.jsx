@@ -45,7 +45,7 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
   };
 
   return (
-    <Modal isOpen onClose={onClose} title="گزارش یک پیام">
+    <Modal name="report-message" isOpen onClose={onClose} title="گزارش یک پیام">
       <div dir="rtl" role="dialog" aria-modal="true" aria-label="گزارش پیام" className="text-slate-800">
         <p className="m-0 mb-2 text-sm leading-[1.9]">پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.</p>
         {candidates.length === 0 ? (

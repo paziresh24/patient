@@ -11,6 +11,7 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 import { resolveStoryPlaylist, buildStoryViewerNavQuery } from "../utils/storyPlaylist";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { toUserMessage } from "../utils/userMessage";
@@ -92,8 +93,14 @@ const VISIBILITY_OPTION_CLS = {
   doctors: "text-[#3b82f6]",
 };
 
-/** مودال ساده داخل خود ویور (z-index ویور ۱۰۰۰ است؛ مودال‌های سایت زیر آن می‌مانند) */
-function StoryDialog({ open, onClose, title, bare = false, className, children }) {
+const stopStoryBubble = (e) => e.stopPropagation();
+
+/**
+ * پنجرهٔ روی استوری با شیت خود سایت (در body رندر می‌شود؛ ویور z-[1000] داخل .app-layout ایزوله است، پس شیت رویش می‌آید).
+ * رویدادهای پورتال در درخت React به بیننده می‌رسند؛
+ * اینجا جلویشان گرفته می‌شود تا لمسِ شیت، استوری را جلو/عقب نبرد یا مکث نکند.
+ */
+function StoryDialog({ open, onClose, title, name, bare = false, className, children }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -102,41 +109,29 @@ function StoryDialog({ open, onClose, title, bare = false, className, children }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  if (!open) return null;
   return (
     <div
-      className="absolute inset-0 z-[30] flex items-center justify-center p-4 bg-black/70"
-      role="presentation"
-      onClick={onClose}
-      onPointerDown={(e) => e.stopPropagation()}
+      className="contents"
+      onClick={stopStoryBubble}
+      onPointerDown={stopStoryBubble}
+      onPointerUp={stopStoryBubble}
+      onPointerCancel={stopStoryBubble}
+      onTouchStart={stopStoryBubble}
+      onTouchEnd={stopStoryBubble}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={typeof title === "string" ? title : undefined}
-        dir="rtl"
-        className={classNames(
-          "w-full max-h-[90vh] overflow-y-auto",
-          bare ? "max-w-[28rem]" : "max-w-[24rem] rounded-xl bg-white text-slate-900 shadow-card",
-          className,
-        )}
-        onClick={(e) => e.stopPropagation()}
+      <Modal
+        isOpen={!!open}
+        onClose={onClose}
+        name={name}
+        title={bare ? undefined : title}
+        noHeader={bare}
+        className={classNames(bare && "!bg-slate-900", className)}
+        bodyClassName={bare ? "!p-0" : undefined}
       >
-        {!bare && (
-          <div className="flex items-center justify-between gap-3 p-4 border-b border-slate-100">
-            <span className="font-bold line-clamp-1">{title}</span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="بستن"
-              className="flex items-center justify-center w-10 h-10 border-0 rounded-full cursor-pointer bg-transparent text-slate-600 active:bg-black/[0.06]"
-            >
-              <CloseIcon className="h-5 w-5" aria-hidden />
-            </button>
-          </div>
-        )}
-        {bare ? children : <div className="p-4">{children}</div>}
-      </div>
+        <div dir="rtl" className={bare ? undefined : "text-slate-900"}>
+          {children}
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -1498,7 +1493,7 @@ export default function StoryViewer() {
       <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
         <CloseIcon className="h-5 w-5" aria-hidden />
       </div>
-      <StoryDialog open={isVisibilityInfoOpen} onClose={() => setIsVisibilityInfoOpen(false)} title={visibilityTitle}>
+      <StoryDialog open={isVisibilityInfoOpen} onClose={() => setIsVisibilityInfoOpen(false)} title={visibilityTitle} name="story-visibility-info">
         <p className="m-0 text-sm leading-7">
           {currentVisibilityMode === "public"
             ? "این استوری برای همهٔ کاربران پلتفرم قابل مشاهده است."
@@ -1507,7 +1502,7 @@ export default function StoryViewer() {
               : "این استوری تنها به کاربرانی نمایش داده می‌شود که گفتگوی مشترکی با شما داشته‌اند. استوری‌های دارای محتوای آموزشی و جذاب برای همگان شانس بیشتری برای نمایش به همه کاربران دارند."}
         </p>
       </StoryDialog>
-      <StoryDialog open={isLikersModalOpen} onClose={() => setIsLikersModalOpen(false)} title="لایک‌کنندگان">
+      <StoryDialog open={isLikersModalOpen} onClose={() => setIsLikersModalOpen(false)} title="لایک‌کنندگان" name="story-likers">
         {likersLoading ? (
           <p className="m-0 text-slate-500">در حال بارگذاری…</p>
         ) : likers.length === 0 ? (
@@ -1552,7 +1547,7 @@ export default function StoryViewer() {
           </ul>
         )}
       </StoryDialog>
-      <StoryDialog open={isStoryPostBlockModalOpen} onClose={closeStoryPostBlockModal} bare>
+      <StoryDialog open={isStoryPostBlockModalOpen} onClose={closeStoryPostBlockModal} bare name="story-post-block">
         <div className={SBM_CLS}>
         {storyPostBlockLoading ? (
           <div className="px-4 py-9 text-center text-[rgba(243,245,248,0.58)]">در حال بارگذاری…</div>

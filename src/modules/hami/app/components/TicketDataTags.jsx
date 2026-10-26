@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, useRef, useCallback } from "react";
 import { fetchQuickRepliesList } from "../api/quickReplies";
 import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
-import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
 import { Link } from "../router";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
@@ -1222,21 +1222,6 @@ export default function TicketDataTags({
     }
   };
 
-  useEffect(() => {
-    const handler = (e) => {
-      if (
-        popover &&
-        !e.target.closest(".ticket-data-tags__popover") &&
-        !e.target.closest(".ticket-data-tags__chip") &&
-        !e.target.closest(".ticket-data-tags__add-qr-btn")
-      ) {
-        setPopover(null);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [popover]);
-
   if (!ticketId) return null;
 
   const hasTags = infoTags.length > 0;
@@ -1565,65 +1550,42 @@ export default function TicketDataTags({
         </div>
       </div>
 
-      {intakeSummaryOpen &&
-        showIntakeSummary &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[1200] flex animate-doctor-backdrop-in items-end justify-center bg-black/40 p-3 md:items-center"
-            onClick={() => setIntakeSummaryOpen(false)}
-            role="presentation"
-          >
-            <div
-              className="max-h-[min(70vh,520px)] w-[min(440px,100%)] overflow-auto rounded-xl border border-slate-200 bg-white"
-              role="dialog"
-              aria-modal="true"
-              aria-label="خلاصه دستیار"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <IntakeSummaryCard
-                ticketId={ticketId}
-                visible
-                refreshKey={intakeRefreshKey}
-                onClose={() => setIntakeSummaryOpen(false)}
-              />
-            </div>
-          </div>,
-          document.body
+      <Modal
+        name="intake-summary"
+        isOpen={!!(intakeSummaryOpen && showIntakeSummary)}
+        onClose={() => setIntakeSummaryOpen(false)}
+        noHeader
+        bodyClassName="!p-0"
+      >
+        {intakeSummaryOpen && showIntakeSummary && (
+          <div aria-label="خلاصه دستیار">
+            <IntakeSummaryCard
+              ticketId={ticketId}
+              visible
+              refreshKey={intakeRefreshKey}
+              onClose={() => setIntakeSummaryOpen(false)}
+            />
+          </div>
         )}
+      </Modal>
 
       {/* Popover: صفحه‌ی پایین، مثل منوی تلگرام */}
-      {popover &&
-        popover.type !== "button" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10000] flex animate-doctor-backdrop-in items-end justify-center bg-black/40"
-            onClick={() => {
-              setPopover(null);
-              setEditingQr(null);
-            }}
-            aria-hidden="true"
-          >
+      <Modal
+        name="tag-detail"
+        isOpen={!!popover && popover.type !== "button"}
+        onClose={() => {
+          setPopover(null);
+          setEditingQr(null);
+        }}
+        title={popover?.title}
+        bodyClassName="!p-0"
+      >
+        {popover && popover.type !== "button" && (
             <div
-              className="ticket-data-tags__popover flex max-h-[min(78vh,560px)] w-full max-w-[480px] animate-doctor-content-in flex-col overflow-hidden rounded-t-[14px] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_16px_rgba(0,0,0,0.12)]"
-              role="dialog"
+              className="ticket-data-tags__popover flex flex-col pb-[env(safe-area-inset-bottom)]"
               aria-label={popover.title}
-              onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4">
-                <span className="truncate text-sm font-medium text-slate-500">{popover.title}</span>
-                <button
-                  type="button"
-                  className="hidden"
-                  onClick={() => {
-                    setPopover(null);
-                    setEditingQr(null);
-                  }}
-                  aria-label="بستن"
-                >
-                  <CloseIcon className="size-5" />
-                </button>
-              </div>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-1.5">
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-3 pt-3">
                 {popover.type === "qr" && editingQr ? (
                   <div className="flex flex-col gap-3">
                     <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
@@ -1737,21 +1699,16 @@ export default function TicketDataTags({
                 )}
               </div>
             </div>
-          </div>,
-          document.body
         )}
+      </Modal>
 
-      {infoSheet &&
-        createPortal(
-          <div className="fixed inset-0 z-[10045] flex items-end justify-center bg-black/35" onClick={() => setInfoSheet(null)} role="presentation">
+      <Modal name="chat-info" isOpen={!!infoSheet} onClose={() => setInfoSheet(null)} noHeader bodyClassName="!p-0">
+        {infoSheet && (
             <div
-              className="max-h-[80vh] w-full max-w-[520px] animate-doctor-content-in overflow-y-auto rounded-t-2xl bg-white pb-[max(14px,env(safe-area-inset-bottom))] pt-2 text-slate-900"
-              role="dialog"
+              className="pb-[max(14px,env(safe-area-inset-bottom))] pt-2 text-slate-900"
               aria-label="اطلاعات گفتگو"
               dir="rtl"
-              onClick={(e) => e.stopPropagation()}
             >
-              <div className="mx-auto mb-2 h-1 w-9 rounded-sm bg-slate-200" />
               {infoSheet.peerName ? (
                 <button
                   type="button"
@@ -1889,21 +1846,13 @@ export default function TicketDataTags({
                 <DoctorHealthRecordChip ticketId={ticketId} />
               </div>
             </div>
-          </div>,
-          document.body
         )}
-      {/* افزودن پاسخ سریع — صفحه‌ای از پایین، مثل تلگرام */}
-      {showAddQrModal &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10050] flex items-end justify-center bg-black/40"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setShowAddQrModal(false);
-            }}
-          >
+      </Modal>
+      {/* افزودن پاسخ سریع — شیت سایت؛ نوار بالا (انصراف/ذخیره) خودش سربرگ است */}
+      <Modal name="quick-reply-edit" isOpen={!!showAddQrModal} onClose={() => setShowAddQrModal(false)} noHeader bodyClassName="!p-0">
+        {showAddQrModal && (
             <div
-              className="w-full max-w-[520px] animate-doctor-content-in rounded-t-2xl bg-white pb-[max(14px,env(safe-area-inset-bottom))] text-slate-900"
-              role="dialog"
+              className="pb-[max(14px,env(safe-area-inset-bottom))] text-slate-900"
               aria-label={addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}
               dir="rtl"
             >
@@ -1956,27 +1905,13 @@ export default function TicketDataTags({
                 </p>
               )}
             </div>
-          </div>,
-          document.body
         )}
+      </Modal>
 
       {/* تأیید (تماس / حذف پاسخ سریع) — جایگزین @mantine/modals */}
-      {confirmDialog &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[10100] flex animate-doctor-backdrop-in items-center justify-center bg-black/40 p-4"
-            onClick={() => setConfirmDialog(null)}
-            role="presentation"
-          >
-            <div
-              className="w-full max-w-[360px] animate-doctor-scale-in rounded-xl bg-white p-5 shadow-card"
-              role="alertdialog"
-              aria-modal="true"
-              aria-label={confirmDialog.title}
-              dir="rtl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-2 text-base font-bold text-slate-900">{confirmDialog.title}</div>
+      <Modal name="confirm" isOpen={!!confirmDialog} onClose={() => setConfirmDialog(null)} title={confirmDialog?.title}>
+        {confirmDialog && (
+            <div role="alertdialog" aria-label={confirmDialog.title} dir="rtl">
               <div className="text-sm leading-[1.7] text-slate-600">{confirmDialog.message}</div>
               <div className="mt-5 flex justify-end gap-2">
                 <button
@@ -1998,9 +1933,8 @@ export default function TicketDataTags({
                 </button>
               </div>
             </div>
-          </div>,
-          document.body
         )}
+      </Modal>
     </>
   );
 }

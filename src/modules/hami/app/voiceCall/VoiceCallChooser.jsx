@@ -4,7 +4,7 @@
  */
 
 import { useEffect } from "react";
-import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
 import cn from "@/common/utils/classNames";
 import { vcBtn } from "./CallScreenShell";
 import WifiIcon from "@/common/components/icons/wifi";
@@ -53,23 +53,12 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  if (typeof document === "undefined") return null;
   const inAppAllowed = !!inApp?.allowed;
   const safeAllowed = !!safe?.allowed;
 
-  return createPortal(
-    <div className="fixed inset-0 z-[10500] flex items-end justify-center bg-slate-900/55" dir="rtl" onClick={onClose}>
-      <div
-        className="w-full max-w-[520px] animate-doctor-content-in rounded-t-2xl bg-white px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-2.5 text-slate-900"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="vc-chooser-title"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <span className="mx-auto mb-3.5 block h-1 w-10 rounded-full bg-slate-300" aria-hidden />
-        <h2 id="vc-chooser-title" className="mx-0 mb-2 mt-0 text-[1.05rem] font-bold">
-          چطور تماس بگیرید؟
-        </h2>
+  return (
+    <Modal isOpen onClose={onClose} name="voice-call-chooser" title="چطور تماس بگیرید؟">
+      <div className="text-slate-900" dir="rtl">
         <div className="mb-3 mt-1.5 flex flex-col gap-2.5">
           {inApp && (
             <Option
@@ -108,7 +97,6 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
           انصراف
         </button>
       </div>
-    </div>,
-    document.body
+    </Modal>
   );
 }

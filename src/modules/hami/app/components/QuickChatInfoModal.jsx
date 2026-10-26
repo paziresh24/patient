@@ -49,7 +49,7 @@ export function QuickChatGuestInfoModal({ open, onClose }) {
   }, [open, onClose]);
 
   return (
-    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+    <Modal name="quick-chat-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات گفت‌وگوی سریع">
         <p className={VALUE_CLS}>{QUICK_CHAT_LIST_GUEST_INFO}</p>
         <button
@@ -124,7 +124,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
   const statusLoading = quickChatStatusLoading || quickChatStatus == null;
 
   return (
-    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+    <Modal name="quick-chat-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات گفت‌وگوی سریع">
         <p className={VALUE_CLS}>{QUICK_CHAT_TICKET_CONTEXT}</p>
         <p className={classNames(VALUE_CLS, "mt-2.5")}>{QUICK_CHAT_HERO_LEAD}</p>

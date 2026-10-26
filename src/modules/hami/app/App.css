@@ -32,17 +32,6 @@
   box-sizing: border-box;
 }
 
-#user-profile-modal-root {
-  position: fixed;
-  inset: 0;
-  z-index: 10100;
-  pointer-events: none;
-}
-
-#user-profile-modal-root:not(:empty) {
-  pointer-events: auto;
-}
-
 @media (max-width: 319px) {
   .app-layout {
     height: 100%;

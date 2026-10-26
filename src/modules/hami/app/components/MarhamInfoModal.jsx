@@ -30,7 +30,7 @@ export function MarhamInfoModal({ open, onClose }) {
   useEscape(open, onClose);
 
   return (
-    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+    <Modal name="marham-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات مَرهَم">
         <p className="m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800">{MARHAM_TICKET_CONTEXT}</p>
         <a
@@ -50,7 +50,7 @@ export function MarhamGuestInfoModal({ open, onClose }) {
   useEscape(open, onClose);
 
   return (
-    <Modal isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
+    <Modal name="marham-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات مَرهَم">
         <p className="m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800">{MARHAM_LIST_GUEST_INFO}</p>
         <button

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Modal from "@/common/components/atom/modal";
 import { useLocation, useNavigate } from "./router";
 import { notifyBootShellReady } from "./utils/bootShell";
 import AuthGate from "./components/AuthGate";
@@ -144,21 +145,25 @@ export default function App({ children }) {
         <UserProfileModalProvider>
         <StoriesProvider>
         <div className="app-layout">
-          {showTwoFaModal && (
-            <div className="app-two-fa-overlay motion-overlay-enter" role="dialog" aria-modal="true" aria-label="احراز هویت دو مرحله‌ای">
-              <div className="app-two-fa-overlay__backdrop motion-overlay-enter" />
-              <div className="app-two-fa-overlay__content motion-content-enter">
-                <TwoFaVerifyForm onSuccess={() => window.location.reload()} />
-              </div>
+          <Modal
+            isOpen={showTwoFaModal}
+            onClose={() => {}}
+            dismissible={false}
+            name="two-fa"
+            noHeader
+            fullScreen
+            bodyClassName="!p-0"
+          >
+            <div aria-label="احراز هویت دو مرحله‌ای">
+              <TwoFaVerifyForm onSuccess={() => window.location.reload()} />
             </div>
-          )}
+          </Modal>
           <main className="app-window">
             <ConnectionStatusBar placement="fixed" />
             <ExternalPushPreviewAnchor variant="app" />
             <PageTransition>
               {children}
             </PageTransition>
-            <div id="user-profile-modal-root" aria-hidden="true" />
           </main>
         </div>
         </StoriesProvider>

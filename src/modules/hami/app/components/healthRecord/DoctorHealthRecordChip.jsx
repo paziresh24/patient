@@ -4,7 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import Modal from "@/common/components/atom/modal";
 import { toPersianDigits } from "../../utils/persianDate";
 import {
   HEALTH_RECORD_KINDS,
@@ -29,9 +29,7 @@ import SearchIcon from "@/common/components/icons/search";
 import LockGlyph from "../../icons/LockIcon";
 /** Tailwind classes of the doctor's panel (replaces doctorHealthRecord.css). */
 const D = {
-  overlay: "fixed inset-0 z-[1200] flex items-end justify-center bg-slate-900/35 md:items-stretch md:justify-start",
-  sheet:
-    "h-[min(92vh,100%)] w-full overflow-hidden rounded-t-2xl bg-white md:h-full md:w-[min(480px,100%)] md:rounded-none md:shadow-[0_0_30px_rgba(15,23,42,0.2)]",
+  sheet: "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white",
   root: "flex h-full flex-col bg-white text-sm leading-[1.8] text-slate-900",
   scroll: "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1",
   head: "flex items-center gap-3 border-b border-slate-100 px-3 pb-2 pt-2",
@@ -916,16 +914,21 @@ export default function DoctorHealthRecordChip({ ticketId }) {
   return (
     <>
       <DoctorHealthRecordChipFace status={view.status} itemCount={view.itemCount} busy={busy} onAsk={ask} onOpen={() => setOpen(true)} />
-      {open &&
-        view.status === "granted" &&
-        createPortal(
-          <div className={D.overlay} onClick={() => setOpen(false)} role="presentation">
-            <div className={D.sheet} role="dialog" aria-modal="true" aria-label="پرونده‌ی سلامت" onClick={(e) => e.stopPropagation()}>
-              <DoctorHealthRecordPanel view={view} onClose={() => setOpen(false)} ticketId={ticketId} onChanged={load} />
-            </div>
-          </div>,
-          document.body
+      <Modal
+        isOpen={open && view.status === "granted"}
+        onClose={() => setOpen(false)}
+        name="doctor-health-record"
+        noHeader
+        noLine
+        fullScreen
+        bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
+      >
+        {view.status === "granted" && (
+          <div className={D.sheet} aria-label="پرونده‌ی سلامت">
+            <DoctorHealthRecordPanel view={view} onClose={() => setOpen(false)} ticketId={ticketId} onChanged={load} />
+          </div>
         )}
+      </Modal>
     </>
   );
 }
