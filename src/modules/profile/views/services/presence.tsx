@@ -82,7 +82,7 @@ export const Presence = memo((props: PresenceProps) => {
         bgColor: 'bg-red-50',
         borderColor: 'border-red-300',
         textColor: 'text-red-600',
-        message: 'طبق نظر بیماران، "حتما" پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، "حتما" پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
 
@@ -91,7 +91,7 @@ export const Presence = memo((props: PresenceProps) => {
         bgColor: 'bg-yellow-50',
         borderColor: 'border-yellow-300',
         textColor: 'text-black',
-        message: 'طبق نظر بیماران، حتما پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، حتما پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
 
@@ -100,7 +100,7 @@ export const Presence = memo((props: PresenceProps) => {
         bgColor: 'bg-[#F2F2F2]',
         borderColor: 'border-gray-300',
         textColor: 'text-black',
-        message: 'طبق نظر بیماران، پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
 

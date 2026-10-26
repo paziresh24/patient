@@ -15,7 +15,7 @@ export const RecommendWrapper = ({ city, groupExpertise, doctorId, clickRecommen
       <Text fontWeight="bold" className="px-4 leading-6 md:px-0 line-clamp-1">
         سایر سرویس دهندگان آنلاین {groupExpertise.name}{' '}
         <Text fontWeight="medium" fontSize="sm">
-          منتخب بیماران
+          منتخب مراجعین
         </Text>
       </Text>
       <Recommend

@@ -29,7 +29,7 @@ export const RaviCard = ({
 }: RaviCardProps) => {
   const { data: fetchedName, isLoading: isNameLoading } = useReviewerName(review.userId);
   // Prefer /v1/users.name (first name). Never show family from user_display_name.
-  const displayName = fetchedName ?? review.userName ?? (isNameLoading ? '...' : 'بیمار');
+  const displayName = fetchedName ?? review.userName ?? (isNameLoading ? '...' : 'مراجع');
   const doctorReply = useRaviDoctorReply({
     feedbackId: review.id,
     doctorSlug,
