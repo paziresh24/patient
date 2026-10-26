@@ -3914,7 +3914,7 @@ const MessageList = forwardRef(function MessageList({
               style={{
                 ...menuPosition,
                 minWidth: "200px",
-                zIndex: 10002,
+                zIndex: 10004,
               }}
             >
             {onQuoteMessage && (
