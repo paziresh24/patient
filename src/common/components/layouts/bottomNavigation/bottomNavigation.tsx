@@ -57,7 +57,6 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const isApplication = useApplication();
   // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
   const isNewApp = useIsNewAppShell();
-  const isFloating = variant ? variant === 'floating' : isNewApp;
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
@@ -70,6 +69,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const isShowDashboard = !customize.partnerKey;
 
   const isDoctorShell = isDoctor && !customize.partnerKey;
+  // Doctors get the floating pill on the mobile site too (owner, 2026-10-26); everyone else only in the app.
+  const isFloating = variant ? variant === 'floating' : isNewApp || isDoctorShell;
 
   // One icon family (outline, solid when active); the new app uses the same set with a lighter pill.
   const icons = {
@@ -282,7 +283,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     <div
       data-bottom-nav={isFloating ? 'floating' : 'docked'}
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
-      style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
+      style={isNewApp ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
         'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden',
         // Floating: 58px pill + 12px gap = 4rem + 6px; docked bars follow via html[data-floating-bottom-nav] (utils/newAppShell).
@@ -318,7 +319,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
           {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
         </div>
       ) : (
-        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`, { flex: isDoctorShell }))
+        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
       )}
     </div>
   );
