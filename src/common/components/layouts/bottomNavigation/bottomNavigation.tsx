@@ -138,28 +138,24 @@ export const BottomNavigation = () => {
       privateRoute: true,
       exact: false,
     },
-    // New app only: Telegram-style profile tab with the doctor's own round photo.
-    ...(isFloating
-      ? [
-          {
-            name: 'پروفایل',
-            icon: <Avatar src={user.image ?? ''} name={doctorFullName} width={24} height={24} className="text-[8px]" />,
-            fillIcon: (
-              <Avatar
-                src={user.image ?? ''}
-                name={doctorFullName}
-                width={24}
-                height={24}
-                className="text-[8px] ring-2 ring-primary ring-offset-1"
-              />
-            ),
-            link: '/_/profile',
-            pattern: '/_/profile',
-            privateRoute: true,
-            exact: false,
-          },
-        ]
-      : []),
+    // Telegram-style profile tab with the doctor's own round photo (the app and the mobile site).
+    {
+      name: 'پروفایل',
+      icon: <Avatar src={user.image ?? ''} name={doctorFullName} width={24} height={24} className="text-[8px]" />,
+      fillIcon: (
+        <Avatar
+          src={user.image ?? ''}
+          name={doctorFullName}
+          width={24}
+          height={24}
+          className="text-[8px] ring-2 ring-primary ring-offset-1"
+        />
+      ),
+      link: '/_/profile',
+      pattern: '/_/profile',
+      privateRoute: true,
+      exact: false,
+    },
   ];
 
   const menus = [
@@ -319,7 +315,7 @@ export const BottomNavigation = () => {
           {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
         </div>
       ) : (
-        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
+        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`, { flex: isDoctorShell }))
       )}
     </div>
   );

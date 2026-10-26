@@ -9,6 +9,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/common/components/settings/settingsList';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
@@ -329,6 +330,7 @@ export const DoctorProfileSettings = () => {
   const logout = useUserInfoStore(state => state.logout);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const customize = useCustomize(state => state.customize);
+  const isApp = useIsNewAppShell();
   const { getRatingAppLink } = usePwa();
   const share = useShare();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -542,13 +544,15 @@ export const DoctorProfileSettings = () => {
               subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
               onClick={() => openScreen('security')}
             />
-            <SettingsRow
-              icon={PieChart}
-              iconColor="bg-indigo-500"
-              title="داده‌ها و ذخیره‌سازی"
-              subtitle="حافظهٔ موقت اپ و پاک کردن آن"
-              onClick={() => openScreen('storage')}
-            />
+            {isApp && (
+              <SettingsRow
+                icon={PieChart}
+                iconColor="bg-indigo-500"
+                title="داده‌ها و ذخیره‌سازی"
+                subtitle="حافظهٔ موقت اپ و پاک کردن آن"
+                onClick={() => openScreen('storage')}
+              />
+            )}
           </SettingsSection>
 
           <SettingsSection title="ابزارهای ویزیت" dividers={false}>
@@ -623,7 +627,7 @@ export const DoctorProfileSettings = () => {
             />
           </SettingsSection>
 
-          {(customize.showShareApp || !!getRatingAppLink) && (
+          {isApp && (customize.showShareApp || !!getRatingAppLink) && (
             <SettingsSection dividers={false}>
               {customize.showShareApp && (
                 <SettingsRow
