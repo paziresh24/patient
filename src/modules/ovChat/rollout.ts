@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
  * این ثابت‌ها چیزی را باز نمی‌کند. همه‌چیز بعد از mount سمت کلاینت تصمیم گرفته می‌شود تا SSR و کش
  * صفحات دست نخورد (docs/performance.md).
  */
-export const OV_CHAT_ROLLOUT_SLUGS: readonly string[] = ['دکتر-محمد-محمدی-125'];
+export const OV_CHAT_ROLLOUT_SLUGS: readonly string[] = ['دکتر-سیدعلیرضا-صدرالساداتی'];
 
 /** false: فقط دستگاهی که یک بار با `?ovchat=1` باز کرده. true: همهٔ بازدیدکننده‌های همان پروفایل. */
 export const OV_CHAT_OPEN_TO_ALL = false;
