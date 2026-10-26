@@ -281,7 +281,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
 
   return (
     <div
-      data-bottom-nav={isFloating ? 'floating' : 'docked'}
+      // a doctor's pill on the site is not the app's «floating» bar: globals.css hides that one outside the app
+      data-bottom-nav={isFloating ? (variant || isNewApp ? 'floating' : 'floating-site') : 'docked'}
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
       style={isNewApp ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
