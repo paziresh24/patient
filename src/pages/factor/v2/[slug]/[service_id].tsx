@@ -11,6 +11,7 @@ import OnlineVisitUnavailable from '@/modules/booking/components/factor/onlineVi
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
 import { useFactorOnlineAvailability } from '@/modules/booking/hooks/factor/useFactorOnlineAvailability';
 import FactorWrapper from '@/modules/booking/views/factor/wrapper';
+import { useOvChatStartRedirect } from '@/modules/ovChat/rollout';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo } from 'react';
 
@@ -19,6 +20,8 @@ const Factor = () => {
     query: { slug, service_id, utm_source },
   } = useRouter();
   const doctorSlug = typeof slug === 'string' ? slug : '';
+  // «چت‌اول» (فقط یک پروفایل): بیمار به‌جای فاکتور وارد گفتگو با پزشک می‌شود. با ov_ref در آدرس یعنی از گفتگو آمده و پرداخت می‌کند.
+  useOvChatStartRedirect(doctorSlug);
   // Owner's call (2026-10-18): a patient arriving from the no-booking suggestion banner is paying
   // for a doctor they did not originally search for, and the steepest drop in that funnel was right
   // here (continue-to-payment → actually paying). A live "really online now" reassurance — scoped
