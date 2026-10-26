@@ -480,7 +480,7 @@ export const DoctorProfileSettings = () => {
         <div className="flex items-center">
           {isLogin && (
             <NotificationBell
-              className="relative flex h-12 w-12 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06]"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06] [&>span]:!right-2 [&>span]:!top-2"
               icon={<Bell size={22} strokeWidth={1.8} aria-hidden />}
             />
           )}
