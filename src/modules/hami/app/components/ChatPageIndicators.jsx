@@ -48,7 +48,7 @@ export function ChatPageIndicatorsFloat({ children }) {
 }
 
 // کلاس‌های chat-page-indicator--* فقط برای قاعده‌های سراسری beta-flat و لیست گفتگو نگه داشته شده‌اند
-export function QuickChatIndicatorBadge({ onClick, variant = "pill" }) {
+export function QuickChatIndicatorBadge({ onClick, variant = "pill", iconOnly = false }) {
   return (
     <button
       type="button"
@@ -59,14 +59,16 @@ export function QuickChatIndicatorBadge({ onClick, variant = "pill" }) {
       title="گفت‌وگوی سریع"
     >
       <QuickChatIcon className="shrink-0 leading-[0]" size={variant === "compose" ? 15 : 12} />
-      <span data-indicator-text className={textClass(variant)}>
-        گفتگوی سریع
-      </span>
+      {!iconOnly && (
+        <span data-indicator-text className={textClass(variant)}>
+          گفتگوی سریع
+        </span>
+      )}
     </button>
   );
 }
 
-export function MarhamIndicatorBadge({ onClick, variant = "pill" }) {
+export function MarhamIndicatorBadge({ onClick, variant = "pill", iconOnly = false }) {
   return (
     <button
       type="button"
@@ -79,9 +81,11 @@ export function MarhamIndicatorBadge({ onClick, variant = "pill" }) {
       <span data-indicator-icon className="shrink-0 text-[11px] leading-none" aria-hidden>
         ❣
       </span>
-      <span data-indicator-text className={textClass(variant)}>
-        مَرهَم
-      </span>
+      {!iconOnly && (
+        <span data-indicator-text className={textClass(variant)}>
+          مَرهَم
+        </span>
+      )}
     </button>
   );
 }

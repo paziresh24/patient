@@ -18,7 +18,7 @@ const TEXT_VARIANT = {
   float: "text-[10px]",
 };
 
-export function EasybookPaidBadge({ onClick, variant = "pill" }) {
+export function EasybookPaidBadge({ onClick, variant = "pill", iconOnly = false }) {
   return (
     <button
       type="button"
@@ -34,7 +34,7 @@ export function EasybookPaidBadge({ onClick, variant = "pill" }) {
       <span className={classNames("easybook-paid-badge__check inline-flex items-center justify-center rounded-full bg-green-500 font-bold leading-none text-white", CHECK_VARIANT[variant] ?? "h-3 w-3 text-[8px]")} aria-hidden="true">
         ✓
       </span>
-      <span className={classNames("easybook-paid-badge__text whitespace-nowrap font-bold leading-[1.2] tracking-tight text-green-800", TEXT_VARIANT[variant] ?? "text-[10px]")}>پرداخت شده</span>
+      {!iconOnly && (<span className={classNames("easybook-paid-badge__text whitespace-nowrap font-bold leading-[1.2] tracking-tight text-green-800", TEXT_VARIANT[variant] ?? "text-[10px]")}>پرداخت شده</span>)}
     </button>
   );
 }
