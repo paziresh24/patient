@@ -131,6 +131,18 @@ const SCREENS = {
     title: 'تنظیمات پرداخت',
     Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel')) as ComponentType<ScreenProps>,
   },
+  paymentCard: {
+    title: 'ثبت با شماره کارت',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentCardPanel)) as ComponentType<ScreenProps>,
+  },
+  paymentIban: {
+    title: 'ثبت با شماره شبا',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentIbanPanel)) as ComponentType<ScreenProps>,
+  },
+  paymentProfile: {
+    title: 'اطلاعات حقوقی',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentProfilePanel)) as ComponentType<ScreenProps>,
+  },
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
   rules: {
