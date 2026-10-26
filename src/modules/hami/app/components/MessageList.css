@@ -139,9 +139,12 @@ html.beta-compacttop .chat-page__tip-banner.chat-page__tip-banner--inline {
   height: 1px;
   vertical-align: baseline;
 }
+/* time on its own line: the line is still as wide as the time block, so a short text
+   (e.g. two short lines) never leaves the time hanging outside the bubble */
 .message-item__bubble[data-tg-time-own-line] .tg-time-spacer {
   display: block;
-  width: auto;
+  width: calc(var(--tg-time-w, var(--tg-time-w-fallback, 40px)) + 6px);
+  max-width: 100%;
   height: 15.6px;
 }
 
