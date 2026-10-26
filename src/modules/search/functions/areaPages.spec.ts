@@ -16,6 +16,14 @@ describe('areaPages', () => {
     expect(areaRobots(areaPageResponse.area)).toBeUndefined();
     expect(areaRobots({ ...areaPageResponse.area, indexable: undefined })).toBeUndefined();
     expect(areaRobots(undefined)).toBeUndefined();
+    // a query-string variant of an area page is never indexed
+    expect(areaRobots(areaPageResponse.area, '/s/tehran/dermatology/saadat-abad/?page=2')).toBe('noindex, follow');
+    expect(areaRobots(areaPageResponse.area, '/s/tehran/dermatology/saadat-abad/')).toBeUndefined();
+    // the API's own directive wins when valid, junk is ignored, a thin page can't be re-indexed by it
+    expect(areaRobots({ ...areaPageResponse.area, robots: 'noindex, follow' })).toBe('noindex, follow');
+    expect(areaRobots({ ...areaPageResponse.area, robots: 'index, follow' })).toBe('index, follow');
+    expect(areaRobots({ ...areaPageResponse.area, robots: '<script>' })).toBeUndefined();
+    expect(areaRobots({ ...areaPageResponse.area, indexable: false, robots: 'index, follow' })).toBe('noindex, follow');
   });
 
   it('canonical is the area page itself, without query or hash', () => {

@@ -317,7 +317,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <Seo
           {...seoInfo}
           canonicalUrl={area ? areaCanonicalUrl(asPath) : seoInfo?.canonical_link}
-          robots={areaRobots(area)}
+          robots={areaRobots(area, asPath)}
           jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
           host={host}
         />

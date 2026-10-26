@@ -17,6 +17,8 @@ export type AreaInfo = {
   total?: number;
   /** false ⇒ the page works but is thin (too few doctors): `noindex, follow`, out of links and sitemap. */
   indexable?: boolean;
+  /** The API's own directive for the page: `index, follow` or `noindex, follow`. */
+  robots?: string;
 };
 
 export type AreaLink = { slug: string; name_fa: string; count: number; href?: string };
@@ -40,8 +42,15 @@ export const isAreaInfo = (value: unknown): value is AreaInfo =>
   typeof (value as AreaInfo).name_fa === 'string' &&
   (value as AreaInfo).name_fa.trim() !== '';
 
-/** `noindex, follow` for a thin area page; undefined (= whatever the page does today) otherwise. */
-export const areaRobots = (area: AreaInfo | undefined): string | undefined => (area && area.indexable === false ? 'noindex, follow' : undefined);
+/**
+ * `noindex, follow` for a thin area page and for any query-string variant of an area page; otherwise the
+ * API's own directive when it sends a valid one; otherwise undefined (= whatever the page does today).
+ */
+export const areaRobots = (area: AreaInfo | undefined, asPath = ''): string | undefined => {
+  if (!area) return undefined;
+  if (asPath.includes('?') || area.indexable === false) return 'noindex, follow';
+  return area.robots === 'index, follow' || area.robots === 'noindex, follow' ? area.robots : undefined;
+};
 
 /** An area page is its own canonical: never the parent listing, never a query-string variant. */
 export const areaCanonicalUrl = (asPath: string) => `${ORIGIN}${cleanListingPath(asPath)}`;
