@@ -565,13 +565,6 @@ export const DoctorProfileSettings = () => {
 
           <SettingsSection dividers={false}>
             <SettingsRow
-              icon={Wallet}
-              iconColor="bg-violet-500"
-              title="تنظیمات پرداخت"
-              subtitle="حساب بانکی و تسویهٔ خودکار"
-              onClick={() => openScreen('payment')}
-            />
-            <SettingsRow
               icon={UserRound}
               iconColor="bg-blue-500"
               title="حساب کاربری"
@@ -604,6 +597,13 @@ export const DoctorProfileSettings = () => {
           </SettingsSection>
 
           <SettingsSection title="ابزارهای ویزیت" dividers={false}>
+            <SettingsRow
+              icon={Wallet}
+              iconColor="bg-violet-500"
+              title="تنظیمات پرداخت"
+              subtitle="حساب بانکی و تسویهٔ خودکار"
+              onClick={() => openScreen('payment')}
+            />
             <SettingsRow
               icon={MessagesSquare}
               iconColor="bg-teal-500"
