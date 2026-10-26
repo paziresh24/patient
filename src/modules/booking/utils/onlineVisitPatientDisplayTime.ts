@@ -4,9 +4,6 @@ import { withApproxTimePrefix } from '@/modules/booking/utils/withApproxTimePref
 
 const TEHRAN_TZ = 'Asia/Tehran';
 
-/** Patient-facing online-visit display: buy the doctor ~15 minutes, then ceil to a 5-minute clock. */
-export const ONLINE_VISIT_PATIENT_TIME_BUFFER_MS = 15 * 60 * 1000;
-
 const getTehranMinuteParts = (ms: number) => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: TEHRAN_TZ,
@@ -22,8 +19,9 @@ const getTehranMinuteParts = (ms: number) => {
   return { minute: read('minute'), second: read('second') };
 };
 
+/** Patient-facing online-visit display: the real time, ceiled to a 5-minute Tehran clock (no added buffer). */
 export const applyOnlineVisitPatientDisplayBufferMs = (ms: number): number => {
-  let t = ms + ONLINE_VISIT_PATIENT_TIME_BUFFER_MS;
+  let t = ms;
   const { minute, second } = getTehranMinuteParts(t);
   const msInSecond = ((t % 1000) + 1000) % 1000;
   const onFiveMinuteMark = minute % 5 === 0 && second === 0 && msInSecond === 0;
@@ -57,7 +55,7 @@ const parseBookTimeToMs = (timeText: string): number | null => {
   return null;
 };
 
-/** Receipt / my-appointments book_time strings → «حدود HH:mm - YYYY/MM/DD» with +15 then ceil-to-5. */
+/** Receipt / my-appointments book_time strings → «حدود HH:mm - YYYY/MM/DD» ceiled to 5 minutes. */
 export const formatOnlineVisitPatientBookTime = (timeText: string | null | undefined): string => {
   if (timeText == null) return '';
   const trimmed = String(timeText).trim();
