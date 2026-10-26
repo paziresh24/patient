@@ -2,11 +2,15 @@
  * صفحه‌ی خبرها: اطلاعیه‌های پذیرش۲۴ مثل یک کانالِ تلگرام داخل همان پوسته‌ی گفتگو. سرصفحه، زمینه،
  * حباب‌ها، تاریخ‌های بین پیام‌ها و ری‌اکشن همان ظاهرِ ChatPage/MessageList را دارند.
  * قدیمی‌ترین بالا و تازه‌ترین پایین، و صفحه با باز شدن روی آخرین خبر می‌ایستد.
+ * لمس/کلیک راست روی هر خبر همان منوی پیام‌های گفتگو را باز می‌کند (ری‌اکشن، کپی، اشتراک، ویرایش/حذف).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import classNames from "@/common/utils/classNames";
-import ShareIcon from "@/common/components/icons/share";
+import { ShareIcon } from "@/common/components/icons/share";
+import CopyIcon from "@/common/components/icons/copy";
 import EditIcon from "@/common/components/icons/edit";
+import TrashIcon from "@/common/components/icons/trash";
 import UsersIcon from "@/common/components/icons/users";
 import EyeIcon from "@/common/components/icons/eye";
 import { useNavigate } from "../router";
@@ -24,10 +28,29 @@ import { subscribeToAnnouncements } from "../api/wsShared";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import { formatPersianDateSmart } from "../utils/persianDate";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
-import MessageFeedback from "./MessageFeedback";
+import { MessageReactionBar } from "./MessageFeedback";
 import AnnouncementReactions from "./AnnouncementReactions";
 import { useTopOverlayHeight } from "../hooks/useTopOverlayHeight";
-import AnnouncementsHeader, { ANNOUNCEMENTS_PAGE_CLASS, AnnouncementsMoreMenu, TOP_OVERLAY_CLASS } from "./AnnouncementsHeader";
+import AnnouncementsHeader, { ANNOUNCEMENTS_PAGE_CLASS, TOP_OVERLAY_CLASS } from "./AnnouncementsHeader";
+import { POPUP_MENU, POPUP_MENU_ITEM, POPUP_MENU_ITEM_DANGER } from "../styles/popupMenu.js";
+import { copyMessageTextsToClipboard } from "../utils/copyMessageText";
+import {
+  ACTIONS_MENU_GHOST_CLICK_MS,
+  ACTIONS_MENU_ITEM_HEIGHT,
+  ACTIONS_MENU_SCRIM_CLASS,
+  MESSAGE_LONG_PRESS_MOVE_TOLERANCE,
+  MESSAGE_LONG_PRESS_MS,
+  MessageSpotlight,
+  computeActionsStackLayout,
+  getActionsMenuAnchors,
+  getClosedActionsMenuState,
+  isMobileMessageInteraction,
+  shieldGhostActivation,
+  shouldSkipActionsMenuForEventTarget,
+  useActionsMenuDismiss,
+  useActionsMenuInputBlocked,
+  useActionsStackSize,
+} from "./messageActionsMenu";
 
 const TEHRAN_TZ = "Asia/Tehran";
 
@@ -130,6 +153,31 @@ const AUDIENCE_LABEL = {
 };
 
 const NEAR_BOTTOM_PX = 160;
+/** ردیفِ هر خبر؛ MessageSpotlight همین ردیف را روشن روی پرده می‌گذارد. */
+const POST_ROW_CLASS = "announcement-post";
+/** همان لمسِ کوتاهِ گفتگو: بیش از این جابه‌جایی یعنی اسکرول، نه لمس. */
+const TAP_MOVE_TOLERANCE = 15;
+
+function hasTextSelectionIn(el) {
+  try {
+    const selection = window.getSelection ? window.getSelection() : null;
+    if (!selection || !selection.toString?.().trim()) return false;
+    const range = selection.rangeCount ? selection.getRangeAt(0) : null;
+    return !!(range && el && el.contains(range.commonAncestorContainer));
+  } catch {
+    return false;
+  }
+}
+
+async function copyAnnouncementText(item) {
+  try {
+    const copied = await copyMessageTextsToClipboard([{ body: item.title || "" }, { body: item.body || "" }]);
+    if (copied) showSuccessToast("متن اطلاعیه کپی شد.");
+    else showErrorToast("متن قابل کپی برای این اطلاعیه وجود ندارد.");
+  } catch {
+    showErrorToast("خطا در کپی کردن متن اطلاعیه.");
+  }
+}
 
 /** همان اندازه‌ی عکسِ تنها در پیام گفتگو (MessageAttachments): حداکثر ۳۲۰ پهنا و ۴۴۰ بلندی. */
 function singleImageSize(width, height, maxWidth = 320, maxHeight = 440) {
@@ -251,6 +299,228 @@ export default function AnnouncementsPage() {
     }
   };
 
+  // ── منوی پیام (همان منوی گفتگو) ──
+  const [actionsMenu, setActionsMenu] = useState(getClosedActionsMenuState);
+  const actionsMenuBtnRef = useRef(null);
+  const actionsMenuPortalRef = useRef(null);
+  const reactionBarPortalRef = useRef(null);
+  const actionsMenuOpenedAtRef = useRef(0);
+  const gestureRef = useRef({ timer: null, fired: false, startX: 0, startY: 0, touchX: null, touchY: null });
+  const suppressClickUntilRef = useRef(0);
+
+  const closeActionsMenu = useCallback(() => {
+    setActionsMenu(getClosedActionsMenuState());
+    actionsMenuBtnRef.current = null;
+  }, []);
+
+  const toggleActionsMenu = useCallback(
+    (item, gesture) => {
+      if (actionsMenu.message && actionsMenu.message.id === item.id) {
+        closeActionsMenu();
+        return;
+      }
+      const rect = gesture.currentTarget?.getBoundingClientRect?.() ?? null;
+      const { anchorX, anchorY } = getActionsMenuAnchors(gesture.clientX, gesture.clientY);
+      actionsMenuBtnRef.current = gesture.currentTarget ?? null;
+      actionsMenuOpenedAtRef.current = Date.now();
+      setActionsMenu({ message: item, rect, anchorX, anchorY });
+    },
+    [actionsMenu.message, closeActionsMenu]
+  );
+
+  const actionsMenuInputBlocked = useActionsMenuInputBlocked(actionsMenu);
+  const shieldGhostMenuActivation = useCallback((e) => shieldGhostActivation(e, actionsMenuOpenedAtRef.current), []);
+  useActionsMenuDismiss({
+    open: actionsMenu.message,
+    openedAtRef: actionsMenuOpenedAtRef,
+    bubbleRef: actionsMenuBtnRef,
+    menuRef: actionsMenuPortalRef,
+    barRef: reactionBarPortalRef,
+    onClose: closeActionsMenu,
+    setMenuState: setActionsMenu,
+  });
+  // خبرِ باز در منو همیشه تازه‌ترین نسخه است (ری‌اکشن/ویرایشِ زنده)، و اگر حذف شد منو بسته می‌شود.
+  const menuItem = actionsMenu.message ? items.find((it) => it.id === actionsMenu.message.id) ?? null : null;
+  const actionsStackSize = useActionsStackSize(!!menuItem, actionsMenuPortalRef, reactionBarPortalRef);
+
+  const clearLongPress = () => {
+    const g = gestureRef.current;
+    if (g.timer) {
+      window.clearTimeout(g.timer);
+      g.timer = null;
+    }
+  };
+
+  const openMenuFromGesture = (item, bubble, target, clientX, clientY) => {
+    if (shouldSkipActionsMenuForEventTarget(target, "menu")) return;
+    if (hasTextSelectionIn(bubble)) return;
+    toggleActionsMenu(item, { currentTarget: bubble, clientX, clientY });
+  };
+
+  const scheduleLongPress = (item, bubble, target, clientX, clientY) => {
+    const g = gestureRef.current;
+    clearLongPress();
+    g.fired = false;
+    g.startX = clientX;
+    g.startY = clientY;
+    g.timer = window.setTimeout(() => {
+      g.timer = null;
+      g.fired = true;
+      suppressClickUntilRef.current = Date.now() + 400;
+      openMenuFromGesture(item, bubble, target, clientX, clientY);
+      if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(10);
+    }, MESSAGE_LONG_PRESS_MS);
+  };
+
+  const cancelLongPressIfMoved = (clientX, clientY) => {
+    const g = gestureRef.current;
+    if (!g.timer) return;
+    if (Math.abs(clientX - g.startX) > MESSAGE_LONG_PRESS_MOVE_TOLERANCE || Math.abs(clientY - g.startY) > MESSAGE_LONG_PRESS_MOVE_TOLERANCE) {
+      clearLongPress();
+    }
+  };
+
+  /** همان راه‌های بازکردنِ منوی پیام در گفتگو: لمس یا لمسِ طولانی در گوشی؛ کلیک، نگه‌داشتن یا کلیک راست با ماوس. */
+  const bubbleMenuHandlers = (item) => ({
+    onTouchStart: (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const g = gestureRef.current;
+      g.fired = false;
+      g.touchX = t.clientX;
+      g.touchY = t.clientY;
+      clearLongPress();
+      if (isMobileMessageInteraction() && !shouldSkipActionsMenuForEventTarget(e.target, "menu")) {
+        scheduleLongPress(item, e.currentTarget, e.target, t.clientX, t.clientY);
+      }
+    },
+    onTouchMove: (e) => {
+      if (e.touches.length === 1) cancelLongPressIfMoved(e.touches[0].clientX, e.touches[0].clientY);
+    },
+    onTouchEnd: (e) => {
+      const g = gestureRef.current;
+      if (g.touchX == null) return;
+      const startX = g.touchX;
+      const startY = g.touchY;
+      g.touchX = null;
+      g.touchY = null;
+      clearLongPress();
+      if (g.fired) {
+        g.fired = false;
+        return;
+      }
+      if (!isMobileMessageInteraction() || shouldSkipActionsMenuForEventTarget(e.target, "menu")) return;
+      const t = e.changedTouches[0];
+      if (Math.abs(t.clientX - startX) >= TAP_MOVE_TOLERANCE || Math.abs(t.clientY - startY) >= TAP_MOVE_TOLERANCE) return;
+      suppressClickUntilRef.current = Date.now() + ACTIONS_MENU_GHOST_CLICK_MS;
+      openMenuFromGesture(item, e.currentTarget, e.target, t.clientX, t.clientY);
+    },
+    onTouchCancel: () => {
+      clearLongPress();
+      gestureRef.current.fired = false;
+      gestureRef.current.touchX = null;
+      gestureRef.current.touchY = null;
+    },
+    onMouseDown: (e) => {
+      if (isMobileMessageInteraction() || e.button !== 0) return;
+      if (shouldSkipActionsMenuForEventTarget(e.target, "menu")) return;
+      scheduleLongPress(item, e.currentTarget, e.target, e.clientX, e.clientY);
+    },
+    onMouseMove: (e) => cancelLongPressIfMoved(e.clientX, e.clientY),
+    onMouseUp: clearLongPress,
+    onMouseLeave: clearLongPress,
+    onClick: (e) => {
+      if (isMobileMessageInteraction()) return;
+      if (Date.now() < suppressClickUntilRef.current) return;
+      if (shouldSkipActionsMenuForEventTarget(e.target, "menu")) return;
+      if (hasTextSelectionIn(e.currentTarget)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openMenuFromGesture(item, e.currentTarget, e.target, e.clientX, e.clientY);
+    },
+    onContextMenu: (e) => {
+      if (isMobileMessageInteraction()) return;
+      if (shouldSkipActionsMenuForEventTarget(e.target, "menu")) return;
+      if (hasTextSelectionIn(e.currentTarget)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openMenuFromGesture(item, e.currentTarget, e.target, e.clientX, e.clientY);
+    },
+  });
+
+  const renderActionsMenu = () => {
+    if (!menuItem || !actionsMenu.rect) return null;
+    const managed = canManage(menuItem);
+    const menuItemCount = managed ? 4 : 2;
+    const { menuStyle, barStyle } = computeActionsStackLayout({
+      anchorX: actionsMenu.anchorX,
+      anchorY: actionsMenu.anchorY,
+      bubbleRect: actionsMenu.rect,
+      menuW: actionsStackSize?.menuW || 220,
+      menuH: actionsStackSize?.menuH || menuItemCount * ACTIONS_MENU_ITEM_HEIGHT + 8,
+      barW: actionsStackSize?.barW || 248,
+      barH: actionsStackSize?.barH || 52,
+      hasBar: true,
+    });
+    const run = (fn) => () => {
+      closeActionsMenu();
+      fn();
+    };
+    return createPortal(
+      <>
+        <div className={ACTIONS_MENU_SCRIM_CLASS} aria-hidden />
+        <MessageSpotlight bubbleEl={actionsMenuBtnRef.current} rowSelector={`.${POST_ROW_CLASS}`} />
+        <div
+          ref={actionsMenuPortalRef}
+          className={classNames("fixed z-[10001] flex min-w-[200px] flex-col animate-doctor-pop", POPUP_MENU, actionsMenuInputBlocked && "pointer-events-none")}
+          role="menu"
+          onClickCapture={shieldGhostMenuActivation}
+          onTouchEndCapture={shieldGhostMenuActivation}
+          onPointerUpCapture={shieldGhostMenuActivation}
+          style={{ ...menuStyle, minWidth: "200px", zIndex: 10002 }}
+        >
+          <button type="button" data-action="copy" className={POPUP_MENU_ITEM} role="menuitem" onClick={run(() => copyAnnouncementText(menuItem))}>
+            <CopyIcon className="h-4 w-4" aria-hidden />
+            <span>کپی متن</span>
+          </button>
+          <button type="button" data-action="share" className={POPUP_MENU_ITEM} role="menuitem" onClick={run(() => shareAnnouncement(menuItem))}>
+            <ShareIcon className="h-4 w-4" aria-hidden />
+            <span>اشتراک‌گذاری</span>
+          </button>
+          {managed && (
+            <button
+              type="button"
+              data-action="edit"
+              className={POPUP_MENU_ITEM}
+              role="menuitem"
+              onClick={run(() => navigate(`/chats/announcements/create?edit=${menuItem.id}`, { state: { edit: menuItem } }))}
+            >
+              <EditIcon className="h-4 w-4" aria-hidden />
+              <span>ویرایش</span>
+            </button>
+          )}
+          {managed && (
+            <button type="button" data-action="delete" className={POPUP_MENU_ITEM_DANGER} role="menuitem" onClick={run(() => handleDelete(menuItem))}>
+              <TrashIcon className="h-4 w-4" aria-hidden />
+              <span>حذف</span>
+            </button>
+          )}
+        </div>
+        <MessageReactionBar
+          barRef={reactionBarPortalRef}
+          actionsMenuRef={actionsMenuPortalRef}
+          anchorRect={actionsMenu.rect}
+          fixedStyle={barStyle}
+          messageId={menuItem.id}
+          currentFeedback={menuItem.reactions?.viewer_reaction ?? null}
+          onSelect={(key) => handleReact(menuItem, key)}
+          onClose={closeActionsMenu}
+        />
+      </>,
+      document.body
+    );
+  };
+
   const headerMenu = [
     canWrite && {
       key: "create",
@@ -298,13 +568,32 @@ export default function AnnouncementsPage() {
                       </span>
                     </div>
                   )}
-                  <div className="relative mt-2 flex shrink-0 items-end justify-end gap-1.5 px-[11px] md:gap-2" data-announcement-id={item.id}>
+                  <div
+                    className={classNames(POST_ROW_CLASS, "relative mt-2 flex shrink-0 items-end justify-end gap-1.5 px-[11px] md:gap-2")}
+                    data-announcement-id={item.id}
+                  >
+                    {/* مثل کانالِ تلگرام: دکمه‌ی گردِ اشتراک بیرونِ حباب، کنارِ پایینِ آن */}
+                    <button
+                      type="button"
+                      className={classNames(
+                        "flex size-8 shrink-0 cursor-pointer items-center justify-center self-end rounded-full border-0 p-0 transition-opacity active:opacity-70",
+                        SERVICE_CHIP
+                      )}
+                      onClick={() => shareAnnouncement(item)}
+                      aria-label="اشتراک‌گذاری"
+                      title="اشتراک‌گذاری"
+                    >
+                      <ShareIcon className="block h-4 w-4" aria-hidden />
+                    </button>
                     <div
                       className={classNames(
                         "relative min-w-0 rounded-[17px] rounded-ee-[6px] bg-white px-2.5 py-2 text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)] [--bubble-pad-block:8px] [--bubble-pad-inline:10px]",
-                        item.image_url ? "box-border w-[min(320px,100%)] max-w-[min(84%,500px)] overflow-hidden md:max-w-[min(82%,500px)]" : "w-fit max-w-[calc(100%-36px)] md:max-w-[70%]"
+                        item.image_url
+                          ? "box-border w-[min(320px,100%)] max-w-[min(calc(100%-80px),500px)] overflow-hidden md:max-w-[min(82%,500px)]"
+                          : "w-fit max-w-[calc(100%-80px)] md:max-w-[70%]"
                       )}
                       style={imgSize ? { width: `${imgSize.width}px` } : undefined}
+                      {...bubbleMenuHandlers(item)}
                     >
                       {item.image_url && (
                         <a
@@ -333,29 +622,12 @@ export default function AnnouncementsPage() {
                             {`برای ${AUDIENCE_LABEL[item.audience] || item.audience}`}
                           </span>
                         )}
-                        {managed && (
-                          <div className="ms-auto">
-                            <AnnouncementsMoreMenu
-                              label="گزینه‌های اطلاعیه"
-                              buttonClassName="-my-1 -me-1.5 flex h-[26px] w-[26px] cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 hover:bg-slate-900/[0.06] hover:text-slate-500"
-                              iconClassName="!h-4 !w-1"
-                              items={[
-                                {
-                                  key: "edit",
-                                  label: "ویرایش",
-                                  icon: <EditIcon />,
-                                  onClick: () => navigate(`/chats/announcements/create?edit=${item.id}`, { state: { edit: item } }),
-                                },
-                                { key: "delete", label: "حذف", danger: true, onClick: () => handleDelete(item) },
-                              ]}
-                            />
-                          </div>
-                        )}
                       </div>
                       <div className="flex flex-col">
                         {item.title ? <p className="m-0 mb-0.5 text-[14px] font-bold leading-normal text-slate-800">{item.title}</p> : null}
                         <div className="whitespace-pre-wrap text-[15px] leading-[1.5] [overflow-wrap:anywhere]">{item.body}</div>
                       </div>
+                      {/* شمارشِ ری‌اکشن‌ها مثل کانالِ تلگرام داخلِ حباب زیرِ متن؛ انتخابش از منوی پیام */}
                       <AnnouncementReactions reactions={item.reactions} onReact={(key) => handleReact(item, key)} />
                       <div className="mt-0.5 flex w-full items-center justify-start gap-2 [direction:ltr]">
                         <div className="flex items-center gap-1">
@@ -369,20 +641,6 @@ export default function AnnouncementsPage() {
                             </span>
                             <span>{formatTime(date)}</span>
                           </div>
-                          <MessageFeedback
-                            messageId={item.id}
-                            currentFeedback={item.reactions?.viewer_reaction ?? null}
-                            onSelect={(key) => handleReact(item, key)}
-                          />
-                          <button
-                            type="button"
-                            className="flex cursor-pointer items-center justify-center rounded border-0 bg-transparent px-1 py-0.5 text-neutral-400 transition-colors hover:bg-black/[0.06] hover:text-neutral-500"
-                            onClick={() => shareAnnouncement(item)}
-                            aria-label="اشتراک‌گذاری"
-                            title="اشتراک‌گذاری"
-                          >
-                            <ShareIcon className="block h-[15px] w-[15px]" aria-hidden />
-                          </button>
                         </div>
                       </div>
                     </div>
@@ -399,6 +657,7 @@ export default function AnnouncementsPage() {
           </div>
         </div>
       </div>
+      {renderActionsMenu()}
     </div>
   );
 }

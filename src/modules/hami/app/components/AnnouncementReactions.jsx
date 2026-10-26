@@ -1,11 +1,12 @@
 /**
  * ری‌اکشنِ اطلاعیه‌ها: هر بیننده (نه فقط owner/assignee مثل فیدبکِ پیام‌های تیکت) می‌تواند
  * یک ایموجی بزند. دوباره زدن همان ایموجی حذفش می‌کند، زدن ایموجی دیگر جایگزینش می‌کند.
- * انتخابگرِ ایموجی همان MessageFeedbackِ پیام‌های چت است. اینجا فقط شمارش‌ها (مثل کانال
- * تلگرام، زیر متن و داخل همان حباب) و محاسبه‌ی نتیجه‌ی فوری است.
+ * انتخابگرِ ایموجی همان نوارِ ری‌اکشنِ منوی پیام‌های چت است. اینجا فقط شمارش‌ها (مثل کانال
+ * تلگرام، زیر متن و داخل همان حباب، با همان ایموجیِ اپلِ ری‌اکشنِ پیام‌ها) است.
  */
 import classNames from "@/common/utils/classNames";
 import { EMPTY_REACTIONS } from "../api/announcements";
+import AppleEmoji from "./AppleEmoji";
 import { FEEDBACK_EMOJIS } from "./MessageFeedback";
 
 export default function AnnouncementReactions({ reactions, onReact, disabled = false }) {
@@ -36,8 +37,8 @@ export default function AnnouncementReactions({ reactions, onReact, disabled = f
             aria-label={`${label}: ${count.toLocaleString("fa-IR")}`}
             aria-pressed={mine}
           >
-            <span className="text-[14px] leading-none" aria-hidden>
-              {emoji}
+            <span className="flex text-[14px] leading-none" aria-hidden>
+              <AppleEmoji emoji={emoji} size={16} />
             </span>
             <span>{count.toLocaleString("fa-IR")}</span>
           </button>

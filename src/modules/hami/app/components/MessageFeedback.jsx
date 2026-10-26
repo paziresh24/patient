@@ -209,6 +209,7 @@ export function MessageReactionBar({
   onClose,
   barRef,
   actionsMenuRef,
+  onSelect,
 }) {
   const [sending, setSending] = useState(false);
   const [optimisticFeedback, setOptimisticFeedback] = useState(null);
@@ -249,6 +250,12 @@ export function MessageReactionBar({
 
   const handleSelect = async (emojiKey) => {
     if (sending || !messageId) return;
+    // جای دیگری (مثلاً اطلاعیه‌ها) خودش ثبت و نمایشِ فوری را انجام می‌دهد.
+    if (onSelect) {
+      onSelect(emojiKey);
+      onClose?.();
+      return;
+    }
     setOptimisticFeedback(emojiKey);
     setSending(true);
     try {
