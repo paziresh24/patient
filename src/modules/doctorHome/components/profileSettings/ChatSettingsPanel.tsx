@@ -28,8 +28,16 @@ export const ChatSettingsPanel = ({ onOpen }: Props) => {
   const voice = useQuery(voiceCallKey, getVoiceCall, { retry: false, staleTime: 0 });
 
   const copilotSave = useMutation(setClinicalCopilot, {
+    onMutate: (enabled: boolean) => {
+      const previous = queryClient.getQueryData(autoReplyKey);
+      queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...old, clinical_copilot_enabled: enabled }));
+      return { previous };
+    },
     onSuccess: saved => queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...old, ...saved })),
-    onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),
+    onError: (error, _on, context) => {
+      queryClient.setQueryData(autoReplyKey, context?.previous);
+      toast.error(apiMessage(error, 'ذخیره نشد.'));
+    },
   });
   const voiceSave = useMutation(setVoiceCall, {
     onMutate: (on: boolean) => {
@@ -110,7 +118,7 @@ export const ChatSettingsPanel = ({ onOpen }: Props) => {
             subtitle="پاسخ هوشمند کنار پاسخ‌های سریع"
             onClick={() => copilotSave.mutate(!copilot)}
             end={
-              <RowSwitch checked={copilot} label="دستیار بالینی" disabled={copilotSave.isLoading} onChange={on => copilotSave.mutate(on)} />
+              <RowSwitch checked={copilot} label="دستیار بالینی" onChange={on => copilotSave.mutate(on)} />
             }
           />
         )}
