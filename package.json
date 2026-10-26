@@ -73,6 +73,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "^1.1.1",
     "cookies-next": "2.1.1",
+    "emoji-regex": "9.2.2",
     "eventsource": "2.0.2",
     "firebase": "10.4.0",
     "fslightbox-react": "1.6.3",

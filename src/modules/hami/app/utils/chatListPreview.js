@@ -1,3 +1,4 @@
+import { emojifyHtml } from "./appleEmoji";
 import DOMPurify from "dompurify";
 
 /** Replace links with «کلیک کنید» styled like old front */
@@ -85,7 +86,7 @@ export function formatPreviewForList(htmlContent) {
     ALLOWED_TAGS: ["span", "strong", "b", "em", "i", "u"],
     ALLOWED_ATTR: ["class"],
   });
-  return { html: sanitized, isPlain: false };
+  return { html: emojifyHtml(sanitized), isPlain: false };
 }
 
 export function getPreview(html, maxLen = 80) {

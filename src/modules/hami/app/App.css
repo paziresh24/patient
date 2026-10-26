@@ -124,3 +124,13 @@
   border-radius: 16px;
   overflow: hidden;
 }
+
+/* Telegram's (Apple) emoji images inside text: the size of a letter, sitting on the baseline */
+.apple-emoji {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0 0.05em;
+  vertical-align: -0.25em;
+  object-fit: contain;
+}

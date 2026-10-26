@@ -1,3 +1,4 @@
+import AppleEmoji from "./AppleEmoji";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback } from "react";
 import HeartIcon from "@/common/components/icons/heart";
 import { createPortal } from "react-dom";
@@ -301,7 +302,7 @@ export function MessageReactionBar({
             title={label}
             aria-label={label}
           >
-            {emoji}
+            <AppleEmoji emoji={emoji} size={30} />
           </button>
         ))}
       </div>
@@ -412,7 +413,7 @@ export default function MessageFeedback({
 
   const triggerContent = currentItem ? (
     <span className="message-feedback__current text-base leading-none" title={currentItem.label}>
-      {currentItem.emoji}
+      <AppleEmoji emoji={currentItem.emoji} size={16} />
     </span>
   ) : (
     <span className="message-feedback__trigger-emoji text-base leading-none [&_svg]:block [&_svg]:h-4 [&_svg]:w-4" title="بازخورد" aria-hidden>
@@ -483,7 +484,7 @@ export default function MessageFeedback({
                   title={label}
                   aria-label={label}
                 >
-                  {emoji}
+                  <AppleEmoji emoji={emoji} size={26} />
                 </button>
               ))}
             </div>

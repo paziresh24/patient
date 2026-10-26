@@ -1,3 +1,4 @@
+import { emojifyHtml } from "./appleEmoji";
 import DOMPurify from "dompurify";
 import { parseQuickChatParts, stripQuickChatTokensForDisplay } from "./easybookPayment";
 
@@ -206,11 +207,13 @@ export function formatMessageBody(text) {
   );
   // 5) \n → <br />
   formattedText = formattedText.replace(/\n/g, "<br />");
-  return DOMPurify.sanitize(formattedText, {
+  const clean = DOMPurify.sanitize(formattedText, {
     ALLOWED_TAGS: ["p", "br", "strong", "b", "em", "i", "u", "s", "strike", "span", "div", "a", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "code", "pre", "hr", "svg", "path", "circle", "line"],
     ALLOWED_ATTR: ["class", "href", "target", "rel", "data-mention-name", "data-mention-user-id", "width", "height", "viewBox", "fill", "stroke", "stroke-width", "d", "cx", "cy", "r", "x1", "y1", "x2", "y2"],
     ALLOW_UNKNOWN_PROTOCOLS: false,
   });
+  // after sanitizing: our own emoji images are added to clean text only
+  return emojifyHtml(clean);
 }
 
 /** Truncate quote content to first line (returns plain text, for places that need text only) */
