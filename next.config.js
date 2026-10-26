@@ -370,6 +370,8 @@ const nextConfig = {
       // Same-origin door to the messenger's backend (its CORS list only knows the old hami origins).
       // Used when NEXT_PUBLIC_HAMI_BACKEND_API_URI=/hami-api; WebSockets cannot go through it.
       { source: '/hami-api/:path*', destination: 'https://hami-back.paziresh24.com/api/external/:path*' },
+      // Same for Hami's auth/me when NEXT_PUBLIC_HAMI_AUTH_ME_URL=/hami-auth-me (local origins are not in its CORS list).
+      { source: '/hami-auth-me', destination: 'https://hami-middleware.paziresh24.com/v1/auth/me' },
       // Call notification pages live in the notifications service; serving them on this origin
       // lets the Android app (TWA) open them without a browser bar.
       { source: '/calls/:path*', destination: 'https://notifications.paziresh24.com/calls/:path*' },
