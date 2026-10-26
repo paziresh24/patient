@@ -58,6 +58,7 @@ const showErrorToast = (message) => {
 };
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+const OTHER_CHATS_BADGE_COMPACT_DELAY_MS = 5000;
 
 // دکمه‌های گرد هدر (سه‌نقطه، بازگشت)
 const HEADER_BTN =
@@ -245,6 +246,7 @@ export default function ChatHeader({
   const [storyRing, setStoryRing] = useState(null);
   const [otherPersonStoryId, setOtherPersonStoryId] = useState(null);
   const [otherChatsCountState, setOtherChatsCountState] = useState({ ticketId: null, otherPersonId: null, count: 0 });
+  const [otherChatsBadgeCompact, setOtherChatsBadgeCompact] = useState(false);
   const otherChatsFetchedRef = useRef(false);
 
   useEffect(() => {
@@ -411,6 +413,18 @@ export default function ChatHeader({
     otherChatsCount > 99 ? `${toPersianDigits(99)}+` : toPersianDigits(otherChatsCount);
   const otherChatsTitle = `${otherChatsCountLabel} گفتگوی دیگر با این شخص`;
 
+  useEffect(() => {
+    if (!showOtherChatsMenuItem) {
+      setOtherChatsBadgeCompact(false);
+      return undefined;
+    }
+    setOtherChatsBadgeCompact(false);
+    const timerId = window.setTimeout(() => {
+      setOtherChatsBadgeCompact(true);
+    }, OTHER_CHATS_BADGE_COMPACT_DELAY_MS);
+    return () => window.clearTimeout(timerId);
+  }, [showOtherChatsMenuItem, otherChatsCount, ticketId, otherPerson?.remote_id]);
+
   const otherPersonAvatarUrl = useMemo(
     () =>
       otherPerson?.hide_avatar
@@ -463,7 +477,8 @@ export default function ChatHeader({
 
   const showAvatarOnlineDot =
     otherPerson?.remote_id != null &&
-    otherIsOnline;
+    otherIsOnline &&
+    (!showOtherChatsMenuItem || otherChatsBadgeCompact);
 
   const connectionLine = useConnectionLine();
   const lastSeenText =
@@ -693,6 +708,7 @@ export default function ChatHeader({
   );
 
   const compact = betaCompactTopEnabled;
+  const compactChats = otherChatsBadgeCompact;
   const confirmBusy = confirmKind === "delete" ? deleting : closing;
   const confirmCopy =
     confirmKind === "delete"
@@ -729,21 +745,25 @@ export default function ChatHeader({
             alt={otherName || ""}
           />
         </button>
-        {/* other chats with this person: just the count, a small circle on the avatar's corner */}
+        {/* other chats with this person: «N گفتگو», shrinks to the count after a moment */}
         {showOtherChatsMenuItem && (
           <button
             type="button"
-            className="chat-header__avatar-other-chats absolute -bottom-[3px] start-0 z-[1] box-border flex h-5 min-w-5 cursor-pointer items-center justify-center whitespace-nowrap rounded-full border border-primary/20 bg-white px-1 text-[11px] font-extrabold leading-none tabular-nums text-primary shadow-[0_1px_4px_rgba(15,23,42,0.1)] active:opacity-80"
+            className="chat-header__avatar-other-chats absolute -bottom-1 -start-1 z-[1] flex h-4 min-w-4 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap rounded-full border-[1.5px] border-white bg-primary px-1 text-[10px] font-semibold leading-none text-white active:opacity-80"
             onClick={handleOpenOtherPerson}
             title={otherChatsTitle}
             aria-label={`مشاهده پروفایل — ${otherChatsTitle}`}
           >
-            {otherChatsCountLabel}
+            <span>{otherChatsCountLabel}</span>
+            {!otherChatsBadgeCompact && <span>گفتگو</span>}
           </button>
         )}
         {showAvatarOnlineDot && (
           <span
-            className="avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500"
+            className={classNames(
+              "avatar-online-dot absolute bottom-0 end-0 box-border h-3 w-3 rounded-full border-2 border-white bg-green-500",
+              compactChats && "animate-doctor-pop"
+            )}
             aria-hidden
           />
         )}
