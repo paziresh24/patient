@@ -227,64 +227,64 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         </div>
       )}
 
-      <SettingsSection
-        title="تسویه خودکار"
-        footer={
-          active
-            ? 'روزانه ۷ صبح کل موجودی حساب به‌صورت پایا برای شما واریز می‌شود.'
-            : 'با فعال کردن تسویه خودکار، درآمد شما هر شب به حساب بانکی‌تان واریز می‌شود.'
-        }
-      >
-        {recurring.isLoading ? (
-          <SettingsRow icon={Repeat} iconColor="bg-slate-400" title="در حال بارگذاری…" />
-        ) : (
-          <SettingsRow
-            icon={Repeat}
-            iconColor="bg-emerald-500"
-            title={active ? 'تسویه خودکار فعال است' : 'تسویه خودکار غیرفعال است'}
-            subtitle={
-              active ? (
-                <Latin>
-                  {active.iban}
-                  {active.payment_number && String(active.payment_number).length > 1 ? ` · ${active.payment_number}` : ''}
-                </Latin>
-              ) : (
-                bankList.length === 0 && 'ابتدا یک حساب بانکی ثبت کنید'
-              )
-            }
-            onClick={() => {
-              if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
-              if (active?.accountid != null) disableSettlement.mutate(active.accountid);
-            }}
-            end={
-              <RowSwitch
-                checked={!!active}
-                label="تسویه خودکار"
-                disabled={!active && !settlementTarget}
-                onChange={on => {
-                  if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
-                  if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
-                }}
-              />
-            }
-          />
-        )}
-        {active?.settlementrequestid != null && (
-          <SettingsRow
-            icon={MessageSquareText}
-            iconColor="bg-amber-500"
-            title="برای هر تسویه خودکار به من پیامک بده"
-            onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
-            end={
-              <RowSwitch
-                checked={!!active.metadata?.sms_alert}
-                label="پیامک تسویه خودکار"
-                onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
-              />
-            }
-          />
-        )}
-      </SettingsSection>
+      {(bankList.length > 0 || active) && (
+        <SettingsSection
+          title="تسویه خودکار"
+          footer={
+            active
+              ? 'روزانه ۷ صبح کل موجودی حساب به‌صورت پایا برای شما واریز می‌شود.'
+              : 'با فعال کردن تسویه خودکار، درآمد شما هر شب به حساب بانکی‌تان واریز می‌شود.'
+          }
+        >
+          {recurring.isLoading ? (
+            <SettingsRow icon={Repeat} iconColor="bg-slate-400" title="در حال بارگذاری…" />
+          ) : (
+            <SettingsRow
+              icon={Repeat}
+              iconColor="bg-emerald-500"
+              title={active ? 'تسویه خودکار فعال است' : 'تسویه خودکار غیرفعال است'}
+              subtitle={
+                active ? (
+                  <Latin>
+                    {active.iban}
+                    {active.payment_number && String(active.payment_number).length > 1 ? ` · ${active.payment_number}` : ''}
+                  </Latin>
+                ) : undefined
+              }
+              onClick={() => {
+                if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
+                if (active?.accountid != null) disableSettlement.mutate(active.accountid);
+              }}
+              end={
+                <RowSwitch
+                  checked={!!active}
+                  label="تسویه خودکار"
+                  disabled={!active && !settlementTarget}
+                  onChange={on => {
+                    if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
+                    if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
+                  }}
+                />
+              }
+            />
+          )}
+          {active?.settlementrequestid != null && (
+            <SettingsRow
+              icon={MessageSquareText}
+              iconColor="bg-amber-500"
+              title="برای هر تسویه خودکار به من پیامک بده"
+              onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
+              end={
+                <RowSwitch
+                  checked={!!active.metadata?.sms_alert}
+                  label="پیامک تسویه خودکار"
+                  onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
+                />
+              }
+            />
+          )}
+        </SettingsSection>
+      )}
 
       {!active && bankList.length > 1 && (
         <SettingsSection title="حساب واریز تسویه خودکار">
