@@ -24,7 +24,8 @@ export const AreaLinks = () => {
     return (
       <section data-testid="area-page-footer" className="flex flex-col pb-5 space-y-2">
         <a href={parentListingPath(asPath)} className="text-sm font-medium text-primary">
-          {names ? `همهٔ پزشکان ${names.group} ${names.city}` : 'همهٔ پزشکان این تخصص در شهر'}
+          {/* the CMS crumb is sometimes already «پوست و مو در تهران» — don't say the city twice */}
+          {names ? `همهٔ پزشکان ${names.group.endsWith(names.city) ? names.group : `${names.group} ${names.city}`}` : 'همهٔ پزشکان این تخصص در شهر'}
         </a>
         <Text fontSize="xs" className="text-slate-500">
           مرز محله‌ها: © OpenStreetMap contributors
