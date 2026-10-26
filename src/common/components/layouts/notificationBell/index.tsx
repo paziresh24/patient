@@ -1,3 +1,4 @@
+import { Bell } from 'lucide-react';
 import {
   getInbox,
   inboxQueryKey,
@@ -207,7 +208,7 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
         className={className ?? 'relative flex h-8 w-8 items-center justify-center text-slate-700'}
         onClick={openBell}
       >
-        {icon ?? <BellIcon className="h-5 w-5" />}
+        {icon ?? <Bell size={22} strokeWidth={1.8} aria-hidden />}
         {unreadCount > 0 ? (
           <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-medium leading-none text-white">
             {badgeLabel(unreadCount)}
