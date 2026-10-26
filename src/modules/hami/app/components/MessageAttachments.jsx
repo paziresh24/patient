@@ -122,6 +122,15 @@ function getImageSlotStyle(att, imageCount, outboundPreview) {
   };
 }
 
+function getCaptionFillSlotStyle(att, outboundPreview) {
+  const dims = getImageLayoutDimensions(att, outboundPreview);
+  return {
+    width: "100%",
+    aspectRatio: dims ? `${dims.width} / ${dims.height}` : "4 / 3",
+    maxHeight: "440px",
+  };
+}
+
 function getSingleImageGalleryStyle(att, imageCount, outboundPreview) {
   const dims = getImageLayoutDimensions(att, outboundPreview);
   if (!dims || imageCount !== 1) return undefined;
@@ -1022,8 +1031,10 @@ export default function MessageAttachments({
   };
 
   const galleryCount = visibleImageAttachments.length;
+  // Telegram: a single photo with a caption spans the whole bubble width (height from its ratio, capped)
+  const captionFill = galleryCount === 1 && messageHasContent;
   const singleGalleryStyle =
-    galleryCount === 1
+    galleryCount === 1 && !captionFill
       ? getSingleImageGalleryStyle(
           visibleImageAttachments[0],
           1,
@@ -1121,11 +1132,13 @@ export default function MessageAttachments({
               totalImageCount > maxVisibleImages &&
               index === visibleImageAttachments.length - 1;
             const remainingCount = totalImageCount - maxVisibleImages;
-            const slotStyle = getImageSlotStyle(
-              att,
-              visibleImageAttachments.length,
-              outboundPreview
-            );
+            const slotStyle = captionFill
+              ? getCaptionFillSlotStyle(att, outboundPreview)
+              : getImageSlotStyle(
+                  att,
+                  visibleImageAttachments.length,
+                  outboundPreview
+                );
             const thumbLoading = !!displayImageUrl && !hasError && !thumbLoaded;
             const skipEnterAnimation = hasInstantPreview;
             const isLockedCell = !hasError && !canOpenImage;
