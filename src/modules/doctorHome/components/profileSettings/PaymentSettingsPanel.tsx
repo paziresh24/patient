@@ -8,6 +8,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/common/components/settings/settingsList';
+import classNames from '@/common/utils/classNames';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { usePaymentAccountStore } from '../../store/paymentAccount';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -203,18 +204,27 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   return (
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
-        <SettingsSection title="حساب کاربری" footer="تنظیمات پرداخت برای هر حساب جدا ثبت می‌شود.">
-          {accounts.data!.map(item => (
-            <SettingsRow
-              key={item.uniqueid}
-              icon={item.type === 'centerid' ? Building2 : UserRound}
-              iconColor={item.type === 'centerid' ? 'bg-indigo-500' : 'bg-teal-500'}
-              title={accountLabel(item, isDoctor)}
-              onClick={() => select(item.uniqueid)}
-              end={<SettingsRadio checked={item.uniqueid === current.uniqueid} />}
-            />
-          ))}
-        </SettingsSection>
+        <div role="tablist" aria-label="حساب" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+          {accounts.data!.map(item => {
+            const on = item.uniqueid === current.uniqueid;
+            return (
+              <button
+                key={item.uniqueid}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => select(item.uniqueid)}
+                className={classNames(
+                  'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors duration-150',
+                  on ? 'bg-primary text-white' : 'bg-white text-[#222] active:bg-black/[0.06]',
+                )}
+              >
+                {item.type === 'centerid' ? <Building2 size={16} aria-hidden /> : <UserRound size={16} aria-hidden />}
+                <span className="max-w-[200px] truncate">{accountLabel(item, isDoctor)}</span>
+              </button>
+            );
+          })}
+        </div>
       )}
 
       <SettingsSection
