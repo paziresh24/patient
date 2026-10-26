@@ -3,8 +3,8 @@ import * as Popover from '@radix-ui/react-popover';
 import { useState } from 'react';
 
 const LOW_REVIEW_COUNT_MESSAGE = 'به دلیل تعداد کم نظرات، امتیاز قابل نمایش نیست.';
-const LOW_REVIEW_COUNT_HINT = 'برای نمایش امتیاز پزشک حداقل 5 نظر لازم است ثبت شده باشد.';
-export const DOCTOR_HIDE_RATES_MESSAGE = 'به درخواست پزشک، مشاهده بخش نظرات امکان پذیر نمی باشد.';
+const LOW_REVIEW_COUNT_HINT = 'برای نمایش امتیاز متخصص حداقل 5 نظر لازم است ثبت شده باشد.';
+export const DOCTOR_HIDE_RATES_MESSAGE = 'به درخواست متخصص، مشاهده بخش نظرات امکان پذیر نمی باشد.';
 
 const LucideInfoIcon = ({ className }: { className?: string }) => (
   <svg

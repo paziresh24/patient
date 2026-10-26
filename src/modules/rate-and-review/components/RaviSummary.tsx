@@ -5,7 +5,7 @@ import { averageFromBreakdown, toFixedRating } from '../utils/rating';
 import { RaviDoctorHideRatesBanner, RaviLowReviewCountBanner } from './RaviSummaryBanners';
 
 const SATISFACTION_HINT =
-  'درصد رضایت، حاصل میانگین سه پارامتر «برخورد»، «توضیح» و «رسیدگی پزشک و مشخص بودن مسیر درمان» می‌باشد که همگی توسط مراجعین اعلام گردیده‌اند.';
+  'درصد رضایت، حاصل میانگین سه پارامتر «برخورد»، «توضیح» و «رسیدگی متخصص و مشخص بودن مسیر درمان» می‌باشد که همگی توسط مراجعین اعلام گردیده‌اند.';
 
 interface RaviSummaryProps {
   displayName?: string;

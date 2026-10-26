@@ -45,7 +45,7 @@ export const RaviReviewReply = ({
         )}
         <span className="text-sm font-semibold text-slate-900">{displayName}</span>
         {isDoctor ? (
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">پزشک</span>
+          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">متخصص</span>
         ) : null}
       </div>
       <p className="mt-2 text-justify text-sm font-medium leading-7 text-slate-700">
