@@ -52,6 +52,7 @@ import {
 } from '@/modules/booking/utils/topupFirst';
 import { useDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
+import { buildOvFailedUrl, buildOvFinishUrl, OV_REF_PARAM, readOvRef } from '@/modules/ovChat/rollout';
 import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
@@ -101,13 +102,15 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     userCenterId: userCenterId!,
   });
   const { handleBook, isLoading: bookLoading } = useBooking();
+  // «چت‌اول»: صفحه از گفتگوی حامی آمده (ov_ref). مسیر «اول پرداخت، بعد نوبت» برایش همیشه روشن است.
+  const { query: routerQuery } = useRouter();
+  const ovRef = readOvRef(routerQuery[OV_REF_PARAM]);
   // Top-up first (online visit, no booking yet): pay charges the wallet; booking runs after the return.
-  const isTopupFirstOn = useFeatureIsOn(TOPUP_FIRST_FEATURE) && centerId === CENTERS.CONSULT && !bookId;
+  const isTopupFirstOn = (useFeatureIsOn(TOPUP_FIRST_FEATURE) || !!ovRef) && centerId === CENTERS.CONSULT && !bookId;
   const doctorOnlineChannels = useDoctorOnlineChannels(doctorSlug, { enabled: isTopupFirstOn && !!doctorSlug });
   const [topupResume, setTopupResume] = useState<'idle' | 'select-user' | 'booking' | 'failed'>('idle');
   // Back from a successful top-up: hide the invoice before first paint so it never flashes.
   // Read from the router so the server-rendered HTML is hidden too (no flash before hydration).
-  const { query: routerQuery } = useRouter();
   const [topupReturning, setTopupReturning] = useState(routerQuery[TOPUP_RETURN_PARAM] === 'success');
   useEffect(() => {
     if (!topupReturning) return;
@@ -459,6 +462,11 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         paymentRedirectStarted.current = true;
                   window?.clarity?.('event', 'factor_gateway_redirect');
                   rememberGatewayTrip(data?.book_info?.id as string, gatewayPaymentMethod);
+                  // «چت‌اول»: بعد از ثبت نوبت از کیف پول، بیمار به گفتگوی حامی برمی‌گردد تا گفتگو برای پزشک باز شود
+                  if (ovRef && fromWallet && data?.book_info?.id) {
+                    location.assign(buildOvFinishUrl(ovRef, data.book_info.id));
+                    return;
+                  }
                   location.assign(appendPaymentMethodToUrl(paymentData.url, gatewayPaymentMethod));
                   //location.assign(paymentData.url);
                   return;
@@ -730,6 +738,11 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           <Button size="sm" variant="secondary" onClick={() => void bookFromWallet()} loading={paymentPending}>
             تلاش دوباره برای ثبت نوبت
           </Button>
+          {ovRef && (
+            <Button size="sm" variant="secondary" onClick={() => location.assign(buildOvFailedUrl(ovRef))}>
+              بازگشت به گفتگو
+            </Button>
+          )}
         </Alert>
       )}
       {isApplyPremiumDiscount && (
