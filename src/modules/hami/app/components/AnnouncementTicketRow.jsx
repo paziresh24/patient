@@ -6,13 +6,15 @@
  * همان قالب ردیف‌های گفتگو (rowClassName و previewClassName از ChatsList می‌آید).
  */
 import cn from "@/common/utils/classNames";
-import { useNavigate } from "../router";
+import { useMatch, useNavigate } from "../router";
 import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList } from "../utils/chatListPreview.js";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
 
-export default function AnnouncementTicketRow({ ticket, isSelected, rowClassName, previewClassName }) {
+export default function AnnouncementTicketRow({ ticket, rowClassName, previewClassName }) {
   const navigate = useNavigate();
+  // مثل گفتگوهای دیگر: وقتی همین صفحه باز است، ردیف در لیست انتخاب‌شده دیده شود.
+  const isSelected = !!useMatch("/chats/announcements/*");
   const time = formatChatListTime(ticket.updated_at);
   const preview = formatPreviewForList(ticket.last_message_content || "");
   const unread = Math.max(0, Number(ticket.unread_count) || 0);

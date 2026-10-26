@@ -19,7 +19,9 @@ function normalizeMobile(value) {
     .replace(/\D/g, "");
 }
 
-export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
+export default function TransferChatForm({ open, onClose, ticketId, onDone, bookedPatientMobile = null }) {
+  // با شماره‌ی نیمه‌پنهانِ بیمار نوبت: شماره را سرور از پنل برمی‌دارد، نه مرورگر
+  const toBookedPatient = Boolean(bookedPatientMobile);
   const [mobile, setMobile] = useState("");
   const [code, setCode] = useState("");
   const [challenge, setChallenge] = useState(null);
@@ -38,7 +40,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const clean = normalizeMobile(mobile);
-    if (!MOBILE_RE.test(clean)) {
+    if (!toBookedPatient && !MOBILE_RE.test(clean)) {
       setError("شماره موبایل را درست وارد کنید. مثلاً ۰۹۱۲۳۴۵۶۷۸۹");
       return;
     }
@@ -46,9 +48,9 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
     setError("");
     try {
       if (!challenge) {
-        const r = await requestTransferCode(ticketId, clean);
+        const r = await requestTransferCode(ticketId, clean, { toBookedPatient });
         if (r?.otp_required === false) {
-          await transferTicket(ticketId, { mobile: clean });
+          await transferTicket(ticketId, { mobile: clean, toBookedPatient });
           setMobile("");
           onDone?.();
         } else {
@@ -56,7 +58,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
         }
         return;
       }
-      await transferTicket(ticketId, { mobile: clean, code: normalizeMobile(code), challenge });
+      await transferTicket(ticketId, { mobile: clean, code: normalizeMobile(code), challenge, toBookedPatient });
       setMobile("");
       setCode("");
       setChallenge(null);
@@ -75,7 +77,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
       header={
         <ViolationModalHeader
           tone="block"
-          title="انتقال گفتگو به شخص دیگر"
+          title={toBookedPatient ? "انتقال گفتگو به بیمار" : "انتقال گفتگو به شخص دیگر"}
           subtitle={challenge ? "کد پیامکی را وارد کنید" : "شماره موبایل گیرنده"}
           onClose={handleClose}
         />
@@ -94,22 +96,23 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone }) {
       <form id="transfer-chat-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
         <section className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
           <TextField
-            label="شماره موبایل گیرنده"
+            label={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
             placeholder="۰۹۱۲۳۴۵۶۷۸۹"
-            value={mobile}
+            readOnly={toBookedPatient}
+            value={toBookedPatient ? bookedPatientMobile : mobile}
             onChange={(e) => {
               setMobile(e.currentTarget.value);
               if (error) setError("");
             }}
             inputMode="numeric"
-            dir="ltr"
+            dir={toBookedPatient ? "rtl" : "ltr"}
             disabled={saving || !!challenge}
             autoFocus
           />
           {challenge && (
             <TextField
               label="کد تأیید"
-              helperText="کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."
+              helperText={toBookedPatient ? "کدی که به موبایل بیمار پیامک شد. آن را از خودش بگیرید." : "کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."}
               placeholder="۶ رقم"
               value={code}
               onChange={(e) => {

@@ -339,6 +339,8 @@ import { isMarhamTicket, isQuickChatTicket, isTicketAssigneeViewer } from "../ut
 import { voiceFileName } from "../utils/voiceFileName";
 import { setTicketPinnedMessage } from "../api/pinnedMessage";
 import OvWelcomeCard from "./OvWelcomeCard";
+import OvPayCard, { OV_AWAITING_PAYMENT_STATUS } from "./OvPayCard";
+import TransferSuggestionCard from "./TransferSuggestionCard";
 import "./ChatPageIndicators.css";
 import "./ChatPage.css";
 import CloseIcon from "@/common/components/icons/close";
@@ -3040,6 +3042,7 @@ export default function ChatPage() {
         />
         )}
         <GlobalAudioPlayerBar />
+        <TransferSuggestionCard ticket={ticket} ticketId={id} />
         {(() => {
           const appt =
             chatInfo.ticketId != null && String(chatInfo.ticketId) === String(ticket?.id) ? chatInfo.todayAppointment : null;
@@ -3435,6 +3438,8 @@ export default function ChatPage() {
               />
             ) : showOwnerTrustRestrictedMessage ? (
               <OwnerTrustRestrictedNotice />
+            ) : ticket?.ticket_status === OV_AWAITING_PAYMENT_STATUS ? (
+            <OvPayCard ticketId={id} />
             ) : online ? (
             <ReplyForm
               key={id}

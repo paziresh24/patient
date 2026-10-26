@@ -122,7 +122,7 @@ export default function ChatsShell({ children }) {
         </div>
       </aside>
       <main
-        className={cn(DETAIL_CLASS, isSettingsPane && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
+        className={cn(DETAIL_CLASS, !!settingsMatch && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
         aria-label={announcementsMatch ? "اطلاع‌رسانی" : isSettingsPane ? "تنظیمات" : "گفتگو"}>
         {showDetailOutlet ? children : <ChatsEmptyPane />}
       </main>

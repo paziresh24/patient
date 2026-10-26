@@ -414,8 +414,17 @@ function ensureConnected(url) {
           type: "external_alert_dismiss",
           alert_id: String(data.alert_id),
         });
+      } else if (data.type === "announcement_updated" && data.id != null) {
+        notifyAnnouncement({
+          type: "announcement_updated",
+          id: Number(data.id),
+          announcement: data.announcement && typeof data.announcement === "object" ? data.announcement : null,
+        });
+      } else if (data.type === "announcement_deleted" && data.id != null) {
+        notifyAnnouncement({ type: "announcement_deleted", id: Number(data.id) });
       } else if (data.type === "announcement" && data.id != null) {
         notifyAnnouncement({
+          type: "announcement",
           id: Number(data.id),
           title: data.title || "",
           body: data.body || "",
@@ -712,8 +721,11 @@ export function subscribeToExternalAlerts(callback) {
 }
 
 /**
- * اطلاعیه‌ی تازه‌ی پذیرش۲۴ (آنی، همان کاربرانی که آنلاین‌اند).
- * @param {(evt: { id: number; title: string; body: string; image_url: string; created_at: string }) => void} callback
+ * رویدادهای آنیِ اطلاع‌رسانی پذیرش۲۴ (فقط کاربرانی که آنلاین‌اند):
+ * - type "announcement": خبر تازه، با id/title/body/image_url/created_at
+ * - type "announcement_updated": ویرایش یک خبر منتشرشده، با announcement (شکل کامل API)
+ * - type "announcement_deleted": حذف یا برگشتن خبر به صف تأیید، فقط id
+ * @param {(evt: { type: "announcement" | "announcement_updated" | "announcement_deleted"; id: number; [key: string]: unknown }) => void} callback
  * @returns {() => void}
  */
 export function subscribeToAnnouncements(callback) {

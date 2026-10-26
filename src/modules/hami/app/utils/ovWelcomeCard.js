@@ -80,13 +80,14 @@ function hourLabel(hour) {
   return null;
 }
 
-/** "08:00" → "۸:۰۰ صبح" ، "14:00" → "۱۴:۰۰" (جدول ساعت‌ها و پیام خارج از ساعت). */
-export function formatClockLabeled(hhmm) {
+/** "08:00" → { time: "۸:۰۰", label: "صبح" } ، "14:00" → { time: "۱۴:۰۰", label: null } (طرح v4: ستون‌بندی ردیف‌ها). */
+export function formatClockParts(hhmm) {
   const parts = clockParts(hhmm);
-  if (!parts) return "";
-  const label = hourLabel(parts.hour);
-  const base = `${toPersianDigits(parts.hour)}:${toPersianDigits(parts.minute)}`;
-  return label ? `${base} ${label}` : base;
+  if (!parts) return { time: "", label: null };
+  return {
+    time: `${toPersianDigits(parts.hour)}:${toPersianDigits(parts.minute)}`,
+    label: hourLabel(parts.hour),
+  };
 }
 
 /** "13:30" → "۱۳:۳۰" (بدون برچسب؛ خط نوبت). */

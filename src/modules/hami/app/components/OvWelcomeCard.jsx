@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { toPersianDigits } from "../utils/persianDate";
+import classNames from "@/common/utils/classNames";
 import {
   relativeDayLabel,
   jalaliDayMonth,
-  formatClockLabeled,
+  formatClockParts,
   formatClockPlain,
   splitLocalIso,
   filterFutureSchedule,
@@ -12,9 +13,9 @@ import {
 } from "../utils/ovWelcomeCard";
 
 /**
- * کارت خوش‌آمد ویزیت آنلاین (tip_card، طرح v3 نیک/اردانی) — جایگزین متن ساده‌ی نوار tip
+ * کارت خوش‌آمد ویزیت آنلاین (tip_card، طرح v4 اردانی) — جایگزین متن ساده‌ی نوار tip
  * وقتی ticket.tip_card معتبر است (version 1 / type ov_welcome). هر ۶۰ ثانیه بازحساب می‌شود
- * تا برچسب‌های امروز/فردا و ردیف‌های گذشته همیشه درست بمانند.
+ * تا برچسب‌های امروز/فردا، ردیف‌های گذشته و ساعت پایین کارت همیشه درست بمانند.
  */
 export default function OvWelcomeCard({ card }) {
   const [now, setNow] = useState(() => new Date());
@@ -36,35 +37,37 @@ export default function OvWelcomeCard({ card }) {
   const highlighted = findHighlightedRow(filtered, now);
   const rows = groupScheduleRows(filtered, now);
   const showPlaceholder = !card.has_workhours || !highlighted;
+  // بی‌ساعت کاری (has_workhours=false): فقط متن جایگزین، بدون ردیف و بدون یادداشت
+  const hideNote = !card.has_workhours;
+  const timeLabel = now.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
 
   return (
-    <div className="ov-welcome-card">
-      <div className="ov-welcome-card__title">{card.title}</div>
+    <div className="flex flex-col gap-1.5 text-[13px] leading-[1.6] text-slate-900">
+      <div className="text-[14px] font-bold">{card.title}</div>
 
-      {visitLine && <div className="ov-welcome-card__visit">{visitLine}</div>}
+      {visitLine && <div className="font-normal text-slate-500">{visitLine}</div>}
 
-      <div className="ov-welcome-card__section-title">
-        {`ساعت‌های پاسخ‌گویی درمانگر · تا ${toPersianDigits(card.response_window?.days ?? "")} روز`}
+      <div className="mt-2.5 text-[11px] font-semibold text-slate-500">
+        {`ساعت‌های پاسخ‌گویی درمانگر، تا ${toPersianDigits(card.response_window?.days ?? "")} روز`}
       </div>
 
       {showPlaceholder ? (
-        <div className="ov-welcome-card__placeholder">
+        <div className="font-bold text-slate-500">
           {`درمانگر تا ${toPersianDigits(card.response_window?.days ?? "")} روز پاسخ‌گوی شماست.`}
         </div>
       ) : (
-        <div className="ov-welcome-card__rows">
+        <div className="flex flex-col">
           {rows.map((row, rowIndex) => {
+            const isLast = rowIndex === rows.length - 1;
             if (row.type === "more") {
               return (
-                <div key={`more-${rowIndex}`} className="ov-welcome-card__row ov-welcome-card__row--more">
-                  {`و ${toPersianDigits(row.count)} روز دیگر`}
-                </div>
+                <Row key={`more-${rowIndex}`} state="default" isLast={isLast}>
+                  <div className={DAY}>{`و ${toPersianDigits(row.count)} روز دیگر`}</div>
+                </Row>
               );
             }
             if (row.type === "group") {
-              return (
-                <GroupRow key={`group-${rowIndex}`} row={row} now={now} />
-              );
+              return <GroupRow key={`group-${rowIndex}`} row={row} isLast={isLast} />;
             }
             const isHighlightedDay = highlighted && highlighted.dayIndex === rowIndex;
             return (
@@ -72,6 +75,7 @@ export default function OvWelcomeCard({ card }) {
                 key={`day-${rowIndex}`}
                 day={row.day}
                 now={now}
+                isLast={isLast}
                 highlightSlotIndex={isHighlightedDay ? highlighted.slotIndex : -1}
                 isNow={isHighlightedDay ? highlighted.isNow : false}
               />
@@ -80,83 +84,98 @@ export default function OvWelcomeCard({ card }) {
         </div>
       )}
 
-      <div className="ov-welcome-card__note">{card.note}</div>
-
-      <div className="ov-welcome-card__guide">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 12h14 M13 18l6 -6 M13 6l6 6" />
-        </svg>
-        <span>{card.guide}</span>
+      <div className="mt-1 flex flex-col gap-1">
+        {hideNote ? null : <div className="text-slate-500">{card.note}</div>}
+        {card.secure_call_note ? <div className="text-[12px] text-slate-500">{card.secure_call_note}</div> : null}
+        <div className="self-start text-[10px] text-slate-400">{toPersianDigits(timeLabel)}</div>
       </div>
-
-      {card.secure_call_note ? (
-        <div className="ov-welcome-card__secure-call-note">{card.secure_call_note}</div>
-      ) : null}
     </div>
   );
 }
 
-function DayRow({ day, now, highlightSlotIndex, isNow }) {
-  const label = relativeDayLabel(day.date, day.weekday, now);
-  if (day.on_leave) {
-    return (
-      <div className="ov-welcome-card__row ov-welcome-card__row--leave">
-        <span className="ov-welcome-card__row-day">{label}</span>
-        <span className="ov-welcome-card__row-slot">در مرخصی</span>
-      </div>
-    );
-  }
+const DAY = "text-[13px] font-semibold";
+const LEAVE_TEXT = "mt-0.5 text-slate-500 opacity-75";
+const SLOTS = "mt-1 flex flex-col gap-[3px]";
+
+// دایرهٔ جلوی هر روز: الان = سبز توپر با هاله، بقیه = توخالی خاکستری، مرخصی = کم‌رنگ
+const DOT = {
+  now: "bg-green-500 shadow-[0_0_0_4px_rgba(34,197,94,0.16)]",
+  next: "border-[1.5px] border-solid border-slate-400 bg-transparent",
+  default: "border-[1.5px] border-solid border-slate-400 bg-transparent",
+  leave: "border-[1.5px] border-solid border-slate-400/40 bg-transparent",
+};
+
+/** ردیف با خط عمودی نازک کنار ردیف‌ها و دایره جلوی هر روز (طرح v4) */
+function Row({ state, isLast, children }) {
   return (
-    <div className="ov-welcome-card__row">
-      <span className="ov-welcome-card__row-day">{label}</span>
-      <span className="ov-welcome-card__row-slots">
-        {(day.slots || []).map((slot, slotIndex) => (
-          <SlotLine
-            key={slotIndex}
-            slot={slot}
-            highlighted={slotIndex === highlightSlotIndex}
-            isNow={slotIndex === highlightSlotIndex && isNow}
-          />
-        ))}
-      </span>
+    <div className="flex items-stretch gap-2.5">
+      <div className="flex w-[9px] shrink-0 flex-col items-center">
+        <span className={classNames("mt-[5px] box-border block size-2 shrink-0 rounded-full", DOT[state])} />
+        {!isLast && <span className="mt-0.5 block w-px flex-1 bg-slate-500/[0.18]" />}
+      </div>
+      <div className="min-w-0 flex-1 pb-2.5">{children}</div>
     </div>
   );
 }
 
-function GroupRow({ row }) {
+function DayRow({ day, now, isLast, highlightSlotIndex, isNow }) {
+  const label = relativeDayLabel(day.date, day.weekday, now);
+  const isHighlighted = highlightSlotIndex >= 0;
+  const state = isHighlighted ? (isNow ? "now" : "next") : day.on_leave ? "leave" : "default";
+  return (
+    <Row state={state} isLast={isLast}>
+      <div className={DAY}>{label}</div>
+      {isHighlighted && (
+        <div className={classNames("mt-px text-[11px]", isNow ? "text-green-700" : "text-slate-500")}>
+          {isNow ? "الان ساعت پاسخ‌گویی" : "پاسخ‌گویی بعدی"}
+        </div>
+      )}
+      {day.on_leave ? (
+        <div className={LEAVE_TEXT}>در مرخصی</div>
+      ) : (
+        <div className={SLOTS}>
+          {(day.slots || []).map((slot, slotIndex) => (
+            <SlotLine key={slotIndex} slot={slot} highlighted={slotIndex === highlightSlotIndex} />
+          ))}
+        </div>
+      )}
+    </Row>
+  );
+}
+
+function GroupRow({ row, isLast }) {
   const fromLabel = row.fromDay.weekday || row.fromDay.date;
   const toLabel = row.toDay.weekday || row.toDay.date;
   const rangeLabel = fromLabel === toLabel ? fromLabel : `${fromLabel} – ${toLabel}`;
-  if (row.fromDay.on_leave) {
-    return (
-      <div className="ov-welcome-card__row ov-welcome-card__row--leave">
-        <span className="ov-welcome-card__row-day">{rangeLabel}</span>
-        <span className="ov-welcome-card__row-slot">در مرخصی</span>
-      </div>
-    );
-  }
   return (
-    <div className="ov-welcome-card__row">
-      <span className="ov-welcome-card__row-day">{rangeLabel}</span>
-      <span className="ov-welcome-card__row-slots">
-        {(row.fromDay.slots || []).map((slot, slotIndex) => (
-          <SlotLine key={slotIndex} slot={slot} highlighted={false} isNow={false} />
-        ))}
-      </span>
-    </div>
+    <Row state={row.fromDay.on_leave ? "leave" : "default"} isLast={isLast}>
+      <div className={DAY}>{rangeLabel}</div>
+      {row.fromDay.on_leave ? (
+        <div className={LEAVE_TEXT}>در مرخصی</div>
+      ) : (
+        <div className={SLOTS}>
+          {(row.fromDay.slots || []).map((slot, slotIndex) => (
+            <SlotLine key={slotIndex} slot={slot} highlighted={false} />
+          ))}
+        </div>
+      )}
+    </Row>
   );
 }
 
-function SlotLine({ slot, highlighted, isNow }) {
+/** ستون‌ها هم‌تراز: شروع | برچسب (صبح/ظهر/بامداد) | «تا» | پایان | برچسب */
+function SlotLine({ slot, highlighted }) {
+  const from = formatClockParts(slot.from);
+  const to = formatClockParts(slot.to);
+  const time = highlighted ? "text-[20px] font-semibold" : "text-[14px] font-medium";
+  const muted = "text-[11px] font-normal text-slate-500";
   return (
-    <span className={`ov-welcome-card__slot${highlighted ? " ov-welcome-card__slot--highlighted" : ""}`}>
-      {isNow && <span className="ov-welcome-card__now-dot" aria-hidden="true" />}
-      {`${formatClockLabeled(slot.from)} تا ${formatClockLabeled(slot.to)}`}
-      {highlighted && (
-        <span className="ov-welcome-card__slot-label">
-          {isNow ? "الان ساعت پاسخ‌گویی" : "پاسخ‌گویی بعدی"}
-        </span>
-      )}
-    </span>
+    <div className="grid grid-cols-[36px_28px_16px_36px_28px] items-baseline gap-x-0.5">
+      <span className={time}>{from.time}</span>
+      <span className={muted}>{from.label}</span>
+      <span className={muted}>تا</span>
+      <span className={time}>{to.time}</span>
+      <span className={muted}>{to.label}</span>
+    </div>
   );
 }

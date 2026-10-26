@@ -317,6 +317,7 @@ export default function MessageFeedback({
   canChangeFeedback = true,
   onSuccess,
   onTriggerOpen,
+  onSelect,
 }) {
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -388,6 +389,12 @@ export default function MessageFeedback({
 
   const handleSelect = async (emojiKey) => {
     if (sending || !messageId) return;
+    // جای دیگری (مثلاً اطلاعیه‌ها) خودش ثبت و نمایشِ فوری را انجام می‌دهد.
+    if (onSelect) {
+      setOpen(false);
+      onSelect(emojiKey);
+      return;
+    }
     setOptimisticFeedback(emojiKey);
     setOpen(false);
     setSending(true);

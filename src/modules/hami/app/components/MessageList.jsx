@@ -1,4 +1,5 @@
 import { ENV } from "../env";
+import { retryOnlineVisitChat } from "../api/onlineVisitChat";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
@@ -25,6 +26,8 @@ import MessageFeedback, { MessageReactionBar } from "./MessageFeedback";
 import UserAvatar from "./UserAvatar";
 import { formatMessageBody, extractLinkButtons } from "../utils/formatMessageBody";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
+import DoctorReplacementCard from "./DoctorReplacementCard";
+import { parseDoctorReplacementOffer } from "../utils/doctorReplacementOffer";
 import { useChatRecoverySagaLink } from "../hooks/useChatRecoverySagaLink";
 import { isChatRecoverySagaUrl } from "../utils/chatRecoverySaga";
 import { useUserProfileModal } from "../context/UserProfileModalContext";
@@ -1161,6 +1164,7 @@ function getDomainFromHref(href) {
 }
 
 const RETURN_VISIT_CHOICE_SLUG = "return-visit-choice";
+const OV_RETRY_SLUG = "ov-retry";
 
 /**
  * یادآوری بازگشت بیمار: برخلاف بقیه‌ی quickchat-actionها به apigw نمی‌رود و منتظر
@@ -1188,6 +1192,13 @@ async function executeReturnVisitChoice(part) {
 
 async function executeQuickChatAction(part) {
   if (!part?.actionSlug || !part?.payload) return;
+  if (String(part.actionSlug).toLowerCase() === OV_RETRY_SLUG) {
+    // ویزیت آنلاین چت‌اول: بعد از خطای ثبت نوبت، گفتگو دوباره منتظر پرداخت می‌شود
+    const r = await retryOnlineVisitChat(part.payload.ref);
+    if (!r.ok) throw new Error(r.message);
+    window.location.reload();
+    return "گفتگو دوباره آماده پرداخت شد.";
+  }
   if (String(part.actionSlug).toLowerCase() === RETURN_VISIT_CHOICE_SLUG) {
     return executeReturnVisitChoice(part);
   }
@@ -1557,6 +1568,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const bodyHtml = formatMessageBody(bodyText);
   // دکمه‌های لینک مثل تلگرام زیر متن پیام می‌آیند، نه وسط آن
   const { html: bodyHtmlText, buttons: linkButtons } = useMemo(() => extractLinkButtons(bodyHtml), [bodyHtml]);
+  const replacementOffer = useMemo(() => parseDoctorReplacementOffer(bodyText), [bodyText]);
   const hasForwardedBlock = !!message.forwarded_from;
   const quickChatParts = useMemo(() => {
     if (!quickChatActionsEnabled) return null;
@@ -2176,7 +2188,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // Telegram: 17px corners, 6px on the sender's side between bubbles of one group; the last one grows the tail
   // voice messages keep their tail too (Telegram); photos/videos are clipped to the bubble, so they do not
   const hasBubbleTail =
-    (!hasAttachments || isVoiceOnlyMessage) && !isMediaOnlyMessage && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24");
+    (!hasAttachments || isVoiceOnlyMessage) && !isMediaOnlyMessage && !replacementOffer && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24");
   const tailOnStart = isMine && !isP24System;
   const bubbleShapeClass = classNames(
     "rounded-[17px]",
@@ -2213,6 +2225,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
+    // حباب دور کارت پیشنهاد جایگزینی: بی‌پس‌زمینه تا کارت دوبار قاب نشود
+    replacementOffer && "!border-0 !bg-transparent !p-0 !shadow-none",
     isHighlighted && "message-item__bubble--highlighted",
     isHighlighted &&
       "before:pointer-events-none before:absolute before:inset-0 before:animate-[message-highlight-bg_2.2s_ease-out_forwards] before:rounded-[inherit] before:bg-[rgba(74,144,226,0.2)] before:content-['']"
@@ -2399,7 +2413,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // و غیرسیستمی همیشه یکسان بماند؛ وگرنه React با خطای #300 کرش می‌کند.
   if (message.system) {
     const isReturnVisitResolvedPill = message.system === "RETURN_VISIT_RESOLVED";
-    // OFF_HOURS_NOTICE stays a two-line white card (its bold first line does not fit a chip)
+    // OFF_HOURS_NOTICE stays a two-line card (its bold first line does not fit a chip). طرح v4: قاب
+    // خاکستری کم‌رنگ وسط‌چین بدون آیکون، نه کارت سفید سیستمی معمولی.
     const isOffHoursCard = message.system === "OFF_HOURS_NOTICE";
     const isSystemCard = hasQuickChatAction || isOffHoursCard;
     // Telegram chip shows no time; tapping the chip shows it instead
@@ -2416,7 +2431,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           className={classNames(
             "message-item__system-bubble text-brand [&:has(>.vc-message)]:flex-wrap [&:has(>.vc-message)]:justify-center [&:has(>.vc-message)>.message-timestamp]:order-1",
             betaP24SenderEnabled && "message-item__system-bubble--stacked",
-            isSystemCard
+            isOffHoursCard
+              ? "block max-w-[min(88%,360px)] rounded-[14px] border border-solid border-slate-500/[0.14] bg-slate-500/[0.08] px-3.5 py-2 text-center text-[12px] font-normal leading-5 text-slate-600"
+              : isSystemCard
               ? "block max-w-[min(88%,360px)] rounded-[18px] border-0 bg-white px-3.5 pb-3 pt-2.5 text-start text-[14px] leading-5 text-slate-900 shadow-[0_1px_1.5px_rgba(0,0,0,0.12)]"
               : betaP24SenderEnabled
                 ? classNames("inline-flex max-w-[85%] items-center gap-1 rounded-[11px] border-none px-2.5 py-0.5 text-center text-[13px] font-medium leading-[18px] [&_a]:!text-white [&_a]:underline", SERVICE_CHIP)
@@ -2515,7 +2532,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                   !isSystemCard && "[&>span:first-child]:h-[18px] [&>span:first-child]:w-[18px] [&>span:first-child>svg]:h-3 [&>span:first-child>svg]:w-3"
                 )}
               >
-                <SystemMessageIcon message={message} />
+                {isOffHoursCard ? null : <SystemMessageIcon message={message} />}
                 <span
                   className={classNames(
                           "whitespace-pre-wrap [word-break:break-word]",
@@ -2691,6 +2708,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           <HealthRecordShareCard message={message} isMine={isMine} ticketId={ticketId ?? message.ticket_id} />
         ) : betaCompactTopEnabled && narrowScreen && isP24System && p24IsLong ? (
           <P24Collapsible>{messageBodyEl}</P24Collapsible>
+        ) : replacementOffer ? (
+          <DoctorReplacementCard offer={replacementOffer} onActionClick={handleChatRecoverySagaLinkClick} />
         ) : (
           messageBodyEl
         )}
@@ -2845,7 +2864,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             )}
           </div>
         </div>
-        {linkButtons.length > 0 && (
+        {linkButtons.length > 0 && !replacementOffer && (
           <div className="mt-1.5 flex min-w-[160px] flex-col gap-1">
             {linkButtons.map((b, idx) => (
               <a

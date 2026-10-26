@@ -147,3 +147,74 @@ export async function deleteAnnouncement(id) {
   if (res.status === 204) return;
   await parseAnnouncementResponse(res, "حذف اطلاعیه ناموفق بود.");
 }
+
+/**
+ * رویدادِ داخلیِ «اطلاعیه‌ها خوانده شد» تا ردیفِ لیست گفتگوها بدون درخواستِ دوباره صفر شود.
+ * صفحه‌ی خبرها بعد از ثبتِ خوانده‌شدن آن را می‌فرستد.
+ */
+export const ANNOUNCEMENTS_READ_EVENT = "hami:announcements-read";
+
+export function notifyAnnouncementsRead(ids) {
+  window.dispatchEvent(new CustomEvent(ANNOUNCEMENTS_READ_EVENT, { detail: { ids } }));
+}
+
+/**
+ * رویدادِ WS را روی یک فهرستِ اطلاعیه اعمال می‌کند (تازه، ویرایش، حذف).
+ * reactions و seen_by_viewerِ قبلی حفظ می‌شود چون رویدادِ ویرایش آن‌ها را برای این بیننده ندارد.
+ */
+export function applyAnnouncementEvent(list, evt) {
+  if (!evt || evt.id == null) return list;
+  const id = Number(evt.id);
+  if (evt.type === "announcement_deleted") {
+    return list.filter((a) => Number(a.id) !== id);
+  }
+  if (evt.type === "announcement_updated") {
+    const next = evt.announcement;
+    if (!next) return list;
+    if (next.status && next.status !== "published") return list.filter((a) => Number(a.id) !== id);
+    return list.map((a) =>
+      Number(a.id) === id
+        ? {
+            ...a,
+            ...next,
+            seen_by_viewer: a.seen_by_viewer,
+            reactions: a.reactions,
+          }
+        : a
+    );
+  }
+  if (list.some((a) => Number(a.id) === id)) return list;
+  return [
+    {
+      id,
+      title: evt.title || "",
+      body: evt.body || "",
+      image_url: evt.image_url || null,
+      audience: "all",
+      published_at: evt.created_at,
+      view_count: 0,
+      seen_by_viewer: false,
+      reactions: { counts: {}, total: 0, viewer_reaction: null },
+    },
+    ...list,
+  ];
+}
+
+export const EMPTY_REACTIONS = { counts: {}, total: 0, viewer_reaction: null };
+
+/** نتیجه‌ی زدن/برداشتن یک ایموجی، پیش از رسیدن جواب سرور. */
+export function applyReaction(summary, emojiKey) {
+  const previous = summary || EMPTY_REACTIONS;
+  const counts = { ...(previous.counts || {}) };
+  let total = previous.total || 0;
+  if (previous.viewer_reaction) {
+    counts[previous.viewer_reaction] = Math.max(0, (counts[previous.viewer_reaction] || 1) - 1);
+    total -= 1;
+  }
+  const removing = previous.viewer_reaction === emojiKey;
+  if (!removing) {
+    counts[emojiKey] = (counts[emojiKey] || 0) + 1;
+    total += 1;
+  }
+  return { counts, total: Math.max(0, total), viewer_reaction: removing ? null : emojiKey };
+}

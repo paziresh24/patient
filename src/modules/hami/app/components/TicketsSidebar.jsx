@@ -23,7 +23,7 @@ import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
 import { publishLocalMessagesRead, subscribeToAnnouncements } from "../api/wsShared";
-import { fetchAnnouncements } from "../api/announcements";
+import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
 // import { getAutoReplySettings } from "../api/autoReply";
 import {
@@ -254,31 +254,38 @@ export default function TicketsSidebar({
 
   // اطلاع‌رسانی پذیرش۲۴: مثل یک گفتگوی واقعی داخل همین لیست می‌نشیند و بر اساس زمانِ
   // آخرین خبر مرتب می‌شود (نه سنجاق‌شده‌ی ثابت) — با پیام تازه در گفتگوی دیگر پایین می‌رود.
-  const [latestAnnouncement, setLatestAnnouncement] = useState(null);
-  const [announcementUnread, setAnnouncementUnread] = useState(0);
+  const [announcementList, setAnnouncementList] = useState([]);
 
   useEffect(() => {
     let cancelled = false;
     fetchAnnouncements()
       .then((list) => {
-        if (cancelled || !list.length) return;
-        setLatestAnnouncement(list[0]);
-        setAnnouncementUnread(list.filter((a) => !a.seen_by_viewer).length);
+        if (!cancelled) setAnnouncementList(list);
       })
       .catch(() => {});
     const unsubscribe = subscribeToAnnouncements((evt) => {
-      setLatestAnnouncement({
-        id: evt.id,
-        title: evt.title,
-        published_at: evt.created_at,
-      });
-      setAnnouncementUnread((prev) => prev + 1);
+      setAnnouncementList((prev) => applyAnnouncementEvent(prev, evt));
     });
+    // صفحه‌ی خبرها باز شد و خوانده‌ها ثبت شد: نشانِ نخوانده همین‌جا صفر شود.
+    const onRead = (e) => {
+      const ids = e.detail?.ids;
+      setAnnouncementList((prev) =>
+        prev.map((a) => (!ids || ids.includes(Number(a.id)) ? { ...a, seen_by_viewer: true } : a))
+      );
+    };
+    window.addEventListener(ANNOUNCEMENTS_READ_EVENT, onRead);
     return () => {
       cancelled = true;
       unsubscribe();
+      window.removeEventListener(ANNOUNCEMENTS_READ_EVENT, onRead);
     };
   }, []);
+
+  const latestAnnouncement = announcementList[0] || null;
+  const announcementUnread = useMemo(
+    () => announcementList.filter((a) => a.seen_by_viewer === false).length,
+    [announcementList]
+  );
 
   const announcementTicket = useMemo(() => {
     if (!latestAnnouncement) return null;
