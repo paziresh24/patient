@@ -22,7 +22,8 @@ import { useNavigate, useSearchParams } from "../router";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import MessageAttachments from "./MessageAttachments";
-import MessageFeedback, { MessageReactionBar } from "./MessageFeedback";
+import MessageFeedback, { FEEDBACK_EMOJIS, MessageReactionBar } from "./MessageFeedback";
+import AppleEmoji from "./AppleEmoji";
 import UserAvatar from "./UserAvatar";
 import { formatMessageBody, extractLinkButtons } from "../utils/formatMessageBody";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
@@ -133,6 +134,7 @@ import DoctorIcon from "@/common/components/icons/doctor";
 import ReceiptIcon from "@/common/components/icons/receipt";
 import HospitalIcon from "@/common/components/icons/hospital";
 import LockSmallIcon from "../icons/LockIcon";
+import EyeIcon from "@/common/components/icons/eye";
 import { toUserMessage } from "../utils/userMessage";
 
 // یادآوری بازگشت بیمار — کمکی‌های پیام تعاملی (گزینه‌های quickchat-action درون پیام سامانه)
@@ -1320,7 +1322,49 @@ function isFormerOwnerSender(message, ticket, formerOwnerIds) {
   );
 }
 
-const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, onReconnectSync, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null }) {
+/**
+ * کانال (اطلاع‌رسانی پذیرش۲۴): ری‌اکشنِ همه‌ی بیننده‌ها با شمارش، مثل کانال تلگرام زیر متن و داخل حباب.
+ * لمسِ هر چیپ همان ایموجی را برای بیننده می‌زند/برمی‌دارد.
+ */
+function ChannelReactions({ reactions, onReact }) {
+  const chips = FEEDBACK_EMOJIS.map((e) => ({ ...e, count: Number(reactions?.counts?.[e.key]) || 0 }))
+    .filter((e) => e.count > 0)
+    .sort((a, b) => b.count - a.count);
+  if (chips.length === 0) return null;
+  return (
+    <div className="mb-0.5 mt-1 flex w-full flex-wrap gap-1" role="group" aria-label="ری‌اکشن‌ها">
+      {chips.map(({ key, emoji, label, count }) => {
+        const mine = reactions?.viewer_reaction === key;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={classNames(
+              "inline-flex h-[26px] cursor-pointer items-center gap-1 rounded-full border-0 px-[9px] text-[12px] font-semibold transition-colors [font-family:inherit]",
+              mine ? "bg-primary text-white" : "bg-primary/[0.08] text-primary hover:bg-primary/[0.14]"
+            )}
+            onClick={(e) => {
+              e.stopPropagation();
+              onReact?.(key);
+            }}
+            title={label}
+            aria-label={`${label}: ${count.toLocaleString("fa-IR")}`}
+            aria-pressed={mine}
+          >
+            <AppleEmoji emoji={emoji} size={16} />
+            <span>{count.toLocaleString("fa-IR")}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function hasChannelReactionCounts(reactions) {
+  return FEEDBACK_EMOJIS.some((e) => Number(reactions?.counts?.[e.key]) > 0);
+}
+
+const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, onReconnectSync, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null, channel = null }) {
   const isOptimisticPending =
     message.isOptimistic &&
     (message.status === "pending" || message.status === "sending");
@@ -1407,7 +1451,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const hasActionsMenu =
     !selectionMode &&
     !!onActionsMenuToggle &&
-    (!!onQuoteMessage ||
+    (!!channel ||
+      !!onQuoteMessage ||
       !!onForwardMessage ||
       !!onEnterSelectionMode ||
       (onDeleteMessage && isMessageDeletable(message, isMine, ticket)) ||
@@ -1507,6 +1552,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const hideSenderInfo = viewerIsParticipant && senderIsParticipant;
   const hasSenderHeader = (!isMine && showSenderInfo && !isAutoReply && !hideSenderInfo) || isAutoReply;
   const isShortTextMessage = isShortMessageText(bodyText);
+  // کانال: شمارشِ ری‌اکشن‌ها زیر متن می‌آید، پس ساعت در ردیف خودش می‌نشیند
+  const showChannelReactions = !!channel && hasChannelReactionCounts(message.reactions);
   // Telegram: the time sits on the last text line when it fits, else on a line of its own at the bubble's bottom end.
   // An invisible spacer as wide as the time block ends the text; the real time block is pinned to the corner.
   const isTimeInline =
@@ -1516,7 +1563,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     !getPaziresh24LinkPreview(bodyText) &&
     !/\[QUOTE_/.test(bodyText) &&
     !(isOptimisticFailed && message._errorMessage) &&
-    !(betaCompactTopEnabled && isP24System);
+    !(betaCompactTopEnabled && isP24System) &&
+    !showChannelReactions;
   // the spacer at the end of the text takes the real width of the time block (edited, ticks, reaction);
   // measured before the first paint too, so the bubble never grows a line after it is on screen
   useLayoutEffect(() => {
@@ -2507,6 +2555,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           >
             {senderName}
             {isFormerOwnerMessage ? " (فرستنده قبلی)" : ""}
+            {message._channelBadge ? (
+              <span className="ms-1.5 whitespace-nowrap rounded-full bg-primary/10 px-[7px] py-px align-middle text-[10px] font-semibold text-primary">
+                {message._channelBadge}
+              </span>
+            ) : null}
           </span>
         )}
         {showBotReplyStyle && !isP24System && (
@@ -2567,6 +2620,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         ) : (
           messageBodyEl
         )}
+        {showChannelReactions && (
+          <ChannelReactions reactions={message.reactions} onReact={(key) => channel.onReact?.(message, key)} />
+        )}
         <div
           ref={timeBlockRef}
           className={classNames(
@@ -2599,6 +2655,12 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             >
               {message.edited_at && !message.system ? (
                 <span className="me-1 whitespace-nowrap opacity-80">ویرایش‌شده</span>
+              ) : null}
+              {channel && message.view_count != null ? (
+                <span className="me-1.5 inline-flex items-center gap-0.5 whitespace-nowrap" aria-label="تعداد بازدید">
+                  <EyeIcon className="h-3 w-3" aria-hidden />
+                  {(Number(message.view_count) || 0).toLocaleString("fa-IR")}
+                </span>
               ) : null}
               {/* Telegram: incoming bubbles show only the time (tap it for the full date) */}
               {!isMine ? (
@@ -2757,7 +2819,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>
       )}
-      {!isMine && showSenderInfo && !isP24System && !hideSenderInfo && (() => {
+      {!channel && !isMine && showSenderInfo && !isP24System && !hideSenderInfo && (() => {
         const colorId =
           assigneeAvatarId != null ? assigneeAvatarId : senderId;
         const avatarEl = (
@@ -2790,7 +2852,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           </div>
         );
       })()}
-      {!isMine && !showSenderInfo && !isP24System && !hideSenderInfo && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
+      {!channel && !isMine && !showSenderInfo && !isP24System && !hideSenderInfo && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
     </div>
   );
 });
@@ -2834,6 +2896,9 @@ const MessageList = forwardRef(function MessageList({
   onActionsMenuItemSelect,
   preferSmartIntakeForUntaggedBot = null,
   intakeSessionCreatedAt = null,
+  // کانال (اطلاع‌رسانی پذیرش۲۴): { onReact(message, emojiKey), menuItems(message) => [{ key, label, icon, danger, onClick }] }.
+  // بی‌آن (همه‌ی گفتگوها) هیچ چیزی عوض نمی‌شود.
+  channel = null,
 }, ref) {
   const selectedIdSet = useMemo(() => {
     if (!selectedMessageIds) return new Set();
@@ -3477,6 +3542,7 @@ const MessageList = forwardRef(function MessageList({
   const actionsStackSize = useActionsStackSize(!!actionsMenuMsg, actionsMenuPortalRef, reactionBarPortalRef);
 
   const canReactToActionsMenuMsg = useMemo(() => {
+    if (channel) return !!actionsMenuMsg?.id;
     if (!actionsMenuMsg || !ticket || effectiveCurrentUserId == null) return false;
     const isMine = isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId);
     if (isMine) return false;
@@ -3494,7 +3560,7 @@ const MessageList = forwardRef(function MessageList({
     if (!isOwnerOrAssignee || !isWithinThreeDays || !onFeedbackSuccess) return false;
     if (!actionsMenuMsg.feedback_emoji) return true;
     return canChangeMessageFeedback(actionsMenuMsg);
-  }, [actionsMenuMsg, ticket, effectiveCurrentUserId, onFeedbackSuccess]);
+  }, [actionsMenuMsg, ticket, effectiveCurrentUserId, onFeedbackSuccess, channel]);
 
   const openReportModalForMessage = useCallback(
     (message) => {
@@ -3716,8 +3782,11 @@ const MessageList = forwardRef(function MessageList({
         const isGrouped = shouldGroupMessages(msg, previous, callCallers);
         const next = sortedMessages[index + 1] ?? null;
         const hasNextInGroup = !!next && shouldGroupMessages(next, msg, callCallers) && !shouldShowDateSeparator(next, msg);
-        const showSenderInfo = shouldShowSenderInfo(msg, previous);
         const showDateSeparator = shouldShowDateSeparator(msg, previous);
+        // کانال: نامِ فرستنده سرِ هر دسته‌ی پست‌ها (همه از یک فرستنده‌اند)
+        const showSenderInfo = channel
+          ? !isGrouped || showDateSeparator || !!msg._channelBadge
+          : shouldShowSenderInfo(msg, previous);
         const isMine = isMessageFromCurrentUser(msg, effectiveCurrentUserId);
         const msgId = msg.id != null ? Number(msg.id) : null;
         const isSelected =
@@ -3773,6 +3842,7 @@ const MessageList = forwardRef(function MessageList({
               onOpenReportModal={openReportModalForMessage}
               preferSmartIntakeForUntaggedBot={preferSmartIntakeForUntaggedBot}
               intakeSessionCreatedAt={intakeSessionCreatedAt}
+              channel={channel}
             />
           </Fragment>
         );
@@ -3787,7 +3857,9 @@ const MessageList = forwardRef(function MessageList({
         if (onQuoteMessage) menuItemCount += 1;
         if (onEnterSelectionMode && isMessageForwardable(actionsMenuMsg)) menuItemCount += 1;
         if (onForwardMessage && isMessageForwardable(actionsMenuMsg)) menuItemCount += 1;
-        if (!actionsMenuIsMine) menuItemCount += 1;
+        if (!actionsMenuIsMine && !channel) menuItemCount += 1;
+        const channelMenuItems = channel?.menuItems?.(actionsMenuMsg) || [];
+        menuItemCount += channelMenuItems.length;
         if (
           onEditMessage &&
           isMessageEditable(actionsMenuMsg, actionsMenuIsMine, ticket)
@@ -3980,7 +4052,27 @@ const MessageList = forwardRef(function MessageList({
                 <span>اشتراک‌گذاری</span>
               </button>
             )}
-            {!isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) && (
+            {channelMenuItems.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                data-action={item.key}
+                className={classNames(
+                  MENU_ITEM,
+                  "order-6",
+                  item.danger && "order-8 !text-red-600 hover:enabled:bg-red-50 [&_svg]:!text-red-600"
+                )}
+                role="menuitem"
+                onClick={() => {
+                  finishActionsMenuSelection();
+                  item.onClick();
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            ))}
+            {!channel && !isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) && (
               <button
                 type="button"
                 data-action="report"
@@ -4105,8 +4197,9 @@ const MessageList = forwardRef(function MessageList({
                 anchorRect={actionsMenuRect}
                 fixedStyle={reactionBarStyle}
                 messageId={actionsMenuMsg.id}
-                currentFeedback={actionsMenuMsg.feedback_emoji}
+                currentFeedback={channel ? actionsMenuMsg.reactions?.viewer_reaction ?? null : actionsMenuMsg.feedback_emoji}
                 onSuccess={onFeedbackSuccess}
+                onSelect={channel ? (key) => channel.onReact?.(actionsMenuMsg, key) : undefined}
                 onClose={() => setActionsMenu({ message: null, rect: null })}
               />
             )}

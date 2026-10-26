@@ -3,13 +3,15 @@
  * عنوان و زیرعنوان، و قرصِ دکمه‌ها (سه‌نقطه). دکمه‌ی بازگشت مثل گفتگوها در دسکتاپ پنهان است،
  * چون لیست همیشه کنار صفحه است (صفحه‌های فرعی آن را همیشه دارند).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import classNames from "@/common/utils/classNames";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import { useTopOverlayHeight } from "../hooks/useTopOverlayHeight";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
+import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
+import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocalCache";
 
 const MENU_WIDTH = 240;
 const VIEWPORT_PADDING = 8;
@@ -167,9 +169,24 @@ export function AnnouncementsMoreMenu({ items, buttonClassName, iconClassName = 
   );
 }
 
-export default function AnnouncementsHeader({ title = "اطلاع‌رسانی پذیرش۲۴", subtitle, menuItems, onBack, alwaysShowBack = false }) {
+export default function AnnouncementsHeader({
+  title = "اطلاع‌رسانی پذیرش۲۴",
+  subtitle,
+  menuItems,
+  onBack,
+  alwaysShowBack = false,
+  showUnreadElsewhere = false,
+}) {
   const isDesktopSplit = useDesktopSplitLayout();
   const showBack = alwaysShowBack || !isDesktopSplit;
+  // مثل ChatHeader: «در حال اتصال…» جای زیرعنوان، و شمارِ گفتگوهای خوانده‌نشده روی دکمه‌ی بازگشت
+  const connectionLine = useConnectionLine();
+  const unreadElsewhere = useMemo(() => {
+    if (!showUnreadElsewhere) return 0;
+    const cached = loadTicketsSidebarCacheFromStorage({ allowStale: true });
+    if (!cached?.tickets) return 0;
+    return cached.tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
+  }, [showUnreadElsewhere]);
   return (
     <header className="pointer-events-none flex items-center gap-1.5 px-1.5 pb-1 pt-[calc(5px+env(safe-area-inset-top,0px))] [&>*]:pointer-events-auto">
       {showBack && (
@@ -186,6 +203,11 @@ export default function AnnouncementsHeader({ title = "اطلاع‌رسانی �
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M14.43 5.93 20.5 12l-6.07 6.07M3.5 12h16.83" />
           </svg>
+          {unreadElsewhere ? (
+            <span className="absolute -top-1 -start-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold leading-none text-white">
+              {unreadElsewhere > 99 ? "99+" : unreadElsewhere.toLocaleString("fa-IR")}
+            </span>
+          ) : null}
         </button>
       )}
       <div className={classNames("flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-[3px]", PILL_SHADOW)}>
@@ -194,7 +216,11 @@ export default function AnnouncementsHeader({ title = "اطلاع‌رسانی �
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center self-stretch">
           <h1 className="m-0 truncate text-[16px] font-semibold leading-[21px] text-slate-900">{title}</h1>
-          {subtitle ? <span className="truncate text-[13px] leading-[17px] text-slate-500">{subtitle}</span> : null}
+          {connectionLine ? (
+            <ConnectionStatusLine line={connectionLine} className="text-[13px] leading-[17px]" />
+          ) : subtitle ? (
+            <span className="truncate text-[13px] leading-[17px] text-slate-500">{subtitle}</span>
+          ) : null}
         </div>
       </div>
       {menuItems?.length ? (

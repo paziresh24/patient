@@ -40,9 +40,9 @@ export function getClosedActionsMenuState() {
  * Telegram: while a message menu is open the chat dims and only that message stays lit.
  * A still copy of its row is laid over the dimmed chat at the same place.
  */
-export function MessageSpotlight({ bubbleEl, rowSelector = ".message-item" }) {
+export function MessageSpotlight({ bubbleEl }) {
   const hostRef = useRef(null);
-  const row = bubbleEl?.closest?.(rowSelector) || null;
+  const row = bubbleEl?.closest?.(".message-item") || null;
   const [rect, setRect] = useState(() => row?.getBoundingClientRect() ?? null);
   useEffect(() => {
     const host = hostRef.current;
@@ -51,7 +51,6 @@ export function MessageSpotlight({ bubbleEl, rowSelector = ".message-item" }) {
     copy.style.margin = "0";
     copy.style.width = "100%";
     copy.removeAttribute("data-message-id");
-    copy.removeAttribute("data-announcement-id");
     host.replaceChildren(copy);
     setRect(row.getBoundingClientRect());
     return () => host.replaceChildren();
