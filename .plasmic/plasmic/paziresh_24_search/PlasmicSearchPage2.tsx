@@ -940,51 +940,6 @@ function PlasmicSearchPage2__RenderFunc(props: {
                 $steps["runCode"] = await $steps["runCode"];
               }
 
-              $steps["loadMetrika"] = true
-                ? (() => {
-                    const actionArgs = {
-                      customFunction: async () => {
-                        return (() => {
-                          function loadMetrika() {
-                            var metrikaScript =
-                              document.createElement("script");
-                            metrikaScript.innerHTML = `(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
-    m[i].l=1*new Date();
-    for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
-    k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
-    (window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
-
-    ym(98010713, "init", {
-        clickmap:true,
-        trackLinks:true,
-        accurateTrackBounce:true,
-        webvisor:true
-    });`;
-                            document.head.appendChild(metrikaScript);
-                            var metrikaNoScript =
-                              document.createElement("noscript");
-                            metrikaNoScript.innerHTML = `<div><img src="https://mc.yandex.ru/watch/98010713" style="position:absolute; left:-9999px;" alt="" /></div>`;
-                            document.body.insertBefore(
-                              metrikaNoScript,
-                              document.body.firstChild
-                            );
-                          }
-                          return loadMetrika();
-                        })();
-                      }
-                    };
-                    return (({ customFunction }) => {
-                      return customFunction();
-                    })?.apply(null, [actionArgs]);
-                  })()
-                : undefined;
-              if (
-                $steps["loadMetrika"] != null &&
-                typeof $steps["loadMetrika"] === "object" &&
-                typeof $steps["loadMetrika"].then === "function"
-              ) {
-                $steps["loadMetrika"] = await $steps["loadMetrika"];
-              }
             }}
           />
         </div>

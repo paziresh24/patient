@@ -80,35 +80,6 @@ const CustomDocument: NextComponentType = (props: any) => {
         <meta name="format-detection" content="telephone=no" />
         <meta httpEquiv="X-UA-Compatible" content="ie=edge" />
         <meta name="google" content="notranslate" />
-        <Script id="rasan-loader" strategy="afterInteractive">
-          {`
-            (function() {
-              function initRasan() {
-                if (window.rasan && window.rasan.init) {
-                  window.rasan.init({appId: "82f744a9-d1f2-4e4e-9a81-b1a28bb6fdf4"});
-                  return true;
-                }
-                return false;
-              }
-              
-              window.RASAN = window.RASAN || { queue: [] };
-              window.rasan = function() { window.RASAN.queue.push(arguments); };
-              
-              // اگر rasan از قبل لود شده بود
-              if (initRasan()) {
-                return;
-              }
-              
-              var s = document.createElement("script");
-              s.src = "https://rasan.paziresh24.com/sdk.js";
-              s.async = true;
-              s.onload = function() {
-                initRasan();
-              };
-              document.head.appendChild(s);
-            })();
-          `}
-        </Script>
         <Script
           id="add-manifest-link"
           strategy="afterInteractive"
