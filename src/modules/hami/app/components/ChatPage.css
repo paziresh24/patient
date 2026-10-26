@@ -160,8 +160,8 @@
   --fade-clear: calc(var(--compose-height, 120px) - 4px);
   --fade-zone: 24px;
 
-  /* ته فهرست: آخرین پیام حدود ۸ پیکسل بالای پاسخ‌های سریع (حاشیه‌ی خود پیام‌ها ۱۳ پیکسل است) */
-  padding-bottom: calc(var(--fade-clear) - 6px);
+  /* ته فهرست: آخرین پیام حدود ۱۶ پیکسل بالای پاسخ‌های سریع (حاشیه‌ی خود پیام‌ها ۱۳ پیکسل است) */
+  padding-bottom: calc(var(--fade-clear) + 4px);
 }
 
 /* وقتی تا ته پایین آمده‌ایم، پشت پاسخ‌های سریع پیامی نیست، پس محو لازم نیست و آخرین پیام کامل دیده می‌شود */
@@ -173,8 +173,8 @@
 /* دسکتاپ: قاعده‌ی سراسری پنل دسکتاپ (ChatsShell.css) ماسک فهرست را خاموش می‌کند.
    فقط زیر کلاس بتا، با گزینشگر دقیق‌تر، همان محو موبایل برمی‌گردد. خود قاعده‌ی سراسری دست نخورده. */
 .chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list {
-  /* پنل دسکتاپ فاصله‌ی پایین بیشتری دارد: آخرین پیام همان حدود ۸ پیکسل بالای پاسخ‌های سریع */
-  padding-bottom: calc(var(--fade-clear) - 13px);
+  /* پنل دسکتاپ فاصله‌ی پایین بیشتری دارد: آخرین پیام همان حدود ۱۶ پیکسل بالای پاسخ‌های سریع */
+  padding-bottom: calc(var(--fade-clear) - 3px);
 
 }
 .chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list.chat-page__list--at-end {
