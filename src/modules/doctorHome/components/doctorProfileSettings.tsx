@@ -46,6 +46,7 @@ import {
   UserRound,
   UserRoundPlus,
   Users,
+  Wallet,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -124,6 +125,10 @@ const SCREENS = {
   prescription: {
     title: 'نسخهٔ الکترونیک',
     Component: dynamic(() => import('./profileSettings/PrescriptionInsurancePanel')) as ComponentType<ScreenProps>,
+  },
+  payment: {
+    title: 'تنظیمات پرداخت',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel')) as ComponentType<ScreenProps>,
   },
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
@@ -562,6 +567,13 @@ export const DoctorProfileSettings = () => {
               title="گفت‌وگو"
               subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
               onClick={() => openScreen('chat')}
+            />
+            <SettingsRow
+              icon={Wallet}
+              iconColor="bg-emerald-500"
+              title="تنظیمات پرداخت"
+              subtitle="حساب بانکی و تسویهٔ خودکار"
+              onClick={() => openScreen('payment')}
             />
             {showPrescription && (
               <SettingsRow
