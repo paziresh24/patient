@@ -93,7 +93,7 @@ export const formatJalaliDayMonthFa = (ms: number): string => {
 
 /**
  * When the online visit starts, as a patient would say it, relative to now. `displayMs` is the
- * already-buffered time (see applyOnlineVisitPatientDisplayBufferMs).
+ * already 5-minute-ceiled time (see applyOnlineVisitPatientDisplayBufferMs).
  * - under an hour: «حدود 20 دقیقه دیگر»
  * - tonight (evening, or past midnight while it is still evening now): «امشب حدود 10:15»,
  *   «امشب حدود 12:30 بامداد» — never «شب امشب»
