@@ -1,3 +1,4 @@
+import EmojiInputMirror from "./EmojiInputMirror";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { fetchQuickRepliesList } from "../api/quickReplies";
 import { STARTER_QUICK_REPLIES, STARTER_HIDE_AT } from "../utils/starterQuickReplies";
@@ -2150,6 +2151,9 @@ export default function ReplyForm({
     (!primaryActionIsSend && isEditing);
 
   const showClearText = text.length > 0;
+  const inputDir = /^[^A-Za-z\u0600-\u06FF]*[A-Za-z]/.test(text) ? "ltr" : "rtl";
+  // the copilot ghost only shows on an empty box, so it never meets the emoji mirror
+  const textHasEmoji = /\p{Extended_Pictographic}/u.test(text);
   const [inputFocused, setInputFocused] = useState(false);
   // کادر تازه: هنگام نوشتن (فوکوس + متن) دکمه‌ی پیوست محو می‌شود تا جا برای متن بماند
   // ضربدر و سه‌نقطه‌ی داخل کادر و محو شدن پیوست فقط روی موبایل، دسکتاپ مثل قبل
@@ -2775,14 +2779,27 @@ export default function ReplyForm({
                   </button>
                 </>
               ) : null}
+              {textHasEmoji && (
+                <EmojiInputMirror
+                  inputRef={inputRef}
+                  text={text}
+                  dir={inputDir}
+                  className={cn(
+                    "z-[2] box-border border-0 bg-transparent py-[11px] pe-1 ps-1 text-start font-[inherit] text-base leading-[22px] text-slate-900 md:pe-1.5 md:ps-1.5",
+                    (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7"
+                  )}
+                />
+              )}
               <textarea
                 ref={inputRef}
                 // Telegram: the line runs the way its first letter does (Latin text from the left)
-                dir={/^[^A-Za-z\u0600-\u06FF]*[A-Za-z]/.test(text) ? "ltr" : "rtl"}
+                dir={inputDir}
                 className={cn(
                   "reply-form__input w-full min-h-[44px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-[11px] pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
-                  showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary"
+                  showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary",
+                  // its emoji are drawn by the mirror above; the caret and selection stay the textarea's
+                  textHasEmoji && "!text-transparent caret-slate-900 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 )}
                 placeholder={showCopilotGhost ? "" : uploadedFiles.length > 0 ? "توضیح بنویسید ..." : canQuickReply && !isEditing && !betaQuickReplyEnabled ? "پیام… یا / برای پاسخ سریع" : "پیامی بنویسید ..."}
                 value={text}
