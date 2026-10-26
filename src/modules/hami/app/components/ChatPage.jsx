@@ -3251,7 +3251,7 @@ export default function ChatPage() {
           )}
           <div
             className={classNames(
-              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_8px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [&>.message-list]:mt-auto",
+              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [&>.message-list]:mt-auto",
               { "scrollbar-auto-hide--active": isListScrolling },
               { "chat-page__list--pre-reveal opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}

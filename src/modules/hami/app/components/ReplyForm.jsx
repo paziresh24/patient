@@ -1378,7 +1378,7 @@ export default function ReplyForm({
   }, [audioBlob]);
 
   // Auto-resize textarea: حداقل ۱ خط، حداکثر موبایل ۵ خط و دسکتاپ ۱۰ خط
-  const REPLY_INPUT_MIN_HEIGHT = 38; // 8+8 padding + 22px line-height
+  const REPLY_INPUT_MIN_HEIGHT = 44; // 11+11 padding + 22px line-height
   const getReplyInputMaxHeight = useCallback(() => {
     const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 768px)").matches;
     const lineHeightPx = 22; // matches CSS line-height: 22px
@@ -2572,7 +2572,7 @@ export default function ReplyForm({
           </button>
         </div>
       )}
-      <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[22px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+      <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
         {!isAudioMode && tagsIslandCollapsed &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
@@ -2607,7 +2607,7 @@ export default function ReplyForm({
             )}
           </div>
         )}
-      <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[22px]">
+      <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[25px]">
         {quotedMessage && (
           // Telegram: a row inside the same pill — reply arrow, «پاسخ به …» in the accent colour, the text under it, ✕
           <div className="flex min-h-0 flex-nowrap items-center gap-3 overflow-hidden pb-0.5 pe-1.5 ps-3.5 pt-2">
@@ -2725,7 +2725,7 @@ export default function ReplyForm({
             "flex min-h-0 flex-auto",
             isAudioMode
               ? "flex-col items-stretch px-1.5 py-[5px] md:px-2 md:py-1.5"
-              : "min-h-[44px] flex-row items-center gap-0.5 py-0.5 pe-0.5 ps-4"
+              : "min-h-[50px] flex-row items-center gap-0.5 py-0.5 pe-0.5 ps-4"
           )}
         >
         {isRecording ? (
@@ -2750,7 +2750,7 @@ export default function ReplyForm({
             <div
               className={cn(
                 "relative order-2 flex min-w-0 flex-auto items-center self-center",
-                showCopilotGhost && "min-h-[38px] items-stretch"
+                showCopilotGhost && "min-h-[44px] items-stretch"
               )}
             >
               {showCopilotGhost ? (
@@ -2780,11 +2780,11 @@ export default function ReplyForm({
                 // Telegram: the line runs the way its first letter does (Latin text from the left)
                 dir={/^[^A-Za-z\u0600-\u06FF]*[A-Za-z]/.test(text) ? "ltr" : "rtl"}
                 className={cn(
-                  "reply-form__input w-full min-h-[38px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-2 pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
+                  "reply-form__input w-full min-h-[44px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-[11px] pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5 select-text",
                   (betaMobile ? betaDotsVisible : showClearText) && "pe-7 md:pe-7",
                   showCopilotGhost && "absolute inset-0 z-[1] bg-transparent caret-primary"
                 )}
-                placeholder={showCopilotGhost ? "" : uploadedFiles.length > 0 ? "توضیح" : canQuickReply && !isEditing && !betaQuickReplyEnabled ? "پیام… یا / برای پاسخ سریع" : "پیام"}
+                placeholder={showCopilotGhost ? "" : uploadedFiles.length > 0 ? "توضیح بنویسید ..." : canQuickReply && !isEditing && !betaQuickReplyEnabled ? "پیام… یا / برای پاسخ سریع" : "پیامی بنویسید ..."}
                 value={text}
                 onChange={handleInputChange}
                 onPaste={handlePaste}
@@ -2941,7 +2941,7 @@ export default function ReplyForm({
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
           className={cn(
-            "relative m-[3px] flex size-[38px] shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+            "relative m-[3px] flex size-11 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           )}
           onClick={(e) => {
             if (suppressClickRef.current) {

@@ -21,10 +21,10 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
         <span className="block h-[46px] w-[88px] shrink-0 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
       </div>
       <div className="flex-1" />
-      {/* the composer's own box: white 44px pill with the blue mic at its end */}
+      {/* the composer's own box: white 50px pill with the blue mic at its end */}
       <div className="px-2 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))] pt-1">
-        <span className="flex h-[44px] items-center justify-end rounded-[22px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
-          <span className="m-[3px] block size-[38px] rounded-full bg-primary" />
+        <span className="flex h-[50px] items-center justify-end rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+          <span className="m-[3px] block size-11 rounded-full bg-primary" />
         </span>
       </div>
     </div>

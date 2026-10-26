@@ -732,13 +732,13 @@ export default function ChatHeader({
       >
         <button
           type="button"
-          className="chat-header__user-avatar-btn block h-[42px] w-[42px] cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
+          className="chat-header__user-avatar-btn block size-10 cursor-pointer self-center border-0 bg-transparent p-0 text-start text-inherit active:opacity-80"
           onClick={handleOpenOtherPerson}
           aria-haspopup={otherPersonStoryId ? undefined : "dialog"}
           aria-label={otherPersonStoryId ? "مشاهده استوری" : "مشاهده پروفایل"}
         >
           <UserAvatar
-            className="chat-header__avatar h-[42px] w-[42px]"
+            className="chat-header__avatar size-10"
             remoteId={otherPerson.remote_id}
             fullName={otherName}
             avatarUrl={otherPersonAvatarUrl}
@@ -771,7 +771,7 @@ export default function ChatHeader({
   ) : (
     <div className="chat-header__avatar-wrap relative inline-block shrink-0 overflow-visible">
       <UserAvatar
-        className="chat-header__avatar h-[42px] w-[42px]"
+        className="chat-header__avatar size-10"
         remoteId={ticketId ?? ticket?.id}
         fullName={ticket?.title || `گفتگو #${ticketId}`}
         avatarUrl={null}
@@ -853,7 +853,7 @@ export default function ChatHeader({
             ) : null}
           </button>
         )}
-        <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+        <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-[3px] shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
           {/* tapping the name opens the chat's info sheet (appointment details), as on hami.paziresh24.com */}
           <div
@@ -898,7 +898,7 @@ export default function ChatHeader({
             ) : null}
           </div>
         </div>
-        <div className="flex h-[46px] shrink-0 items-center rounded-full bg-white px-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+        <div className="flex h-[46px] min-w-[46px] shrink-0 items-center justify-center rounded-full bg-white px-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
       <div
             className={classNames(
               "chat-header__actions inline-flex shrink-0 items-center gap-0",
