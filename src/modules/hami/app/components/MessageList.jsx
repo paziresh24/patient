@@ -2100,10 +2100,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const bubbleClassName = classNames(
     "message-item__bubble relative",
     isP24System && "message-item__system-bubble",
-    isAttachmentOnlyMessage && "message-item__bubble--attachment-only",
-    isImageOnlyMessage && "message-item__bubble--image-only",
-    isVideoOnlyMessage && "message-item__bubble--video-only",
-    hasAttachments && !hasSenderHeader && "message-item__bubble--attachments-no-header",
+    isAttachmentOnlyMessage && "message-item__bubble--attachment-only hb-attachment-only",
+    isImageOnlyMessage && "message-item__bubble--image-only hb-image-only",
+    isVideoOnlyMessage && "message-item__bubble--video-only hb-video-only",
+    hasAttachments && !hasSenderHeader && "message-item__bubble--attachments-no-header hb-attachments-no-header",
 
     isP24System
       ? "block w-auto min-w-0 max-w-[80%] text-start md:max-w-[70%]"
