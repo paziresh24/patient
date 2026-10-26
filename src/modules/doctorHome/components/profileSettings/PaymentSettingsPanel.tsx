@@ -9,11 +9,11 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
+import { usePaymentAccountStore } from '../../store/paymentAccount';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Building2, CreditCard, Landmark, MessageSquareText, Plus, Repeat, Search, Trash2, UserRound } from 'lucide-react';
+import { Building2, CreditCard, Landmark, MessageSquareText, Plus, Repeat, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import {
   addBankAccountByCard,
   addBankAccountByIban,
@@ -30,6 +30,7 @@ import {
   IbanInquiry,
   inquireIban,
   PayAccount,
+  RecurringSettlement,
   payAccountsKey,
   payCenterKey,
   PayProfile,
@@ -46,8 +47,6 @@ import { RowsSkeleton, RowSwitch } from './chatSettingsUi';
  * Balance, transactions and manual settlement stay on the Nelson page, not here.
  */
 
-type View = 'main' | 'card' | 'iban' | 'profile';
-
 const CARD_LENGTH = 16;
 const IBAN_LENGTH = 24;
 
@@ -58,11 +57,21 @@ const groupCard = (card?: string) => (card ? card.replace(/(\d{4})(?=\d)/g, '$1 
 const accountLabel = (account: PayAccount, isDoctor: boolean) =>
   isDoctor && account.account === 'p24' ? `ویزیت آنلاین ${account.name}` : account.name;
 
-const BackRow = ({ onClick }: { onClick: () => void }) => (
-  <SettingsSection>
-    <SettingsActionRow icon={ArrowRight} title="بازگشت به تنظیمات پرداخت" onClick={onClick} />
-  </SettingsSection>
-);
+/** A 403 from the register call means the legal profile is missing (the Katibe page opens it then). */
+const needsProfile = (error: unknown) => (error as any)?.response?.status === 403;
+
+/** The accounts the doctor manages money for, and the one picked (the last one by default, like Katibe). */
+const usePaymentAccount = () => {
+  const info = useUserInfoStore(state => state.info);
+  const userId = String(info.id ?? '');
+  const selected = usePaymentAccountStore(state => state.uniqueid);
+  const accounts = useQuery(payAccountsKey(userId), () => getPayAccounts(userId), { enabled: !!userId, retry: 1, staleTime: 0 });
+  const current = useMemo<PayAccount | null>(() => {
+    const all = accounts.data ?? [];
+    return all.find(item => item.uniqueid === selected) ?? all[all.length - 1] ?? null;
+  }, [accounts.data, selected]);
+  return { info, accounts, current, isDoctor: Boolean((info as any).is_doctor) };
+};
 
 const BankAccountRow = ({
   item,
@@ -96,30 +105,17 @@ const BankAccountRow = ({
   />
 );
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <SettingsSection title={label}>{children}</SettingsSection>
-);
+type Props = { onClose: () => void; onOpen?: (screen: 'paymentCard' | 'paymentIban' | 'paymentProfile') => void };
 
-export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
+export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   const queryClient = useQueryClient();
-  const info = useUserInfoStore(state => state.info);
-  const userId = String(info.id ?? '');
-  const isDoctor = Boolean((info as any).is_doctor);
-  const nationalCode = String(info.national_code ?? '');
-  const mobile = String((info as any).cell ?? info.username ?? '');
+  const select = usePaymentAccountStore(state => state.select);
+  const { accounts, current, isDoctor } = usePaymentAccount();
 
-  const [view, setView] = useState<View>('main');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [settlementAccount, setSettlementAccount] = useState<string | null>(null);
 
-  const accounts = useQuery(payAccountsKey(userId), () => getPayAccounts(userId), { enabled: !!userId, retry: 1, staleTime: 0 });
-  const current = useMemo<PayAccount | null>(() => {
-    const all = accounts.data ?? [];
-    return all.find(item => item.uniqueid === selectedId) ?? all[all.length - 1] ?? null;
-  }, [accounts.data, selectedId]);
   const scopeKey = current ?? { id: '', type: 'userid' as const };
-
   const center = useQuery(payCenterKey(current?.id), () => getPayCenter(current!.id), {
     enabled: current?.type === 'centerid',
     retry: 1,
@@ -135,41 +131,60 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
   });
 
   useEffect(() => {
-    setView('main');
     setConfirmDelete(null);
     setSettlementAccount(null);
   }, [current?.uniqueid]);
 
-  const refreshBank = () => queryClient.invalidateQueries(bankAccountsKey(scopeKey));
-  const refreshRecurring = () => queryClient.invalidateQueries(recurringKey(scopeKey));
+  // Every change shows at once; a refusal puts the old value back (no toasts on settings).
+  const optimistic = <T,>(key: readonly unknown[], apply: (old: T | undefined) => T) => {
+    const previous = queryClient.getQueryData<T>(key);
+    queryClient.setQueryData<T>(key, apply);
+    return () => queryClient.setQueryData(key, previous);
+  };
+  const bankKey = bankAccountsKey(scopeKey);
+  const recKey = recurringKey(scopeKey);
+  const settle = () => {
+    queryClient.invalidateQueries(bankKey);
+    queryClient.invalidateQueries(recKey);
+  };
 
   const removeAccount = useMutation((accountId: number | string) => deleteBankAccount(accountId), {
-    onSuccess: () => {
-      toast.success('حساب مورد نظر با موفقیت حذف شد.');
+    onMutate: accountId => {
       setConfirmDelete(null);
-      refreshBank();
-      refreshRecurring();
+      const undoBank = optimistic<BankAccount[]>(bankKey, old => (old ?? []).filter(item => item.accountid !== accountId));
+      const undoRec = optimistic<RecurringSettlement | null>(recKey, old => (old && old.accountid === accountId ? null : old ?? null));
+      return () => {
+        undoBank();
+        undoRec();
+      };
     },
-    onError: error => toast.error(apiError(error, 'حذف حساب انجام نشد.')),
+    onError: (_error, _id, undo) => undo?.(),
+    onSettled: settle,
   });
 
   const enableSettlement = useMutation((accountId: number | string) => enableRecurringSettlement(accountId), {
-    onSuccess: () => {
-      toast.success('تسویه خودکار فعال شد.');
-      refreshRecurring();
+    onMutate: accountId => {
+      const item = (queryClient.getQueryData<BankAccount[]>(bankKey) ?? []).find(row => row.accountid === accountId);
+      return optimistic<RecurringSettlement | null>(recKey, () => ({
+        accountid: accountId,
+        iban: item?.iban,
+        payment_number: item?.payment_number,
+        metadata: { sms_alert: false },
+      }));
     },
-    onError: error => toast.error(apiError(error, 'فعال‌سازی تسویه خودکار انجام نشد.')),
+    onError: (_error, _id, undo) => undo?.(),
+    onSettled: settle,
   });
   const disableSettlement = useMutation((accountId: number | string) => disableRecurringSettlement(accountId), {
-    onSuccess: () => {
-      toast.success('تسویه خودکار غیرفعال شد.');
-      refreshRecurring();
-    },
-    onError: error => toast.error(apiError(error, 'غیرفعال‌سازی تسویه خودکار انجام نشد.')),
+    onMutate: () => optimistic<RecurringSettlement | null>(recKey, () => null),
+    onError: (_error, _id, undo) => undo?.(),
+    onSettled: settle,
   });
   const smsMutation = useMutation(({ id, on }: { id: number | string; on: boolean }) => setSettlementSms(id, on), {
-    onSuccess: refreshRecurring,
-    onError: error => toast.error(apiError(error, 'ذخیره نشد.')),
+    onMutate: ({ on }) =>
+      optimistic<RecurringSettlement | null>(recKey, old => (old ? { ...old, metadata: { ...old.metadata, sms_alert: on } } : old ?? null)),
+    onError: (_error, _vars, undo) => undo?.(),
+    onSettled: settle,
   });
 
   if (accounts.isLoading) return <RowsSkeleton rows={5} />;
@@ -184,49 +199,6 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
   const bankList = bank.data ?? [];
   const active = recurring.data ?? null;
   const settlementTarget = settlementAccount ?? (bankList[0] ? String(bankList[0].accountid) : null);
-  const busy = enableSettlement.isLoading || disableSettlement.isLoading;
-
-  if (view === 'card') {
-    return (
-      <CardForm
-        account={current}
-        nationalCode={profile.data?.national_id || nationalCode}
-        mobile={mobile}
-        onBack={() => setView('main')}
-        onDone={() => {
-          refreshBank();
-          setView('main');
-        }}
-        onNeedProfile={() => setView('profile')}
-      />
-    );
-  }
-  if (view === 'iban') {
-    return (
-      <IbanForm
-        account={current}
-        onBack={() => setView('main')}
-        onDone={() => {
-          refreshBank();
-          setView('main');
-        }}
-        onNeedProfile={() => setView('profile')}
-      />
-    );
-  }
-  if (view === 'profile') {
-    return (
-      <ProfileForm
-        account={current}
-        initial={profile.data ?? {}}
-        onBack={() => setView('main')}
-        onDone={() => {
-          queryClient.invalidateQueries(payProfileKey(scopeKey));
-          setView('main');
-        }}
-      />
-    );
-  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -238,7 +210,7 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
               icon={item.type === 'centerid' ? Building2 : UserRound}
               iconColor={item.type === 'centerid' ? 'bg-indigo-500' : 'bg-teal-500'}
               title={accountLabel(item, isDoctor)}
-              onClick={() => setSelectedId(item.uniqueid)}
+              onClick={() => select(item.uniqueid)}
               end={<SettingsRadio checked={item.uniqueid === current.uniqueid} />}
             />
           ))}
@@ -270,12 +242,15 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
                 bankList.length === 0 && 'ابتدا یک حساب بانکی ثبت کنید'
               )
             }
-            value={active ? 'فعال' : undefined}
+            onClick={() => {
+              if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
+              if (active?.accountid != null) disableSettlement.mutate(active.accountid);
+            }}
             end={
               <RowSwitch
                 checked={!!active}
                 label="تسویه خودکار"
-                disabled={busy || (!active && !settlementTarget)}
+                disabled={!active && !settlementTarget}
                 onChange={on => {
                   if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
                   if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
@@ -289,11 +264,11 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
             icon={MessageSquareText}
             iconColor="bg-amber-500"
             title="برای هر تسویه خودکار به من پیامک بده"
+            onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
             end={
               <RowSwitch
                 checked={!!active.metadata?.sms_alert}
                 label="پیامک تسویه خودکار"
-                disabled={smsMutation.isLoading}
                 onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
               />
             }
@@ -337,8 +312,8 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
             />
           );
         })}
-        <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => setView('card')} />
-        <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => setView('iban')} />
+        <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => onOpen?.('paymentCard')} />
+        <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => onOpen?.('paymentIban')} />
       </SettingsSection>
 
       {isClinic && (
@@ -348,7 +323,7 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
             iconColor="bg-indigo-500"
             title={profile.data?.name || 'ثبت اطلاعات حقوقی'}
             subtitle={profile.data?.national_id ? <Latin>{profile.data.national_id}</Latin> : undefined}
-            onClick={() => setView('profile')}
+            onClick={() => onOpen?.('paymentProfile')}
           />
         </SettingsSection>
       )}
@@ -356,50 +331,42 @@ export const PaymentSettingsPanel = ({ onClose }: { onClose: () => void }) => {
   );
 };
 
-/** A 403 from the register call means the legal profile is missing (the Katibe page opens it then). */
-const needsProfile = (error: unknown) => (error as any)?.response?.status === 403;
+/** Inline error under a field; settings screens never use toasts. */
+const ErrorText = ({ children }: { children: string }) => <span className="text-red-500">{children}</span>;
 
-const CardForm = ({
-  account,
-  nationalCode,
-  mobile,
-  onBack,
-  onDone,
-  onNeedProfile,
-}: {
-  account: PayAccount;
-  nationalCode: string;
-  mobile: string;
-  onBack: () => void;
-  onDone: () => void;
-  onNeedProfile: () => void;
-}) => {
+export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
+  const queryClient = useQueryClient();
+  const { info, current } = usePaymentAccount();
   const [card, setCard] = useState('');
-  const save = useMutation(() => addBankAccountByCard(account, card), {
+  const [error, setError] = useState('');
+  const valid = card.length === CARD_LENGTH;
+  const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
+  const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
+  const mobile = String((info as any).cell ?? info.username ?? '');
+
+  const save = useMutation(() => addBankAccountByCard(current!, card), {
     onSuccess: () => {
-      toast.success('حساب مورد نظر ثبت گردید');
-      onDone();
+      queryClient.invalidateQueries(bankAccountsKey(current!));
+      onClose();
     },
-    onError: error => {
-      if (needsProfile(error) && account.type === 'centerid') {
-        toast.error('ابتدا اطلاعات حقوقی مرکز را کامل کنید.');
-        onNeedProfile();
-        return;
-      }
-      toast.error(`خطا در ثبت حساب: ${apiError(error, 'شماره کارت را بررسی کنید')}`);
+    onError: err => {
+      if (needsProfile(err) && current?.type === 'centerid') return onOpen?.('paymentProfile');
+      setError(`خطا در ثبت حساب: ${apiError(err, 'شماره کارت را بررسی کنید')}`);
     },
   });
-  const valid = card.length === CARD_LENGTH;
+  if (!current) return <RowsSkeleton rows={2} />;
   return (
     <div className="flex flex-col gap-3">
-      <BackRow onClick={onBack} />
       <SettingsSection
-        title="ثبت با شماره کارت"
         footer={
-          <>
-            شماره کارت باید متعلق به شما بوده و با کد ملی <Latin>{nationalCode || '—'}</Latin> و شماره موبایل <Latin>{mobile || '—'}</Latin>{' '}
-            بررسی می‌شود. کارت بلوبانک پذیرفته نمی‌شود.
-          </>
+          error ? (
+            <ErrorText>{error}</ErrorText>
+          ) : (
+            <>
+              شماره کارت باید متعلق به شما بوده و با کد ملی <Latin>{nationalCode || '—'}</Latin> و شماره موبایل{' '}
+              <Latin>{mobile || '—'}</Latin> بررسی می‌شود. کارت بلوبانک پذیرفته نمی‌شود.
+            </>
+          )
         }
       >
         <SettingsInput
@@ -409,8 +376,11 @@ const CardForm = ({
           maxLength={CARD_LENGTH}
           value={card}
           placeholder="شماره کارت را وارد کنید"
-          error={card.length > 0 && !valid}
-          onValueChange={value => setCard(normalizeDigitInput(value, CARD_LENGTH))}
+          error={!!error || (card.length > 0 && !valid)}
+          onValueChange={value => {
+            setCard(normalizeDigitInput(value, CARD_LENGTH));
+            setError('');
+          }}
         />
       </SettingsSection>
       <SettingsDone label="ثبت" loading={save.isLoading} disabled={!valid} onClick={() => save.mutate()} />
@@ -418,51 +388,35 @@ const CardForm = ({
   );
 };
 
-const IbanForm = ({
-  account,
-  onBack,
-  onDone,
-  onNeedProfile,
-}: {
-  account: PayAccount;
-  onBack: () => void;
-  onDone: () => void;
-  onNeedProfile: () => void;
-}) => {
+export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
+  const queryClient = useQueryClient();
+  const { current } = usePaymentAccount();
   const [iban, setIban] = useState('');
   const [paymentNumber, setPaymentNumber] = useState('');
   const [inquiry, setInquiry] = useState<IbanInquiry | null>(null);
+  const [error, setError] = useState('');
   const valid = iban.length === IBAN_LENGTH;
+  const inquiryFailed = 'خطا در عملیات استعلام. لطفا شماره شبا را بررسی کرده و مجددا تلاش نمایید';
 
   const inquire = useMutation(() => inquireIban(iban), {
-    onSuccess: result => {
-      if (!result.ownerName && !result.accountNumber) {
-        toast.error('خطا در عملیات استعلام. لطفا شماره شبا را بررسی کرده و مجددا تلاش نمایید');
-        return;
-      }
-      setInquiry(result);
-    },
-    onError: () => toast.error('خطا در عملیات استعلام. لطفا شماره شبا را بررسی کرده و مجددا تلاش نمایید'),
+    onSuccess: result => (!result.ownerName && !result.accountNumber ? setError(inquiryFailed) : setInquiry(result)),
+    onError: () => setError(inquiryFailed),
   });
-  const save = useMutation(() => addBankAccountByIban(account, { iban, paymentNumber, inquiry: inquiry! }), {
+  const save = useMutation(() => addBankAccountByIban(current!, { iban, paymentNumber, inquiry: inquiry! }), {
     onSuccess: () => {
-      toast.success('حساب مورد نظر ثبت گردید');
-      onDone();
+      queryClient.invalidateQueries(bankAccountsKey(current!));
+      onClose();
     },
-    onError: error => {
-      if (needsProfile(error) && account.type === 'centerid') {
-        toast.error('ابتدا اطلاعات حقوقی مرکز را کامل کنید.');
-        onNeedProfile();
-        return;
-      }
-      toast.error(`خطا در ثبت حساب: ${apiError(error, 'شماره شبا را بررسی کنید')}`);
+    onError: err => {
+      if (needsProfile(err) && current?.type === 'centerid') return onOpen?.('paymentProfile');
+      setError(`خطا در ثبت حساب: ${apiError(err, 'شماره شبا را بررسی کنید')}`);
     },
   });
+  if (!current) return <RowsSkeleton rows={2} />;
 
   return (
     <div className="flex flex-col gap-3">
-      <BackRow onClick={onBack} />
-      <SettingsSection title="ثبت با شماره شبا" footer="شبا را بدون IR و فقط ۲۴ رقم وارد کنید.">
+      <SettingsSection footer={error ? <ErrorText>{error}</ErrorText> : 'شبا را بدون IR و فقط ۲۴ رقم وارد کنید.'}>
         <SettingsInput
           aria-label="شمارهٔ شبا"
           type="tel"
@@ -471,10 +425,11 @@ const IbanForm = ({
           value={iban}
           placeholder="لطفا شماره شبا را وارد نمایید"
           end={<Latin>IR</Latin>}
-          error={iban.length > 0 && !valid}
+          error={!!error || (iban.length > 0 && !valid)}
           onValueChange={value => {
             setIban(normalizeDigitInput(value, IBAN_LENGTH));
             setInquiry(null);
+            setError('');
           }}
         />
         {!inquiry && (
@@ -522,42 +477,42 @@ const PROFILE_FIELDS: Array<{ key: keyof PayProfile; label: string; numeric?: bo
   { key: 'address', label: 'آدرس' },
 ];
 
-const ProfileForm = ({
-  account,
-  initial,
-  onBack,
-  onDone,
-}: {
-  account: PayAccount;
-  initial: PayProfile;
-  onBack: () => void;
-  onDone: () => void;
-}) => {
-  const [form, setForm] = useState<PayProfile>(initial);
-  const save = useMutation(() => savePayProfile(account, form), {
+export const PaymentProfilePanel = ({ onClose }: Props) => {
+  const queryClient = useQueryClient();
+  const { current } = usePaymentAccount();
+  const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
+  const [form, setForm] = useState<PayProfile | null>(null);
+  const [error, setError] = useState('');
+  const values = form ?? profile.data ?? {};
+  const save = useMutation(() => savePayProfile(current!, values), {
     onSuccess: () => {
-      toast.success('اطلاعات ذخیره شد.');
-      onDone();
+      queryClient.invalidateQueries(payProfileKey(current!));
+      onClose();
     },
-    onError: error => toast.error(apiError(error, 'ذخیره نشد.')),
+    onError: err => setError(apiError(err, 'ذخیره نشد.')),
   });
+  if (!current || profile.isLoading) return <RowsSkeleton rows={4} />;
   return (
     <div className="flex flex-col gap-3">
-      <BackRow onClick={onBack} />
-      {PROFILE_FIELDS.map(field => (
-        <Field key={field.key} label={field.label}>
+      {PROFILE_FIELDS.map((field, index) => (
+        <SettingsSection
+          key={field.key}
+          title={field.label}
+          footer={error && index === PROFILE_FIELDS.length - 1 ? <ErrorText>{error}</ErrorText> : undefined}
+        >
           <SettingsInput
             aria-label={field.label}
             {...(field.numeric ? { type: 'tel', inputMode: 'numeric' as const } : {})}
-            value={form[field.key] ?? ''}
+            value={values[field.key] ?? ''}
             placeholder={field.label}
-            onValueChange={value =>
-              setForm(prev => ({ ...prev, [field.key]: field.numeric ? normalizeDigitInput(value, field.max) : value }))
-            }
+            onValueChange={value => {
+              setError('');
+              setForm({ ...values, [field.key]: field.numeric ? normalizeDigitInput(value, field.max) : value });
+            }}
           />
-        </Field>
+        </SettingsSection>
       ))}
-      <SettingsDone label="ذخیره" loading={save.isLoading} disabled={!form.name} onClick={() => save.mutate()} />
+      <SettingsDone label="ذخیره" loading={save.isLoading} disabled={!values.name} onClick={() => save.mutate()} />
     </div>
   );
 };
