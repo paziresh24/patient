@@ -534,7 +534,7 @@ export const DoctorProfileSettings = () => {
               icon={Bell}
               iconColor="bg-red-500"
               title="اعلان‌ها"
-              subtitle="اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما"
+              subtitle={isApp ? 'اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما' : 'پیامک نوبت‌ها و گفت‌وگو برای بیمار، منشی و شما'}
               onClick={() => openScreen('notifications')}
             />
             <SettingsRow
