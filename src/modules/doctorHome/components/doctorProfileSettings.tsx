@@ -541,6 +541,13 @@ export const DoctorProfileSettings = () => {
 
           <SettingsSection dividers={false}>
             <SettingsRow
+              icon={Wallet}
+              iconColor="bg-violet-500"
+              title="تنظیمات پرداخت"
+              subtitle="حساب بانکی و تسویهٔ خودکار"
+              onClick={() => openScreen('payment')}
+            />
+            <SettingsRow
               icon={UserRound}
               iconColor="bg-blue-500"
               title="حساب کاربری"
@@ -580,17 +587,10 @@ export const DoctorProfileSettings = () => {
               subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
               onClick={() => openScreen('chat')}
             />
-            <SettingsRow
-              icon={Wallet}
-              iconColor="bg-emerald-500"
-              title="تنظیمات پرداخت"
-              subtitle="حساب بانکی و تسویهٔ خودکار"
-              onClick={() => openScreen('payment')}
-            />
             {showPrescription && (
               <SettingsRow
                 icon={FilePen}
-                iconColor="bg-emerald-600"
+                iconColor="bg-cyan-600"
                 title="نسخهٔ الکترونیک"
                 subtitle="احراز تأمین اجتماعی و بیمه سلامت"
                 onClick={() => openScreen('prescription')}
