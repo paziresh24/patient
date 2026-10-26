@@ -144,7 +144,7 @@ export function AnnouncementsMoreMenu({ items, buttonClassName, iconClassName = 
             ref={menuRef}
             role="menu"
             dir="rtl"
-            className="fixed z-[10001] overflow-hidden rounded-xl border-0 bg-white py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.18)] animate-doctor-pop"
+            className="fixed z-[10001] overflow-hidden rounded-xl border-0 bg-white py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.14)] animate-doctor-pop"
             style={{ position: "fixed", top: position.top, left: position.left, width: position.width }}
           >
             {items.map((item) => (

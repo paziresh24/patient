@@ -940,7 +940,7 @@ export default function ChatHeader({
               {moreMenuOpen &&
                 createPortal(
                   <div
-                    className="chat-header__more-menu fixed z-[10001] min-w-[220px] overflow-hidden rounded-xl border-0 bg-white py-1.5 shadow-[0_6px_24px_rgba(0,0,0,0.18)] [direction:rtl] animate-doctor-pop"
+                    className="chat-header__more-menu fixed z-[10001] min-w-[220px] overflow-hidden rounded-xl border-0 bg-white py-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.14)] [direction:rtl] animate-doctor-pop"
                     ref={menuPortalRef}
                     style={{
                       position: "fixed",

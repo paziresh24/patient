@@ -11,7 +11,7 @@ const POPOVER_CLS =
   "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card motion-reduce:animate-none";
 // Telegram: the reaction row over a message menu is a white capsule with the menu's own shadow
 const REACTION_BAR_CLS =
-  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-full border-0 bg-white px-1.5 py-1 shadow-[0_6px_24px_rgba(0,0,0,0.18)] motion-reduce:animate-none";
+  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-full border-0 bg-white px-1.5 py-1 shadow-[0_12px_36px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.14)] motion-reduce:animate-none";
 const EMOJIS_CLS =
   "flex flex-row flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const EMOJI_CLS =
