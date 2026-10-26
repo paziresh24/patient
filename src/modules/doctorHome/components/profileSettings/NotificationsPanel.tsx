@@ -1,3 +1,4 @@
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import {
   getNotificationPreferences,
   notificationPreferencesQueryKey,
@@ -31,6 +32,8 @@ const RowSwitch = ({ checked, label, onChange }: { checked: boolean; label: stri
  * Those settings only decide what reaches the phone; the notification list always keeps everything.
  */
 export const NotificationsPanel = () => {
+  // Phone notifications are the Android app's; the site has no web push for doctors, so only the SMS settings show there.
+  const isApp = useIsNewAppShell();
   const queryClient = useQueryClient();
   const preferences = useQuery(notificationPreferencesQueryKey, getNotificationPreferences, { staleTime: 0 });
   const [phone, setPhone] = useState<{ capable: boolean; enabled: boolean; settings: boolean }>({
@@ -86,7 +89,7 @@ export const NotificationsPanel = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      {!prefs ? (
+      {!isApp ? null : !prefs ? (
         <SettingsSection>
           {[0, 1, 2].map(i => (
             <div key={i} className="flex min-h-[54px] items-center gap-4 px-4">

@@ -13,15 +13,12 @@ const Page = () => (
 
 Page.getLayout = function getLayout(page: ReactElement) {
   return (
-    <LayoutWithHeaderAndFooter
-      {...page.props.config}
-      className="bg-[#EFEFF4]"
-      shouldShowPromoteApp={false}
-      showHeader={false}
-      showFooter={false}
-    >
-      {page}
-    </LayoutWithHeaderAndFooter>
+    // The page draws its own bar on phones; the site header is only for wide screens.
+    <div className="contents [&_[data-site-header]]:hidden md:[&_[data-site-header]]:contents">
+      <LayoutWithHeaderAndFooter {...page.props.config} className="bg-[#EFEFF4]" shouldShowPromoteApp={false} showHeader showFooter={false}>
+        {page}
+      </LayoutWithHeaderAndFooter>
+    </div>
   );
 };
 

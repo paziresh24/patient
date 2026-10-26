@@ -9,6 +9,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from '@/common/components/settings/settingsList';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
@@ -45,6 +46,7 @@ import {
   UserRound,
   UserRoundPlus,
   Users,
+  Wallet,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
@@ -97,7 +99,7 @@ const SCREENS = {
     Component: dynamic(() => import('./profileSettings/TwoFactorPanel')) as ComponentType<ScreenProps>,
   },
   chat: {
-    title: 'گفت‌وگو با مراجعین',
+    title: 'گفت‌وگو',
     Component: dynamic(() => import('./profileSettings/ChatSettingsPanel')) as ComponentType<ScreenProps>,
   },
   autoReply: {
@@ -123,6 +125,22 @@ const SCREENS = {
   prescription: {
     title: 'نسخهٔ الکترونیک',
     Component: dynamic(() => import('./profileSettings/PrescriptionInsurancePanel')) as ComponentType<ScreenProps>,
+  },
+  payment: {
+    title: 'تنظیمات پرداخت',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel')) as ComponentType<ScreenProps>,
+  },
+  paymentCard: {
+    title: 'ثبت با شماره کارت',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentCardPanel as ComponentType<any>)) as ComponentType<ScreenProps>,
+  },
+  paymentIban: {
+    title: 'ثبت با شماره شبا',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentIbanPanel as ComponentType<any>)) as ComponentType<ScreenProps>,
+  },
+  paymentProfile: {
+    title: 'اطلاعات حقوقی',
+    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentProfilePanel as ComponentType<any>)) as ComponentType<ScreenProps>,
   },
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
@@ -329,6 +347,7 @@ export const DoctorProfileSettings = () => {
   const logout = useUserInfoStore(state => state.logout);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const customize = useCustomize(state => state.customize);
+  const isApp = useIsNewAppShell();
   const { getRatingAppLink } = usePwa();
   const share = useShare();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -454,7 +473,7 @@ export const DoctorProfileSettings = () => {
         <div className="flex items-center">
           {isLogin && (
             <NotificationBell
-              className="relative flex h-12 w-12 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06]"
+              className="relative flex h-12 w-12 items-center justify-center rounded-full text-[#222] active:bg-black/[0.06] [&>span]:!right-2 [&>span]:!top-2"
               icon={<Bell size={22} strokeWidth={1.8} aria-hidden />}
             />
           )}
@@ -532,7 +551,7 @@ export const DoctorProfileSettings = () => {
               icon={Bell}
               iconColor="bg-red-500"
               title="اعلان‌ها"
-              subtitle="اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما"
+              subtitle={isApp ? 'اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما' : 'پیامک نوبت‌ها و گفت‌وگو برای بیمار، منشی و شما'}
               onClick={() => openScreen('notifications')}
             />
             <SettingsRow
@@ -542,12 +561,21 @@ export const DoctorProfileSettings = () => {
               subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
               onClick={() => openScreen('security')}
             />
+            {isApp && (
+              <SettingsRow
+                icon={PieChart}
+                iconColor="bg-indigo-500"
+                title="داده‌ها و ذخیره‌سازی"
+                subtitle="حافظهٔ موقت اپ و پاک کردن آن"
+                onClick={() => openScreen('storage')}
+              />
+            )}
             <SettingsRow
-              icon={PieChart}
-              iconColor="bg-indigo-500"
-              title="داده‌ها و ذخیره‌سازی"
-              subtitle="حافظهٔ موقت اپ و پاک کردن آن"
-              onClick={() => openScreen('storage')}
+              icon={Wallet}
+              iconColor="bg-violet-500"
+              title="تنظیمات پرداخت"
+              subtitle="حساب بانکی و تسویهٔ خودکار"
+              onClick={() => openScreen('payment')}
             />
           </SettingsSection>
 
@@ -555,14 +583,14 @@ export const DoctorProfileSettings = () => {
             <SettingsRow
               icon={MessagesSquare}
               iconColor="bg-teal-500"
-              title="گفت‌وگو با مراجعین"
+              title="گفت‌وگو"
               subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
               onClick={() => openScreen('chat')}
             />
             {showPrescription && (
               <SettingsRow
                 icon={FilePen}
-                iconColor="bg-emerald-600"
+                iconColor="bg-cyan-600"
                 title="نسخهٔ الکترونیک"
                 subtitle="احراز تأمین اجتماعی و بیمه سلامت"
                 onClick={() => openScreen('prescription')}
@@ -623,7 +651,7 @@ export const DoctorProfileSettings = () => {
             />
           </SettingsSection>
 
-          {(customize.showShareApp || !!getRatingAppLink) && (
+          {isApp && (customize.showShareApp || !!getRatingAppLink) && (
             <SettingsSection dividers={false}>
               {customize.showShareApp && (
                 <SettingsRow

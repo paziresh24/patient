@@ -1,7 +1,7 @@
 import { SettingsActionRow, SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListChecks, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { apiMessage, autoReplyKey, getAutoReplyFull, getIntakeSuggestions, isRateLimited, saveSmartIntake } from '../../apis/chatSettings';
 import { LoadFailed, Note, RowsSkeleton, RowSwitch, SettingsTextArea, Stepper } from './chatSettingsUi';
@@ -50,8 +50,14 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
     onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),
   });
 
+  const cancelledRef = useRef(false);
   const analyse = useMutation(getIntakeSuggestions, {
+    onMutate: () => {
+      cancelledRef.current = false;
+    },
     onSuccess: suggestions => {
+      // Switched off again while the suggestions were being made: nothing to turn on.
+      if (cancelledRef.current) return;
       const next = formFromSuggestions(suggestions, form as IntakeForm);
       setForm(next);
       setEnabled(true);
@@ -69,6 +75,7 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
     setDirty(true);
   };
   const turnOff = () => {
+    cancelledRef.current = true;
     setEnabled(false);
     persist.mutate({ on: false, next: form });
   };
@@ -85,8 +92,8 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
           iconColor="bg-violet-500"
           title="دستیار هوشمند"
           subtitle={analyse.isLoading ? 'در حال بررسی گفت‌وگوهای اخیر شما…' : enabled ? 'روشن' : 'خاموش'}
-          onClick={() => (enabled ? turnOff() : analyse.mutate())}
-          end={<RowSwitch checked={enabled} disabled={analyse.isLoading || persist.isLoading} label="دستیار هوشمند" onChange={on => (on ? analyse.mutate() : turnOff())} />}
+          onClick={() => (enabled || analyse.isLoading ? turnOff() : analyse.mutate())}
+          end={<RowSwitch checked={enabled || analyse.isLoading} label="دستیار هوشمند" onChange={on => (on ? analyse.mutate() : turnOff())} />}
         />
       </SettingsSection>
 

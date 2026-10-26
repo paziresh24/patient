@@ -158,7 +158,10 @@ type SettingsInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'
 export const SettingsInput = forwardRef<HTMLInputElement, SettingsInputProps>(
   ({ onValueChange, onChange, end, error, className, ...rest }, ref) => {
     // A field that only takes digits (code, phone, national id) always reads left to right, in Latin digits.
-    const numeric = ['numeric', 'tel', 'decimal'].includes(String(rest.inputMode)) || rest.type === 'tel' || rest.type === 'number';
+    // The Latin font has no Persian glyphs, so an empty field (Persian placeholder) keeps the page font and direction.
+    const numeric =
+      (['numeric', 'tel', 'decimal'].includes(String(rest.inputMode)) || rest.type === 'tel' || rest.type === 'number') &&
+      !(rest.value !== undefined && String(rest.value) === '');
     return (
       <label
         style={dividerStart(false, false) as CSSProperties}
