@@ -224,9 +224,11 @@ function computeActionsStackLayout({ anchorX, anchorY, bubbleRect, menuW, menuH,
   const vh = window.innerHeight;
   const pad = ACTIONS_MENU_VIEWPORT_PADDING;
   const gap = 8;
+  // Telegram: the reaction row hangs right on top of the menu
+  const barGap = 6;
   const topLimit = pad + (window.visualViewport?.offsetTop || 0);
   const bottomLimit = (window.visualViewport ? window.visualViewport.height + window.visualViewport.offsetTop : vh) - pad;
-  const barBlock = hasBar ? barH + gap : 0;
+  const barBlock = hasBar ? barH + barGap : 0;
   const maxMenuH = Math.max(120, bottomLimit - topLimit - barBlock);
   const menuHeight = Math.min(menuH, maxMenuH);
   const stackH = barBlock + menuHeight;
@@ -234,6 +236,7 @@ function computeActionsStackLayout({ anchorX, anchorY, bubbleRect, menuW, menuH,
 
   let stackTop;
   let menuLeft;
+  let alignEnd = false;
   if (anchorX != null && anchorY != null) {
     // right-click: the menu at the pointer, the reactions above it
     stackTop = clampTop(anchorY - barBlock);
@@ -246,6 +249,7 @@ function computeActionsStackLayout({ anchorX, anchorY, bubbleRect, menuW, menuH,
     else stackTop = clampTop(bottomLimit - stackH);
     // the menu hangs off the side the bubble sits on
     const bubbleOnLeft = bubbleRect.left + bubbleRect.width / 2 < vw / 2;
+    alignEnd = !bubbleOnLeft;
     const preferred = bubbleOnLeft ? bubbleRect.left : bubbleRect.right - menuW;
     menuLeft = Math.max(pad, Math.min(preferred, vw - pad - menuW));
   } else {
@@ -264,8 +268,9 @@ function computeActionsStackLayout({ anchorX, anchorY, bubbleRect, menuW, menuH,
   };
   let barStyle = null;
   if (hasBar) {
-    const anchorMid = bubbleRect ? bubbleRect.left + bubbleRect.width / 2 : menuLeft + menuW / 2;
-    const barLeft = Math.max(pad, Math.min(anchorMid - barW / 2, vw - pad - barW));
+    // flush with the menu's edge on the bubble's side, like Telegram
+    const wanted = alignEnd ? menuLeft + menuW - barW : menuLeft;
+    const barLeft = Math.max(pad, Math.min(wanted, vw - pad - barW));
     barStyle = { position: "fixed", top: stackTop, left: barLeft, zIndex: 10003 };
   }
   return { menuStyle, barStyle };

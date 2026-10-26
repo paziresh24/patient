@@ -8,6 +8,9 @@ import { getApiUrl } from "../api/client";
 // overrides in MessageList.css / styles/beta-flat-all.css.
 const POPOVER_CLS =
   "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-card motion-reduce:animate-none";
+// Telegram: the reaction row over a message menu is a white capsule with the menu's own shadow
+const REACTION_BAR_CLS =
+  "fixed max-w-[calc(100vw-16px)] animate-doctor-scale-in overflow-hidden rounded-full border-0 bg-white px-1.5 py-1 shadow-[0_6px_24px_rgba(0,0,0,0.18)] motion-reduce:animate-none";
 const EMOJIS_CLS =
   "flex flex-row flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
 const EMOJI_CLS =
@@ -279,7 +282,7 @@ export function MessageReactionBar({
           else barRef.current = node;
         }
       }}
-      className={classNames("message-feedback__popover message-feedback__popover--fixed message-reaction-bar", POPOVER_CLS)}
+      className={classNames("message-feedback__popover message-feedback__popover--fixed message-reaction-bar", REACTION_BAR_CLS)}
       role="toolbar"
       aria-label="انتخاب واکنش"
       style={fixedStyle ?? barStyle ?? fallbackStyle ?? undefined}
@@ -289,7 +292,7 @@ export function MessageReactionBar({
           <button
             key={key}
             type="button"
-            className={classNames("message-feedback__emoji", EMOJI_CLS, "!h-10 !w-10 !text-[22px]", displayedFeedback === key && "bg-primary/[0.14]")}
+            className={classNames("message-feedback__emoji", EMOJI_CLS, "!h-10 !w-10 !rounded-full !text-[26px]", displayedFeedback === key && "bg-primary/[0.14]")}
             onClick={(e) => {
               e.stopPropagation();
               handleSelect(key);
