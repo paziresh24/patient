@@ -18,7 +18,7 @@ describe('AreaLinks (DR-43)', () => {
   });
 
   it('parent listing: heading and crawlable <a href> links, counts in Persian digits', () => {
-    mockAsPath = '/s/tehran/dermatology/?page=2';
+    mockAsPath = '/s/tehran/dermatology/';
     mockSearch = asSearch(parentPageResponse);
     const out = html(<AreaLinks />);
     expect(out).toContain('پوست و مو در محله‌های تهران');
@@ -26,6 +26,12 @@ describe('AreaLinks (DR-43)', () => {
     expect(out).toContain('href="/s/tehran/dermatology/saadat-abad/"');
     expect(out).toContain('۱۲');
     expect(out).not.toContain('OpenStreetMap');
+  });
+
+  it('paginated / filtered variants of the parent do not repeat the block', () => {
+    mockAsPath = '/s/tehran/dermatology/?page=2';
+    mockSearch = asSearch(parentPageResponse);
+    expect(html(<AreaLinks />)).toBe('');
   });
 
   it('area page: link up to the whole city + the OSM credit', () => {

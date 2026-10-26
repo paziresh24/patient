@@ -63,14 +63,16 @@ const crumbName = (jsonld: unknown, indexFromEnd: number): string | null => {
  * ([پذیرش۲۴, city, specialty] on the parent, [.., city, specialty, area] on an area page) so the
  * words are the CMS's, not invented here. Null when the shape is not the expected one.
  */
-export const listingNames = (jsonld: unknown, isAreaPage: boolean) => {
+export const listingNames = (jsonld: unknown, isAreaPage: boolean, areaName?: string) => {
+  // On an area page the last crumb must be the area itself, else the positions are not what we assume.
+  if (isAreaPage && crumbName(jsonld, 0) !== (areaName ?? '').trim()) return null;
   const fromEnd = isAreaPage ? 1 : 0;
   const group = crumbName(jsonld, fromEnd);
   const city = crumbName(jsonld, fromEnd + 1);
   return group && city ? { group, city } : null;
 };
 
-/** Links the page may print: valid slug, a name, a positive count; href is ours or rebuilt from the slug. */
+/** Links the page may print: valid slug, a name, a positive count; href is always rebuilt from the slug. */
 export const usableAreaLinks = (links: unknown, parentPath: string): Array<Required<AreaLink>> => {
   if (!Array.isArray(links)) return [];
   const out: Array<Required<AreaLink>> = [];
@@ -79,8 +81,8 @@ export const usableAreaLinks = (links: unknown, parentPath: string): Array<Requi
     if (typeof link.name_fa !== 'string' || !link.name_fa.trim()) continue;
     const count = Number(link.count);
     if (!Number.isFinite(count) || count < 1) continue;
-    const href = typeof link.href === 'string' && /^\/s\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/$/.test(link.href) ? link.href : `${parentPath}${link.slug}/`;
-    out.push({ slug: link.slug, name_fa: link.name_fa.trim(), count, href });
+    // Always built from the slug under THIS listing: an API href is never trusted to stay on the page's city/specialty.
+    out.push({ slug: link.slug, name_fa: link.name_fa.trim(), count, href: `${parentPath}${link.slug}/` });
   }
   return out;
 };

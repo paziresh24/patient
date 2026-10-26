@@ -20,7 +20,7 @@ export const AreaLinks = () => {
   if (isApp) return null;
 
   if (area) {
-    const names = listingNames((seoInfo as any)?.jsonld, true);
+    const names = listingNames((seoInfo as any)?.jsonld, true, area.name_fa);
     return (
       <section data-testid="area-page-footer" className="flex flex-col pb-5 space-y-2">
         <a href={parentListingPath(asPath)} className="text-sm font-medium text-primary">
@@ -32,6 +32,9 @@ export const AreaLinks = () => {
       </section>
     );
   }
+
+  // Only the clean listing carries the block: ?page=N / filtered / sorted variants canonical to it, so repeating the links there adds nothing.
+  if (asPath.includes('?')) return null;
 
   const links = usableAreaLinks(areaLinks, cleanListingPath(asPath));
   if (links.length === 0) return null;

@@ -30,6 +30,13 @@ describe('areas sitemap (DR-43)', () => {
     expect(urls).toEqual(['https://www.paziresh24.com/s/tehran/dermatology/ok/']);
   });
 
+  it('follows the API threshold when it sends one', () => {
+    expect(areaSitemapUrls({ min_indexable: 5, items: [row({ count: 4 }), row({ area: 'big', count: 5 })] })).toEqual([
+      'https://www.paziresh24.com/s/tehran/dermatology/big/',
+    ]);
+    expect(areaSitemapUrls({ min_indexable: 'x', items: [row({ count: 2 })] })).toEqual([]);
+  });
+
   it('de-duplicates and sorts', () => {
     expect(areaSitemapUrls([row({ area: 'b' }), row({ area: 'a' }), row({ area: 'b' })])).toEqual([
       'https://www.paziresh24.com/s/tehran/dermatology/a/',
@@ -39,8 +46,6 @@ describe('areas sitemap (DR-43)', () => {
 
   it('accepts wrapped payloads; garbage or an error body is a valid empty urlset', () => {
     expect(rowsOf({ items: [row()] })).toHaveLength(1);
-    expect(rowsOf({ rows: [row()] })).toHaveLength(1);
-    expect(rowsOf({ data: [row()] })).toHaveLength(1);
     for (const bad of [null, undefined, 'x', 5, {}, { rows: 'x' }]) {
       expect(buildAreasSitemap(bad)).toBe('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n</urlset>\n');
     }

@@ -13,7 +13,7 @@ const makeRes = () => {
 
 describe('/api/sitemap-areas', () => {
   it('serves indexable rows, cached ~6h', async () => {
-    get.mockResolvedValueOnce({ data: [{ city: 'tehran', gexp: 'dermatology', area: 'vanak', count: 9, indexable: true }] });
+    get.mockResolvedValueOnce({ data: { min_indexable: 3, items: [{ city: 'tehran', gexp: 'dermatology', area: 'vanak', count: 9 }] } });
     const res = makeRes();
     await handler({} as any, res);
     expect(res.code).toBe(200);
@@ -21,6 +21,14 @@ describe('/api/sitemap-areas', () => {
     expect(res.headers['Cache-Control']).toContain('s-maxage=21600');
     expect(res.body).toContain('/s/tehran/dermatology/vanak/');
     expect(get.mock.calls[0][0]).toBe('/seapi/v1/search/areas-index');
+  });
+
+  it('a 200 with an unrecognised body is valid but cached only briefly', async () => {
+    get.mockResolvedValueOnce({ data: '<html>proxy error</html>' });
+    const res = makeRes();
+    await handler({} as any, res);
+    expect(res.code).toBe(200);
+    expect(res.headers['Cache-Control']).toBe('public, s-maxage=300');
   });
 
   it('fails open: upstream error → 200 with a valid empty urlset and a short cache', async () => {

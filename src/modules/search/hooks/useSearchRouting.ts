@@ -29,7 +29,8 @@ export const useSearchRouting = () => {
   }) => {
     // DR-43: `/s/<city>/<specialty>/<area>` — the area belongs to that exact city + specialty, so it
     // survives only a change of query (filters, sort, page) and is dropped as soon as city or specialty change.
-    const keepArea = !overWrite && !params?.city && !params?.category && slug?.length === 3;
+    // `''` is an explicit reset (e.g. city: ''), so only an ABSENT key counts as «not changing».
+    const keepArea = !overWrite && params?.city === undefined && params?.category === undefined && slug?.length === 3;
     const formattedSlug = [
       overWrite ? params?.city : params?.city ?? slug?.[0],
       overWrite ? params?.category : params?.category ?? slug?.[1] ?? '',

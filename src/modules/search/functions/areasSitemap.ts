@@ -16,11 +16,11 @@ export type AreaIndexRow = { city?: unknown; gexp?: unknown; area?: unknown; cou
 
 const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Accepts the array itself or `{ items | rows | data | areas: [...] }` (the API answers `{min_indexable, items}`); anything else is no rows. */
+/** The API answers `{min_indexable, items:[...]}`; a bare array is accepted too. Anything else is no rows. */
 export const rowsOf = (payload: unknown): AreaIndexRow[] => {
   if (Array.isArray(payload)) return payload;
   if (payload && typeof payload === 'object') {
-    for (const key of ['items', 'rows', 'data', 'areas']) {
+    for (const key of ['items']) {
       const v = (payload as Record<string, unknown>)[key];
       if (Array.isArray(v)) return v;
     }
@@ -28,14 +28,21 @@ export const rowsOf = (payload: unknown): AreaIndexRow[] => {
   return [];
 };
 
+/** The API's own threshold when it sends a sane one, else ours — the sitemap must follow the page's `indexable`. */
+const minCount = (payload: unknown): number => {
+  const v = payload && typeof payload === 'object' ? (payload as Record<string, unknown>).min_indexable : undefined;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? v : MIN_INDEXABLE_COUNT;
+};
+
 export const areaSitemapUrls = (payload: unknown): string[] => {
+  const min = minCount(payload);
   const seen = new Set<string>();
   for (const row of rowsOf(payload)) {
     if (!row || typeof row !== 'object') continue;
     const { city, gexp, area, count, indexable } = row;
     if (![city, gexp, area].every(v => typeof v === 'string' && SLUG.test(v))) continue;
     // The API lists only indexable areas and sends no `indexable` flag; an explicit false still excludes.
-    if (indexable === false || typeof count !== 'number' || !(count >= MIN_INDEXABLE_COUNT)) continue;
+    if (indexable === false || typeof count !== 'number' || !(count >= min)) continue;
     seen.add(`${ORIGIN}/s/${city}/${gexp}/${area}/`);
   }
   return [...seen].sort();

@@ -32,8 +32,10 @@ describe('areaPages', () => {
   });
 
   it('names come from the breadcrumb JSON-LD, by position from the end', () => {
-    expect(listingNames(areaPageResponse.seo_info.jsonld, true)).toEqual({ group: 'پوست و مو', city: 'تهران' });
+    expect(listingNames(areaPageResponse.seo_info.jsonld, true, 'سعادت‌آباد')).toEqual({ group: 'پوست و مو', city: 'تهران' });
     expect(listingNames(parentPageResponse.seo_info.jsonld, false)).toEqual({ group: 'پوست و مو', city: 'تهران' });
+    // area page whose last crumb is not the area: positions can't be trusted
+    expect(listingNames(parentPageResponse.seo_info.jsonld, true, 'سعادت‌آباد')).toBeNull();
     expect(listingNames(undefined, false)).toBeNull();
     expect(listingNames([{ name: 'x' }], false)).toBeNull();
   });
@@ -56,6 +58,10 @@ describe('areaPages', () => {
       ['evil', '/s/tehran/dermatology/evil/'],
       ['ext', '/s/tehran/dermatology/ext/'],
     ]);
+    // an API href for another city/specialty is ignored: the link stays under this listing
+    expect(usableAreaLinks([{ slug: 'vanak', name_fa: 'ونک', count: 3, href: '/s/isfahan/dentist/vanak/' }], '/s/tehran/dermatology/')[0].href).toBe(
+      '/s/tehran/dermatology/vanak/',
+    );
     expect(usableAreaLinks(undefined, '/s/tehran/dermatology/')).toEqual([]);
     expect(usableAreaLinks('x', '/s/tehran/dermatology/')).toEqual([]);
   });

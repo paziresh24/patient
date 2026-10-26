@@ -32,6 +32,15 @@ describe('useSearchRouting — area pages (DR-43)', () => {
     expect(pathOf(push.mock.calls[2])).toBe('/s/isfahan');
   });
 
+  it('an explicit empty reset is not «unchanged»: the area is dropped, never read as the specialty', () => {
+    mockQuery = { params: ['tehran', 'dermatology', 'saadat-abad'] };
+    const { result } = renderHook(() => useSearchRouting());
+    result.current.changeRoute({ params: { category: '' } });
+    expect(pathOf(push.mock.calls[0])).toBe('/s/tehran');
+    result.current.changeRoute({ params: { city: '' } });
+    expect(pathOf(push.mock.calls[1])).toBe('/s/dermatology');
+  });
+
   it('two-segment and one-segment routes behave as before', () => {
     mockQuery = { params: ['tehran', 'dermatology'] };
     const { result, rerender } = renderHook(() => useSearchRouting());
