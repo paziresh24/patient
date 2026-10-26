@@ -11,11 +11,15 @@ describe('areas sitemap (DR-43)', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
   });
 
+  it('the real API shape: {min_indexable, items} with no indexable flag', () => {
+    const real = { min_indexable: 3, items: [{ city: 'tehran', gexp: 'orthopedics', area: 'vanak', count: 28, href: '/s/tehran/orthopedics/vanak/' }] };
+    expect(areaSitemapUrls(real)).toEqual(['https://www.paziresh24.com/s/tehran/orthopedics/vanak/']);
+  });
+
   it('leaves out thin, non-indexable and malformed rows', () => {
     const urls = areaSitemapUrls([
       row({ count: 2 }),
       row({ area: 'a', indexable: false }),
-      row({ area: 'b', indexable: 'true' }),
       row({ area: 'c d' }),
       row({ gexp: '../x' }),
       row({ count: '9' }),
@@ -34,6 +38,7 @@ describe('areas sitemap (DR-43)', () => {
   });
 
   it('accepts wrapped payloads; garbage or an error body is a valid empty urlset', () => {
+    expect(rowsOf({ items: [row()] })).toHaveLength(1);
     expect(rowsOf({ rows: [row()] })).toHaveLength(1);
     expect(rowsOf({ data: [row()] })).toHaveLength(1);
     for (const bad of [null, undefined, 'x', 5, {}, { rows: 'x' }]) {

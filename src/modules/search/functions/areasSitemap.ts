@@ -1,7 +1,7 @@
 /**
  * DR-43 — `/sitemap-areas.xml`: the neighbourhood × specialty pages that may be indexed.
  *
- * The rows come from search-service (`GET /seapi/v1/search/areas-index`): {city, gexp, area, count, indexable}.
+ * The rows come from search-service (`GET /seapi/v1/search/areas-index` → `{min_indexable, items:[{city, gexp, area, count, href}]}`).
  * Only indexable rows with enough doctors are listed, so the sitemap never contradicts a page's own
  * `noindex`. No <lastmod>: nothing here knows when a list really changed, and a made-up date teaches
  * Google to ignore the field (same rule as the other listing sitemaps, ghane DR-41).
@@ -16,11 +16,11 @@ export type AreaIndexRow = { city?: unknown; gexp?: unknown; area?: unknown; cou
 
 const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Accepts the array itself or `{ rows | data | areas: [...] }`; anything else is no rows. */
+/** Accepts the array itself or `{ items | rows | data | areas: [...] }` (the API answers `{min_indexable, items}`); anything else is no rows. */
 export const rowsOf = (payload: unknown): AreaIndexRow[] => {
   if (Array.isArray(payload)) return payload;
   if (payload && typeof payload === 'object') {
-    for (const key of ['rows', 'data', 'areas']) {
+    for (const key of ['items', 'rows', 'data', 'areas']) {
       const v = (payload as Record<string, unknown>)[key];
       if (Array.isArray(v)) return v;
     }
@@ -34,7 +34,8 @@ export const areaSitemapUrls = (payload: unknown): string[] => {
     if (!row || typeof row !== 'object') continue;
     const { city, gexp, area, count, indexable } = row;
     if (![city, gexp, area].every(v => typeof v === 'string' && SLUG.test(v))) continue;
-    if (indexable !== true || typeof count !== 'number' || !(count >= MIN_INDEXABLE_COUNT)) continue;
+    // The API lists only indexable areas and sends no `indexable` flag; an explicit false still excludes.
+    if (indexable === false || typeof count !== 'number' || !(count >= MIN_INDEXABLE_COUNT)) continue;
     seen.add(`${ORIGIN}/s/${city}/${gexp}/${area}/`);
   }
   return [...seen].sort();
