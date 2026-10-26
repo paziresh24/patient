@@ -66,14 +66,14 @@ const ERR_TO_TEXT_BTN =
   "attachment-error-to-text-btn inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors enabled:hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-70";
 const ITEM_BASE = "enhanced-attachment-item flex flex-col overflow-hidden rounded-[14px]";
 const VIDEO_ONLY_ITEM =
-  "[[class*=bubble--video-only]_&]:min-w-[260px] [[class*=bubble--video-only]_&]:max-w-[420px] [[class*=bubble--video-only]_&]:rounded-[inherit]";
+  "[[class~=message-item__bubble--video-only]_&]:min-w-[260px] [[class~=message-item__bubble--video-only]_&]:max-w-[420px] [[class~=message-item__bubble--video-only]_&]:rounded-[inherit]";
 const MEDIA_GROUP =
   "attachment-media-group box-border -mx-[var(--bubble-pad-inline,16px)] w-[calc(100%_+_2_*_var(--bubble-pad-inline,16px))] max-w-[calc(100%_+_2_*_var(--bubble-pad-inline,16px))] overflow-hidden " +
-  "[[class*=bubble--attachment-only]:not([class*=bubble--image-only]):not([class*=bubble--video-only])_&]:-mx-[var(--bubble-pad-inline,8px)] " +
-  "[[class*=bubble--attachment-only]:not([class*=bubble--image-only]):not([class*=bubble--video-only])_&]:w-[calc(100%_+_2_*_var(--bubble-pad-inline,8px))] " +
-  "[[class*=bubble--attachment-only]:not([class*=bubble--image-only]):not([class*=bubble--video-only])_&]:max-w-[calc(100%_+_2_*_var(--bubble-pad-inline,8px))] " +
-  "[[class*=bubble--image-only]_&]:mx-0 [[class*=bubble--image-only]_&]:w-full [[class*=bubble--image-only]_&]:max-w-full [[class*=bubble--image-only]_&]:rounded-[inherit] " +
-  "[[class*=bubble--video-only]_&]:mx-0 [[class*=bubble--video-only]_&]:w-full [[class*=bubble--video-only]_&]:max-w-full [[class*=bubble--video-only]_&]:rounded-[inherit]";
+  "[[class~=message-item__bubble--attachment-only]:not([class~=message-item__bubble--image-only]):not([class~=message-item__bubble--video-only])_&]:-mx-[var(--bubble-pad-inline,8px)] " +
+  "[[class~=message-item__bubble--attachment-only]:not([class~=message-item__bubble--image-only]):not([class~=message-item__bubble--video-only])_&]:w-[calc(100%_+_2_*_var(--bubble-pad-inline,8px))] " +
+  "[[class~=message-item__bubble--attachment-only]:not([class~=message-item__bubble--image-only]):not([class~=message-item__bubble--video-only])_&]:max-w-[calc(100%_+_2_*_var(--bubble-pad-inline,8px))] " +
+  "[[class~=message-item__bubble--image-only]_&]:mx-0 [[class~=message-item__bubble--image-only]_&]:w-full [[class~=message-item__bubble--image-only]_&]:max-w-full [[class~=message-item__bubble--image-only]_&]:rounded-[inherit] " +
+  "[[class~=message-item__bubble--video-only]_&]:mx-0 [[class~=message-item__bubble--video-only]_&]:w-full [[class~=message-item__bubble--video-only]_&]:max-w-full [[class~=message-item__bubble--video-only]_&]:rounded-[inherit]";
 const GALLERY_CELL = "image-gallery-item relative flex cursor-default items-center justify-center overflow-hidden bg-slate-200 transition-[transform,opacity] duration-150";
 const SPINNER_SM =
   "inline-block h-3.5 w-3.5 animate-[spin_0.7s_linear_infinite] rounded-full border-2 border-slate-600/30 border-t-slate-600";
@@ -1039,11 +1039,11 @@ export default function MessageAttachments({
       ref={autoDownloadRootRef}
       className={classNames(
         "message-item__attachments enhanced-attachments-container my-1 flex w-full max-w-full flex-col gap-1.5 p-0",
-        "[[class*=bubble--image-only]_&]:mx-0 [[class*=bubble--image-only]_&]:overflow-hidden [[class*=bubble--image-only]_&]:rounded-[inherit]",
-        "[[class*=bubble--video-only]_&]:mx-0 [[class*=bubble--video-only]_&]:overflow-hidden [[class*=bubble--video-only]_&]:rounded-[inherit]",
+        "[[class~=message-item__bubble--image-only]_&]:mx-0 [[class~=message-item__bubble--image-only]_&]:overflow-hidden [[class~=message-item__bubble--image-only]_&]:rounded-[inherit]",
+        "[[class~=message-item__bubble--video-only]_&]:mx-0 [[class~=message-item__bubble--video-only]_&]:overflow-hidden [[class~=message-item__bubble--video-only]_&]:rounded-[inherit]",
         messageHasContent && "enhanced-attachments-container--with-content mb-2.5",
         isAttachmentOnly &&
-          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class*=bubble--video-only]_&]:mb-0 [[class*=bubble--video-only]_&]:min-w-0 [[class*=bubble--image-only]_&]:min-w-0 [&:has(.audio-attachment):not(:has(.enhanced-attachment-item:nth-child(2)))]:mb-0",
+          "enhanced-attachments-container--attachment-only mb-1.5 min-w-[220px] [[class~=message-item__bubble--video-only]_&]:mb-0 [[class~=message-item__bubble--video-only]_&]:min-w-0 [[class~=message-item__bubble--image-only]_&]:min-w-0 [&:has(.audio-attachment):not(:has(.enhanced-attachment-item:nth-child(2)))]:mb-0",
         !hasHeaderAbove && "enhanced-attachments-container--no-header mt-0"
       )}
     >
@@ -1053,19 +1053,19 @@ export default function MessageAttachments({
           className={classNames(
             MEDIA_GROUP,
             !hasHeaderAbove &&
-              "-mt-[var(--bubble-pad-block,12px)] [[class*=bubble--attachment-only]_&]:-mt-[var(--bubble-pad-block,6px)]"
+              "-mt-[var(--bubble-pad-block,12px)] [[class~=message-item__bubble--attachment-only]_&]:-mt-[var(--bubble-pad-block,6px)]"
           )}
         >
         <div
           className={classNames(
             "image-gallery relative grid w-full max-w-full gap-[3px] overflow-hidden rounded-none bg-slate-900/[0.06]",
-            "[[class*=bubble--attachments-no-header]:not([class*=bubble--image-only])_&]:rounded-t-[18px]",
-            "[[class*=bubble--image-only]_&]:rounded-[inherit]",
+            "[[class~=message-item__bubble--attachments-no-header]:not([class~=message-item__bubble--image-only])_&]:rounded-t-[18px]",
+            "[[class~=message-item__bubble--image-only]_&]:rounded-[inherit]",
             galleryCount === 1 && "min-w-0 grid-cols-1",
             galleryCount === 1 &&
-              "[[class*=bubble--attachment-only]_&]:w-full [[class*=bubble--attachment-only]_&]:min-w-[260px] [[class*=bubble--attachment-only]_&]:max-w-[420px]",
+              "[[class~=message-item__bubble--attachment-only]_&]:w-full [[class~=message-item__bubble--attachment-only]_&]:min-w-[260px] [[class~=message-item__bubble--attachment-only]_&]:max-w-[420px]",
             // a narrow (portrait) photo makes a narrow bubble, as in Telegram — no grey band beside it
-            gallerySized && "w-auto [[class*=bubble--attachment-only]_&]:!min-w-0",
+            gallerySized && "w-auto [[class~=message-item__bubble--attachment-only]_&]:!min-w-0",
             galleryCount === 2 && "grid-cols-2",
             galleryCount === 3 && "grid-cols-[2fr_1fr] grid-rows-2",
             galleryCount === 4 && "grid-cols-2"
@@ -1252,7 +1252,7 @@ export default function MessageAttachments({
                         "scale-[1.06] blur-[8px] transition-[filter,transform] duration-[350ms]",
                       isLockedCell &&
                         isThumbOnlyLocked &&
-                        "scale-[1.18] blur-[22px] transition-[filter,transform,opacity] duration-[350ms] [[class*=bubble--image-only]_&]:scale-[1.22] [[class*=bubble--image-only]_&]:blur-[26px]",
+                        "scale-[1.18] blur-[22px] transition-[filter,transform,opacity] duration-[350ms] [[class~=message-item__bubble--image-only]_&]:scale-[1.22] [[class~=message-item__bubble--image-only]_&]:blur-[26px]",
                       slotStyle && "!opacity-100",
                       isLockedCell && isThumbOnlyLocked && thumbLoading && "!opacity-[0.55]",
                       spoilerHidden && "!scale-[1.15] !blur-[28px] !saturate-[0.8]"
@@ -1568,13 +1568,13 @@ export default function MessageAttachments({
                 type="button"
                 className={classNames(
                   "video-thumbnail-button group m-0 flex w-full max-w-full cursor-pointer flex-col overflow-hidden rounded-xl bg-slate-900 p-0 text-start transition duration-150 [-webkit-tap-highlight-color:transparent] active:scale-[0.985] [@media(min-width:481px)]:rounded-[14px]",
-                  "[[class*=bubble--video-only]_&]:rounded-[inherit] [[class*=bubble--video-only]_&]:border-0 [[class*=bubble--video-only]_&]:shadow-none [[class*=bubble--video-only]_&]:hover:scale-100 [[class*=bubble--video-only]_&]:hover:shadow-none [[class*=bubble--video-only]_&]:active:scale-100"
+                  "[[class~=message-item__bubble--video-only]_&]:rounded-[inherit] [[class~=message-item__bubble--video-only]_&]:border-0 [[class~=message-item__bubble--video-only]_&]:shadow-none [[class~=message-item__bubble--video-only]_&]:hover:scale-100 [[class~=message-item__bubble--video-only]_&]:hover:shadow-none [[class~=message-item__bubble--video-only]_&]:active:scale-100"
                 )}
                 onClick={handleVideoThumbnailClick}
                 title="پخش ویدیو"
                 aria-label={`پخش ویدیو: ${cleanFilename || "ویدیو"}`}
               >
-                <span className="video-thumbnail-poster relative flex aspect-video min-h-[120px] items-center justify-center overflow-hidden bg-slate-900 [[class*=bubble--video-only]_&]:min-h-[140px] [[class*=bubble--video-only]_&]:rounded-[inherit]">
+                <span className="video-thumbnail-poster relative flex aspect-video min-h-[120px] items-center justify-center overflow-hidden bg-slate-900 [[class~=message-item__bubble--video-only]_&]:min-h-[140px] [[class~=message-item__bubble--video-only]_&]:rounded-[inherit]">
                   {/* پیش‌نمایش خودکار: اولین فریم ویدیو، بدون پخش */}
                   <video
                     className="video-thumbnail-frame pointer-events-none absolute inset-0 h-full w-full object-cover"

@@ -2656,6 +2656,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               {message.edited_at && !message.system ? (
                 <span className="me-1 whitespace-nowrap opacity-80">ویرایش‌شده</span>
               ) : null}
+              {channel && message._channelBadge ? (
+                <span className="me-1.5 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">
+                  {message._channelBadge}
+                </span>
+              ) : null}
               {channel && message.view_count != null ? (
                 <span className="me-1.5 inline-flex items-center gap-0.5 whitespace-nowrap" aria-label="تعداد بازدید">
                   <EyeIcon className="h-3 w-3" aria-hidden />
@@ -3783,10 +3788,8 @@ const MessageList = forwardRef(function MessageList({
         const next = sortedMessages[index + 1] ?? null;
         const hasNextInGroup = !!next && shouldGroupMessages(next, msg, callCallers) && !shouldShowDateSeparator(next, msg);
         const showDateSeparator = shouldShowDateSeparator(msg, previous);
-        // کانال: نامِ فرستنده سرِ هر دسته‌ی پست‌ها (همه از یک فرستنده‌اند)
-        const showSenderInfo = channel
-          ? !isGrouped || showDateSeparator || !!msg._channelBadge
-          : shouldShowSenderInfo(msg, previous);
+        // کانال: مثل تلگرام نام کانال روی پست‌ها نمی‌آید (عکس از لبه‌ی بالای حباب شروع می‌شود)
+        const showSenderInfo = channel ? false : shouldShowSenderInfo(msg, previous);
         const isMine = isMessageFromCurrentUser(msg, effectiveCurrentUserId);
         const msgId = msg.id != null ? Number(msg.id) : null;
         const isSelected =
