@@ -1252,6 +1252,17 @@ export default function MessageAttachments({
                     </div>
                   </div>
                 ) : displayImageUrl ? (
+                  <>
+                  {/* Telegram: a photo narrower than the bubble is shown whole, the sides filled with its own blur */}
+                  {captionFill && (
+                    <img
+                      src={displayImageUrl}
+                      alt=""
+                      aria-hidden
+                      referrerPolicy="no-referrer"
+                      className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover blur-xl"
+                    />
+                  )}
                   <img
                     key={`img-${attachmentKey}-${useCachedBlob ? 1 : imageRetryTriggers[attachmentKey] || 0}-${
                       useMainForGallery ? "main" : "thumb"
@@ -1260,6 +1271,7 @@ export default function MessageAttachments({
                     alt={fixMojibake(att.name || att.filename || "") || "تصویر"}
                     className={classNames(
                       "gallery-image-thumb pointer-events-none block h-full w-full object-cover",
+                      captionFill && "relative z-[1] !object-contain",
                       isLockedCell &&
                         !isThumbOnlyLocked &&
                         "scale-[1.06] blur-[8px] transition-[filter,transform] duration-[350ms]",
@@ -1353,6 +1365,7 @@ export default function MessageAttachments({
                       }
                     }}
                   />
+                  </>
                 ) : (
                   <div className="flex h-full min-h-[60px] w-full flex-col items-center justify-center bg-slate-100 p-4">
                     <div className="mb-1 text-neutral-400 [&_svg]:h-4 [&_svg]:w-4">{getFileIcon("image")}</div>

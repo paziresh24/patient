@@ -3,16 +3,17 @@ import { fromBrowserPath } from "../utils/hamiPaths";
  * قبل از نمایش هر محتوایی، session را بررسی می‌کند.
  * اگر در localStorage کش لیست تیکت یا دیتای تیکت باشد، بدون انتظار برای پاسخ can-participate
  * همان لحظه children رندر می‌شود؛ همزمان در پس‌زمینه نشست چک می‌شود.
- * اگر 401 برگردد → مودال ورود با شماره موبایل (Gozargah).
+ * اگر 401 برگردد → شیت ورود خود سایت (نشست حامی همان کوکی ورود پذیرش۲۴ است؛ ورود جدا ندارد).
  * اگر 403 با needTwoFa برگردد → فرم وارد کردن کد TOTP نمایش داده می‌شود.
  */
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "../router";
 import { NEED_LOGIN_EVENT } from "../api/client";
 import { shouldInstantBootFromLocalTicketCache } from "../utils/ticketsSidebarLocalCache";
 import { isPublicStoryViewerPath } from "../utils/storyPublicAccess";
 import TwoFaVerifyForm from "./TwoFaVerifyForm";
-import LoginModal from "./LoginModal";
+import { useLoginModalContext } from "@/modules/login/context/loginModal";
+import Button from "@/common/components/atom/button";
 import { getSessionCheck } from "../boot";
 import { RouteChatsSkeleton } from "../../components/nativeChatsSkeleton";
 import { notifyBootShellReady } from "../utils/bootShell";
@@ -106,10 +107,28 @@ export default function AuthGate({ children }) {
             {children}
           </div>
         )}
-        <LoginModal onSuccess={() => window.location.reload()} />
+        <SiteLogin />
       </>
     );
   }
 
   return children;
+}
+
+/** the site's own login sheet; after login the page reloads so the messenger picks up the new session */
+function SiteLogin() {
+  const { handleOpenLoginModal } = useLoginModalContext();
+  const open = useCallback(() => {
+    handleOpenLoginModal({ state: true, postLogin: () => window.location.reload() });
+  }, [handleOpenLoginModal]);
+  useEffect(() => {
+    open();
+  }, [open]);
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-[5] flex justify-center p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <Button className="w-full max-w-sm" onClick={open}>
+        ورود برای دیدن گفتگوها
+      </Button>
+    </div>
+  );
 }
