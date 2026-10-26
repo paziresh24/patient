@@ -18,6 +18,10 @@ const DOCK_COMPACT =
 const DOCK_EXPANDED =
   "[&>button]:gap-[5px] [&>button]:rounded-full [&>button]:px-3 [&>button]:py-1.5 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:max-w-[120px] [&_:is([data-indicator-text],.easybook-paid-badge__text)]:opacity-100";
 
+// chip row: icon-only circles the height of a quick-reply chip, as Hami's composer shows them; tap opens the info
+const CHIP_ICON =
+  "[&>button]:h-8 [&>button]:w-8 [&>button]:min-w-8 [&>button]:justify-center [&>button]:gap-0 [&>button]:rounded-full [&>button]:p-0 [&_:is([data-indicator-text],.easybook-paid-badge__text)]:hidden";
+
 const COMPACT_DELAY_MS = 4200;
 const EXPAND_HOLD_MS = 2600;
 
@@ -114,9 +118,21 @@ export default function ChatPageComposeIndicators({
   if (placement === "chip") {
     return (
       <div className="flex shrink-0 items-center gap-1.5" aria-label="نشان‌های گفتگو">
-        {showPaid && <EasybookPaidBadge onClick={handleBadgeClick("paid", onPaidClick)} variant="compose" />}
-        {showQuickChat && <QuickChatIndicatorBadge onClick={handleBadgeClick("quick-chat", onQuickChatClick)} variant="compose" />}
-        {showMarham && <MarhamIndicatorBadge onClick={handleBadgeClick("marham", onMarhamClick)} variant="compose" />}
+        {showPaid && (
+          <div className={classNames("flex", EASYBOOK_COMPOSE, CHIP_ICON)}>
+            <EasybookPaidBadge onClick={handleBadgeClick("paid", onPaidClick)} variant="compose" />
+          </div>
+        )}
+        {showQuickChat && (
+          <div className={classNames("flex", CHIP_ICON)}>
+            <QuickChatIndicatorBadge onClick={handleBadgeClick("quick-chat", onQuickChatClick)} variant="compose" />
+          </div>
+        )}
+        {showMarham && (
+          <div className={classNames("flex", CHIP_ICON)}>
+            <MarhamIndicatorBadge onClick={handleBadgeClick("marham", onMarhamClick)} variant="compose" />
+          </div>
+        )}
       </div>
     );
   }
