@@ -1,4 +1,4 @@
-import { buildOvFailedUrl, buildOvFinishUrl, buildOvStartUrl, isOvChatRolloutSlug, OV_CHAT_ROLLOUT_SLUGS, readOvRef } from './rollout';
+import { buildOvFailedUrl, buildOvFinishUrl, buildOvStartUrl, isOvChatRolloutSlug, OV_CHAT_ROLLOUT_SLUGS, readOvRef, readOvReturn } from './rollout';
 
 describe('ovChat rollout', () => {
   it('فقط پروفایل رول‌اوت، با نام رمزگذاری‌شده هم', () => {
@@ -20,5 +20,13 @@ describe('ovChat rollout', () => {
     expect(readOvRef('https://evil.example')).toBeUndefined();
     expect(readOvRef(['ovpre:1:2'])).toBeUndefined();
     expect(readOvRef(undefined)).toBeUndefined();
+  });
+
+  it('آدرس بازگشت فقط گفتگوی خود حامی است', () => {
+    expect(readOvReturn('https://hami.paziresh24.com/chats/123?x=1')).toBe('https://hami.paziresh24.com/chats/123');
+    expect(readOvReturn('https://evil.example/chats/123')).toBeUndefined();
+    expect(readOvReturn('https://hami.paziresh24.com/chats/ov/start')).toBeUndefined();
+    expect(readOvReturn('javascript:alert(1)')).toBeUndefined();
+    expect(readOvReturn(undefined)).toBeUndefined();
   });
 });
