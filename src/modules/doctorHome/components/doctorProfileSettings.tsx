@@ -50,10 +50,13 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
+import { toast } from 'react-hot-toast';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthMe } from '../apis/doctorAccount';
 import { shouldShowPrescriptionInsuranceUi } from '../apis/prescriptionInsurances';
 import { formatMobile } from '../utils/formatMobile';
+import { checkPickedImage, uploadProfileImage } from '../utils/profileImage';
+import AvatarCropSheet from './profileSettings/AvatarCropSheet';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
 
 /**
@@ -401,6 +404,35 @@ export const DoctorProfileSettings = () => {
   const slug = user.provider?.slug;
   const profileUrl = slug ? `https://www.paziresh24.com/dr/${slug}/` : null;
   const editProfile = () => openScreen('profileEdit');
+
+  // Changing the photo happens right here: pick → crop → the new photo shows at once while it uploads.
+  const setUserInfo = useUserInfoStore(state => state.setUserInfo);
+  const avatarInput = useRef<HTMLInputElement>(null);
+  const [pickedImage, setPickedImage] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const pickAvatar = (file?: File) => {
+    if (!file) return;
+    const problem = checkPickedImage(file);
+    if (problem) {
+      toast.error(problem === 'type' ? 'فقط عکس JPG، PNG یا WebP قابل قبول است' : 'حجم عکس بیشتر از ۱۵ مگابایت است');
+      return;
+    }
+    setPickedImage(file);
+  };
+  const submitAvatar = async (cropped: File) => {
+    setPickedImage(null);
+    const preview = URL.createObjectURL(cropped);
+    setAvatarPreview(preview);
+    try {
+      await uploadProfileImage(cropped);
+      setUserInfo({ ...user, image: `https://pic.paziresh24.com/api/image/${user.id}?t=${Date.now()}` });
+    } catch {
+      toast.error('آپلود عکس انجام نشد؛ دوباره تلاش کنید');
+    } finally {
+      setAvatarPreview(null);
+      URL.revokeObjectURL(preview);
+    }
+  };
   const loginMobile = (user.username || user.cell) ?? '';
   const authMe = useAuthMe();
   // Psychologists have no insurer e-prescription (Nelson hides the section for them).
@@ -522,11 +554,23 @@ export const DoctorProfileSettings = () => {
         </>
       )}
 
+      {pickedImage && <AvatarCropSheet file={pickedImage} onCancel={() => setPickedImage(null)} onDone={submitAvatar} />}
+
       <div className={classNames('min-h-[100dvh]', SETTINGS_PAGE_BG)}>
         <div className="mx-auto flex w-full max-w-lg select-none flex-col gap-3 px-3 pb-4 pt-2">
           <div className="-mb-1 flex flex-col items-center">
-            <button type="button" onClick={editProfile} className="relative" aria-label="تغییر عکس">
-              <Avatar src={user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
+            <input
+              ref={avatarInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={event => {
+                pickAvatar(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <button type="button" onClick={() => avatarInput.current?.click()} className="relative" aria-label="تغییر عکس">
+              <Avatar src={avatarPreview ?? user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
               <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#F2F2F2] bg-primary text-white">
                 <Camera size={15} strokeWidth={2.2} aria-hidden />
               </span>

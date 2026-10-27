@@ -44,6 +44,8 @@ export const NotificationsPanel = () => {
   // A refused permission is never linked to the account; the switch simply stays off and says why.
   const { outcome, enable, dismissOutcome, staleCleared } = useNativePushPrompt({ linkOnDenied: false });
   const [denied, setDenied] = useState(false);
+  // The switch shows «on» the moment it is tapped, while Android's permission dialog is still open.
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     setPhone({ capable: isNativePushCapable(), enabled: isNativePushEnabled(), settings: canOpenNativePushSettings() });
@@ -52,6 +54,7 @@ export const NotificationsPanel = () => {
   // The answer to the permission dialog shows on the switch itself, not as a toast.
   useEffect(() => {
     if (!outcome) return;
+    setAsking(false);
     setDenied(outcome === 'denied');
     // Turned on while paused: granting the permission also lifts the pause.
     if (outcome === 'granted' && preferences.data?.push_paused) save.mutate({ push_paused: false });
@@ -61,7 +64,8 @@ export const NotificationsPanel = () => {
 
   const save = useMutation(updateNotificationPreferences, {
     onMutate: async (patch: NotificationPreferencesPatch) => {
-      await queryClient.cancelQueries(notificationPreferencesQueryKey);
+      // Not awaited: waiting for a slow in-flight fetch to cancel is what made the switch lag.
+      void queryClient.cancelQueries(notificationPreferencesQueryKey);
       const previous = queryClient.getQueryData<NotificationPreferences>(notificationPreferencesQueryKey);
       if (previous) queryClient.setQueryData(notificationPreferencesQueryKey, applyLocally(previous, patch));
       return { previous };
@@ -76,12 +80,13 @@ export const NotificationsPanel = () => {
   const prefs = preferences.data;
   // Inside the app the switch is real only once Android allowed notifications; in a browser it is the account's pause.
   const needsPermission = phone.capable && !phone.enabled;
-  const receiving = !!prefs && !prefs.push_paused && !needsPermission;
+  const receiving = !!prefs && !prefs.push_paused && (!needsPermission || asking);
   const toggleReceiving = (on: boolean) => {
     if (!prefs) return;
     if (!on) return save.mutate({ push_paused: true });
     if (needsPermission) {
       setDenied(false);
+      setAsking(true);
       return enable();
     }
     save.mutate({ push_paused: false });
