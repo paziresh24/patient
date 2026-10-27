@@ -78,3 +78,32 @@ export const uploadProfileImage = async (file: File): Promise<void> => {
   form.append('file', file);
   await axios.post(PIC_UPLOAD_URL, form, { withCredentials: true, timeout: 30_000 });
 };
+
+const PIC_DEFAULT_AVATAR_BYTES = '2099';
+
+/**
+ * The photo can change outside this page (the profile editor runs in an iframe), so the store's copy of the
+ * photo URL goes stale. Gives the URL a new cache-bust so every avatar bound to it reloads — unless the
+ * server only has its stock placeholder (same 2099-byte JPEG nelson-front checks), which stays as initials.
+ */
+export const freshPhotoUrl = async (userId: string | number): Promise<string | null> => {
+  const url = `https://pic.paziresh24.com/api/image/${userId}?t=${Date.now()}`;
+  try {
+    const response = await fetch(url, { method: 'HEAD', credentials: 'omit' });
+    if (!response.ok) return null;
+    return response.headers.get('content-length') === PIC_DEFAULT_AVATAR_BYTES ? null : url;
+  } catch {
+    return null;
+  }
+};
+
+/** A cheap fingerprint of the stored photo (changes whenever a new photo is uploaded). */
+export const photoFingerprint = async (userId: string | number): Promise<string | null> => {
+  try {
+    const response = await fetch(`https://pic.paziresh24.com/api/image/${userId}?t=${Date.now()}`, { method: 'HEAD', credentials: 'omit', cache: 'no-store' });
+    if (!response.ok) return null;
+    return [response.headers.get('etag'), response.headers.get('last-modified'), response.headers.get('content-length')].join('|');
+  } catch {
+    return null;
+  }
+};

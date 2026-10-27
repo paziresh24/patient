@@ -55,7 +55,7 @@ import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthMe } from '../apis/doctorAccount';
 import { shouldShowPrescriptionInsuranceUi } from '../apis/prescriptionInsurances';
 import { formatMobile } from '../utils/formatMobile';
-import { checkPickedImage, uploadProfileImage } from '../utils/profileImage';
+import { checkPickedImage, freshPhotoUrl, photoFingerprint, uploadProfileImage } from '../utils/profileImage';
 import AvatarCropSheet from './profileSettings/AvatarCropSheet';
 import { DsDrawer } from './DsDrawer';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
@@ -208,8 +208,36 @@ const SubScreen = ({ title, onBack, children }: { title: string; onBack: () => v
 };
 
 /** The doctor's page editor (biography, expertise, photo, offices) is the providers app; shown in place, not as a separate dashboard page. */
+/** Leaving the editor: the photo may have been changed in there, so the header (and every avatar fed by the store) re-reads it. */
+const refreshOwnPhoto = async () => {
+  const { info, setUserInfo } = useUserInfoStore.getState();
+  if (!info?.id) return;
+  const image = await freshPhotoUrl(info.id);
+  if (image) setUserInfo({ ...useUserInfoStore.getState().info, image });
+};
+
 const ProfileEditFrame = () => {
   const [loading, setLoading] = useState(true);
+  // While the editor is open the page behind it (nav bar, header) should already show a newly uploaded photo.
+  useEffect(() => {
+    const id = useUserInfoStore.getState().info?.id;
+    let baseline: string | null = null;
+    let stopped = false;
+    const tick = async () => {
+      if (!id || stopped) return;
+      const now = await photoFingerprint(id);
+      if (stopped || !now) return;
+      if (baseline !== null && baseline !== now) void refreshOwnPhoto();
+      baseline = now;
+    };
+    void tick();
+    const timer = setInterval(tick, 4000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      void refreshOwnPhoto();
+    };
+  }, []);
   return (
     <div className="-mx-3 -mt-1 -mb-6 flex-1">
       {loading && (
