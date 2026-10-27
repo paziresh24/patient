@@ -12,6 +12,7 @@ import {
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
+import { DsDrawer } from '../DsDrawer';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Plus, type LucideIcon } from 'lucide-react';
@@ -55,15 +56,17 @@ const QUERY_KEY = 'sms';
 const PENDING_MS = 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
-const SMS_COST_TOAST_ID = 'sms-cost-note';
-const showSmsCostNote = () =>
-  toast(
-    <span className="text-[13px] leading-6 text-[#333]">
-      هزینهٔ هر پیامک <b>{SMS_PRICE_TOMAN} تومان</b> است؛ پایان هر ماه برای شما فاکتور صادر می‌شود.
-    </span>,
-    // marginBottom keeps it above the floating bottom navigation.
-    { id: SMS_COST_TOAST_ID, duration: 6000, position: 'bottom-center', icon: '🧾', style: { marginBottom: '88px', maxWidth: '22rem' } },
-  );
+const SMS_COST_NOTE_KEY = 'sms-cost-note-seen';
+/** The price is told once per session: someone switching several SMS on in a row is not stopped each time. */
+const takeSmsCostNoteTurn = (): boolean => {
+  try {
+    if (sessionStorage.getItem(SMS_COST_NOTE_KEY)) return false;
+    sessionStorage.setItem(SMS_COST_NOTE_KEY, '1');
+  } catch {
+    // storage blocked: fall through and show it
+  }
+  return true;
+};
 
 const pending = new Map<string, { on: boolean; until: number }>();
 /** For tests: forget switches still waiting for the server. */
@@ -120,6 +123,7 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, rerender } = useSmsData();
+  const [costSheetOpen, setCostSheetOpen] = useState(false);
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -140,14 +144,13 @@ export const AppointmentSmsSection = () => {
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
         rerender();
-        // Turning an SMS on costs money: say so right away — a small bar that goes away by itself, never a modal,
-        // and one fixed id so switching several on in a row replaces it instead of stacking.
-        if (on) showSmsCostNote();
+        // Turning an SMS on costs money: say so — once per session.
+        if (on && takeSmsCostNoteTurn()) setCostSheetOpen(true);
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
         rerender();
-        toast.dismiss(SMS_COST_TOAST_ID);
+        setCostSheetOpen(false);
         toast.error('ذخیره نشد؛ دوباره تلاش کنید');
       },
       onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
@@ -211,6 +214,20 @@ export const AppointmentSmsSection = () => {
           </p>
         </>
       )}
+      <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
+        <div className="px-5 pb-5 pt-1">
+          <p className="text-[14px] leading-7 text-[#333]">
+            هزینهٔ هر پیامک <b>{SMS_PRICE_TOMAN} تومان</b> است و پایان هر ماه برای شما فاکتور صادر می‌شود.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCostSheetOpen(false)}
+            className="mt-3 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
+          >
+            متوجه شدم
+          </button>
+        </div>
+      </DsDrawer>
       <AppointmentSmsEditor />
     </>
   );
