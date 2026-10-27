@@ -53,6 +53,8 @@ const QUERY_KEY = 'sms';
  * (re-checked every few seconds, for at most PENDING_MS) instead of snapping back.
  */
 const PENDING_MS = 60_000;
+/** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
+const SMS_PRICE_TOMAN = '۷۵۰';
 const pending = new Map<string, { on: boolean; until: number }>();
 /** For tests: forget switches still waiting for the server. */
 export const resetPendingSmsSwitches = () => pending.clear();
@@ -142,6 +144,11 @@ export const AppointmentSmsSection = () => {
       {rules.isLoading ? (
         <RowsSkeleton rows={3} />
       ) : (
+        <p className="-mb-1 px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
+          هزینهٔ هر پیامکِ ارسالی از این سرویس {SMS_PRICE_TOMAN} تومان است و پایان هر ماه برای شما فاکتور صادر می‌شود.
+        </p>
+      )}
+      {!rules.isLoading &&
         RECEIVER_ORDER.map(({ name: receiver, title, footer }) => (
           <SettingsSection key={receiver} title={title} footer={footer}>
             {EVENT_ORDER.filter(event => event !== 'remind-book' || receiver === 'patient').map(event => {
@@ -167,8 +174,7 @@ export const AppointmentSmsSection = () => {
               );
             })}
           </SettingsSection>
-        ))
-      )}
+        ))}
       <AppointmentSmsEditor />
     </>
   );

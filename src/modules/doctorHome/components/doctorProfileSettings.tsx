@@ -426,8 +426,16 @@ export const DoctorProfileSettings = () => {
     try {
       await uploadProfileImage(cropped);
       setUserInfo({ ...user, image: `https://pic.paziresh24.com/api/image/${user.id}?t=${Date.now()}` });
-    } catch {
-      toast.error('آپلود عکس انجام نشد؛ دوباره تلاش کنید');
+      toast.success('عکس پروفایل شما به‌روز شد');
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      toast.error(
+        status === 401 || status === 403
+          ? 'نشست شما منقضی شده؛ دوباره وارد شوید'
+          : status === 413
+          ? 'حجم عکس زیاد است'
+          : `آپلود عکس انجام نشد؛ دوباره تلاش کنید${status ? ` (${status})` : ' (اتصال)'}`,
+      );
     } finally {
       setAvatarPreview(null);
       URL.revokeObjectURL(preview);

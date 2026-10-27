@@ -1,5 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
 import { PointerEvent, useEffect, useRef, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { clampCrop, CropState, exportCrop, imageRect } from '../../utils/profileImage';
 
 type Props = {
@@ -21,13 +22,24 @@ export const AvatarCropSheet = ({ file, onCancel, onDone }: Props) => {
   const pinchStart = useRef<{ distance: number; zoom: number } | null>(null);
 
   useEffect(() => {
+    // A stale load (React's double effect in dev, or a new file) must never close the sheet.
+    let stale = false;
     const objectUrl = URL.createObjectURL(file);
     setUrl(objectUrl);
     const img = new Image();
-    img.onload = () => setImage(img);
-    img.onerror = onCancel;
+    img.onload = () => {
+      if (!stale) setImage(img);
+    };
+    img.onerror = () => {
+      if (stale) return;
+      toast.error('این عکس باز نشد؛ عکس دیگری انتخاب کنید');
+      onCancel();
+    };
     img.src = objectUrl;
-    return () => URL.revokeObjectURL(objectUrl);
+    return () => {
+      stale = true;
+      URL.revokeObjectURL(objectUrl);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
