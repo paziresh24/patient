@@ -87,7 +87,7 @@ const bankIcon = (bank: IranBank | null): LucideIcon => {
   const Icon = () =>
     bank?.logo ? (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={bank.logo} alt={bank.name} className="h-full w-full object-contain" />
+      <img src={bank.logo} alt={bank.name} className="h-full w-full rounded-[8px] object-contain p-[2px]" />
     ) : (
       <Landmark size={20} strokeWidth={1.8} className="text-white" aria-hidden />
     );
@@ -104,7 +104,7 @@ const BankAccountRow = ({ item, onOpen }: { item: BankAccount; onOpen: () => voi
   return (
     <SettingsRow
       icon={bankIcon(bank)}
-      iconColor={bank?.logo ? 'bg-white' : 'bg-sky-500'}
+      iconColor={bank?.logo ? 'bg-slate-100' : 'bg-sky-500'}
       title={bank?.name ?? 'حساب بانکی'}
       subtitle={<Latin>{accountNumber(item)}</Latin>}
       onClick={onOpen}
