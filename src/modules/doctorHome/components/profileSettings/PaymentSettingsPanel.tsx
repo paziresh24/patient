@@ -15,6 +15,7 @@ import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { usePaymentAccountStore } from '../../store/paymentAccount';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LucideIcon } from 'lucide-react';
 import { Building2, CreditCard, Landmark, MessageSquareText, Plus, Repeat, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -42,6 +43,7 @@ import {
   savePayProfile,
   setSettlementSms,
 } from '../../apis/paymentSettings';
+import { bankOfAccount, IranBank } from '../../utils/iranBanks';
 import { RowsSkeleton, RowSwitch } from './chatSettingsUi';
 
 /**
@@ -76,37 +78,41 @@ const usePaymentAccount = () => {
   return { info, accounts, current, isDoctor: Boolean((info as any).is_doctor) };
 };
 
-const BankAccountRow = ({
-  item,
-  confirming,
-  onAsk,
-  onDelete,
-}: {
-  item: BankAccount;
-  confirming: boolean;
-  onAsk: () => void;
-  onDelete: () => void;
-}) => (
-  <SettingsRow
-    icon={Landmark}
-    iconColor="bg-sky-500"
-    title={item.ownername || item.name || 'حساب بانکی'}
-    subtitle={
-      <Latin>
-        {item.iban || groupCard(item.cardid)}
-        {item.payment_number ? ` · ${item.payment_number}` : ''}
-      </Latin>
-    }
-    tone={confirming ? 'danger' : 'default'}
-    onClick={confirming ? onDelete : onAsk}
-    end={
-      <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-red-500">
-        <Trash2 size={18} aria-hidden />
-        {confirming ? 'حذف شود؟' : ''}
+const bankIcons = new Map<string, LucideIcon>();
+/** A round badge in the bank's color with its first letters: the icon slot of a saved account. */
+const bankIcon = (bank: IranBank | null): LucideIcon => {
+  const key = bank?.name ?? '';
+  const cached = bankIcons.get(key);
+  if (cached) return cached;
+  const label = bank ? bank.name.replace(/^(بانک|مؤسسه)\s/, '').slice(0, 2) : '';
+  const Icon = () =>
+    bank ? (
+      <span className="flex h-full w-full items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: bank.color }}>
+        {label}
       </span>
-    }
-  />
-);
+    ) : (
+      <Landmark size={20} strokeWidth={1.8} className="text-white" aria-hidden />
+    );
+  Icon.displayName = 'BankIcon';
+  const icon = Icon as unknown as LucideIcon;
+  bankIcons.set(key, icon);
+  return icon;
+};
+
+const accountNumber = (item: BankAccount) => item.iban || groupCard(item.cardid);
+
+const BankAccountRow = ({ item, onOpen }: { item: BankAccount; onOpen: () => void }) => {
+  const bank = bankOfAccount(item);
+  return (
+    <SettingsRow
+      icon={bankIcon(bank)}
+      iconColor={bank ? 'bg-transparent' : 'bg-sky-500'}
+      title={bank?.name ?? 'حساب بانکی'}
+      subtitle={<Latin>{accountNumber(item)}</Latin>}
+      onClick={onOpen}
+    />
+  );
+};
 
 type Props = { onClose: () => void; onOpen?: (screen: 'paymentCard' | 'paymentIban' | 'paymentProfile') => void };
 
@@ -115,7 +121,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   const select = usePaymentAccountStore(state => state.select);
   const { accounts, current, isDoctor } = usePaymentAccount();
 
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [detail, setDetail] = useState<BankAccount | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [settlementAccount, setSettlementAccount] = useState<string | null>(null);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -136,7 +143,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   });
 
   useEffect(() => {
-    setConfirmDelete(null);
+    setConfirmDelete(false);
+    setDetail(null);
     setSettlementAccount(null);
   }, [current?.uniqueid]);
 
@@ -155,7 +163,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
 
   const removeAccount = useMutation((accountId: number | string) => deleteBankAccount(accountId), {
     onMutate: accountId => {
-      setConfirmDelete(null);
+      setConfirmDelete(false);
+      setDetail(null);
       const undoBank = optimistic<BankAccount[]>(bankKey, old => (old ?? []).filter(item => item.accountid !== accountId));
       const undoRec = optimistic<RecurringSettlement | null>(recKey, old => (old && old.accountid === accountId ? null : old ?? null));
       return () => {
@@ -322,20 +331,41 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         footer={bank.isLoading || bankList.length > 0 ? undefined : 'هنوز حسابی ثبت نشده است. یک حساب جدید ثبت کنید.'}
       >
         {bank.isLoading && <SettingsRow icon={Landmark} iconColor="bg-slate-400" title="در حال بارگذاری…" />}
-        {bankList.map(item => {
-          const id = String(item.accountid);
-          return (
-            <BankAccountRow
-              key={id}
-              item={item}
-              confirming={confirmDelete === id}
-              onAsk={() => setConfirmDelete(id)}
-              onDelete={() => removeAccount.mutate(item.accountid)}
-            />
-          );
-        })}
+        {bankList.map(item => (
+          <BankAccountRow key={String(item.accountid)} item={item} onOpen={() => setDetail(item)} />
+        ))}
         <SettingsActionRow icon={Plus} title={bankList.length ? 'افزودن حساب بانکی دیگر' : 'افزودن حساب بانکی'} onClick={() => setAddAccountOpen(true)} />
       </SettingsSection>
+      <DsDrawer
+        open={!!detail}
+        onOpenChange={open => {
+          if (!open) {
+            setDetail(null);
+            setConfirmDelete(false);
+          }
+        }}
+        title={(detail && bankOfAccount(detail)?.name) || 'حساب بانکی'}
+        description="جزئیات حساب"
+      >
+        {detail && (
+          <div className={classNames('flex flex-col gap-3 px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
+            <SettingsSection>
+              {detail.ownername && <SettingsRow title={detail.ownername} subtitle="صاحب حساب" />}
+              {detail.cardid && <SettingsRow title={<Latin>{groupCard(detail.cardid)}</Latin>} subtitle="شمارهٔ کارت" />}
+              {detail.iban && <SettingsRow title={<Latin>{detail.iban}</Latin>} subtitle="شمارهٔ شبا" />}
+              {detail.payment_number && <SettingsRow title={<Latin>{detail.payment_number}</Latin>} subtitle="شناسهٔ واریز" />}
+            </SettingsSection>
+            <SettingsSection>
+              <SettingsRow
+                icon={Trash2}
+                title={confirmDelete ? 'برای حذف دوباره بزنید' : 'حذف این حساب'}
+                tone="danger"
+                onClick={() => (confirmDelete ? removeAccount.mutate(detail.accountid) : setConfirmDelete(true))}
+              />
+            </SettingsSection>
+          </div>
+        )}
+      </DsDrawer>
       <DsDrawer open={addAccountOpen} onOpenChange={setAddAccountOpen} title="افزودن حساب بانکی" description="روش ثبت حساب را انتخاب کنید">
         <div className={classNames('px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
           <SettingsSection>
@@ -425,7 +455,7 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
           ) : (
             <>
               شماره کارت باید متعلق به شما بوده و با کد ملی <Latin>{nationalCode || '—'}</Latin> و شماره موبایل{' '}
-              <Latin>{mobile || '—'}</Latin> بررسی می‌شود. کارت بلوبانک پذیرفته نمی‌شود.
+              <Latin>{mobile || '—'}</Latin> بررسی می‌شود. تسویه به کارت‌های بلوبانک و بانک سامان آنی واریز می‌شود.
             </>
           )
         }
