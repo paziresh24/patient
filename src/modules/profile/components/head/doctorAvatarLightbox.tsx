@@ -6,9 +6,12 @@ type DoctorAvatarLightboxProps = {
   visible: boolean;
   onClose: () => void;
   displayName?: string;
+  /** When set, an edit button is shown on the viewer (the doctor's own photo). */
+  onEdit?: () => void;
+  editLabel?: string;
 };
 
-export function DoctorAvatarLightbox({ src, visible, onClose, displayName }: DoctorAvatarLightboxProps) {
+export function DoctorAvatarLightbox({ src, visible, onClose, displayName, onEdit, editLabel = 'ویرایش تصویر' }: DoctorAvatarLightboxProps) {
   return (
     <PhotoSlider
       className="PhotoView--doctor-avatar"
@@ -35,6 +38,19 @@ export function DoctorAvatarLightbox({ src, visible, onClose, displayName }: Doc
           >
             <CloseIcon className="h-6 w-6" />
           </button>
+          {onEdit ? (
+            <button
+              type="button"
+              onClick={event => {
+                event.stopPropagation();
+                close(event);
+                onEdit();
+              }}
+              className="pointer-events-auto absolute inset-x-0 bottom-[max(5.5rem,env(safe-area-inset-bottom))] z-10 mx-auto flex h-11 w-fit items-center rounded-full bg-white/15 px-6 text-[15px] font-medium text-white ring-1 ring-white/30 backdrop-blur-sm touch-manipulation"
+            >
+              {editLabel}
+            </button>
+          ) : null}
           {displayName?.trim() ? (
             <div
               dir="rtl"

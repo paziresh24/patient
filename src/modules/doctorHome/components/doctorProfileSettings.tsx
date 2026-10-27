@@ -57,6 +57,8 @@ import { shouldShowPrescriptionInsuranceUi } from '../apis/prescriptionInsurance
 import { formatMobile } from '../utils/formatMobile';
 import { checkPickedImage, uploadProfileImage } from '../utils/profileImage';
 import AvatarCropSheet from './profileSettings/AvatarCropSheet';
+import { DsDrawer } from './DsDrawer';
+import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
 
 /**
@@ -567,54 +569,42 @@ export const DoctorProfileSettings = () => {
 
       {pickedImage && <AvatarCropSheet file={pickedImage} onCancel={() => setPickedImage(null)} onDone={submitAvatar} />}
 
-      {avatarMenuOpen && (
-        <>
-          <button type="button" aria-label="بستن" className="fixed inset-0 z-[55] bg-black/40" onClick={() => setAvatarMenuOpen(false)} />
-          <div className="fixed inset-x-0 bottom-0 z-[56] mx-auto w-full max-w-lg px-3 pb-4">
-            <div className="overflow-hidden rounded-[14px] bg-white">
-              {[
-                hasPhoto && { icon: ImageIcon, label: 'مشاهده عکس', onClick: () => setPhotoOpen(true) },
-                { icon: Camera, label: 'ویرایش عکس', onClick: () => avatarInput.current?.click() },
-                { icon: Pencil, label: 'ویرایش اطلاعات پروفایل', onClick: editProfile },
-              ]
-                .filter((item): item is { icon: LucideIcon; label: string; onClick: () => void } => !!item)
-                .map(({ icon: Icon, label, onClick }) => (
-                  <button
-                    key={label}
-                    type="button"
-                    onClick={() => {
-                      setAvatarMenuOpen(false);
-                      onClick();
-                    }}
-                    className="flex h-[52px] w-full items-center gap-3 px-4 text-start text-[16px] text-[#222] active:bg-black/[0.06]"
-                  >
-                    <Icon size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
-                    {label}
-                  </button>
-                ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setAvatarMenuOpen(false)}
-              className="mt-2 h-[52px] w-full rounded-[14px] bg-white text-[16px] font-semibold text-primary active:bg-black/[0.06]"
-            >
-              انصراف
-            </button>
-          </div>
-        </>
-      )}
+      <DsDrawer open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen} title="عکس پروفایل" description="گزینه‌های عکس پروفایل">
+        <ul className="pb-6">
+          {[
+            hasPhoto && { icon: ImageIcon, label: 'مشاهده عکس', onClick: () => setPhotoOpen(true) },
+            { icon: Camera, label: 'ویرایش عکس', onClick: () => avatarInput.current?.click() },
+            { icon: Pencil, label: 'ویرایش اطلاعات پروفایل', onClick: editProfile },
+          ]
+            .filter((item): item is { icon: LucideIcon; label: string; onClick: () => void } => !!item)
+            .map(({ icon: Icon, label, onClick }, index, all) => (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarMenuOpen(false);
+                    onClick();
+                  }}
+                  className={classNames(
+                    'flex w-full items-center gap-3 px-5 py-3.5 text-start active:bg-black/[0.04]',
+                    index < all.length - 1 && 'border-b border-slate-100',
+                  )}
+                >
+                  <Icon size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+                  <span className="min-w-0 flex-1 text-[15px] text-[#222]">{label}</span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      </DsDrawer>
 
-      {photoOpen && (
-        <button
-          type="button"
-          aria-label="بستن عکس"
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black"
-          onClick={() => setPhotoOpen(false)}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={fullPhotoUrl} alt={fullName} className="max-h-full max-w-full object-contain" />
-        </button>
-      )}
+      <DoctorAvatarLightbox
+        src={fullPhotoUrl}
+        visible={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+        displayName={fullName}
+        onEdit={() => avatarInput.current?.click()}
+      />
 
       <div className={classNames('min-h-[100dvh]', SETTINGS_PAGE_BG)}>
         <div className="mx-auto flex w-full max-w-lg select-none flex-col gap-3 px-3 pb-4 pt-2">
