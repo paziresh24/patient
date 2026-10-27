@@ -192,3 +192,9 @@ export const listingPageJsonLds = ({
   const itemList = buildDoctorItemList({ name, total, cards: (Array.isArray(result) ? result : []) as any });
   return itemList.itemListElement.length > 0 ? [...base, itemList] : base;
 };
+
+/** Same links, for the «محله‌ها» sheet: they carry the visitor's own filters (freeturn, sort…) so choosing a neighbourhood keeps them. */
+export const areaSheetLinks = (links: unknown, asPath: string) => {
+  const qs = userQueryString(asPath, { dropPage: true });
+  return usableAreaLinks(links, cleanListingPath(asPath)).map(l => ({ ...l, href: `${l.href}${qs ? `?${qs}` : ''}` }));
+};
