@@ -1,4 +1,4 @@
-import { areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
+import { specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
 import { areaPageResponse, parentPageResponse } from '../__fixtures__/areaPages';
 
 describe('areaPages', () => {
@@ -72,5 +72,61 @@ describe('areaPages', () => {
     );
     expect(usableAreaLinks(undefined, '/s/tehran/dermatology/')).toEqual([]);
     expect(usableAreaLinks('x', '/s/tehran/dermatology/')).toEqual([]);
+  });
+});
+
+describe('area page JSON-LD (DR-43)', () => {
+  const card = (o: object = {}) => ({ type: 'doctor', title: 'علی رضا قریب', prefix: 'دکتر', url: '/dr/ali-gharib/', star: 4.75, rates_count: 12, image: 'https://x/y.jpg', ...o });
+  const args = (o: object = {}) => ({
+    jsonld: areaPageResponse.seo_info.jsonld,
+    area: areaPageResponse.area,
+    asPath: '/s/tehran/dermatology/saadat-abad/',
+    total: 4,
+    result: [card(), card({ title: 'بی نظر', url: '/dr/b/', rates_count: 0, star: 0 })],
+    ...o,
+  });
+  const itemList = (l: any[]) => l.find((x: any) => x['@type'] === 'ItemList');
+
+  it('adds a valid ItemList of Physician items after the breadcrumb', () => {
+    const out: any[] = listingPageJsonLds(args());
+    expect(out[0]['@type']).toBe('BreadcrumbList');
+    const list = itemList(out);
+    expect(list.name).toBe('بهترین دکتر پوست و مو در سعادت‌آباد تهران');
+    expect(list.numberOfItems).toBe(4);
+    expect(list.itemListElement.map((i: any) => i.position)).toEqual([1, 2]);
+    expect(list.itemListElement[0].item).toMatchObject({ '@type': 'Physician', name: 'دکتر علی رضا قریب', url: 'https://www.paziresh24.com/dr/ali-gharib/' });
+    expect(list.itemListElement[0].item.aggregateRating).toMatchObject({ ratingValue: 4.8, ratingCount: 12 });
+  });
+
+  it('honest values: an unrated doctor has no aggregateRating', () => {
+    expect(itemList(listingPageJsonLds(args())).itemListElement[1].item.aggregateRating).toBeUndefined();
+  });
+
+  it('only on a clean area URL with doctors: otherwise the breadcrumb alone, same as before', () => {
+    const only = (l: any[]) => l.map(x => x['@type']);
+    expect(only(listingPageJsonLds(args({ asPath: '/s/tehran/dermatology/saadat-abad/?page=2' })))).toEqual(['BreadcrumbList']);
+    expect(only(listingPageJsonLds(args({ area: undefined })))).toEqual(['BreadcrumbList']);
+    expect(only(listingPageJsonLds(args({ result: [] })))).toEqual(['BreadcrumbList']);
+    expect(only(listingPageJsonLds(args({ total: 0 })))).toEqual(['BreadcrumbList']);
+    expect(only(listingPageJsonLds(args({ result: undefined })))).toEqual(['BreadcrumbList']);
+  });
+
+  it('specialtyWithCity says the city once whichever way the CMS wrote it', () => {
+    expect(specialtyWithCity('پوست و مو', 'تهران')).toEqual({ bare: 'پوست و مو', withCity: 'پوست و مو تهران' });
+    expect(specialtyWithCity('پوست و مو در تهران', 'تهران')).toEqual({ bare: 'پوست و مو', withCity: 'پوست و مو در تهران' });
+    expect(specialtyWithCity('پوست و مو تهران', 'تهران')).toEqual({ bare: 'پوست و مو', withCity: 'پوست و مو تهران' });
+    expect(specialtyWithCity('تهران', 'تهران').bare).toBe('تهران');
+  });
+
+  it('no list for a thin (noindex) page, and a non-array result never throws', () => {
+    expect(itemList(listingPageJsonLds(args({ area: { ...areaPageResponse.area, indexable: false } })))).toBeUndefined();
+    expect(() => listingPageJsonLds(args({ result: { not: 'an array' } as any }))).not.toThrow();
+    expect(itemList(listingPageJsonLds(args({ result: 'x' as any })))).toBeUndefined();
+  });
+
+  it('list name does not repeat the city when the CMS crumb already ends with it', () => {
+    const crumbs = areaPageResponse.seo_info.jsonld.map((c, i) => (i === 2 ? { ...c, name: 'پوست و مو در تهران' } : c));
+    expect(areaItemListName(crumbs, areaPageResponse.area)).toBe('بهترین دکتر پوست و مو در سعادت‌آباد تهران');
+    expect(areaItemListName(parentPageResponse.seo_info.jsonld, areaPageResponse.area)).toBeNull();
   });
 });

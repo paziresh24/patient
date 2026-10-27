@@ -311,8 +311,10 @@ describe('the listing page wiring', () => {
     const props = page.match(/jsonlds=\{[^}]*\}/g) ?? [];
     expect(props.length).toBeGreaterThan(0);
     for (const prop of props) {
-      expect(prop).toMatch(/jsonlds=\{(listingJsonLds\(|experimentSeo\.jsonlds)/);
+      // pageJsonLds = listingPageJsonLds(...), which starts from listingJsonLds (DR-43, areaPages.spec.ts)
+      expect(prop).toMatch(/jsonlds=\{(listingJsonLds\(|experimentSeo\.jsonlds|pageJsonLds)/);
       expect(prop).not.toContain('seoInfo?.jsonld]');
     }
+    expect(page).toMatch(/const pageJsonLds = useMemo\(\s*\(\) => listingPageJsonLds\(/);
   });
 });
