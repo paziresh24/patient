@@ -23,7 +23,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
-import AreaLinks, { AreaTopRow } from '@/modules/search/view/areaLinks';
+import AreaLinks from '@/modules/search/view/areaLinks';
 import AreaNotFound from '@/modules/search/view/areaNotFound';
 import { areaCanonicalUrl, areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
 import Suggestion from '@/modules/search/view/suggestion';
@@ -343,7 +343,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
-        <AreaTopRow />
         {/* A click on a card, button or link in the results — either renderer —
             means the patient is acting on plain search, so the Yara offer must not
             appear. Captured on the row itself (a wrapper would break `space-s-5`);

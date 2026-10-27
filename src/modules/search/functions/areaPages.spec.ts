@@ -1,4 +1,4 @@
-import { hasActiveFilter, areaEmptyTitle, areaRouteOf, hasUserQuery, parentListingHref, userQueryString, specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
+import { areaSheetLinks, hasActiveFilter, areaEmptyTitle, areaRouteOf, hasUserQuery, parentListingHref, userQueryString, specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
 import { areaPageResponse, parentPageResponse } from '../__fixtures__/areaPages';
 
 describe('areaPages', () => {
@@ -182,5 +182,14 @@ describe('tracking parameters vs real filters (DR-43 e2e)', () => {
     expect(areaRouteOf(['tehran', 'dermatology', 'evin'])).toEqual({ city: 'tehran', gexp: 'dermatology', area: 'evin' });
     for (const bad of [['tehran', 'dermatology'], ['a', 'b', 'c', 'd'], ['tehran', 'dermatology', 'ا'], ['tehran', 'dermatology', 'x y'], undefined, 'tehran'])
       expect(areaRouteOf(bad)).toBeNull();
+  });
+});
+
+describe('row chip helpers (DR-43, owner 2026-10-27)', () => {
+  it('sheet links carry the visitor\'s filters, never the page number or tracking', () => {
+    const l = areaSheetLinks(parentPageResponse.area_links, '/s/tehran/dermatology/?freeturn=today&page=3&utm_source=g');
+    expect(l.map(x => x.href)).toEqual(['/s/tehran/dermatology/vanak/?freeturn=today', '/s/tehran/dermatology/saadat-abad/?freeturn=today']);
+    expect(areaSheetLinks(parentPageResponse.area_links, '/s/tehran/dermatology/')[0].href).toBe('/s/tehran/dermatology/vanak/');
+    expect(areaSheetLinks(undefined, '/s/tehran/dermatology/')).toEqual([]);
   });
 });

@@ -7,6 +7,9 @@ import useModal from '@/common/hooks/useModal';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
+import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
+import { areaSheetLinks, hasActiveFilter } from '@/modules/search/functions/areaPages';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
@@ -23,6 +26,8 @@ export interface FilterProps {
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
+  /** Replaces `removeFilter(name)` for chips that are not a query filter (the DR-43 neighbourhood chip). */
+  onRemove?: () => void;
   name: string;
   items?: FilterItems[];
 }
@@ -40,12 +45,13 @@ const changedTitles: { [key: string]: string } = {
 };
 
 export const FilterChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, icon, isActive } = props;
+  const { handleClick = () => {}, removable, name, title, icon, isActive, onRemove } = props;
   const { removeFilter } = useFilterChange();
 
   const handleRemove = (ev: MouseEvent) => {
     ev.stopPropagation();
-    removeFilter(name);
+    if (onRemove) onRemove();
+    else removeFilter(name);
   };
 
   return (
@@ -59,7 +65,7 @@ export const FilterChip = (props: FilterProps) => {
       <div className="flex flex-nowrap justify-center items-center gap-1">
         {title}
         {removable && (
-          <button onClick={handleRemove}>
+          <button onClick={handleRemove} aria-label={typeof title === 'string' ? `حذف ${title}` : undefined}>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path
                 d="M7.99967 15.1663C4.04634 15.1663 0.833008 11.953 0.833008 7.99967C0.833008 4.04634 4.04634 0.833008 7.99967 0.833008C11.953 0.833008 15.1663 4.04634 15.1663 7.99967C15.1663 11.953 11.953 15.1663 7.99967 15.1663Z"
@@ -86,13 +92,21 @@ export const FilterChip = (props: FilterProps) => {
 };
 
 export const MobileRowFilter = () => {
-  const { total, isLoading, isLanding, orderItems, searchCity, selectedCategory, selectedSubCategory, filters: filterItems } = useSearch();
+  const { total, isLoading, isLanding, orderItems, searchCity, selectedCategory, selectedSubCategory, filters: filterItems, area, areaLinks } = useSearch();
+  const { asPath, query: routeQuery } = useSearchRouter();
+  const routeParams = (routeQuery.params as string[] | undefined) ?? [];
   const city = useSearchStore(state => state.city);
   const { handleOpen: handleOpenFiltersModal, handleClose: handleCloseFiltersModal, modalProps: filtersModalProps } = useModal();
   const { handleOpen: handleOpenSortsModal, handleClose: handleCloseSortsModal, modalProps: sortsModalProps } = useModal();
   const { handleOpen: handleOpenCategoryModal, handleClose: handleCloseCategoryModal, modalProps: categoryModalProps } = useModal();
   const { handleOpen, handleClose, modalProps } = useModal();
+  const { handleOpen: handleOpenAreasModal, modalProps: areasModalProps } = useModal();
   const { changeRoute } = useSearchRouting();
+  const isApp = useIsNewAppShell();
+  // inside the installed app the neighbourhood links would be full-page loads it does not need (same as the SEO footer)
+  const sheetLinks = useMemo(() => (area || isApp ? [] : areaSheetLinks(areaLinks, asPath)), [area, isApp, areaLinks, asPath]);
+  // the counts are for the unfiltered list: with a filter on, they would promise results the link does not deliver
+  const showSheetCounts = !hasActiveFilter(asPath);
 
   const { filters, handleChange: changeFilter } = useFilterChange();
 
@@ -199,10 +213,28 @@ export const MobileRowFilter = () => {
       name: 'category',
     };
 
+    // DR-43: the neighbourhood lives INSIDE this row (owner, 2026-10-27: no new row above the results). On an area page it is a
+    // selected chip next to the specialty, its × leaves the area and keeps the visitor's filters; on the parent listing a quiet
+    // «محله‌ها» chip opens the list. Neither changes the height of the row, so nothing below it moves.
+    const areaChip = area
+      ? {
+          title: area.name_fa,
+          isActive: true,
+          removable: true,
+          name: 'area',
+          // previousQueries (the default) keeps every query key the visitor and the shell have, and drops only the page number
+          onRemove: () => changeRoute({ params: { city: routeParams[0] ?? searchCity?.en_slug, category: routeParams[1] ?? selectedCategory?.value } }),
+        }
+      : null;
+    const areasChip =
+      !area && sheetLinks.length > 0 ? { title: 'محله‌ها', isActive: false, name: 'areas', handleClick: handleOpenAreasModal } : null;
+
     const dynamicFilters = sortBy(
       [
         sortChip,
         categoryChip,
+        ...(areaChip ? [areaChip] : []),
+        ...(areasChip ? [areasChip] : []),
         ...[freeturnItemsFormatted, ...showFilters].map(filterOptions => {
           const { type, name, title, items } = filterOptions;
           const isActive = type === 'switch' ? filters[name] === 'true' : items?.some(option => option.value === filters[name]);
@@ -227,7 +259,7 @@ export const MobileRowFilter = () => {
       item => !item.isActive,
     );
     return [filterChip, ...dynamicFilters];
-  }, [filters]);
+  }, [filters, area, sheetLinks, asPath, searchCity, selectedCategory]);
 
   if (isLanding) {
     return (
@@ -278,6 +310,20 @@ export const MobileRowFilter = () => {
       <Modal name="filter-3" title="مرتب سازی" {...sortsModalProps}>
         <RadioFilter items={orderItemsFormatted} name="sortBy" onChange={handleCloseSortsModal} />
       </Modal>
+      {sheetLinks.length > 0 && (
+        <Modal name="filter-5" title="محله‌ها" {...areasModalProps}>
+          <ul className="flex flex-col" data-testid="areas-sheet">
+            {sheetLinks.map(link => (
+              <li key={link.slug}>
+                <a href={link.href} className="flex items-center justify-between min-h-[44px] text-sm text-slate-700">
+                  <span>{link.name_fa}</span>
+                  {showSheetCounts && <span className="text-slate-400">{link.count.toLocaleString('fa-IR')}</span>}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Modal>
+      )}
       <Modal name="filter-4" title={selectedFilter?.title} {...modalProps}>
         <RadioFilter items={selectedFilter?.items ?? []} name={selectedFilter?.name} onChange={handleClose} />
       </Modal>
