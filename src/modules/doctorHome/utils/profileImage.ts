@@ -5,9 +5,11 @@ const ACCEPTED_TYPES = /^image\/(png|jpe?g|webp)$/i;
 
 /** Largest file we even try to open; a phone photo is 3–8 MB, anything above this is not a photo of a face. */
 export const MAX_PICKED_IMAGE_BYTES = 15 * 1024 * 1024;
-/** What goes to the server: a square, small enough for the site and the app to load instantly. */
-export const PROFILE_IMAGE_SIZE = 800;
-const PROFILE_IMAGE_MAX_BYTES = 350 * 1024;
+/** What goes to the server: the same limits as the profile editor (nelson-front, `profile` preset): 900px, 400 KB, quality 0.86 → 0.55. */
+export const PROFILE_IMAGE_SIZE = 900;
+const PROFILE_IMAGE_MAX_BYTES = 400 * 1024;
+const PROFILE_IMAGE_START_QUALITY = 0.86;
+const PROFILE_IMAGE_MIN_QUALITY = 0.55;
 
 export type PickError = 'type' | 'size';
 
@@ -64,10 +66,10 @@ export const exportCrop = async (image: HTMLImageElement, state: CropState): Pro
     rect.width * PROFILE_IMAGE_SIZE,
     rect.height * PROFILE_IMAGE_SIZE,
   );
-  let quality = 0.9;
+  let quality = PROFILE_IMAGE_START_QUALITY;
   let blob = await toBlob(canvas, quality);
-  while (blob.size > PROFILE_IMAGE_MAX_BYTES && quality > 0.5) {
-    quality -= 0.1;
+  while (blob.size > PROFILE_IMAGE_MAX_BYTES && quality > PROFILE_IMAGE_MIN_QUALITY) {
+    quality = Math.max(PROFILE_IMAGE_MIN_QUALITY, quality - 0.08);
     blob = await toBlob(canvas, quality);
   }
   return new File([blob], 'profile.jpg', { type: 'image/jpeg' });
