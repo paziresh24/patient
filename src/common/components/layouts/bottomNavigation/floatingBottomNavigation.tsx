@@ -1,3 +1,4 @@
+import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useKeepAliveActive } from '@/common/hooks/useKeepAliveShown';
 import dynamic from 'next/dynamic';
@@ -9,7 +10,7 @@ const BottomNavigation = dynamic(() => import('./bottomNavigation'));
 const HIDE_GRACE_MS = 400;
 
 /**
- * New app (utils/newAppShell): ONE bottom nav for the whole app, rendered by _app outside the
+ * New app (utils/newAppShell) and doctors on the mobile site: ONE bottom nav for the whole app, rendered by _app outside the
  * page layouts. Per-page navs remount on every page change and the kept-alive search page keeps
  * its own hidden copy, so the selection pill could never slide reliably between tabs.
  * Layouts only say whether the visible page wants the nav (BottomNavigationSlot).
@@ -19,9 +20,16 @@ const useFloatingNavRequests = create<{ count: number; add: (delta: number) => v
   add: delta => set(state => ({ count: state.count + delta })),
 }));
 
+/** The floating nav is one persistent instance: in the new app, and for doctors on the mobile site. */
+const useUsesFloatingNav = () => {
+  const isAppShell = useIsNewAppShell();
+  const isDoctorShell = useIsDoctorShell();
+  return isAppShell || isDoctorShell;
+};
+
 /** What page layouts render: the classic per-page nav on the site, a request in the new app. */
 export const BottomNavigationSlot = () => {
-  const isFloating = useIsNewAppShell();
+  const isFloating = useUsesFloatingNav();
   // false while this page is the hidden kept-alive copy
   const active = useKeepAliveActive();
   const add = useFloatingNavRequests(state => state.add);
@@ -50,7 +58,7 @@ export const getFloatingNavInset = () => {
 
 /** Rendered once in _app, next to the pages. */
 export const FloatingBottomNavigation = () => {
-  const isFloating = useIsNewAppShell();
+  const isFloating = useUsesFloatingNav();
   const requested = useFloatingNavRequests(state => state.count > 0);
   const [shown, setShown] = useState(false);
 

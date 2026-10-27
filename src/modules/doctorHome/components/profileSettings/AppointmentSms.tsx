@@ -11,10 +11,13 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
+import { RowsSkeleton } from './chatSettingsUi';
+import { DsDrawer } from '../DsDrawer';
+import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
+import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -53,6 +56,9 @@ const QUERY_KEY = 'sms';
  * (re-checked every few seconds, for at most PENDING_MS) instead of snapping back.
  */
 const PENDING_MS = 60_000;
+/** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
+const SMS_PRICE_TOMAN = '۷۵۰';
+
 const pending = new Map<string, { on: boolean; until: number }>();
 /** For tests: forget switches still waiting for the server. */
 export const resetPendingSmsSwitches = () => pending.clear();
@@ -80,16 +86,17 @@ const useSmsData = () => {
     enabled: !!userId,
     refetchInterval: () => (pending.size ? 4000 : false),
   });
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tick, rerender] = useReducer((n: number) => n + 1, 0);
+  // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
+  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
   return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
 };
 
-const RECEIVER_ORDER: Array<{ name: string; title: string; footer: string }> = [
-  { name: 'patient', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
-  { name: 'assistant', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
-  { name: 'doctor', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
+const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
+  { name: 'patient', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
+  { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
+  { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_WHEN: Record<string, string> = {
   'submit-book': 'وقتی نوبت ثبت شد',
@@ -107,6 +114,12 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, rerender } = useSmsData();
+  const [costSheetOpen, setCostSheetOpen] = useState(false);
+  // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
+  const costNoteShown = useRef(false);
+  // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
+  const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -127,48 +140,115 @@ export const AppointmentSmsSection = () => {
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
         rerender();
+        // Turning an SMS on costs money: say so — once per visit.
+        if (on && !costNoteShown.current) {
+          costNoteShown.current = true;
+          setCostSheetOpen(true);
+        }
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
         rerender();
+        setCostSheetOpen(false);
         toast.error('ذخیره نشد؛ دوباره تلاش کنید');
       },
       onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
     },
   );
 
+  const requestToggle = (event: string, receiver: string, on: boolean) => {
+    if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
+      setSecretarySheet({ open: true, enableEvent: event });
+      return;
+    }
+    toggle.mutate({ event, receiver, on });
+  };
+
   return (
     <>
-      {rules.isLoading ? (
-        <RowsSkeleton rows={3} />
-      ) : (
-        RECEIVER_ORDER.map(({ name: receiver, title, footer }) => (
-          <SettingsSection key={receiver} title={title} footer={footer}>
-            {EVENT_ORDER.filter(event => event !== 'remind-book' || receiver === 'patient').map(event => {
-              const index = find(event, receiver);
-              const rule = list[index];
-              const { icon, color } = eventIcon(event);
-              return (
-                <SettingsRow
-                  key={event}
-                  icon={icon}
-                  iconColor={color}
-                  title={EVENT_WHEN[event] ?? eventLabel(event)}
-                  subtitle={rule ? stripContent(rule.content) : undefined}
-                  onClick={() => open(rule ? String(index) : `new:${event}:${receiver}`)}
-                  end={
-                    <RowSwitch
-                      checked={!!rule}
-                      label={`${eventLabel(event)}، ${title}`}
-                      onChange={on => toggle.mutate({ event, receiver, on })}
-                    />
-                  }
-                />
-              );
-            })}
-          </SettingsSection>
-        ))
+      {rules.isLoading && <RowsSkeleton rows={3} />}
+      {!rules.isLoading && (
+        <>
+          {EVENT_ORDER.map(event => {
+            const { icon: Icon } = eventIcon(event);
+            const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+            return (
+              <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
+                <div className="flex items-center gap-1.5 px-4 pb-3 pt-1">
+                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-[#6d7883]" aria-hidden />
+                  <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">پیامک برای</span>
+                  {receivers.map(({ name, short, title }) => {
+                    const index = find(event, name);
+                    const on = index >= 0;
+                    return (
+                      <span
+                        key={name}
+                        className={classNames(
+                          'inline-flex h-7 shrink-0 items-center overflow-hidden rounded-full border text-[12.5px] font-medium',
+                          'transition-colors duration-150',
+                          on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
+                        )}
+                      >
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`${eventLabel(event)}، ${title}`}
+                          onClick={() => requestToggle(event, name, !on)}
+                          className="inline-flex h-full items-center gap-1 ps-2 pe-2.5 active:opacity-70"
+                        >
+                          {!on && <Plus size={13} strokeWidth={2.4} aria-hidden />}
+                          {short}
+                        </button>
+                        {on && (
+                          <button
+                            type="button"
+                            aria-label={`ویرایش متن پیامک ${short}`}
+                            onClick={() => open(String(index))}
+                            className="inline-flex h-full w-6 items-center justify-center border-s border-white/30 active:opacity-70"
+                          >
+                            <Pencil size={11} strokeWidth={2.4} aria-hidden />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
+                </div>
+              </SettingsSection>
+            );
+          })}
+        </>
       )}
+      <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
+        <div className="px-5 pb-5 pt-1">
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <Check size={22} strokeWidth={2.6} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold leading-6 text-[#222]">پیامک فعال شد</p>
+              <p className="text-[13px] leading-6 text-[#6b6b6b]">
+                هزینهٔ هر پیامک <b className="text-[#222]">{SMS_PRICE_TOMAN} تومان</b>؛ پایان هر ماه با فاکتور حساب می‌شود.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCostSheetOpen(false)}
+            className="mt-4 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
+          >
+            متوجه شدم
+          </button>
+        </div>
+      </DsDrawer>
+      <SecretaryNumberSheet
+        open={secretarySheet.open}
+        onOpenChange={open => setSecretarySheet(prev => ({ ...prev, open }))}
+        current={secretary.data ?? ''}
+        onSaved={() => {
+          const event = secretarySheet.enableEvent;
+          if (event) toggle.mutate({ event, receiver: 'assistant', on: true });
+        }}
+      />
       <AppointmentSmsEditor />
     </>
   );
@@ -180,6 +260,8 @@ const AppointmentSmsEditor = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, catalog } = useSmsData();
+  const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
   const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
   const param = typeof router.query[QUERY_KEY] === 'string' ? (router.query[QUERY_KEY] as string) : null;
   const isNew = param === 'new' || !!param?.startsWith('new:');
@@ -341,6 +423,16 @@ const AppointmentSmsEditor = () => {
             </>
           )}
 
+          {receiver === 'assistant' && (
+            <SettingsSection>
+              <SettingsRow
+                title="شمارهٔ منشی"
+                value={secretary.data ? <bdi dir="ltr">{secretary.data}</bdi> : 'ثبت‌نشده'}
+                onClick={() => setSecretarySheetOpen(true)}
+              />
+            </SettingsSection>
+          )}
+
           <SettingsSection title="متن پیامک">
             <label className="block px-4 py-2">
               <textarea
@@ -407,6 +499,7 @@ const AppointmentSmsEditor = () => {
           />
         </div>
       </SettingsBarActionHost>
+      <SecretaryNumberSheet open={secretarySheetOpen} onOpenChange={setSecretarySheetOpen} current={secretary.data ?? ''} />
     </div>
   );
 };

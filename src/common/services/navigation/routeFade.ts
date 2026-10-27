@@ -48,6 +48,7 @@ const TAB_ROOTS = new Set([
   '/patient/appointments',
   '/_',
   '/_/chats',
+  '/_/profile',
   '/dashboard/appointments',
   '/dashboard/apps/drapp/appointments',
 ]);

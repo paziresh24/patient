@@ -6,13 +6,16 @@ import {
   SettingsInput,
   SettingsRadio,
   SettingsRow,
+  SETTINGS_PAGE_BG,
   SettingsSection,
 } from '@/common/components/settings/settingsList';
+import { DsDrawer } from '../DsDrawer';
 import classNames from '@/common/utils/classNames';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { usePaymentAccountStore } from '../../store/paymentAccount';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { LucideIcon } from 'lucide-react';
 import { Building2, CreditCard, Landmark, MessageSquareText, Plus, Repeat, Search, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -40,6 +43,7 @@ import {
   savePayProfile,
   setSettlementSms,
 } from '../../apis/paymentSettings';
+import { bankOfAccount, IranBank } from '../../utils/iranBanks';
 import { RowsSkeleton, RowSwitch } from './chatSettingsUi';
 
 /**
@@ -55,13 +59,13 @@ const apiError = (error: unknown, fallback: string) => ((error as any)?.response
 
 const groupCard = (card?: string) => (card ? card.replace(/(\d{4})(?=\d)/g, '$1 ') : '');
 
-const accountLabel = (account: PayAccount, isDoctor: boolean) =>
-  isDoctor && account.account === 'p24' ? `ویزیت آنلاین ${account.name}` : account.name;
+/** Short name for a tab: «ویزیت آنلاین» for the doctor's own online account, the center's name otherwise. */
+const tabLabel = (account: PayAccount, isDoctor: boolean) => (isDoctor && account.account === 'p24' ? 'ویزیت آنلاین' : account.name);
 
 /** A 403 from the register call means the legal profile is missing (the Katibe page opens it then). */
 const needsProfile = (error: unknown) => (error as any)?.response?.status === 403;
 
-/** The accounts the doctor manages money for, and the one picked (the last one by default, like Katibe). */
+/** The accounts the doctor manages money for, and the one picked: the online-visit account first, else the first in the list. */
 const usePaymentAccount = () => {
   const info = useUserInfoStore(state => state.info);
   const userId = String(info.id ?? '');
@@ -69,42 +73,44 @@ const usePaymentAccount = () => {
   const accounts = useQuery(payAccountsKey(userId), () => getPayAccounts(userId), { enabled: !!userId, retry: 1, staleTime: 0 });
   const current = useMemo<PayAccount | null>(() => {
     const all = accounts.data ?? [];
-    return all.find(item => item.uniqueid === selected) ?? all[all.length - 1] ?? null;
+    return all.find(item => item.uniqueid === selected) ?? all.find(item => item.type !== 'centerid') ?? all[0] ?? null;
   }, [accounts.data, selected]);
   return { info, accounts, current, isDoctor: Boolean((info as any).is_doctor) };
 };
 
-const BankAccountRow = ({
-  item,
-  confirming,
-  onAsk,
-  onDelete,
-}: {
-  item: BankAccount;
-  confirming: boolean;
-  onAsk: () => void;
-  onDelete: () => void;
-}) => (
-  <SettingsRow
-    icon={Landmark}
-    iconColor="bg-sky-500"
-    title={item.ownername || item.name || 'حساب بانکی'}
-    subtitle={
-      <Latin>
-        {item.iban || groupCard(item.cardid)}
-        {item.payment_number ? ` · ${item.payment_number}` : ''}
-      </Latin>
-    }
-    tone={confirming ? 'danger' : 'default'}
-    onClick={confirming ? onDelete : onAsk}
-    end={
-      <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-red-500">
-        <Trash2 size={18} aria-hidden />
-        {confirming ? 'حذف شود؟' : ''}
-      </span>
-    }
-  />
-);
+const bankIcons = new Map<string, LucideIcon>();
+/** The bank's logo in the icon slot of a saved account; a plain bank glyph when the bank (or its logo) is unknown. */
+const bankIcon = (bank: IranBank | null): LucideIcon => {
+  const key = bank?.logo ?? '';
+  const cached = bankIcons.get(key);
+  if (cached) return cached;
+  const Icon = () =>
+    bank?.logo ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={bank.logo} alt={bank.name} className="h-full w-full rounded-[8px] object-contain p-[2px]" />
+    ) : (
+      <Landmark size={20} strokeWidth={1.8} className="text-white" aria-hidden />
+    );
+  Icon.displayName = 'BankIcon';
+  const icon = Icon as unknown as LucideIcon;
+  bankIcons.set(key, icon);
+  return icon;
+};
+
+const accountNumber = (item: BankAccount) => item.iban || groupCard(item.cardid);
+
+const BankAccountRow = ({ item, onOpen }: { item: BankAccount; onOpen: () => void }) => {
+  const bank = bankOfAccount(item);
+  return (
+    <SettingsRow
+      icon={bankIcon(bank)}
+      iconColor={bank?.logo ? 'bg-slate-100' : 'bg-sky-500'}
+      title={bank?.name ?? 'حساب بانکی'}
+      subtitle={<Latin>{accountNumber(item)}</Latin>}
+      onClick={onOpen}
+    />
+  );
+};
 
 type Props = { onClose: () => void; onOpen?: (screen: 'paymentCard' | 'paymentIban' | 'paymentProfile') => void };
 
@@ -113,8 +119,10 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   const select = usePaymentAccountStore(state => state.select);
   const { accounts, current, isDoctor } = usePaymentAccount();
 
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [detail, setDetail] = useState<BankAccount | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [settlementAccount, setSettlementAccount] = useState<string | null>(null);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
 
   const scopeKey = current ?? { id: '', type: 'userid' as const };
   const center = useQuery(payCenterKey(current?.id), () => getPayCenter(current!.id), {
@@ -132,7 +140,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   });
 
   useEffect(() => {
-    setConfirmDelete(null);
+    setConfirmDelete(false);
+    setDetail(null);
     setSettlementAccount(null);
   }, [current?.uniqueid]);
 
@@ -151,7 +160,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
 
   const removeAccount = useMutation((accountId: number | string) => deleteBankAccount(accountId), {
     onMutate: accountId => {
-      setConfirmDelete(null);
+      setConfirmDelete(false);
+      setDetail(null);
       const undoBank = optimistic<BankAccount[]>(bankKey, old => (old ?? []).filter(item => item.accountid !== accountId));
       const undoRec = optimistic<RecurringSettlement | null>(recKey, old => (old && old.accountid === accountId ? null : old ?? null));
       return () => {
@@ -204,23 +214,27 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   return (
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
-        <div role="tablist" aria-label="حساب" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
-          {accounts.data!.map(item => {
+        // Same chips as the appointment-SMS receivers: pick the account, the settings below follow it.
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {(accounts.data ?? []).map(item => {
             const on = item.uniqueid === current.uniqueid;
             return (
               <button
                 key={item.uniqueid}
                 type="button"
-                role="tab"
-                aria-selected={on}
+                aria-pressed={on}
                 onClick={() => select(item.uniqueid)}
                 className={classNames(
-                  'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors duration-150',
-                  on ? 'bg-primary text-white' : 'bg-white text-[#222] active:bg-black/[0.06]',
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 active:opacity-70',
+                  on ? 'border-primary bg-primary text-white' : 'border-[#d6d6d6] bg-white text-[#666]',
                 )}
               >
-                {item.type === 'centerid' ? <Building2 size={16} aria-hidden /> : <UserRound size={16} aria-hidden />}
-                <span className="max-w-[200px] truncate">{accountLabel(item, isDoctor)}</span>
+                {item.type === 'centerid' ? (
+                  <Building2 size={13} strokeWidth={2.2} aria-hidden />
+                ) : (
+                  <UserRound size={13} strokeWidth={2.2} aria-hidden />
+                )}
+                {tabLabel(item, isDoctor)}
               </button>
             );
           })}
@@ -310,21 +324,69 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         footer={bank.isLoading || bankList.length > 0 ? undefined : 'هنوز حسابی ثبت نشده است. یک حساب جدید ثبت کنید.'}
       >
         {bank.isLoading && <SettingsRow icon={Landmark} iconColor="bg-slate-400" title="در حال بارگذاری…" />}
-        {bankList.map(item => {
-          const id = String(item.accountid);
-          return (
-            <BankAccountRow
-              key={id}
-              item={item}
-              confirming={confirmDelete === id}
-              onAsk={() => setConfirmDelete(id)}
-              onDelete={() => removeAccount.mutate(item.accountid)}
-            />
-          );
-        })}
-        <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => onOpen?.('paymentCard')} />
-        <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => onOpen?.('paymentIban')} />
+        {bankList.map(item => (
+          <BankAccountRow key={String(item.accountid)} item={item} onOpen={() => setDetail(item)} />
+        ))}
+        <SettingsActionRow
+          icon={Plus}
+          title={bankList.length ? 'افزودن حساب بانکی دیگر' : 'افزودن حساب بانکی'}
+          onClick={() => setAddAccountOpen(true)}
+        />
       </SettingsSection>
+      <DsDrawer
+        open={!!detail}
+        onOpenChange={open => {
+          if (!open) {
+            setDetail(null);
+            setConfirmDelete(false);
+          }
+        }}
+        title={(detail && bankOfAccount(detail)?.name) || 'حساب بانکی'}
+        description="جزئیات حساب"
+      >
+        {detail && (
+          <div className={classNames('flex flex-col gap-3 px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
+            <SettingsSection>
+              {detail.ownername && <SettingsRow title={detail.ownername} subtitle="صاحب حساب" />}
+              {detail.cardid && <SettingsRow title={<Latin>{groupCard(detail.cardid)}</Latin>} subtitle="شمارهٔ کارت" />}
+              {detail.iban && <SettingsRow title={<Latin>{detail.iban}</Latin>} subtitle="شمارهٔ شبا" />}
+              {detail.payment_number && <SettingsRow title={<Latin>{detail.payment_number}</Latin>} subtitle="شناسهٔ واریز" />}
+            </SettingsSection>
+            <SettingsSection>
+              <SettingsRow
+                icon={Trash2}
+                title={confirmDelete ? 'برای حذف دوباره بزنید' : 'حذف این حساب'}
+                tone="danger"
+                onClick={() => (confirmDelete ? removeAccount.mutate(detail.accountid) : setConfirmDelete(true))}
+              />
+            </SettingsSection>
+          </div>
+        )}
+      </DsDrawer>
+      <DsDrawer open={addAccountOpen} onOpenChange={setAddAccountOpen} title="افزودن حساب بانکی" description="روش ثبت حساب را انتخاب کنید">
+        <div className={classNames('px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
+          <SettingsSection>
+            <SettingsRow
+              icon={CreditCard}
+              iconColor="bg-sky-500"
+              title="با شمارهٔ کارت"
+              onClick={() => {
+                setAddAccountOpen(false);
+                onOpen?.('paymentCard');
+              }}
+            />
+            <SettingsRow
+              icon={Landmark}
+              iconColor="bg-teal-500"
+              title="با شمارهٔ شبا"
+              onClick={() => {
+                setAddAccountOpen(false);
+                onOpen?.('paymentIban');
+              }}
+            />
+          </SettingsSection>
+        </div>
+      </DsDrawer>
 
       {isClinic && (
         <SettingsSection title="اطلاعات حقوقی" footer="برای ثبت حساب بانکی مرکز، این اطلاعات لازم است.">
@@ -341,6 +403,22 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   );
 };
 
+/** Does a saved account already hold this card? Saved cards may come masked («603799******1234»), so a star matches any digit. */
+const sameCard = (saved: string | undefined, card: string) => {
+  const mask = String(saved ?? '').replace(/[\s-]/g, '');
+  if (mask.length !== card.length) return false;
+  return mask.split('').every((char, index) => char === card[index] || /[*xX•#]/.test(char));
+};
+
+const sameIban = (saved: string | undefined, iban: string) =>
+  String(saved ?? '')
+    .replace(/\s/g, '')
+    .toUpperCase()
+    .replace(/^IR/, '') === iban;
+
+const DUPLICATE_CARD = 'این شماره کارت قبلاً برای همین حساب ثبت شده است.';
+const DUPLICATE_IBAN = 'این شماره شبا قبلاً برای همین حساب ثبت شده است.';
+
 /** Inline error under a field; settings screens never use toasts. */
 const ErrorText = ({ children }: { children: string }) => <span className="text-red-500">{children}</span>;
 
@@ -353,6 +431,12 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
   const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
   const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
   const mobile = String((info as any).cell ?? info.username ?? '');
+  const saved = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
+    enabled: !!current,
+    retry: 1,
+    staleTime: 15_000,
+  });
+  const duplicate = valid && (saved.data ?? []).some(account => sameCard(account.cardid, card));
 
   const save = useMutation(() => addBankAccountByCard(current!, card), {
     onSuccess: () => {
@@ -369,12 +453,12 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
     <div className="flex flex-col gap-3">
       <SettingsSection
         footer={
-          error ? (
-            <ErrorText>{error}</ErrorText>
+          error || duplicate ? (
+            <ErrorText>{error || DUPLICATE_CARD}</ErrorText>
           ) : (
             <>
               شماره کارت باید متعلق به شما بوده و با کد ملی <Latin>{nationalCode || '—'}</Latin> و شماره موبایل{' '}
-              <Latin>{mobile || '—'}</Latin> بررسی می‌شود. کارت بلوبانک پذیرفته نمی‌شود.
+              <Latin>{mobile || '—'}</Latin> بررسی می‌شود. تسویه به کارت‌های بلوبانک و بانک سامان آنی واریز می‌شود.
             </>
           )
         }
@@ -386,14 +470,14 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
           maxLength={CARD_LENGTH}
           value={card}
           placeholder="شماره کارت را وارد کنید"
-          error={!!error || (card.length > 0 && !valid)}
+          error={!!error || duplicate || (card.length > 0 && !valid)}
           onValueChange={value => {
             setCard(normalizeDigitInput(value, CARD_LENGTH));
             setError('');
           }}
         />
       </SettingsSection>
-      <SettingsDone label="ثبت" loading={save.isLoading} disabled={!valid} onClick={() => save.mutate()} />
+      <SettingsDone label="ثبت" loading={save.isLoading} disabled={!valid || duplicate} onClick={() => save.mutate()} />
     </div>
   );
 };
@@ -406,6 +490,12 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
   const [inquiry, setInquiry] = useState<IbanInquiry | null>(null);
   const [error, setError] = useState('');
   const valid = iban.length === IBAN_LENGTH;
+  const savedAccounts = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
+    enabled: !!current,
+    retry: 1,
+    staleTime: 15_000,
+  });
+  const duplicate = valid && (savedAccounts.data ?? []).some(account => sameIban(account.iban, iban));
   const inquiryFailed = 'خطا در عملیات استعلام. لطفا شماره شبا را بررسی کرده و مجددا تلاش نمایید';
 
   const inquire = useMutation(() => inquireIban(iban), {
@@ -426,7 +516,9 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsSection footer={error ? <ErrorText>{error}</ErrorText> : 'شبا را بدون IR و فقط ۲۴ رقم وارد کنید.'}>
+      <SettingsSection
+        footer={error || duplicate ? <ErrorText>{error || DUPLICATE_IBAN}</ErrorText> : 'شبا را بدون IR و فقط ۲۴ رقم وارد کنید.'}
+      >
         <SettingsInput
           aria-label="شمارهٔ شبا"
           type="tel"
@@ -435,7 +527,7 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
           value={iban}
           placeholder="لطفا شماره شبا را وارد نمایید"
           end={<Latin>IR</Latin>}
-          error={!!error || (iban.length > 0 && !valid)}
+          error={!!error || duplicate || (iban.length > 0 && !valid)}
           onValueChange={value => {
             setIban(normalizeDigitInput(value, IBAN_LENGTH));
             setInquiry(null);
@@ -443,7 +535,13 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
           }}
         />
         {!inquiry && (
-          <SettingsActionRow icon={Search} title="استعلام" disabled={!valid} loading={inquire.isLoading} onClick={() => inquire.mutate()} />
+          <SettingsActionRow
+            icon={Search}
+            title="استعلام"
+            disabled={!valid || duplicate}
+            loading={inquire.isLoading}
+            onClick={() => inquire.mutate()}
+          />
         )}
       </SettingsSection>
       {inquiry && (

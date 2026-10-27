@@ -50,10 +50,17 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
+import { toast } from 'react-hot-toast';
 import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { useAuthMe } from '../apis/doctorAccount';
 import { shouldShowPrescriptionInsuranceUi } from '../apis/prescriptionInsurances';
 import { formatMobile } from '../utils/formatMobile';
+import { checkPickedImage, freshPhotoUrl, photoFingerprint, uploadProfileImage } from '../utils/profileImage';
+import AvatarCropSheet from './profileSettings/AvatarCropSheet';
+import { DsDrawer } from './DsDrawer';
+import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
+import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
+import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
 
 /**
@@ -203,8 +210,36 @@ const SubScreen = ({ title, onBack, children }: { title: string; onBack: () => v
 };
 
 /** The doctor's page editor (biography, expertise, photo, offices) is the providers app; shown in place, not as a separate dashboard page. */
+/** Leaving the editor: the photo may have been changed in there, so the header (and every avatar fed by the store) re-reads it. */
+const refreshOwnPhoto = async () => {
+  const { info, setUserInfo } = useUserInfoStore.getState();
+  if (!info?.id) return;
+  const image = await freshPhotoUrl(info.id);
+  if (image) setUserInfo({ ...useUserInfoStore.getState().info, image });
+};
+
 const ProfileEditFrame = () => {
   const [loading, setLoading] = useState(true);
+  // While the editor is open the page behind it (nav bar, header) should already show a newly uploaded photo.
+  useEffect(() => {
+    const id = useUserInfoStore.getState().info?.id;
+    let baseline: string | null = null;
+    let stopped = false;
+    const tick = async () => {
+      if (!id || stopped) return;
+      const now = await photoFingerprint(id);
+      if (stopped || !now) return;
+      if (baseline !== null && baseline !== now) void refreshOwnPhoto();
+      baseline = now;
+    };
+    void tick();
+    const timer = setInterval(tick, 4000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      void refreshOwnPhoto();
+    };
+  }, []);
   return (
     <div className="-mx-3 -mt-1 -mb-6 flex-1">
       {loading && (
@@ -401,6 +436,50 @@ export const DoctorProfileSettings = () => {
   const slug = user.provider?.slug;
   const profileUrl = slug ? `https://www.paziresh24.com/dr/${slug}/` : null;
   const editProfile = () => openScreen('profileEdit');
+
+  // The secretary's mobile gets the appointment SMS meant for the secretary; it is also asked for in the SMS settings.
+  const secretaryNumber = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
+
+  // Changing the photo happens right here: pick → crop → the new photo shows at once while it uploads.
+  const setUserInfo = useUserInfoStore(state => state.setUserInfo);
+  const avatarInput = useRef<HTMLInputElement>(null);
+  const [pickedImage, setPickedImage] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const hasPhoto = !!(avatarPreview ?? user.image);
+  const fullPhotoUrl = (avatarPreview ?? user.image ?? '').replace(/([?&])p=thumb&?/, '$1').replace(/[?&]$/, '');
+  const pickAvatar = (file?: File) => {
+    if (!file) return;
+    const problem = checkPickedImage(file);
+    if (problem) {
+      toast.error(problem === 'type' ? 'فقط عکس JPG، PNG یا WebP قابل قبول است' : 'حجم عکس بیشتر از ۱۵ مگابایت است');
+      return;
+    }
+    setPickedImage(file);
+  };
+  const submitAvatar = async (cropped: File) => {
+    setPickedImage(null);
+    const preview = URL.createObjectURL(cropped);
+    setAvatarPreview(preview);
+    try {
+      await uploadProfileImage(cropped);
+      setUserInfo({ ...user, image: `https://pic.paziresh24.com/api/image/${user.id}?t=${Date.now()}` });
+    } catch (error) {
+      const status = (error as { response?: { status?: number } })?.response?.status;
+      toast.error(
+        status === 401 || status === 403
+          ? 'نشست شما منقضی شده؛ دوباره وارد شوید'
+          : status === 413
+          ? 'حجم عکس زیاد است'
+          : `آپلود عکس انجام نشد؛ دوباره تلاش کنید${status ? ` (${status})` : ' (اتصال)'}`,
+      );
+    } finally {
+      setAvatarPreview(null);
+      URL.revokeObjectURL(preview);
+    }
+  };
   const loginMobile = (user.username || user.cell) ?? '';
   const authMe = useAuthMe();
   // Psychologists have no insurer e-prescription (Nelson hides the section for them).
@@ -421,6 +500,14 @@ export const DoctorProfileSettings = () => {
               title={loginMobile ? <bdi dir="ltr">{formatMobile(loginMobile)}</bdi> : 'شماره موبایل'}
               subtitle="برای تغییر شماره موبایل بزنید"
               onClick={() => openScreen('mobile')}
+            />
+            <SettingsRow
+              icon={UserRoundPlus}
+              iconColor="bg-teal-500"
+              title="شمارهٔ منشی"
+              subtitle="پیامک نوبت‌های منشی به این شماره می‌رود"
+              value={secretaryNumber.isSuccess ? (secretaryNumber.data ? <bdi dir="ltr">{formatMobile(secretaryNumber.data)}</bdi> : 'ثبت نشده') : undefined}
+              onClick={() => setSecretarySheetOpen(true)}
             />
             <SettingsRow
               icon={KeyRound}
@@ -522,21 +609,74 @@ export const DoctorProfileSettings = () => {
         </>
       )}
 
+      {pickedImage && <AvatarCropSheet file={pickedImage} onCancel={() => setPickedImage(null)} onDone={submitAvatar} />}
+
+      <DsDrawer open={avatarMenuOpen} onOpenChange={setAvatarMenuOpen} title="عکس پروفایل" description="گزینه‌های عکس پروفایل">
+        <ul className="pb-6">
+          {[
+            hasPhoto && { icon: ImageIcon, label: 'مشاهده عکس', onClick: () => setPhotoOpen(true) },
+            { icon: Camera, label: 'ویرایش عکس', onClick: () => avatarInput.current?.click() },
+            { icon: Pencil, label: 'ویرایش اطلاعات پروفایل', onClick: editProfile },
+          ]
+            .filter((item): item is { icon: LucideIcon; label: string; onClick: () => void } => !!item)
+            .map(({ icon: Icon, label, onClick }, index, all) => (
+              <li key={label}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarMenuOpen(false);
+                    onClick();
+                  }}
+                  className={classNames(
+                    'flex w-full items-center gap-3 px-5 py-3.5 text-start active:bg-black/[0.04]',
+                    index < all.length - 1 && 'border-b border-slate-100',
+                  )}
+                >
+                  <Icon size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+                  <span className="min-w-0 flex-1 text-[15px] text-[#222]">{label}</span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      </DsDrawer>
+
+      <SecretaryNumberSheet open={secretarySheetOpen} onOpenChange={setSecretarySheetOpen} current={secretaryNumber.data ?? ''} />
+
+      <DoctorAvatarLightbox
+        src={fullPhotoUrl}
+        visible={photoOpen}
+        onClose={() => setPhotoOpen(false)}
+        displayName={fullName}
+        onEdit={() => avatarInput.current?.click()}
+      />
+
       <div className={classNames('min-h-[100dvh]', SETTINGS_PAGE_BG)}>
         <div className="mx-auto flex w-full max-w-lg select-none flex-col gap-3 px-3 pb-4 pt-2">
           <div className="-mb-1 flex flex-col items-center">
-            <button type="button" onClick={editProfile} className="relative" aria-label="تغییر عکس">
-              <Avatar src={user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
+            <input
+              ref={avatarInput}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={event => {
+                pickAvatar(event.target.files?.[0]);
+                event.target.value = '';
+              }}
+            />
+            <button type="button" onClick={() => setAvatarMenuOpen(true)} className="relative" aria-label="گزینه‌های عکس پروفایل">
+              <Avatar src={avatarPreview ?? user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
               <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#F2F2F2] bg-primary text-white">
                 <Camera size={15} strokeWidth={2.2} aria-hidden />
               </span>
             </button>
-            <p className="mt-3 text-[20px] font-semibold leading-8 text-[#222]">{fullName}</p>
-            {loginMobile && (
-              <p dir="ltr" className="text-[13px] leading-5 text-[#8a8a8a]">
-                {formatMobile(loginMobile)}
-              </p>
-            )}
+            <button type="button" onClick={() => openScreen('account')} className="mt-3 flex flex-col items-center active:opacity-70">
+              <span className="text-[20px] font-semibold leading-8 text-[#222]">{fullName}</span>
+              {loginMobile && (
+                <span dir="ltr" className="text-[13px] leading-5 text-[#8a8a8a]">
+                  {formatMobile(loginMobile)}
+                </span>
+              )}
+            </button>
           </div>
 
           <SettingsSection dividers={false}>
