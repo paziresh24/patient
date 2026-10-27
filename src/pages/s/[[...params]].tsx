@@ -1,5 +1,6 @@
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
+import { search as searchApi } from '@/common/apis/services/search/search';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -23,7 +24,8 @@ import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import AreaLinks, { AreaTopRow } from '@/modules/search/view/areaLinks';
-import { areaCanonicalUrl, areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import AreaNotFound from '@/modules/search/view/areaNotFound';
+import { areaCanonicalUrl, areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
@@ -594,10 +596,25 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     } catch (error) {
       console.dir(error);
       if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404)
+        if (error.response?.status === 404) {
+          // DR-43: a 404 on /s/<city>/<specialty>/<area> is a person at a dead end — say what is true and link to the
+          // specialty in the city. Still a real 404 (and noindex); every other 404 stays the default page. «True» is checked:
+          // only when the specialty page of that city answers (one cached call, 3 s cap) is the neighbourhood the one missing;
+          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood.
+          const areaRoute = areaRouteOf(params);
+          if (areaRoute) {
+            const parentExists = await searchApi({ route: `${areaRoute.city}/${areaRoute.gexp}`, query: {}, timeout: 3000 })
+              .then(data => !!data?.search)
+              .catch(() => false);
+            if (parentExists) {
+              context.res.statusCode = 404;
+              return { props: { areaNotFound: { city: areaRoute.city, gexp: areaRoute.gexp } } };
+            }
+          }
           return {
             notFound: true,
           };
+        }
         if (error.response?.status === 429) {
           // The page shows a "too many requests" message; without this it went out as a 200 page.
           applySearchUnavailableStatus(context.res);
@@ -616,5 +633,10 @@ export const getServerSideProps: GetServerSideProps = withCSR(
   }),
 );
 
-export default Search;
+// DR-43: the area 404 renders a tiny dead-end page without mounting the search page (no hooks, no extra request).
+const SearchPage = (props: any) =>
+  props.areaNotFound ? <AreaNotFound {...props.areaNotFound} host={props.host} /> : <Search {...props} />;
+SearchPage.getLayout = Search.getLayout;
+
+export default SearchPage;
 

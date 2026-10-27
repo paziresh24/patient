@@ -1,4 +1,4 @@
-import { specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
+import { hasActiveFilter, areaEmptyTitle, areaRouteOf, hasUserQuery, parentListingHref, userQueryString, specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
 import { areaPageResponse, parentPageResponse } from '../__fixtures__/areaPages';
 
 describe('areaPages', () => {
@@ -128,5 +128,59 @@ describe('area page JSON-LD (DR-43)', () => {
     const crumbs = areaPageResponse.seo_info.jsonld.map((c, i) => (i === 2 ? { ...c, name: 'پوست و مو در تهران' } : c));
     expect(areaItemListName(crumbs, areaPageResponse.area)).toBe('بهترین دکتر پوست و مو در سعادت‌آباد تهران');
     expect(areaItemListName(parentPageResponse.seo_info.jsonld, areaPageResponse.area)).toBeNull();
+  });
+});
+
+describe('tracking parameters vs real filters (DR-43 e2e)', () => {
+  const A = '/s/tehran/dermatology/saadat-abad/';
+
+  it('tracking parameters are not a user query; filters, sort, text and page are', () => {
+    for (const q of ['?utm_source=g&utm_medium=cpc', '?version_code=402', '?ref=home', '?fbclid=x', '?gclid=y', '?application=android&download_source=bazaar', '?utm_source=g&version_code=1'])
+      expect(hasUserQuery(A + q)).toBe(false);
+    for (const q of ['?freeturn=today', '?sortBy=x', '?gender=female', '?text=a', '?page=2', '?utm_source=g&freeturn=today', '?turn_type=consult'])
+      expect(hasUserQuery(A + q)).toBe(true);
+    expect(hasUserQuery(A)).toBe(false);
+  });
+
+  it('robots: noindex only for a real variant, not for utm — the canonical is enough', () => {
+    expect(areaRobots(areaPageResponse.area, A + '?utm_source=g&version_code=3')).toBeUndefined();
+    expect(areaRobots(areaPageResponse.area, A + '?freeturn=today')).toBe('noindex, follow');
+    expect(areaRobots(areaPageResponse.area, A + '?utm_source=g&freeturn=today')).toBe('noindex, follow');
+    expect(areaRobots({ ...areaPageResponse.area, indexable: false }, A + '?utm_source=g')).toBe('noindex, follow');
+  });
+
+  it('the chip × keeps the visitor\'s filters, drops the area, the page number and tracking', () => {
+    expect(parentListingHref(A + '?freeturn=today&sortBy=x&gender=female&utm_source=g&page=2')).toBe('/s/tehran/dermatology/?freeturn=today&sortBy=x&gender=female');
+    expect(parentListingHref(A)).toBe('/s/tehran/dermatology/');
+    expect(parentListingHref(A + '?utm_source=g&version_code=3')).toBe('/s/tehran/dermatology/');
+    expect(userQueryString(A + '?a=%D8%A8&utm_x=1')).toBe('a=%D8%A8');
+  });
+
+  it('empty-state title speaks the visitor\'s filter', () => {
+    const labels = { all: 'هر زمان', today: 'امروز', tomorrow: 'تا فردا' };
+    expect(areaEmptyTitle('سعادت آباد', A + '?freeturn=today', labels)).toBe('امروز در سعادت آباد نوبتی نیست');
+    expect(areaEmptyTitle('سعادت آباد', A + '?freeturn=tomorrow', labels)).toBe('برای «تا فردا» در سعادت آباد نوبتی پیدا نشد');
+    expect(areaEmptyTitle('سعادت آباد', A + '?gender=female', labels)).toBe('با فیلترهای انتخاب‌شده در سعادت آباد پزشکی پیدا نشد');
+    expect(areaEmptyTitle('سعادت آباد', A, labels)).toBe('در سعادت آباد پزشکی پیدا نشد');
+  });
+
+  it('a prototype key in the query never prints a function', () => {
+    const labels = { all: 'هر زمان', today: 'امروز' };
+    for (const k of ['constructor', 'toString', '__proto__', 'hasOwnProperty'])
+      expect(areaEmptyTitle('سعادت آباد', A + `?freeturn=${k}`, labels)).toBe('با فیلترهای انتخاب‌شده در سعادت آباد پزشکی پیدا نشد');
+  });
+
+  it('page number and freeturn=all are not filters the visitor can remove', () => {
+    expect(hasActiveFilter(A + '?page=3')).toBe(false);
+    expect(hasActiveFilter(A + '?freeturn=all&utm_source=g')).toBe(false);
+    expect(hasActiveFilter(A + '?freeturn=today')).toBe(true);
+    expect(hasActiveFilter(A + '?page=3&gender=female')).toBe(true);
+    expect(areaEmptyTitle('سعادت آباد', A + '?page=3', { all: 'هر زمان' })).toBe('در سعادت آباد پزشکی پیدا نشد');
+  });
+
+  it('only a three-slug route is an area route', () => {
+    expect(areaRouteOf(['tehran', 'dermatology', 'evin'])).toEqual({ city: 'tehran', gexp: 'dermatology', area: 'evin' });
+    for (const bad of [['tehran', 'dermatology'], ['a', 'b', 'c', 'd'], ['tehran', 'dermatology', 'ا'], ['tehran', 'dermatology', 'x y'], undefined, 'tehran'])
+      expect(areaRouteOf(bad)).toBeNull();
   });
 });

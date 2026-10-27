@@ -46,6 +46,23 @@ describe('AreaLinks (DR-43)', () => {
     expect(chip.className).toContain('min-h-[44px]');
   });
 
+  it('the chip × keeps the visitor\'s filters and drops only the area (and page, and tracking)', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/?freeturn=today&sortBy=x&utm_source=g&page=2';
+    mockSearch = asSearch(areaPageResponse);
+    render(<AreaTopRow />);
+    expect(screen.getByTestId('area-chip').querySelector('a')!.getAttribute('href')).toBe('/s/tehran/dermatology/?freeturn=today&sortBy=x');
+  });
+
+  it('the parent row stays for tracking parameters and hides for real filters', () => {
+    mockSearch = asSearch(parentPageResponse);
+    mockAsPath = '/s/tehran/dermatology/?utm_source=g&version_code=402&fbclid=x';
+    expect(html(<AreaTopRow />)).toContain('data-testid="area-links"');
+    mockAsPath = '/s/tehran/dermatology/?utm_source=g&freeturn=today';
+    expect(html(<AreaTopRow />)).toBe('');
+    mockAsPath = '/s/tehran/dermatology/?text=a';
+    expect(html(<AreaTopRow />)).toBe('');
+  });
+
   it('parent chips are ≥44px tall and the row scrolls sideways', () => {
     mockAsPath = '/s/tehran/dermatology/';
     mockSearch = asSearch(parentPageResponse);
