@@ -131,6 +131,17 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
     staleTime: 0,
   });
 
+  // Warm every account's data so switching the pills shows the other account at once.
+  useEffect(() => {
+    (accounts.data ?? []).forEach(item => {
+      if (item.uniqueid === current?.uniqueid) return;
+      queryClient.prefetchQuery(bankAccountsKey(item), () => getBankAccounts(item));
+      queryClient.prefetchQuery(recurringKey(item), () => getRecurringSettlement(item));
+      queryClient.prefetchQuery(payProfileKey(item), () => getPayProfile(item));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accounts.data, current?.uniqueid]);
+
   useEffect(() => {
     setConfirmDelete(null);
     setSettlementAccount(null);
@@ -199,6 +210,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
 
   const bankList = bank.data ?? [];
   const active = recurring.data ?? null;
+  // One skeleton while an account's data is still coming, so sections never pop in and out under the pills.
+  const loadingAccount = bank.isLoading || recurring.isLoading;
   const settlementTarget = settlementAccount ?? (bankList[0] ? String(bankList[0].accountid) : null);
 
   return (
@@ -227,115 +240,121 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         </div>
       )}
 
-      {(bankList.length > 0 || active) && (
-        <SettingsSection
-          title="تسویه خودکار"
-          footer={
-            active
-              ? 'روزانه ۷ صبح کل موجودی حساب به‌صورت پایا برای شما واریز می‌شود.'
-              : 'با فعال کردن تسویه خودکار، درآمد شما هر شب به حساب بانکی‌تان واریز می‌شود.'
-          }
-        >
-          {recurring.isLoading ? (
-            <SettingsRow icon={Repeat} iconColor="bg-slate-400" title="در حال بارگذاری…" />
-          ) : (
-            <SettingsRow
-              icon={Repeat}
-              iconColor="bg-emerald-500"
-              title={active ? 'تسویه خودکار فعال است' : 'تسویه خودکار غیرفعال است'}
-              subtitle={
-                active ? (
-                  <Latin>
-                    {active.iban}
-                    {active.payment_number && String(active.payment_number).length > 1 ? ` · ${active.payment_number}` : ''}
-                  </Latin>
-                ) : undefined
+      {loadingAccount ? (
+        <RowsSkeleton rows={4} />
+      ) : (
+        <>
+          {(bankList.length > 0 || active) && (
+            <SettingsSection
+              title="تسویه خودکار"
+              footer={
+                active
+                  ? 'روزانه ۷ صبح کل موجودی حساب به‌صورت پایا برای شما واریز می‌شود.'
+                  : 'با فعال کردن تسویه خودکار، درآمد شما هر شب به حساب بانکی‌تان واریز می‌شود.'
               }
-              onClick={() => {
-                if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
-                if (active?.accountid != null) disableSettlement.mutate(active.accountid);
-              }}
-              end={
-                <RowSwitch
-                  checked={!!active}
-                  label="تسویه خودکار"
-                  disabled={!active && !settlementTarget}
-                  onChange={on => {
-                    if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
-                    if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
+            >
+              {recurring.isLoading ? (
+                <SettingsRow icon={Repeat} iconColor="bg-slate-400" title="در حال بارگذاری…" />
+              ) : (
+                <SettingsRow
+                  icon={Repeat}
+                  iconColor="bg-emerald-500"
+                  title={active ? 'تسویه خودکار فعال است' : 'تسویه خودکار غیرفعال است'}
+                  subtitle={
+                    active ? (
+                      <Latin>
+                        {active.iban}
+                        {active.payment_number && String(active.payment_number).length > 1 ? ` · ${active.payment_number}` : ''}
+                      </Latin>
+                    ) : undefined
+                  }
+                  onClick={() => {
+                    if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
+                    if (active?.accountid != null) disableSettlement.mutate(active.accountid);
                   }}
+                  end={
+                    <RowSwitch
+                      checked={!!active}
+                      label="تسویه خودکار"
+                      disabled={!active && !settlementTarget}
+                      onChange={on => {
+                        if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
+                        if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
+                      }}
+                    />
+                  }
                 />
-              }
-            />
-          )}
-          {active?.settlementrequestid != null && (
-            <SettingsRow
-              icon={MessageSquareText}
-              iconColor="bg-amber-500"
-              title="برای هر تسویه خودکار به من پیامک بده"
-              onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
-              end={
-                <RowSwitch
-                  checked={!!active.metadata?.sms_alert}
-                  label="پیامک تسویه خودکار"
-                  onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
+              )}
+              {active?.settlementrequestid != null && (
+                <SettingsRow
+                  icon={MessageSquareText}
+                  iconColor="bg-amber-500"
+                  title="برای هر تسویه خودکار به من پیامک بده"
+                  onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
+                  end={
+                    <RowSwitch
+                      checked={!!active.metadata?.sms_alert}
+                      label="پیامک تسویه خودکار"
+                      onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
+                    />
+                  }
                 />
-              }
-            />
+              )}
+            </SettingsSection>
           )}
-        </SettingsSection>
-      )}
 
-      {!active && bankList.length > 1 && (
-        <SettingsSection title="حساب واریز تسویه خودکار">
-          {bankList.map(item => {
-            const id = String(item.accountid);
-            return (
+          {!active && bankList.length > 1 && (
+            <SettingsSection title="حساب واریز تسویه خودکار">
+              {bankList.map(item => {
+                const id = String(item.accountid);
+                return (
+                  <SettingsRow
+                    key={id}
+                    icon={Landmark}
+                    iconColor="bg-sky-500"
+                    title={item.ownername || item.name || 'حساب بانکی'}
+                    subtitle={<Latin>{item.iban || groupCard(item.cardid)}</Latin>}
+                    onClick={() => setSettlementAccount(id)}
+                    end={<SettingsRadio checked={id === settlementTarget} />}
+                  />
+                );
+              })}
+            </SettingsSection>
+          )}
+
+          <SettingsSection
+            title="حساب بانکی"
+            footer={bank.isLoading || bankList.length > 0 ? undefined : 'هنوز حسابی ثبت نشده است. یک حساب جدید ثبت کنید.'}
+          >
+            {bank.isLoading && <SettingsRow icon={Landmark} iconColor="bg-slate-400" title="در حال بارگذاری…" />}
+            {bankList.map(item => {
+              const id = String(item.accountid);
+              return (
+                <BankAccountRow
+                  key={id}
+                  item={item}
+                  confirming={confirmDelete === id}
+                  onAsk={() => setConfirmDelete(id)}
+                  onDelete={() => removeAccount.mutate(item.accountid)}
+                />
+              );
+            })}
+            <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => onOpen?.('paymentCard')} />
+            <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => onOpen?.('paymentIban')} />
+          </SettingsSection>
+
+          {isClinic && (
+            <SettingsSection title="اطلاعات حقوقی" footer="برای ثبت حساب بانکی مرکز، این اطلاعات لازم است.">
               <SettingsRow
-                key={id}
-                icon={Landmark}
-                iconColor="bg-sky-500"
-                title={item.ownername || item.name || 'حساب بانکی'}
-                subtitle={<Latin>{item.iban || groupCard(item.cardid)}</Latin>}
-                onClick={() => setSettlementAccount(id)}
-                end={<SettingsRadio checked={id === settlementTarget} />}
+                icon={Building2}
+                iconColor="bg-indigo-500"
+                title={profile.data?.name || 'ثبت اطلاعات حقوقی'}
+                subtitle={profile.data?.national_id ? <Latin>{profile.data.national_id}</Latin> : undefined}
+                onClick={() => onOpen?.('paymentProfile')}
               />
-            );
-          })}
-        </SettingsSection>
-      )}
-
-      <SettingsSection
-        title="حساب بانکی"
-        footer={bank.isLoading || bankList.length > 0 ? undefined : 'هنوز حسابی ثبت نشده است. یک حساب جدید ثبت کنید.'}
-      >
-        {bank.isLoading && <SettingsRow icon={Landmark} iconColor="bg-slate-400" title="در حال بارگذاری…" />}
-        {bankList.map(item => {
-          const id = String(item.accountid);
-          return (
-            <BankAccountRow
-              key={id}
-              item={item}
-              confirming={confirmDelete === id}
-              onAsk={() => setConfirmDelete(id)}
-              onDelete={() => removeAccount.mutate(item.accountid)}
-            />
-          );
-        })}
-        <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => onOpen?.('paymentCard')} />
-        <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => onOpen?.('paymentIban')} />
-      </SettingsSection>
-
-      {isClinic && (
-        <SettingsSection title="اطلاعات حقوقی" footer="برای ثبت حساب بانکی مرکز، این اطلاعات لازم است.">
-          <SettingsRow
-            icon={Building2}
-            iconColor="bg-indigo-500"
-            title={profile.data?.name || 'ثبت اطلاعات حقوقی'}
-            subtitle={profile.data?.national_id ? <Latin>{profile.data.national_id}</Latin> : undefined}
-            onClick={() => onOpen?.('paymentProfile')}
-          />
-        </SettingsSection>
+            </SettingsSection>
+          )}
+        </>
       )}
     </div>
   );
