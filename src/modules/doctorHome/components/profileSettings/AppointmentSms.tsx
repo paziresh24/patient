@@ -59,9 +59,32 @@ const PENDING_MS = 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
 
-const pending = new Map<string, { on: boolean; until: number }>();
+const PENDING_STORAGE_KEY = 'p24-sms-pending-switches';
+/** Kept in sessionStorage too: a refresh while the server is still catching up must not show the old state again. */
+const loadPending = () => {
+  const map = new Map<string, { on: boolean; until: number }>();
+  if (typeof window === 'undefined') return map;
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(PENDING_STORAGE_KEY) ?? '[]') as Array<[string, { on: boolean; until: number }]>;
+    stored.forEach(([key, value]) => value.until > Date.now() && map.set(key, value));
+  } catch {
+    // unreadable storage: start empty
+  }
+  return map;
+};
+const pending = loadPending();
+const savePending = () => {
+  try {
+    window.sessionStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(Array.from(pending.entries())));
+  } catch {
+    // private mode / quota
+  }
+};
 /** For tests: forget switches still waiting for the server. */
-export const resetPendingSmsSwitches = () => pending.clear();
+export const resetPendingSmsSwitches = () => {
+  pending.clear();
+  savePending();
+};
 const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
 const withPending = (data: SmsRule[]): SmsRule[] => {
   const now = Date.now();
@@ -71,6 +94,7 @@ const withPending = (data: SmsRule[]): SmsRule[] => {
     const has = list.some(rule => rule.events === event && rule.receivers === receiver);
     if (until < now || has === on) {
       pending.delete(key);
+      savePending();
     } else if (on) {
       list = [...list, { events: event, receivers: receiver, channels: 'sms', content: defaultSmsText(event, receiver) }];
     } else {
@@ -139,6 +163,7 @@ export const AppointmentSmsSection = () => {
       // No cancelQueries here: it waits for a slow in-flight fetch, which is exactly the lag we are removing.
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
+        savePending();
         rerender();
         // Turning an SMS on costs money: say so — once per visit.
         if (on && !costNoteShown.current) {
@@ -148,6 +173,7 @@ export const AppointmentSmsSection = () => {
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
+        savePending();
         rerender();
         setCostSheetOpen(false);
         toast.error('ذخیره نشد؛ دوباره تلاش کنید');
