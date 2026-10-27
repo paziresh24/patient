@@ -12,10 +12,9 @@ import {
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
-import { DsDrawer } from '../DsDrawer';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Check, FileText, MessageSquarePlus, Plus, Wallet, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -56,6 +55,16 @@ const QUERY_KEY = 'sms';
 const PENDING_MS = 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
+const SMS_COST_TOAST_ID = 'sms-cost-note';
+const showSmsCostNote = () =>
+  toast(
+    <span className="text-[13px] leading-6 text-[#333]">
+      هزینهٔ هر پیامک <b>{SMS_PRICE_TOMAN} تومان</b> است؛ پایان هر ماه برای شما فاکتور صادر می‌شود.
+    </span>,
+    // marginBottom keeps it above the floating bottom navigation.
+    { id: SMS_COST_TOAST_ID, duration: 6000, position: 'bottom-center', icon: '🧾', style: { marginBottom: '88px', maxWidth: '22rem' } },
+  );
+
 const pending = new Map<string, { on: boolean; until: number }>();
 /** For tests: forget switches still waiting for the server. */
 export const resetPendingSmsSwitches = () => pending.clear();
@@ -111,7 +120,6 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, rerender } = useSmsData();
-  const [costSheetOpen, setCostSheetOpen] = useState(false);
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -132,13 +140,14 @@ export const AppointmentSmsSection = () => {
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
         rerender();
-        // Turning an SMS on costs money: say so right away, in a sheet the doctor has to dismiss.
-        if (on) setCostSheetOpen(true);
+        // Turning an SMS on costs money: say so right away — a small bar that goes away by itself, never a modal,
+        // and one fixed id so switching several on in a row replaces it instead of stacking.
+        if (on) showSmsCostNote();
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
         rerender();
-        setCostSheetOpen(false);
+        toast.dismiss(SMS_COST_TOAST_ID);
         toast.error('ذخیره نشد؛ دوباره تلاش کنید');
       },
       onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
@@ -202,36 +211,6 @@ export const AppointmentSmsSection = () => {
           </p>
         </>
       )}
-      <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
-        <div className="px-5 pb-6 pt-2">
-          <div className="flex flex-col items-center text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <Check size={28} strokeWidth={2.6} aria-hidden />
-            </span>
-            <p className="mt-3 text-[18px] font-bold leading-8 text-[#222]">پیامک فعال شد</p>
-            <p className="text-[13px] leading-6 text-[#8a8a8a]">از این پس برای نوبت‌ها ارسال می‌شود.</p>
-          </div>
-          <div className="mt-4 divide-y divide-black/[0.06] overflow-hidden rounded-[14px] bg-[#F5F6F8]">
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <Wallet size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
-              <span className="min-w-0 flex-1 text-[14px] text-[#555]">هزینهٔ هر پیامک</span>
-              <span className="text-[16px] font-bold text-[#222]">{SMS_PRICE_TOMAN} تومان</span>
-            </div>
-            <div className="flex items-center gap-3 px-4 py-3.5">
-              <FileText size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
-              <span className="min-w-0 flex-1 text-[14px] text-[#555]">پرداخت</span>
-              <span className="text-[14px] font-semibold text-[#222]">پایان هر ماه، با فاکتور</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCostSheetOpen(false)}
-            className="mt-5 h-12 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
-          >
-            متوجه شدم
-          </button>
-        </div>
-      </DsDrawer>
       <AppointmentSmsEditor />
     </>
   );
