@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import AreaLinks from './index';
+import AreaLinks, { AreaTopRow } from './index';
 import { areaPageResponse, parentPageResponse } from '../../__fixtures__/areaPages';
 
 let mockAsPath = '/s/tehran/dermatology/';
@@ -20,8 +20,8 @@ describe('AreaLinks (DR-43)', () => {
   it('parent listing: heading and crawlable <a href> links, counts in Persian digits', () => {
     mockAsPath = '/s/tehran/dermatology/';
     mockSearch = asSearch(parentPageResponse);
-    const out = html(<AreaLinks />);
-    expect(out).toContain('پوست و مو در محله‌های تهران');
+    const out = html(<AreaTopRow />);
+    expect(out).toContain('data-testid="area-links"');
     expect(out).toContain('href="/s/tehran/dermatology/vanak/"');
     expect(out).toContain('href="/s/tehran/dermatology/saadat-abad/"');
     expect(out).toContain('۱۲');
@@ -31,7 +31,35 @@ describe('AreaLinks (DR-43)', () => {
   it('paginated / filtered variants of the parent do not repeat the block', () => {
     mockAsPath = '/s/tehran/dermatology/?page=2';
     mockSearch = asSearch(parentPageResponse);
-    expect(html(<AreaLinks />)).toBe('');
+    expect(html(<AreaTopRow />)).toBe('');
+  });
+
+  it('area page: a removable chip names the neighbourhood and its × goes to the whole specialty', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockSearch = asSearch(areaPageResponse);
+    render(<AreaTopRow />);
+    const chip = screen.getByTestId('area-chip').querySelector('a')!;
+    expect(chip.getAttribute('href')).toBe('/s/tehran/dermatology/');
+    expect(chip.textContent).toContain('سعادت‌آباد');
+    expect(chip.textContent).toContain('×');
+    expect(chip.getAttribute('aria-label')).toContain('حذف محلهٔ سعادت‌آباد');
+    expect(chip.className).toContain('min-h-[44px]');
+  });
+
+  it('parent chips are ≥44px tall and the row scrolls sideways', () => {
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = asSearch(parentPageResponse);
+    render(<AreaTopRow />);
+    const links = screen.getByTestId('area-links').querySelectorAll('a');
+    expect(links.length).toBe(2);
+    links.forEach(a => expect(a.className).toContain('min-h-[44px]'));
+    expect(screen.getByTestId('area-links').querySelector('ul')!.className).toContain('overflow-x-auto');
+  });
+
+  it('the top row is empty on an unrelated page', () => {
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = { seoInfo: parentPageResponse.seo_info, area: undefined, areaLinks: undefined };
+    expect(html(<AreaTopRow />)).toBe('');
   });
 
   it('area page: link up to the whole city + the OSM credit', () => {
@@ -55,16 +83,36 @@ describe('AreaLinks (DR-43)', () => {
     mockAsPath = '/s/tehran/dermatology/';
     mockSearch = { seoInfo: parentPageResponse.seo_info, area: undefined, areaLinks: undefined };
     expect(html(<AreaLinks />)).toBe('');
+    expect(html(<AreaTopRow />)).toBe('');
     mockSearch = { ...mockSearch, areaLinks: [] };
-    expect(html(<AreaLinks />)).toBe('');
+    expect(html(<AreaTopRow />)).toBe('');
     mockSearch = { ...mockSearch, areaLinks: [{ slug: 'BAD SLUG', name_fa: 'x', count: 3 }] };
-    expect(html(<AreaLinks />)).toBe('');
+    expect(html(<AreaTopRow />)).toBe('');
   });
 
-  it('renders nothing inside the installed app shell', () => {
+  it('the top row renders nothing inside the installed app shell', () => {
     mockApp = true;
     mockAsPath = '/s/tehran/dermatology/';
     mockSearch = asSearch(parentPageResponse);
+    expect(html(<AreaTopRow />)).toBe('');
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockSearch = asSearch(areaPageResponse);
+    expect(html(<AreaTopRow />)).toBe('');
+  });
+
+  it('parent row keeps a screen-reader/crawler heading with the specialty and city', () => {
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = asSearch(parentPageResponse);
+    render(<AreaTopRow />);
+    const h = screen.getByText('پوست و مو در محله‌های تهران');
+    expect(h.tagName).toBe('H2');
+    expect(h.className).toContain('sr-only');
+  });
+
+  it('the SEO footer renders nothing inside the installed app shell', () => {
+    mockApp = true;
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockSearch = asSearch(areaPageResponse);
     expect(html(<AreaLinks />)).toBe('');
   });
 });

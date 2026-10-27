@@ -22,13 +22,13 @@ import { useSearchStore } from '@/modules/search/store/search';
 import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
-import AreaLinks from '@/modules/search/view/areaLinks';
-import { areaCanonicalUrl, areaRobots } from '@/modules/search/functions/areaPages';
+import AreaLinks, { AreaTopRow } from '@/modules/search/view/areaLinks';
+import { areaCanonicalUrl, areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaPages';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
-import buildListingSeoExperiment, { listingJsonLds } from '@/modules/search/functions/buildListingSeoExperiment';
+import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -282,12 +282,19 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         asPath,
         // SSR reads the list from getServerSideProps: the client GrowthBook singleton is not loaded
         // on the server, so the hook alone only changed the head after hydration (invisible to crawlers).
-        routes: listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
+        // an area page is never part of the DR-41 experiment (its own title, canonical and robots come from DR-43)
+        routes: area ? [] : listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
         crumbs: (seoInfo as any)?.jsonld,
         total,
         result: result as any,
       }),
-    [asPath, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
+    [asPath, area, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
+  );
+
+  // DR-43: an area page also carries the ItemList of its first doctors (valid Physician items, the card's own rating).
+  const pageJsonLds = useMemo(
+    () => listingPageJsonLds({ jsonld: (seoInfo as any)?.jsonld, area, asPath, total, result }),
+    [area, asPath, seoInfo, total, result],
   );
 
   if (error) {
@@ -318,7 +325,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           {...seoInfo}
           canonicalUrl={area ? areaCanonicalUrl(asPath) : seoInfo?.canonical_link}
           robots={areaRobots(area, asPath)}
-          jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
+          jsonlds={pageJsonLds}
           host={host}
         />
       )}
@@ -334,6 +341,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
+        <AreaTopRow />
         {/* A click on a card, button or link in the results — either renderer —
             means the patient is acting on plain search, so the Yara offer must not
             appear. Captured on the row itself (a wrapper would break `space-s-5`);

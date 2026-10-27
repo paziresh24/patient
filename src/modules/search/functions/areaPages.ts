@@ -7,6 +7,8 @@
  * exactly the page of today — that is also the rollback (switch the API side off, the pages 404 there).
  */
 
+import { buildDoctorItemList, listingJsonLds, listingPath } from './buildListingSeoExperiment';
+
 export type AreaInfo = {
   id: string;
   slug: string;
@@ -28,11 +30,8 @@ type Crumb = { name?: unknown };
 const SLUG = /^[a-z0-9-]+$/;
 const ORIGIN = 'https://www.paziresh24.com';
 
-/** The path of a listing URL without query/hash, always ending in a slash. */
-export const cleanListingPath = (asPath: string) => {
-  const path = asPath.split(/[?#]/)[0];
-  return path.endsWith('/') ? path : `${path}/`;
-};
+/** The path of a listing URL without query/hash, always ending in a slash (one implementation, shared with DR-41). */
+export const cleanListingPath = listingPath;
 
 export const isAreaInfo = (value: unknown): value is AreaInfo =>
   !!value &&
@@ -94,4 +93,47 @@ export const usableAreaLinks = (links: unknown, parentPath: string): Array<Requi
     out.push({ slug: link.slug, name_fa: link.name_fa.trim(), count, href: `${parentPath}${link.slug}/` });
   }
   return out;
+};
+
+/**
+ * The CMS specialty crumb is sometimes already «پوست و مو در تهران» (or «… تهران»): `bare` is the specialty
+ * without the city, `withCity` says the city exactly once. One rule for every text that needs either.
+ */
+export const specialtyWithCity = (group: string, city: string) => {
+  const tail = new RegExp(`(\\s+در)?\\s+${city.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  const bare = group.replace(tail, '').trim() || group;
+  return { bare, withCity: group.endsWith(city) ? group : `${group} ${city}` };
+};
+
+/** «بهترین دکتر پوست و مو در سعادت آباد تهران». */
+export const areaItemListName = (jsonld: unknown, area: AreaInfo): string | null => {
+  const names = listingNames(jsonld, true, area.name_fa);
+  if (!names) return null;
+  return `بهترین دکتر ${specialtyWithCity(names.group, names.city).bare} در ${area.name_fa} ${names.city}`;
+};
+
+/**
+ * JSON-LD for the listing page: today's breadcrumb output, plus — on a clean area URL with doctors — an ItemList of
+ * the first doctors (Physician + the card's own rating; see buildDoctorItemList). Never throws, never invents.
+ */
+export const listingPageJsonLds = ({
+  jsonld,
+  area,
+  asPath,
+  total,
+  result,
+}: {
+  jsonld: unknown;
+  area: AreaInfo | undefined;
+  asPath: string;
+  total: number | undefined;
+  result: unknown[] | undefined;
+}): object[] => {
+  const base = listingJsonLds(jsonld);
+  // a thin page is told `noindex`: it publishes no list claim either
+  if (!area || area.indexable === false || asPath.includes('?') || !total) return base;
+  const name = areaItemListName(jsonld, area);
+  if (!name) return base;
+  const itemList = buildDoctorItemList({ name, total, cards: (Array.isArray(result) ? result : []) as any });
+  return itemList.itemListElement.length > 0 ? [...base, itemList] : base;
 };
