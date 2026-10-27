@@ -58,6 +58,8 @@ import { formatMobile } from '../utils/formatMobile';
 import { checkPickedImage, freshPhotoUrl, photoFingerprint, uploadProfileImage } from '../utils/profileImage';
 import AvatarCropSheet from './profileSettings/AvatarCropSheet';
 import { DsDrawer } from './DsDrawer';
+import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
+import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
 
@@ -435,6 +437,10 @@ export const DoctorProfileSettings = () => {
   const profileUrl = slug ? `https://www.paziresh24.com/dr/${slug}/` : null;
   const editProfile = () => openScreen('profileEdit');
 
+  // The secretary's mobile gets the appointment SMS meant for the secretary; it is also asked for in the SMS settings.
+  const secretaryNumber = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
+
   // Changing the photo happens right here: pick → crop → the new photo shows at once while it uploads.
   const setUserInfo = useUserInfoStore(state => state.setUserInfo);
   const avatarInput = useRef<HTMLInputElement>(null);
@@ -494,6 +500,14 @@ export const DoctorProfileSettings = () => {
               title={loginMobile ? <bdi dir="ltr">{formatMobile(loginMobile)}</bdi> : 'شماره موبایل'}
               subtitle="برای تغییر شماره موبایل بزنید"
               onClick={() => openScreen('mobile')}
+            />
+            <SettingsRow
+              icon={UserRoundPlus}
+              iconColor="bg-teal-500"
+              title="شمارهٔ منشی"
+              subtitle="پیامک نوبت‌های منشی به این شماره می‌رود"
+              value={secretaryNumber.isSuccess ? (secretaryNumber.data ? <bdi dir="ltr">{formatMobile(secretaryNumber.data)}</bdi> : 'ثبت نشده') : undefined}
+              onClick={() => setSecretarySheetOpen(true)}
             />
             <SettingsRow
               icon={KeyRound}
@@ -625,6 +639,8 @@ export const DoctorProfileSettings = () => {
             ))}
         </ul>
       </DsDrawer>
+
+      <SecretaryNumberSheet open={secretarySheetOpen} onOpenChange={setSecretarySheetOpen} current={secretaryNumber.data ?? ''} />
 
       <DoctorAvatarLightbox
         src={fullPhotoUrl}

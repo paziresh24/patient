@@ -13,9 +13,11 @@ import {
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
+import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
+import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -115,6 +117,9 @@ export const AppointmentSmsSection = () => {
   const [costSheetOpen, setCostSheetOpen] = useState(false);
   // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
   const costNoteShown = useRef(false);
+  // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
+  const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -151,6 +156,14 @@ export const AppointmentSmsSection = () => {
     },
   );
 
+  const requestToggle = (event: string, receiver: string, on: boolean) => {
+    if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
+      setSecretarySheet({ open: true, enableEvent: event });
+      return;
+    }
+    toggle.mutate({ event, receiver, on });
+  };
+
   return (
     <>
       {rules.isLoading && <RowsSkeleton rows={3} />}
@@ -159,52 +172,61 @@ export const AppointmentSmsSection = () => {
           {EVENT_ORDER.map(event => {
             const { icon: Icon } = eventIcon(event);
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
-            const active = receivers.filter(({ name }) => find(event, name) >= 0);
             return (
               <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
-                <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
-                  <Icon size={18} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
-                  <span className="text-[13px] text-[#8a8a8a]">پیامک برای</span>
+                <div className="flex items-center gap-1.5 px-4 pb-3 pt-1">
+                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-[#6d7883]" aria-hidden />
+                  <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">پیامک برای</span>
                   {receivers.map(({ name, short, title }) => {
-                    const on = find(event, name) >= 0;
+                    const index = find(event, name);
+                    const on = index >= 0;
                     return (
-                      <button
+                      <span
                         key={name}
-                        type="button"
-                        aria-pressed={on}
-                        aria-label={`${eventLabel(event)}، ${title}`}
-                        onClick={() => toggle.mutate({ event, receiver: name, on: !on })}
                         className={classNames(
-                          'inline-flex h-9 items-center gap-1.5 rounded-full border ps-2.5 pe-3.5 text-[14px] font-medium',
-                          'transition-all duration-150 active:scale-95',
-                          on
-                            ? 'border-primary bg-primary text-white shadow-[0_2px_8px_rgba(59,130,246,0.35)]'
-                            : 'border-dashed border-[#c9c9c9] bg-white text-[#555]',
+                          'inline-flex h-7 shrink-0 items-center overflow-hidden rounded-full border text-[12.5px] font-medium',
+                          'transition-colors duration-150',
+                          on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
                         )}
                       >
-                        {on ? <Check size={16} strokeWidth={2.6} aria-hidden /> : <Plus size={16} strokeWidth={2.2} aria-hidden />}
-                        {short}
-                      </button>
+                        <button
+                          type="button"
+                          aria-pressed={on}
+                          aria-label={`${eventLabel(event)}، ${title}`}
+                          onClick={() => requestToggle(event, name, !on)}
+                          className="inline-flex h-full items-center gap-1 ps-2 pe-2.5 active:opacity-70"
+                        >
+                          {on ? <Check size={13} strokeWidth={2.8} aria-hidden /> : <Plus size={13} strokeWidth={2.4} aria-hidden />}
+                          {short}
+                        </button>
+                        {on && (
+                          <button
+                            type="button"
+                            aria-label={`ویرایش متن پیامک ${short}`}
+                            onClick={() => open(String(index))}
+                            className="inline-flex h-full w-6 items-center justify-center border-s border-white/30 active:opacity-70"
+                          >
+                            <Pencil size={11} strokeWidth={2.4} aria-hidden />
+                          </button>
+                        )}
+                      </span>
                     );
                   })}
                 </div>
-                {active.map(({ name, short }) => {
-                  const index = find(event, name);
-                  const rule = list[index];
-                  return (
-                    <SettingsRow
-                      key={name}
-                      title={`متن پیامک ${short}`}
-                      subtitle={stripContent(rule.content)}
-                      onClick={() => open(String(index))}
-                    />
-                  );
-                })}
               </SettingsSection>
             );
           })}
           <p className="px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-            پیامک منشی به شمارهٔ ثبت‌شده در اطلاعات مطب می‌رود. برای ویرایش متن، روی ردیف متن همان پیامک بزنید.
+            پیامک منشی به شمارهٔ{' '}
+            {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود.{' '}
+            <button
+              type="button"
+              onClick={() => setSecretarySheet({ open: true, enableEvent: null })}
+              className="font-semibold text-primary active:opacity-70"
+            >
+              {secretary.data ? 'ویرایش شماره' : 'ثبت شماره'}
+            </button>
+            . برای ویرایش متن هر پیامک، روی مداد کنار آن بزنید.
           </p>
         </>
       )}
@@ -230,6 +252,15 @@ export const AppointmentSmsSection = () => {
           </button>
         </div>
       </DsDrawer>
+      <SecretaryNumberSheet
+        open={secretarySheet.open}
+        onOpenChange={open => setSecretarySheet(prev => ({ ...prev, open }))}
+        current={secretary.data ?? ''}
+        onSaved={() => {
+          const event = secretarySheet.enableEvent;
+          if (event) toggle.mutate({ event, receiver: 'assistant', on: true });
+        }}
+      />
       <AppointmentSmsEditor />
     </>
   );
