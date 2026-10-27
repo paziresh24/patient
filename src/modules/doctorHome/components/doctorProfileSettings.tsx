@@ -669,12 +669,14 @@ export const DoctorProfileSettings = () => {
                 <Camera size={15} strokeWidth={2.2} aria-hidden />
               </span>
             </button>
-            <p className="mt-3 text-[20px] font-semibold leading-8 text-[#222]">{fullName}</p>
-            {loginMobile && (
-              <p dir="ltr" className="text-[13px] leading-5 text-[#8a8a8a]">
-                {formatMobile(loginMobile)}
-              </p>
-            )}
+            <button type="button" onClick={() => openScreen('account')} className="mt-3 flex flex-col items-center active:opacity-70">
+              <span className="text-[20px] font-semibold leading-8 text-[#222]">{fullName}</span>
+              {loginMobile && (
+                <span dir="ltr" className="text-[13px] leading-5 text-[#8a8a8a]">
+                  {formatMobile(loginMobile)}
+                </span>
+              )}
+            </button>
           </div>
 
           <SettingsSection dividers={false}>
