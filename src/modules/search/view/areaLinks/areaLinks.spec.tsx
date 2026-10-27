@@ -30,6 +30,15 @@ describe('AreaLinks — bottom of the page, nothing above the results (DR-43)', 
     expect(out).not.toContain('OpenStreetMap');
   });
 
+  it('the links carry no tracking parameters even when the API echoes them in the filter hrefs', () => {
+    mockAsPath = '/s/tehran/dermatology/?utm_source=g';
+    const items = parentPageResponse.filters[0].items.map(i => ({ ...i, href: `${i.href}?utm_source=g` }));
+    mockSearch = { ...asSearch(parentPageResponse), filters: [{ ...parentPageResponse.filters[0], items }] };
+    const out = html(<AreaLinks />);
+    expect(out).toContain('href="/s/tehran/dermatology/vanak/"');
+    expect(out).not.toContain('utm_source');
+  });
+
   it('shown for tracking parameters, hidden for real filters / page variants', () => {
     mockSearch = asSearch(parentPageResponse);
     mockAsPath = '/s/tehran/dermatology/?utm_source=g&version_code=402&fbclid=x';

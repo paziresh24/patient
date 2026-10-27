@@ -34,7 +34,8 @@ export const AreaLinks = () => {
           {links.map(link => (
             <li key={link.value}>
               <a
-                href={link.href}
+                // the page's own tracking parameters (utm_*…) ride on the filter hrefs; a crawlable link is the clean path
+                href={link.href.split('?')[0]}
                 className="inline-flex items-center min-h-[44px] px-4 text-sm bg-white border rounded-full border-slate-200 text-slate-700 hover:border-primary"
               >
                 {link.title}
