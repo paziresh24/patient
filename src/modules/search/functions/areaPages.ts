@@ -42,17 +42,72 @@ export const isAreaInfo = (value: unknown): value is AreaInfo =>
   (value as AreaInfo).name_fa.trim() !== '';
 
 /**
- * `noindex, follow` for a thin area page and for any query-string variant of an area page; otherwise the
- * API's own directive when it sends a valid one; otherwise undefined (= whatever the page does today).
+ * Query keys that only say where a visitor came from. They change nothing in the list, so they must not turn a
+ * page into a «filtered variant»: no noindex (the canonical to the clean URL is enough) and no hidden neighbourhood row.
+ */
+const HARMLESS_QUERY_KEY = /^(utm_.*|gad_.*|mc_.*|pk_.*|version_code|ref|fbclid|gclid|gclsrc|dclid|msclkid|yclid|_ga|_gl|application|download_source)$/i;
+
+const queryOf = (asPath: string) => new URLSearchParams(asPath.split('#')[0].split('?')[1] ?? '');
+
+/** The part of the query that changes the list: filters, sort, text, page — everything that is not tracking. */
+export const userQueryString = (asPath: string, { dropPage = false } = {}) => {
+  const kept = new URLSearchParams();
+  queryOf(asPath).forEach((value, key) => {
+    if (HARMLESS_QUERY_KEY.test(key) || (dropPage && key === 'page')) return;
+    kept.append(key, value);
+  });
+  return kept.toString();
+};
+
+export const hasUserQuery = (asPath: string) => userQueryString(asPath) !== '';
+
+/** A filter the visitor can remove: not tracking, not the page number, not the default `freeturn=all`. */
+export const hasActiveFilter = (asPath: string) => {
+  const q = new URLSearchParams(userQueryString(asPath, { dropPage: true }));
+  if (q.get('freeturn') === 'all') q.delete('freeturn');
+  return q.toString() !== '';
+};
+
+/**
+ * `noindex, follow` for a thin area page and for a real filtered/sorted/paged variant of an area page (tracking
+ * parameters do not count: its canonical is the clean URL); otherwise the API's own directive when it sends a valid one;
+ * otherwise undefined (= whatever the page does today).
  */
 export const areaRobots = (area: AreaInfo | undefined, asPath = ''): string | undefined => {
   if (!area) return undefined;
-  if (asPath.includes('?') || area.indexable === false) return 'noindex, follow';
+  if (hasUserQuery(asPath) || area.indexable === false) return 'noindex, follow';
   return area.robots === 'index, follow' || area.robots === 'noindex, follow' ? area.robots : undefined;
 };
 
 /** An area page is its own canonical: never the parent listing, never a query-string variant. */
 export const areaCanonicalUrl = (asPath: string) => `${ORIGIN}${cleanListingPath(asPath)}`;
+
+/**
+ * The × on the neighbourhood chip: the parent specialty page WITH the visitor's own filters (freeturn, sort, gender…),
+ * minus the area segment, the page number and tracking parameters. `/s/tehran/dermatology/saadat-abad/?freeturn=today&utm_x=1&page=2`
+ * → `/s/tehran/dermatology/?freeturn=today`.
+ */
+export const parentListingHref = (asPath: string) => {
+  const qs = userQueryString(asPath, { dropPage: true });
+  return `${parentListingPath(asPath)}${qs ? `?${qs}` : ''}`;
+};
+
+/** What to tell a visitor whose filter emptied a tiny neighbourhood — in the words of the filter they chose. */
+export const areaEmptyTitle = (areaName: string, asPath: string, freeturnLabels: Record<string, string>) => {
+  const freeturn = queryOf(asPath).get('freeturn');
+  if (freeturn === 'today') return `امروز در ${areaName} نوبتی نیست`;
+  // own keys only: `?freeturn=constructor` must not print a function
+  if (freeturn && freeturn !== 'all' && Object.prototype.hasOwnProperty.call(freeturnLabels, freeturn))
+    return `برای «${freeturnLabels[freeturn]}» در ${areaName} نوبتی پیدا نشد`;
+  return hasActiveFilter(asPath) ? `با فیلترهای انتخاب‌شده در ${areaName} پزشکی پیدا نشد` : `در ${areaName} پزشکی پیدا نشد`;
+};
+
+/** `/s/<city>/<specialty>/<area>` as the route params of a page, or null. */
+export const areaRouteOf = (params: unknown): { city: string; gexp: string; area: string } | null => {
+  if (!Array.isArray(params) || params.length !== 3) return null;
+  const [city, gexp, area] = params as string[];
+  return [city, gexp, area].every(v => typeof v === 'string' && SLUG.test(v)) ? { city, gexp, area } : null;
+};
 
 /** `/s/tehran/dermatology/saadat-abad/?page=2` → `/s/tehran/dermatology/`. */
 export const parentListingPath = (asPath: string) => {

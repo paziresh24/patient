@@ -1,7 +1,7 @@
 import Text from '@/common/components/atom/text';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
-import { cleanListingPath, listingNames, parentListingPath, specialtyWithCity, usableAreaLinks } from '../../functions/areaPages';
+import { cleanListingPath, hasUserQuery, listingNames, parentListingHref, parentListingPath, specialtyWithCity, usableAreaLinks } from '../../functions/areaPages';
 import { useSearch } from '../../hooks/useSearch';
 
 const faNumber = (n: number) => n.toLocaleString('fa-IR');
@@ -27,7 +27,7 @@ export const AreaTopRow = () => {
     return (
       <div data-testid="area-chip" className="flex">
         <a
-          href={parentListingPath(asPath)}
+          href={parentListingHref(asPath)}
           aria-label={`حذف محلهٔ ${area.name_fa}${names ? ` و نمایش همهٔ پزشکان ${names.group}` : ''}`}
           className="inline-flex items-center gap-2 min-h-[44px] px-4 text-sm font-medium bg-white border rounded-full border-primary text-primary"
         >
@@ -41,7 +41,8 @@ export const AreaTopRow = () => {
   }
 
   // Only the clean listing carries the row: ?page=N / filtered / sorted variants canonical to it, so repeating the links there adds nothing.
-  if (asPath.includes('?')) return null;
+  // Tracking parameters (utm_*, version_code, ref, fbclid…) do not make a variant — the chip above uses the same rule.
+  if (hasUserQuery(asPath)) return null;
 
   const links = usableAreaLinks(areaLinks, cleanListingPath(asPath));
   if (links.length === 0) return null;

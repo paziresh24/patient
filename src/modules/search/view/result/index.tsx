@@ -1,6 +1,7 @@
 import Skeleton from '@/common/components/atom/skeleton';
 import { useSearchRouter } from '../../hooks/useSearchRouter';
 import { useSearch } from '../../hooks/useSearch';
+import AreaEmptyState from '../areaEmpty';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import { useSearchStore } from '../../store/search';
 import { Fragment } from '@/common/fragment';
@@ -37,7 +38,7 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
     query: { params, ...query },
   } = useSearchRouter();
 
-  const { result, isLanding, isLoading, search, responseData, searchConsultResponseData, isError, error, refetch } = useSearch();
+  const { result, isLanding, isLoading, search, responseData, searchConsultResponseData, isError, error, refetch, area } = useSearch();
   const { changeRoute } = useSearchRouting();
   const city = useSearchStore(state => state.city);
   const geoLocation = useSearchStore(state => state.geoLocation);
@@ -107,7 +108,9 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
           <Loading line={skeletonLine.current} />
         </div>
       )}
-      {!holdForCode && (result.length === 0 ? !isLoading : !isError) && (
+      {/* DR-43: an empty area page says what happened and offers the two ways out, not «عبارات کامل‌تری وارد کنید» */}
+      {!holdForCode && area && result.length === 0 && !isLoading && !isError && <AreaEmptyState />}
+      {!holdForCode && !(area && result.length === 0 && !isError) && (result.length === 0 ? !isLoading : !isError) && (
         <SearchGlobalContextsProvider>
           <>
             {isLogin && <CorporateSearchWelcome className="mb-3" />}

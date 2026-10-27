@@ -159,7 +159,9 @@ function PlasmicSeoBoxInfo__RenderFunc(props: {
         sty.root
       )}
     >
-      <div
+      {/* DR-43: the page heading is a real <h1>. This used to be a <div>: the server-rendered box (flag off at SSR) had the <h1>,
+          the client swaps to this box once GrowthBook loads (search_plasmic_seo is on), and the page lost its only <h1> after hydration. */}
+      <h1
         className={classNames(
           projectcss.all,
           projectcss.__wab_text,
@@ -181,7 +183,7 @@ function PlasmicSeoBoxInfo__RenderFunc(props: {
             }
           })()}
         </React.Fragment>
-      </div>
+      </h1>
       <div
         className={classNames(
           projectcss.all,
