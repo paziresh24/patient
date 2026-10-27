@@ -426,7 +426,6 @@ export const DoctorProfileSettings = () => {
     try {
       await uploadProfileImage(cropped);
       setUserInfo({ ...user, image: `https://pic.paziresh24.com/api/image/${user.id}?t=${Date.now()}` });
-      toast.success('عکس پروفایل شما به‌روز شد');
     } catch (error) {
       const status = (error as { response?: { status?: number } })?.response?.status;
       toast.error(
