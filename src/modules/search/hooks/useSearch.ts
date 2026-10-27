@@ -5,6 +5,7 @@ import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
+import { AreaInfo, AreaLink, isAreaInfo } from '../functions/areaPages';
 
 type Filter = {
   items: {
@@ -131,6 +132,8 @@ export const useSearch = () => {
     seo_info: seoInfo = undefined,
     footers = undefined,
     promoted_online_visit: promotedOnlineVisit = undefined,
+    area: rawArea = undefined,
+    area_links: areaLinks = undefined,
   }: {
     search: Search | undefined;
     filters: Filter[];
@@ -140,6 +143,8 @@ export const useSearch = () => {
     seo_info: SeoInfo | undefined;
     footers: Footers | undefined;
     promoted_online_visit?: PromotedOnlineVisit;
+    area?: AreaInfo;
+    area_links?: AreaLink[];
   } = useMemo(() => {
     return searchRequest.data ?? {};
   }, [searchRequest.data]);
@@ -231,6 +236,9 @@ export const useSearch = () => {
     [baseInfo.data, selectedFilters.city],
   );
 
+  // DR-43: only a well-formed `area` makes this an area page; anything else is the page of today.
+  const area = isAreaInfo(rawArea) ? rawArea : undefined;
+
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
   const shownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
@@ -251,6 +259,8 @@ export const useSearch = () => {
     orderItems,
     footers,
     seoInfo,
+    area,
+    areaLinks: area ? undefined : areaLinks,
     selectedCategory,
     selectedSubCategory,
     searchCity,

@@ -1,0 +1,70 @@
+import { render, screen } from '@testing-library/react';
+import AreaLinks from './index';
+import { areaPageResponse, parentPageResponse } from '../../__fixtures__/areaPages';
+
+let mockAsPath = '/s/tehran/dermatology/';
+let mockSearch: any;
+let mockApp = false;
+jest.mock('next/router', () => ({ useRouter: () => ({ asPath: mockAsPath }) }));
+jest.mock('../../hooks/useSearch', () => ({ useSearch: () => mockSearch }));
+jest.mock('@/common/hooks/useIsNewAppShell', () => ({ __esModule: true, default: () => mockApp }));
+
+const html = (ui: React.ReactElement) => render(ui).container.innerHTML;
+const asSearch = (r: any) => ({ seoInfo: r.seo_info, area: r.area, areaLinks: r.area ? undefined : r.area_links });
+
+describe('AreaLinks (DR-43)', () => {
+  beforeEach(() => {
+    mockApp = false;
+  });
+
+  it('parent listing: heading and crawlable <a href> links, counts in Persian digits', () => {
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = asSearch(parentPageResponse);
+    const out = html(<AreaLinks />);
+    expect(out).toContain('پوست و مو در محله‌های تهران');
+    expect(out).toContain('href="/s/tehran/dermatology/vanak/"');
+    expect(out).toContain('href="/s/tehran/dermatology/saadat-abad/"');
+    expect(out).toContain('۱۲');
+    expect(out).not.toContain('OpenStreetMap');
+  });
+
+  it('paginated / filtered variants of the parent do not repeat the block', () => {
+    mockAsPath = '/s/tehran/dermatology/?page=2';
+    mockSearch = asSearch(parentPageResponse);
+    expect(html(<AreaLinks />)).toBe('');
+  });
+
+  it('area page: link up to the whole city + the OSM credit', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockSearch = asSearch(areaPageResponse);
+    render(<AreaLinks />);
+    const up = screen.getByText('همهٔ پزشکان پوست و مو تهران');
+    expect(up.getAttribute('href')).toBe('/s/tehran/dermatology/');
+    expect(screen.getByText(/OpenStreetMap contributors/)).toBeTruthy();
+  });
+
+  it('area page: the city is not said twice when the CMS crumb already ends with it', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    const crumbs = areaPageResponse.seo_info.jsonld.map((c, i) => (i === 2 ? { ...c, name: 'پوست و مو در تهران' } : c));
+    mockSearch = { ...asSearch(areaPageResponse), seoInfo: { ...areaPageResponse.seo_info, jsonld: crumbs } };
+    render(<AreaLinks />);
+    expect(screen.getByText('همهٔ پزشکان پوست و مو در تهران')).toBeTruthy();
+  });
+
+  it('inert without area / area_links, and with an empty or invalid list', () => {
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = { seoInfo: parentPageResponse.seo_info, area: undefined, areaLinks: undefined };
+    expect(html(<AreaLinks />)).toBe('');
+    mockSearch = { ...mockSearch, areaLinks: [] };
+    expect(html(<AreaLinks />)).toBe('');
+    mockSearch = { ...mockSearch, areaLinks: [{ slug: 'BAD SLUG', name_fa: 'x', count: 3 }] };
+    expect(html(<AreaLinks />)).toBe('');
+  });
+
+  it('renders nothing inside the installed app shell', () => {
+    mockApp = true;
+    mockAsPath = '/s/tehran/dermatology/';
+    mockSearch = asSearch(parentPageResponse);
+    expect(html(<AreaLinks />)).toBe('');
+  });
+});
