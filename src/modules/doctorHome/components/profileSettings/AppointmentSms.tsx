@@ -11,7 +11,8 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
+import { RowsSkeleton } from './chatSettingsUi';
+import { DsDrawer } from '../DsDrawer';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, type LucideIcon } from 'lucide-react';
@@ -82,16 +83,17 @@ const useSmsData = () => {
     enabled: !!userId,
     refetchInterval: () => (pending.size ? 4000 : false),
   });
-  const [, rerender] = useReducer((n: number) => n + 1, 0);
-  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tick, rerender] = useReducer((n: number) => n + 1, 0);
+  // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
+  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
   return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
 };
 
-const RECEIVER_ORDER: Array<{ name: string; title: string; footer: string }> = [
-  { name: 'patient', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
-  { name: 'assistant', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
-  { name: 'doctor', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
+const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
+  { name: 'patient', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
+  { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
+  { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_WHEN: Record<string, string> = {
   'submit-book': 'وقتی نوبت ثبت شد',
@@ -109,6 +111,7 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, rerender } = useSmsData();
+  const [costSheetOpen, setCostSheetOpen] = useState(false);
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -129,10 +132,13 @@ export const AppointmentSmsSection = () => {
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
         rerender();
+        // Turning an SMS on costs money: say so right away, in a sheet the doctor has to dismiss.
+        if (on) setCostSheetOpen(true);
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
         rerender();
+        setCostSheetOpen(false);
         toast.error('ذخیره نشد؛ دوباره تلاش کنید');
       },
       onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
@@ -141,40 +147,72 @@ export const AppointmentSmsSection = () => {
 
   return (
     <>
-      {rules.isLoading ? (
-        <RowsSkeleton rows={3} />
-      ) : (
-        <p className="-mb-1 px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-          هزینهٔ هر پیامکِ ارسالی از این سرویس {SMS_PRICE_TOMAN} تومان است و پایان هر ماه برای شما فاکتور صادر می‌شود.
-        </p>
-      )}
-      {!rules.isLoading &&
-        RECEIVER_ORDER.map(({ name: receiver, title, footer }) => (
-          <SettingsSection key={receiver} title={title} footer={footer}>
-            {EVENT_ORDER.filter(event => event !== 'remind-book' || receiver === 'patient').map(event => {
-              const index = find(event, receiver);
-              const rule = list[index];
-              const { icon, color } = eventIcon(event);
-              return (
-                <SettingsRow
-                  key={event}
-                  icon={icon}
-                  iconColor={color}
-                  title={EVENT_WHEN[event] ?? eventLabel(event)}
-                  subtitle={rule ? stripContent(rule.content) : undefined}
-                  onClick={() => open(rule ? String(index) : `new:${event}:${receiver}`)}
-                  end={
-                    <RowSwitch
-                      checked={!!rule}
-                      label={`${eventLabel(event)}، ${title}`}
-                      onChange={on => toggle.mutate({ event, receiver, on })}
+      {rules.isLoading && <RowsSkeleton rows={3} />}
+      {!rules.isLoading && (
+        <>
+          {EVENT_ORDER.map(event => {
+            const { icon: Icon } = eventIcon(event);
+            const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+            const active = receivers.filter(({ name }) => find(event, name) >= 0);
+            return (
+              <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
+                <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
+                  <Icon size={18} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+                  <span className="text-[13px] text-[#8a8a8a]">پیامک برای</span>
+                  {receivers.map(({ name, short, title }) => {
+                    const on = find(event, name) >= 0;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`${eventLabel(event)}، ${title}`}
+                        onClick={() => toggle.mutate({ event, receiver: name, on: !on })}
+                        className={classNames(
+                          'h-8 rounded-full border px-3.5 text-[13px] font-medium transition-colors active:opacity-80',
+                          on ? 'border-primary bg-primary text-white' : 'border-[#d9d9d9] bg-white text-[#555]',
+                        )}
+                      >
+                        {short}
+                      </button>
+                    );
+                  })}
+                </div>
+                {active.map(({ name, short }) => {
+                  const index = find(event, name);
+                  const rule = list[index];
+                  return (
+                    <SettingsRow
+                      key={name}
+                      title={`متن پیامک ${short}`}
+                      subtitle={stripContent(rule.content)}
+                      onClick={() => open(String(index))}
                     />
-                  }
-                />
-              );
-            })}
-          </SettingsSection>
-        ))}
+                  );
+                })}
+              </SettingsSection>
+            );
+          })}
+          <p className="px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
+            پیامک منشی به شمارهٔ ثبت‌شده در اطلاعات مطب می‌رود. برای ویرایش متن، روی ردیف متن همان پیامک بزنید.
+          </p>
+        </>
+      )}
+      <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
+        <div className="px-5 pb-6 pt-1 text-center">
+          <p className="text-[15px] font-semibold leading-7 text-[#222]">پیامک فعال شد</p>
+          <p className="mt-2 text-[14px] leading-7 text-[#555]">
+            هزینهٔ هر پیامکِ ارسالی از این سرویس {SMS_PRICE_TOMAN} تومان است و پایان هر ماه برای شما فاکتور صادر می‌شود.
+          </p>
+          <button
+            type="button"
+            onClick={() => setCostSheetOpen(false)}
+            className="mt-5 h-12 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
+          >
+            متوجه شدم
+          </button>
+        </div>
+      </DsDrawer>
       <AppointmentSmsEditor />
     </>
   );
