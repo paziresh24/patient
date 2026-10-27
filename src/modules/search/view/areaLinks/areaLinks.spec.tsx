@@ -10,7 +10,7 @@ jest.mock('../../hooks/useSearch', () => ({ useSearch: () => mockSearch }));
 jest.mock('@/common/hooks/useIsNewAppShell', () => ({ __esModule: true, default: () => mockApp }));
 
 const html = (ui: React.ReactElement) => render(ui).container.innerHTML;
-const asSearch = (r: any) => ({ seoInfo: r.seo_info, area: r.area, areaLinks: r.area ? undefined : r.area_links });
+const asSearch = (r: any) => ({ seoInfo: r.seo_info, area: r.area, filters: r.filters });
 
 describe('AreaLinks — bottom of the page, nothing above the results (DR-43)', () => {
   beforeEach(() => {
@@ -28,6 +28,15 @@ describe('AreaLinks — bottom of the page, nothing above the results (DR-43)', 
     expect(out).toContain('۱۲');
     expect(out).toContain('min-h-[44px]');
     expect(out).not.toContain('OpenStreetMap');
+  });
+
+  it('the links carry no tracking parameters even when the API echoes them in the filter hrefs', () => {
+    mockAsPath = '/s/tehran/dermatology/?utm_source=g';
+    const items = parentPageResponse.filters[0].items.map(i => ({ ...i, href: `${i.href}?utm_source=g` }));
+    mockSearch = { ...asSearch(parentPageResponse), filters: [{ ...parentPageResponse.filters[0], items }] };
+    const out = html(<AreaLinks />);
+    expect(out).toContain('href="/s/tehran/dermatology/vanak/"');
+    expect(out).not.toContain('utm_source');
   });
 
   it('shown for tracking parameters, hidden for real filters / page variants', () => {
@@ -57,13 +66,13 @@ describe('AreaLinks — bottom of the page, nothing above the results (DR-43)', 
     expect(screen.getByText('همهٔ پزشکان پوست و مو در تهران')).toBeTruthy();
   });
 
-  it('inert without area / area_links, and with an empty or invalid list', () => {
+  it('inert without area / area filter group, and with an empty or invalid list', () => {
     mockAsPath = '/s/tehran/dermatology/';
-    mockSearch = { seoInfo: parentPageResponse.seo_info, area: undefined, areaLinks: undefined };
+    mockSearch = { seoInfo: parentPageResponse.seo_info, area: undefined, filters: undefined };
     expect(html(<AreaLinks />)).toBe('');
-    mockSearch = { ...mockSearch, areaLinks: [] };
+    mockSearch = { ...mockSearch, filters: [{ name: 'area', items: [] }] };
     expect(html(<AreaLinks />)).toBe('');
-    mockSearch = { ...mockSearch, areaLinks: [{ slug: 'BAD SLUG', name_fa: 'x', count: 3 }] };
+    mockSearch = { ...mockSearch, filters: [{ name: 'area', items: [{ value: 'BAD SLUG', title: 'x', count: 3, href: '/s/a/b/c/' }] }] };
     expect(html(<AreaLinks />)).toBe('');
   });
 

@@ -1,7 +1,19 @@
 // DR-43 fixtures: the shape search-service answers for an area page and for its parent listing.
 export const areaPageResponse = {
   search: { result: [], is_landing: false, pagination: { limit: 20, page: 1 }, total: 4, query_id: 'q' },
-  selected_filters: { city: 'tehran', category: 'dermatology' },
+  selected_filters: { city: 'tehran', category: 'dermatology', area: 'saadat-abad' },
+  filters: [
+    {
+      title: 'محله',
+      name: 'area',
+      type: 'radio',
+      reset_href: '/s/tehran/dermatology/',
+      items: [
+        { title: 'ونک', value: 'vanak', href: '/s/tehran/dermatology/vanak/' },
+        { title: 'سعادت‌آباد', value: 'saadat-abad', href: '/s/tehran/dermatology/saadat-abad/' },
+      ],
+    },
+  ],
   area: { id: 'tehran-saadat-abad', slug: 'saadat-abad', name_fa: 'سعادت‌آباد', name_en: 'Saadat Abad', district_no: 2, city_slug: 'tehran', total: 4, indexable: true },
   seo_info: {
     title: 'بهترین دکتر پوست و مو در سعادت‌آباد تهران، نوبت اینترنتی',
@@ -33,8 +45,15 @@ export const parentPageResponse = {
       { href: 'https://www.paziresh24.com/s/tehran/dermatology/', name: 'پوست و مو' },
     ],
   },
-  area_links: [
-    { slug: 'vanak', name_fa: 'ونک', count: 12, href: '/s/tehran/dermatology/vanak/' },
-    { slug: 'saadat-abad', name_fa: 'سعادت‌آباد', count: 4 },
+  filters: [
+    {
+      title: 'محله',
+      name: 'area',
+      type: 'radio',
+      items: [
+        { title: 'ونک', value: 'vanak', count: 12, href: '/s/tehran/dermatology/vanak/' },
+        { title: 'سعادت‌آباد', value: 'saadat-abad', count: 4, href: '/s/tehran/dermatology/saadat-abad/' },
+      ],
+    },
   ],
 };

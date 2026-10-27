@@ -2,8 +2,9 @@
  * DR-43 — neighbourhood × specialty listing pages (`/s/tehran/<specialty>/<area>/`).
  *
  * The API (search-service) is the only thing that decides whether a page is an area page: it answers
- * `area` for `/s/<city>/<specialty>/<area>` and `area_links` for the parent `/s/<city>/<specialty>`.
- * Everything here is inert when neither key is in the response, so a response without them renders
+ * `area` for `/s/<city>/<specialty>/<area>`, and the neighbourhoods are an ordinary backend filter group (`filters[].name === 'area'`,
+ * rendered by the same machinery as gender/degree; its items and `reset_href` carry the page paths).
+ * Everything here is inert when neither is in the response, so a response without them renders
  * exactly the page of today — that is also the rollback (switch the API side off, the pages 404 there).
  */
 
@@ -23,7 +24,8 @@ export type AreaInfo = {
   robots?: string;
 };
 
-export type AreaLink = { slug: string; name_fa: string; count: number; href?: string };
+/** The neighbourhood group of the response's `filters` (search-service: `{name:'area', type:'radio', items:[…], reset_href?}`). */
+export type AreaFilterItem = { title: string; value: string; count?: number; href: string };
 
 type Crumb = { name?: unknown };
 
@@ -135,19 +137,33 @@ export const listingNames = (jsonld: unknown, isAreaPage: boolean, areaName?: st
   return group && city ? { group, city } : null;
 };
 
-/** Links the page may print: valid slug, a name, a positive count; href is always rebuilt from the slug. */
-export const usableAreaLinks = (links: unknown, parentPath: string): Array<Required<AreaLink>> => {
-  if (!Array.isArray(links)) return [];
-  const out: Array<Required<AreaLink>> = [];
-  for (const link of links as AreaLink[]) {
-    if (!link || typeof link.slug !== 'string' || !SLUG.test(link.slug)) continue;
-    if (typeof link.name_fa !== 'string' || !link.name_fa.trim()) continue;
-    const count = Number(link.count);
-    if (!Number.isFinite(count) || count < 1) continue;
-    // Always built from the slug under THIS listing: an API href is never trusted to stay on the page's city/specialty.
-    out.push({ slug: link.slug, name_fa: link.name_fa.trim(), count, href: `${parentPath}${link.slug}/` });
+const ITEM_HREF = /^\/s\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/(\?[^#\s]*)?$/;
+const RESET_HREF = /^\/s\/[a-z0-9-]+\/[a-z0-9-]+\/(\?[^#\s]*)?$/;
+
+type FilterGroupLike = { name?: unknown; items?: unknown; reset_href?: unknown };
+
+const areaGroupOf = (filters: unknown): FilterGroupLike | undefined =>
+  Array.isArray(filters) ? (filters as FilterGroupLike[]).find(f => f && f.name === 'area') : undefined;
+
+/** The items the page may print: valid slug, a title, an href that stays on a listing path (never an off-site or odd link). */
+export const areaFilterItems = (filters: unknown): AreaFilterItem[] => {
+  const items = areaGroupOf(filters)?.items;
+  if (!Array.isArray(items)) return [];
+  const out: AreaFilterItem[] = [];
+  for (const item of items as Partial<AreaFilterItem>[]) {
+    if (!item || typeof item.value !== 'string' || !SLUG.test(item.value)) continue;
+    if (typeof item.title !== 'string' || !item.title.trim()) continue;
+    if (typeof item.href !== 'string' || !ITEM_HREF.test(item.href)) continue;
+    const count = Number(item.count);
+    out.push({ title: item.title.trim(), value: item.value, href: item.href, ...(Number.isFinite(count) && count > 0 && { count }) });
   }
   return out;
+};
+
+/** Where deselecting the neighbourhood goes: the parent listing with the visitor's own query (area is a PATH filter). */
+export const areaResetHref = (filters: unknown): string | undefined => {
+  const href = areaGroupOf(filters)?.reset_href;
+  return typeof href === 'string' && RESET_HREF.test(href) ? href : undefined;
 };
 
 /**
@@ -191,10 +207,4 @@ export const listingPageJsonLds = ({
   if (!name) return base;
   const itemList = buildDoctorItemList({ name, total, cards: (Array.isArray(result) ? result : []) as any });
   return itemList.itemListElement.length > 0 ? [...base, itemList] : base;
-};
-
-/** Same links, for the «محله‌ها» sheet: they carry the visitor's own filters (freeturn, sort…) so choosing a neighbourhood keeps them. */
-export const areaSheetLinks = (links: unknown, asPath: string) => {
-  const qs = userQueryString(asPath, { dropPage: true });
-  return usableAreaLinks(links, cleanListingPath(asPath)).map(l => ({ ...l, href: `${l.href}${qs ? `?${qs}` : ''}` }));
 };

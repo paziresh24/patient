@@ -1,20 +1,20 @@
 import Text from '@/common/components/atom/text';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
-import { cleanListingPath, hasUserQuery, listingNames, parentListingPath, specialtyWithCity, usableAreaLinks } from '../../functions/areaPages';
+import { areaFilterItems, hasUserQuery, listingNames, parentListingPath, specialtyWithCity } from '../../functions/areaPages';
 import { useSearch } from '../../hooks/useSearch';
 
 const faNumber = (n: number) => n.toLocaleString('fa-IR');
 
 /**
  * DR-43, at the BOTTOM of the page, server-rendered, nothing above the results (owner, 2026-10-27: no new row, the first card
- * must not move). People reach neighbourhoods from the «محله‌ها» chip inside the existing filter row; this block is the plain
- * `<a href>` list crawlers (and a no-JS reader) get.
+ * must not move). People choose a neighbourhood in the ordinary «محله» filter (the chip row, the «فیلترها» sheet, the desktop sidebar); this
+ * block is the plain `<a href>` list crawlers (and a no-JS reader) get, built from the same filter items.
  * - Parent listing (clean URL): «{تخصص} در محله‌های {شهر}» + the neighbourhood links.
  * - Area page: the link up to the whole specialty and the OpenStreetMap credit the boundaries' licence (ODbL) asks for.
  */
 export const AreaLinks = () => {
-  const { area, areaLinks, seoInfo } = useSearch();
+  const { area, filters, seoInfo } = useSearch();
   const { asPath } = useRouter();
   const isApp = useIsNewAppShell();
 
@@ -22,7 +22,7 @@ export const AreaLinks = () => {
 
   if (!area) {
     if (hasUserQuery(asPath)) return null;
-    const links = usableAreaLinks(areaLinks, cleanListingPath(asPath));
+    const links = areaFilterItems(filters);
     if (links.length === 0) return null;
     const names = listingNames((seoInfo as any)?.jsonld, false);
     return (
@@ -32,13 +32,14 @@ export const AreaLinks = () => {
         </Text>
         <ul className="flex flex-wrap gap-2">
           {links.map(link => (
-            <li key={link.slug}>
+            <li key={link.value}>
               <a
-                href={link.href}
+                // the page's own tracking parameters (utm_*…) ride on the filter hrefs; a crawlable link is the clean path
+                href={link.href.split('?')[0]}
                 className="inline-flex items-center min-h-[44px] px-4 text-sm bg-white border rounded-full border-slate-200 text-slate-700 hover:border-primary"
               >
-                {link.name_fa}
-                <span className="text-slate-400"> ({faNumber(link.count)})</span>
+                {link.title}
+                {link.count !== undefined && <span className="text-slate-400"> ({faNumber(link.count)})</span>}
               </a>
             </li>
           ))}
