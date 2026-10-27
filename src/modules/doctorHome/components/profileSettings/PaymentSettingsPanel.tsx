@@ -79,17 +79,15 @@ const usePaymentAccount = () => {
 };
 
 const bankIcons = new Map<string, LucideIcon>();
-/** A round badge in the bank's color with its first letters: the icon slot of a saved account. */
+/** The bank's logo in the icon slot of a saved account; a plain bank glyph when the bank (or its logo) is unknown. */
 const bankIcon = (bank: IranBank | null): LucideIcon => {
-  const key = bank?.name ?? '';
+  const key = bank?.logo ?? '';
   const cached = bankIcons.get(key);
   if (cached) return cached;
-  const label = bank ? bank.name.replace(/^(بانک|مؤسسه)\s/, '').slice(0, 2) : '';
   const Icon = () =>
-    bank ? (
-      <span className="flex h-full w-full items-center justify-center rounded-full text-[11px] font-bold text-white" style={{ background: bank.color }}>
-        {label}
-      </span>
+    bank?.logo ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={bank.logo} alt={bank.name} className="h-full w-full object-contain" />
     ) : (
       <Landmark size={20} strokeWidth={1.8} className="text-white" aria-hidden />
     );
@@ -106,7 +104,7 @@ const BankAccountRow = ({ item, onOpen }: { item: BankAccount; onOpen: () => voi
   return (
     <SettingsRow
       icon={bankIcon(bank)}
-      iconColor={bank ? 'bg-transparent' : 'bg-sky-500'}
+      iconColor={bank?.logo ? 'bg-white' : 'bg-sky-500'}
       title={bank?.name ?? 'حساب بانکی'}
       subtitle={<Latin>{accountNumber(item)}</Latin>}
       onClick={onOpen}

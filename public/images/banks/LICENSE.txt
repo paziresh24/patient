@@ -1,0 +1,2 @@
+Bank logos: IranianBankLogos by Web Design Iran (https://github.com/amastaneh/IranianBankLogos), ISC license.
+Resized to 96px. Logos are trademarks of their banks.

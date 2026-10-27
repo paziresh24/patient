@@ -1,6 +1,16 @@
-export type IranBank = { name: string; color: string };
+export type IranBank = { name: string; color: string; logo?: string };
 
-const bank = (name: string, color: string): IranBank => ({ name, color });
+/** Logo file (public/images/banks/<slug>.png) by bank name. */
+const LOGO: Record<string, string> = {
+  'بانک صادرات': 'bsi', 'بانک ملت': 'mellat', 'بانک تجارت': 'tejarat', 'بانک ملی': 'bmi', 'بانک سپه': 'sepah',
+  'بانک کشاورزی': 'bki', 'بانک پارسیان': 'parsian', 'بانک مسکن': 'maskan', 'بانک رفاه': 'rb', 'اقتصاد نوین': 'en',
+  'بانک انصار': 'ansar', 'بانک پاسارگاد': 'bpi', 'بانک سامان (بلو)': 'sb', 'بانک سینا': 'sina', 'پست بانک': 'post',
+  'بانک قوامین': 'ghbi', 'توسعه تعاون': 'tt', 'بانک شهر': 'shahr', 'بانک آینده': 'ba', 'بانک سرمایه': 'sarmayeh',
+  'بانک دی': 'day', 'بانک حکمت': 'hi', 'ایران‌زمین': 'iz', 'بانک کارآفرین': 'kar', 'بانک گردشگری': 'tourism',
+  'صنعت و معدن': 'bim', 'توسعه صادرات': 'edbi', 'بانک خاورمیانه': 'me', 'بانک رسالت': 'resalat',
+  'بانک مهر ایران': 'mehriran', 'مؤسسه ملل': 'melal',
+};
+const bank = (name: string, color: string): IranBank => ({ name, color, logo: LOGO[name] ? `/images/banks/${LOGO[name]}.png` : undefined });
 
 /** First six digits of a card number → the issuing bank. */
 const BY_BIN: Record<string, IranBank> = {
