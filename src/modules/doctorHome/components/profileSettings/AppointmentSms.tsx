@@ -15,7 +15,7 @@ import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Check, FileText, MessageSquarePlus, Plus, Wallet, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -203,11 +203,26 @@ export const AppointmentSmsSection = () => {
         </>
       )}
       <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
-        <div className="px-5 pb-6 pt-1 text-center">
-          <p className="text-[15px] font-semibold leading-7 text-[#222]">پیامک فعال شد</p>
-          <p className="mt-2 text-[14px] leading-7 text-[#555]">
-            هزینهٔ هر پیامکِ ارسالی از این سرویس {SMS_PRICE_TOMAN} تومان است و پایان هر ماه برای شما فاکتور صادر می‌شود.
-          </p>
+        <div className="px-5 pb-6 pt-2">
+          <div className="flex flex-col items-center text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <Check size={28} strokeWidth={2.6} aria-hidden />
+            </span>
+            <p className="mt-3 text-[18px] font-bold leading-8 text-[#222]">پیامک فعال شد</p>
+            <p className="text-[13px] leading-6 text-[#8a8a8a]">از این پس برای نوبت‌ها ارسال می‌شود.</p>
+          </div>
+          <div className="mt-4 divide-y divide-black/[0.06] overflow-hidden rounded-[14px] bg-[#F5F6F8]">
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <Wallet size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+              <span className="min-w-0 flex-1 text-[14px] text-[#555]">هزینهٔ هر پیامک</span>
+              <span className="text-[16px] font-bold text-[#222]">{SMS_PRICE_TOMAN} تومان</span>
+            </div>
+            <div className="flex items-center gap-3 px-4 py-3.5">
+              <FileText size={20} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+              <span className="min-w-0 flex-1 text-[14px] text-[#555]">پرداخت</span>
+              <span className="text-[14px] font-semibold text-[#222]">پایان هر ماه، با فاکتور</span>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => setCostSheetOpen(false)}
