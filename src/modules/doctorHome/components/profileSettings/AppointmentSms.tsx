@@ -196,7 +196,7 @@ export const AppointmentSmsSection = () => {
                           onClick={() => requestToggle(event, name, !on)}
                           className="inline-flex h-full items-center gap-1 ps-2 pe-2.5 active:opacity-70"
                         >
-                          {on ? <Check size={13} strokeWidth={2.8} aria-hidden /> : <Plus size={13} strokeWidth={2.4} aria-hidden />}
+                          {!on && <Plus size={13} strokeWidth={2.4} aria-hidden />}
                           {short}
                         </button>
                         {on && (
