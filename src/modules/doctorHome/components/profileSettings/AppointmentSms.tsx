@@ -227,19 +227,22 @@ export const AppointmentSmsSection = () => {
             ) : secretary.isSuccess ? (
               <>
                 پیامک منشی به شمارهٔ{' '}
-                {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود.{' '}
+                {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود
+                {' '}(
                 <button
                   type="button"
                   onClick={() => setSecretarySheet({ open: true, enableEvent: null })}
                   className="font-semibold text-primary active:opacity-70"
                 >
-                  {secretary.data ? 'ویرایش شماره' : 'ثبت شماره'}
+                  {secretary.data ? 'تغییر شماره' : 'ثبت شماره'}
                 </button>
+                ).
               </>
             ) : (
               'پیامک منشی به شمارهٔ ثبت‌شدهٔ او می‌رود.'
             )}
-            {' '}برای ویرایش متن هر پیامک، روی مداد کنار آن بزنید.
+            <br />
+            متن هر پیامک را با مداد کنار آن ویرایش کنید.
           </p>
         </>
       )}
@@ -285,6 +288,8 @@ const AppointmentSmsEditor = () => {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { userId, rules, catalog } = useSmsData();
+  const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
+  const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
   const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
   const param = typeof router.query[QUERY_KEY] === 'string' ? (router.query[QUERY_KEY] as string) : null;
   const isNew = param === 'new' || !!param?.startsWith('new:');
@@ -446,6 +451,16 @@ const AppointmentSmsEditor = () => {
             </>
           )}
 
+          {receiver === 'assistant' && (
+            <SettingsSection>
+              <SettingsRow
+                title="شمارهٔ منشی"
+                value={secretary.data ? <bdi dir="ltr">{secretary.data}</bdi> : 'ثبت‌نشده'}
+                onClick={() => setSecretarySheetOpen(true)}
+              />
+            </SettingsSection>
+          )}
+
           <SettingsSection title="متن پیامک">
             <label className="block px-4 py-2">
               <textarea
@@ -512,6 +527,7 @@ const AppointmentSmsEditor = () => {
           />
         </div>
       </SettingsBarActionHost>
+      <SecretaryNumberSheet open={secretarySheetOpen} onOpenChange={setSecretarySheetOpen} current={secretary.data ?? ''} />
     </div>
   );
 };
