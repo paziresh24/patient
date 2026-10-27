@@ -215,29 +215,30 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
         // Same chips as the appointment-SMS receivers: pick the account, the settings below follow it.
-        <SettingsSection footer="هر حساب بانک و تسویهٔ جدا دارد؛ تنظیمات زیر برای حساب انتخاب‌شده است.">
-          <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
-            <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">حساب مالی</span>
-            {(accounts.data ?? []).map(item => {
-              const on = item.uniqueid === current.uniqueid;
-              return (
-                <button
-                  key={item.uniqueid}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => select(item.uniqueid)}
-                  className={classNames(
-                    'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-3 text-[12.5px] font-medium transition-colors duration-150 active:opacity-70',
-                    on ? 'border-primary bg-primary text-white' : 'border-[#d6d6d6] bg-white text-[#666]',
-                  )}
-                >
-                  {item.type === 'centerid' ? <Building2 size={13} strokeWidth={2.2} aria-hidden /> : <UserRound size={13} strokeWidth={2.2} aria-hidden />}
-                  {tabLabel(item, isDoctor)}
-                </button>
-              );
-            })}
-          </div>
-        </SettingsSection>
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          {(accounts.data ?? []).map(item => {
+            const on = item.uniqueid === current.uniqueid;
+            return (
+              <button
+                key={item.uniqueid}
+                type="button"
+                aria-pressed={on}
+                onClick={() => select(item.uniqueid)}
+                className={classNames(
+                  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors duration-150 active:opacity-70',
+                  on ? 'border-primary bg-primary text-white' : 'border-[#d6d6d6] bg-white text-[#666]',
+                )}
+              >
+                {item.type === 'centerid' ? (
+                  <Building2 size={13} strokeWidth={2.2} aria-hidden />
+                ) : (
+                  <UserRound size={13} strokeWidth={2.2} aria-hidden />
+                )}
+                {tabLabel(item, isDoctor)}
+              </button>
+            );
+          })}
+        </div>
       )}
 
       {(bankList.length > 0 || active) && (
@@ -326,7 +327,11 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         {bankList.map(item => (
           <BankAccountRow key={String(item.accountid)} item={item} onOpen={() => setDetail(item)} />
         ))}
-        <SettingsActionRow icon={Plus} title={bankList.length ? 'افزودن حساب بانکی دیگر' : 'افزودن حساب بانکی'} onClick={() => setAddAccountOpen(true)} />
+        <SettingsActionRow
+          icon={Plus}
+          title={bankList.length ? 'افزودن حساب بانکی دیگر' : 'افزودن حساب بانکی'}
+          onClick={() => setAddAccountOpen(true)}
+        />
       </SettingsSection>
       <DsDrawer
         open={!!detail}
@@ -398,7 +403,6 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   );
 };
 
-
 /** Does a saved account already hold this card? Saved cards may come masked («603799******1234»), so a star matches any digit. */
 const sameCard = (saved: string | undefined, card: string) => {
   const mask = String(saved ?? '').replace(/[\s-]/g, '');
@@ -407,7 +411,10 @@ const sameCard = (saved: string | undefined, card: string) => {
 };
 
 const sameIban = (saved: string | undefined, iban: string) =>
-  String(saved ?? '').replace(/\s/g, '').toUpperCase().replace(/^IR/, '') === iban;
+  String(saved ?? '')
+    .replace(/\s/g, '')
+    .toUpperCase()
+    .replace(/^IR/, '') === iban;
 
 const DUPLICATE_CARD = 'این شماره کارت قبلاً برای همین حساب ثبت شده است.';
 const DUPLICATE_IBAN = 'این شماره شبا قبلاً برای همین حساب ثبت شده است.';
@@ -424,7 +431,11 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
   const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
   const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
   const mobile = String((info as any).cell ?? info.username ?? '');
-  const saved = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), { enabled: !!current, retry: 1, staleTime: 15_000 });
+  const saved = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
+    enabled: !!current,
+    retry: 1,
+    staleTime: 15_000,
+  });
   const duplicate = valid && (saved.data ?? []).some(account => sameCard(account.cardid, card));
 
   const save = useMutation(() => addBankAccountByCard(current!, card), {
@@ -479,7 +490,11 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
   const [inquiry, setInquiry] = useState<IbanInquiry | null>(null);
   const [error, setError] = useState('');
   const valid = iban.length === IBAN_LENGTH;
-  const savedAccounts = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), { enabled: !!current, retry: 1, staleTime: 15_000 });
+  const savedAccounts = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
+    enabled: !!current,
+    retry: 1,
+    staleTime: 15_000,
+  });
   const duplicate = valid && (savedAccounts.data ?? []).some(account => sameIban(account.iban, iban));
   const inquiryFailed = 'خطا در عملیات استعلام. لطفا شماره شبا را بررسی کرده و مجددا تلاش نمایید';
 
@@ -501,7 +516,9 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsSection footer={error || duplicate ? <ErrorText>{error || DUPLICATE_IBAN}</ErrorText> : 'شبا را بدون IR و فقط ۲۴ رقم وارد کنید.'}>
+      <SettingsSection
+        footer={error || duplicate ? <ErrorText>{error || DUPLICATE_IBAN}</ErrorText> : 'شبا را بدون IR و فقط ۲۴ رقم وارد کنید.'}
+      >
         <SettingsInput
           aria-label="شمارهٔ شبا"
           type="tel"
@@ -518,7 +535,13 @@ export const PaymentIbanPanel = ({ onClose, onOpen }: Props) => {
           }}
         />
         {!inquiry && (
-          <SettingsActionRow icon={Search} title="استعلام" disabled={!valid || duplicate} loading={inquire.isLoading} onClick={() => inquire.mutate()} />
+          <SettingsActionRow
+            icon={Search}
+            title="استعلام"
+            disabled={!valid || duplicate}
+            loading={inquire.isLoading}
+            onClick={() => inquire.mutate()}
+          />
         )}
       </SettingsSection>
       {inquiry && (
