@@ -216,34 +216,6 @@ export const AppointmentSmsSection = () => {
               </SettingsSection>
             );
           })}
-          <p className="px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-            {secretary.isError ? (
-              <>
-                شمارهٔ منشی خوانده نشد.{' '}
-                <button type="button" onClick={() => secretary.refetch()} className="font-semibold text-primary active:opacity-70">
-                  تلاش دوباره
-                </button>
-              </>
-            ) : secretary.isSuccess ? (
-              <>
-                پیامک منشی به شمارهٔ{' '}
-                {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود
-                {' '}(
-                <button
-                  type="button"
-                  onClick={() => setSecretarySheet({ open: true, enableEvent: null })}
-                  className="font-semibold text-primary active:opacity-70"
-                >
-                  {secretary.data ? 'تغییر شماره' : 'ثبت شماره'}
-                </button>
-                ).
-              </>
-            ) : (
-              'پیامک منشی به شمارهٔ ثبت‌شدهٔ او می‌رود.'
-            )}
-            <br />
-            متن هر پیامک را با مداد کنار آن ویرایش کنید.
-          </p>
         </>
       )}
       <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
