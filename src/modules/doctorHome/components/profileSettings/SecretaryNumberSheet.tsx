@@ -1,3 +1,6 @@
+import { SETTINGS_PAGE_BG, SettingsButton, SettingsInput, SettingsSection } from '@/common/components/settings/settingsList';
+import classNames from '@/common/utils/classNames';
+import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -13,7 +16,12 @@ type Props = {
   onSaved?: (number: string) => void;
 };
 
-/** Asks for (or edits) the secretary's mobile and saves it; one sheet shared by the SMS settings and the account screen. */
+const ErrorText = ({ children }: { children: string }) => <span className="text-red-500">{children}</span>;
+
+/**
+ * Asks for (or edits) the secretary's mobile and saves it; one sheet shared by the SMS settings and the account screen.
+ * The field is the same SettingsInput (and the same phone behaviour) as «تغییر شمارهٔ ورود» — no private input style.
+ */
 export const SecretaryNumberSheet = ({ open, onOpenChange, current = '', onSaved }: Props) => {
   const queryClient = useQueryClient();
   const [value, setValue] = useState(current);
@@ -50,30 +58,31 @@ export const SecretaryNumberSheet = ({ open, onOpenChange, current = '', onSaved
 
   return (
     <DsDrawer open={open} onOpenChange={onOpenChange} title="شمارهٔ منشی" description="شمارهٔ موبایل منشی برای پیامک نوبت">
-      <div className="px-5 pb-5 pt-1">
-        <p className="text-[13px] leading-6 text-[#6b6b6b]">پیامک نوبت‌ها به این شماره می‌رود.</p>
-        <input
-          ref={input}
-          dir="ltr"
-          inputMode="numeric"
-          type="tel"
-          maxLength={14}
-          value={value}
-          placeholder="09123456789"
-          onChange={event => setValue(event.target.value)}
-          onKeyDown={event => event.key === 'Enter' && submit()}
-          className="mt-3 h-12 w-full rounded-[12px] border border-[#d9d9d9] bg-white px-4 text-center text-[17px] tracking-wider text-[#222] outline-none focus:border-primary"
-          aria-label="شمارهٔ موبایل منشی"
-        />
-        {touched && !valid && <p className="mt-1.5 text-[12px] text-red-600">شمارهٔ موبایل را درست وارد کنید (مثل ۰۹۱۲۳۴۵۶۷۸۹).</p>}
-        <button
-          type="button"
-          onClick={submit}
-          disabled={save.isLoading}
-          className="mt-4 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90 disabled:opacity-60"
+      <div className={classNames('flex flex-col gap-3 px-3 pb-4 pt-3', SETTINGS_PAGE_BG)}>
+        <SettingsSection
+          title="شمارهٔ موبایل منشی"
+          footer={touched && !valid ? <ErrorText>شمارهٔ موبایل را درست وارد کنید (مثل ۰۹۱۲۳۴۵۶۷۸۹)</ErrorText> : 'پیامک نوبت‌ها به این شماره می‌رود'}
         >
-          {save.isLoading ? 'در حال ذخیره…' : 'ذخیره'}
-        </button>
+          <SettingsInput
+            ref={input}
+            aria-label="شمارهٔ موبایل منشی"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={11}
+            value={value}
+            placeholder="09123456789"
+            error={touched && !valid}
+            onKeyDown={event => event.key === 'Enter' && submit()}
+            onValueChange={next => {
+              setValue(normalizeDigitInput(next, 11));
+              setTouched(false);
+            }}
+          />
+        </SettingsSection>
+        <SettingsButton onClick={submit} loading={save.isLoading}>
+          ذخیره
+        </SettingsButton>
       </div>
     </DsDrawer>
   );

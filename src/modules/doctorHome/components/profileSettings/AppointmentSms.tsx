@@ -217,16 +217,29 @@ export const AppointmentSmsSection = () => {
             );
           })}
           <p className="px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-            پیامک منشی به شمارهٔ{' '}
-            {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود.{' '}
-            <button
-              type="button"
-              onClick={() => setSecretarySheet({ open: true, enableEvent: null })}
-              className="font-semibold text-primary active:opacity-70"
-            >
-              {secretary.data ? 'ویرایش شماره' : 'ثبت شماره'}
-            </button>
-            . برای ویرایش متن هر پیامک، روی مداد کنار آن بزنید.
+            {secretary.isError ? (
+              <>
+                شمارهٔ منشی خوانده نشد.{' '}
+                <button type="button" onClick={() => secretary.refetch()} className="font-semibold text-primary active:opacity-70">
+                  تلاش دوباره
+                </button>
+              </>
+            ) : secretary.isSuccess ? (
+              <>
+                پیامک منشی به شمارهٔ{' '}
+                {secretary.data ? <bdi dir="ltr" className="font-semibold text-[#555]">{secretary.data}</bdi> : 'ثبت‌نشدهٔ منشی'} می‌رود.{' '}
+                <button
+                  type="button"
+                  onClick={() => setSecretarySheet({ open: true, enableEvent: null })}
+                  className="font-semibold text-primary active:opacity-70"
+                >
+                  {secretary.data ? 'ویرایش شماره' : 'ثبت شماره'}
+                </button>
+              </>
+            ) : (
+              'پیامک منشی به شمارهٔ ثبت‌شدهٔ او می‌رود.'
+            )}
+            {' '}برای ویرایش متن هر پیامک، روی مداد کنار آن بزنید.
           </p>
         </>
       )}
