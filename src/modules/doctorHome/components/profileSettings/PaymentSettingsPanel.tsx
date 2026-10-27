@@ -55,13 +55,13 @@ const apiError = (error: unknown, fallback: string) => ((error as any)?.response
 
 const groupCard = (card?: string) => (card ? card.replace(/(\d{4})(?=\d)/g, '$1 ') : '');
 
-const accountLabel = (account: PayAccount, isDoctor: boolean) =>
-  isDoctor && account.account === 'p24' ? `ویزیت آنلاین ${account.name}` : account.name;
+/** Short name for a tab: «ویزیت آنلاین» for the doctor's own online account, the center's name otherwise. */
+const tabLabel = (account: PayAccount, isDoctor: boolean) => (isDoctor && account.account === 'p24' ? 'ویزیت آنلاین' : account.name);
 
 /** A 403 from the register call means the legal profile is missing (the Katibe page opens it then). */
 const needsProfile = (error: unknown) => (error as any)?.response?.status === 403;
 
-/** The accounts the doctor manages money for, and the one picked (the last one by default, like Katibe). */
+/** The accounts the doctor manages money for, and the one picked: the online-visit account first, else the first in the list. */
 const usePaymentAccount = () => {
   const info = useUserInfoStore(state => state.info);
   const userId = String(info.id ?? '');
@@ -69,7 +69,7 @@ const usePaymentAccount = () => {
   const accounts = useQuery(payAccountsKey(userId), () => getPayAccounts(userId), { enabled: !!userId, retry: 1, staleTime: 0 });
   const current = useMemo<PayAccount | null>(() => {
     const all = accounts.data ?? [];
-    return all.find(item => item.uniqueid === selected) ?? all[all.length - 1] ?? null;
+    return all.find(item => item.uniqueid === selected) ?? all.find(item => item.type !== 'centerid') ?? all[0] ?? null;
   }, [accounts.data, selected]);
   return { info, accounts, current, isDoctor: Boolean((info as any).is_doctor) };
 };
@@ -204,9 +204,18 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   return (
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
-        <div role="tablist" aria-label="حساب" className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]">
+        // One segmented control: the account names share the width, the active one is a raised white tab.
+        <div
+          role="tablist"
+          aria-label="حساب"
+          className={classNames(
+            'flex gap-1 rounded-[12px] bg-black/[0.07] p-1',
+            accounts.data!.length > 3 && 'overflow-x-auto [scrollbar-width:none]',
+          )}
+        >
           {accounts.data!.map(item => {
             const on = item.uniqueid === current.uniqueid;
+            const Icon = item.type === 'centerid' ? Building2 : UserRound;
             return (
               <button
                 key={item.uniqueid}
@@ -215,12 +224,13 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
                 aria-selected={on}
                 onClick={() => select(item.uniqueid)}
                 className={classNames(
-                  'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors duration-150',
-                  on ? 'bg-primary text-white' : 'bg-white text-[#222] active:bg-black/[0.06]',
+                  'flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-[9px] px-3 text-[13.5px] transition-all duration-150',
+                  accounts.data!.length > 3 ? 'min-w-[130px] shrink-0' : 'flex-1',
+                  on ? 'bg-white font-semibold text-primary shadow-[0_1px_3px_rgba(0,0,0,0.12)]' : 'text-[#555] active:bg-black/[0.05]',
                 )}
               >
-                {item.type === 'centerid' ? <Building2 size={16} aria-hidden /> : <UserRound size={16} aria-hidden />}
-                <span className="max-w-[200px] truncate">{accountLabel(item, isDoctor)}</span>
+                <Icon size={16} strokeWidth={on ? 2.2 : 1.8} className="shrink-0" aria-hidden />
+                <span className="truncate">{tabLabel(item, isDoctor)}</span>
               </button>
             );
           })}
