@@ -122,7 +122,6 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   const [detail, setDetail] = useState<BankAccount | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [settlementAccount, setSettlementAccount] = useState<string | null>(null);
-  const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
 
   const scopeKey = current ?? { id: '', type: 'userid' as const };
@@ -215,36 +214,31 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   return (
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
-        // Same pattern as every other choice in settings: a row showing the current one, a sheet of radio rows to change it.
-        <SettingsSection footer="هر حساب مالی بانک و تسویهٔ جدا دارد؛ همهٔ تنظیمات این صفحه برای حساب انتخاب‌شده است.">
-          <SettingsRow
-            icon={current.type === 'centerid' ? Building2 : UserRound}
-            iconColor="bg-sky-500"
-            title="حساب مالی"
-            value={tabLabel(current, isDoctor)}
-            onClick={() => setAccountPickerOpen(true)}
-          />
+        // Same chips as the appointment-SMS receivers: pick the account, the settings below follow it.
+        <SettingsSection footer="هر حساب بانک و تسویهٔ جدا دارد؛ تنظیمات زیر برای حساب انتخاب‌شده است.">
+          <div className="flex flex-wrap items-center gap-1.5 px-4 py-3">
+            <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">حساب مالی</span>
+            {(accounts.data ?? []).map(item => {
+              const on = item.uniqueid === current.uniqueid;
+              return (
+                <button
+                  key={item.uniqueid}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => select(item.uniqueid)}
+                  className={classNames(
+                    'inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-3 text-[12.5px] font-medium transition-colors duration-150 active:opacity-70',
+                    on ? 'border-primary bg-primary text-white' : 'border-[#d6d6d6] bg-white text-[#666]',
+                  )}
+                >
+                  {item.type === 'centerid' ? <Building2 size={13} strokeWidth={2.2} aria-hidden /> : <UserRound size={13} strokeWidth={2.2} aria-hidden />}
+                  {tabLabel(item, isDoctor)}
+                </button>
+              );
+            })}
+          </div>
         </SettingsSection>
       )}
-      <DsDrawer open={accountPickerOpen} onOpenChange={setAccountPickerOpen} title="انتخاب حساب" description="حسابی که تنظیمات پرداخت برای آن نمایش داده می‌شود">
-        <div className={classNames('px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
-          <SettingsSection>
-            {(accounts.data ?? []).map(item => (
-              <SettingsRow
-                key={item.uniqueid}
-                icon={item.type === 'centerid' ? Building2 : UserRound}
-                iconColor="bg-sky-500"
-                title={tabLabel(item, isDoctor)}
-                end={<SettingsRadio checked={item.uniqueid === current.uniqueid} />}
-                onClick={() => {
-                  select(item.uniqueid);
-                  setAccountPickerOpen(false);
-                }}
-              />
-            ))}
-          </SettingsSection>
-        </div>
-      </DsDrawer>
 
       {(bankList.length > 0 || active) && (
         <SettingsSection
