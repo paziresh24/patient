@@ -5,17 +5,21 @@ import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
-import { AreaInfo, AreaLink, isAreaInfo } from '../functions/areaPages';
+import { AreaInfo, isAreaInfo } from '../functions/areaPages';
 
 type Filter = {
   items: {
-    count: number;
+    count?: number;
     title: string;
     value: string;
+    /** DR-43: the neighbourhood group's items are page paths (plain `<a href>`), not query values. */
+    href?: string;
   }[];
   name: string;
   title: string;
   type: 'radio' | 'switch' | 'slider_with_count';
+  /** DR-43: only on the neighbourhood group of an area page — the parent listing with the same query. */
+  reset_href?: string;
 };
 
 export type Category = {
@@ -133,7 +137,6 @@ export const useSearch = () => {
     footers = undefined,
     promoted_online_visit: promotedOnlineVisit = undefined,
     area: rawArea = undefined,
-    area_links: areaLinks = undefined,
   }: {
     search: Search | undefined;
     filters: Filter[];
@@ -144,7 +147,6 @@ export const useSearch = () => {
     footers: Footers | undefined;
     promoted_online_visit?: PromotedOnlineVisit;
     area?: AreaInfo;
-    area_links?: AreaLink[];
   } = useMemo(() => {
     return searchRequest.data ?? {};
   }, [searchRequest.data]);
@@ -260,7 +262,6 @@ export const useSearch = () => {
     footers,
     seoInfo,
     area,
-    areaLinks: area ? undefined : areaLinks,
     selectedCategory,
     selectedSubCategory,
     searchCity,

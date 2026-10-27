@@ -1,4 +1,4 @@
-import { areaSheetLinks, hasActiveFilter, areaEmptyTitle, areaRouteOf, hasUserQuery, parentListingHref, userQueryString, specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, usableAreaLinks } from './areaPages';
+import { hasActiveFilter, areaEmptyTitle, areaRouteOf, hasUserQuery, parentListingHref, userQueryString, specialtyWithCity, areaItemListName, listingPageJsonLds, areaCanonicalUrl, areaRobots, cleanListingPath, isAreaInfo, listingNames, parentListingPath, areaFilterItems, areaResetHref } from './areaPages';
 import { areaPageResponse, parentPageResponse } from '../__fixtures__/areaPages';
 
 describe('areaPages', () => {
@@ -48,30 +48,39 @@ describe('areaPages', () => {
     expect(listingNames([{ name: 'x' }], false)).toBeNull();
   });
 
-  it('links: keeps good ones, rebuilds href from the slug, drops anything unsafe', () => {
-    const links = usableAreaLinks(
-      [
-        ...parentPageResponse.area_links,
-        { slug: 'x y', name_fa: 'bad slug', count: 5 },
-        { slug: 'zero', name_fa: 'zero', count: 0 },
-        { slug: 'noname', name_fa: '', count: 3 },
-        { slug: 'evil', name_fa: 'evil', count: 3, href: 'javascript:alert(1)' },
-        { slug: 'ext', name_fa: 'ext', count: 3, href: '//evil.com/s/a/b/c/' },
-      ],
-      '/s/tehran/dermatology/',
+  it('filter items: keeps good ones as given, drops anything unsafe', () => {
+    const group = (items: unknown[]) => [{ name: 'gender', items: [] }, { name: 'area', type: 'radio', items }];
+    const good = parentPageResponse.filters[0].items;
+    const items = areaFilterItems(
+      group([
+        ...good,
+        { title: 'bad slug', value: 'x y', href: '/s/tehran/dermatology/x-y/' },
+        { title: '', value: 'noname', href: '/s/tehran/dermatology/noname/' },
+        { title: 'evil', value: 'evil', href: 'javascript:alert(1)' },
+        { title: 'ext', value: 'ext', href: '//evil.com/s/a/b/c/' },
+        { title: 'off', value: 'off', href: 'https://evil.com/s/tehran/dermatology/off/' },
+        { title: 'filtered', value: 'filtered', href: '/s/tehran/dermatology/filtered/?freeturn=today' },
+        { title: 'zero', value: 'zero', count: 0, href: '/s/tehran/dermatology/zero/' },
+      ]),
     );
-    expect(links.map(l => [l.slug, l.href])).toEqual([
-      ['vanak', '/s/tehran/dermatology/vanak/'],
-      ['saadat-abad', '/s/tehran/dermatology/saadat-abad/'],
-      ['evil', '/s/tehran/dermatology/evil/'],
-      ['ext', '/s/tehran/dermatology/ext/'],
+    expect(items.map(l => [l.value, l.href, l.count])).toEqual([
+      ['vanak', '/s/tehran/dermatology/vanak/', 12],
+      ['saadat-abad', '/s/tehran/dermatology/saadat-abad/', 4],
+      ['filtered', '/s/tehran/dermatology/filtered/?freeturn=today', undefined],
+      ['zero', '/s/tehran/dermatology/zero/', undefined],
     ]);
-    // an API href for another city/specialty is ignored: the link stays under this listing
-    expect(usableAreaLinks([{ slug: 'vanak', name_fa: 'ونک', count: 3, href: '/s/isfahan/dentist/vanak/' }], '/s/tehran/dermatology/')[0].href).toBe(
-      '/s/tehran/dermatology/vanak/',
-    );
-    expect(usableAreaLinks(undefined, '/s/tehran/dermatology/')).toEqual([]);
-    expect(usableAreaLinks('x', '/s/tehran/dermatology/')).toEqual([]);
+    expect(areaFilterItems(undefined)).toEqual([]);
+    expect(areaFilterItems('x')).toEqual([]);
+    expect(areaFilterItems([{ name: 'gender', items: [] }])).toEqual([]);
+  });
+
+  it('reset_href: only a parent listing path', () => {
+    const g = (reset_href: unknown) => [{ name: 'area', items: [], reset_href }];
+    expect(areaResetHref(g('/s/tehran/dermatology/?freeturn=today'))).toBe('/s/tehran/dermatology/?freeturn=today');
+    expect(areaResetHref(g('/s/tehran/dermatology/saadat-abad/'))).toBeUndefined();
+    expect(areaResetHref(g('//evil.com/'))).toBeUndefined();
+    expect(areaResetHref(g(undefined))).toBeUndefined();
+    expect(areaResetHref(undefined)).toBeUndefined();
   });
 });
 
@@ -182,14 +191,5 @@ describe('tracking parameters vs real filters (DR-43 e2e)', () => {
     expect(areaRouteOf(['tehran', 'dermatology', 'evin'])).toEqual({ city: 'tehran', gexp: 'dermatology', area: 'evin' });
     for (const bad of [['tehran', 'dermatology'], ['a', 'b', 'c', 'd'], ['tehran', 'dermatology', 'ا'], ['tehran', 'dermatology', 'x y'], undefined, 'tehran'])
       expect(areaRouteOf(bad)).toBeNull();
-  });
-});
-
-describe('row chip helpers (DR-43, owner 2026-10-27)', () => {
-  it('sheet links carry the visitor\'s filters, never the page number or tracking', () => {
-    const l = areaSheetLinks(parentPageResponse.area_links, '/s/tehran/dermatology/?freeturn=today&page=3&utm_source=g');
-    expect(l.map(x => x.href)).toEqual(['/s/tehran/dermatology/vanak/?freeturn=today', '/s/tehran/dermatology/saadat-abad/?freeturn=today']);
-    expect(areaSheetLinks(parentPageResponse.area_links, '/s/tehran/dermatology/')[0].href).toBe('/s/tehran/dermatology/vanak/');
-    expect(areaSheetLinks(undefined, '/s/tehran/dermatology/')).toEqual([]);
   });
 });

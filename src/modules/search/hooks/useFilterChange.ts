@@ -4,23 +4,41 @@ import { useSearchRouter } from './useSearchRouter';
 import { useMemo } from 'react';
 import { useSearch } from './useSearch';
 import { useSearchRouting } from './useSearchRouting';
+import { areaResetHref } from '../functions/areaPages';
 
 export const useFilterChange = () => {
   const {
     query: { params, ...queries },
     ...router
   } = useSearchRouter();
-  const { selectedFilters } = useSearch();
+  const { selectedFilters, filters: backendFilters } = useSearch();
   const { changeRoute } = useSearchRouting();
 
   const filters = useMemo(() => merge(queries, selectedFilters), [router.asPath, selectedFilters]);
 
+  // DR-43: the neighbourhood is a PATH filter: choosing one is a link (its item's href), leaving it is the group's reset_href
+  // (the parent listing with the same query) — not a query key to delete.
+  const goTo = (href: string) => {
+    haptic('selection');
+    router.push(href, undefined, { shallow: true, scroll: true });
+  };
+
+  // `area` is merged into `filters` from selected_filters (so the radio shows it checked) but lives in the path, never in the query
+  const withoutArea = (q: Record<string, any>) => {
+    const { area: _area, ...rest } = q;
+    return rest;
+  };
+
   const removeFilter = (name: string) => {
+    if (name === 'area') {
+      const reset = areaResetHref(backendFilters);
+      if (reset) return goTo(reset);
+    }
     haptic('selection');
     delete queries[name];
     delete queries.page;
     changeRoute({
-      query: { ...queries },
+      query: withoutArea(queries),
       previousQueries: false,
     });
   };
@@ -41,10 +59,10 @@ export const useFilterChange = () => {
       };
     }
     changeRoute({
-      query: { ...newQueries },
+      query: withoutArea(newQueries),
       previousQueries: false,
     });
   };
 
-  return { handleChange, filters, removeFilter };
+  return { handleChange, filters, removeFilter, goTo };
 };
