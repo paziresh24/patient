@@ -4,6 +4,7 @@ import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCoun
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
+import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
@@ -66,7 +67,7 @@ export const BottomNavigation = () => {
 
   const isShowDashboard = !customize.partnerKey;
 
-  const isDoctorShell = isDoctor && !customize.partnerKey;
+  const isDoctorShell = useIsDoctorShell();
   // Doctors get the floating pill on the mobile site too (owner, 2026-10-26); everyone else only in the app.
   const isFloating = isAppShell || isDoctorShell;
 
@@ -281,7 +282,7 @@ export const BottomNavigation = () => {
     <div
       data-bottom-nav={isFloating ? 'floating' : 'docked'}
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
-      style={isAppShell ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
+      style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
         'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden',
         // Floating: 58px pill + 12px gap = 4rem + 6px; docked bars follow via html[data-floating-bottom-nav] (utils/newAppShell).
