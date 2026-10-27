@@ -11,11 +11,11 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
+import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, Stethoscope, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -90,10 +90,10 @@ const useSmsData = () => {
   return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
 };
 
-const RECEIVER_ORDER: Array<{ name: string; icon: LucideIcon; color: string; short: string; title: string; footer: string }> = [
-  { name: 'patient', icon: UserRound, color: 'bg-blue-500', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
-  { name: 'assistant', icon: Users, color: 'bg-emerald-500', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
-  { name: 'doctor', icon: Stethoscope, color: 'bg-rose-500', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
+const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
+  { name: 'patient', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
+  { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
+  { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_WHEN: Record<string, string> = {
   'submit-book': 'وقتی نوبت ثبت شد',
@@ -151,27 +151,46 @@ export const AppointmentSmsSection = () => {
       {!rules.isLoading && (
         <>
           {EVENT_ORDER.map(event => {
+            const { icon: Icon } = eventIcon(event);
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+            const active = receivers.filter(({ name }) => find(event, name) >= 0);
             return (
               <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
-                {receivers.map(({ name, short, title, icon: ReceiverIcon, color }) => {
+                <div className="flex flex-wrap items-center gap-2 px-4 pb-2 pt-1">
+                  <Icon size={18} strokeWidth={1.9} className="text-[#6d7883]" aria-hidden />
+                  <span className="text-[13px] text-[#8a8a8a]">پیامک برای</span>
+                  {receivers.map(({ name, short, title }) => {
+                    const on = find(event, name) >= 0;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`${eventLabel(event)}، ${title}`}
+                        onClick={() => toggle.mutate({ event, receiver: name, on: !on })}
+                        className={classNames(
+                          'inline-flex h-9 items-center gap-1.5 rounded-full border ps-2.5 pe-3.5 text-[14px] font-medium',
+                          'transition-all duration-150 active:scale-95',
+                          on
+                            ? 'border-primary bg-primary text-white shadow-[0_2px_8px_rgba(59,130,246,0.35)]'
+                            : 'border-dashed border-[#c9c9c9] bg-white text-[#555]',
+                        )}
+                      >
+                        {on ? <Check size={16} strokeWidth={2.6} aria-hidden /> : <Plus size={16} strokeWidth={2.2} aria-hidden />}
+                        {short}
+                      </button>
+                    );
+                  })}
+                </div>
+                {active.map(({ name, short }) => {
                   const index = find(event, name);
                   const rule = list[index];
                   return (
                     <SettingsRow
                       key={name}
-                      icon={ReceiverIcon}
-                      iconColor={color}
-                      title={`پیامک به ${short}`}
-                      subtitle={rule ? stripContent(rule.content) : undefined}
-                      onClick={() => open(rule ? String(index) : `new:${event}:${name}`)}
-                      end={
-                        <RowSwitch
-                          checked={!!rule}
-                          label={`${eventLabel(event)}، ${title}`}
-                          onChange={on => toggle.mutate({ event, receiver: name, on })}
-                        />
-                      }
+                      title={`متن پیامک ${short}`}
+                      subtitle={stripContent(rule.content)}
+                      onClick={() => open(String(index))}
                     />
                   );
                 })}
@@ -179,7 +198,7 @@ export const AppointmentSmsSection = () => {
             );
           })}
           <p className="px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-            پیامک منشی به شمارهٔ ثبت‌شده در اطلاعات مطب می‌رود. برای ویرایش متن، روی ردیف همان پیامک بزنید.
+            پیامک منشی به شمارهٔ ثبت‌شده در اطلاعات مطب می‌رود. برای ویرایش متن، روی ردیف متن همان پیامک بزنید.
           </p>
         </>
       )}
