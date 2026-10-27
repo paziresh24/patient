@@ -118,6 +118,7 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [settlementAccount, setSettlementAccount] = useState<string | null>(null);
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
 
   const scopeKey = current ?? { id: '', type: 'userid' as const };
   const center = useQuery(payCenterKey(current?.id), () => getPayCenter(current!.id), {
@@ -208,11 +209,11 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
     <div className="flex flex-col gap-3">
       {(accounts.data?.length ?? 0) > 1 && (
         // Same pattern as every other choice in settings: a row showing the current one, a sheet of radio rows to change it.
-        <SettingsSection footer="تنظیمات پرداخت برای حساب انتخاب‌شده اعمال می‌شود.">
+        <SettingsSection footer="هر حساب مالی بانک و تسویهٔ جدا دارد؛ همهٔ تنظیمات این صفحه برای حساب انتخاب‌شده است.">
           <SettingsRow
             icon={current.type === 'centerid' ? Building2 : UserRound}
             iconColor="bg-sky-500"
-            title="حساب"
+            title="حساب مالی"
             value={tabLabel(current, isDoctor)}
             onClick={() => setAccountPickerOpen(true)}
           />
@@ -333,9 +334,32 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
             />
           );
         })}
-        <SettingsActionRow icon={CreditCard} title="ثبت با شماره کارت" onClick={() => onOpen?.('paymentCard')} />
-        <SettingsActionRow icon={Plus} title="ثبت با شماره شبا" onClick={() => onOpen?.('paymentIban')} />
+        <SettingsActionRow icon={Plus} title={bankList.length ? 'افزودن حساب بانکی دیگر' : 'افزودن حساب بانکی'} onClick={() => setAddAccountOpen(true)} />
       </SettingsSection>
+      <DsDrawer open={addAccountOpen} onOpenChange={setAddAccountOpen} title="افزودن حساب بانکی" description="روش ثبت حساب را انتخاب کنید">
+        <div className={classNames('px-3 pb-4 pt-2', SETTINGS_PAGE_BG)}>
+          <SettingsSection>
+            <SettingsRow
+              icon={CreditCard}
+              iconColor="bg-sky-500"
+              title="با شمارهٔ کارت"
+              onClick={() => {
+                setAddAccountOpen(false);
+                onOpen?.('paymentCard');
+              }}
+            />
+            <SettingsRow
+              icon={Landmark}
+              iconColor="bg-teal-500"
+              title="با شمارهٔ شبا"
+              onClick={() => {
+                setAddAccountOpen(false);
+                onOpen?.('paymentIban');
+              }}
+            />
+          </SettingsSection>
+        </div>
+      </DsDrawer>
 
       {isClinic && (
         <SettingsSection title="اطلاعات حقوقی" footer="برای ثبت حساب بانکی مرکز، این اطلاعات لازم است.">
