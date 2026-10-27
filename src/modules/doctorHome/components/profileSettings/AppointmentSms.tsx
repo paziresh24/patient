@@ -56,17 +56,6 @@ const QUERY_KEY = 'sms';
 const PENDING_MS = 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
-const SMS_COST_NOTE_KEY = 'sms-cost-note-seen';
-/** The price is told once per session: someone switching several SMS on in a row is not stopped each time. */
-const takeSmsCostNoteTurn = (): boolean => {
-  try {
-    if (sessionStorage.getItem(SMS_COST_NOTE_KEY)) return false;
-    sessionStorage.setItem(SMS_COST_NOTE_KEY, '1');
-  } catch {
-    // storage blocked: fall through and show it
-  }
-  return true;
-};
 
 const pending = new Map<string, { on: boolean; until: number }>();
 /** For tests: forget switches still waiting for the server. */
@@ -124,6 +113,8 @@ export const AppointmentSmsSection = () => {
   const queryClient = useQueryClient();
   const { userId, rules, rerender } = useSmsData();
   const [costSheetOpen, setCostSheetOpen] = useState(false);
+  // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
+  const costNoteShown = useRef(false);
   const open = (value: string) =>
     router.push({ query: { ...router.query, [QUERY_KEY]: value } }, undefined, { shallow: true, scroll: false });
   const list = rules.data ?? [];
@@ -144,8 +135,11 @@ export const AppointmentSmsSection = () => {
       onMutate: ({ event, receiver, on }) => {
         pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
         rerender();
-        // Turning an SMS on costs money: say so — once per session.
-        if (on && takeSmsCostNoteTurn()) setCostSheetOpen(true);
+        // Turning an SMS on costs money: say so — once per visit.
+        if (on && !costNoteShown.current) {
+          costNoteShown.current = true;
+          setCostSheetOpen(true);
+        }
       },
       onError: (_error, { event, receiver }) => {
         pending.delete(pendingKey(event, receiver));
@@ -216,13 +210,21 @@ export const AppointmentSmsSection = () => {
       )}
       <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
         <div className="px-5 pb-5 pt-1">
-          <p className="text-[14px] leading-7 text-[#333]">
-            هزینهٔ هر پیامک <b>{SMS_PRICE_TOMAN} تومان</b> است و پایان هر ماه برای شما فاکتور صادر می‌شود.
-          </p>
+          <div className="flex items-center gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+              <Check size={22} strokeWidth={2.6} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold leading-6 text-[#222]">پیامک فعال شد</p>
+              <p className="text-[13px] leading-6 text-[#6b6b6b]">
+                هزینهٔ هر پیامک <b className="text-[#222]">{SMS_PRICE_TOMAN} تومان</b>؛ پایان هر ماه با فاکتور حساب می‌شود.
+              </p>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => setCostSheetOpen(false)}
-            className="mt-3 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
+            className="mt-4 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
           >
             متوجه شدم
           </button>
