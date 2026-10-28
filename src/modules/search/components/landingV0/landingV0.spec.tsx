@@ -7,7 +7,8 @@ let query: Record<string, unknown> = { params: ['tehran'] };
 let landing = { isLanding: true, isLoading: false };
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { get SEARCH_LANDING_V0_PERCENT() { return percent; } } }));
-jest.mock('cookies-next', () => ({ getCookie: () => cookie }));
+let previewCookie: string | undefined;
+jest.mock('cookies-next', () => ({ getCookie: (name: string) => (name === 'dr56_preview' ? previewCookie : cookie) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
@@ -22,6 +23,7 @@ const params = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'https
 beforeEach(() => {
   sendEvent.mockClear();
   cookie = 'terminal-1';
+  previewCookie = undefined;
   percent = '100';
   query = { params: ['tehran'] };
   landing = { isLanding: true, isLoading: false };
@@ -161,6 +163,17 @@ describe('DR-56 landing v0 on the page', () => {
     expect(params(link).get('ref')).toBe('search_landing');
     expect(params(link).get('lb')).toBe('doctor_signup');
     expect(params(link).get('lp')).toBe('1');
+  });
+
+  it('shows the landing to the preview cookie at 0%, with events tagged preview', async () => {
+    percent = '0';
+    cookie = undefined;
+    previewCookie = '1';
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    await waitFor(() => expect(sendEvent).toHaveBeenCalled());
+    expect(sendEvent.mock.calls[0][0].event.variant).toBe('preview');
   });
 
   it('does nothing off the landing (a result list)', async () => {

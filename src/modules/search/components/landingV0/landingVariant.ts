@@ -10,7 +10,12 @@
 /** Must match the `argIn.ref` entry of `semantic-core` in semantic-search rules.json (!249). */
 export const LANDING_REF = 'search_landing';
 
-export type LandingArm = 'v0' | 'control';
+/** `preview` = the owner's look before launch (cookie `dr56_preview=1`); outside both arms. */
+export type LandingArm = 'v0' | 'control' | 'preview';
+
+/** The preview cookie, set by hand in the browser; only the exact value 1 counts. */
+export const LANDING_PREVIEW_COOKIE = 'dr56_preview';
+export const isLandingPreview = (cookie: unknown): boolean => cookie === '1';
 
 /** `SEARCH_LANDING_V0_PERCENT`: an integer share 0..100; anything else is 0 (off). */
 export const parseLandingPercent = (raw: unknown): number => {
@@ -36,11 +41,15 @@ export const landingVariant = ({
   terminalId,
   percent,
   isApp,
+  preview = false,
 }: {
   terminalId?: string | null;
   percent: number;
   isApp: boolean;
+  preview?: boolean;
 }): LandingArm | null => {
+  // Shown regardless of the share, and tagged `preview` so the report counts it in neither arm.
+  if (preview) return 'preview';
   if (isApp || !terminalId) return null;
   return landingBucket(terminalId) < percent ? 'v0' : 'control';
 };

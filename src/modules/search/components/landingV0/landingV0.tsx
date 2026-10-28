@@ -33,7 +33,7 @@ import {
   SYMPTOM_TITLE,
   SYMPTOM_VISIBLE,
 } from './landingContent';
-import { LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import { isLandingPreview, LANDING_PREVIEW_COOKIE, LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -78,6 +78,7 @@ const useLandingArm = (eligiblePage: boolean): LandingArm | null | undefined => 
         terminalId: getCookie('terminal_id') as string | undefined,
         percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
         isApp: isPWA() || isNativeWebView(),
+        preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
       }),
     );
   }, [eligiblePage]);
@@ -164,11 +165,11 @@ export const LandingV0Top = () => {
       template,
       city: citySlug,
       turn_type: isConsult ? 'consult' : null,
-      blocks: arm === 'v0' ? blocks : [],
+      blocks: arm === 'control' ? [] : blocks,
     });
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (arm !== 'v0') return null;
+  if (arm !== 'v0' && arm !== 'preview') return null;
   const ctx: LandingCtx = { variant: arm, template, city: citySlug };
 
   const base = `/s/${citySlug}/`;
@@ -281,7 +282,7 @@ export const LandingV0Top = () => {
 export const LandingV0Bottom = () => {
   const { eligiblePage, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage);
-  if (arm !== 'v0') return null;
+  if (arm !== 'v0' && arm !== 'preview') return null;
   const ctx: LandingCtx = { variant: arm, template, city: citySlug };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
