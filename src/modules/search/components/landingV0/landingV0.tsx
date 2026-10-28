@@ -15,7 +15,6 @@ import { isNativeWebView } from '@/common/utils/isNativeWebView';
 import { isPWA } from '@/common/utils/isPwa';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
-import { useSearchStore } from '@/modules/search/store/search';
 import { getCookie } from 'cookies-next';
 import getConfig from 'next/config';
 import Link from 'next/link';
@@ -49,6 +48,9 @@ const ICONS: Record<QuickActionIcon, ComponentType<{ className?: string }>> = {
   office: OfficeIcon,
 };
 
+/** Which arm and landing an event belongs to; sent with every event of this module. */
+type LandingCtx = { variant: LandingArm; template: string; city: string };
+
 const track = (type: string, event: Record<string, unknown>) =>
   splunkInstance('search').sendEvent({ group: 'search_landing', type, event: { config_version: LANDING_CONFIG_VERSION, ...event } });
 
@@ -57,12 +59,13 @@ const useLandingContext = () => {
   const {
     query: { params, ...query },
   } = useSearchRouter();
-  const city = useSearchStore(state => state.city);
   const isConsult = query.turn_type === 'consult';
-  const citySlug = (params as string[] | undefined)?.[0] ?? city?.en_slug;
-  // v0 covers the city landings only (/s/<city>/ with or without ?turn_type=consult).
+  // The city comes from the URL only: /s/?turn_type=consult is a landing too, and the store would
+  // hand it the visitor's saved city. v0 covers /s/<city>/ (with or without ?turn_type=consult).
+  const citySlug = (params as string[] | undefined)?.[0];
   const eligiblePage = isLanding && !isLoading && !!citySlug && citySlug !== 'ir';
-  return { eligiblePage, isConsult, citySlug: citySlug as string };
+  const template = isConsult ? 'consult_city' : 'presence_city';
+  return { eligiblePage, isConsult, citySlug: citySlug as string, template };
 };
 
 /** The arm is decided in the browser (the CDN shares the HTML of /s/*); the hash makes it the same on every call. */
@@ -82,7 +85,7 @@ const useLandingArm = (eligiblePage: boolean): LandingArm | null | undefined => 
 };
 
 /** `landing_block_impression`: at least half of the block on screen for one second, once. */
-const Impression = ({ blockId, position, children }: { blockId: string; position: number; children: ReactNode }) => {
+const Impression = ({ ctx, blockId, position, children }: { ctx: LandingCtx; blockId: string; position: number; children: ReactNode }) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -92,7 +95,7 @@ const Impression = ({ blockId, position, children }: { blockId: string; position
       ([entry]) => {
         if (entry.isIntersecting) {
           timer = setTimeout(() => {
-            track('landing_block_impression', { block_id: blockId, position });
+            track('landing_block_impression', { ...ctx, block_id: blockId, position });
             observer.disconnect();
           }, 1000);
         } else if (timer) clearTimeout(timer);
@@ -104,12 +107,13 @@ const Impression = ({ blockId, position, children }: { blockId: string; position
       if (timer) clearTimeout(timer);
       observer.disconnect();
     };
-  }, [blockId, position]);
+  }, [blockId, position]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={ref}>{children}</div>;
 };
 
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({
+  ctx,
   href,
   block,
   itemType,
@@ -118,6 +122,7 @@ const LandingLink = ({
   className,
   children,
 }: {
+  ctx: LandingCtx;
   href: string;
   block: string;
   itemType: string;
@@ -131,18 +136,17 @@ const LandingLink = ({
     shallow
     scroll
     className={className}
-    onClick={() => track('landing_item_click', { block_id: block, item_type: itemType, item_id: itemId, item_position: position, target_url: href })}
+    onClick={() => track('landing_item_click', { ...ctx, block_id: block, item_type: itemType, item_id: itemId, item_position: position, target_url: href })}
   >
     {children}
   </Link>
 );
 
 export const LandingV0Top = () => {
-  const { eligiblePage, isConsult, citySlug } = useLandingContext();
+  const { eligiblePage, isConsult, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage);
   const [symptomsOpen, setSymptomsOpen] = useState(false);
   const [serviceTab, setServiceTab] = useState<string>(serviceTabs[0].id);
-  const sent = useRef<string | null>(null);
 
   const actions = isConsult ? consultQuickActions : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
@@ -150,11 +154,11 @@ export const LandingV0Top = () => {
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
 
   useEffect(() => {
-    if (!viewKey || sent.current === viewKey) return;
-    sent.current = viewKey;
+    // Runs only when the landing (arm, city, online/in-person) changes: once per landing view.
+    if (!viewKey) return;
     track('landing_view', {
       variant: arm,
-      template: isConsult ? 'consult_city' : 'presence_city',
+      template,
       city: citySlug,
       turn_type: isConsult ? 'consult' : null,
       blocks: arm === 'v0' ? blocks : [],
@@ -162,6 +166,7 @@ export const LandingV0Top = () => {
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (arm !== 'v0') return null;
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
 
   const base = `/s/${citySlug}/`;
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
@@ -169,12 +174,13 @@ export const LandingV0Top = () => {
 
   return (
     <div className="flex flex-col w-full space-y-4" data-testid="landing-v0">
-      <Impression blockId="quick_actions" position={1}>
+      <Impression ctx={ctx} blockId="quick_actions" position={1}>
         <div className="flex overflow-x-auto no-scroll space-s-3 pb-1">
           {actions.map((action, i) => {
             const Icon = ICONS[action.icon];
             return (
               <LandingLink
+                ctx={ctx}
                 key={action.id}
                 href={landingUrl(base + action.path, action.params, 'quick_actions', i + 1)}
                 block="quick_actions"
@@ -199,7 +205,7 @@ export const LandingV0Top = () => {
         </div>
       </Impression>
 
-      <Impression blockId="symptom" position={2}>
+      <Impression ctx={ctx} blockId="symptom" position={2}>
         <Card className="space-y-3 !bg-primary/5 !shadow-none">
           <Text as="h2" fontSize="sm" fontWeight="bold">
             {SYMPTOM_TITLE}
@@ -207,6 +213,7 @@ export const LandingV0Top = () => {
           <div className="flex flex-wrap gap-2">
             {shownSymptoms.map((symptom, i) => (
               <LandingLink
+                ctx={ctx}
                 key={symptom}
                 href={landingUrl(base, { text: symptom, ...consultParams }, 'symptom', i + 1)}
                 block="symptom"
@@ -227,7 +234,7 @@ export const LandingV0Top = () => {
       </Impression>
 
       {!isConsult && (
-        <Impression blockId="services" position={3}>
+        <Impression ctx={ctx} blockId="services" position={3}>
           <Card className="space-y-2">
             <div className="flex flex-col">
               <Text as="h2" fontSize="sm" fontWeight="bold">
@@ -245,6 +252,7 @@ export const LandingV0Top = () => {
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
               {(serviceTabs.find(tab => tab.id === serviceTab) ?? serviceTabs[0]).items.map((service, i) => (
                 <LandingLink
+                ctx={ctx}
                   key={service}
                   href={landingUrl(base, { text: service }, `services_${serviceTab}`, i + 1)}
                   block={`services_${serviceTab}`}
@@ -266,12 +274,13 @@ export const LandingV0Top = () => {
 
 /** The only banner on the page: doctor sign-up, at the very bottom. */
 export const LandingV0Bottom = () => {
-  const { eligiblePage } = useLandingContext();
+  const { eligiblePage, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage);
   if (arm !== 'v0') return null;
-  const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup');
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
+  const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
-    <Impression blockId="doctor_signup" position={99}>
+    <Impression ctx={ctx} blockId="doctor_signup" position={99}>
       <Card className="!bg-slate-800 space-y-2">
         <Text fontWeight="bold" className="text-white">
           {DOCTOR_SIGNUP.title}
@@ -284,7 +293,7 @@ export const LandingV0Bottom = () => {
           target="_blank"
           rel="noreferrer"
           className="self-start px-4 py-1.5 text-sm font-bold bg-white rounded-lg text-slate-800"
-          onClick={() => track('landing_item_click', { block_id: 'doctor_signup', item_type: 'banner', item_id: 'providers', item_position: 1, target_url: href })}
+          onClick={() => track('landing_item_click', { ...ctx, block_id: 'doctor_signup', item_type: 'banner', item_id: 'providers', item_position: 1, target_url: href })}
         >
           {DOCTOR_SIGNUP.button}
         </a>

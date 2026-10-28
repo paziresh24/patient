@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const sendEvent = jest.fn();
 let cookie: string | undefined = 'terminal-1';
@@ -16,14 +16,8 @@ jest.mock('@/modules/search/hooks/useSearchRouter', () => ({ useSearchRouter: ()
 jest.mock('@/modules/search/store/search', () => ({ useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' } }) }));
 jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, onClick, className }: any) => <a href={href} onClick={onClick} className={className}>{children}</a> }));
 
-const load = () => require("./landingV0") as typeof import("./landingV0");
-const _unused = () => {
-  let mod: typeof import('./landingV0');
-  jest.isolateModules(() => {
-    mod = require('./landingV0');
-  });
-  return mod!;
-};
+const load = () => require('./landingV0') as typeof import('./landingV0');
+const params = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'https://www.paziresh24.com').searchParams;
 
 beforeEach(() => {
   sendEvent.mockClear();
@@ -79,6 +73,65 @@ describe('DR-56 landing v0 on the page', () => {
       expect(new URL(link.getAttribute('href')!, 'https://x').searchParams.get('turn_type')).toBe('consult');
     });
     expect(screen.queryByText('خدمات پزشکی و درمانی')).toBeNull();
+  });
+
+  it('never sends text with the hospitals filter (that result_type takes the search off the semantic route)', async () => {
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    const hospitals = screen.getAllByRole('link').find(link => link.textContent === 'بیمارستان‌ها')!;
+    expect(params(hospitals).get('result_type')).toBe('فقط کلینیک‌ها و بیمارستان‌ها');
+    expect(params(hospitals).has('text')).toBe(false);
+  });
+
+  it('sends «نوبت حضوری» on the online landing to the in-person page, not to consult', async () => {
+    query = { params: ['tehran'], turn_type: 'consult' };
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    const presence = screen.getAllByRole('link').find(link => link.textContent === 'نوبت حضوری')!;
+    expect(params(presence).has('turn_type')).toBe(false);
+  });
+
+  it('sends landing_view once per landing, again when the landing changes', async () => {
+    const { LandingV0Top } = load();
+    const { rerender } = render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    rerender(<LandingV0Top />);
+    fireEvent.click(screen.getByText(/بیشتر/));
+    await new Promise(r => setTimeout(r, 20));
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')).toHaveLength(1);
+    query = { params: ['tehran'], turn_type: 'consult' };
+    rerender(<LandingV0Top />);
+    await waitFor(() => expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')).toHaveLength(2));
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')[1][0].event.template).toBe('consult_city');
+  });
+
+  it('stays off the all-Iran online landing even when the visitor has a saved city', async () => {
+    query = { turn_type: 'consult' };
+    const { LandingV0Top } = load();
+    const { container } = render(<LandingV0Top />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(container.innerHTML).toBe('');
+    expect(sendEvent).not.toHaveBeenCalled();
+  });
+
+  it('tells which arm and landing every click came from', async () => {
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    fireEvent.click(screen.getAllByRole('link').find(link => link.textContent === 'سرگیجه')!);
+    const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
+    expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'سرگیجه' });
+  });
+
+  it('gives the doctor sign-up link its origin and position too', async () => {
+    const { LandingV0Bottom } = load();
+    render(<LandingV0Bottom />);
+    const link = await screen.findByRole('link');
+    expect(params(link).get('ref')).toBe('search_landing');
+    expect(params(link).get('lb')).toBe('doctor_signup');
+    expect(params(link).get('lp')).toBe('1');
   });
 
   it('does nothing off the landing (a result list)', async () => {
