@@ -59,7 +59,7 @@ describe('rate-and-review api', () => {
       count: 502,
       items: [
         { label: 'برخورد مناسب', value: 4.1 },
-        { label: 'توضیح در هنگام ویزیت', value: 4.3 },
+        { label: 'توضیح درخصوص درمان و بیماری', value: 4.3 },
         { label: 'رسیدگی پزشک و مشخص بودن مسیر درمان', value: 4.5 },
       ],
     });
