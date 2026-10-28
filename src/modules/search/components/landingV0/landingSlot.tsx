@@ -16,7 +16,8 @@ export const LANDING_HTML_ATTR = 'data-dr56';
  * The blocks themselves stay client-only: the CDN shares this HTML between both arms.
  */
 export const landingReserveScript = (percent: number): string =>
-  `(function(){try{var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
+  // `noModule` = a browser that also runs the Next bundles; an older one would keep the room empty forever.
+  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
   `var on=g('${LANDING_PREVIEW_COOKIE}')==='1';if(!on){var ua=navigator.userAgent.toLowerCase(),` +
   `pwa=matchMedia('(display-mode: standalone)').matches||document.referrer.indexOf('android-app://')>-1||document.referrer.indexOf('ios-app://')>-1,` +
   `wv=!pwa&&((ua.indexOf('android')>-1&&ua.indexOf('wv')>-1)||(ua.indexOf('iphone')>-1&&ua.indexOf('safari')<0)),t=g('terminal_id');` +
@@ -40,7 +41,7 @@ html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:226px}
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */
 export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
-  const { isLanding } = useSearch();
+  const { isLanding, isLoading } = useSearch();
   const {
     query: { params, turn_type },
   } = useSearchRouter();
@@ -48,8 +49,11 @@ export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
   if (!isLanding || !citySlug || citySlug === 'ir') return <>{children}</>;
   const template = turn_type === 'consult' ? 'consult_city' : 'presence_city';
   return (
-    // `hidden` keeps it out of the parent's space-y spacing for everyone outside the arm.
-    <div hidden data-dr56-slot={template}>
+    // `hidden` keeps it out of the parent's space-y spacing for everyone outside the arm. While a client-side
+    // search loads, `isLanding` is only a guess and the blocks are not drawn: no room then (a quick action like
+    // «نوبت امروز» would show an empty box, then jump when the results arrive). The element itself stays, so
+    // the blocks are not remounted when the same landing reloads.
+    <div hidden data-dr56-slot={isLoading ? undefined : template}>
       <style dangerouslySetInnerHTML={{ __html: RESERVE_CSS }} />
       <script dangerouslySetInnerHTML={{ __html: landingReserveScript(parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT)) }} />
       {children}

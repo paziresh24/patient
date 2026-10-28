@@ -3,7 +3,7 @@ import { landingReserveScript, LANDING_HTML_ATTR } from './landingSlot';
 import { landingVariant } from './landingVariant';
 
 let query: Record<string, unknown> = { params: ['tehran'] };
-let landing = { isLanding: true };
+let landing = { isLanding: true, isLoading: false };
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { SEARCH_LANDING_V0_PERCENT: '5' } }));
 jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => landing }));
 jest.mock('@/modules/search/hooks/useSearchRouter', () => ({ useSearchRouter: () => ({ query }) }));
@@ -14,6 +14,7 @@ const clearCookies = () =>
 /** Runs the pre-paint script the way the browser does and reports whether it opened the slot. */
 const runScript = (percent: number, { standalone = false, ua }: { standalone?: boolean; ua?: string } = {}) => {
   document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+  (window as any).HTMLScriptElement.prototype.noModule = false;
   window.matchMedia = jest.fn().mockReturnValue({ matches: standalone }) as any;
   const uaSpy = jest.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ua ?? 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36');
   // eslint-disable-next-line no-new-func
@@ -25,7 +26,7 @@ const runScript = (percent: number, { standalone = false, ua }: { standalone?: b
 beforeEach(() => {
   clearCookies();
   query = { params: ['tehran'] };
-  landing = { isLanding: true };
+  landing = { isLanding: true, isLoading: false };
 });
 
 describe('DR-56 room for the blocks before the first paint', () => {
@@ -70,7 +71,29 @@ describe('DR-56 room for the blocks before the first paint', () => {
     query = { params: ['ir'], turn_type: 'consult' };
     expect(render(<LandingV0Slot><i /></LandingV0Slot>).container.querySelector('[data-dr56-slot]')).toBeNull();
     query = { params: ['tehran'] };
-    landing = { isLanding: false };
+    landing = { isLanding: false, isLoading: false };
     expect(render(<LandingV0Slot><i /></LandingV0Slot>).container.querySelector('[data-dr56-slot]')).toBeNull();
+  });
+  it('keeps no room while a client-side search loads (the landing is only guessed then and the blocks are not drawn)', () => {
+    const { LandingV0Slot } = require('./landingSlot');
+    landing = { isLanding: true, isLoading: true };
+    const { container } = render(<LandingV0Slot><i /></LandingV0Slot>);
+    expect(container.querySelector('[data-dr56-slot]')).toBeNull();
+    expect(container.querySelector('div[hidden] i')).not.toBeNull();
+  });
+
+  it('leaves the page as it is on a browser too old for the site bundles', () => {
+    document.cookie = 'dr56_preview=1; path=/';
+    const proto = (window as any).HTMLScriptElement.prototype;
+    const saved = Object.getOwnPropertyDescriptor(proto, 'noModule');
+    delete proto.noModule;
+    const opened = (() => {
+      document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+      new Function(landingReserveScript(100))(); // eslint-disable-line no-new-func
+      return document.documentElement.hasAttribute(LANDING_HTML_ATTR);
+    })();
+    if (saved) Object.defineProperty(proto, 'noModule', saved);
+    else proto.noModule = false;
+    expect(opened).toBe(false);
   });
 });
