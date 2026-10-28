@@ -26,7 +26,7 @@ import {
   TRUST_ONLINE,
   YOUR_DOCTORS_TITLE,
 } from './landingContent';
-import { cardUrl, fullName, isPersonal, LandingCard, MIN_RECOMMENDED, pickCards, qualifies } from './landingPick';
+import { cardUrl, fullName, isPersonal, samePath, LandingCard, MIN_RECOMMENDED, pickCards, qualifies } from './landingPick';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 
@@ -58,11 +58,6 @@ const clicker =
  * A card holds its own links (profile, «نوبت‌دهی», «ویزیت آنلاین»): the click is on the doctor only when it
  * goes to the card's own page; a button is an `action` with its own target.
  */
-/** `/dr/x/`, `/dr/x` and `https://www.paziresh24.com/dr/x/` are the same profile. */
-const samePath = (a: string, b: string) => {
-  const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, '').replace(/\/+$/, '');
-  return path(a) === path(b);
-};
 const cardClick = (onClick: Clicked, block: string, card: LandingCard, position: number, extra?: Record<string, unknown>) => (event: { target: unknown }) => {
   const own = String(card.url ?? '');
   const anchor = (event.target as Element | null)?.closest?.('a');
