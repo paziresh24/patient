@@ -228,12 +228,13 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
                 aria-selected={on}
                 onClick={() => select(item.uniqueid)}
                 className={classNames(
-                  'flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors duration-150',
+                  'flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[13.5px] transition-colors duration-150',
+                  (accounts.data?.length ?? 0) <= 2 ? 'min-w-0 flex-1' : 'shrink-0',
                   on ? 'bg-primary text-white' : 'bg-white text-[#222] active:bg-black/[0.06]',
                 )}
               >
                 {item.type === 'centerid' ? <Building2 size={16} aria-hidden /> : <UserRound size={16} aria-hidden />}
-                <span className="max-w-[200px] truncate">{accountLabel(item, isDoctor)}</span>
+                <span className="min-w-0 max-w-[200px] truncate">{accountLabel(item, isDoctor)}</span>
               </button>
             );
           })}
@@ -371,7 +372,8 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
   const valid = card.length === CARD_LENGTH;
   const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
   const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
-  const mobile = String((info as any).cell ?? info.username ?? '');
+  const rawMobile = normalizeDigitInput(String((info as any).cell ?? info.username ?? ''));
+  const mobile = rawMobile && !rawMobile.startsWith('0') ? `0${rawMobile}` : rawMobile;
 
   const save = useMutation(() => addBankAccountByCard(current!, card), {
     onSuccess: () => {
