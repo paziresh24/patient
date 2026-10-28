@@ -122,10 +122,24 @@ const saveOutbox = () => {
 const waiters = new Map<string, { resolve: () => void; reject: (error: unknown) => void }>();
 const afterOp = new Set<() => void>();
 let draining = false;
+/**
+ * The server finds the rule to delete by its exact text and tokens. A rule switched on a moment ago exists in our list only
+ * as a stand-in, so deleting from it "succeeds" without removing anything. The real rule is read first.
+ */
+const sendDelete = async (op: Op) => {
+  let rule = op.rule as SmsRule;
+  try {
+    const fresh = (await getSmsRules(op.userId)).find(item => item.events === op.event && item.receivers === op.receiver);
+    if (fresh) rule = fresh;
+  } catch {
+    // the stand-in is the best we have
+  }
+  return deleteSmsRule(rule);
+};
 const send = (op: Op) =>
   op.kind === 'save'
     ? saveSmsRule({ userId: op.userId, event: op.event, receiver: op.receiver, content: op.content ?? '', tokens: op.tokens ?? [] })
-    : deleteSmsRule(op.rule as SmsRule);
+    : sendDelete(op);
 const RETRY_AFTER_MS = [2_000, 5_000, 10_000, 20_000, 30_000, 60_000];
 const sleepMs = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 /** Kept for finding out why a change did not stick (read from the console / devtools). */
