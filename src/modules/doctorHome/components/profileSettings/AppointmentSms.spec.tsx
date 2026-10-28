@@ -74,7 +74,7 @@ test('groups the messages by who receives them, with one switch per event', asyn
   expect(screen.getByText('نوبت شما لغو شد')).toBeInTheDocument();
   expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
   expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به بیمار')).not.toBeChecked();
-  expect(screen.getAllByText('یادآوری پیش از نوبت')).toHaveLength(1); // a reminder goes to the patient only
+  expect(screen.getAllByText('پیش از نوبت، پیامک یادآوری برود برای')).toHaveLength(1); // a reminder goes to the patient only
 });
 
 test('a row opens the editor through the URL: the rule it has, or a new one for that event and receiver', async () => {

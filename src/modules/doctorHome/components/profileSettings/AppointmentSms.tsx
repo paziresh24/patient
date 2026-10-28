@@ -71,9 +71,9 @@ const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer
   { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_WHEN: Record<string, string> = {
-  'submit-book': 'وقتی نوبت ثبت شد',
-  'delete-book': 'وقتی نوبت لغو شد',
-  'remind-book': 'یادآوری پیش از نوبت',
+  'submit-book': 'وقتی نوبت ثبت شد، پیامک برود برای',
+  'delete-book': 'وقتی نوبت لغو شد، پیامک برود برای',
+  'remind-book': 'پیش از نوبت، پیامک یادآوری برود برای',
 };
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
 
@@ -122,7 +122,11 @@ export const AppointmentSmsSection = () => {
           {EVENT_ORDER.map(event => {
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
             return (
-              <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
+              <SettingsSection
+                key={event}
+                title={EVENT_WHEN[event] ?? eventLabel(event)}
+                footer={event === EVENT_ORDER[EVENT_ORDER.length - 1] ? 'روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد، متن پیامک را عوض کنید.' : undefined}
+              >
                 {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
                 <div className="grid grid-cols-3 gap-2 px-4 pb-3.5 pt-1.5">
                   {receivers.map(({ name, short, title }) => {
@@ -152,7 +156,7 @@ export const AppointmentSmsSection = () => {
                             type="button"
                             aria-label={`ویرایش متن پیامک ${short}`}
                             onClick={() => open(String(index))}
-                            className="inline-flex w-8 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
+                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
                           >
                             <Pencil size={13} strokeWidth={2.3} aria-hidden />
                           </button>
