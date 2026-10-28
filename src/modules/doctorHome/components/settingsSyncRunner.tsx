@@ -1,35 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import '../utils/settingsSyncHandlers';
-import { startSettingsSync, useSettingsSyncStore } from '../utils/settingsSync';
+import { startSettingsSync } from '../utils/settingsSync';
 import { startSmsSync } from '../utils/smsSync';
 
 /**
  * Mounted once at the app root: sends the settings changes the doctor made (also the ones a refresh or a closed tab
- * left behind), whichever page is open, and says so while any is still on its way.
+ * left behind) whichever page is open.
  */
 export const SettingsSyncRunner = () => {
   const queryClient = useQueryClient();
-  const count = useSettingsSyncStore(state => state.ops.length + state.extra);
-  const retrying = useSettingsSyncStore(state => state.retrying);
 
   useEffect(() => startSettingsSync(queryClient), [queryClient]);
   // The appointment-SMS switches keep their own wanted state (utils/smsSync); finish whatever is still waiting.
   useEffect(() => startSmsSync(queryClient), [queryClient]);
 
-  if (!count) return null;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+84px)] z-[90] flex justify-center px-4"
-    >
-      <span className="flex items-center gap-2 rounded-full bg-[#222]/90 px-3.5 py-2 text-[12.5px] text-white shadow-lg">
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/80 border-t-transparent" aria-hidden />
-        {retrying ? 'اتصال ضعیف است؛ تغییرات شما دوباره تلاش می‌شود' : 'در حال اعمال تغییرات…'}
-      </span>
-    </div>
-  );
+  // Nothing on screen: every change already shows as done; this only finishes it in the background.
+  return null;
 };
 
 export default SettingsSyncRunner;
