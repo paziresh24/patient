@@ -12,9 +12,12 @@ jest.mock('cookies-next', () => ({ getCookie: (name: string) => (name === 'dr56_
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
-jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => landing }));
+jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => ({ ...landing, searchCity: { name: 'تهران' }, result: [] }) }));
 jest.mock('@/modules/search/hooks/useSearchRouter', () => ({ useSearchRouter: () => ({ query }) }));
 jest.mock('@/modules/search/store/search', () => ({ useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' } }) }));
+jest.mock('./landingRows', () => ({ LandingRows: () => <div data-testid="landing-rows" /> }));
+const push = jest.fn();
+jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
 jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, onClick, className }: any) => <a href={href} onClick={onClick} className={className}>{children}</a> }));
 
 const load = () => require('./landingV0') as typeof import('./landingV0');
@@ -194,5 +197,41 @@ describe('DR-56 landing v0 on the page', () => {
     percent = '0';
     render(<LandingV0Top />);
     await waitFor(() => expect(document.documentElement.hasAttribute('data-dr56')).toBe(false));
+  });
+  it('«نزدیک من» asks for the location and opens the city list around it, with its origin', async () => {
+    push.mockClear();
+    const getCurrentPosition = jest.fn((ok: any) => ok({ coords: { latitude: 35.75, longitude: 51.41 } }));
+    Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    fireEvent.click(screen.getByText('نزدیک من'));
+    expect(push).toHaveBeenCalledTimes(1);
+    const url = new URL(push.mock.calls[0][0], 'https://www.paziresh24.com');
+    expect(url.pathname).toBe('/s/tehran/');
+    expect(url.searchParams.get('lat')).toBe('35.75');
+    expect(url.searchParams.get('lon')).toBe('51.41');
+    expect(url.searchParams.get('ref')).toBe('search_landing');
+    expect(url.searchParams.get('lb')).toBe('quick_actions');
+  });
+
+  it('«نزدیک من» refused: stays on the page and records the refusal', async () => {
+    push.mockClear();
+    const getCurrentPosition = jest.fn((_ok: any, fail: any) => fail({ code: 1 }));
+    Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    fireEvent.click(screen.getByText('نزدیک من'));
+    expect(push).not.toHaveBeenCalled();
+    expect(sendEvent.mock.calls.map(c => c[0].event.item_type)).toContain('geo_denied');
+  });
+
+  it('is not on the online landing (location does not change an online visit)', async () => {
+    query = { params: ['tehran'], turn_type: 'consult' };
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    expect(screen.queryByText('نزدیک من')).toBeNull();
   });
 });

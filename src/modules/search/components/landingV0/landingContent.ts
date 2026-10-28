@@ -6,9 +6,9 @@
  * Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v0.2';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.0';
 
-export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office';
+export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
 export interface QuickAction {
   id: string;
@@ -17,17 +17,20 @@ export interface QuickAction {
   /** Path under /s/<city>/ (empty = the city root). */
   path: string;
   params: Record<string, string>;
+  /** Asks the browser for the visitor's location and adds `lat`/`lon` (the same as «اطراف من» in the city box). */
+  geo?: boolean;
 }
 
 const HOSPITALS_RESULT_TYPE = 'فقط کلینیک‌ها و بیمارستان‌ها';
 
-/** Online visit first, psychology its own button (owner, 2026-10-28). «نزدیک من» waits for near-me. */
+/** Online visit first, psychology its own button (owner, 2026-10-28). «نزدیک من» = lat/lon on the city list (live: north and south Tehran return different doctors). */
 export const presenceQuickActions: QuickAction[] = [
   { id: 'online_visit', label: 'ویزیت آنلاین', icon: 'phone', path: '', params: { turn_type: 'consult' } },
   { id: 'psychology', label: 'مشاورهٔ روانشناسی', icon: 'smile', path: 'psychology/', params: { turn_type: 'consult' } },
   { id: 'today', label: 'نوبت امروز', icon: 'calender', path: '', params: { sortBy: 'clinic_first_freeturn' } },
   // No `text` with this result_type: the gateway would send it to the old engine.
   { id: 'hospitals', label: 'بیمارستان‌ها', icon: 'hospital', path: '', params: { result_type: HOSPITALS_RESULT_TYPE } },
+  { id: 'near_me', label: 'نزدیک من', icon: 'location', path: '', params: {}, geo: true },
 ];
 
 export const consultQuickActions: QuickAction[] = [
@@ -76,3 +79,60 @@ export const DOCTOR_SIGNUP = {
   button: 'همکاری با پذیرش۲۴',
   url: 'https://providers.paziresh24.com/',
 };
+
+export { HOSPITALS_RESULT_TYPE };
+
+/**
+ * Doctor rows (v1–v3 of the plan, built 2026-10-28). Each is one no-text search on today's API; the rows
+ * share one «already shown» list so a doctor appears once on the page, and the quality rows keep one
+ * doctor per specialty (live: good_behave, popular and least-wait all open with the same three GPs).
+ */
+export interface DoctorShelf {
+  id: string;
+  title: string;
+  /** Path under /s/<city>/ for the request and «همه». */
+  path: string;
+  params: Record<string, string>;
+  /** Which cards qualify: `recommended` = badge «منتخب پذیرش24»; `psychologist` = psychology titles only. */
+  only?: 'recommended' | 'psychologist' | 'recommended_psychologist';
+  /** One doctor per specialty (rows over the whole city). */
+  diverse?: boolean;
+  /** Title when fewer than three cards are «منتخب» (small cities): the plain row, `{city}` = city name. */
+  fallbackTitle?: string;
+}
+
+export const presenceShelves: DoctorShelf[] = [
+  { id: 'recommended_gp', title: 'پزشکان عمومی منتخب پذیرش۲۴', path: 'general-practitioner/', params: {}, only: 'recommended', fallbackTitle: 'پزشکان عمومی {city}' },
+  {
+    id: 'recommended_psychologist',
+    title: 'روانشناسان منتخب پذیرش۲۴',
+    path: 'psychology/',
+    params: {},
+    only: 'recommended_psychologist',
+    fallbackTitle: 'روانشناسان {city}',
+  },
+];
+
+export const consultShelves: DoctorShelf[] = [
+  { id: 'online_now', title: 'آنلاین و آماده', path: '', params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, diverse: true },
+  { id: 'online_psychologist', title: 'روانشناسان آنلاین', path: 'psychology/', params: { turn_type: 'consult' }, only: 'psychologist' },
+  { id: 'online_gp', title: 'پزشک عمومی آنلاین', path: 'general-practitioner/', params: { turn_type: 'consult' } },
+];
+
+/** One row with three tabs: same request shape, one toggle each. */
+export const QUALITY_TITLE = 'به انتخاب بیماران';
+export const qualityTabs = [
+  { id: 'good_behave', label: 'خوش‌برخورد', param: 'good_behave_doctor' },
+  { id: 'popular', label: 'محبوب', param: 'popular_doctor' },
+  { id: 'least_wait', label: 'کمترین معطلی', param: 'less_waiting_time_doctor' },
+];
+
+export const YOUR_DOCTORS_TITLE = 'پزشکان شما';
+export const HOSPITALS_TITLE = 'بیمارستان‌ها و کلینیک‌ها';
+export const AREAS_TITLE = 'پزشک در محلهٔ شما';
+export const AREAS_SUBTITLE = 'تخصص را انتخاب کنید تا محله‌هایی که پزشکش را دارند ببینید.';
+/** How many specialty chips the neighbourhood row offers (the city's own list, largest first). */
+export const AREA_SPECIALTIES = 8;
+export const SHELF_SIZE = 8;
+export const TRUST_DOCTORS = '{n} پزشک و درمانگر در {city}';
+export const TRUST_ONLINE = '{n} پزشک با ویزیت آنلاین';
