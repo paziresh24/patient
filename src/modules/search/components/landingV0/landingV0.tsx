@@ -147,6 +147,9 @@ export const LandingV0Top = () => {
   const arm = useLandingArm(eligiblePage);
   const [symptomsOpen, setSymptomsOpen] = useState(false);
   const [serviceTab, setServiceTab] = useState<string>(serviceTabs[0].id);
+  // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
+  // twice in dev: the ref keeps it to one landing_view per landing.
+  const sent = useRef<string | null>(null);
 
   const actions = isConsult ? consultQuickActions : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
@@ -154,8 +157,8 @@ export const LandingV0Top = () => {
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
 
   useEffect(() => {
-    // Runs only when the landing (arm, city, online/in-person) changes: once per landing view.
-    if (!viewKey) return;
+    if (!viewKey || sent.current === viewKey) return;
+    sent.current = viewKey;
     track('landing_view', {
       variant: arm,
       template,
@@ -173,7 +176,9 @@ export const LandingV0Top = () => {
   const shownSymptoms = symptomsOpen ? symptoms : symptoms.slice(0, SYMPTOM_VISIBLE);
 
   return (
-    <div className="flex flex-col w-full space-y-4" data-testid="landing-v0">
+    // Keyed on the landing so the impression observers restart with the right ctx when the visitor
+    // moves between the in-person and online landings (the component itself stays mounted).
+    <div key={viewKey} className="flex flex-col w-full space-y-4" data-testid="landing-v0">
       <Impression ctx={ctx} blockId="quick_actions" position={1}>
         <div className="flex overflow-x-auto no-scroll space-s-3 pb-1">
           {actions.map((action, i) => {

@@ -33,7 +33,6 @@ export const presenceQuickActions: QuickAction[] = [
 export const consultQuickActions: QuickAction[] = [
   { id: 'online_now', label: 'آنلاین و آماده', icon: 'sparkle', path: '', params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' } },
   { id: 'psychology', label: 'مشاورهٔ روانشناسی', icon: 'smile', path: 'psychology/', params: { turn_type: 'consult' } },
-  { id: 'text_consult', label: 'مشاورهٔ متنی', icon: 'chat', path: '', params: { turn_type: 'consult' } },
   { id: 'cheapest', label: 'هزینهٔ کمتر', icon: 'money', path: '', params: { turn_type: 'consult', sortBy: 'clinic_doctor_price' } },
   { id: 'presence', label: 'نوبت حضوری', icon: 'office', path: '', params: {} },
 ];

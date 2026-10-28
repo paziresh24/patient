@@ -107,6 +107,35 @@ describe('DR-56 landing v0 on the page', () => {
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')[1][0].event.template).toBe('consult_city');
   });
 
+  it('does not send a second landing_view when the same landing reloads', async () => {
+    const { LandingV0Top } = load();
+    const { rerender } = render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    landing = { isLanding: true, isLoading: true };
+    rerender(<LandingV0Top />);
+    landing = { isLanding: true, isLoading: false };
+    rerender(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    await new Promise(r => setTimeout(r, 20));
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')).toHaveLength(1);
+  });
+
+  it('has no button that points back to the landing it is on', async () => {
+    for (const q of [{ params: ['tehran'] }, { params: ['tehran'], turn_type: 'consult' }]) {
+      query = q;
+      const { LandingV0Top } = load();
+      const { unmount } = render(<LandingV0Top />);
+      await screen.findByTestId('landing-v0');
+      const self = new URLSearchParams(q.turn_type ? { turn_type: q.turn_type } : {}).toString();
+      screen.getAllByRole('link').forEach(link => {
+        const url = new URL(link.getAttribute('href')!, 'https://x');
+        ['ref', 'lb', 'lp'].forEach(k => url.searchParams.delete(k));
+        expect(url.pathname === '/s/tehran/' && url.searchParams.toString() === self).toBe(false);
+      });
+      unmount();
+    }
+  });
+
   it('stays off the all-Iran online landing even when the visitor has a saved city', async () => {
     query = { turn_type: 'consult' };
     const { LandingV0Top } = load();
