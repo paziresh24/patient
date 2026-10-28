@@ -42,7 +42,6 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
       onSuccess: ({ data }) => {
         if (String(data?.success) !== 'true') return setError(data?.message || 'خطا در ذخیره رمز عبور');
         setEnabled(true);
-        queryClient.invalidateQueries(authMeQueryKey);
         onClose();
       },
       onError: err => setError(failureText(err, 'خطا در ذخیره رمز عبور')),
@@ -60,7 +59,7 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
       setEnabled(true);
       setError(failureText(err, 'حذف رمز عبور انجام نشد.'));
     },
-    onSettled: () => queryClient.invalidateQueries(authMeQueryKey),
+    onSuccess: () => setEnabled(false),
   });
 
   const problem =

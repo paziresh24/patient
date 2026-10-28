@@ -42,9 +42,9 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
   }, [settings.data, loaded]);
 
   const persist = useMutation(({ on, next }: { on: boolean; next: IntakeForm }) => saveSmartIntake(on, playbookFromForm(next)), {
-    onSuccess: () => {
-      queryClient.invalidateQueries(autoReplyKey);
-      queryClient.invalidateQueries(smartKey);
+    onSuccess: (_data, vars) => {
+      // The chat settings screen reads the same flag: set it now instead of waiting for a refetch that may still return the old value.
+      queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...(old ?? {}), smart_intake_enabled: vars.on }));
       setDirty(false);
     },
     onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),

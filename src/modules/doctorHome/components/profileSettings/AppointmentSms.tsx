@@ -20,7 +20,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -62,10 +61,10 @@ const SMS_PRICE_TOMAN = '۷۵۰';
 const PENDING_STORAGE_KEY = 'p24-sms-pending-switches';
 /** Kept in sessionStorage too: a refresh while the server is still catching up must not show the old state again. */
 const loadPending = () => {
-  const map = new Map<string, { on: boolean; until: number }>();
+  const map = new Map<string, { on: boolean; until: number; rule?: SmsRule }>();
   if (typeof window === 'undefined') return map;
   try {
-    const stored = JSON.parse(window.sessionStorage.getItem(PENDING_STORAGE_KEY) ?? '[]') as Array<[string, { on: boolean; until: number }]>;
+    const stored = JSON.parse(window.sessionStorage.getItem(PENDING_STORAGE_KEY) ?? '[]') as Array<[string, { on: boolean; until: number; rule?: SmsRule }]>;
     stored.forEach(([key, value]) => value.until > Date.now() && map.set(key, value));
   } catch {
     // unreadable storage: start empty
@@ -89,14 +88,18 @@ const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
 const withPending = (data: SmsRule[]): SmsRule[] => {
   const now = Date.now();
   let list = data;
-  pending.forEach(({ on, until }, key) => {
+  pending.forEach(({ on, until, rule }, key) => {
     const [event, receiver] = key.split(':');
     const has = list.some(rule => rule.events === event && rule.receivers === receiver);
-    if (until < now || has === on) {
+    const server = list.find(rule => rule.events === event && rule.receivers === receiver);
+    // An edit is done once the server shows the new text too, not only once the rule exists.
+    const sameText = !rule || (!!server && stripContent(server.content).trim() === stripContent(rule.content).trim());
+    if (until < now || (has === on && (!on || sameText))) {
       pending.delete(key);
       savePending();
     } else if (on) {
-      list = [...list, { events: event, receivers: receiver, channels: 'sms', content: defaultSmsText(event, receiver) }];
+      const next = rule ?? { events: event, receivers: receiver, channels: 'sms', content: defaultSmsText(event, receiver) };
+      list = has ? list.map(item => (item === server ? { ...item, ...next } : item)) : [...list, next];
     } else {
       list = list.filter(rule => !(rule.events === event && rule.receivers === receiver));
     }
@@ -176,7 +179,7 @@ export const AppointmentSmsSection = () => {
         savePending();
         rerender();
         setCostSheetOpen(false);
-        toast.error('ذخیره نشد؛ دوباره تلاش کنید');
+        // The switch simply goes back to its old position.
       },
       onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
     },
@@ -339,28 +342,37 @@ const AppointmentSmsEditor = () => {
   const close = () => router.back();
   const refresh = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
 
+  const [saveError, setSaveError] = useState('');
   const save = useMutation(
     async () => {
+      setSaveError('');
       await saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens });
       return true;
     },
     {
       onSuccess: saved => {
         if (!saved) return;
-        toast.success(editing ? 'تغییرات ذخیره شد' : 'پیامک خودکار ساخته شد');
+        // The list behind this screen shows the new text at once; the server's workflow may lag a while.
+        const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
+        pending.set(pendingKey(event, receiver), { on: true, until: Date.now() + PENDING_MS, rule });
+        savePending();
+        queryClient.setQueryData<SmsRule[]>(smsRulesQueryKey(userId), old => withPending(old ?? []));
         refresh();
         close();
       },
-      onError: () => toast.error('ذخیره نشد؛ دوباره تلاش کنید'),
+      onError: () => setSaveError('ذخیره نشد؛ دوباره تلاش کنید.'),
     },
   );
   const remove = useMutation(() => deleteSmsRule(editing as SmsRule), {
     onSuccess: () => {
-      toast.success('پیامک خودکار حذف شد');
+      const gone = editing as SmsRule;
+      pending.set(pendingKey(gone.events, gone.receivers), { on: false, until: Date.now() + PENDING_MS });
+      savePending();
+      queryClient.setQueryData<SmsRule[]>(smsRulesQueryKey(userId), old => withPending(old ?? []));
       refresh();
       close();
     },
-    onError: () => toast.error('حذف نشد؛ دوباره تلاش کنید'),
+    onError: () => setSaveError('حذف نشد؛ دوباره تلاش کنید.'),
   });
 
   if (!open) return null;
@@ -459,14 +471,17 @@ const AppointmentSmsEditor = () => {
             </SettingsSection>
           )}
 
-          <SettingsSection title="متن پیامک">
+          <SettingsSection title="متن پیامک" footer={saveError ? <span className="text-red-500">{saveError}</span> : undefined}>
             <label className="block px-4 py-2">
               <textarea
                 ref={textRef}
                 value={content}
                 rows={3}
                 maxLength={300}
-                onChange={e => setContent(e.target.value)}
+                onChange={e => {
+                  setContent(e.target.value);
+                  setSaveError('');
+                }}
                 placeholder="متن پیامک را بنویسید"
                 className="block w-full resize-none bg-transparent text-[15px] leading-6 text-[#222] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[#a3a3a3]"
               />
@@ -516,7 +531,7 @@ const AppointmentSmsEditor = () => {
             disabled={!event || !receiver}
             onClick={() => {
               if (!content.trim()) {
-                toast.error('متن پیامک را بنویسید');
+                setSaveError('متن پیامک را بنویسید.');
                 textRef.current?.focus();
                 return;
               }

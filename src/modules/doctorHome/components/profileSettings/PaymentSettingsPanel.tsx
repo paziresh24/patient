@@ -169,9 +169,11 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         undoRec();
       };
     },
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
+    onError: (_error, _id, undo) => {
+      undo?.();
+      settle();
+    },
+      });
 
   const enableSettlement = useMutation((accountId: number | string) => enableRecurringSettlement(accountId), {
     onMutate: accountId => {
@@ -183,20 +185,26 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
         metadata: { sms_alert: false },
       }));
     },
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
+    onError: (_error, _id, undo) => {
+      undo?.();
+      settle();
+    },
+      });
   const disableSettlement = useMutation((accountId: number | string) => disableRecurringSettlement(accountId), {
     onMutate: () => optimistic<RecurringSettlement | null>(recKey, () => null),
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
+    onError: (_error, _id, undo) => {
+      undo?.();
+      settle();
+    },
+      });
   const smsMutation = useMutation(({ id, on }: { id: number | string; on: boolean }) => setSettlementSms(id, on), {
     onMutate: ({ on }) =>
       optimistic<RecurringSettlement | null>(recKey, old => (old ? { ...old, metadata: { ...old.metadata, sms_alert: on } } : old ?? null)),
-    onError: (_error, _vars, undo) => undo?.(),
-    onSettled: settle,
-  });
+    onError: (_error, _vars, undo) => {
+      undo?.();
+      settle();
+    },
+      });
 
   if (accounts.isLoading) return <RowsSkeleton rows={5} />;
   if (accounts.isError || !current) {

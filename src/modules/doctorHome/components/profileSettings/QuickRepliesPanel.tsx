@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { MessageSquareQuote, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import {
   apiMessage,
   createQuickReply,
@@ -46,16 +45,32 @@ export const QuickRepliesPanel = ({ onClose }: { onClose: () => void }) => {
     router.back();
   };
 
+  // The list behind this screen changes at once from what was just saved; the refetch only confirms it.
+  const [error, setError] = useState('');
   const save = useMutation(
     () => {
+      setError('');
       const input = { shortcut: shortcut.trim(), content: content.trim() };
       return editing && editing !== 'new' ? updateQuickReply(editing.id, input) : createQuickReply(input);
     },
-    { onSuccess: finish, onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')) },
+    {
+      onSuccess: () => {
+        if (editing && editing !== 'new') {
+          const next = { shortcut: shortcut.trim(), content: content.trim() };
+          queryClient.setQueryData<QuickReply[]>(quickRepliesKey, old => (old ?? []).map(item => (item.id === editing.id ? { ...item, ...next } : item)));
+        }
+        finish();
+      },
+      onError: err => setError(apiMessage(err, 'ذخیره نشد.')),
+    },
   );
   const remove = useMutation(() => deleteQuickReply((editing as QuickReply).id), {
-    onSuccess: finish,
-    onError: error => toast.error(apiMessage(error, 'حذف نشد.')),
+    onSuccess: () => {
+      const id = (editing as QuickReply).id;
+      queryClient.setQueryData<QuickReply[]>(quickRepliesKey, old => (old ?? []).filter(item => item.id !== id));
+      finish();
+    },
+    onError: err => setError(apiMessage(err, 'حذف نشد.')),
   });
 
   if (editing) {
@@ -65,7 +80,7 @@ export const QuickRepliesPanel = ({ onClose }: { onClose: () => void }) => {
         <SettingsSection title="نام کوتاه" footer="با نوشتن همین نام در گفت‌وگو، متن پاسخ را برای ارسال می‌بینید.">
           <SettingsInput aria-label="نام کوتاه" placeholder="مثلاً: سلام" maxLength={40} value={shortcut} onValueChange={setShortcut} />
         </SettingsSection>
-        <SettingsSection title="متن پاسخ">
+        <SettingsSection title="متن پاسخ" footer={error ? <span className="text-red-500">{error}</span> : undefined}>
           <SettingsTextArea
             aria-label="متن پاسخ"
             placeholder="متنی که برای بیمار فرستاده می‌شود"
