@@ -15,10 +15,9 @@ import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
-import { setExtraPending } from '../../utils/settingsSync';
-import { syncLog } from '../../utils/syncLog';
+import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -26,14 +25,12 @@ import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
   defaultSmsText,
-  deleteSmsRule,
   eventLabel,
   getSmsCatalog,
   getSmsRules,
   parseTokens,
   receiverLabel,
   receiversForEvent,
-  saveSmsRule,
   smsPreview,
   smsRulesQueryKey,
   stripContent,
@@ -51,207 +48,21 @@ const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-boo
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
 const QUERY_KEY = 'sms';
 
-/**
- * The rule list is rebuilt by a workflow on the server, so right after a switch the list can still show the old
- * state for a while. A switch the doctor just flipped therefore stays as they set it until the server agrees
- * (re-checked every few seconds, for at most PENDING_MS) instead of snapping back.
- */
-const PENDING_MS = 5 * 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
-
-const PENDING_STORAGE_KEY = 'p24-sms-pending-switches';
-/** Kept in sessionStorage too: a refresh while the server is still catching up must not show the old state again. */
-const loadPending = () => {
-  const map = new Map<string, { on: boolean; until: number; rule?: SmsRule }>();
-  if (typeof window === 'undefined') return map;
-  try {
-    const stored = JSON.parse(window.sessionStorage.getItem(PENDING_STORAGE_KEY) ?? '[]') as Array<[string, { on: boolean; until: number; rule?: SmsRule }]>;
-    stored.forEach(([key, value]) => value.until > Date.now() && map.set(key, value));
-  } catch {
-    // unreadable storage: start empty
-  }
-  return map;
-};
-const pending = loadPending();
-const savePending = () => {
-  try {
-    window.sessionStorage.setItem(PENDING_STORAGE_KEY, JSON.stringify(Array.from(pending.entries())));
-  } catch {
-    // private mode / quota
-  }
-};
-/** For tests: forget switches still waiting for the server. */
-export const resetPendingSmsSwitches = () => {
-  pending.clear();
-  outbox.length = 0;
-  saveOutbox();
-  lastKnown = [];
-  savePending();
-};
-const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
-/**
- * While the server rebuilds the doctor's rules after a change, a read can come back with some of the other rules missing
- * for a moment. Such a rule was on a second ago and nobody switched it off, so it stays on until the list is quiet again.
- */
-let lastKnown: SmsRule[] = [];
-const sameRule = (a: SmsRule, b: SmsRule) => a.events === b.events && a.receivers === b.receivers;
-/**
- * The server is told one change at a time (two at once make its workflow drop one), and every change waits in a
- * list kept in localStorage until the server has taken it. A refresh or leaving the page with changes still waiting
- * therefore loses nothing: the rest is sent when any page of the app loads again.
- */
-type Op = { id: string; attempts?: number; kind: 'save' | 'delete'; userId: string | number; event: string; receiver: string; content?: string; tokens?: SmsToken[]; rule?: SmsRule };
-const OUTBOX_KEY = 'p24-sms-outbox';
-const outbox: Op[] = (() => {
-  if (typeof window === 'undefined') return [];
-  try {
-    return JSON.parse(window.localStorage.getItem(OUTBOX_KEY) ?? '[]') as Op[];
-  } catch {
-    return [];
-  }
-})();
-const saveOutbox = () => {
-  setExtraPending(outbox.length);
-  try {
-    window.localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
-  } catch {
-    // private mode / quota
-  }
-};
-const waiters = new Map<string, { resolve: () => void; reject: (error: unknown) => void }>();
-const afterOp = new Set<() => void>();
-let draining = false;
-/**
- * The server finds the rule to delete by its exact text and tokens. A rule switched on a moment ago exists in our list only
- * as a stand-in, so deleting from it "succeeds" without removing anything. The real rule is read first.
- */
-const sendDelete = async (op: Op) => {
-  let rule = op.rule as SmsRule;
-  try {
-    const fresh = (await getSmsRules(op.userId)).find(item => item.events === op.event && item.receivers === op.receiver);
-    if (fresh) rule = fresh;
-  } catch {
-    // the stand-in is the best we have
-  }
-  return deleteSmsRule(rule);
-};
-const send = (op: Op) =>
-  op.kind === 'save'
-    ? saveSmsRule({ userId: op.userId, event: op.event, receiver: op.receiver, content: op.content ?? '', tokens: op.tokens ?? [] })
-    : sendDelete(op);
-const RETRY_AFTER_MS = [2_000, 5_000, 10_000, 20_000, 30_000, 60_000];
-const sleepMs = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-/** Kept for finding out why a change did not stick (read from the console / devtools). */
-const noteFailure = (op: Op, error: unknown) => {
-  try {
-    const key = 'p24-sms-errors';
-    const list = JSON.parse(window.localStorage.getItem(key) ?? '[]') as string[];
-    const status = (error as { response?: { status?: number } })?.response?.status;
-    list.push(`${new Date().toISOString()} ${op.kind} ${op.event}:${op.receiver} try ${op.attempts ?? 1} ${status ?? (error as Error)?.message ?? ''}`);
-    window.localStorage.setItem(key, JSON.stringify(list.slice(-40)));
-  } catch {
-    // storage unavailable
-  }
-};
-const drain = async () => {
-  if (draining) return;
-  draining = true;
-  try {
-    while (outbox.length) {
-      const op = outbox[0];
-      try {
-        syncLog('SMS-SEND', `${op.kind} ${op.event}:${op.receiver} try ${(op.attempts ?? 0) + 1}`);
-        await send(op);
-        syncLog('SMS-OK', `${op.kind} ${op.event}:${op.receiver}`);
-        waiters.get(op.id)?.resolve();
-      } catch (error) {
-        op.attempts = (op.attempts ?? 0) + 1;
-        noteFailure(op, error);
-        syncLog('SMS-FAIL', `${op.kind} ${op.event}:${op.receiver} try ${op.attempts} status=${(error as { response?: { status?: number } })?.response?.status ?? (error as Error)?.message}`);
-        saveOutbox();
-        // A weak connection or a busy server is not a refusal: the change stays on screen and is tried again, later ones wait behind it.
-        if (op.attempts <= RETRY_AFTER_MS.length) {
-          await sleepMs(RETRY_AFTER_MS[op.attempts - 1]);
-          continue;
-        }
-        pending.delete(pendingKey(op.event, op.receiver));
-        savePending();
-        waiters.get(op.id)?.reject(error);
-      }
-      outbox.shift();
-      saveOutbox();
-      waiters.delete(op.id);
-      afterOp.forEach(listener => listener());
-    }
-  } finally {
-    draining = false;
-  }
-};
-const enqueue = (op: Omit<Op, 'id'>) =>
-  new Promise<void>((resolve, reject) => {
-    syncLog('SMS-QUEUE', `${op.kind} ${op.event}:${op.receiver}`);
-    const full = { ...op, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
-    outbox.push(full);
-    saveOutbox();
-    waiters.set(full.id, { resolve, reject });
-    void drain();
-  });
-if (typeof window !== 'undefined' && outbox.length) setTimeout(() => void drain(), 0);
-
-const withPending = (data: SmsRule[]): SmsRule[] => {
-  const now = Date.now();
-  let list = pending.size ? [...data, ...lastKnown.filter(known => !data.some(rule => sameRule(rule, known)))] : data;
-  pending.forEach(({ on, until, rule }, key) => {
-    const [event, receiver] = key.split(':');
-    // A switch is settled by what the SERVER shows, never by the remembered list (it already holds the optimistic rule).
-    const fromServer = data.find(rule => rule.events === event && rule.receivers === receiver);
-    const has = list.some(rule => rule.events === event && rule.receivers === receiver);
-    const server = fromServer ?? list.find(rule => rule.events === event && rule.receivers === receiver);
-    // An edit is done once the server shows the new text too, not only once the rule exists.
-    const sameText = !rule || (!!fromServer && stripContent(fromServer.content).trim() === stripContent(rule.content).trim());
-    // While its own change is still queued or on the way, a read cannot say anything about it.
-    const inFlight = outbox.some(op => op.event === event && op.receiver === receiver);
-    if (until < now || (!inFlight && !!fromServer === on && (!on || sameText))) {
-      pending.delete(key);
-      savePending();
-    } else if (on) {
-      const next = rule ?? { events: event, receivers: receiver, channels: 'sms', content: defaultSmsText(event, receiver) };
-      list = has ? list.map(item => (item === server ? { ...item, ...next } : item)) : [...list, next];
-    } else {
-      list = list.filter(rule => !(rule.events === event && rule.receivers === receiver));
-    }
-  });
-  lastKnown = list;
-  return list;
-};
 
 const useSmsData = () => {
   const userId = useUserInfoStore(state => state.info?.id);
   const rules = useQuery(smsRulesQueryKey(userId), () => getSmsRules(userId as string | number), {
     enabled: !!userId,
-    refetchInterval: () => (pending.size ? 4000 : false),
+    // Right after a change the server's list is not to be trusted for a few seconds; the sync loop puts the settled one here.
+    staleTime: 30_000,
   });
   const [tick, rerender] = useReducer((n: number) => n + 1, 0);
-  const queryClient = useQueryClient();
-  // A change that was left waiting by a refresh is sent from here too; each answer refreshes the list.
-  useEffect(() => {
-    const listener = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
-    afterOp.add(listener);
-    if (outbox.length) void drain();
-    return () => {
-      afterOp.delete(listener);
-    };
-  }, [queryClient, userId]);
-  // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
-  const merged = useMemo(() => {
-    const result = withPending(rules.data ?? []);
-    const name = (list: SmsRule[]) => list.map(rule => `${rule.events}:${rule.receivers}`).sort().join(',');
-    syncLog('SMS-LIST', `server=[${name(rules.data ?? [])}] shown=[${name(result)}] pending=[${Array.from(pending.entries()).map(([key, value]) => `${key}=${value.on ? 'on' : 'off'}`).join(',')}] outbox=${outbox.length}`);
-    return result;
-  }, [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeSmsWants(rerender), []);
+  const merged = useMemo(() => withWants(userId, rules.data ?? []), [userId, rules.data, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
-  return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
+  return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog };
 };
 
 const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
@@ -273,8 +84,7 @@ const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
  */
 export const AppointmentSmsSection = () => {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { userId, rules, rerender } = useSmsData();
+  const { userId, rules } = useSmsData();
   const [costSheetOpen, setCostSheetOpen] = useState(false);
   // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
   const costNoteShown = useRef(false);
@@ -286,46 +96,22 @@ export const AppointmentSmsSection = () => {
   const list = rules.data ?? [];
   const find = (event: string, receiver: string) => list.findIndex(rule => rule.events === event && rule.receivers === receiver);
 
-  const toggle = useMutation(
-    async ({ event, receiver, on, rule }: { event: string; receiver: string; on: boolean; rule?: SmsRule }) => {
-      if (on) {
-        await enqueue({ kind: 'save', userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] });
-      } else {
-        // `rule` was read at the tap, before the switch flipped: by the time this runs the shown list no longer has it.
-        if (rule) await enqueue({ kind: 'delete', userId: userId as string | number, event, receiver, rule });
-      }
-    },
-    {
-      // The switch flips at once; the server answer only confirms (or rolls back) it.
-      // No cancelQueries here: it waits for a slow in-flight fetch, which is exactly the lag we are removing.
-      onMutate: ({ event, receiver, on }) => {
-        pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
-        savePending();
-        rerender();
-        // Turning an SMS on costs money: say so — once per visit.
-        if (on && !costNoteShown.current) {
-          costNoteShown.current = true;
-          setCostSheetOpen(true);
-        }
-      },
-      onError: (_error, { event, receiver }) => {
-        pending.delete(pendingKey(event, receiver));
-        savePending();
-        rerender();
-        setCostSheetOpen(false);
-        // The switch simply goes back to its old position.
-      },
-      onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
-    },
-  );
+  // The chip flips at once; the change is sent in the background (see utils/smsSync).
+  const setOn = (event: string, receiver: string, on: boolean) => {
+    wantSms(userId as string | number, event, receiver, { on });
+    // Turning an SMS on costs money: say so — once per visit.
+    if (on && !costNoteShown.current) {
+      costNoteShown.current = true;
+      setCostSheetOpen(true);
+    }
+  };
 
   const requestToggle = (event: string, receiver: string, on: boolean) => {
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
     }
-    syncLog('SMS-TAP', `${event}:${receiver} -> ${on ? 'on' : 'off'}`);
-    toggle.mutate({ event, receiver, on, rule: on ? undefined : list[find(event, receiver)] });
+    setOn(event, receiver, on);
   };
 
   return (
@@ -410,7 +196,7 @@ export const AppointmentSmsSection = () => {
         current={secretary.data ?? ''}
         onSaved={() => {
           const event = secretarySheet.enableEvent;
-          if (event) toggle.mutate({ event, receiver: 'assistant', on: true });
+          if (event) setOn(event, 'assistant', true);
         }}
       />
       <AppointmentSmsEditor />
@@ -422,7 +208,6 @@ export default AppointmentSmsSection;
 
 const AppointmentSmsEditor = () => {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { userId, rules, catalog } = useSmsData();
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
@@ -475,47 +260,20 @@ const AppointmentSmsEditor = () => {
   }, [open]);
 
   const close = () => router.back();
-  const refresh = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
-
   const [saveError, setSaveError] = useState('');
-  const listKey = smsRulesQueryKey(userId);
-  /** Puts the change into the list behind this screen right now; the returned function takes it back if the server refuses. */
-  const applyNow = (rule: Pick<SmsRule, 'events' | 'receivers'>, entry: { on: boolean; rule?: SmsRule }) => {
-    const key = pendingKey(rule.events, rule.receivers);
-    const previousEntry = pending.get(key);
-    const previousList = queryClient.getQueryData<SmsRule[]>(listKey);
-    pending.set(key, { ...entry, until: Date.now() + PENDING_MS });
-    savePending();
-    queryClient.setQueryData<SmsRule[]>(listKey, old => withPending(old ?? []));
-    return () => {
-      if (previousEntry) pending.set(key, previousEntry);
-      else pending.delete(key);
-      savePending();
-      queryClient.setQueryData(listKey, previousList);
-      refresh();
-    };
+  // Both close the screen at once with the list already updated; the server is told in the background.
+  const save = {
+    mutate: () => {
+      wantSms(userId as string | number, event, receiver, { on: true, content: content.trim(), tokens });
+      close();
+    },
   };
-
-  // Both close the screen at once with the list already updated; a refusal puts the old list back.
-  const save = useMutation(() => enqueue({ kind: 'save', userId: userId as string | number, event, receiver, content: content.trim(), tokens }), {
-    onMutate: () => {
-      const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
-      const undo = applyNow(rule, { on: true, rule });
+  const remove = {
+    mutate: () => {
+      wantSms(userId as string | number, (editing as SmsRule).events, (editing as SmsRule).receivers, { on: false });
       close();
-      return undo;
     },
-    onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
-    onSuccess: refresh,
-  });
-  const remove = useMutation(() => enqueue({ kind: 'delete', userId: userId as string | number, event: (editing as SmsRule).events, receiver: (editing as SmsRule).receivers, rule: editing as SmsRule }), {
-    onMutate: () => {
-      const undo = applyNow(editing as SmsRule, { on: false });
-      close();
-      return undo;
-    },
-    onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
-    onSuccess: refresh,
-  });
+  };
 
   if (!open) return null;
 
@@ -669,7 +427,6 @@ const AppointmentSmsEditor = () => {
 
           <SettingsDone
             label="ذخیره"
-            loading={save.isLoading || remove.isLoading}
             disabled={!event || !receiver}
             onClick={() => {
               if (!content.trim()) {

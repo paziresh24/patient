@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { AppointmentSmsSection, resetPendingSmsSwitches } from './AppointmentSms';
+import { AppointmentSmsSection } from './AppointmentSms';
+import { resetSmsSync } from '../../utils/smsSync';
 
 const mockSave = jest.fn();
 const mockDelete = jest.fn();
@@ -62,7 +63,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockQuery = {};
   mockRulesNow = null;
-  resetPendingSmsSwitches();
+  resetSmsSync();
 });
 
 test('groups the messages by who receives them, with one switch per event', async () => {
@@ -97,7 +98,7 @@ test('switching a message on saves its default text; off deletes it', async () =
     }),
   );
   fireEvent.click(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
-  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
 });
 
 test('a new rule saves event, receiver, text and attachments', async () => {
@@ -130,7 +131,7 @@ test('editing keeps event and receiver, shows the preview and deletes after a se
   fireEvent.click(screen.getByText('حذف این پیامک خودکار'));
   expect(mockDelete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
-  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
 });
 
 test('the switch flips at once even while the server is still answering', async () => {

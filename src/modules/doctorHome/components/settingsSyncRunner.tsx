@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import '../utils/settingsSyncHandlers';
 import { startSettingsSync, useSettingsSyncStore } from '../utils/settingsSync';
+import { startSmsSync } from '../utils/smsSync';
 
 /**
  * Mounted once at the app root: sends the settings changes the doctor made (also the ones a refresh or a closed tab
@@ -13,15 +14,8 @@ export const SettingsSyncRunner = () => {
   const retrying = useSettingsSyncStore(state => state.retrying);
 
   useEffect(() => startSettingsSync(queryClient), [queryClient]);
-  useEffect(() => {
-    // The appointment-SMS changes keep their own list; loading its module resumes whatever it still holds.
-    try {
-      const waiting = window.localStorage.getItem('p24-sms-outbox');
-      if (waiting && waiting.length > 2) void import('./profileSettings/AppointmentSms');
-    } catch {
-      // storage unavailable
-    }
-  }, []);
+  // The appointment-SMS switches keep their own wanted state (utils/smsSync); finish whatever is still waiting.
+  useEffect(() => startSmsSync(queryClient), [queryClient]);
 
   if (!count) return null;
   return (
