@@ -1,4 +1,4 @@
-import { isPersonal, isPsychologist, isRecommended, pickCards } from './landingPick';
+import { isPersonal, isPsychologist, isRecommended, pickCards, samePath } from './landingPick';
 
 const badge = (title: string) => ({ title });
 
@@ -41,5 +41,15 @@ describe('DR-56 rows — what a row shows', () => {
 
   it('stops at the row size and skips cards without an id', () => {
     expect(pickCards([{}, ...cards], { size: 2, seen: new Set() }).map(c => c.id)).toEqual(['1', '2']);
+  });
+});
+
+describe('DR-56 — which link of a card was clicked', () => {
+  it('treats the encoded, raw, absolute and slash-less forms of a profile link as the same', () => {
+    const raw = '/dr/دکتر-شکیبا-کلاه-دوز/';
+    expect(samePath(encodeURI(raw), raw)).toBe(true);
+    expect(samePath('https://www.paziresh24.com' + encodeURI(raw), raw.slice(0, -1))).toBe(true);
+    expect(samePath('/booking/x/', raw)).toBe(false);
+    expect(samePath('%E0%A4%A', '%E0%A4%A')).toBe(true);
   });
 });
