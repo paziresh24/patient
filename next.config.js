@@ -244,6 +244,9 @@ const nextConfig = {
     // سرویسِ «حضورِ پزشک» روی کارتِ نتیجه. اگر آدرسِ وب‌سرویس عوض شد همین متغیر را بده؛
     // publicRuntimeConfig از envِ پروسه در زمانِ استارت خوانده می‌شود ⇒ ری‌استارت، نه rebuild.
     DOCTOR_PRESENCE_API_URL: process.env.DOCTOR_PRESENCE_API_URL,
+    // DR-56 v0: share (0..100) of web visitors with a terminal_id who see the new city landing.
+    // Unset or invalid ⇒ 0 (off). Read at process start ⇒ change it in platform-gitops and restart.
+    SEARCH_LANDING_V0_PERCENT: process.env.SEARCH_LANDING_V0_PERCENT,
     GROWTHBOOK_API_HOST: process.env.GROWTHBOOK_API_HOST,
     GROWTHBOOK_CLIENT_KEY: process.env.GROWTHBOOK_CLIENT_KEY,
     FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,

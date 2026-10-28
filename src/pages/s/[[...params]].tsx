@@ -53,6 +53,9 @@ import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_
 import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
+// DR-56 v0: browser-only on purpose — the CDN shares the HTML of /s/*, so the arm cannot be in it.
+const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
+const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
 import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
 import {
   buildSsrLoginCookieHeaders,
@@ -343,6 +346,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
       <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
+        {isLanding && <LandingV0Top />}
         {/* A click on a card, button or link in the results — either renderer —
             means the patient is acting on plain search, so the Yara offer must not
             appear. Captured on the row itself (a wrapper would break `space-s-5`);
@@ -448,6 +452,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           <SearchSeoBox />
         </div>
         <AreaLinks />
+        {isLanding && <LandingV0Bottom />}
       </div>
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
