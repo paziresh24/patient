@@ -190,11 +190,13 @@ const withPending = (data: SmsRule[]): SmsRule[] => {
   let list = pending.size ? [...data, ...lastKnown.filter(known => !data.some(rule => sameRule(rule, known)))] : data;
   pending.forEach(({ on, until, rule }, key) => {
     const [event, receiver] = key.split(':');
+    // A switch is settled by what the SERVER shows, never by the remembered list (it already holds the optimistic rule).
+    const fromServer = data.find(rule => rule.events === event && rule.receivers === receiver);
     const has = list.some(rule => rule.events === event && rule.receivers === receiver);
-    const server = list.find(rule => rule.events === event && rule.receivers === receiver);
+    const server = fromServer ?? list.find(rule => rule.events === event && rule.receivers === receiver);
     // An edit is done once the server shows the new text too, not only once the rule exists.
-    const sameText = !rule || (!!server && stripContent(server.content).trim() === stripContent(rule.content).trim());
-    if (until < now || (has === on && (!on || sameText))) {
+    const sameText = !rule || (!!fromServer && stripContent(fromServer.content).trim() === stripContent(rule.content).trim());
+    if (until < now || (!!fromServer === on && (!on || sameText))) {
       pending.delete(key);
       savePending();
     } else if (on) {
