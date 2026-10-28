@@ -9,7 +9,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import ProductCard from '.plasmic/ProductCard';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   AREA_SPECIALTIES,
   AREAS_SUBTITLE,
@@ -209,7 +209,11 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   const yoursSettled = !yours.fetchStatus || yours.fetchStatus === 'idle';
   // A disabled query counts as settled, so also wait until we know whether the visitor is signed in: otherwise
   // the city row is drawn first and «پزشکان شما» pushes it down a moment later.
-  const firstReady = !loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError);
+  // Latched: a later sign-in (Google One Tap, the header) sets `pending` again and may leave it set if it fails,
+  // and the rows already on screen must not blank out and mount again for it.
+  const drawn = useRef(false);
+  if (!loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError)) drawn.current = true;
+  const firstReady = drawn.current;
   const rowFor = ({ shelf, title, cards }: typeof picked.shelfRows[number]) =>
     cards.length ? (
       <DoctorRow

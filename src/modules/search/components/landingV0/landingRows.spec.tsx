@@ -46,12 +46,16 @@ const categories = [
   { title: 'کرونا ویروس تهران', url: '/s/tehran/corona-virus/', count: 3228 },
 ];
 
-const renderRows = (props: Partial<Parameters<typeof LandingRows>[0]> = {}) =>
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+const renderRows = (props: Partial<Parameters<typeof LandingRows>[0]> = {}) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const ui = () => (
+    <QueryClientProvider client={client}>
       <LandingRows citySlug="tehran" cityName="تهران" isConsult={false} categories={categories} ctx={ctx} {...props} />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const rendered = render(ui());
+  return { ...rendered, again: () => rendered.rerender(ui()) };
+};
 
 const defaultResponder = (route: string, query: Record<string, string>) => {
   if (route === 'tehran/doctor') return page([doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید']), doc('x9', 'متخصص قلب')]);
@@ -116,6 +120,16 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(calls.some(c => c.route === 'tehran/general-practitioner')).toBe(true));
     await new Promise(r => setTimeout(r, 50));
     expect(within(screen.getByTestId('landing-rows-first')).queryAllByTestId('landing-row-card')).toHaveLength(0);
+  });
+
+  it('keeps the drawn rows in place when a sign-in starts later and never finishes (One Tap, header login)', async () => {
+    user = { isLogin: false, pending: false, info: {} };
+    const { again } = renderRows();
+    const row = await screen.findByTestId('landing-row-recommended_gp');
+    user = { isLogin: false, pending: true, info: {} };
+    again();
+    expect(screen.getByTestId('landing-row-recommended_gp')).toBe(row);
+    expect(within(screen.getByTestId('landing-rows-first')).queryAllByTestId('landing-row-card').length).toBeGreaterThan(0);
   });
 
   it('hides «پزشکان شما» from a visitor without history', async () => {
