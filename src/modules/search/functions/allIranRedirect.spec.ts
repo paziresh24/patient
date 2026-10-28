@@ -1,4 +1,4 @@
-import { allIranRedirectDestination } from './allIranRedirect';
+import { allIranRedirect, allIranRedirectDestination } from './allIranRedirect';
 
 describe('/s/ir/ redirect keeps the search', () => {
   it('keeps the text and the online-visit filter (owner case: «روماتولوژی» online)', () => {
@@ -18,5 +18,9 @@ describe('/s/ir/ redirect keeps the search', () => {
 
   it('stays the bare /s for the bare /s/ir/ (today’s redirect, unchanged)', () => {
     expect(allIranRedirectDestination({ params: ['ir'] })).toBe('/s');
+  });
+  it('is temporary, so no browser keeps it (a cached permanent redirect cannot be fixed from the server)', () => {
+    expect(allIranRedirect({ params: ['ir'], text: 'روماتولوژی' }).permanent).toBe(false);
+    expect(allIranRedirect({ params: ['ir'] }).permanent).toBe(false);
   });
 });

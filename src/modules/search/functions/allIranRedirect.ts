@@ -14,3 +14,10 @@ export const allIranRedirectDestination = (query: ParsedUrlQuery): string => {
   const qs = search.toString();
   return qs ? `/s/?${qs}` : '/s';
 };
+
+/**
+ * Temporary (307), never permanent: a browser keeps a 301/308 with no expiry and stops asking the server, so
+ * the query-dropping 308 above stayed in visitors' browsers after the fix (owner 2026-10-28: «نباید ریدایرکت
+ * دائمی باشه»). A wrong permanent redirect cannot be taken back from the server.
+ */
+export const allIranRedirect = (query: ParsedUrlQuery) => ({ destination: allIranRedirectDestination(query), permanent: false });
