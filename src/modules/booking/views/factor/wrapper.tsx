@@ -52,18 +52,7 @@ import {
 } from '@/modules/booking/utils/topupFirst';
 import { useDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
-import {
-  assignTop,
-  buildOvFailedUrl,
-  buildOvFinishUrl,
-  isOvEmbedQuery,
-  notifyOvParent,
-  OV_EMBED_PARAM,
-  OV_REF_PARAM,
-  OV_RETURN_PARAM,
-  readOvRef,
-  readOvReturn,
-} from '@/modules/ovChat/rollout';
+import { buildOvFailedUrl, buildOvFinishUrl, OV_REF_PARAM, readOvRef } from '@/modules/ovChat/rollout';
 import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
@@ -116,8 +105,6 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // «چت‌اول»: صفحه از گفتگوی حامی آمده (ov_ref). مسیر «اول پرداخت، بعد نوبت» برایش همیشه روشن است.
   const { query: routerQuery } = useRouter();
   const ovRef = readOvRef(routerQuery[OV_REF_PARAM]);
-  const ovEmbed = !!ovRef && isOvEmbedQuery(routerQuery[OV_EMBED_PARAM]);
-  const ovReturnUrl = ovEmbed ? readOvReturn(routerQuery[OV_RETURN_PARAM]) : undefined;
   // Top-up first (online visit, no booking yet): pay charges the wallet; booking runs after the return.
   const isTopupFirstOn = (useFeatureIsOn(TOPUP_FIRST_FEATURE) || !!ovRef) && centerId === CENTERS.CONSULT && !bookId;
   const doctorOnlineChannels = useDoctorOnlineChannels(doctorSlug, { enabled: isTopupFirstOn && !!doctorSlug });
@@ -388,12 +375,11 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       });
       haptic('success');
       paymentRedirectStarted.current = true;
-      (ovEmbed ? assignTop : (url: string) => location.assign(url))(
+      location.assign(
         buildTopupUrl({
           amountRial,
           uuid,
-          // داخل گفتگوی حامی: بانک بیمار را به همان گفتگو برمی‌گرداند و شیت پرداخت خودش دوباره باز می‌شود
-          pageUrl: ovReturnUrl ?? stripTopupParams(window.location.href),
+          pageUrl: stripTopupParams(window.location.href),
           centerId,
           paymentMethod: paymentMethod || selectedPaymentMethod,
           taxRial: Number(discount.tax ?? invoice.tax) || 0,
@@ -478,9 +464,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                   rememberGatewayTrip(data?.book_info?.id as string, gatewayPaymentMethod);
                   // «چت‌اول»: بعد از ثبت نوبت از کیف پول، بیمار به گفتگوی حامی برمی‌گردد تا گفتگو برای پزشک باز شود
                   if (ovRef && fromWallet && data?.book_info?.id) {
-                    const bookId = String(data.book_info.id);
-                    if (ovEmbed) notifyOvParent({ source: 'p24-ov', type: 'finish', ref: ovRef, book: bookId }, buildOvFinishUrl(ovRef, bookId));
-                    else location.assign(buildOvFinishUrl(ovRef, bookId));
+                    location.assign(buildOvFinishUrl(ovRef, data.book_info.id));
                     return;
                   }
                   location.assign(appendPaymentMethodToUrl(paymentData.url, gatewayPaymentMethod));
@@ -755,9 +739,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             تلاش دوباره برای ثبت نوبت
           </Button>
           {ovRef && (
-            <Button size="sm" variant="secondary" onClick={() =>
-                ovEmbed ? notifyOvParent({ source: 'p24-ov', type: 'failed', ref: ovRef }, buildOvFailedUrl(ovRef)) : location.assign(buildOvFailedUrl(ovRef))
-              }>
+            <Button size="sm" variant="secondary" onClick={() => location.assign(buildOvFailedUrl(ovRef))}>
               بازگشت به گفتگو
             </Button>
           )}

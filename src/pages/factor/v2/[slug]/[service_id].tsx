@@ -11,16 +11,14 @@ import OnlineVisitUnavailable from '@/modules/booking/components/factor/onlineVi
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
 import { useFactorOnlineAvailability } from '@/modules/booking/hooks/factor/useFactorOnlineAvailability';
 import FactorWrapper from '@/modules/booking/views/factor/wrapper';
-import { isOvEmbedQuery, OV_EMBED_PARAM, OV_REF_PARAM, readOvRef, useOvChatStartRedirect } from '@/modules/ovChat/rollout';
+import { useOvChatStartRedirect } from '@/modules/ovChat/rollout';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo } from 'react';
 
 const Factor = () => {
   const {
-    query: { slug, service_id, utm_source, ...restQuery },
+    query: { slug, service_id, utm_source },
   } = useRouter();
-  // شیت پرداخت داخل گفتگوی حامی: بدون سربرگ تا بیمار حس نکند از گفتگو بیرون رفته
-  const ovEmbed = !!readOvRef(restQuery[OV_REF_PARAM]) && isOvEmbedQuery(restQuery[OV_EMBED_PARAM]);
   const doctorSlug = typeof slug === 'string' ? slug : '';
   // «چت‌اول» (فقط یک پروفایل): بیمار به‌جای فاکتور وارد گفتگو با پزشک می‌شود. با ov_ref در آدرس یعنی از گفتگو آمده و پرداخت می‌کند.
   useOvChatStartRedirect(doctorSlug);
@@ -62,7 +60,7 @@ const Factor = () => {
   const category = expertises?.[0]?.expertise?.name || groupExpertise || '';
 
   return (
-    <LayoutWithHeaderAndFooter showHeader={!ovEmbed} shouldShowPromoteApp={false} showBottomNavigation={false} showFooter={false} className="lg:bg-slate-50">
+    <LayoutWithHeaderAndFooter shouldShowPromoteApp={false} showBottomNavigation={false} showFooter={false} className="lg:bg-slate-50">
       <Seo title="فاکتور نوبت" noIndex />
 
       {availability.state === 'error' && (
