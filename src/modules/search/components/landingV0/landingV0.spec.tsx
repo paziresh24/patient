@@ -184,4 +184,15 @@ describe('DR-56 landing v0 on the page', () => {
     expect(container.innerHTML).toBe('');
     expect(sendEvent).not.toHaveBeenCalled();
   });
+  it('keeps the reserved room only for a visitor who gets the blocks (opens it after a client-side visit, closes it otherwise)', async () => {
+    const { LandingV0Top } = load();
+    document.documentElement.removeAttribute('data-dr56');
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    expect(document.documentElement.hasAttribute('data-dr56')).toBe(true);
+
+    percent = '0';
+    render(<LandingV0Top />);
+    await waitFor(() => expect(document.documentElement.hasAttribute('data-dr56')).toBe(false));
+  });
 });

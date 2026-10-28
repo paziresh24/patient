@@ -6,7 +6,7 @@
  * Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v0.1';
+export const LANDING_CONFIG_VERSION = 'dr56-v0.2';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office';
 
@@ -57,7 +57,7 @@ export const SERVICES_TITLE = 'خدمات پزشکی و درمانی';
 export const SERVICES_SUBTITLE = 'آزمایشگاه، تصویربرداری، تست‌های تشخیصی و درمان‌ها';
 
 export const serviceTabs: { id: 'paraclinic' | 'diagnostic' | 'treatment'; label: string; items: string[] }[] = [
-  { id: 'paraclinic', label: 'پاراکلینیک', items: ['سونوگرافی', 'ام آر آی', 'سی تی اسکن', 'رادیولوژی', 'ماموگرافی', 'تراکم استخوان', 'آزمایش خون'] },
+  { id: 'paraclinic', label: 'پاراکلینیک', items: ['سونوگرافی', 'ام آر آی', 'سی تی اسکن', 'رادیولوژی', 'ماموگرافی', 'تراکم استخوان'] },
   {
     id: 'diagnostic',
     label: 'تست تشخیصی',
@@ -66,7 +66,7 @@ export const serviceTabs: { id: 'paraclinic' | 'diagnostic' | 'treatment'; label
   {
     id: 'treatment',
     label: 'خدمات درمانی',
-    items: ['فیزیوتراپی', 'کاردرمانی', 'گفتاردرمانی', 'ایمپلنت دندان', 'عصب کشی دندان', 'جرم گیری دندان', 'ارتودنسی', 'لیزر موهای زائد', 'کاشت مو', 'بوتاکس', 'تزریق ژل', 'طب سوزنی', 'حجامت'],
+    items: ['فیزیوتراپی', 'کاردرمانی', 'گفتاردرمانی', 'ایمپلنت دندان', 'عصب کشی دندان', 'جرم گیری دندان', 'ارتودنسی دندان', 'لیزر موهای زائد', 'کاشت مو', 'بوتاکس', 'تزریق ژل', 'طب سوزنی', 'حجامت'],
   },
 ];
 
