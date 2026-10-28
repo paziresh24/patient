@@ -99,7 +99,7 @@ const sameRule = (a: SmsRule, b: SmsRule) => a.events === b.events && a.receiver
  * list kept in localStorage until the server has taken it. A refresh or leaving the page with changes still waiting
  * therefore loses nothing: the rest is sent when any page of the app loads again.
  */
-type Op = { id: string; kind: 'save' | 'delete'; userId: string | number; event: string; receiver: string; content?: string; tokens?: SmsToken[]; rule?: SmsRule };
+type Op = { id: string; attempts?: number; kind: 'save' | 'delete'; userId: string | number; event: string; receiver: string; content?: string; tokens?: SmsToken[]; rule?: SmsRule };
 const OUTBOX_KEY = 'p24-sms-outbox';
 const outbox: Op[] = (() => {
   if (typeof window === 'undefined') return [];
@@ -123,6 +123,20 @@ const send = (op: Op) =>
   op.kind === 'save'
     ? saveSmsRule({ userId: op.userId, event: op.event, receiver: op.receiver, content: op.content ?? '', tokens: op.tokens ?? [] })
     : deleteSmsRule(op.rule as SmsRule);
+const RETRY_AFTER_MS = [2_000, 5_000, 10_000, 20_000, 30_000, 60_000];
+const sleepMs = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+/** Kept for finding out why a change did not stick (read from the console / devtools). */
+const noteFailure = (op: Op, error: unknown) => {
+  try {
+    const key = 'p24-sms-errors';
+    const list = JSON.parse(window.localStorage.getItem(key) ?? '[]') as string[];
+    const status = (error as { response?: { status?: number } })?.response?.status;
+    list.push(`${new Date().toISOString()} ${op.kind} ${op.event}:${op.receiver} try ${op.attempts ?? 1} ${status ?? (error as Error)?.message ?? ''}`);
+    window.localStorage.setItem(key, JSON.stringify(list.slice(-40)));
+  } catch {
+    // storage unavailable
+  }
+};
 const drain = async () => {
   if (draining) return;
   draining = true;
@@ -133,7 +147,14 @@ const drain = async () => {
         await send(op);
         waiters.get(op.id)?.resolve();
       } catch (error) {
-        // Refused (or sent twice after a reload and no longer needed): stop showing it as done and let the server's list speak.
+        op.attempts = (op.attempts ?? 0) + 1;
+        noteFailure(op, error);
+        saveOutbox();
+        // A weak connection or a busy server is not a refusal: the change stays on screen and is tried again, later ones wait behind it.
+        if (op.attempts <= RETRY_AFTER_MS.length) {
+          await sleepMs(RETRY_AFTER_MS[op.attempts - 1]);
+          continue;
+        }
         pending.delete(pendingKey(op.event, op.receiver));
         savePending();
         waiters.get(op.id)?.reject(error);
