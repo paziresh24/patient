@@ -120,13 +120,11 @@ export const AppointmentSmsSection = () => {
       {!rules.isLoading && (
         <>
           {EVENT_ORDER.map(event => {
-            const { icon: Icon } = eventIcon(event);
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
             return (
               <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
-                <div className="flex items-center gap-1.5 px-4 pb-3 pt-1">
-                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-[#6d7883]" aria-hidden />
-                  <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">پیامک برای</span>
+                {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
+                <div className="grid grid-cols-3 gap-2 px-4 pb-3.5 pt-1.5">
                   {receivers.map(({ name, short, title }) => {
                     const index = find(event, name);
                     const on = index >= 0;
@@ -134,7 +132,7 @@ export const AppointmentSmsSection = () => {
                       <span
                         key={name}
                         className={classNames(
-                          'inline-flex h-7 shrink-0 items-center overflow-hidden rounded-full border text-[12.5px] font-medium',
+                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
                           'transition-colors duration-150',
                           on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
                         )}
@@ -144,19 +142,19 @@ export const AppointmentSmsSection = () => {
                           aria-pressed={on}
                           aria-label={`${eventLabel(event)}، ${title}`}
                           onClick={() => requestToggle(event, name, !on)}
-                          className="inline-flex h-full items-center gap-1 ps-2 pe-2.5 active:opacity-70"
+                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
                         >
-                          {!on && <Plus size={13} strokeWidth={2.4} aria-hidden />}
-                          {short}
+                          {!on && <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />}
+                          <span className="truncate">{short}</span>
                         </button>
                         {on && (
                           <button
                             type="button"
                             aria-label={`ویرایش متن پیامک ${short}`}
                             onClick={() => open(String(index))}
-                            className="inline-flex h-full w-6 items-center justify-center border-s border-white/30 active:opacity-70"
+                            className="inline-flex w-8 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
                           >
-                            <Pencil size={11} strokeWidth={2.4} aria-hidden />
+                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
                           </button>
                         )}
                       </span>
