@@ -7,6 +7,7 @@ const mockDelete = jest.fn();
 const mockPush = jest.fn();
 const mockBack = jest.fn();
 let mockQuery: Record<string, string> = {};
+let mockRulesNow: unknown[] | null = null;
 
 const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
@@ -27,7 +28,7 @@ jest.mock('@/modules/login/store/userInfo', () => ({
 }));
 jest.mock('../../apis/appointmentNotifications', () => ({
   ...jest.requireActual('../../apis/appointmentNotifications'),
-  getSmsRules: () => Promise.resolve(rules),
+  getSmsRules: () => Promise.resolve(mockRulesNow ?? rules),
   getSmsCatalog: () =>
     Promise.resolve({
       events: [
@@ -59,6 +60,7 @@ const renderSection = () =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockQuery = {};
+  mockRulesNow = null;
   resetPendingSmsSwitches();
 });
 
@@ -134,9 +136,9 @@ test('the switch flips at once even while the server is still answering', async 
   mockSave.mockReturnValue(new Promise(() => {}));
   renderSection();
   const sw = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
-  expect(sw).not.toBeChecked();
+  expect(sw).toHaveAttribute('aria-pressed', 'false');
   fireEvent.click(sw);
-  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked());
+  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'true'));
 });
 
 test('deleting closes the editor at once, before the server answers', async () => {
@@ -147,4 +149,22 @@ test('deleting closes the editor at once, before the server answers', async () =
   fireEvent.click(screen.getByText('حذف این پیامک خودکار'));
   fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
   await waitFor(() => expect(mockBack).toHaveBeenCalled());
+});
+
+test('switches already on stay on when the server briefly returns a shorter list after another change', async () => {
+  // First read: the secretary and the doctor rules exist; after the next switch the server answers without the doctor's one for a moment.
+  const full = [
+    { receivers: 'assistant', events: 'submit-book', channels: 'sms', content: 'a' },
+    { receivers: 'patient', events: 'submit-book', channels: 'sms', content: 'p' },
+  ];
+  mockRulesNow = full;
+  renderSection();
+  const assistant = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
+  expect(assistant).toHaveAttribute('aria-pressed', 'true');
+  mockRulesNow = [full[1]];
+  fireEvent.click(await screen.findByLabelText('یادآور نوبت، پیامک نوبت به بیمار'));
+  await waitFor(() => expect(mockSave).toHaveBeenCalled());
+  // The save settles, the list is read again and comes back without the secretary's rule.
+  await new Promise(resolve => setTimeout(resolve, 500));
+  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'true');
 });

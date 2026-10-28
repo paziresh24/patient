@@ -82,12 +82,27 @@ const savePending = () => {
 /** For tests: forget switches still waiting for the server. */
 export const resetPendingSmsSwitches = () => {
   pending.clear();
+  lastKnown = [];
   savePending();
 };
 const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
+/**
+ * While the server rebuilds the doctor's rules after a change, a read can come back with some of the other rules missing
+ * for a moment. Such a rule was on a second ago and nobody switched it off, so it stays on until the list is quiet again.
+ */
+let lastKnown: SmsRule[] = [];
+const sameRule = (a: SmsRule, b: SmsRule) => a.events === b.events && a.receivers === b.receivers;
+/** The server is told one change at a time: two at once make the workflow drop one of them. */
+let serverQueue: Promise<unknown> = Promise.resolve();
+const inOrder = <T,>(task: () => Promise<T>): Promise<T> => {
+  const run = serverQueue.then(task, task);
+  serverQueue = run.catch(() => undefined);
+  return run;
+};
+
 const withPending = (data: SmsRule[]): SmsRule[] => {
   const now = Date.now();
-  let list = data;
+  let list = pending.size ? [...data, ...lastKnown.filter(known => !data.some(rule => sameRule(rule, known)))] : data;
   pending.forEach(({ on, until, rule }, key) => {
     const [event, receiver] = key.split(':');
     const has = list.some(rule => rule.events === event && rule.receivers === receiver);
@@ -104,6 +119,7 @@ const withPending = (data: SmsRule[]): SmsRule[] => {
       list = list.filter(rule => !(rule.events === event && rule.receivers === receiver));
     }
   });
+  lastKnown = list;
   return list;
 };
 
@@ -155,10 +171,10 @@ export const AppointmentSmsSection = () => {
   const toggle = useMutation(
     async ({ event, receiver, on }: { event: string; receiver: string; on: boolean }) => {
       if (on) {
-        await saveSmsRule({ userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] });
+        await inOrder(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] }));
       } else {
         const rule = list[find(event, receiver)];
-        if (rule) await deleteSmsRule(rule);
+        if (rule) await inOrder(() => deleteSmsRule(rule));
       }
     },
     {
@@ -362,7 +378,7 @@ const AppointmentSmsEditor = () => {
   };
 
   // Both close the screen at once with the list already updated; a refusal puts the old list back.
-  const save = useMutation(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens }), {
+  const save = useMutation(() => inOrder(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens })), {
     onMutate: () => {
       const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
       const undo = applyNow(rule, { on: true, rule });
@@ -372,7 +388,7 @@ const AppointmentSmsEditor = () => {
     onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
     onSuccess: refresh,
   });
-  const remove = useMutation(() => deleteSmsRule(editing as SmsRule), {
+  const remove = useMutation(() => inOrder(() => deleteSmsRule(editing as SmsRule)), {
     onMutate: () => {
       const undo = applyNow(editing as SmsRule, { on: false });
       close();
