@@ -2,7 +2,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
 import { ReactNode } from 'react';
-import { LANDING_PREVIEW_COOKIE, parseLandingPercent } from './landingVariant';
+import { LANDING_HOSTS, LANDING_PREVIEW_COOKIE, parseLandingPercent } from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -17,7 +17,7 @@ export const LANDING_HTML_ATTR = 'data-dr56';
  */
 export const landingReserveScript = (percent: number): string =>
   // `noModule` = a browser that also runs the Next bundles; an older one would keep the room empty forever.
-  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
+  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;if(${JSON.stringify(LANDING_HOSTS)}.indexOf(location.hostname)<0)return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
   `var on=g('${LANDING_PREVIEW_COOKIE}')==='1';if(!on){var ua=navigator.userAgent.toLowerCase(),` +
   `pwa=matchMedia('(display-mode: standalone)').matches||document.referrer.indexOf('android-app://')>-1||document.referrer.indexOf('ios-app://')>-1,` +
   `wv=!pwa&&((ua.indexOf('android')>-1&&ua.indexOf('wv')>-1)||(ua.indexOf('iphone')>-1&&ua.indexOf('safari')<0)),t=g('terminal_id');` +
@@ -25,18 +25,26 @@ export const landingReserveScript = (percent: number): string =>
   `if(on)document.documentElement.setAttribute('${LANDING_HTML_ATTR}','');}catch(e){}})();`;
 
 /**
- * Measured heights of the blocks on the live page (2026-10-28, first tab, symptoms closed). A smaller
- * block leaves blank room under it, a taller one shifts by the difference only.
+ * Measured heights of the top blocks on the live page (2026-10-28, first tab, symptoms closed), plus the doctor
+ * rows below them (landingRows): the first row's fixed room (19.5rem) and 1rem above it; on the online landing,
+ * whose top blocks are short enough to leave the results list on screen, also the two later rows (19.5rem each)
+ * and «به انتخاب بیماران» (23rem), 1.25rem apart. A smaller block leaves blank room under it, a taller one
+ * shifts by the difference only.
  */
+const ROWS = {
+  presence_city: '19.5rem + 1rem',
+  consult_city: '19.5rem + 1rem + 2 * (19.5rem + 1.25rem) + 23rem + 1.25rem',
+};
+const room = (template: keyof typeof ROWS, px: number) => `min-height:calc(${px}px + ${ROWS[template]})`;
 const RESERVE_CSS = `
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{min-height:543px}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:226px}
-@media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:258px}}
-@media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{min-height:562px}}
-@media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{min-height:511px}}
-@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{min-height:432px}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:193px}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 543)}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 226)}}
+@media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 258)}}}
+@media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 562)}}}
+@media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 511)}}}
+@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 432)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 193)}}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */
