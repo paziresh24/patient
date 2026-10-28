@@ -33,6 +33,7 @@ import {
   SYMPTOM_TITLE,
   SYMPTOM_VISIBLE,
 } from './landingContent';
+import { LANDING_HTML_ATTR } from './landingSlot';
 import { isLandingPreview, LANDING_PREVIEW_COOKIE, LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
@@ -73,14 +74,16 @@ const useLandingArm = (eligiblePage: boolean): LandingArm | null | undefined => 
   const [arm, setArm] = useState<LandingArm | null | undefined>(undefined);
   useEffect(() => {
     if (!eligiblePage) return;
-    setArm(
-      landingVariant({
-        terminalId: getCookie('terminal_id') as string | undefined,
-        percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
-        isApp: isPWA() || isNativeWebView(),
-        preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
-      }),
-    );
+    const decided = landingVariant({
+      terminalId: getCookie('terminal_id') as string | undefined,
+      percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
+      isApp: isPWA() || isNativeWebView(),
+      preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
+    });
+    // The pre-paint script opened the slot already; this keeps it right after a client-side visit or
+    // if the two ever disagree (a hidden slot is better than empty room).
+    document.documentElement.toggleAttribute(LANDING_HTML_ATTR, decided === 'v0' || decided === 'preview');
+    setArm(decided);
   }, [eligiblePage]);
   return eligiblePage ? arm : undefined;
 };
