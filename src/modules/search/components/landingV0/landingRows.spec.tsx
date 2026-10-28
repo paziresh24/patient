@@ -6,7 +6,7 @@ const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
 let responder: (route: string, query: Record<string, string>) => any;
 
-let user: { isLogin: boolean; info: { id?: string } } = { isLogin: true, info: { id: 'u1' } };
+let user: { isLogin: boolean; pending?: boolean; info: { id?: string } } = { isLogin: true, info: { id: 'u1' } };
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (pick: (s: unknown) => unknown) => pick(user) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/apis/services/search/search', () => ({
@@ -108,6 +108,14 @@ describe('DR-56 rows on the in-person landing', () => {
     renderRows();
     const first = await screen.findByTestId('landing-rows-first');
     await waitFor(() => expect(within(first).queryByTestId('landing-row-recommended_psychologist')).not.toBeNull());
+  });
+
+  it('draws nothing in the reserved room until it is known whether the visitor is signed in', async () => {
+    user = { isLogin: false, pending: true, info: {} };
+    renderRows();
+    await waitFor(() => expect(calls.some(c => c.route === 'tehran/general-practitioner')).toBe(true));
+    await new Promise(r => setTimeout(r, 50));
+    expect(within(screen.getByTestId('landing-rows-first')).queryAllByTestId('landing-row-card')).toHaveLength(0);
   });
 
   it('hides «پزشکان شما» from a visitor without history', async () => {

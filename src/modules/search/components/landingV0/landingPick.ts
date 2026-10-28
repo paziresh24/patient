@@ -63,3 +63,7 @@ export const qualifies = (card: LandingCard, only?: 'recommended' | 'psychologis
   if (only === 'recommended_psychologist') return isRecommended(card) && isPsychologist(card);
   return true;
 };
+
+export const fullName = (card: LandingCard) => [card.prefix, card.title].filter(Boolean).join(' ');
+/** The Plasmic card links its name and photo through `url.destination` (as the main list does), not `href`. */
+export const cardUrl = (card: LandingCard) => ({ destination: String(card.url ?? ''), title: fullName(card) });

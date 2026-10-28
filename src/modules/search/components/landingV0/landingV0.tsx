@@ -108,6 +108,7 @@ const LandingLink = ({
   itemType,
   itemId,
   position,
+  extra,
   className,
   children,
 }: {
@@ -117,6 +118,7 @@ const LandingLink = ({
   itemType: string;
   itemId: string;
   position: number;
+  extra?: Record<string, unknown>;
   className?: string;
   children: ReactNode;
 }) => (
@@ -133,6 +135,7 @@ const LandingLink = ({
         item_id: itemId,
         item_position: position,
         target_url: href,
+        ...extra,
       })
     }
   >
@@ -198,11 +201,12 @@ export const LandingV0Top = () => {
                 if (typeof navigator === 'undefined' || !navigator.geolocation) return geo('no_api');
                 if (geoPending.current) return;
                 geoPending.current = true;
+                const from = window.location.pathname + window.location.search;
                 navigator.geolocation.getCurrentPosition(
                   position => {
                     geoPending.current = false;
                     // The visitor may have moved on while the browser asked: never pull them back.
-                    if (window.location.pathname !== base) return geo('stale');
+                    if (window.location.pathname + window.location.search !== from) return geo('stale');
                     geo('ok');
                     const href = landingUrl(
                       base,
@@ -312,7 +316,8 @@ export const LandingV0Top = () => {
                   ctx={ctx}
                   key={service}
                   href={landingUrl(base, { text: service }, `services_${serviceTab}`, i + 1)}
-                  block={`services_${serviceTab}`}
+                  block="services"
+                  extra={{ tab: serviceTab }}
                   itemType="service"
                   itemId={service}
                   position={i + 1}

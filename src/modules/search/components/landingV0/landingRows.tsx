@@ -26,7 +26,7 @@ import {
   TRUST_ONLINE,
   YOUR_DOCTORS_TITLE,
 } from './landingContent';
-import { isPersonal, LandingCard, MIN_RECOMMENDED, pickCards, qualifies } from './landingPick';
+import { cardUrl, fullName, isPersonal, LandingCard, MIN_RECOMMENDED, pickCards, qualifies } from './landingPick';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 
@@ -58,11 +58,16 @@ const clicker =
  * A card holds its own links (profile, «نوبت‌دهی», «ویزیت آنلاین»): the click is on the doctor only when it
  * goes to the card's own page; a button is an `action` with its own target.
  */
+/** `/dr/x/`, `/dr/x` and `https://www.paziresh24.com/dr/x/` are the same profile. */
+const samePath = (a: string, b: string) => {
+  const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, '').replace(/\/+$/, '');
+  return path(a) === path(b);
+};
 const cardClick = (onClick: Clicked, block: string, card: LandingCard, position: number, extra?: Record<string, unknown>) => (event: { target: unknown }) => {
   const own = String(card.url ?? '');
   const anchor = (event.target as Element | null)?.closest?.('a');
   const href = anchor?.getAttribute('href') ?? own;
-  onClick(block, href === own ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
+  onClick(block, samePath(href, own) ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
 };
 
 /** Own cache root: the profile page seeds itself from every `Search` entry, and these lists are not a search. */
@@ -82,7 +87,6 @@ const useLandingSearch = (route: string, query: Record<string, string>, enabled 
 
 const routeOf = (citySlug: string, path: string) => `${citySlug}${path ? `/${path.replace(/\/$/, '')}` : ''}`;
 
-const fullName = (card: LandingCard) => [card.prefix, card.title].filter(Boolean).join(' ');
 
 /** A horizontal row of the search page's own ProductCard, same mapping as `OnlineDoctorsRow`. */
 const DoctorRow = ({
@@ -133,7 +137,7 @@ const DoctorRow = ({
                 price={card.price as string | undefined}
                 badges={card.badges as unknown[]}
                 actionButtons={card.actions as unknown[]}
-                url={{ href: card.url as string, title: fullName(card) }}
+                url={cardUrl(card)}
               />
             </div>
           ))}
@@ -159,6 +163,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   // DR-02: the no-text list is personal for a signed-in visitor with history; only those cards are kept.
   // Asked only when signed in, and cached per user: a shared device must never show the last visitor's doctors.
   const isLogin = useUserInfoStore(state => state.isLogin);
+  const loginPending = useUserInfoStore(state => state.pending);
   const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
   const yours = useLandingSearch(`${citySlug}/doctor`, { ...consult, limit: String(ROW_LIMIT) }, isLogin && !!userId, userId);
   const rows = useQueries({
@@ -199,10 +204,12 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   const qualityHref = landingUrl(base, { ...consult, [quality.param]: 'true' }, 'quality', 0);
   const pos = (blockId: string) => blockPosition(isConsult, blockId);
   // The first row sits in room the pre-paint script already kept (landingSlot `ROWS`), so it is drawn only once
-  // the visitor's own doctors and the first specialty row are both in; it takes the first row that has cards,
+  // whether the visitor is signed in is known and their own doctors and the first specialty row are both in; it takes the first row that has cards,
   // so an empty or failed first row leaves no blank room above the results.
   const yoursSettled = !yours.fetchStatus || yours.fetchStatus === 'idle';
-  const firstReady = yoursSettled && (rows[0]?.isFetched || rows[0]?.isError);
+  // A disabled query counts as settled, so also wait until we know whether the visitor is signed in: otherwise
+  // the city row is drawn first and «پزشکان شما» pushes it down a moment later.
+  const firstReady = !loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError);
   const rowFor = ({ shelf, title, cards }: typeof picked.shelfRows[number]) =>
     cards.length ? (
       <DoctorRow
@@ -276,7 +283,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
                   price={card.price as string | undefined}
                   badges={card.badges as unknown[]}
                   actionButtons={card.actions as unknown[]}
-                  url={{ href: card.url as string, title: fullName(card) }}
+                  url={cardUrl(card)}
                 />
               </div>
             ))}

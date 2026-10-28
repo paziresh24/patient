@@ -161,6 +161,16 @@ describe('DR-56 landing v0 on the page', () => {
     expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'سرگیجه' });
   });
 
+  it('logs a services click under the same block as its impression, with the tab apart', async () => {
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    fireEvent.click(screen.getAllByRole('link').find(link => params(link).get('lb')?.startsWith('services_'))!);
+    const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
+    expect(click.block_id).toBe('services');
+    expect(typeof click.tab).toBe('string');
+  });
+
   it('gives the doctor sign-up link its origin and position too', async () => {
     const { LandingV0Bottom } = load();
     render(<LandingV0Bottom />);
@@ -202,7 +212,7 @@ describe('DR-56 landing v0 on the page', () => {
   });
   it('«نزدیک من» asks for the location and opens the city list around it, with its origin', async () => {
     push.mockClear();
-    const getCurrentPosition = jest.fn((ok: any) => ok({ coords: { latitude: 35.75, longitude: 51.41 } }));
+    const getCurrentPosition = jest.fn((ok: any, _fail?: unknown, _options?: unknown) => ok({ coords: { latitude: 35.75, longitude: 51.41 } }));
     Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
     window.history.pushState({}, '', '/s/tehran/');
     const { LandingV0Top } = load();
