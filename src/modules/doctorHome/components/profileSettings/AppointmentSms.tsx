@@ -54,7 +54,7 @@ const QUERY_KEY = 'sms';
  * state for a while. A switch the doctor just flipped therefore stays as they set it until the server agrees
  * (re-checked every few seconds, for at most PENDING_MS) instead of snapping back.
  */
-const PENDING_MS = 60_000;
+const PENDING_MS = 5 * 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
 
@@ -82,6 +82,8 @@ const savePending = () => {
 /** For tests: forget switches still waiting for the server. */
 export const resetPendingSmsSwitches = () => {
   pending.clear();
+  outbox.length = 0;
+  saveOutbox();
   lastKnown = [];
   savePending();
 };
@@ -92,13 +94,68 @@ const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
  */
 let lastKnown: SmsRule[] = [];
 const sameRule = (a: SmsRule, b: SmsRule) => a.events === b.events && a.receivers === b.receivers;
-/** The server is told one change at a time: two at once make the workflow drop one of them. */
-let serverQueue: Promise<unknown> = Promise.resolve();
-const inOrder = <T,>(task: () => Promise<T>): Promise<T> => {
-  const run = serverQueue.then(task, task);
-  serverQueue = run.catch(() => undefined);
-  return run;
+/**
+ * The server is told one change at a time (two at once make its workflow drop one), and every change waits in a
+ * list kept in localStorage until the server has taken it. A refresh or leaving the page with changes still waiting
+ * therefore loses nothing: the rest is sent when any page of the app loads again.
+ */
+type Op = { id: string; kind: 'save' | 'delete'; userId: string | number; event: string; receiver: string; content?: string; tokens?: SmsToken[]; rule?: SmsRule };
+const OUTBOX_KEY = 'p24-sms-outbox';
+const outbox: Op[] = (() => {
+  if (typeof window === 'undefined') return [];
+  try {
+    return JSON.parse(window.localStorage.getItem(OUTBOX_KEY) ?? '[]') as Op[];
+  } catch {
+    return [];
+  }
+})();
+const saveOutbox = () => {
+  try {
+    window.localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
+  } catch {
+    // private mode / quota
+  }
 };
+const waiters = new Map<string, { resolve: () => void; reject: (error: unknown) => void }>();
+const afterOp = new Set<() => void>();
+let draining = false;
+const send = (op: Op) =>
+  op.kind === 'save'
+    ? saveSmsRule({ userId: op.userId, event: op.event, receiver: op.receiver, content: op.content ?? '', tokens: op.tokens ?? [] })
+    : deleteSmsRule(op.rule as SmsRule);
+const drain = async () => {
+  if (draining) return;
+  draining = true;
+  try {
+    while (outbox.length) {
+      const op = outbox[0];
+      try {
+        await send(op);
+        waiters.get(op.id)?.resolve();
+      } catch (error) {
+        // Refused (or sent twice after a reload and no longer needed): stop showing it as done and let the server's list speak.
+        pending.delete(pendingKey(op.event, op.receiver));
+        savePending();
+        waiters.get(op.id)?.reject(error);
+      }
+      outbox.shift();
+      saveOutbox();
+      waiters.delete(op.id);
+      afterOp.forEach(listener => listener());
+    }
+  } finally {
+    draining = false;
+  }
+};
+const enqueue = (op: Omit<Op, 'id'>) =>
+  new Promise<void>((resolve, reject) => {
+    const full = { ...op, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+    outbox.push(full);
+    saveOutbox();
+    waiters.set(full.id, { resolve, reject });
+    void drain();
+  });
+if (typeof window !== 'undefined' && outbox.length) setTimeout(() => void drain(), 0);
 
 const withPending = (data: SmsRule[]): SmsRule[] => {
   const now = Date.now();
@@ -130,6 +187,16 @@ const useSmsData = () => {
     refetchInterval: () => (pending.size ? 4000 : false),
   });
   const [tick, rerender] = useReducer((n: number) => n + 1, 0);
+  const queryClient = useQueryClient();
+  // A change that was left waiting by a refresh is sent from here too; each answer refreshes the list.
+  useEffect(() => {
+    const listener = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
+    afterOp.add(listener);
+    if (outbox.length) void drain();
+    return () => {
+      afterOp.delete(listener);
+    };
+  }, [queryClient, userId]);
   // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
   const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
@@ -171,10 +238,10 @@ export const AppointmentSmsSection = () => {
   const toggle = useMutation(
     async ({ event, receiver, on }: { event: string; receiver: string; on: boolean }) => {
       if (on) {
-        await inOrder(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] }));
+        await enqueue({ kind: 'save', userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] });
       } else {
         const rule = list[find(event, receiver)];
-        if (rule) await inOrder(() => deleteSmsRule(rule));
+        if (rule) await enqueue({ kind: 'delete', userId: userId as string | number, event, receiver, rule });
       }
     },
     {
@@ -378,7 +445,7 @@ const AppointmentSmsEditor = () => {
   };
 
   // Both close the screen at once with the list already updated; a refusal puts the old list back.
-  const save = useMutation(() => inOrder(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens })), {
+  const save = useMutation(() => enqueue({ kind: 'save', userId: userId as string | number, event, receiver, content: content.trim(), tokens }), {
     onMutate: () => {
       const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
       const undo = applyNow(rule, { on: true, rule });
@@ -388,7 +455,7 @@ const AppointmentSmsEditor = () => {
     onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
     onSuccess: refresh,
   });
-  const remove = useMutation(() => inOrder(() => deleteSmsRule(editing as SmsRule)), {
+  const remove = useMutation(() => enqueue({ kind: 'delete', userId: userId as string | number, event: (editing as SmsRule).events, receiver: (editing as SmsRule).receivers, rule: editing as SmsRule }), {
     onMutate: () => {
       const undo = applyNow(editing as SmsRule, { on: false });
       close();
