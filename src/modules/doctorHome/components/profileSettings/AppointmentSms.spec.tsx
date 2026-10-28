@@ -115,7 +115,7 @@ test('a new rule saves event, receiver, text and attachments', async () => {
       tokens: ['patientname', 'booktime'],
     }),
   );
-  expect(mockBack).toHaveBeenCalled();
+  await waitFor(() => expect(mockBack).toHaveBeenCalled());
 });
 
 test('editing keeps event and receiver, shows the preview and deletes after a second tap', async () => {
@@ -137,4 +137,14 @@ test('the switch flips at once even while the server is still answering', async 
   expect(sw).not.toBeChecked();
   fireEvent.click(sw);
   await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked());
+});
+
+test('deleting closes the editor at once, before the server answers', async () => {
+  mockDelete.mockReturnValueOnce(new Promise(() => {}));
+  mockQuery = { sms: '0' };
+  renderSection();
+  expect(await screen.findByDisplayValue('نوبت شما لغو شد')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('حذف این پیامک خودکار'));
+  fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
+  await waitFor(() => expect(mockBack).toHaveBeenCalled());
 });

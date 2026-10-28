@@ -343,36 +343,43 @@ const AppointmentSmsEditor = () => {
   const refresh = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
 
   const [saveError, setSaveError] = useState('');
-  const save = useMutation(
-    async () => {
-      setSaveError('');
-      await saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens });
-      return true;
-    },
-    {
-      onSuccess: saved => {
-        if (!saved) return;
-        // The list behind this screen shows the new text at once; the server's workflow may lag a while.
-        const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
-        pending.set(pendingKey(event, receiver), { on: true, until: Date.now() + PENDING_MS, rule });
-        savePending();
-        queryClient.setQueryData<SmsRule[]>(smsRulesQueryKey(userId), old => withPending(old ?? []));
-        refresh();
-        close();
-      },
-      onError: () => setSaveError('ذخیره نشد؛ دوباره تلاش کنید.'),
-    },
-  );
-  const remove = useMutation(() => deleteSmsRule(editing as SmsRule), {
-    onSuccess: () => {
-      const gone = editing as SmsRule;
-      pending.set(pendingKey(gone.events, gone.receivers), { on: false, until: Date.now() + PENDING_MS });
+  const listKey = smsRulesQueryKey(userId);
+  /** Puts the change into the list behind this screen right now; the returned function takes it back if the server refuses. */
+  const applyNow = (rule: Pick<SmsRule, 'events' | 'receivers'>, entry: { on: boolean; rule?: SmsRule }) => {
+    const key = pendingKey(rule.events, rule.receivers);
+    const previousEntry = pending.get(key);
+    const previousList = queryClient.getQueryData<SmsRule[]>(listKey);
+    pending.set(key, { ...entry, until: Date.now() + PENDING_MS });
+    savePending();
+    queryClient.setQueryData<SmsRule[]>(listKey, old => withPending(old ?? []));
+    return () => {
+      if (previousEntry) pending.set(key, previousEntry);
+      else pending.delete(key);
       savePending();
-      queryClient.setQueryData<SmsRule[]>(smsRulesQueryKey(userId), old => withPending(old ?? []));
+      queryClient.setQueryData(listKey, previousList);
       refresh();
+    };
+  };
+
+  // Both close the screen at once with the list already updated; a refusal puts the old list back.
+  const save = useMutation(() => saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens }), {
+    onMutate: () => {
+      const rule: SmsRule = { ...(editing ?? {}), events: event, receivers: receiver, channels: 'sms', content: content.trim() } as SmsRule;
+      const undo = applyNow(rule, { on: true, rule });
       close();
+      return undo;
     },
-    onError: () => setSaveError('حذف نشد؛ دوباره تلاش کنید.'),
+    onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
+    onSuccess: refresh,
+  });
+  const remove = useMutation(() => deleteSmsRule(editing as SmsRule), {
+    onMutate: () => {
+      const undo = applyNow(editing as SmsRule, { on: false });
+      close();
+      return undo;
+    },
+    onError: (_error, _vars, undo) => (undo as (() => void) | undefined)?.(),
+    onSuccess: refresh,
   });
 
   if (!open) return null;
