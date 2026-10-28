@@ -1,4 +1,4 @@
-import { LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import { isLandingPreview, LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
 
 describe('DR-56 landing v0 — who sees it', () => {
   it('reads the percent fail-closed: anything unknown is 0', () => {
@@ -36,6 +36,24 @@ describe('DR-56 landing v0 — who sees it', () => {
     expect(landingVariant({ terminalId: 'abc', percent: 100, isApp: true })).toBeNull();
     expect(landingVariant({ terminalId: undefined, percent: 100, isApp: false })).toBeNull();
     expect(landingVariant({ terminalId: '', percent: 100, isApp: false })).toBeNull();
+  });
+});
+
+describe('DR-56 landing v0 — owner preview', () => {
+  it('shows the new landing to whoever has the preview cookie, even at 0% and without a terminal', () => {
+    expect(landingVariant({ terminalId: undefined, percent: 0, isApp: false, preview: true })).toBe('preview');
+    expect(landingVariant({ terminalId: 'abc', percent: 0, isApp: false, preview: true })).toBe('preview');
+  });
+
+  it('keeps the preview out of both arms (its events must not count in the test)', () => {
+    expect(landingVariant({ terminalId: 'abc', percent: 100, isApp: false, preview: true })).toBe('preview');
+  });
+
+  it('reads only the exact value 1 from the cookie', () => {
+    expect(isLandingPreview('1')).toBe(true);
+    expect(isLandingPreview(undefined)).toBe(false);
+    expect(isLandingPreview('0')).toBe(false);
+    expect(isLandingPreview('true')).toBe(false);
   });
 });
 
