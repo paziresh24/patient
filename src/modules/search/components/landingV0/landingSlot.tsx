@@ -2,7 +2,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
 import { ReactNode } from 'react';
-import { LANDING_PREVIEW_COOKIE, parseLandingPercent } from './landingVariant';
+import { LANDING_HOSTS, LANDING_PREVIEW_COOKIE, parseLandingPercent } from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -17,7 +17,7 @@ export const LANDING_HTML_ATTR = 'data-dr56';
  */
 export const landingReserveScript = (percent: number): string =>
   // `noModule` = a browser that also runs the Next bundles; an older one would keep the room empty forever.
-  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
+  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;if(${JSON.stringify(LANDING_HOSTS)}.indexOf(location.hostname)<0)return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
   `var on=g('${LANDING_PREVIEW_COOKIE}')==='1';if(!on){var ua=navigator.userAgent.toLowerCase(),` +
   `pwa=matchMedia('(display-mode: standalone)').matches||document.referrer.indexOf('android-app://')>-1||document.referrer.indexOf('ios-app://')>-1,` +
   `wv=!pwa&&((ua.indexOf('android')>-1&&ua.indexOf('wv')>-1)||(ua.indexOf('iphone')>-1&&ua.indexOf('safari')<0)),t=g('terminal_id');` +

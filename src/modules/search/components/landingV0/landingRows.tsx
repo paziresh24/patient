@@ -5,6 +5,7 @@ import Modal from '@/common/components/atom/modal';
 import { Tab, Tabs } from '@/common/components/atom/tabs';
 import Text from '@/common/components/atom/text';
 import useModal from '@/common/hooks/useModal';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import ProductCard from '.plasmic/ProductCard';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -13,6 +14,7 @@ import {
   AREA_SPECIALTIES,
   AREAS_SUBTITLE,
   AREAS_TITLE,
+  blockPosition,
   consultShelves,
   DoctorShelf,
   HOSPITALS_RESULT_TYPE,
@@ -21,7 +23,6 @@ import {
   QUALITY_TITLE,
   qualityTabs,
   SHELF_SIZE,
-  TRUST_DOCTORS,
   TRUST_ONLINE,
   YOUR_DOCTORS_TITLE,
 } from './landingContent';
@@ -39,10 +40,10 @@ export interface RowsProps {
   ctx: LandingCtx;
 }
 
-type Clicked = (block: string, itemType: string, itemId: string, position: number, href: string) => void;
+type Clicked = (block: string, itemType: string, itemId: string, position: number, href: string, extra?: Record<string, unknown>) => void;
 const clicker =
   (ctx: LandingCtx): Clicked =>
-  (block, itemType, itemId, position, href) =>
+  (block, itemType, itemId, position, href, extra) =>
     track('landing_item_click', {
       ...ctx,
       block_id: block,
@@ -50,7 +51,19 @@ const clicker =
       item_id: itemId,
       item_position: position,
       target_url: href,
+      ...extra,
     });
+
+/**
+ * A card holds its own links (profile, «نوبت‌دهی», «ویزیت آنلاین»): the click is on the doctor only when it
+ * goes to the card's own page; a button is an `action` with its own target.
+ */
+const cardClick = (onClick: Clicked, block: string, card: LandingCard, position: number, extra?: Record<string, unknown>) => (event: { target: unknown }) => {
+  const own = String(card.url ?? '');
+  const anchor = (event.target as Element | null)?.closest?.('a');
+  const href = anchor?.getAttribute('href') ?? own;
+  onClick(block, href === own ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
+};
 
 /** Own cache root: the profile page seeds itself from every `Search` entry, and these lists are not a search. */
 const LANDING_QUERY_KEY = 'dr56-landing';
@@ -59,8 +72,8 @@ const STALE = 10 * 60 * 1000;
 const AREA_SKIP = ['corona-virus'];
 const ROW_LIMIT = 20;
 
-const useLandingSearch = (route: string, query: Record<string, string>, enabled = true) =>
-  useQuery([LANDING_QUERY_KEY, route, query], () => search({ route, query: { ...query, ref: LANDING_REF } }), {
+const useLandingSearch = (route: string, query: Record<string, string>, enabled = true, user = '') =>
+  useQuery([LANDING_QUERY_KEY, route, query, user], () => search({ route, query: { ...query, ref: LANDING_REF } }), {
     staleTime: STALE,
     refetchOnMount: false,
     refetchOnWindowFocus: false,
@@ -107,7 +120,7 @@ const DoctorRow = ({
               key={String(card.id ?? i)}
               className="w-[85%] shrink-0 md:w-[22rem]"
               data-testid="landing-row-card"
-              onClickCapture={() => onClick(id, 'doctor', String(card.id ?? ''), i + 1, String(card.url ?? ''))}
+              onClickCapture={cardClick(onClick, id, card, i + 1)}
             >
               <ProductCard
                 title={fullName(card)}
@@ -144,13 +157,17 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   const quality = qualityTabs.find(t => t.id === qualityTab) ?? qualityTabs[0];
 
   // DR-02: the no-text list is personal for a signed-in visitor with history; only those cards are kept.
-  const yours = useLandingSearch(`${citySlug}/doctor`, { ...consult, limit: String(ROW_LIMIT) });
+  // Asked only when signed in, and cached per user: a shared device must never show the last visitor's doctors.
+  const isLogin = useUserInfoStore(state => state.isLogin);
+  const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
+  const yours = useLandingSearch(`${citySlug}/doctor`, { ...consult, limit: String(ROW_LIMIT) }, isLogin && !!userId, userId);
   const rows = useQueries({
     queries: shelves.map(shelf => ({
       queryKey: [LANDING_QUERY_KEY, routeOf(citySlug, shelf.path), shelf.params],
       queryFn: () =>
         search({ route: routeOf(citySlug, shelf.path), query: { ...shelf.params, limit: String(ROW_LIMIT), ref: LANDING_REF } }),
       staleTime: STALE,
+      refetchOnMount: false,
       refetchOnWindowFocus: false,
     })),
   });
@@ -161,7 +178,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
     const result = (q: { data?: any }) => (q.data?.search?.result ?? []) as LandingCard[];
     const your = pickCards(result(yours).filter(isPersonal), { size: SHELF_SIZE, seen });
     const shelfRows = shelves.map((shelf: DoctorShelf, i) => {
-      const all = result(rows[i] ?? {});
+      // Counted after the doctors already shown are taken out: what the row can still show decides its name.
+      const all = result(rows[i] ?? {}).filter(card => !seen.has(String(card.id ?? card.title ?? '')));
       const strict = all.filter(card => qualifies(card, shelf.only));
       const usesFallback = !!shelf.fallbackTitle && strict.length < MIN_RECOMMENDED;
       // Small cities: too few «منتخب» for a row with that name, so the plain row of the specialty instead.
@@ -176,16 +194,16 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
     });
     const qualityCards = pickCards(result(qualityQuery), { size: SHELF_SIZE, seen, diverse: true });
     return { your, shelfRows, qualityCards };
-  }, [yours.dataUpdatedAt, rows.map(r => r.dataUpdatedAt).join('|'), qualityQuery.dataUpdatedAt, shelves, cityName]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [yours.dataUpdatedAt, isLogin, rows.map(r => r.dataUpdatedAt).join('|'), qualityQuery.dataUpdatedAt, shelves, cityName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const qualityHref = landingUrl(base, { ...consult, [quality.param]: 'true' }, 'quality', 0);
-  let position = 4;
-  // The first row sits in room the pre-paint script already kept (landingSlot `FIRST_ROW`), so it is drawn only
-  // once both the visitor's own doctors and the first specialty row are in: whichever comes first takes it,
-  // and nothing above the fold moves when the other arrives.
-  const firstReady = (yours.isFetched || yours.isError) && (rows[0]?.isFetched || rows[0]?.isError);
-  const [firstShelf, ...otherShelves] = picked.shelfRows;
-  const shelfRow = ({ shelf, title, cards }: typeof picked.shelfRows[number]) =>
+  const pos = (blockId: string) => blockPosition(isConsult, blockId);
+  // The first row sits in room the pre-paint script already kept (landingSlot `ROWS`), so it is drawn only once
+  // the visitor's own doctors and the first specialty row are both in; it takes the first row that has cards,
+  // so an empty or failed first row leaves no blank room above the results.
+  const yoursSettled = !yours.fetchStatus || yours.fetchStatus === 'idle';
+  const firstReady = yoursSettled && (rows[0]?.isFetched || rows[0]?.isError);
+  const rowFor = ({ shelf, title, cards }: typeof picked.shelfRows[number]) =>
     cards.length ? (
       <DoctorRow
         key={shelf.id}
@@ -193,32 +211,32 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
         title={title}
         cards={cards}
         allHref={landingUrl(base + shelf.path, shelf.params, shelf.id, 0)}
-        position={position++}
+        position={pos(shelf.id)}
         ctx={ctx}
       />
     ) : null;
+  const candidates = [
+    ...(picked.your.length ? [<DoctorRow key="your_doctors" id="your_doctors" title={YOUR_DOCTORS_TITLE} cards={picked.your} position={pos('your_doctors')} ctx={ctx} />] : []),
+    ...picked.shelfRows.map((row, i) => (rows[i]?.isFetched ? rowFor(row) : 'pending')),
+  ];
+  const firstIndex = candidates.findIndex(c => c && c !== 'pending');
 
   return (
     <div className="flex flex-col w-full space-y-5" data-testid="landing-rows">
       <div className="min-h-[19.5rem] flex flex-col space-y-5" data-testid="landing-rows-first">
-        {firstReady &&
-          (picked.your.length > 0 ? (
-            <DoctorRow id="your_doctors" title={YOUR_DOCTORS_TITLE} cards={picked.your} position={position++} ctx={ctx} />
-          ) : (
-            firstShelf && shelfRow(firstShelf)
-          ))}
+        {firstReady && firstIndex >= 0 && candidates[firstIndex]}
       </div>
-      {firstReady && picked.your.length > 0 && firstShelf && shelfRow(firstShelf)}
-      {otherShelves.map((row, i) =>
-        // Each later row keeps its room while it loads, so a row arriving late moves nothing on screen;
-        // an empty one collapses (below the fold by then).
-        firstReady && rows[i + 1]?.isFetched ? (
-          shelfRow(row)
-        ) : (
-          <div key={row.shelf.id} className="min-h-[19.5rem]" data-testid="landing-row-pending" />
-        ),
-      )}
-      <Impression ctx={ctx} blockId="quality" position={position++}>
+      {firstReady
+        ? candidates.map((row, i) => {
+            if (i === firstIndex) return null;
+            // A later row keeps its room while it loads, so a row arriving late moves nothing on screen; an
+            // empty one collapses (below the fold by then).
+            if (row === 'pending') return <div key={`pending-${i}`} className="min-h-[19.5rem]" data-testid="landing-row-pending" />;
+            return row;
+          })
+        : // Before the first row is chosen: the room of the other specialty rows (what landingSlot reserves).
+          picked.shelfRows.slice(1).map(({ shelf }) => <div key={shelf.id} className="min-h-[19.5rem]" data-testid="landing-row-pending" />)}
+      <Impression ctx={ctx} blockId="quality" position={pos('quality')}>
         <section className="flex flex-col min-w-0 space-y-2 min-h-[23rem]" data-testid="landing-row-quality">
           <div className="flex items-center justify-between">
             <Text as="h2" fontSize="sm" fontWeight="bold">
@@ -245,7 +263,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
                 key={String(card.id ?? i)}
                 className="w-[85%] shrink-0 md:w-[22rem]"
                 data-testid="landing-row-card"
-                onClickCapture={() => onClick(`quality_${quality.id}`, 'doctor', String(card.id ?? ''), i + 1, String(card.url ?? ''))}
+                onClickCapture={cardClick(onClick, 'quality', card, i + 1, { tab: quality.id })}
               >
                 <ProductCard
                   title={fullName(card)}
@@ -265,9 +283,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
           </div>
         </section>
       </Impression>
-      {!isConsult && <Hospitals citySlug={citySlug} position={position++} ctx={ctx} />}
-      {!isConsult && <Areas categories={categories} cityName={cityName} position={position++} ctx={ctx} />}
-      <TrustStrip cityName={cityName} doctors={yours.data?.search?.total} citySlug={citySlug} />
+      {!isConsult && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
+      {!isConsult && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
+      <TrustStrip position={pos('trust')} ctx={ctx} />
     </div>
   );
 };
@@ -336,7 +354,7 @@ const Areas = ({ categories, cityName, position, ctx }: { categories: RowsProps[
       return { url: c.url as string, title: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title };
     });
   const route = specialty ? specialty.url.replace(/^\/s\//, '').replace(/\/$/, '') : '';
-  const { data, isLoading } = useLandingSearch(route, { limit: '1' }, !!specialty);
+  const { data, isLoading, isError } = useLandingSearch(route, { limit: '1' }, !!specialty);
   const areas: { title?: string; value?: string; count?: number; href?: string }[] =
     (data?.filters ?? []).find((f: { name?: string }) => f?.name === 'area')?.items ?? [];
   if (!specialties.length) return null;
@@ -369,7 +387,8 @@ const Areas = ({ categories, cityName, position, ctx }: { categories: RowsProps[
         <Modal title={specialty?.title} {...modalProps} name="dr56-areas">
           <div className="flex flex-col divide-y divide-slate-100" data-testid="landing-areas-list">
             {isLoading && <Text fontSize="sm">در حال بارگذاری…</Text>}
-            {!isLoading && !areas.length && <Text fontSize="sm">برای این تخصص صفحهٔ محله‌ای نیست.</Text>}
+            {isError && <Text fontSize="sm">فهرست محله‌ها نیامد؛ دوباره امتحان کنید.</Text>}
+            {!isLoading && !isError && !areas.length && <Text fontSize="sm">برای این تخصص صفحهٔ محله‌ای نیست.</Text>}
             {areas
               .filter(a => a.value && /^[a-z0-9-]+$/.test(a.value))
               .map((area, i) => {
@@ -401,18 +420,19 @@ const Areas = ({ categories, cityName, position, ctx }: { categories: RowsProps[
 };
 
 /**
- * The trust strip, in the only form that is checked: two counts the search API itself returns (the
- * city's doctor and therapist profiles, and those offering an online visit). The four written claims of
- * the plan («فقط ویزیت‌شده نظر می‌دهد», refunds, …) stay out until checked against today's product rules.
+ * The trust strip, in the only form that is checked: one count the search API itself returns, platform-wide
+ * (a city's own total widens small cities to their province). The four written claims of the plan
+ * («فقط ویزیت‌شده نظر می‌دهد», refunds, …) stay out until checked against today's product rules.
  */
-const TrustStrip = ({ cityName, citySlug, doctors }: { cityName: string; citySlug: string; doctors?: number }) => {
-  const { data } = useLandingSearch(citySlug, { turn_type: 'consult', limit: '1' });
+const TrustStrip = ({ position, ctx }: { position: number; ctx: LandingCtx }) => {
+  const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' });
   const online: number | undefined = data?.search?.total;
-  if (!doctors || !online || !cityName) return null;
+  if (!online) return null;
   return (
-    <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 py-2 text-xs text-slate-600" data-testid="landing-trust">
-      <span>{TRUST_DOCTORS.replace('{n}', doctors.toLocaleString('fa-IR')).replace('{city}', cityName)}</span>
-      <span>{TRUST_ONLINE.replace('{n}', online.toLocaleString('fa-IR'))}</span>
-    </div>
+    <Impression ctx={ctx} blockId="trust" position={position}>
+      <div className="flex justify-center py-2 text-xs text-slate-600" data-testid="landing-trust">
+        <span>{TRUST_ONLINE.replace('{n}', online.toLocaleString('fa-IR'))}</span>
+      </div>
+    </Impression>
   );
 };

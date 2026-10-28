@@ -6,6 +6,8 @@ const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
 let responder: (route: string, query: Record<string, string>) => any;
 
+let user: { isLogin: boolean; info: { id?: string } } = { isLogin: true, info: { id: 'u1' } };
+jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (pick: (s: unknown) => unknown) => pick(user) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/apis/services/search/search', () => ({
   search: async ({ route, query }: { route: string; query: Record<string, string> }) => {
@@ -65,6 +67,7 @@ const defaultResponder = (route: string, query: Record<string, string>) => {
 };
 
 beforeEach(() => {
+  user = { isLogin: true, info: { id: 'u1' } };
   calls.length = 0;
   sendEvent.mockClear();
   responder = defaultResponder;
@@ -78,7 +81,33 @@ describe('DR-56 rows on the in-person landing', () => {
     await screen.findByTestId('landing-row-your_doctors');
     expect(rowNames('your_doctors')).toEqual(['دکتر g1']);
     await screen.findByTestId('landing-row-recommended_gp');
-    expect(rowNames('recommended_gp')).toEqual(['دکتر g2', 'دکتر g3']);
+    // g1 is the visitor's own: two «منتخب» left (< 3), so the plain row, named after the city, with g4 too
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
+    expect(rowNames('recommended_gp')).toEqual(['دکتر g2', 'دکتر g3', 'دکتر g4']);
+  });
+
+  it('keeps «منتخب» when three are still left after the visitor’s own doctors', async () => {
+    user = { isLogin: false, info: {} };
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('منتخب');
+    expect(rowNames('recommended_gp')).toEqual(['دکتر g1', 'دکتر g2', 'دکتر g3']);
+  });
+
+  it('never asks for the personal list when signed out, and keys it by the user (a shared device)', async () => {
+    user = { isLogin: false, info: {} };
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(calls.some(c => c.route === 'tehran/doctor')).toBe(false);
+    expect(screen.queryByTestId('landing-row-your_doctors')).toBeNull();
+  });
+
+  it('puts the first row that has cards in the reserved room (an empty first row leaves no blank gap)', async () => {
+    user = { isLogin: false, info: {} };
+    responder = (route, q) => (route === 'tehran/general-practitioner' ? page([]) : defaultResponder(route, q));
+    renderRows();
+    const first = await screen.findByTestId('landing-rows-first');
+    await waitFor(() => expect(within(first).queryByTestId('landing-row-recommended_psychologist')).not.toBeNull());
   });
 
   it('hides «پزشکان شما» from a visitor without history', async () => {
@@ -139,26 +168,39 @@ describe('DR-56 rows on the in-person landing', () => {
     await screen.findByTestId('landing-row-recommended_gp');
     fireEvent.click(screen.getByText('دکتر g2'));
     const ev = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click')!;
-    expect(ev.event).toMatchObject({ variant: 'v0', template: 'presence_city', block_id: 'recommended_gp', item_type: 'doctor', item_id: 'g2' });
+    expect(ev.event).toMatchObject({ variant: 'v0', template: 'presence_city', item_type: 'doctor', item_id: 'g2', target_url: '/dr/g2/' });
+  });
+
+  it('gives every block one fixed position, whatever loads first', async () => {
+    // every block is on screen at once: each must still send one impression, at its own fixed place
+    (window as any).IntersectionObserver = class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    };
+    renderRows();
+    await screen.findByTestId('landing-row-areas');
+    await new Promise(r => setTimeout(r, 1200));
+    const impressions = sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_block_impression');
+    const byBlock: Record<string, number[]> = {};
+    impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
+    Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
+    expect(byBlock.quality).toEqual([7]);
   });
 });
 
 describe('DR-56 trust strip', () => {
-  it('says only what the API counts: the city’s doctors and those online', async () => {
-    responder = (route, q) =>
-      route === 'tehran/doctor'
-        ? { search: { result: [], total: 61593 } }
-        : route === 'tehran' && q.turn_type === 'consult'
-          ? { search: { result: [], total: 9211 } }
-          : defaultResponder(route, q);
+  it('claims only the platform-wide online count the API returns (a city total widens small cities)', async () => {
+    responder = (route, q) => (route === 'ir' && q.turn_type === 'consult' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q));
     renderRows();
     const strip = await screen.findByTestId('landing-trust');
-    expect(strip.textContent).toContain('۶۱٬۵۹۳ پزشک و درمانگر در تهران');
-    expect(strip.textContent).toContain('۹٬۲۱۱ پزشک با ویزیت آنلاین');
+    expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
+    expect(strip.textContent).not.toContain('تهران');
   });
 
-  it('shows nothing when a count is missing (no made-up number)', async () => {
-    responder = (route, q) => (route === 'tehran' && q.turn_type === 'consult' ? { search: { result: [] } } : defaultResponder(route, q));
+  it('shows nothing when the count is missing (no made-up number)', async () => {
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
     expect(screen.queryByTestId('landing-trust')).toBeNull();

@@ -134,5 +134,22 @@ export const AREAS_SUBTITLE = 'تخصص را انتخاب کنید تا محله
 /** How many specialty chips the neighbourhood row offers (the city's own list, largest first). */
 export const AREA_SPECIALTIES = 8;
 export const SHELF_SIZE = 8;
-export const TRUST_DOCTORS = '{n} پزشک و درمانگر در {city}';
-export const TRUST_ONLINE = '{n} پزشک با ویزیت آنلاین';
+/** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
+export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
+
+/**
+ * Every block a landing offers, in page order; an event's `position` is the block's place here, so it does not
+ * move with which rows have loaded (and `landing_view.blocks` lists what was offered, not what rendered).
+ */
+export const landingBlocks = (isConsult: boolean) => [
+  'quick_actions',
+  'symptom',
+  ...(isConsult ? [] : ['services']),
+  'your_doctors',
+  ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
+  'quality',
+  ...(isConsult ? [] : ['hospitals', 'areas']),
+  'trust',
+  'doctor_signup',
+];
+export const blockPosition = (isConsult: boolean, blockId: string) => landingBlocks(isConsult).indexOf(blockId) + 1;

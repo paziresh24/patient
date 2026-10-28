@@ -8,6 +8,8 @@ let landing = { isLanding: true, isLoading: false };
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { get SEARCH_LANDING_V0_PERCENT() { return percent; } } }));
 let previewCookie: string | undefined;
+let partner = '';
+jest.mock('@/common/hooks/useCustomize', () => ({ __esModule: true, default: (pick: (s: unknown) => unknown) => pick({ customize: { partnerKey: partner } }) }));
 jest.mock('cookies-next', () => ({ getCookie: (name: string) => (name === 'dr56_preview' ? previewCookie : cookie) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
@@ -202,11 +204,13 @@ describe('DR-56 landing v0 on the page', () => {
     push.mockClear();
     const getCurrentPosition = jest.fn((ok: any) => ok({ coords: { latitude: 35.75, longitude: 51.41 } }));
     Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    window.history.pushState({}, '', '/s/tehran/');
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     fireEvent.click(screen.getByText('نزدیک من'));
     expect(push).toHaveBeenCalledTimes(1);
+    expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ timeout: 10000 });
     const url = new URL(push.mock.calls[0][0], 'https://www.paziresh24.com');
     expect(url.pathname).toBe('/s/tehran/');
     expect(url.searchParams.get('lat')).toBe('35.75');
@@ -224,7 +228,38 @@ describe('DR-56 landing v0 on the page', () => {
     await screen.findByTestId('landing-v0');
     fireEvent.click(screen.getByText('نزدیک من'));
     expect(push).not.toHaveBeenCalled();
-    expect(sendEvent.mock.calls.map(c => c[0].event.item_type)).toContain('geo_denied');
+    const geo = sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_geo');
+    expect(geo.map(e => e.event.outcome)).toEqual(['denied']);
+    // the refusal is not a second click
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(1);
+  });
+
+  it('«نزدیک من»: a late answer never pulls a visitor back who has already left the landing', async () => {
+    push.mockClear();
+    let answer: any;
+    const getCurrentPosition = jest.fn((ok: any) => (answer = ok));
+    Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
+    window.history.pushState({}, '', '/s/tehran/');
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    fireEvent.click(screen.getByText('نزدیک من'));
+    fireEvent.click(screen.getByText('نزدیک من'));
+    expect(getCurrentPosition).toHaveBeenCalledTimes(1); // one request at a time
+    window.history.pushState({}, '', '/dr/someone/');
+    answer({ coords: { latitude: 35.7, longitude: 51.4 } });
+    expect(push).not.toHaveBeenCalled();
+    window.history.pushState({}, '', '/');
+  });
+
+  it('stays off a partner’s own site (white-label search is limited to that centre)', async () => {
+    partner = 'some-hospital';
+    const { LandingV0Top } = load();
+    const { container } = render(<LandingV0Top />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(container.innerHTML).toBe('');
+    expect(sendEvent).not.toHaveBeenCalled();
+    partner = '';
   });
 
   it('is not on the online landing (location does not change an online visit)', async () => {

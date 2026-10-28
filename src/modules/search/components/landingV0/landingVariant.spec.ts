@@ -1,4 +1,4 @@
-import { isLandingPreview, LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import { isLandingHost, isLandingPreview, LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
 
 describe('DR-56 landing v0 — who sees it', () => {
   it('reads the percent fail-closed: anything unknown is 0', () => {
@@ -76,5 +76,15 @@ describe('DR-56 landing v0 — links carry their origin', () => {
     const parsed = new URL(landingUrl('/s/tehran/psychology/', { turn_type: 'consult', text: undefined }, 'quick_actions', 2), 'https://x');
     expect(parsed.searchParams.get('turn_type')).toBe('consult');
     expect(parsed.searchParams.has('text')).toBe(false);
+  });
+});
+
+describe('DR-56 landing v0 — main site only', () => {
+  it('runs on www.paziresh24.com (and localhost for checks), never on a partner or another host', () => {
+    expect(isLandingHost('www.paziresh24.com')).toBe(true);
+    expect(isLandingHost('localhost')).toBe(true);
+    expect(isLandingHost('nobat.sbmu.ac.ir')).toBe(false);
+    expect(isLandingHost('paziresh24.com')).toBe(false);
+    expect(isLandingHost(undefined)).toBe(false);
   });
 });

@@ -13,6 +13,14 @@ export const LANDING_REF = 'search_landing';
 /** `preview` = the owner's look before launch (cookie `dr56_preview=1`); outside both arms. */
 export type LandingArm = 'v0' | 'control' | 'preview';
 
+/**
+ * The experiment runs on the main site only. A partner's own site (white-label, `partnerKey`) limits search to
+ * that centre, and these blocks search the whole platform; its theme only reaches the browser after hydration,
+ * too late for the pre-paint script, so the host decides. `localhost` keeps local checks possible.
+ */
+export const LANDING_HOSTS = ['www.paziresh24.com', 'localhost'];
+export const isLandingHost = (host: unknown): boolean => LANDING_HOSTS.includes(String(host ?? ''));
+
 /** The preview cookie, set by hand in the browser; only the exact value 1 counts. */
 export const LANDING_PREVIEW_COOKIE = 'dr56_preview';
 export const isLandingPreview = (cookie: unknown): boolean => cookie === '1';

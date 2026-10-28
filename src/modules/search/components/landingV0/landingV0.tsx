@@ -24,7 +24,9 @@ import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import {
   consultQuickActions,
   consultSymptoms,
+  blockPosition,
   DOCTOR_SIGNUP,
+  landingBlocks,
   LANDING_CONFIG_VERSION,
   presenceQuickActions,
   presenceSymptoms,
@@ -38,7 +40,8 @@ import {
 import { LandingRows } from './landingRows';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
-import { isLandingPreview, LANDING_PREVIEW_COOKIE, LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import { isLandingHost, isLandingPreview, LANDING_PREVIEW_COOKIE, LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import useCustomize from '@/common/hooks/useCustomize';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -63,20 +66,26 @@ const useLandingContext = () => {
   // The city comes from the URL only: /s/?turn_type=consult is a landing too, and the store would
   // hand it the visitor's saved city. v0 covers /s/<city>/ (with or without ?turn_type=consult).
   const citySlug = (params as string[] | undefined)?.[0];
-  const eligiblePage = isLanding && !isLoading && !!citySlug && citySlug !== 'ir';
+  const partnerKey = useCustomize(state => state.customize?.partnerKey);
+  const mainSite = typeof window !== 'undefined' && isLandingHost(window.location.hostname) && !partnerKey;
+  const eligiblePage = mainSite && isLanding && !isLoading && !!citySlug && citySlug !== 'ir';
   const template = isConsult ? 'consult_city' : 'presence_city';
   const cityName = String(searchCity?.name ?? '');
   const categories = ((result ?? []) as unknown as { type?: string; title?: string; url?: string; count?: number }[]).filter(
     r => r?.type === 'group_expertise',
   );
-  return { eligiblePage, isConsult, citySlug: citySlug as string, template, cityName, categories };
+  return { eligiblePage, isLoading, isConsult, citySlug: citySlug as string, template, cityName, categories };
 };
 
 /** The arm is decided in the browser (the CDN shares the HTML of /s/*); the hash makes it the same on every call. */
-const useLandingArm = (eligiblePage: boolean): LandingArm | null | undefined => {
+const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | null | undefined => {
   const [arm, setArm] = useState<LandingArm | null | undefined>(undefined);
   useEffect(() => {
-    if (!eligiblePage) return;
+    if (!eligiblePage) {
+      // Not a landing we serve (a partner site, all-Iran, a list): never leave the pre-paint room open.
+      if (!isLoading) document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+      return;
+    }
     const decided = landingVariant({
       terminalId: getCookie('terminal_id') as string | undefined,
       percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
@@ -87,7 +96,7 @@ const useLandingArm = (eligiblePage: boolean): LandingArm | null | undefined => 
     // if the two ever disagree (a hidden slot is better than empty room).
     document.documentElement.toggleAttribute(LANDING_HTML_ATTR, decided === 'v0' || decided === 'preview');
     setArm(decided);
-  }, [eligiblePage]);
+  }, [eligiblePage, isLoading]);
   return eligiblePage ? arm : undefined;
 };
 
@@ -132,9 +141,10 @@ const LandingLink = ({
 );
 
 export const LandingV0Top = () => {
-  const { eligiblePage, isConsult, citySlug, template, cityName, categories } = useLandingContext();
-  const arm = useLandingArm(eligiblePage);
+  const { eligiblePage, isLoading, isConsult, citySlug, template, cityName, categories } = useLandingContext();
+  const arm = useLandingArm(eligiblePage, isLoading);
   const router = useRouter();
+  const geoPending = useRef(false);
   const [symptomsOpen, setSymptomsOpen] = useState(false);
   const [serviceTab, setServiceTab] = useState<string>(serviceTabs[0].id);
   // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
@@ -143,17 +153,7 @@ export const LandingV0Top = () => {
 
   const actions = isConsult ? consultQuickActions : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
-  const blocks = [
-    'quick_actions',
-    'symptom',
-    ...(isConsult ? [] : ['services']),
-    'your_doctors',
-    ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
-    'quality',
-    ...(isConsult ? [] : ['hospitals', 'areas']),
-    'trust',
-    'doctor_signup',
-  ];
+  const blocks = landingBlocks(isConsult);
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
 
   useEffect(() => {
@@ -179,7 +179,7 @@ export const LandingV0Top = () => {
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
     // moves between the in-person and online landings (the component itself stays mounted).
     <div key={viewKey} className="flex flex-col w-full space-y-4" data-testid="landing-v0">
-      <Impression ctx={ctx} blockId="quick_actions" position={1}>
+      <Impression ctx={ctx} blockId="quick_actions" position={blockPosition(isConsult, 'quick_actions')}>
         <div className="flex space-s-1 pb-1 md:space-s-3">
           {actions.map((action, i) => {
             const Icon = ICONS[action.icon];
@@ -193,9 +193,17 @@ export const LandingV0Top = () => {
                   item_id: action.id,
                   item_position: i + 1,
                 });
-                if (typeof navigator === 'undefined' || !navigator.geolocation) return;
+                // One request at a time, and its outcome in its own event (not a second click).
+                const geo = (outcome: string) => track('landing_geo', { ...ctx, outcome });
+                if (typeof navigator === 'undefined' || !navigator.geolocation) return geo('no_api');
+                if (geoPending.current) return;
+                geoPending.current = true;
                 navigator.geolocation.getCurrentPosition(
                   position => {
+                    geoPending.current = false;
+                    // The visitor may have moved on while the browser asked: never pull them back.
+                    if (window.location.pathname !== base) return geo('stale');
+                    geo('ok');
                     const href = landingUrl(
                       base,
                       { lat: String(position.coords.latitude), lon: String(position.coords.longitude) },
@@ -204,14 +212,11 @@ export const LandingV0Top = () => {
                     );
                     router.push(href, undefined, { shallow: true, scroll: true });
                   },
-                  () =>
-                    track('landing_item_click', {
-                      ...ctx,
-                      block_id: 'quick_actions',
-                      item_type: 'geo_denied',
-                      item_id: action.id,
-                      item_position: i + 1,
-                    }),
+                  error => {
+                    geoPending.current = false;
+                    geo(({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error');
+                  },
+                  { timeout: 10000, maximumAge: 5 * 60 * 1000 },
                 );
               };
               return (
@@ -257,7 +262,7 @@ export const LandingV0Top = () => {
         </div>
       </Impression>
 
-      <Impression ctx={ctx} blockId="symptom" position={2}>
+      <Impression ctx={ctx} blockId="symptom" position={blockPosition(isConsult, 'symptom')}>
         <Card className="space-y-3 !bg-primary/5 !shadow-none">
           <Text as="h2" fontSize="sm" fontWeight="bold">
             {SYMPTOM_TITLE}
@@ -286,7 +291,7 @@ export const LandingV0Top = () => {
       </Impression>
 
       {!isConsult && (
-        <Impression ctx={ctx} blockId="services" position={3}>
+        <Impression ctx={ctx} blockId="services" position={blockPosition(isConsult, 'services')}>
           <Card className="space-y-2">
             <div className="flex flex-col">
               <Text as="h2" fontSize="sm" fontWeight="bold">
@@ -328,8 +333,8 @@ export const LandingV0Top = () => {
 
 /** The only banner on the page: doctor sign-up, at the very bottom. */
 export const LandingV0Bottom = () => {
-  const { eligiblePage, citySlug, template } = useLandingContext();
-  const arm = useLandingArm(eligiblePage);
+  const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
+  const arm = useLandingArm(eligiblePage, isLoading);
   if (arm !== 'v0' && arm !== 'preview') return null;
   const ctx: LandingCtx = { variant: arm, template, city: citySlug };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
