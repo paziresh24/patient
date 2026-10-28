@@ -9,10 +9,10 @@ import {
 import Skeleton from '@/common/components/atom/skeleton';
 import Switch from '@/common/components/atom/switch';
 import { SettingsActionRow, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bell, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
+import { syncNotificationPrefs } from '../../utils/settingsSyncHandlers';
 import { useNativePushPrompt } from '../../hooks/useNativePushPrompt';
 import { AppointmentSmsSection } from './AppointmentSms';
 import { ChatSmsSection } from './ChatSmsSection';
@@ -34,7 +34,6 @@ const RowSwitch = ({ checked, label, onChange }: { checked: boolean; label: stri
 export const NotificationsPanel = () => {
   // Phone notifications are the Android app's; the site has no web push for doctors, so only the SMS settings show there.
   const isApp = useIsNewAppShell();
-  const queryClient = useQueryClient();
   const preferences = useQuery(notificationPreferencesQueryKey, getNotificationPreferences, { staleTime: 0 });
   const [phone, setPhone] = useState<{ capable: boolean; enabled: boolean; settings: boolean }>({
     capable: false,
@@ -62,20 +61,7 @@ export const NotificationsPanel = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outcome]);
 
-  const save = useMutation(updateNotificationPreferences, {
-    onMutate: async (patch: NotificationPreferencesPatch) => {
-      // Not awaited: waiting for a slow in-flight fetch to cancel is what made the switch lag.
-      void queryClient.cancelQueries(notificationPreferencesQueryKey);
-      const previous = queryClient.getQueryData<NotificationPreferences>(notificationPreferencesQueryKey);
-      if (previous) queryClient.setQueryData(notificationPreferencesQueryKey, applyLocally(previous, patch));
-      return { previous };
-    },
-    onError: (_error, _patch, context) => {
-      if (context?.previous) queryClient.setQueryData(notificationPreferencesQueryKey, context.previous);
-      toast.error('ذخیره نشد؛ دوباره تلاش کنید');
-    },
-    onSuccess: data => queryClient.setQueryData(notificationPreferencesQueryKey, data),
-  });
+  const save = { mutate: syncNotificationPrefs };
 
   const prefs = preferences.data;
   // Inside the app the switch is real only once Android allowed notifications; in a browser it is the account's pause.
@@ -148,12 +134,5 @@ export const NotificationsPanel = () => {
     </div>
   );
 };
-
-/** Same rules as the service, so a toggle shows at once; the response replaces it. */
-const applyLocally = (p: NotificationPreferences, patch: NotificationPreferencesPatch): NotificationPreferences => ({
-  ...p,
-  push_paused: patch.push_paused ?? p.push_paused,
-  quiet_hours: patch.quiet_hours !== undefined ? patch.quiet_hours : p.quiet_hours,
-});
 
 export default NotificationsPanel;

@@ -15,24 +15,22 @@ import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
+import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
   defaultSmsText,
-  deleteSmsRule,
   eventLabel,
   getSmsCatalog,
   getSmsRules,
   parseTokens,
   receiverLabel,
   receiversForEvent,
-  saveSmsRule,
   smsPreview,
   smsRulesQueryKey,
   stripContent,
@@ -50,47 +48,21 @@ const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-boo
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
 const QUERY_KEY = 'sms';
 
-/**
- * The rule list is rebuilt by a workflow on the server, so right after a switch the list can still show the old
- * state for a while. A switch the doctor just flipped therefore stays as they set it until the server agrees
- * (re-checked every few seconds, for at most PENDING_MS) instead of snapping back.
- */
-const PENDING_MS = 60_000;
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
-
-const pending = new Map<string, { on: boolean; until: number }>();
-/** For tests: forget switches still waiting for the server. */
-export const resetPendingSmsSwitches = () => pending.clear();
-const pendingKey = (event: string, receiver: string) => `${event}:${receiver}`;
-const withPending = (data: SmsRule[]): SmsRule[] => {
-  const now = Date.now();
-  let list = data;
-  pending.forEach(({ on, until }, key) => {
-    const [event, receiver] = key.split(':');
-    const has = list.some(rule => rule.events === event && rule.receivers === receiver);
-    if (until < now || has === on) {
-      pending.delete(key);
-    } else if (on) {
-      list = [...list, { events: event, receivers: receiver, channels: 'sms', content: defaultSmsText(event, receiver) }];
-    } else {
-      list = list.filter(rule => !(rule.events === event && rule.receivers === receiver));
-    }
-  });
-  return list;
-};
 
 const useSmsData = () => {
   const userId = useUserInfoStore(state => state.info?.id);
   const rules = useQuery(smsRulesQueryKey(userId), () => getSmsRules(userId as string | number), {
     enabled: !!userId,
-    refetchInterval: () => (pending.size ? 4000 : false),
+    // Right after a change the server's list is not to be trusted for a few seconds; the sync loop puts the settled one here.
+    staleTime: 30_000,
   });
   const [tick, rerender] = useReducer((n: number) => n + 1, 0);
-  // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
-  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeSmsWants(rerender), []);
+  const merged = useMemo(() => withWants(userId, rules.data ?? []), [userId, rules.data, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
-  return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
+  return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog };
 };
 
 const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
@@ -99,9 +71,9 @@ const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer
   { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_WHEN: Record<string, string> = {
-  'submit-book': 'وقتی نوبت ثبت شد',
-  'delete-book': 'وقتی نوبت لغو شد',
-  'remind-book': 'یادآوری پیش از نوبت',
+  'submit-book': 'وقتی نوبت ثبت شد، پیامک برود برای',
+  'delete-book': 'وقتی نوبت لغو شد، پیامک برود برای',
+  'remind-book': 'پیش از نوبت، پیامک یادآوری برود برای',
 };
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
 
@@ -112,8 +84,7 @@ const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
  */
 export const AppointmentSmsSection = () => {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { userId, rules, rerender } = useSmsData();
+  const { userId, rules } = useSmsData();
   const [costSheetOpen, setCostSheetOpen] = useState(false);
   // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
   const costNoteShown = useRef(false);
@@ -125,43 +96,22 @@ export const AppointmentSmsSection = () => {
   const list = rules.data ?? [];
   const find = (event: string, receiver: string) => list.findIndex(rule => rule.events === event && rule.receivers === receiver);
 
-  const toggle = useMutation(
-    async ({ event, receiver, on }: { event: string; receiver: string; on: boolean }) => {
-      if (on) {
-        await saveSmsRule({ userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] });
-      } else {
-        const rule = list[find(event, receiver)];
-        if (rule) await deleteSmsRule(rule);
-      }
-    },
-    {
-      // The switch flips at once; the server answer only confirms (or rolls back) it.
-      // No cancelQueries here: it waits for a slow in-flight fetch, which is exactly the lag we are removing.
-      onMutate: ({ event, receiver, on }) => {
-        pending.set(pendingKey(event, receiver), { on, until: Date.now() + PENDING_MS });
-        rerender();
-        // Turning an SMS on costs money: say so — once per visit.
-        if (on && !costNoteShown.current) {
-          costNoteShown.current = true;
-          setCostSheetOpen(true);
-        }
-      },
-      onError: (_error, { event, receiver }) => {
-        pending.delete(pendingKey(event, receiver));
-        rerender();
-        setCostSheetOpen(false);
-        toast.error('ذخیره نشد؛ دوباره تلاش کنید');
-      },
-      onSettled: () => queryClient.invalidateQueries(smsRulesQueryKey(userId)),
-    },
-  );
+  // The chip flips at once; the change is sent in the background (see utils/smsSync).
+  const setOn = (event: string, receiver: string, on: boolean) => {
+    wantSms(userId as string | number, event, receiver, { on });
+    // Turning an SMS on costs money: say so — once per visit.
+    if (on && !costNoteShown.current) {
+      costNoteShown.current = true;
+      setCostSheetOpen(true);
+    }
+  };
 
   const requestToggle = (event: string, receiver: string, on: boolean) => {
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
     }
-    toggle.mutate({ event, receiver, on });
+    setOn(event, receiver, on);
   };
 
   return (
@@ -170,13 +120,15 @@ export const AppointmentSmsSection = () => {
       {!rules.isLoading && (
         <>
           {EVENT_ORDER.map(event => {
-            const { icon: Icon } = eventIcon(event);
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
             return (
-              <SettingsSection key={event} title={EVENT_WHEN[event] ?? eventLabel(event)}>
-                <div className="flex items-center gap-1.5 px-4 pb-3 pt-1">
-                  <Icon size={17} strokeWidth={1.9} className="shrink-0 text-[#6d7883]" aria-hidden />
-                  <span className="shrink-0 pe-1 text-[12px] text-[#8a8a8a]">پیامک برای</span>
+              <SettingsSection
+                key={event}
+                title={EVENT_WHEN[event] ?? eventLabel(event)}
+                footer={event === EVENT_ORDER[EVENT_ORDER.length - 1] ? 'روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد، متن پیامک را عوض کنید.' : undefined}
+              >
+                {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
+                <div className="grid grid-cols-3 gap-2 px-4 pb-3.5 pt-1.5">
                   {receivers.map(({ name, short, title }) => {
                     const index = find(event, name);
                     const on = index >= 0;
@@ -184,7 +136,7 @@ export const AppointmentSmsSection = () => {
                       <span
                         key={name}
                         className={classNames(
-                          'inline-flex h-7 shrink-0 items-center overflow-hidden rounded-full border text-[12.5px] font-medium',
+                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
                           'transition-colors duration-150',
                           on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
                         )}
@@ -194,19 +146,19 @@ export const AppointmentSmsSection = () => {
                           aria-pressed={on}
                           aria-label={`${eventLabel(event)}، ${title}`}
                           onClick={() => requestToggle(event, name, !on)}
-                          className="inline-flex h-full items-center gap-1 ps-2 pe-2.5 active:opacity-70"
+                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
                         >
-                          {!on && <Plus size={13} strokeWidth={2.4} aria-hidden />}
-                          {short}
+                          {!on && <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />}
+                          <span className="truncate">{short}</span>
                         </button>
                         {on && (
                           <button
                             type="button"
                             aria-label={`ویرایش متن پیامک ${short}`}
                             onClick={() => open(String(index))}
-                            className="inline-flex h-full w-6 items-center justify-center border-s border-white/30 active:opacity-70"
+                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
                           >
-                            <Pencil size={11} strokeWidth={2.4} aria-hidden />
+                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
                           </button>
                         )}
                       </span>
@@ -246,7 +198,7 @@ export const AppointmentSmsSection = () => {
         current={secretary.data ?? ''}
         onSaved={() => {
           const event = secretarySheet.enableEvent;
-          if (event) toggle.mutate({ event, receiver: 'assistant', on: true });
+          if (event) setOn(event, 'assistant', true);
         }}
       />
       <AppointmentSmsEditor />
@@ -258,7 +210,6 @@ export default AppointmentSmsSection;
 
 const AppointmentSmsEditor = () => {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { userId, rules, catalog } = useSmsData();
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
@@ -311,31 +262,20 @@ const AppointmentSmsEditor = () => {
   }, [open]);
 
   const close = () => router.back();
-  const refresh = () => queryClient.invalidateQueries(smsRulesQueryKey(userId));
-
-  const save = useMutation(
-    async () => {
-      await saveSmsRule({ userId: userId as string | number, event, receiver, content: content.trim(), tokens });
-      return true;
-    },
-    {
-      onSuccess: saved => {
-        if (!saved) return;
-        toast.success(editing ? 'تغییرات ذخیره شد' : 'پیامک خودکار ساخته شد');
-        refresh();
-        close();
-      },
-      onError: () => toast.error('ذخیره نشد؛ دوباره تلاش کنید'),
-    },
-  );
-  const remove = useMutation(() => deleteSmsRule(editing as SmsRule), {
-    onSuccess: () => {
-      toast.success('پیامک خودکار حذف شد');
-      refresh();
+  const [saveError, setSaveError] = useState('');
+  // Both close the screen at once with the list already updated; the server is told in the background.
+  const save = {
+    mutate: () => {
+      wantSms(userId as string | number, event, receiver, { on: true, content: content.trim(), tokens });
       close();
     },
-    onError: () => toast.error('حذف نشد؛ دوباره تلاش کنید'),
-  });
+  };
+  const remove = {
+    mutate: () => {
+      wantSms(userId as string | number, (editing as SmsRule).events, (editing as SmsRule).receivers, { on: false });
+      close();
+    },
+  };
 
   if (!open) return null;
 
@@ -433,14 +373,17 @@ const AppointmentSmsEditor = () => {
             </SettingsSection>
           )}
 
-          <SettingsSection title="متن پیامک">
+          <SettingsSection title="متن پیامک" footer={saveError ? <span className="text-red-500">{saveError}</span> : undefined}>
             <label className="block px-4 py-2">
               <textarea
                 ref={textRef}
                 value={content}
                 rows={3}
                 maxLength={300}
-                onChange={e => setContent(e.target.value)}
+                onChange={e => {
+                  setContent(e.target.value);
+                  setSaveError('');
+                }}
                 placeholder="متن پیامک را بنویسید"
                 className="block w-full resize-none bg-transparent text-[15px] leading-6 text-[#222] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[#a3a3a3]"
               />
@@ -486,11 +429,10 @@ const AppointmentSmsEditor = () => {
 
           <SettingsDone
             label="ذخیره"
-            loading={save.isLoading || remove.isLoading}
             disabled={!event || !receiver}
             onClick={() => {
               if (!content.trim()) {
-                toast.error('متن پیامک را بنویسید');
+                setSaveError('متن پیامک را بنویسید.');
                 textRef.current?.focus();
                 return;
               }

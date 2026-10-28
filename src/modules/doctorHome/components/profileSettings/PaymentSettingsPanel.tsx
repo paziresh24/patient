@@ -23,9 +23,6 @@ import {
   addBankAccountByIban,
   bankAccountsKey,
   BankAccount,
-  deleteBankAccount,
-  disableRecurringSettlement,
-  enableRecurringSettlement,
   getBankAccounts,
   getPayAccounts,
   getPayCenter,
@@ -34,16 +31,15 @@ import {
   IbanInquiry,
   inquireIban,
   PayAccount,
-  RecurringSettlement,
   payAccountsKey,
   payCenterKey,
   PayProfile,
   payProfileKey,
   recurringKey,
   savePayProfile,
-  setSettlementSms,
 } from '../../apis/paymentSettings';
 import { bankOfAccount, IranBank } from '../../utils/iranBanks';
+import { syncDeleteBankAccount, syncDisableSettlement, syncEnableSettlement, syncSettlementSms } from '../../utils/settingsSyncHandlers';
 import { RowsSkeleton, RowSwitch } from './chatSettingsUi';
 
 /**
@@ -145,58 +141,19 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
     setSettlementAccount(null);
   }, [current?.uniqueid]);
 
-  // Every change shows at once; a refusal puts the old value back (no toasts on settings).
-  const optimistic = <T,>(key: readonly unknown[], apply: (old: T | undefined) => T) => {
-    const previous = queryClient.getQueryData<T>(key);
-    queryClient.setQueryData<T>(key, apply);
-    return () => queryClient.setQueryData(key, previous);
+  // Every change shows at once and goes through the settings queue (kept across refreshes and page changes).
+  const account = { id: current?.id ?? '', type: (current?.type ?? 'userid') as 'userid' | 'centerid' };
+  const removeAccount = (accountId: number | string) => {
+    setConfirmDelete(false);
+    setDetail(null);
+    syncDeleteBankAccount({ account, accountId });
   };
-  const bankKey = bankAccountsKey(scopeKey);
-  const recKey = recurringKey(scopeKey);
-  const settle = () => {
-    queryClient.invalidateQueries(bankKey);
-    queryClient.invalidateQueries(recKey);
+  const enableSettlement = (accountId: number | string) => {
+    const item = (queryClient.getQueryData<BankAccount[]>(bankAccountsKey(scopeKey)) ?? []).find(row => row.accountid === accountId);
+    syncEnableSettlement({ account, accountId, iban: item?.iban, payment_number: item?.payment_number });
   };
-
-  const removeAccount = useMutation((accountId: number | string) => deleteBankAccount(accountId), {
-    onMutate: accountId => {
-      setConfirmDelete(false);
-      setDetail(null);
-      const undoBank = optimistic<BankAccount[]>(bankKey, old => (old ?? []).filter(item => item.accountid !== accountId));
-      const undoRec = optimistic<RecurringSettlement | null>(recKey, old => (old && old.accountid === accountId ? null : old ?? null));
-      return () => {
-        undoBank();
-        undoRec();
-      };
-    },
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
-
-  const enableSettlement = useMutation((accountId: number | string) => enableRecurringSettlement(accountId), {
-    onMutate: accountId => {
-      const item = (queryClient.getQueryData<BankAccount[]>(bankKey) ?? []).find(row => row.accountid === accountId);
-      return optimistic<RecurringSettlement | null>(recKey, () => ({
-        accountid: accountId,
-        iban: item?.iban,
-        payment_number: item?.payment_number,
-        metadata: { sms_alert: false },
-      }));
-    },
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
-  const disableSettlement = useMutation((accountId: number | string) => disableRecurringSettlement(accountId), {
-    onMutate: () => optimistic<RecurringSettlement | null>(recKey, () => null),
-    onError: (_error, _id, undo) => undo?.(),
-    onSettled: settle,
-  });
-  const smsMutation = useMutation(({ id, on }: { id: number | string; on: boolean }) => setSettlementSms(id, on), {
-    onMutate: ({ on }) =>
-      optimistic<RecurringSettlement | null>(recKey, old => (old ? { ...old, metadata: { ...old.metadata, sms_alert: on } } : old ?? null)),
-    onError: (_error, _vars, undo) => undo?.(),
-    onSettled: settle,
-  });
+  const disableSettlement = (accountId: number | string) => syncDisableSettlement({ account, accountId });
+  const settlementSms = ({ id, on }: { id: number | string; on: boolean }) => syncSettlementSms({ account, settlementRequestId: id, on });
 
   if (accounts.isLoading) return <RowsSkeleton rows={5} />;
   if (accounts.isError || !current) {
@@ -266,8 +223,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
                 ) : undefined
               }
               onClick={() => {
-                if (!active && settlementTarget) enableSettlement.mutate(settlementTarget);
-                if (active?.accountid != null) disableSettlement.mutate(active.accountid);
+                if (!active && settlementTarget) enableSettlement(settlementTarget);
+                if (active?.accountid != null) disableSettlement(active.accountid);
               }}
               end={
                 <RowSwitch
@@ -275,8 +232,8 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
                   label="تسویه خودکار"
                   disabled={!active && !settlementTarget}
                   onChange={on => {
-                    if (on && settlementTarget) enableSettlement.mutate(settlementTarget);
-                    if (!on && active?.accountid != null) disableSettlement.mutate(active.accountid);
+                    if (on && settlementTarget) enableSettlement(settlementTarget);
+                    if (!on && active?.accountid != null) disableSettlement(active.accountid);
                   }}
                 />
               }
@@ -287,12 +244,12 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
               icon={MessageSquareText}
               iconColor="bg-amber-500"
               title="برای هر تسویه خودکار به من پیامک بده"
-              onClick={() => smsMutation.mutate({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
+              onClick={() => settlementSms({ id: active.settlementrequestid!, on: !active.metadata?.sms_alert })}
               end={
                 <RowSwitch
                   checked={!!active.metadata?.sms_alert}
                   label="پیامک تسویه خودکار"
-                  onChange={on => smsMutation.mutate({ id: active.settlementrequestid!, on })}
+                  onChange={on => settlementSms({ id: active.settlementrequestid!, on })}
                 />
               }
             />
@@ -357,7 +314,7 @@ export const PaymentSettingsPanel = ({ onOpen }: Props) => {
                 icon={Trash2}
                 title={confirmDelete ? 'برای حذف دوباره بزنید' : 'حذف این حساب'}
                 tone="danger"
-                onClick={() => (confirmDelete ? removeAccount.mutate(detail.accountid) : setConfirmDelete(true))}
+                onClick={() => (confirmDelete ? removeAccount(detail.accountid) : setConfirmDelete(true))}
               />
             </SettingsSection>
           </div>
@@ -430,7 +387,8 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
   const valid = card.length === CARD_LENGTH;
   const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
   const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
-  const mobile = String((info as any).cell ?? info.username ?? '');
+  const rawMobile = normalizeDigitInput(String((info as any).cell ?? info.username ?? ''));
+  const mobile = rawMobile && !rawMobile.startsWith('0') ? `0${rawMobile}` : rawMobile;
   const saved = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
     enabled: !!current,
     retry: 1,

@@ -1,20 +1,8 @@
 import { SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Bot, MessageCircleReply, MessageSquareQuote, PhoneCall, PhoneIncoming, ShieldCheck, Sparkles, Timer } from 'lucide-react';
-import { toast } from 'react-hot-toast';
-import {
-  apiMessage,
-  autoReplyKey,
-  getAutoReply,
-  getQuickChat,
-  getVoiceCall,
-  isForbidden,
-  quickChatKey,
-  setClinicalCopilot,
-  setQuickChat,
-  setVoiceCall,
-  voiceCallKey,
-} from '../../apis/chatSettings';
+import { autoReplyKey, getAutoReply, getVoiceCall, isForbidden, voiceCallKey } from '../../apis/chatSettings';
+import { syncCopilot, syncVoiceCall } from '../../utils/settingsSyncHandlers';
 import { RowsSkeleton, RowSwitch } from './chatSettingsUi';
 import { useSecureCall } from './SecureCall';
 
@@ -22,35 +10,9 @@ type Props = { onClose: () => void; onOpen?: (screen: 'autoReply' | 'chatClose' 
 
 /** Profile «گفت‌وگو با مراجعین»: how the Paziresh24 chat behaves for this doctor. */
 export const ChatSettingsPanel = ({ onOpen }: Props) => {
-  const queryClient = useQueryClient();
   const secureCall = useSecureCall(true);
   const auto = useQuery(autoReplyKey, getAutoReply, { retry: false, staleTime: 0 });
   const voice = useQuery(voiceCallKey, getVoiceCall, { retry: false, staleTime: 0 });
-
-  const copilotSave = useMutation(setClinicalCopilot, {
-    onMutate: (enabled: boolean) => {
-      const previous = queryClient.getQueryData(autoReplyKey);
-      queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...old, clinical_copilot_enabled: enabled }));
-      return { previous };
-    },
-    onSuccess: saved => queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...old, ...saved })),
-    onError: (error, _on, context) => {
-      queryClient.setQueryData(autoReplyKey, context?.previous);
-      toast.error(apiMessage(error, 'ذخیره نشد.'));
-    },
-  });
-  const voiceSave = useMutation(setVoiceCall, {
-    onMutate: (on: boolean) => {
-      const previous = queryClient.getQueryData(voiceCallKey);
-      queryClient.setQueryData(voiceCallKey, on);
-      return { previous };
-    },
-    onSuccess: value => queryClient.setQueryData(voiceCallKey, value),
-    onError: (error, _on, context) => {
-      queryClient.setQueryData(voiceCallKey, context?.previous);
-      toast.error(apiMessage(error, 'ذخیره نشد.'));
-    },
-  });
 
   if (auto.isLoading) return <RowsSkeleton rows={4} />;
   if (isForbidden(auto.error)) {
@@ -96,8 +58,8 @@ export const ChatSettingsPanel = ({ onOpen }: Props) => {
               iconColor="bg-green-500"
               title="بیمار بتواند تماس بگیرد"
               subtitle={voice.data ? 'بیمار می‌تواند به شما زنگ بزند' : 'فقط شما می‌توانید به بیمار زنگ بزنید'}
-              onClick={() => voiceSave.mutate(!voice.data)}
-              end={<RowSwitch checked={!!voice.data} label="بیمار بتواند تماس بگیرد" onChange={on => voiceSave.mutate(on)} />}
+              onClick={() => syncVoiceCall({ on: !voice.data })}
+              end={<RowSwitch checked={!!voice.data} label="بیمار بتواند تماس بگیرد" onChange={on => syncVoiceCall({ on })} />}
             />
           )}
         </SettingsSection>
@@ -116,9 +78,9 @@ export const ChatSettingsPanel = ({ onOpen }: Props) => {
             iconColor="bg-violet-500"
             title="دستیار بالینی"
             subtitle="پاسخ هوشمند کنار پاسخ‌های سریع"
-            onClick={() => copilotSave.mutate(!copilot)}
+            onClick={() => syncCopilot({ enabled: !copilot })}
             end={
-              <RowSwitch checked={copilot} label="دستیار بالینی" onChange={on => copilotSave.mutate(on)} />
+              <RowSwitch checked={copilot} label="دستیار بالینی" onChange={on => syncCopilot({ enabled: on })} />
             }
           />
         )}
