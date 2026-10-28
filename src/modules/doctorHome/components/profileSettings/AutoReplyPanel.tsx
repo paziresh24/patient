@@ -1,9 +1,9 @@
 import { SettingsDone, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { MessageSquarePlus, TimerOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
-import { apiMessage, autoReplyKey, getAutoReply, updateAutoReply } from '../../apis/chatSettings';
+import { autoReplyKey, getAutoReply } from '../../apis/chatSettings';
+import { syncAutoReply } from '../../utils/settingsSyncHandlers';
 import { LoadFailed, Note, RowsSkeleton, RowSwitch, SettingsTextArea } from './chatSettingsUi';
 
 const MINUTES = [
@@ -17,7 +17,6 @@ const MINUTES = [
 
 /** Profile «پاسخ خودکار» (chat): a fixed first message, and a message when the doctor doesn't answer in time. */
 export const AutoReplyPanel = ({ onClose }: { onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const settings = useQuery(autoReplyKey, getAutoReply, { retry: false, staleTime: 0 });
   const [loaded, setLoaded] = useState(false);
   const [startOn, setStartOn] = useState(false);
@@ -41,31 +40,25 @@ export const AutoReplyPanel = ({ onClose }: { onClose: () => void }) => {
   const startActive = startOn && !smartIntake;
   const problem = startActive && !startText.trim() ? 'متن پیام شروع گفت‌وگو را بنویسید.' : lateOn && !lateText.trim() ? 'متن پیام عدم پاسخگویی را بنویسید.' : null;
 
-  const save = useMutation(
-    () =>
-      updateAutoReply({
-        conversation_start_enabled: startActive,
-        conversation_start_message: startActive ? startText.trim() : null,
-        no_response_enabled: lateOn,
-        no_response_minutes: lateOn ? lateMinutes : null,
-        no_response_message: lateOn ? lateText.trim() : null,
-      }),
-    {
-      onSuccess: saved => {
-        queryClient.setQueryData(autoReplyKey, (old: any) => ({ ...old, ...saved }));
-        toast.success('ذخیره شد.');
-        onClose();
-      },
-      onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),
-    },
-  );
+  // Saving closes the screen at once; the change is sent from the queue and redrawn over what the server returns.
+  const save = () => {
+    syncAutoReply({
+      conversation_start_enabled: startActive,
+      conversation_start_message: startActive ? startText.trim() : null,
+      no_response_enabled: lateOn,
+      no_response_minutes: lateOn ? lateMinutes : null,
+      no_response_message: lateOn ? lateText.trim() : null,
+    });
+    onClose();
+  };
 
   if (settings.isError) return <LoadFailed onRetry={() => settings.refetch()} />;
   if (!loaded) return <RowsSkeleton rows={3} />;
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsDone label="ذخیره" disabled={!!problem} loading={save.isLoading} onClick={() => (problem ? toast.error(problem) : save.mutate())} />
+      <SettingsDone label="ذخیره" disabled={!!problem} onClick={save} />
+      {problem && <p className="px-1 text-[12.5px] text-red-500">{problem}</p>}
 
       <SettingsSection
         footer={

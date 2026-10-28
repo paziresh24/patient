@@ -15,6 +15,7 @@ import { RowsSkeleton } from './chatSettingsUi';
 import { DsDrawer } from '../DsDrawer';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
+import { setExtraPending } from '../../utils/settingsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
@@ -110,6 +111,7 @@ const outbox: Op[] = (() => {
   }
 })();
 const saveOutbox = () => {
+  setExtraPending(outbox.length);
   try {
     window.localStorage.setItem(OUTBOX_KEY, JSON.stringify(outbox));
   } catch {

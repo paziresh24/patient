@@ -5,10 +5,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Eye, EyeOff, KeyRound, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { authMeQueryKey, useAuthMe } from '../../apis/doctorAccount';
+import { syncPasswordRemove } from '../../utils/settingsSyncHandlers';
 
 const MIN_LENGTH = 6;
 const MAX_LENGTH = 64;
-const REMOVE_URL = 'https://apigw.paziresh24.com/gozargah/removepassword';
 
 /** The server's own message when it sent one (400 weak password, 429 too many tries…), else a plain fallback. */
 const failureText = (error: unknown, fallback: string) => {
@@ -48,19 +48,12 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
     },
   );
 
-  // The status flips at once; a refusal puts it back and says why under the row.
-  const removeMutation = useMutation(() => axios.post(REMOVE_URL, undefined, { withCredentials: true }), {
-    onMutate: () => {
-      setError('');
-      setConfirmRemove(false);
-      setEnabled(false);
-    },
-    onError: err => {
-      setEnabled(true);
-      setError(failureText(err, 'حذف رمز عبور انجام نشد.'));
-    },
-    onSuccess: () => setEnabled(false),
-  });
+  // The status flips at once and the removal is sent from the queue.
+  const remove = () => {
+    setError('');
+    setConfirmRemove(false);
+    syncPasswordRemove({});
+  };
 
   const problem =
     password.length > 0 && password.length < MIN_LENGTH
@@ -99,7 +92,7 @@ export const StaticPasswordPanel = ({ onClose }: { onClose: () => void }) => {
             icon={Trash2}
             title={confirmRemove ? 'برای حذف دوباره بزنید؛ ورود با پیامک می‌شود' : 'حذف رمز عبور (ورود با پیامک)'}
             tone="danger"
-            onClick={() => (confirmRemove ? removeMutation.mutate() : setConfirmRemove(true))}
+            onClick={() => (confirmRemove ? remove() : setConfirmRemove(true))}
           />
         )}
       </SettingsSection>

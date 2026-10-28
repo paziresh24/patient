@@ -13,6 +13,7 @@ const prefs = {
   origins: [],
 };
 
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
 jest.mock('@/common/apis/services/notifications/inbox', () => ({
   notificationPreferencesQueryKey: ['notification-preferences'],
   getNotificationPreferences: () => Promise.resolve(prefs),
@@ -21,6 +22,7 @@ jest.mock('@/common/apis/services/notifications/inbox', () => ({
     return Promise.resolve(prefs);
   },
 }));
+jest.mock('../../utils/settingsSyncHandlers', () => ({ syncNotificationPrefs: (patch: unknown) => mockUpdate(patch) }));
 jest.mock('./ChatSmsSection', () => ({ ChatSmsSection: () => null }));
 jest.mock('./AppointmentSms', () => ({ AppointmentSmsSection: () => null }));
 jest.mock('../../hooks/useNativePushPrompt', () => ({

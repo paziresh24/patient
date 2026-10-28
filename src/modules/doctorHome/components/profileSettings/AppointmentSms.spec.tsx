@@ -13,6 +13,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
 ];
 
+jest.mock('../../utils/settingsSyncHandlers', () => ({ syncSecretaryNumber: jest.fn() }));
 jest.mock('next/router', () => ({
   useRouter: () => ({ query: mockQuery, push: mockPush, back: mockBack }),
 }));

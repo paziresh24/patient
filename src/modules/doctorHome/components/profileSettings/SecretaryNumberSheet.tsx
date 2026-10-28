@@ -1,10 +1,9 @@
 import { SETTINGS_PAGE_BG, SettingsButton, SettingsInput, SettingsSection } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
-import { isValidMobile, secretaryNumberKey, toLocalMobile, updateSecretaryNumber } from '../../apis/secretaryNumber';
+import { isValidMobile, toLocalMobile } from '../../apis/secretaryNumber';
+import { syncSecretaryNumber } from '../../utils/settingsSyncHandlers';
 import { DsDrawer } from '../DsDrawer';
 
 type Props = {
@@ -23,7 +22,6 @@ const ErrorText = ({ children }: { children: string }) => <span className="text-
  * The field is the same SettingsInput (and the same phone behaviour) as «تغییر شمارهٔ ورود» — no private input style.
  */
 export const SecretaryNumberSheet = ({ open, onOpenChange, current = '', onSaved }: Props) => {
-  const queryClient = useQueryClient();
   const [value, setValue] = useState(current);
   const [touched, setTouched] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -40,20 +38,13 @@ export const SecretaryNumberSheet = ({ open, onOpenChange, current = '', onSaved
   const normalized = toLocalMobile(value);
   const valid = isValidMobile(normalized);
 
-  const save = useMutation(updateSecretaryNumber, {
-    onSuccess: (_data, number) => {
-      const saved = toLocalMobile(number);
-      queryClient.setQueryData(secretaryNumberKey, saved);
-      onOpenChange(false);
-      onSaved?.(saved);
-    },
-    onError: () => toast.error('ذخیرهٔ شماره انجام نشد؛ دوباره تلاش کنید'),
-  });
-
+  // The sheet closes at once; the number is shown right away and sent from the queue.
   const submit = () => {
     setTouched(true);
-    if (!valid || save.isLoading) return;
-    save.mutate(normalized);
+    if (!valid) return;
+    syncSecretaryNumber({ number: normalized });
+    onOpenChange(false);
+    onSaved?.(toLocalMobile(normalized));
   };
 
   return (
@@ -80,7 +71,7 @@ export const SecretaryNumberSheet = ({ open, onOpenChange, current = '', onSaved
             }}
           />
         </SettingsSection>
-        <SettingsButton onClick={submit} loading={save.isLoading}>
+        <SettingsButton onClick={submit}>
           ذخیره
         </SettingsButton>
       </div>
