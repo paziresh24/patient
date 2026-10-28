@@ -285,7 +285,7 @@ export const LandingV0Bottom = () => {
   const ctx: LandingCtx = { variant: arm, template, city: citySlug };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
-    <Impression ctx={ctx} blockId="doctor_signup" position={99}>
+    <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
       <Card className="!bg-slate-800 space-y-2">
         <Text fontWeight="bold" className="text-white">
           {DOCTOR_SIGNUP.title}
