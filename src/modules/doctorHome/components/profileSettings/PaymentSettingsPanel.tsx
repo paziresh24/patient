@@ -430,7 +430,8 @@ export const PaymentCardPanel = ({ onClose, onOpen }: Props) => {
   const valid = card.length === CARD_LENGTH;
   const profile = useQuery(payProfileKey(current ?? { id: '', type: 'userid' }), () => getPayProfile(current!), { enabled: !!current });
   const nationalCode = profile.data?.national_id || String(info.national_code ?? '');
-  const mobile = String((info as any).cell ?? info.username ?? '');
+  const rawMobile = normalizeDigitInput(String((info as any).cell ?? info.username ?? ''));
+  const mobile = rawMobile && !rawMobile.startsWith('0') ? `0${rawMobile}` : rawMobile;
   const saved = useQuery(bankAccountsKey(current ?? { id: '', type: 'userid' }), () => getBankAccounts(current!), {
     enabled: !!current,
     retry: 1,
