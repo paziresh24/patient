@@ -44,7 +44,7 @@ import { Fragment } from '@/common/fragment';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import classNames from '@/common/utils/classNames';
 import getConfig from 'next/config';
-import { allIranRedirectDestination } from '@/modules/search/functions/allIranRedirect';
+import { allIranRedirect } from '@/modules/search/functions/allIranRedirect';
 const Sort = dynamic(() => import('@/modules/search/components/filters/sort'), {
   loading: () => <Skeleton w="100%" h="3rem" />,
   ssr: false,
@@ -507,12 +507,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     const { params, ...query } = context.query;
 
     if (params?.length === 1 && (params as string[])?.[0] === 'ir') {
-      return {
-        redirect: {
-          destination: allIranRedirectDestination(context.query),
-          permanent: true,
-        },
-      };
+      return { redirect: allIranRedirect(context.query) };
     }
     let showPlasmicSuggestion: boolean = false;
     let showPlasmicResult: boolean = false;
