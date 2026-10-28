@@ -65,7 +65,7 @@ export default function OnlineVisitUnavailable({ reason, doctorSlug, category, c
           !category || search.isError ? <div className="flex flex-col gap-3"><Text>{!category ? 'تخصص پزشک دریافت نشد.' : 'پیشنهاد پزشکان دریافت نشد.'}</Text><Button variant="secondary" onClick={() => !category ? onRetryCategory() : void search.refetch()}>تلاش دوباره</Button></div> :
           <>
             {doctors.length ? <SubstituteDoctorSuggestion doctor={doctors[0]} groupName={category} hideBanner onSelect={() => void router.push(onlineVisitFactorUrl(doctors[0]))} /> : <Text className="text-slate-600">در حال حاضر پزشک آنلاین مرتبطی پیدا نکردیم.</Text>}
-            <Button variant="secondary" onClick={() => router.push(`/s/ir/?turn_type=consult&text=${encodeURIComponent(category)}`)}>پزشکان آنلاین بیشتر</Button>
+            <Button variant="secondary" onClick={() => router.push(`/s/?turn_type=consult&text=${encodeURIComponent(category)}`)}>پزشکان آنلاین بیشتر</Button>
           </>}
       </div>
     </Modal>
