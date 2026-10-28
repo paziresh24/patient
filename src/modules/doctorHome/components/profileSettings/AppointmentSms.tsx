@@ -196,7 +196,9 @@ const withPending = (data: SmsRule[]): SmsRule[] => {
     const server = fromServer ?? list.find(rule => rule.events === event && rule.receivers === receiver);
     // An edit is done once the server shows the new text too, not only once the rule exists.
     const sameText = !rule || (!!fromServer && stripContent(fromServer.content).trim() === stripContent(rule.content).trim());
-    if (until < now || (!!fromServer === on && (!on || sameText))) {
+    // While its own change is still queued or on the way, a read cannot say anything about it.
+    const inFlight = outbox.some(op => op.event === event && op.receiver === receiver);
+    if (until < now || (!inFlight && !!fromServer === on && (!on || sameText))) {
       pending.delete(key);
       savePending();
     } else if (on) {
