@@ -16,6 +16,7 @@ import { DsDrawer } from '../DsDrawer';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { setExtraPending } from '../../utils/settingsSync';
+import { syncLog } from '../../utils/syncLog';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
@@ -146,11 +147,14 @@ const drain = async () => {
     while (outbox.length) {
       const op = outbox[0];
       try {
+        syncLog('SMS-SEND', `${op.kind} ${op.event}:${op.receiver} try ${(op.attempts ?? 0) + 1}`);
         await send(op);
+        syncLog('SMS-OK', `${op.kind} ${op.event}:${op.receiver}`);
         waiters.get(op.id)?.resolve();
       } catch (error) {
         op.attempts = (op.attempts ?? 0) + 1;
         noteFailure(op, error);
+        syncLog('SMS-FAIL', `${op.kind} ${op.event}:${op.receiver} try ${op.attempts} status=${(error as { response?: { status?: number } })?.response?.status ?? (error as Error)?.message}`);
         saveOutbox();
         // A weak connection or a busy server is not a refusal: the change stays on screen and is tried again, later ones wait behind it.
         if (op.attempts <= RETRY_AFTER_MS.length) {
@@ -172,6 +176,7 @@ const drain = async () => {
 };
 const enqueue = (op: Omit<Op, 'id'>) =>
   new Promise<void>((resolve, reject) => {
+    syncLog('SMS-QUEUE', `${op.kind} ${op.event}:${op.receiver}`);
     const full = { ...op, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
     outbox.push(full);
     saveOutbox();
@@ -221,7 +226,12 @@ const useSmsData = () => {
     };
   }, [queryClient, userId]);
   // `tick` is in the deps on purpose: a flipped switch is recorded in `pending` (outside React state), and only a new tick makes the list pick it up at once instead of after the server round trip.
-  const merged = useMemo(() => withPending(rules.data ?? []), [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const merged = useMemo(() => {
+    const result = withPending(rules.data ?? []);
+    const name = (list: SmsRule[]) => list.map(rule => `${rule.events}:${rule.receivers}`).sort().join(',');
+    syncLog('SMS-LIST', `server=[${name(rules.data ?? [])}] shown=[${name(result)}] pending=[${Array.from(pending.entries()).map(([key, value]) => `${key}=${value.on ? 'on' : 'off'}`).join(',')}] outbox=${outbox.length}`);
+    return result;
+  }, [rules.data, rules.dataUpdatedAt, rules.isFetching, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const catalog = useQuery(['appointment-sms-catalog'], getSmsCatalog, { staleTime: Infinity });
   return { userId, rules: { ...rules, data: rules.data ? merged : undefined }, catalog, rerender };
 };
@@ -259,11 +269,11 @@ export const AppointmentSmsSection = () => {
   const find = (event: string, receiver: string) => list.findIndex(rule => rule.events === event && rule.receivers === receiver);
 
   const toggle = useMutation(
-    async ({ event, receiver, on }: { event: string; receiver: string; on: boolean }) => {
+    async ({ event, receiver, on, rule }: { event: string; receiver: string; on: boolean; rule?: SmsRule }) => {
       if (on) {
         await enqueue({ kind: 'save', userId: userId as string | number, event, receiver, content: defaultSmsText(event, receiver), tokens: [...DEFAULT_TOKENS] });
       } else {
-        const rule = list[find(event, receiver)];
+        // `rule` was read at the tap, before the switch flipped: by the time this runs the shown list no longer has it.
         if (rule) await enqueue({ kind: 'delete', userId: userId as string | number, event, receiver, rule });
       }
     },
@@ -296,7 +306,8 @@ export const AppointmentSmsSection = () => {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
     }
-    toggle.mutate({ event, receiver, on });
+    syncLog('SMS-TAP', `${event}:${receiver} -> ${on ? 'on' : 'off'}`);
+    toggle.mutate({ event, receiver, on, rule: on ? undefined : list[find(event, receiver)] });
   };
 
   return (

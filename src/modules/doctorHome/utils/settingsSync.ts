@@ -1,5 +1,6 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { create } from 'zustand';
+import { syncLog } from './syncLog';
 
 /**
  * One queue for every change made on the profile/settings screens.
@@ -83,6 +84,7 @@ const applyToCache = (type: string, payload: unknown) => {
 export const change = <P,>(type: string, payload: P) => {
   const op: SyncOp = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, type, payload, attempts: 0 };
   setOps([...useSettingsSyncStore.getState().ops, op]);
+  syncLog('QUEUE', `${type} ${JSON.stringify(payload).slice(0, 120)} (waiting: ${useSettingsSyncStore.getState().ops.length})`);
   applyToCache(type, payload);
   void drain();
 };
@@ -104,9 +106,12 @@ const drain = async () => {
         continue;
       }
       try {
+        syncLog('SEND', `${op.type} try ${op.attempts + 1}`);
         await handler.run(op.payload);
+        syncLog('OK', op.type);
       } catch (error) {
         op.attempts += 1;
+        syncLog('FAIL', `${op.type} try ${op.attempts} status=${(error as { response?: { status?: number } })?.response?.status ?? (error as Error)?.message}`);
         persist(useSettingsSyncStore.getState().ops);
         if (!isRefusal(error) && op.attempts <= RETRY_AFTER_MS.length) {
           useSettingsSyncStore.setState({ retrying: true });
@@ -114,6 +119,7 @@ const drain = async () => {
           continue;
         }
         // Refused, or it keeps failing: stop pretending, show what the server has.
+        syncLog('DROP', op.type);
         setOps(useSettingsSyncStore.getState().ops.filter(item => item.id !== op.id));
         handler.targets(op.payload).forEach(({ key }) => client?.invalidateQueries(key));
         continue;
@@ -136,6 +142,7 @@ const drain = async () => {
  */
 export const startSettingsSync = (queryClient: QueryClient) => {
   client = queryClient;
+  syncLog('LOAD', `${typeof location === 'undefined' ? '' : location.pathname + location.search} waiting=${useSettingsSyncStore.getState().ops.length}`);
   const cache = queryClient.getQueryCache();
   const redraw = (key: QueryKey) => {
     for (const op of useSettingsSyncStore.getState().ops) {
@@ -146,7 +153,10 @@ export const startSettingsSync = (queryClient: QueryClient) => {
         const old = queryClient.getQueryData(key);
         if (old === undefined) continue;
         const next = target.apply(old);
-        if (JSON.stringify(next) !== JSON.stringify(old)) queryClient.setQueryData(key, next);
+        if (JSON.stringify(next) !== JSON.stringify(old)) {
+          syncLog('REDRAW', `${op.type} over fresh ${JSON.stringify(key)}`);
+          queryClient.setQueryData(key, next);
+        }
       }
     }
   };
