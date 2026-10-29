@@ -14,7 +14,12 @@ describe('DR-56 landing rows — the real doctor card', () => {
   it('links the name and photo to the doctor profile (the card reads `url.destination`, not `href`)', () => {
     const card = { id: 'x', title: 'محمدی', prefix: 'دکتر', url: '/dr/x/' };
     const { container } = render(
-      <ProductCard title="دکتر محمدی" avatarSrc="/a.png" actionButtons={[{ title: 'نوبت', url: '/booking/x/' }] as any} url={cardUrl(card) as any} />,
+      <ProductCard
+        title="دکتر محمدی"
+        avatarSrc="/a.png"
+        actionButtons={[{ title: 'نوبت', url: '/booking/x/' }] as any}
+        url={cardUrl(card) as any}
+      />,
     );
     const hrefs = Array.from(container.querySelectorAll('a')).map(a => a.getAttribute('href'));
     expect(hrefs.filter(h => h?.startsWith('/dr/x')).length).toBeGreaterThan(0);

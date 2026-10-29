@@ -16,7 +16,9 @@ const runScript = (percent: number, { standalone = false, ua }: { standalone?: b
   document.documentElement.removeAttribute(LANDING_HTML_ATTR);
   (window as any).HTMLScriptElement.prototype.noModule = false;
   window.matchMedia = jest.fn().mockReturnValue({ matches: standalone }) as any;
-  const uaSpy = jest.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(ua ?? 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36');
+  const uaSpy = jest
+    .spyOn(window.navigator, 'userAgent', 'get')
+    .mockReturnValue(ua ?? 'Mozilla/5.0 (X11; Linux x86_64) Chrome/120 Safari/537.36');
   // eslint-disable-next-line no-new-func
   new Function(landingReserveScript(percent))();
   uaSpy.mockRestore();
@@ -35,7 +37,11 @@ describe('DR-56 room for the blocks before the first paint', () => {
       for (let i = 0; i < 300; i++) {
         const terminalId = `clinic-${i}.${i * 7919}`;
         document.cookie = `terminal_id=${terminalId}; path=/`;
-        expect([terminalId, percent, runScript(percent)]).toEqual([terminalId, percent, landingVariant({ terminalId, percent, isApp: false }) === 'v0']);
+        expect([terminalId, percent, runScript(percent)]).toEqual([
+          terminalId,
+          percent,
+          landingVariant({ terminalId, percent, isApp: false }) === 'v0',
+        ]);
       }
     }
   });
@@ -60,7 +66,11 @@ describe('DR-56 room for the blocks before the first paint', () => {
 
   it('hides the old pieces this arm replaces, only in the arm (the two buttons, the full specialty list)', () => {
     const { LandingV0Slot } = require('./landingSlot');
-    const { container } = render(<LandingV0Slot><i /></LandingV0Slot>);
+    const { container } = render(
+      <LandingV0Slot>
+        <i />
+      </LandingV0Slot>,
+    );
     expect(container.querySelector('style')!.innerHTML).toContain(`html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}`);
   });
 
@@ -74,28 +84,52 @@ describe('DR-56 room for the blocks before the first paint', () => {
 
   it('renders a hidden slot named after the landing, with the share from the env', () => {
     const { LandingV0Slot } = require('./landingSlot');
-    const { container } = render(<LandingV0Slot><i /></LandingV0Slot>);
+    const { container } = render(
+      <LandingV0Slot>
+        <i />
+      </LandingV0Slot>,
+    );
     const slot = container.querySelector('[data-dr56-slot]')!;
     expect(slot.getAttribute('data-dr56-slot')).toBe('presence_city');
     expect(slot.hasAttribute('hidden')).toBe(true);
     expect(slot.querySelector('script')!.innerHTML).toContain('%100<5;');
     query = { params: ['tehran'], turn_type: 'consult' };
-    const consult = render(<LandingV0Slot><i /></LandingV0Slot>);
+    const consult = render(
+      <LandingV0Slot>
+        <i />
+      </LandingV0Slot>,
+    );
     expect(consult.container.querySelector('[data-dr56-slot]')!.getAttribute('data-dr56-slot')).toBe('consult_city');
   });
 
   it('adds nothing outside a city landing (all-Iran, results pages)', () => {
     const { LandingV0Slot } = require('./landingSlot');
     query = { params: ['ir'], turn_type: 'consult' };
-    expect(render(<LandingV0Slot><i /></LandingV0Slot>).container.querySelector('[data-dr56-slot]')).toBeNull();
+    expect(
+      render(
+        <LandingV0Slot>
+          <i />
+        </LandingV0Slot>,
+      ).container.querySelector('[data-dr56-slot]'),
+    ).toBeNull();
     query = { params: ['tehran'] };
     landing = { isLanding: false, isLoading: false };
-    expect(render(<LandingV0Slot><i /></LandingV0Slot>).container.querySelector('[data-dr56-slot]')).toBeNull();
+    expect(
+      render(
+        <LandingV0Slot>
+          <i />
+        </LandingV0Slot>,
+      ).container.querySelector('[data-dr56-slot]'),
+    ).toBeNull();
   });
   it('keeps no room while a client-side search loads (the landing is only guessed then and the blocks are not drawn)', () => {
     const { LandingV0Slot } = require('./landingSlot');
     landing = { isLanding: true, isLoading: true };
-    const { container } = render(<LandingV0Slot><i /></LandingV0Slot>);
+    const { container } = render(
+      <LandingV0Slot>
+        <i />
+      </LandingV0Slot>,
+    );
     expect(container.querySelector('[data-dr56-slot]')).toBeNull();
     expect(container.querySelector('div[hidden] i')).not.toBeNull();
   });

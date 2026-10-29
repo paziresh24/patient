@@ -30,20 +30,27 @@ const setGeoLocation = jest.fn();
 jest.mock('@/modules/search/store/search', () => ({
   useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' }, setCity, setGeoLocation }),
 }));
+jest.mock('@/common/hooks/useModal', () => {
+  const { useState } = jest.requireActual('react');
+  return {
+    __esModule: true,
+    default: function useModal() {
+      const [isOpen, setOpen] = useState(false);
+      return { handleOpen: () => setOpen(true), handleClose: () => setOpen(false), modalProps: { isOpen, onClose: () => setOpen(false) } };
+    },
+  };
+});
+jest.mock('@/common/components/atom/modal', () => ({
+  __esModule: true,
+  default: ({ isOpen, children }: any) => (isOpen ? <div data-testid="sheet">{children}</div> : null),
+}));
 jest.mock('./landingRows', () => ({
-  CHIP: '',
   // The real one draws the specialties under its first row and the services after the rows.
   LandingRows: ({ specialties, services }: any) => (
     <div data-testid="landing-rows">
       {specialties}
       {services}
     </div>
-  ),
-  LandingBox: ({ title, children, testId }: any) => (
-    <section data-testid={testId}>
-      <h2>{title}</h2>
-      {children}
-    </section>
   ),
 }));
 const push = jest.fn();
@@ -149,7 +156,7 @@ describe('DR-56 landing v0 on the page', () => {
     const { rerender } = render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     rerender(<LandingV0Top />);
-    fireEvent.click(screen.getAllByText('بیشتر')[0]);
+    fireEvent.click(screen.getAllByTestId('landing-see-all')[0]);
     await new Promise(r => setTimeout(r, 20));
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')).toHaveLength(1);
     query = { params: ['tehran'], turn_type: 'consult' };
@@ -214,24 +221,25 @@ describe('DR-56 landing v0 on the page', () => {
     expect(click.block_id).toBe('services_treatment');
   });
 
-  it('«بیشتر» of the symptom box adds the next ones on every tap, then offers «کمتر»', async () => {
+  it('shows the most searched symptoms in a sideways strip and all of them, in order, under «مشاهدهٔ همه»', async () => {
     const { LandingV0Top } = load();
-    const { presenceSymptoms, SYMPTOM_VISIBLE, SYMPTOM_STEP } = require('./landingContent');
+    const { presenceSymptoms, SYMPTOM_STRIP } = require('./landingContent');
     render(<LandingV0Top />);
-    await screen.findByTestId('landing-v0');
-    const chips = () => screen.getAllByRole('link').filter(link => params(link).get('lb') === 'symptom').length;
-    expect(chips()).toBe(SYMPTOM_VISIBLE);
-    const more = () => screen.getAllByText('بیشتر')[0]; // the symptom box comes before the specialties box
-    fireEvent.click(more());
-    expect(chips()).toBe(Math.min(SYMPTOM_VISIBLE + SYMPTOM_STEP, presenceSymptoms.length));
-    while (chips() < presenceSymptoms.length) fireEvent.click(more());
-    expect(chips()).toBe(presenceSymptoms.length);
-    fireEvent.click(screen.getAllByText('کمتر')[0]);
-    expect(chips()).toBe(SYMPTOM_VISIBLE);
-    // expanding is not a click that left the page
+    const box = await screen.findByTestId('landing-symptoms');
+    const strip = within(box).getAllByRole('link').filter(link => params(link).get('lb') === 'symptom');
+    expect(strip.map(l => l.textContent)).toEqual(presenceSymptoms.slice(0, SYMPTOM_STRIP));
+    expect(screen.queryByTestId('sheet')).toBeNull();
+    fireEvent.click(within(box).getByTestId('landing-see-all'));
+    const sheet = within(screen.getByTestId('landing-symptoms-all')).getAllByRole('link');
+    expect(sheet.map(l => l.textContent)).toEqual(presenceSymptoms);
+    // opening the list is not a click that left the page; a tap in it is, marked as from the list
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(0);
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_expand').map(c => c[0].event.block_id)).toEqual(['symptom']);
+    fireEvent.click(sheet[30]);
+    const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click');
+    expect(click.event).toMatchObject({ block_id: 'symptom', item_id: presenceSymptoms[30], item_position: 31, via: 'all' });
+    expect(screen.queryByTestId('sheet')).toBeNull();
   });
-
   it('finds the city of the titles even before the city table arrives', () => {
     const { commonSuffix } = load();
     expect(commonSuffix(['قلب و عروق تهران', 'پوست و مو تهران'])).toBe('تهران');
@@ -240,7 +248,7 @@ describe('DR-56 landing v0 on the page', () => {
     expect(commonSuffix(['تهران'])).toBe('');
   });
 
-  it('offers the most wanted specialties as text searches, with «بیشتر», online ones on the online landing', async () => {
+  it('offers the most wanted specialties as icon tiles that run text searches, all of them under «مشاهدهٔ همه»', async () => {
     const { LandingV0Top } = load();
     const { presenceSpecialties, consultSpecialties, SPECIALTIES_VISIBLE } = require('./landingContent');
     render(<LandingV0Top />);
@@ -248,10 +256,14 @@ describe('DR-56 landing v0 on the page', () => {
     const links = () => within(box).getAllByRole('link');
     expect(links()).toHaveLength(SPECIALTIES_VISIBLE);
     expect(links()[0].textContent).toBe(presenceSpecialties[0].label);
+    expect(links()[0].querySelector('img')!.getAttribute('src')).toBe('/specialties/obstetrics-gynecology.webp');
     expect(params(links()[0]).get('text')).toBe(presenceSpecialties[0].text);
     expect(params(links()[0]).get('lb')).toBe('specialties');
-    fireEvent.click(within(box).getByText('بیشتر'));
-    expect(links()).toHaveLength(presenceSpecialties.length);
+    fireEvent.click(within(box).getByTestId('landing-see-all'));
+    expect(within(screen.getByTestId('landing-specialties-all')).getAllByRole('link')).toHaveLength(presenceSpecialties.length);
+    // every icon is a real file (a missing one would be a blank square)
+    const { existsSync } = jest.requireActual('fs');
+    presenceSpecialties.forEach((sp: { icon: string }) => expect(existsSync(`public${sp.icon}`)).toBe(true));
     // every specialty is a real text search (at least 3 letters, or the gateway sends it to the old engine)
     presenceSpecialties.forEach((sp: { text: string }) => expect(sp.text.length).toBeGreaterThanOrEqual(3));
     expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(
