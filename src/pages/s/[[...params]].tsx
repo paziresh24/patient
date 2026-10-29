@@ -58,6 +58,7 @@ const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomI
 import { LandingV0Slot } from '@/modules/search/components/landingV0/landingSlot';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
 const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
+import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
 import {
   applySearchUnavailableStatus,
   isSearchFailed,
@@ -98,11 +99,10 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   // City × specialty SEO experiment: only routes listed in this flag are treated (empty = off everywhere).
   const listingSeoExperiment = useFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] });
 
-  const router = useRouter();
   const {
     asPath,
     query: { params, lat, lon, ...queries },
-  } = router;
+  } = useRouter();
   const yaraSearchText = typeof queries.text === 'string' ? queries.text.trim() : '';
 
   const { handleChange, filters } = useFilterChange();
@@ -310,17 +310,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     [area, asPath, seoInfo, total, result],
   );
 
-  // One automatic retry after a few seconds for a failed search (the Retry button stays for the rest).
-  const autoRetried = useRef(false);
-  const autoRetry = !!error?.autoRetry;
-  useEffect(() => {
-    if (!autoRetry || autoRetried.current) return;
-    const timer = setTimeout(() => {
-      autoRetried.current = true;
-      router.replace(router.asPath);
-    }, 3000);
-    return () => clearTimeout(timer);
-  }, [autoRetry, router]);
+  // One automatic full reload for a failed search (see the hook); the Retry button stays for the rest.
+  useSearchAutoRetry(!!error?.autoRetry);
 
   if (error) {
     return (
