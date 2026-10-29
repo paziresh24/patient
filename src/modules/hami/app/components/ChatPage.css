@@ -91,14 +91,11 @@
 .chat-page [data-drm-live="on"] {
   color: transparent !important;
   filter: none !important;
-  /* fine dots in the bubble's own colour: on screen they vanish into the video's background, in a
-     screenshot (where Android paints the video black) the bit looks like a spoiler, not a black bar */
-  background-image:
-    radial-gradient(circle, var(--drm-dot, #fff) 0.55px, transparent 0.75px),
-    radial-gradient(circle, var(--drm-dot, #fff) 0.45px, transparent 0.65px),
-    radial-gradient(circle, var(--drm-dot, #fff) 0.6px, transparent 0.8px);
-  background-size: 7px 6px, 5px 7px, 9px 8px;
-  background-position: 0 0, 2px 3px, 5px 1px;
+  /* a mask in the bubble's colour, open only around the letters with a soft edge: on screen it melts
+     into the video's own background, in a screenshot (video painted black) the bit reads as blurred */
+  background-image: var(--drm-mask, none);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
 }
 .chat-page .hami-drm-wrap {
   position: absolute;

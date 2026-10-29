@@ -95,11 +95,49 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       return rec;
     };
 
+    // the screenshot look: a cover in the bubble's colour with soft holes around the letters. The
+    // holes are widened (a thick stroke) before the blur, so the soft edge stays off the letters and
+    // the cover never touches them on screen; over the black of a screenshot it reads as blurred text.
+    const masks = new Map();
+    const maskOf = (it) => {
+      const dpr = window.devicePixelRatio || 1;
+      const key = `${it.text}|${it.font}|${it.w.toFixed(1)}x${it.h.toFixed(1)}|${it.bgColor}|${dpr}`;
+      if (masks.has(key)) return masks.get(key);
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(it.w * dpr));
+      c.height = Math.max(1, Math.round(it.h * dpr));
+      const g = c.getContext("2d");
+      g.scale(dpr, dpr);
+      g.fillStyle = it.bgColor;
+      g.fillRect(0, 0, it.w, it.h);
+      g.globalCompositeOperation = "destination-out";
+      g.filter = "blur(3px)";
+      g.font = it.font;
+      const rtl = /[\u0600-\u06FF]/.test(it.text);
+      g.direction = rtl ? "rtl" : "ltr";
+      g.textAlign = rtl ? "right" : "left";
+      g.textBaseline = "alphabetic";
+      g.lineJoin = "round";
+      g.lineWidth = 8;
+      g.strokeStyle = "#000";
+      g.fillStyle = "#000";
+      const t = toFa(it.text);
+      const x = rtl ? it.w : 0;
+      const y = it.base - it.y;
+      for (let i = 0; i < 2; i++) {
+        g.strokeText(t, x, y); // twice: the widened letters come out fully open after the blur
+        g.fillText(t, x, y);
+      }
+      const url = c.toDataURL("image/png");
+      if (masks.size > 200) masks.clear();
+      masks.set(key, url);
+      return url;
+    };
     const setState = (el, s) => {
       if (s) el.dataset.drmLive = s;
       else {
         delete el.dataset.drmLive;
-        el.style.removeProperty("--drm-dot");
+        el.style.removeProperty("--drm-mask");
       }
     };
 
@@ -360,7 +398,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
         // a bit the video does not draw right now (not ready yet, outside the window, the header's
         // name while the list moves) is just plain text: the switch either way is invisible
-        for (const it of L.items) it.el.style.setProperty("--drm-dot", it.bgColor);
+        for (const it of L.items) if (on.has(it.el)) it.el.style.setProperty("--drm-mask", `url(${maskOf(it)})`);
         for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : null);
       };
 
