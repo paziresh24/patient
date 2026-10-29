@@ -55,8 +55,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
     const holders = new Map(); // painted layer above the video → { bg: inserted div, restore }
     const colorOf = new WeakMap(); // a bit's colour, read before its text turned transparent
     const cutRows = new Set(); // message rows cut under the header's name
-    cleanups.push(() => cutRows.forEach((r) => (r.style.clipPath = "")));
-    cleanups.push(() => root.querySelector(".chat-page__top-overlay")?.style.removeProperty("--hami-drm-holes"));
     const stats = { frames: 0, reveals: [] };
     window.__hamiDrmLive = stats;
 
@@ -96,15 +94,27 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       holders.set(h, rec);
       return rec;
     };
-    cleanups.push(() => holders.forEach((r) => r.restore()));
 
     const setState = (el, s) => {
       if (s) el.dataset.drmLive = s;
       else delete el.dataset.drmLive;
     };
-    cleanups.push(() => root.querySelectorAll("[data-drm-live]").forEach((el) => setState(el, null)));
 
+    let sessionNo = 0;
     const start = async () => {
+      const my = ++sessionNo;
+      const live = () => alive && my === sessionNo; // a failed session's late steps do nothing
+      // whatever this session changes on the page goes back when it ends (failure, retry, unmount)
+      cleanups.push(() => root.querySelectorAll("[data-drm-live]").forEach((el) => setState(el, null)));
+      cleanups.push(() => {
+        holders.forEach((r) => r.restore());
+        holders.clear();
+      });
+      cleanups.push(() => {
+        cutRows.forEach((r) => (r.style.clipPath = ""));
+        cutRows.clear();
+      });
+      cleanups.push(() => root.querySelector(".chat-page__top-overlay")?.style.removeProperty("--hami-drm-holes"));
       const list = root.querySelector(".chat-page__list");
       if (!list) throw new Error("no message list");
       await document.fonts?.ready;
@@ -132,7 +142,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const access = await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [
         { initDataTypes: ["cenc"], videoCapabilities: [{ contentType: `video/mp4; codecs="${CODEC}"`, robustness: SW ? "SW_SECURE_CRYPTO" : "HW_SECURE_ALL" }] },
       ]);
-      if (!alive) return;
+      if (!live()) return;
 
       // the video: inside the scroller (it scrolls with the bubbles), under all of its content
       const video = document.createElement("video");
@@ -167,16 +177,17 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         await session.generateRequest(e.initDataType, e.initData);
       };
       video.addEventListener("encrypted", onEncrypted, { once: true });
+      video.addEventListener("error", () => fail(new Error(`video ${video.error?.message || video.error?.code}`)), { once: true });
 
       const ms = new window.MediaSource();
       video.src = URL.createObjectURL(ms);
       await new Promise((r) => ms.addEventListener("sourceopen", r, { once: true }));
-      if (!alive) return;
+      if (!live()) return;
       const sb = ms.addSourceBuffer(`video/mp4; codecs="${CODEC}"`);
       const sbDone = () => (sb.updating ? new Promise((r) => sb.addEventListener("updateend", r, { once: true })) : Promise.resolve());
       const append = async (b) => {
         await sbDone();
-        if (!alive || ms.readyState !== "open") return;
+        if (!live() || ms.readyState !== "open") return;
         sb.appendBuffer(b);
         await sbDone();
       };
@@ -329,7 +340,9 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           }
         }
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
-        for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : "moving");
+        // a bit not drawn by the video stays plain text; only the header's name, drawn for one scroll
+        // position, blurs while the list moves (it comes back when it stops)
+        for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : el.hasAttribute("data-drm-header") && !headerOn ? "moving" : null);
       };
 
       const DUR = Math.round(90000 / FPS);
@@ -359,7 +372,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         encoder.encode(frame, { keyFrame: true });
         frame.close();
         const data = await got;
-        if (!alive) return;
+        if (!live()) return;
         if (!initDone) {
           await append(initSegment({ w: W, h: H, avcC, keyId, pssh }));
           initDone = true;
@@ -396,7 +409,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         // frame's copies keep every open hole right at the old place
         window.setTimeout(() => {
           placing = false;
-          if (!alive || shownL !== L) return;
+          if (!live() || shownL !== L) return;
           video.style.transform = `translateY(${L.winTop}px)`;
           placedL = L;
           const still = performance.now() - lastScrollAt > 120;
@@ -406,7 +419,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       };
       if (video.requestVideoFrameCallback) {
         const onFrame = (_, meta) => {
-          if (!alive) return;
+          if (!live()) return;
           reveal(meta.mediaTime);
           video.requestVideoFrameCallback(onFrame);
         };
@@ -414,7 +427,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       }
 
       const tick = async () => {
-        if (busy || !alive) return;
+        if (busy || !live()) return;
         busy = true;
         tickNo++;
         try {
@@ -455,10 +468,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         if (Math.abs(st - placedL.scrollTop) >= 0.5 && placedL.items.some((i) => i.inHeader && i.el.dataset.drmLive === "on")) {
           applyHoles(placedL, false);
         }
-        // a bit that left the drawn window blurs until the next window
-        for (const it of placedL.items) {
-          if (!it.inHeader && (it.y + it.h < placedL.winTop || it.y > placedL.winTop + winH) && it.el.dataset.drmLive === "on") setState(it.el, "moving");
-        }
       };
       list.addEventListener("scroll", onScroll, { passive: true });
       cleanups.push(() => list.removeEventListener("scroll", onScroll));
@@ -469,15 +478,28 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           /* closing anyway */
         }
         URL.revokeObjectURL(video.src);
+        // let go of the secure decoder now, not at garbage collection: the next chat needs it
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+        video.setMediaKeys(null).catch(() => {});
       });
     };
 
-    start().catch((e) => {
+    // a failure puts the plain text back at once, then tries again a little later (twice at most)
+    let attempts = 0;
+    let retryTimer = 0;
+    const fail = (e) => {
       console.warn("[hami drm live] off:", e?.message || e);
       stats.error = String(e?.message || e);
-    });
+      sessionNo++; // the failed session's pending steps stop
+      cleanups.splice(0).reverse().forEach((fn) => fn());
+      if (alive && ++attempts <= 2) retryTimer = window.setTimeout(() => start().catch(fail), 1500 * attempts);
+    };
+    start().catch(fail);
     return () => {
       alive = false;
+      window.clearTimeout(retryTimer);
       cleanups.splice(0).reverse().forEach((fn) => fn());
     };
   }, [rootRef, enabled]);
