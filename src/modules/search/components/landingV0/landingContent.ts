@@ -389,6 +389,7 @@ export const consultShelves: DoctorShelf[] = [
 
 /** One row with three tabs: same request shape, one toggle each. */
 export const QUALITY_TITLE = 'به انتخاب بیماران';
+export const QUALITY_EMPTY = 'در این دسته پزشک تازه‌ای برای نشان دادن نیست؛ دستهٔ دیگری را ببینید.';
 export const qualityTabs = [
   { id: 'good_behave', label: 'خوش‌برخورد', param: 'good_behave_doctor', badge: 'خوش برخورد' },
   { id: 'popular', label: 'محبوب', param: 'popular_doctor', badge: 'محبوب' },

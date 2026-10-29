@@ -29,6 +29,7 @@ import {
   HOSPITALS_RESULT_TYPE,
   HOSPITALS_TITLE,
   presenceShelves,
+  QUALITY_EMPTY,
   QUALITY_TITLE,
   qualityTabs,
   SHELF_SIZE,
@@ -386,6 +387,10 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const qualityLoading = qualityQuery.isLoading && qualityQuery.fetchStatus !== 'idle';
+  // Once it has shown doctors the box stays, tabs and all: an empty or failed tab says so instead of taking the
+  // box (and the way back to the other tabs) away under the visitor's tap.
+  const qualityShown = useRef(false);
+  if (picked.qualityCards.length) qualityShown.current = true;
   const qualityHref = landingUrl(base, { ...consult, [quality.param]: 'true' }, 'quality', 0);
   const pos = (blockId: string) => blockPosition(isConsult, blockId);
   // The first row sits in room the pre-paint script already kept (landingSlot `ROWS`), so it is drawn only once
@@ -447,7 +452,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
         : // Before the first row is chosen: the room of the other specialty rows (what landingSlot reserves).
           picked.shelfRows.slice(1).map(({ shelf }) => <RowSkeleton key={shelf.id} />)}
       {/* No empty box (owner, 2026-10-29): gone once its answer has no doctor; a skeleton while a tab loads. */}
-      {(qualityLoading || picked.qualityCards.length > 0) && (
+      {(qualityLoading || picked.qualityCards.length > 0 || qualityShown.current) && (
         <Impression ctx={ctx} blockId="quality" position={pos('quality')}>
           <section className="flex flex-col min-w-0 min-h-[23rem]" data-testid="landing-row-quality">
             <LandingBox title={QUALITY_TITLE} allHref={qualityHref} onAll={() => onClick('quality', 'all', quality.id, 0, qualityHref)}>
@@ -458,6 +463,10 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
               </Tabs>
               {qualityLoading ? (
                 <CardsSkeleton />
+              ) : !picked.qualityCards.length ? (
+                <Text fontSize="sm" className="py-6 text-center text-slate-500" data-testid="landing-quality-empty">
+                  {QUALITY_EMPTY}
+                </Text>
               ) : (
                 <DoctorCards
                   block="quality"

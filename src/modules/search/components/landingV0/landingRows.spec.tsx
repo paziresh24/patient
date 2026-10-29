@@ -314,6 +314,17 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(screen.queryByTestId('landing-box-pending')).toBeNull();
   });
 
+  it('keeps the patients’ choice box when a later tab comes back empty, and says so', async () => {
+    responder = (route, q) => (route === 'tehran' && q.popular_doctor ? page([]) : defaultResponder(route, q));
+    renderRows();
+    await waitFor(() => expect(rowNames('quality').length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByText('محبوب'));
+    await screen.findByTestId('landing-quality-empty');
+    expect(screen.getByText('خوش‌برخورد')).toBeTruthy(); // the way back is still there
+    fireEvent.click(screen.getByText('خوش‌برخورد'));
+    await waitFor(() => expect(rowNames('quality').length).toBeGreaterThan(0));
+  });
+
   it('one button per card (the in-person booking here) and no badge the row title already says', async () => {
     user = { isLogin: false, info: {} };
     renderRows();
