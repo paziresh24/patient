@@ -26,7 +26,8 @@ export function sensitiveNameWords(names) {
 }
 
 const cache = new Map();
-// trial: a national code right after «کد ملی» is drawn by a DRM video (hooks/useDrmTextSpans)
+// trial: a national code right after «کد ملی», and the person's name words, are drawn by a DRM video
+// (hooks/useDrmTextSpans)
 const NATIONAL_CODE = `(کد\\s*ملی\\s*[:：]?\\s*)(${DIGIT}{10})(?!${DIGIT})`;
 
 function buildPattern(nameWords) {
@@ -44,6 +45,7 @@ function buildPattern(nameWords) {
 export function markSensitiveHtml(html, nameWords = []) {
   if (!html || typeof html !== "string") return html;
   const re = buildPattern(nameWords);
+  const nameSet = new Set(nameWords);
   // text only: tags stay as they are, and entities (&amp; &#1234;) are never split
   return html
     .split(/(<[^>]*>)/)
@@ -58,7 +60,9 @@ export function markSensitiveHtml(html, nameWords = []) {
                 : t.replace(re, (m, natLabel, natCode) =>
                     natCode
                       ? `${natLabel}<span class="hami-sensitive hami-drm" data-drm="${natCode}">${natCode}</span>`
-                      : `<span class="hami-sensitive">${m}</span>`
+                      : nameSet.has(m)
+                        ? `<span class="hami-sensitive hami-drm" data-drm="${m}">${m}</span>`
+                        : `<span class="hami-sensitive">${m}</span>`
                   )
             )
             .join("")

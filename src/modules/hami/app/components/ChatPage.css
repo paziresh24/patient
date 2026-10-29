@@ -98,10 +98,11 @@
   opacity: 0;
 }
 .chat-page .hami-drm-video {
+  /* sized by the hook to the exact text box (width = the drawn text, height = the line) */
   display: inline-block;
-  height: 1.35rem;
+  height: 1lh;
   width: auto;
-  vertical-align: middle;
-  background: #fff;
+  vertical-align: top;
+  background: transparent;
   pointer-events: none;
 }
