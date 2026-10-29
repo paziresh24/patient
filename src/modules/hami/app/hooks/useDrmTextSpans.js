@@ -61,8 +61,7 @@ function visibleArea(el, view) {
 
 export function useDrmTextSpans(rootRef, enabled = process.env.NODE_ENV !== "production") {
   useEffect(() => {
-    const root = rootRef.current;
-    if (!enabled || !root || typeof window === "undefined") return undefined;
+    if (!enabled || typeof window === "undefined") return undefined;
     if (window.localStorage?.getItem("hamiDrmOff") === "1") return undefined; // testing: the plain text
     let alive = true;
     let active = null; // { bubble, key, player, layers: [video, cover], spans }
@@ -179,6 +178,9 @@ export function useDrmTextSpans(rootRef, enabled = process.env.NODE_ENV !== "pro
       busy = true;
       try {
         if (active && !active.bubble.isConnected) teardown();
+        // read the ref every time: the chat page swaps its element (loading → chat) without re-running this effect
+        const root = rootRef.current;
+        if (!root) return;
         const view = root.getBoundingClientRect();
         const bubbles = [...new Set([...root.querySelectorAll("span.hami-drm")].map((s) => s.closest(".message-item__bubble")))]
           .filter((b) => b && !b.querySelector('span.hami-drm[data-drm-state="off"]'))
@@ -217,19 +219,19 @@ export function useDrmTextSpans(rootRef, enabled = process.env.NODE_ENV !== "pro
       // our own layers and data attributes do not count
       if (list.some((m) => [...m.addedNodes, ...m.removedNodes].some((n) => !n.classList?.contains("hami-drm-layer")))) later();
     });
-    mo.observe(root, { childList: true, subtree: true });
+    mo.observe(document.body, { childList: true, subtree: true });
     const onScroll = () => later(250);
-    root.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", onScroll);
     document.fonts?.ready?.then(() => later());
     return () => {
       alive = false;
       window.clearTimeout(timer);
       mo.disconnect();
-      root.removeEventListener("scroll", onScroll, { capture: true });
+      document.removeEventListener("scroll", onScroll, { capture: true });
       window.removeEventListener("resize", onScroll);
       teardown();
-      root.querySelectorAll("span.hami-drm[data-drm-state]").forEach((s) => {
+      document.querySelectorAll("span.hami-drm[data-drm-state]").forEach((s) => {
         delete s.dataset.drmState;
         delete s.dataset.drmError;
       });
