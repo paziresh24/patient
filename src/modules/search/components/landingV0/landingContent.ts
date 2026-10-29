@@ -470,8 +470,9 @@ export const BOOKING_LABEL = 'دریافت نوبت';
  * کشف و دیده شدن برای همه»), from the most wanted specialties; psychologists and GPs have rows of their own.
  */
 export const RANDOM_SKIP = ['روانشناس'];
+// «پزشکان دندانپزشک» read badly for most labels (review 2026-10-30); a «today's pick» reads well for all of them
 export const randomSpecialtyTitle = (label: string, cityName: string, isConsult: boolean) =>
-  isConsult ? `پزشکان ${label} آنلاین` : `پزشکان ${label} ${cityName}`.trim();
+  isConsult ? `پیشنهاد امروز: ${label} آنلاین` : `پیشنهاد امروز: ${label}${cityName ? ` در ${cityName}` : ''}`;
 
 /**
  * Every block a landing offers, in page order; an event's `position` is the block's place here, so it does not

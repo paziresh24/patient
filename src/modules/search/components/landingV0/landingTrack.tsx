@@ -62,8 +62,22 @@ export const reportBack = (viaBack: boolean, now = Date.now()): number | undefin
     }
     window.sessionStorage.removeItem(LAST_CLICK);
     if (!viaBack || expired) return undefined;
-    const { block_id, item_type, item_id, item_position, target_url, tab, variant, template, city } = last.event;
-    send('landing_back', { variant, template, city, block_id, item_type, item_id, item_position, target_url, tab, away_ms: now - last.at });
+    const { block_id, item_type, item_id, item_position, target_url, tab, variant, template, city, cta, specialty } = last.event;
+    // `cta` and `specialty` too: a Back is split by the card-button style and by the random row's specialty
+    send('landing_back', {
+      variant,
+      template,
+      city,
+      cta,
+      specialty,
+      block_id,
+      item_type,
+      item_id,
+      item_position,
+      target_url,
+      tab,
+      away_ms: now - last.at,
+    });
     return last.y;
   } catch {
     // Storage or JSON trouble: skip this one.
@@ -130,12 +144,15 @@ export const Impression = ({
   blockId,
   position,
   className,
+  extra,
   children,
 }: {
   ctx: LandingCtx;
   blockId: string;
   position: number;
   className?: string;
+  /** More fields of the impression (the random row's specialty). */
+  extra?: Record<string, unknown>;
   children: ReactNode;
 }) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -147,7 +164,7 @@ export const Impression = ({
       ([entry]) => {
         if (entry.isIntersecting) {
           timer = setTimeout(() => {
-            track('landing_block_impression', { ...ctx, block_id: blockId, position });
+            track('landing_block_impression', { ...ctx, block_id: blockId, position, ...extra });
             observer.disconnect();
           }, 1000);
         } else if (timer) clearTimeout(timer);

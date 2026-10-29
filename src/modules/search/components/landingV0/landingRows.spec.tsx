@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows } from './landingRows';
 
 const sendEvent = jest.fn();
@@ -165,6 +165,7 @@ beforeEach(() => {
   user = { isLogin: true, info: { id: 'u1' } };
   bookmarks = [];
   bookmarkCalls.mockClear();
+  window.sessionStorage.clear();
   calls.length = 0;
   sendEvent.mockClear();
   responder = defaultResponder;
@@ -421,9 +422,15 @@ describe('DR-56 rows on the in-person landing', () => {
     renderRows();
     const row = await screen.findByTestId('landing-row-random_specialty');
     random.mockRestore();
-    expect(row.textContent).toContain(`پزشکان ${last.label} تهران`);
+    expect(row.textContent).toContain(`پیشنهاد امروز: ${last.label} در تهران`);
     // q1 is already in a row above: the random row keeps only the new doctor
     await waitFor(() => expect(rowNames('random_specialty')).toEqual(['دکتر z1']));
+    // the draw is kept for the tab: the rows remount on Back and find the same specialty
+    const other = jest.spyOn(Math, 'random').mockReturnValue(0);
+    cleanup();
+    renderRows();
+    expect((await screen.findByTestId('landing-row-random_specialty')).textContent).toContain(last.label);
+    other.mockRestore();
   });
 
   it('opens every neighbourhood under «مشاهده همه», and a tap there opens that neighbourhood', async () => {

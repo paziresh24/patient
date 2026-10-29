@@ -101,21 +101,20 @@ describe('DR-56 landing v0 — main site only', () => {
 
 describe('DR-56 card buttons: filled or hollow, inside the new landing (owner, 2026-10-30)', () => {
   const ids = Array.from({ length: 4000 }, (_, i) => `t-${i}`);
-  it('splits the new landing about half and half, the same way on every visit', () => {
-    const hollow = ids.filter(id => ctaStyle({ terminalId: id }) === 'outline').length;
-    expect(hollow / ids.length).toBeGreaterThan(0.46);
-    expect(hollow / ids.length).toBeLessThan(0.54);
-    expect(ids.slice(0, 50).map(id => ctaStyle({ terminalId: id }))).toEqual(ids.slice(0, 50).map(id => ctaStyle({ terminalId: id })));
+  it('splits every share of the new landing about half and half (independent of the landing bucket)', () => {
+    // review 2026-10-30: an FNV hash mod 2 is the parity of the input, so an unmixed bit followed the landing bucket
+    const many = Array.from({ length: 40000 }, (_, i) => `${(i * 2654435761) >>> 0}-${i}`);
+    [1, 5, 7, 10, 33].forEach(percent => {
+      const inArm = many.filter(id => landingBucket(id) < percent);
+      const hollow = inArm.filter(id => ctaStyle({ terminalId: id }) === 'outline').length / inArm.length;
+      expect([percent, hollow > 0.42 && hollow < 0.58]).toEqual([percent, true]);
+    });
   });
-  it('does not follow the landing split (its own salt): both styles in the new-landing share', () => {
-    const inArm = ids.filter(id => landingBucket(id) < 10);
-    const hollow = inArm.filter(id => ctaStyle({ terminalId: id }) === 'outline').length;
-    expect(hollow / inArm.length).toBeGreaterThan(0.38);
-    expect(hollow / inArm.length).toBeLessThan(0.62);
-  });
-  it('lets a link pick a style for a look (?dr56cta=outline|filled, 0 clears), and no terminal means filled', () => {
-    expect(ctaStyle({ terminalId: 't-1', override: 'outline' })).toBe('outline');
-    expect(ctaStyle({ terminalId: 't-1', override: 'filled' })).toBe('filled');
+  it('lets a link pick a style for a look in the preview only (?dr56cta=outline|filled, 0 clears); no terminal means filled', () => {
+    expect(ctaStyle({ terminalId: 't-1', override: 'outline', preview: true })).toBe('outline');
+    expect(ctaStyle({ terminalId: 't-1', override: 'filled', preview: true })).toBe('filled');
+    // a measured visitor keeps the terminal's half whatever cookie a look left behind
+    expect(ctaStyle({ terminalId: 't-1', override: 'outline' })).toBe(ctaStyle({ terminalId: 't-1' }));
     expect(ctaStyle({ terminalId: null, override: 'bogus' })).toBe('filled');
     expect(ctaCookieFor('?dr56=1&dr56cta=outline')).toContain('dr56_cta=outline');
     expect(ctaCookieFor('?dr56cta=0')).toContain('max-age=0');

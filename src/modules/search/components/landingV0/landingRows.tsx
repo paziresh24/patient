@@ -261,7 +261,7 @@ const DoctorRow = ({
 }) => {
   const onClick = clicker(ctx);
   return (
-    <Impression ctx={ctx} blockId={id} position={position}>
+    <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
       <section className="flex flex-col min-w-0" data-testid={`landing-row-${id}`}>
         <LandingBox
           title={title}
@@ -334,14 +334,19 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
     })),
   });
 
-  // A specialty drawn once per visit (the state keeps it while the visitor stays on the page).
+  // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
+  // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
-    pickRandom((isConsult ? consultSpecialties : presenceSpecialties).filter(sp => !RANDOM_SKIP.includes(sp.text))),
+    drawSpecialty(
+      (isConsult ? consultSpecialties : presenceSpecialties).filter(sp => !RANDOM_SKIP.includes(sp.text)),
+      `${citySlug}:${isConsult}`,
+    ),
   );
+  const [randomNear, randomNearRef] = useNearViewport();
   const randomQuery = useLandingSearch(
     citySlug,
     { ...consult, text: String(randomSpecialty?.text ?? ''), limit: String(ROW_LIMIT) },
-    !!randomSpecialty,
+    !!randomSpecialty && randomNear,
   );
 
   const picked = useMemo(() => {
@@ -472,23 +477,48 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
       {services}
       {!isConsult && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
       {!isConsult && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
-      {randomSpecialty && picked.random.length > 0 && (
-        <DoctorRow
-          id="random_specialty"
-          title={randomSpecialtyTitle(randomSpecialty.label, cityName, isConsult)}
-          cards={picked.random}
-          allHref={landingUrl(base, { text: randomSpecialty.text, ...consult }, 'random_specialty', 0)}
-          position={pos('random_specialty')}
-          hereCity={isConsult ? undefined : cityName}
-          extra={{ specialty: randomSpecialty.text }}
-          ctx={ctx}
-        />
+      {randomSpecialty && (
+        <div ref={randomNearRef} data-testid="landing-random-slot">
+          {picked.random.length > 0 ? (
+            <DoctorRow
+              id="random_specialty"
+              title={randomSpecialtyTitle(randomSpecialty.label, cityName, isConsult)}
+              cards={picked.random}
+              allHref={landingUrl(base, { text: randomSpecialty.text, ...consult }, 'random_specialty', 0)}
+              position={pos('random_specialty')}
+              hereCity={isConsult ? undefined : cityName}
+              extra={{ specialty: randomSpecialty.text }}
+              ctx={ctx}
+            />
+          ) : (
+            randomQuery.isLoading && randomQuery.fetchStatus !== 'idle' && <RowSkeleton />
+          )}
+        </div>
       )}
       <Bookmarks position={pos('bookmarks')} ctx={ctx} />
       <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />
       <TrustStrip isConsult={isConsult} position={pos('trust')} ctx={ctx} />
     </div>
   );
+};
+
+/** The random row's specialty for this landing in this tab (sessionStorage), drawn once. */
+const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | undefined => {
+  const storeKey = `dr56_random:${key}`;
+  try {
+    const kept = window.sessionStorage.getItem(storeKey);
+    const hit = list.find(sp => sp.text === kept);
+    if (hit) return hit;
+  } catch {
+    // no storage: a draw per mount
+  }
+  const drawn = pickRandom(list);
+  try {
+    if (drawn) window.sessionStorage.setItem(storeKey, drawn.text);
+  } catch {
+    // ignore
+  }
+  return drawn;
 };
 
 const BOOKMARKS_SHOWN = 6;
@@ -613,6 +643,15 @@ const Areas = ({
   // «مشاهده همه»: every neighbourhood of the sources in a sheet; a tap there opens that neighbourhood's specialties
   const all = useModal();
   const [allOpened, setAllOpened] = useState(false);
+  const openLater = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const drop = () => window.clearTimeout(openLater.current);
+    window.addEventListener('popstate', drop);
+    return () => {
+      drop();
+      window.removeEventListener('popstate', drop);
+    };
+  }, []);
   const [area, setArea] = useState<{ value: string; title: string } | null>(null);
   const specialties = topSpecialties(categories, cityName).slice(0, AREA_SPECIALTIES);
   // Its three requests only when the box is about to be seen (most visits never scroll this far).
@@ -649,9 +688,14 @@ const Areas = ({
     setArea({ value: a.value as string, title: String(a.title ?? '') });
     onClick('areas', 'area', String(a.value), position, '', fromAll ? { via: 'all' } : undefined);
     if (!fromAll) return handleOpen();
-    // one sheet at a time: the list closes, then the neighbourhood's own sheet opens
+    // one sheet at a time: the list closes, then the neighbourhood's own sheet opens; dropped if the visitor goes
+    // Back or leaves meanwhile (it would open over another page, review 2026-10-30)
     all.handleClose();
-    window.setTimeout(handleOpen, 350);
+    window.clearTimeout(openLater.current);
+    const from = window.location.pathname;
+    openLater.current = window.setTimeout(() => {
+      if (window.location.pathname === from) handleOpen();
+    }, 350);
   };
   if (!chips.length) {
     if (!specialties.length) return null;

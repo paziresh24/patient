@@ -71,10 +71,33 @@ export const landingBucket = (terminalId: string): number => fnv1a32(`dr56:${ter
 export type CtaStyle = 'filled' | 'outline';
 export const CTA_COOKIE = 'dr56_cta';
 export const CTA_PARAM = 'dr56cta';
-export const ctaStyle = ({ terminalId, override }: { terminalId?: string | null; override?: unknown }): CtaStyle => {
-  if (override === 'filled' || override === 'outline') return override;
+/**
+ * MurmurHash3's finaliser: spreads every input bit over the output. FNV-1a's low bit is only the parity of the input,
+ * so `fnv % 2` followed the landing bucket (`% 100`, even) and the two halves were balanced only at even shares
+ * (review 2026-10-30); the mixed top bit is not.
+ */
+const fmix32 = (h: number): number => {
+  let x = h >>> 0;
+  x ^= x >>> 16;
+  x = Math.imul(x, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
+  return x >>> 0;
+};
+export const ctaStyle = ({
+  terminalId,
+  override,
+  preview = false,
+}: {
+  terminalId?: string | null;
+  override?: unknown;
+  /** The look cookie counts only in the preview: a measured visitor keeps the terminal's half. */
+  preview?: boolean;
+}): CtaStyle => {
+  if (preview && (override === 'filled' || override === 'outline')) return override;
   if (!terminalId) return 'filled';
-  return fnv1a32(`dr56cta:${terminalId}`) % 2 ? 'outline' : 'filled';
+  return fmix32(fnv1a32(`dr56cta:${terminalId}`)) >>> 31 ? 'outline' : 'filled';
 };
 /** `?dr56cta=outline|filled` shows that style in this browser (30 days), for a look; `?dr56cta=0` drops it. */
 export const ctaCookieFor = (search: string): string | null => {

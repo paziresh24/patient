@@ -137,6 +137,9 @@ describe('DR-56 — centre addresses (UX review 2026-10-29)', () => {
     // on that city's own landing the line starts with the part of town
     expect(cardAddress('تهران,تهران، محله سنگلج، خیابان وحدت', 'تهران')).toBe('محله سنگلج، خیابان وحدت');
     expect(cardAddress('مشهد,خیابان احمدآباد', 'تهران')).toBe('مشهد، خیابان احمدآباد');
+    // a neighbourhood whose name starts with the city's stays whole (review 2026-10-30)
+    expect(cardAddress('تهران,تهرانپارس، خیابان ۱۹۶', 'تهران')).toBe('تهرانپارس، خیابان ۱۹۶');
+    expect(cardAddress('تهران,تهران', 'تهران')).toBe('');
   });
 
   it('shows the first address, not the raw «|»-joined field', () => {

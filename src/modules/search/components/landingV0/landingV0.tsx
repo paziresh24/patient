@@ -144,7 +144,8 @@ export const hasTouchLocation = () =>
   typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
 
 /** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
-const currentCtaStyle = () => ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE) });
+const currentCtaStyle = (arm?: LandingArm | null) =>
+  ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE), preview: arm === 'preview' });
 
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({
@@ -205,7 +206,7 @@ export const LandingV0Top = () => {
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
   const blocks = landingBlocks(isConsult);
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
-  const cta = currentCtaStyle();
+  const cta = currentCtaStyle(arm);
 
   useEffect(() => {
     if (!viewKey || sent.current === viewKey) return;
@@ -443,7 +444,7 @@ export const LandingV0Bottom = () => {
   const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle() };
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle(arm) };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
