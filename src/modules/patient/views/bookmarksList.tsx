@@ -99,7 +99,7 @@ const bookmarkAvatarSources = (item: DoctorParams) => {
   return sources;
 };
 
-const BookmarkDoctorInfo = ({ item }: { item: DoctorParams }) => {
+export const BookmarkDoctorInfo = ({ item }: { item: DoctorParams }) => {
   const [failedSources, setFailedSources] = useState(0);
   const avatar = bookmarkAvatarSources(item)[failedSources] ?? '';
 

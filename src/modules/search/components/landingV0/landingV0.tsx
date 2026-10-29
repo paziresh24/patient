@@ -42,7 +42,7 @@ import {
   SYMPTOM_TITLE,
   SYMPTOM_VISIBLE,
 } from './landingContent';
-import { LandingBox, LandingRows } from './landingRows';
+import { CHIP, LandingBox, LandingRows } from './landingRows';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -137,6 +137,10 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
   return eligiblePage ? arm : undefined;
 };
 
+/** A coarse (touch) pointer; unknown (no matchMedia) counts as yes, so nothing is hidden on a guess. */
+export const hasTouchLocation = () =>
+  typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
+
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({
   ctx,
@@ -218,6 +222,75 @@ export const LandingV0Top = () => {
 
   const base = `/s/${citySlug}/`;
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
+  // The specialties people ask for most (by search volume), right under the first doctor row (owner, 2026-10-29: the
+  // first doctor right after the symptoms); who knows what they need picks it here, who does not starts above.
+  const specialtiesBox = (
+    <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
+      <LandingBox title={SPECIALTIES_TITLE} testId="landing-specialties">
+        <div className="flex flex-wrap gap-2">
+          {(isConsult ? consultSpecialties : presenceSpecialties)
+            .slice(0, specialtiesOpen ? undefined : SPECIALTIES_VISIBLE)
+            .map((sp, i) => (
+              <LandingLink
+                ctx={ctx}
+                key={sp.label}
+                href={landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1)}
+                block="specialties"
+                itemType="specialty"
+                itemId={sp.text}
+                position={i + 1}
+              >
+                <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{sp.label}</Chips>
+              </LandingLink>
+            ))}
+          {(isConsult ? consultSpecialties : presenceSpecialties).length > SPECIALTIES_VISIBLE && (
+            <Chips
+              className={`!bg-white !text-primary ${CHIP}`}
+              onClick={() => {
+                if (!specialtiesOpen) track('landing_expand', { ...ctx, block_id: 'specialties' });
+                setSpecialtiesOpen(v => !v);
+              }}
+            >
+              {specialtiesOpen ? 'کمتر' : 'بیشتر'}
+            </Chips>
+          )}
+        </div>
+      </LandingBox>
+    </Impression>
+  );
+  // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
+  // 60 chips came before the first doctor).
+  const servicesBoxes = isConsult ? null : (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {serviceGroups.map(group => (
+        <Impression
+          key={group.id}
+          ctx={ctx}
+          blockId={`services_${group.id}`}
+          position={blockPosition(isConsult, `services_${group.id}`)}
+          className="h-full"
+        >
+          <LandingBox title={group.label} testId={`landing-services-${group.id}`} className="h-full">
+            <div className="flex flex-wrap gap-2">
+              {group.items.map((service, i) => (
+                <LandingLink
+                  ctx={ctx}
+                  key={service}
+                  href={landingUrl(base, { text: service }, `services_${group.id}`, i + 1)}
+                  block={`services_${group.id}`}
+                  itemType="service"
+                  itemId={service}
+                  position={i + 1}
+                >
+                  <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{service}</Chips>
+                </LandingLink>
+              ))}
+            </div>
+          </LandingBox>
+        </Impression>
+      ))}
+    </div>
+  );
   const shownSymptoms = symptoms.slice(0, symptomsShown);
   const moreSymptoms = symptoms.length - symptomsShown;
 
@@ -229,6 +302,9 @@ export const LandingV0Top = () => {
         <div className="flex space-s-1 pb-1 md:space-s-3">
           {actions.map((action, i) => {
             const Icon = ICONS[action.icon];
+            // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
+            // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.
+            if (action.geo && !hasTouchLocation()) return null;
             if (action.geo) {
               // «اطراف من» of the city box: the browser's location as lat/lon on the city list.
               const goNearMe = () => {
@@ -345,13 +421,13 @@ export const LandingV0Top = () => {
                 itemId={symptom}
                 position={i + 1}
               >
-                <Chips className="!bg-white !text-slate-700">{symptom}</Chips>
+                <Chips className={`!bg-white !text-slate-700 ${CHIP}`}>{symptom}</Chips>
               </LandingLink>
             ))}
             {/* Each «بیشتر» adds the next most searched ones (the list is in search-volume order). */}
             {moreSymptoms > 0 ? (
               <Chips
-                className="!bg-white !text-primary"
+                className={`!bg-white !text-primary ${CHIP}`}
                 onClick={() => {
                   setSymptomsShown(n => n + SYMPTOM_STEP);
                   track('landing_expand', { ...ctx, block_id: 'symptom', shown: Math.min(symptomsShown + SYMPTOM_STEP, symptoms.length) });
@@ -361,7 +437,7 @@ export const LandingV0Top = () => {
               </Chips>
             ) : (
               symptoms.length > SYMPTOM_VISIBLE && (
-                <Chips className="!bg-white !text-primary" onClick={() => setSymptomsShown(SYMPTOM_VISIBLE)}>
+                <Chips className={`!bg-white !text-primary ${CHIP}`} onClick={() => setSymptomsShown(SYMPTOM_VISIBLE)}>
                   کمتر
                 </Chips>
               )
@@ -370,75 +446,15 @@ export const LandingV0Top = () => {
         </Card>
       </Impression>
 
-      {/* The specialties people ask for most (by search volume), right after the symptom box: who knows what they
-          need picks it here, who does not starts above. */}
-      <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
-        <LandingBox title={SPECIALTIES_TITLE} testId="landing-specialties">
-          <div className="flex flex-wrap gap-2">
-            {(isConsult ? consultSpecialties : presenceSpecialties)
-              .slice(0, specialtiesOpen ? undefined : SPECIALTIES_VISIBLE)
-              .map((sp, i) => (
-                <LandingLink
-                  ctx={ctx}
-                  key={sp.label}
-                  href={landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1)}
-                  block="specialties"
-                  itemType="specialty"
-                  itemId={sp.text}
-                  position={i + 1}
-                >
-                  <Chips className="!bg-white !text-slate-700 border border-slate-200">{sp.label}</Chips>
-                </LandingLink>
-              ))}
-            {(isConsult ? consultSpecialties : presenceSpecialties).length > SPECIALTIES_VISIBLE && (
-              <Chips
-                className="!bg-white !text-primary"
-                onClick={() => {
-                  if (!specialtiesOpen) track('landing_expand', { ...ctx, block_id: 'specialties' });
-                  setSpecialtiesOpen(v => !v);
-                }}
-              >
-                {specialtiesOpen ? 'کمتر' : 'بیشتر'}
-              </Chips>
-            )}
-          </div>
-        </LandingBox>
-      </Impression>
-
-      {/* Three boxes, each its own group (owner, 2026-10-29: tabs hid two of the three). */}
-      {!isConsult && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          {serviceGroups.map(group => (
-            <Impression
-              key={group.id}
-              ctx={ctx}
-              blockId={`services_${group.id}`}
-              position={blockPosition(isConsult, `services_${group.id}`)}
-              className="h-full"
-            >
-              <LandingBox title={group.label} testId={`landing-services-${group.id}`} className="h-full">
-                <div className="flex flex-wrap gap-2">
-                  {group.items.map((service, i) => (
-                    <LandingLink
-                      ctx={ctx}
-                      key={service}
-                      href={landingUrl(base, { text: service }, `services_${group.id}`, i + 1)}
-                      block={`services_${group.id}`}
-                      itemType="service"
-                      itemId={service}
-                      position={i + 1}
-                    >
-                      <Chips className="!bg-white !text-slate-700 border border-slate-200">{service}</Chips>
-                    </LandingLink>
-                  ))}
-                </div>
-              </LandingBox>
-            </Impression>
-          ))}
-        </div>
-      )}
-
-      <LandingRows citySlug={citySlug} cityName={cityName} isConsult={isConsult} categories={categories} ctx={ctx} />
+      <LandingRows
+        citySlug={citySlug}
+        cityName={cityName}
+        isConsult={isConsult}
+        categories={categories}
+        ctx={ctx}
+        specialties={specialtiesBox}
+        services={servicesBoxes}
+      />
     </div>
   );
 };

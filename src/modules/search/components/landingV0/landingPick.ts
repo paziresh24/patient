@@ -1,5 +1,7 @@
 /** Pure choices behind the DR-56 doctor rows: which cards qualify and which ones a row shows. */
 
+import { BOOKING_LABEL } from './landingContent';
+
 export interface LandingCard {
   id?: string;
   title?: string;
@@ -101,19 +103,32 @@ export const samePath = (a: string, b: string) => {
 type Action = { title?: string; url?: string; outline?: boolean; top_title?: string };
 type Badge = { title?: string };
 
+const isOnline = (a: Action) => String(a.title ?? '').includes('آنلاین') || String(a.url ?? '').startsWith('/factor/');
+
 /**
- * One button per card (owner, 2026-10-29: two equal blue buttons on every card competed with each other and
- * with the page's own buttons). The in-person landing keeps the booking button, the online one the online visit;
- * a doctor without that kind of turn keeps the button they have.
+ * The card's buttons like the search results (owner, 2026-10-29: «اولویت با ویزیت آنلاین»): the online visit first
+ * and filled, the booking hollow beside it, on both landings. The no-text route sends both filled (two equal blue
+ * buttons competed); a doctor with one kind of turn gets that one, filled. «نوبت‌دهی» is the office's word: the
+ * patient's is «دریافت نوبت».
  */
-export const primaryAction = (actions: unknown, isConsult: boolean): Action[] => {
+export const cardActions = (actions: unknown): Action[] => {
   const list = (Array.isArray(actions) ? actions : []) as Action[];
-  if (!list.length) return list;
-  const online = (a: Action) => String(a.title ?? '').includes('آنلاین') || String(a.url ?? '').startsWith('/factor/');
-  const chosen = list.find(a => (isConsult ? online(a) : !online(a))) ?? list[0];
-  // The text route marks the booking button `outline` when an online button sits beside it; alone it is the
-  // card's one action and looks the same in every row (live 2026-10-29: hollow in two rows, filled in a third).
-  return [{ ...chosen, outline: false }];
+  const ordered = [...list.filter(isOnline), ...list.filter(a => !isOnline(a))];
+  return ordered.map((a, i) => ({
+    ...a,
+    ...(/^نوبت[\u200c ]?دهی$/.test(String(a.title ?? '').trim()) ? { title: BOOKING_LABEL } : {}),
+    outline: i > 0,
+  }));
+};
+
+/** A doctor's `display_address` is «city,address» (often the city again): the first one, the city said once. */
+export const cardAddress = (raw: unknown): string => {
+  const first = firstAddress(raw);
+  const comma = first.indexOf(',');
+  if (comma < 0) return first;
+  const city = first.slice(0, comma).trim();
+  const rest = first.slice(comma + 1).trim();
+  return !city ? rest : rest.startsWith(city) ? rest : `${city}، ${rest}`;
 };
 
 /** The card's badges without the ones the row's title already says. */

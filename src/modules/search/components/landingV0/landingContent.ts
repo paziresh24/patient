@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.2';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.4';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -238,9 +238,13 @@ export const consultSymptoms = [
  * groups). Ordered by the devices that searched them on the web in the 30 days to 2026-10-29 (Splunk search_view
  * text, wordings of one specialty summed; online = turn_type=consult). Each text was replayed on the live search
  * (Mashhad, in-person and online) and the right specialty came first.
+ * v1.4 (owner, 2026-10-29: «تخصص‌های پرتقاضا کم هست»): ten more, single wordings by devices in the same 30 days, each
+ * replayed in Mashhad in person and Tehran online; six that brought another specialty first stayed out
+ * («تغذیه کودکان», «گوش و حلق و بینی کودکان» and «آلرژی کودکان» gave paediatricians, «لاپاراسکوپی زنان» and «کیسه صفرا»
+ * general surgeons, «اورولوژی کودکان» adult urologists).
  */
 export const SPECIALTIES_TITLE = 'تخصص‌های پرتقاضا';
-export const SPECIALTIES_VISIBLE = 12;
+export const SPECIALTIES_VISIBLE = 16;
 type Specialty = { label: string; text: string };
 const S = (label: string, text: string): Specialty => ({ label, text });
 export const presenceSpecialties: Specialty[] = [
@@ -248,23 +252,33 @@ export const presenceSpecialties: Specialty[] = [
   S('ارتوپد', 'ارتوپد'),
   S('چشم‌پزشک', 'چشم پزشک'),
   S('غدد', 'متخصص غدد'),
+  S('غدد کودکان', 'دکتر غدد کودکان'),
   S('پوست و مو', 'متخصص پوست'),
   S('گوش و حلق و بینی', 'گوش و حلق و بینی'),
   S('گوارش و کبد', 'متخصص گوارش'),
   S('قلب و عروق', 'متخصص قلب و عروق'),
   S('مغز و اعصاب', 'متخصص مغز و اعصاب'),
   S('روانپزشک', 'روانپزشک'),
+  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان'),
   S('کلیه و مجاری ادراری', 'اورولوژی'),
   S('داخلی', 'متخصص داخلی'),
   S('دندانپزشک', 'دندانپزشک'),
+  S('جراح دندان عقل', 'دکتر جراح دندان عقل'),
+  S('پوست کودکان', 'دکتر پوست کودکان'),
+  S('ارتوپد شانه', 'دکتر ارتوپد شانه و کتف'),
   S('ریه', 'متخصص ریه'),
   S('کودکان', 'متخصص کودکان'),
   S('جراح عمومی', 'جراح عمومی'),
+  S('جراح مغز و اعصاب', 'متخصص جراحی مغز و اعصاب'),
   S('روانشناس', 'روانشناس'),
+  S('گفتاردرمانی کودکان', 'دکتر گفتار درمانی کودکان'),
   S('تغذیه', 'متخصص تغذیه'),
   S('روماتولوژی', 'روماتولوژی'),
   S('عفونی', 'متخصص عفونی'),
   S('نفرولوژی', 'نفرولوژی'),
+  S('ناباروری مردان', 'دکتر ناباروری در مردان'),
+  S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی'),
+  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم'),
 ];
 const CONSULT_ORDER = [
   'زنان و زایمان',
@@ -279,6 +293,10 @@ const CONSULT_ORDER = [
   'قلب و عروق',
   'گوارش و کبد',
   'روانپزشک',
+  'جراح دندان عقل',
+  'غدد کودکان',
+  'روانپزشک کودکان',
+  'ناباروری مردان',
   'جراح عمومی',
   'دندانپزشک',
   'ریه',
@@ -288,6 +306,12 @@ const CONSULT_ORDER = [
   'نفرولوژی',
   'تغذیه',
   'عفونی',
+  'پوست کودکان',
+  'ارتوپد شانه',
+  'جراح مغز و اعصاب',
+  'گفتاردرمانی کودکان',
+  'جراح پلاستیک',
+  'جراح کولون و رکتوم',
 ];
 export const consultSpecialties: Specialty[] = CONSULT_ORDER.map(label => presenceSpecialties.find(s => s.label === label) as Specialty);
 
@@ -387,14 +411,22 @@ export const consultShelves: DoctorShelf[] = [
   { id: 'online_gp', title: 'پزشکان عمومی آنلاین', path: '', params: { text: GP_TEXT, turn_type: 'consult' }, only: 'gp' },
 ];
 
-/** One row with three tabs: same request shape, one toggle each. */
-export const QUALITY_TITLE = 'به انتخاب بیماران';
-export const QUALITY_EMPTY = 'در این دسته پزشک تازه‌ای برای نشان دادن نیست؛ دستهٔ دیگری را ببینید.';
-export const qualityTabs = [
-  { id: 'good_behave', label: 'خوش‌برخورد', param: 'good_behave_doctor', badge: 'خوش برخورد' },
-  { id: 'popular', label: 'محبوب', param: 'popular_doctor', badge: 'محبوب' },
-  { id: 'least_wait', label: 'کمترین معطلی', param: 'less_waiting_time_doctor', badge: 'کمترین معطلی' },
+/**
+ * Three boxes of their own, cards without badges (owner, 2026-10-29: under the «خوش‌برخورد» tab the cards showed
+ * «منتخب» and «کمترین معطلی» instead, and read as a contradiction). Same request shape, one toggle each.
+ */
+export const qualityShelves = [
+  { id: 'quality_good_behave', title: 'پزشکان خوش‌برخورد {city}', param: 'good_behave_doctor' },
+  { id: 'quality_popular', title: 'پزشکان محبوب {city}', param: 'popular_doctor' },
+  { id: 'quality_least_wait', title: 'کمترین معطلی در {city}', param: 'less_waiting_time_doctor' },
 ];
+/**
+ * The online rows are the same in every city (live 2026-10-29: Tehran and Mashhad open with the same doctors), so
+ * an online title never names the city.
+ */
+export const shelfTitle = (title: string, cityName: string, isConsult: boolean) =>
+  (isConsult ? title.replace(/\s*(در\s+)?\{city\}/, '') : title.replace('{city}', cityName)).trim();
+export const BOOKMARKS_TITLE = 'پزشکان نشان‌شدهٔ من';
 
 export const YOUR_DOCTORS_TITLE = 'پزشکان شما';
 export const HOSPITALS_TITLE = 'بیمارستان‌ها و کلینیک‌ها';
@@ -416,6 +448,8 @@ export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوبار�
 export const SEE_ALL = 'مشاهدهٔ همه';
 /** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
 export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
+/** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
+export const BOOKING_LABEL = 'دریافت نوبت';
 
 /**
  * Every block a landing offers, in page order; an event's `position` is the block's place here, so it does not
@@ -424,12 +458,14 @@ export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آن
 export const landingBlocks = (isConsult: boolean) => [
   'quick_actions',
   'symptom',
-  'specialties',
-  ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment']),
+  // the first doctor row right under the symptoms (owner, 2026-10-29: about 60 chips came before the first doctor)
   'your_doctors',
-  ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
-  'quality',
-  ...(isConsult ? [] : ['hospitals', 'areas']),
+  ...(isConsult ? ['online_now'] : ['recommended_gp']),
+  'specialties',
+  ...(isConsult ? ['online_psychologist', 'online_gp'] : ['recommended_psychologist']),
+  ...qualityShelves.map(q => q.id),
+  ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
+  'bookmarks',
   'categories',
   'trust',
   'doctor_signup',
