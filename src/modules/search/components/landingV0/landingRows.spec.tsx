@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows } from './landingRows';
 
 const sendEvent = jest.fn();
@@ -15,7 +15,18 @@ jest.mock('@/common/apis/services/search/search', () => ({
     return responder(route, query);
   },
 }));
-jest.mock('.plasmic/ProductCard', () => ({ __esModule: true, default: (p: any) => <a href={p.url?.href}>{p.title}</a> }));
+jest.mock('.plasmic/ProductCard', () => ({
+  __esModule: true,
+  default: (p: any) => (
+    <a
+      href={p.url?.destination}
+      data-badges={(p.badges ?? []).map((b: any) => b.title).join('|')}
+      data-actions={(p.actionButtons ?? []).map((b: any) => b.title).join('|')}
+    >
+      {p.title}
+    </a>
+  ),
+}));
 jest.mock('@/common/hooks/useModal', () => {
   const { useState } = jest.requireActual('react');
   return {
@@ -26,8 +37,18 @@ jest.mock('@/common/hooks/useModal', () => {
     },
   };
 });
-jest.mock('@/common/components/atom/modal', () => ({ __esModule: true, default: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null) }));
-jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, onClick, className }: any) => <a href={href} onClick={onClick} className={className}>{children}</a> }));
+jest.mock('@/common/components/atom/modal', () => ({
+  __esModule: true,
+  default: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null),
+}));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: ({ href, children, onClick, className }: any) => (
+    <a href={href} onClick={onClick} className={className}>
+      {children}
+    </a>
+  ),
+}));
 
 const doc = (id: string, exp: string, badges: string[] = [], extra: Record<string, unknown> = {}) => ({
   id,
@@ -59,14 +80,59 @@ const renderRows = (props: Partial<Parameters<typeof LandingRows>[0]> = {}) => {
 
 const defaultResponder = (route: string, query: Record<string, string>) => {
   if (route === 'tehran/doctor') return page([doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید']), doc('x9', 'متخصص قلب')]);
-  if (route === 'tehran/general-practitioner')
-    return page([doc('g1', 'پزشک عمومی', ['منتخب پذیرش24']), doc('g2', 'پزشک عمومی', ['منتخب پذیرش24']), doc('g3', 'پزشک عمومی', ['منتخب پذیرش24']), doc('g4', 'پزشک عمومی')]);
-  if (route === 'tehran/psychology')
-    return page([doc('s1', 'کارشناس گفتاردرمانی, کارشناس روانشناسی', ['منتخب پذیرش24']), doc('p1', 'کارشناس ارشد روانشناسی', ['منتخب پذیرش24']), doc('p2', 'کارشناس مشاوره')]);
-  if (route === 'tehran' && query.result_type) return page([{ id: 'c1', title: 'بیمارستان یک', url: '/center/c1/', display_address: 'تهران، ونک' }]);
+  if (route === 'tehran' && query.text === 'پزشک عمومی')
+    return page([
+      // the text search also brings specialists (Mashhad 2026-10-29: «متخصص کودکان» among «پزشک عمومی»)
+      doc('k1', 'متخصص کودکان', ['منتخب پذیرش24']),
+      doc('g1', 'پزشک عمومی', ['منتخب پذیرش24']),
+      doc('g2', 'پزشک عمومی', ['منتخب پذیرش24', 'خوش برخورد'], {
+        actions: [
+          { title: 'ویزیت آنلاین', url: '/factor/v2/g2' },
+          { title: 'نوبت‌دهی', url: '/dr/g2/' },
+        ],
+      }),
+      doc('g3', 'پزشک عمومی', ['منتخب پذیرش24']),
+      doc('g4', 'پزشک عمومی'),
+    ]);
+  if (route === 'tehran' && query.text === 'روانشناس')
+    return page([
+      doc('s1', 'کارشناس گفتاردرمانی, کارشناس روانشناسی', ['منتخب پذیرش24']),
+      doc('p1', 'کارشناس ارشد روانشناسی', ['منتخب پذیرش24']),
+      doc('p2', 'کارشناس مشاوره'),
+    ]);
+  if (route === 'tehran' && query.result_type)
+    return page([
+      // the API opens with an office of a few thousand visits (Mashhad, 2026-10-29) and lists the platform's own pages
+      { id: 'o1', title: 'مطب دکتر یک', url: '/center/o1/', view: '3K' },
+      { id: 'c2', title: 'کلینیک دو', url: '/center/c2/', view: '120K' },
+      { id: 'p24', title: 'پشتیبانی پذیرش24', url: '/center/p24/', view: '900K' },
+      { id: 'c1', title: 'بیمارستان یک', url: '/center/c1/', display_address: 'تهران، ونک', view: '1204K' },
+    ]);
   if (route === 'tehran') return page([doc('g2', 'پزشک عمومی'), doc('q1', 'پزشک عمومی'), doc('q2', 'پزشک عمومی'), doc('q3', 'متخصص قلب')]);
   if (route === 'tehran/cardiovascular')
-    return page([], { filters: [{ name: 'area', items: [{ title: 'ونک', value: 'vanak', count: 12, href: '/s/tehran/cardiovascular/vanak/?limit=1&ref=search_landing' }, { title: 'بد', value: 'BAD SLUG', count: 1 }] }] });
+    return page([], {
+      filters: [
+        {
+          name: 'area',
+          items: [
+            { title: 'ونک', value: 'vanak', count: 12, href: '/s/tehran/cardiovascular/vanak/?limit=1&ref=search_landing' },
+            { title: 'بد', value: 'BAD SLUG', count: 1 },
+          ],
+        },
+      ],
+    });
+  if (route === 'tehran/dermatology')
+    return page([], {
+      filters: [
+        {
+          name: 'area',
+          items: [
+            { title: 'ونک', value: 'vanak', count: 3 },
+            { title: 'تجریش', value: 'tajrish', count: 20 },
+          ],
+        },
+      ],
+    });
   return page([]);
 };
 
@@ -77,7 +143,10 @@ beforeEach(() => {
   responder = defaultResponder;
 });
 
-const rowNames = (id: string) => within(screen.getByTestId(`landing-row-${id}`)).queryAllByTestId('landing-row-card').map(c => c.textContent);
+const rowNames = (id: string) =>
+  within(screen.getByTestId(`landing-row-${id}`))
+    .queryAllByTestId('landing-row-card')
+    .map(c => c.textContent);
 
 describe('DR-56 rows on the in-person landing', () => {
   it('shows the visitor their own doctors only from personal cards, first, and does not repeat them below', async () => {
@@ -108,7 +177,7 @@ describe('DR-56 rows on the in-person landing', () => {
 
   it('puts the first row that has cards in the reserved room (an empty first row leaves no blank gap)', async () => {
     user = { isLogin: false, info: {} };
-    responder = (route, q) => (route === 'tehran/general-practitioner' ? page([]) : defaultResponder(route, q));
+    responder = (route, q) => (route === 'tehran' && q.text === 'پزشک عمومی' ? page([]) : defaultResponder(route, q));
     renderRows();
     const first = await screen.findByTestId('landing-rows-first');
     await waitFor(() => expect(within(first).queryByTestId('landing-row-recommended_psychologist')).not.toBeNull());
@@ -117,7 +186,7 @@ describe('DR-56 rows on the in-person landing', () => {
   it('draws nothing in the reserved room until it is known whether the visitor is signed in', async () => {
     user = { isLogin: false, pending: true, info: {} };
     renderRows();
-    await waitFor(() => expect(calls.some(c => c.route === 'tehran/general-practitioner')).toBe(true));
+    await waitFor(() => expect(calls.some(c => c.route === 'tehran' && c.query.text === 'پزشک عمومی')).toBe(true));
     await new Promise(r => setTimeout(r, 50));
     expect(within(screen.getByTestId('landing-rows-first')).queryAllByTestId('landing-row-card')).toHaveLength(0);
   });
@@ -162,27 +231,114 @@ describe('DR-56 rows on the in-person landing', () => {
     await screen.findByTestId('landing-row-hospitals');
     expect(screen.getByText('بیمارستان یک').closest('a')!.getAttribute('href')).toBe('/center/c1/');
     expect(calls.every(c => c.query.ref === 'search_landing')).toBe(true);
-    screen.getAllByText('همه').forEach(a => {
+    // the most visited real hospitals and clinics first: no office, no platform page
+    const names = within(screen.getByTestId('landing-row-hospitals'))
+      .getAllByRole('link')
+      .map(a => a.textContent)
+      .filter(t => !t!.includes('مشاهده'));
+    expect(names.map(n => n!.replace(/تهران، ونک$/, ''))).toEqual(['بیمارستان یک', 'کلینیک دو']);
+    screen.getAllByText('مشاهدهٔ همه').forEach(a => {
       const url = new URL(a.closest('a')!.getAttribute('href')!, 'https://x');
       expect(url.searchParams.get('ref')).toBe('search_landing');
       expect(url.searchParams.get('lb')).toBeTruthy();
     });
   });
 
-  it('neighbourhoods: specialty first, then only the areas that specialty has (no 404 pairs, no bad slug)', async () => {
+  it('neighbourhoods first, then only the specialties that really have doctors there (no 404 pairs, no bad slug)', async () => {
     renderRows();
     const row = await screen.findByTestId('landing-row-areas');
-    // largest specialty first, without the city name (the page is the city's), and no «کرونا ویروس»
+    // neighbourhoods by doctors over the largest specialties (ونک 12+3, تجریش 20), never a bad slug
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
     const chips = Array.from(row.querySelectorAll('div.flex-wrap > *')).map(c => c.textContent);
-    expect(chips).toEqual(['قلب و عروق', 'پوست و مو']);
-    fireEvent.click(within(row).getByText('قلب و عروق'));
+    expect(chips).toEqual(['تجریش', 'ونک']);
+    fireEvent.click(within(row).getByText('ونک'));
     const list = await screen.findByTestId('landing-areas-list');
-    await within(list).findByText('ونک');
+    await within(list).findByText('قلب و عروق');
     const links = within(list).getAllByRole('link');
-    expect(links).toHaveLength(1);
-    const url = new URL(links[0].getAttribute('href')!, 'https://x');
-    expect(url.pathname).toBe('/s/tehran/cardiovascular/vanak/');
-    expect(url.searchParams.get('ref')).toBe('search_landing');
+    expect(links.map(l => new URL(l.getAttribute('href')!, 'https://x').pathname)).toEqual([
+      '/s/tehran/cardiovascular/vanak/',
+      '/s/tehran/dermatology/vanak/',
+    ]);
+    expect(new URL(links[0].getAttribute('href')!, 'https://x').searchParams.get('ref')).toBe('search_landing');
+    // a neighbourhood only one specialty has lists only that one
+    fireEvent.click(within(row).getByText('تجریش'));
+    await waitFor(() => expect(within(screen.getByTestId('landing-areas-list')).getAllByRole('link')).toHaveLength(1));
+  });
+
+  it('a GP row shows GPs only, and a row that fell back to the plain title keeps the «منتخب» badge', async () => {
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(rowNames('recommended_gp')).not.toContain('دکتر k1');
+    // the visitor's own g1 leaves two «منتخب» (< 3): the plain row, where g2 still says «منتخب»
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
+    expect(screen.getByText('دکتر g2').getAttribute('data-badges')).toContain('منتخب');
+  });
+
+  it('asks for the neighbourhoods only when their box is about to be seen', async () => {
+    let fire: (() => void) | undefined;
+    (window as any).IntersectionObserver = class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe(node: Element) {
+        if ((node as HTMLElement).dataset.testid === 'landing-areas-pending') fire = () => this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    };
+    renderRows();
+    await screen.findByTestId('landing-areas-pending');
+    await new Promise(r => setTimeout(r, 30));
+    expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(false);
+    act(() => fire!());
+    await screen.findByTestId('landing-row-areas');
+    expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(true);
+    delete (window as any).IntersectionObserver;
+  });
+
+  it('one button per card (the in-person booking here) and no badge the row title already says', async () => {
+    user = { isLogin: false, info: {} };
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    const g2 = screen.getByText('دکتر g2');
+    expect(g2.getAttribute('data-actions')).toBe('نوبت‌دهی');
+    expect(g2.getAttribute('data-badges')).toBe('خوش برخورد');
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی منتخب تهران');
+  });
+
+  it('asks the specialty rows by text (the semantic route), not by the specialty path', async () => {
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(calls.some(c => c.route.endsWith('/general-practitioner') || c.route.endsWith('/psychology'))).toBe(false);
+    expect(
+      calls
+        .filter(c => c.query.text)
+        .map(c => c.query.text)
+        .sort(),
+    ).toEqual(['روانشناس', 'پزشک عمومی']);
+    const all = new URL(
+      within(screen.getByTestId('landing-row-recommended_psychologist')).getByText('مشاهدهٔ همه').closest('a')!.getAttribute('href')!,
+      'https://x',
+    );
+    expect(all.pathname).toBe('/s/tehran/');
+    expect(all.searchParams.get('text')).toBe('روانشناس');
+  });
+
+  it('shows the visitor’s doctors in this city first, then their doctors elsewhere', async () => {
+    responder = (route, q) =>
+      route === 'ir/doctor'
+        ? page([doc('e1', 'متخصص قلب', ['قبلاً نوبت گرفته‌اید']), doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید'])])
+        : defaultResponder(route, q);
+    renderRows();
+    await screen.findByTestId('landing-row-your_doctors');
+    await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1', 'دکتر e1']));
+  });
+
+  it('shows the specialty groups as one box with «بیشتر», not the old full list', async () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({ title: `گروه ${i} تهران`, url: `/s/tehran/g${i}/`, count: 100 - i }));
+    renderRows({ categories: many });
+    const box = await screen.findByTestId('landing-row-categories');
+    expect(within(box).getAllByRole('link')).toHaveLength(12);
+    expect(within(box).getByText('گروه 0')).toBeTruthy();
+    fireEvent.click(within(box).getByText(/بیشتر/));
+    expect(within(box).getAllByRole('link')).toHaveLength(15);
   });
 
   it('tags every click with the arm and the row', async () => {
@@ -209,13 +365,14 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    expect(byBlock.quality).toEqual([7]);
+    expect(byBlock.quality).toEqual([9]);
   });
 });
 
 describe('DR-56 trust strip', () => {
   it('claims only the platform-wide online count the API returns (a city total widens small cities)', async () => {
-    responder = (route, q) => (route === 'ir' && q.turn_type === 'consult' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q));
+    responder = (route, q) =>
+      route === 'ir' && q.turn_type === 'consult' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q);
     renderRows();
     const strip = await screen.findByTestId('landing-trust');
     expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');

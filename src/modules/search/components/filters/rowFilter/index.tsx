@@ -231,7 +231,8 @@ export const MobileRowFilter = () => {
 
   if (isLanding) {
     return (
-      <div className="p-4 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll">
+      // data-dr56-hide: the DR-56 landing replaces these two buttons with its own blocks (landingSlot hides them pre-paint).
+      <div className="p-4 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll" data-dr56-hide="">
         {suggestionTags().map((chip, index) => (
           <Chips key={index} className="py-2 !rounded-md !text-black flex justify-center items-center" {...chip}>
             {chip.text}

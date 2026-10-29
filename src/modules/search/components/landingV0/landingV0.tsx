@@ -1,6 +1,5 @@
 import Card from '@/common/components/atom/card';
 import Chips from '@/common/components/atom/chips';
-import { Tab, Tabs } from '@/common/components/atom/tabs';
 import Text from '@/common/components/atom/text';
 import CalenderIcon from '@/common/components/icons/calender';
 import ChatIcon from '@/common/components/icons/chat';
@@ -30,17 +29,29 @@ import {
   LANDING_CONFIG_VERSION,
   presenceQuickActions,
   presenceSymptoms,
+  NEAR_ME_DENIED,
+  NEAR_ME_FAILED,
+  NEAR_ME_WAIT,
   QuickActionIcon,
-  serviceTabs,
-  SERVICES_SUBTITLE,
-  SERVICES_TITLE,
+  serviceGroups,
+  SYMPTOM_STEP,
   SYMPTOM_TITLE,
   SYMPTOM_VISIBLE,
 } from './landingContent';
-import { LandingRows } from './landingRows';
-import { Impression, LandingCtx, track } from './landingTrack';
+import { LandingBox, LandingRows } from './landingRows';
+import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
-import { isLandingHost, isLandingPreview, LANDING_PREVIEW_COOKIE, LandingArm, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import {
+  applyPreviewParam,
+  isLandingHost,
+  isLandingPreview,
+  LANDING_PREVIEW_COOKIE,
+  LandingArm,
+  landingUrl,
+  landingVariant,
+  parseLandingPercent,
+} from './landingVariant';
+import { useSearchStore } from '@/modules/search/store/search';
 import useCustomize from '@/common/hooks/useCustomize';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
@@ -70,11 +81,31 @@ const useLandingContext = () => {
   const mainSite = typeof window !== 'undefined' && isLandingHost(window.location.hostname) && !partnerKey;
   const eligiblePage = mainSite && isLanding && !isLoading && !!citySlug && citySlug !== 'ir';
   const template = isConsult ? 'consult_city' : 'presence_city';
-  const cityName = String(searchCity?.name ?? '');
+  const storeCity = useSearchStore(state => state.city);
   const categories = ((result ?? []) as unknown as { type?: string; title?: string; url?: string; count?: number }[]).filter(
     r => r?.type === 'group_expertise',
   );
+  // Titles say the city («پزشکان عمومی منتخب تهران»). The city table comes from a separate request; until it
+  // arrives, the saved city of the same slug, or the name every specialty card of this landing ends with.
+  const cityName = String(
+    searchCity?.name ||
+      (storeCity?.en_slug === citySlug ? storeCity?.name : '') ||
+      commonSuffix(categories.map(c => String(c.title ?? ''))),
+  ).trim();
   return { eligiblePage, isLoading, isConsult, citySlug: citySlug as string, template, cityName, categories };
+};
+
+/** «قلب و عروق تهران», «پوست و مو تهران» ⇒ «تهران» (whole words only; '' when they share none). */
+export const commonSuffix = (titles: string[]): string => {
+  const words = titles.filter(Boolean).map(t => t.trim().split(/\s+/));
+  if (words.length < 2) return '';
+  const out: string[] = [];
+  for (let i = 1; ; i++) {
+    const w = words[0][words[0].length - i];
+    if (!w || words.some(ws => ws.length <= i || ws[ws.length - i] !== w)) break;
+    out.unshift(w);
+  }
+  return out.join(' ');
 };
 
 /** The arm is decided in the browser (the CDN shares the HTML of /s/*); the hash makes it the same on every call. */
@@ -86,6 +117,8 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
       if (!isLoading) document.documentElement.removeAttribute(LANDING_HTML_ATTR);
       return;
     }
+    // A shared link with ?dr56=1 (or 0) turns the preview on (off) for this browser, also on a client-side visit.
+    applyPreviewParam();
     const decided = landingVariant({
       terminalId: getCookie('terminal_id') as string | undefined,
       percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
@@ -148,8 +181,10 @@ export const LandingV0Top = () => {
   const arm = useLandingArm(eligiblePage, isLoading);
   const router = useRouter();
   const geoPending = useRef(false);
-  const [symptomsOpen, setSymptomsOpen] = useState(false);
-  const [serviceTab, setServiceTab] = useState<string>(serviceTabs[0].id);
+  const [geoState, setGeoState] = useState<'idle' | 'wait' | 'denied' | 'failed'>('idle');
+  const setCity = useSearchStore(state => state.setCity);
+  const setGeoLocation = useSearchStore(state => state.setGeoLocation);
+  const [symptomsShown, setSymptomsShown] = useState(SYMPTOM_VISIBLE);
   // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
   // twice in dev: the ref keeps it to one landing_view per landing.
   const sent = useRef<string | null>(null);
@@ -171,12 +206,15 @@ export const LandingV0Top = () => {
     });
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useBackReport(arm === 'v0' || arm === 'preview');
+
   if (arm !== 'v0' && arm !== 'preview') return null;
   const ctx: LandingCtx = { variant: arm, template, city: citySlug };
 
   const base = `/s/${citySlug}/`;
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
-  const shownSymptoms = symptomsOpen ? symptoms : symptoms.slice(0, SYMPTOM_VISIBLE);
+  const shownSymptoms = symptoms.slice(0, symptomsShown);
+  const moreSymptoms = symptoms.length - symptomsShown;
 
   return (
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
@@ -198,27 +236,37 @@ export const LandingV0Top = () => {
                 });
                 // One request at a time, and its outcome in its own event (not a second click).
                 const geo = (outcome: string) => track('landing_geo', { ...ctx, outcome });
-                if (typeof navigator === 'undefined' || !navigator.geolocation) return geo('no_api');
+                if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                  setGeoState('failed');
+                  return geo('no_api');
+                }
                 if (geoPending.current) return;
                 geoPending.current = true;
+                setGeoState('wait');
                 const from = window.location.pathname + window.location.search;
                 navigator.geolocation.getCurrentPosition(
                   position => {
                     geoPending.current = false;
+                    setGeoState('idle');
                     // The visitor may have moved on while the browser asked: never pull them back.
                     if (window.location.pathname + window.location.search !== from) return geo('stale');
                     geo('ok');
-                    const href = landingUrl(
-                      base,
-                      { lat: String(position.coords.latitude), lon: String(position.coords.longitude) },
-                      'quick_actions',
-                      i + 1,
-                    );
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    // Exactly «اطراف من» of the city box (suggestion.tsx onChangeCity): the box then says «اطراف من»
+                    // and the list is the nearest doctors, not «تهران» over a list that looked unchanged (2026-10-29).
+                    setCity({ id: '-1', name: 'همه شهرها', en_slug: 'ir', province_id: '-1', is_aroundme: true });
+                    setGeoLocation({ lat, lon });
+                    const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
+                    // The click was sent before the address existed: keep it now, so a Back from the list is measured.
+                    rememberClick({ ...ctx, block_id: 'quick_actions', item_type: 'action', item_id: action.id, item_position: i + 1, target_url: href });
                     router.push(href, undefined, { shallow: true, scroll: true });
                   },
                   error => {
                     geoPending.current = false;
-                    geo(({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error');
+                    const outcome = ({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error';
+                    setGeoState(outcome === 'denied' ? 'denied' : 'failed');
+                    geo(outcome);
                   },
                   { timeout: 10000, maximumAge: 5 * 60 * 1000 },
                 );
@@ -234,7 +282,7 @@ export const LandingV0Top = () => {
                     <Icon className="w-6 h-6" />
                   </span>
                   <Text fontSize="xs" fontWeight="semiBold">
-                    {action.label}
+                    {geoState === 'wait' ? NEAR_ME_WAIT : action.label}
                   </Text>
                 </button>
               );
@@ -250,11 +298,9 @@ export const LandingV0Top = () => {
                 position={i + 1}
                 className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
               >
-                <span
-                  className={`flex items-center justify-center w-12 h-12 rounded-xl ${
-                    i === 0 ? 'bg-primary text-white' : 'bg-primary/10 text-primary'
-                  }`}
-                >
+                {/* All the same weight: shortcuts, not the page's main action (owner, 2026-10-29: a filled first
+                    button competed with the search box and the cards). */}
+                <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                   <Icon className="w-6 h-6" />
                 </span>
                 <Text fontSize="xs" fontWeight="semiBold">
@@ -264,6 +310,11 @@ export const LandingV0Top = () => {
             );
           })}
         </div>
+        {(geoState === 'denied' || geoState === 'failed') && (
+          <Text fontSize="xs" className="block mt-2 text-center text-slate-600" data-testid="landing-geo-message">
+            {geoState === 'denied' ? NEAR_ME_DENIED : NEAR_ME_FAILED}
+          </Text>
+        )}
       </Impression>
 
       <Impression ctx={ctx} blockId="symptom" position={blockPosition(isConsult, 'symptom')}>
@@ -285,50 +336,59 @@ export const LandingV0Top = () => {
                 <Chips className="!bg-white !text-slate-700">{symptom}</Chips>
               </LandingLink>
             ))}
-            {symptoms.length > SYMPTOM_VISIBLE && (
-              <Chips className="!bg-white !text-primary" onClick={() => setSymptomsOpen(open => !open)}>
-                {symptomsOpen ? 'کمتر' : `بیشتر (${(symptoms.length - SYMPTOM_VISIBLE).toLocaleString('fa-IR')})`}
+            {/* Each «بیشتر» adds the next most searched ones (the list is in search-volume order). */}
+            {moreSymptoms > 0 ? (
+              <Chips
+                className="!bg-white !text-primary"
+                onClick={() => {
+                  setSymptomsShown(n => n + SYMPTOM_STEP);
+                  track('landing_expand', { ...ctx, block_id: 'symptom', shown: Math.min(symptomsShown + SYMPTOM_STEP, symptoms.length) });
+                }}
+              >
+                بیشتر
               </Chips>
+            ) : (
+              symptoms.length > SYMPTOM_VISIBLE && (
+                <Chips className="!bg-white !text-primary" onClick={() => setSymptomsShown(SYMPTOM_VISIBLE)}>
+                  کمتر
+                </Chips>
+              )
             )}
           </div>
         </Card>
       </Impression>
 
+      {/* Three boxes, each its own group (owner, 2026-10-29: tabs hid two of the three). */}
       {!isConsult && (
-        <Impression ctx={ctx} blockId="services" position={blockPosition(isConsult, 'services')}>
-          <Card className="space-y-2">
-            <div className="flex flex-col">
-              <Text as="h2" fontSize="sm" fontWeight="bold">
-                {SERVICES_TITLE}
-              </Text>
-              <Text fontSize="xs" className="text-slate-500">
-                {SERVICES_SUBTITLE}
-              </Text>
-            </div>
-            <Tabs value={serviceTab} onChange={value => setServiceTab(String(value))} className="border-b border-slate-100">
-              {serviceTabs.map(tab => (
-                <Tab key={tab.id} value={tab.id} label={tab.label} />
-              ))}
-            </Tabs>
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-              {(serviceTabs.find(tab => tab.id === serviceTab) ?? serviceTabs[0]).items.map((service, i) => (
-                <LandingLink
-                  ctx={ctx}
-                  key={service}
-                  href={landingUrl(base, { text: service }, `services_${serviceTab}`, i + 1)}
-                  block="services"
-                  extra={{ tab: serviceTab }}
-                  itemType="service"
-                  itemId={service}
-                  position={i + 1}
-                  className="px-3 py-2 text-sm border rounded-lg border-slate-100 hover:text-primary"
-                >
-                  {service}
-                </LandingLink>
-              ))}
-            </div>
-          </Card>
-        </Impression>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {serviceGroups.map(group => (
+            <Impression
+              key={group.id}
+              ctx={ctx}
+              blockId={`services_${group.id}`}
+              position={blockPosition(isConsult, `services_${group.id}`)}
+              className="h-full"
+            >
+              <LandingBox title={group.label} testId={`landing-services-${group.id}`} className="h-full">
+                <div className="flex flex-wrap gap-2">
+                  {group.items.map((service, i) => (
+                    <LandingLink
+                      ctx={ctx}
+                      key={service}
+                      href={landingUrl(base, { text: service }, `services_${group.id}`, i + 1)}
+                      block={`services_${group.id}`}
+                      itemType="service"
+                      itemId={service}
+                      position={i + 1}
+                    >
+                      <Chips className="!bg-white !text-slate-700 border border-slate-200">{service}</Chips>
+                    </LandingLink>
+                  ))}
+                </div>
+              </LandingBox>
+            </Impression>
+          ))}
+        </div>
       )}
 
       <LandingRows citySlug={citySlug} cityName={cityName} isConsult={isConsult} categories={categories} ctx={ctx} />

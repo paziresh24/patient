@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const sendEvent = jest.fn();
 let cookie: string | undefined = 'terminal-1';
@@ -6,21 +6,49 @@ let percent = '100';
 let query: Record<string, unknown> = { params: ['tehran'] };
 let landing = { isLanding: true, isLoading: false };
 
-jest.mock('next/config', () => () => ({ publicRuntimeConfig: { get SEARCH_LANDING_V0_PERCENT() { return percent; } } }));
+jest.mock('next/config', () => () => ({
+  publicRuntimeConfig: {
+    get SEARCH_LANDING_V0_PERCENT() {
+      return percent;
+    },
+  },
+}));
 let previewCookie: string | undefined;
 let partner = '';
-jest.mock('@/common/hooks/useCustomize', () => ({ __esModule: true, default: (pick: (s: unknown) => unknown) => pick({ customize: { partnerKey: partner } }) }));
+jest.mock('@/common/hooks/useCustomize', () => ({
+  __esModule: true,
+  default: (pick: (s: unknown) => unknown) => pick({ customize: { partnerKey: partner } }),
+}));
 jest.mock('cookies-next', () => ({ getCookie: (name: string) => (name === 'dr56_preview' ? previewCookie : cookie) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
 jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => ({ ...landing, searchCity: { name: 'تهران' }, result: [] }) }));
 jest.mock('@/modules/search/hooks/useSearchRouter', () => ({ useSearchRouter: () => ({ query }) }));
-jest.mock('@/modules/search/store/search', () => ({ useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' } }) }));
-jest.mock('./landingRows', () => ({ LandingRows: () => <div data-testid="landing-rows" /> }));
+const setCity = jest.fn();
+const setGeoLocation = jest.fn();
+jest.mock('@/modules/search/store/search', () => ({
+  useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' }, setCity, setGeoLocation }),
+}));
+jest.mock('./landingRows', () => ({
+  LandingRows: () => <div data-testid="landing-rows" />,
+  LandingBox: ({ title, children, testId }: any) => (
+    <section data-testid={testId}>
+      <h2>{title}</h2>
+      {children}
+    </section>
+  ),
+}));
 const push = jest.fn();
-jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
-jest.mock('next/link', () => ({ __esModule: true, default: ({ href, children, onClick, className }: any) => <a href={href} onClick={onClick} className={className}>{children}</a> }));
+jest.mock('next/router', () => ({ useRouter: () => ({ push, events: { on: jest.fn(), off: jest.fn() } }) }));
+jest.mock('next/link', () => ({
+  __esModule: true,
+  default: ({ href, children, onClick, className }: any) => (
+    <a href={href} onClick={onClick} className={className}>
+      {children}
+    </a>
+  ),
+}));
 
 const load = () => require('./landingV0') as typeof import('./landingV0');
 const params = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'https://www.paziresh24.com').searchParams;
@@ -46,11 +74,17 @@ describe('DR-56 landing v0 on the page', () => {
       expect(url.searchParams.get('ref')).toBe('search_landing');
       expect(url.searchParams.get('lb')).toBeTruthy();
     });
-    const symptom = links.find(link => link.textContent === 'سرگیجه')!;
-    expect(new URL(symptom.getAttribute('href')!, 'https://x').searchParams.get('text')).toBe('سرگیجه');
-    expect(screen.getByText('خدمات پزشکی و درمانی')).toBeTruthy();
+    const symptom = links.find(link => link.textContent === 'دیسک کمر')!;
+    expect(new URL(symptom.getAttribute('href')!, 'https://x').searchParams.get('text')).toBe('دیسک کمر');
+    // three service boxes of their own, not tabs
+    ['paraclinic', 'diagnostic', 'treatment'].forEach(id => expect(screen.getByTestId(`landing-services-${id}`)).toBeTruthy());
+    expect(within(screen.getByTestId('landing-services-diagnostic')).getByText('نوار قلب')).toBeTruthy();
     await waitFor(() => expect(sendEvent).toHaveBeenCalledTimes(1));
-    expect(sendEvent.mock.calls[0][0]).toMatchObject({ group: 'search_landing', type: 'landing_view', event: { variant: 'v0', template: 'presence_city', city: 'tehran' } });
+    expect(sendEvent.mock.calls[0][0]).toMatchObject({
+      group: 'search_landing',
+      type: 'landing_view',
+      event: { variant: 'v0', template: 'presence_city', city: 'tehran' },
+    });
   });
 
   it('shows nothing to the control arm but still counts its view', async () => {
@@ -76,10 +110,13 @@ describe('DR-56 landing v0 on the page', () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    screen.getAllByRole('link').filter(l => l.textContent !== 'نوبت حضوری').forEach(link => {
-      expect(new URL(link.getAttribute('href')!, 'https://x').searchParams.get('turn_type')).toBe('consult');
-    });
-    expect(screen.queryByText('خدمات پزشکی و درمانی')).toBeNull();
+    screen
+      .getAllByRole('link')
+      .filter(l => l.textContent !== 'نوبت حضوری')
+      .forEach(link => {
+        expect(new URL(link.getAttribute('href')!, 'https://x').searchParams.get('turn_type')).toBe('consult');
+      });
+    expect(screen.queryByTestId('landing-services-paraclinic')).toBeNull();
   });
 
   it('never sends text with the hospitals filter (that result_type takes the search off the semantic route)', async () => {
@@ -156,19 +193,51 @@ describe('DR-56 landing v0 on the page', () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    fireEvent.click(screen.getAllByRole('link').find(link => link.textContent === 'سرگیجه')!);
+    fireEvent.click(screen.getAllByRole('link').find(link => link.textContent === 'دیسک کمر')!);
     const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
-    expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'سرگیجه' });
+    expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'دیسک کمر' });
   });
 
-  it('logs a services click under the same block as its impression, with the tab apart', async () => {
+  it('logs a services click under its own box, the same id as the box impression', async () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    fireEvent.click(screen.getAllByRole('link').find(link => params(link).get('lb')?.startsWith('services_'))!);
+    fireEvent.click(within(screen.getByTestId('landing-services-treatment')).getByText('فیزیوتراپی'));
     const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
-    expect(click.block_id).toBe('services');
-    expect(typeof click.tab).toBe('string');
+    expect(click.block_id).toBe('services_treatment');
+  });
+
+  it('«بیشتر» of the symptom box adds the next ones on every tap, then offers «کمتر»', async () => {
+    const { LandingV0Top } = load();
+    const { presenceSymptoms, SYMPTOM_VISIBLE, SYMPTOM_STEP } = require('./landingContent');
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    const chips = () => screen.getAllByRole('link').filter(link => params(link).get('lb') === 'symptom').length;
+    expect(chips()).toBe(SYMPTOM_VISIBLE);
+    fireEvent.click(screen.getByText('بیشتر'));
+    expect(chips()).toBe(Math.min(SYMPTOM_VISIBLE + SYMPTOM_STEP, presenceSymptoms.length));
+    while (screen.queryByText('بیشتر')) fireEvent.click(screen.getByText('بیشتر'));
+    expect(chips()).toBe(presenceSymptoms.length);
+    fireEvent.click(screen.getByText('کمتر'));
+    expect(chips()).toBe(SYMPTOM_VISIBLE);
+    // expanding is not a click that left the page
+    expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(0);
+  });
+
+  it('finds the city of the titles even before the city table arrives', () => {
+    const { commonSuffix } = load();
+    expect(commonSuffix(['قلب و عروق تهران', 'پوست و مو تهران'])).toBe('تهران');
+    expect(commonSuffix(['قلب بندر عباس', 'پوست و مو بندر عباس'])).toBe('بندر عباس');
+    expect(commonSuffix(['قلب', 'پوست'])).toBe('');
+    expect(commonSuffix(['تهران'])).toBe('');
+  });
+
+  it('turns the preview on from a shared link (?dr56=1) and off again (?dr56=0)', () => {
+    const { previewCookieFor } = require('./landingVariant');
+    expect(previewCookieFor('?dr56=1')).toMatch(/^dr56_preview=1; path=\/; max-age=2592000/);
+    expect(previewCookieFor('?a=b&dr56=0')).toMatch(/^dr56_preview=; path=\/; max-age=0/);
+    expect(previewCookieFor('?dr56=12')).toBeNull();
+    expect(previewCookieFor('?xdr56=1')).toBeNull();
   });
 
   it('gives the doctor sign-up link its origin and position too', async () => {
@@ -212,7 +281,9 @@ describe('DR-56 landing v0 on the page', () => {
   });
   it('«نزدیک من» asks for the location and opens the city list around it, with its origin', async () => {
     push.mockClear();
-    const getCurrentPosition = jest.fn((ok: any, _fail?: unknown, _options?: unknown) => ok({ coords: { latitude: 35.75, longitude: 51.41 } }));
+    const getCurrentPosition = jest.fn((ok: any, _fail?: unknown, _options?: unknown) =>
+      ok({ coords: { latitude: 35.75, longitude: 51.41 } }),
+    );
     Object.defineProperty(window.navigator, 'geolocation', { value: { getCurrentPosition }, configurable: true });
     window.history.pushState({}, '', '/s/tehran/');
     const { LandingV0Top } = load();
@@ -222,7 +293,10 @@ describe('DR-56 landing v0 on the page', () => {
     expect(push).toHaveBeenCalledTimes(1);
     expect(getCurrentPosition.mock.calls[0][2]).toMatchObject({ timeout: 10000 });
     const url = new URL(push.mock.calls[0][0], 'https://www.paziresh24.com');
-    expect(url.pathname).toBe('/s/tehran/');
+    // exactly «اطراف من» of the city box: the box says so and the list is the nearest doctors
+    expect(url.pathname).toBe('/s/');
+    expect(setCity).toHaveBeenCalledWith(expect.objectContaining({ is_aroundme: true, en_slug: 'ir' }));
+    expect(setGeoLocation).toHaveBeenCalledWith({ lat: 35.75, lon: 51.41 });
     expect(url.searchParams.get('lat')).toBe('35.75');
     expect(url.searchParams.get('lon')).toBe('51.41');
     expect(url.searchParams.get('ref')).toBe('search_landing');
@@ -240,6 +314,8 @@ describe('DR-56 landing v0 on the page', () => {
     expect(push).not.toHaveBeenCalled();
     const geo = sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_geo');
     expect(geo.map(e => e.event.outcome)).toEqual(['denied']);
+    // and the visitor is told why nothing happened
+    expect(screen.getByTestId('landing-geo-message').textContent).toContain('اجازهٔ دسترسی به موقعیت');
     // the refusal is not a second click
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(1);
   });
@@ -254,7 +330,8 @@ describe('DR-56 landing v0 on the page', () => {
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     fireEvent.click(screen.getByText('نزدیک من'));
-    fireEvent.click(screen.getByText('نزدیک من'));
+    // while the browser asks, the button says so; a second tap asks nothing more
+    fireEvent.click(screen.getByText('در حال یافتن موقعیت…'));
     expect(getCurrentPosition).toHaveBeenCalledTimes(1); // one request at a time
     window.history.pushState({}, '', '/dr/someone/');
     answer({ coords: { latitude: 35.7, longitude: 51.4 } });

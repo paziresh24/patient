@@ -2,7 +2,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
 import { ReactNode } from 'react';
-import { LANDING_HOSTS, LANDING_PREVIEW_COOKIE, parseLandingPercent } from './landingVariant';
+import { LANDING_HOSTS, LANDING_PREVIEW_COOKIE, LANDING_PREVIEW_DAYS, LANDING_PREVIEW_PARAM, parseLandingPercent } from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -17,7 +17,13 @@ export const LANDING_HTML_ATTR = 'data-dr56';
  */
 export const landingReserveScript = (percent: number): string =>
   // `noModule` = a browser that also runs the Next bundles; an older one would keep the room empty forever.
-  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;if(${JSON.stringify(LANDING_HOSTS)}.indexOf(location.hostname)<0)return;var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
+  `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;if(${JSON.stringify(
+    LANDING_HOSTS,
+  )}.indexOf(location.hostname)<0)return;` +
+  // ?dr56=1|0 from a shared link sets or clears the preview cookie first (landingVariant.previewCookieFor).
+  `var p=location.search.match(/[?&]${LANDING_PREVIEW_PARAM}=([01])(?:&|$)/);if(p)document.cookie='${LANDING_PREVIEW_COOKIE}='+(p[1]==='1'?'1; path=/; max-age=${
+    LANDING_PREVIEW_DAYS * 86400
+  }':'; path=/; max-age=0')+'; samesite=lax';var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
   `var on=g('${LANDING_PREVIEW_COOKIE}')==='1';if(!on){var ua=navigator.userAgent.toLowerCase(),` +
   `pwa=matchMedia('(display-mode: standalone)').matches||document.referrer.indexOf('android-app://')>-1||document.referrer.indexOf('ios-app://')>-1,` +
   `wv=!pwa&&((ua.indexOf('android')>-1&&ua.indexOf('wv')>-1)||(ua.indexOf('iphone')>-1&&ua.indexOf('safari')<0)),t=g('terminal_id');` +
@@ -37,6 +43,7 @@ const ROWS = {
 };
 const room = (template: keyof typeof ROWS, px: number) => `min-height:calc(${px}px + ${ROWS[template]})`;
 const RESERVE_CSS = `
+html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 543)}}
@@ -44,7 +51,10 @@ html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 
 @media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 258)}}}
 @media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 562)}}}
 @media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 511)}}}
-@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 432)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 193)}}}
+@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(
+  'presence_city',
+  432,
+)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 193)}}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */
@@ -63,7 +73,9 @@ export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
     // the blocks are not remounted when the same landing reloads.
     <div hidden data-dr56-slot={isLoading ? undefined : template}>
       <style dangerouslySetInnerHTML={{ __html: RESERVE_CSS }} />
-      <script dangerouslySetInnerHTML={{ __html: landingReserveScript(parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT)) }} />
+      <script
+        dangerouslySetInnerHTML={{ __html: landingReserveScript(parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT)) }}
+      />
       {children}
     </div>
   );
