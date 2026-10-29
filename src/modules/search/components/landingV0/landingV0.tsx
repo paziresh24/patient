@@ -293,7 +293,9 @@ export const LandingV0Top = () => {
   return (
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
     // moves between the in-person and online landings (the component itself stays mounted).
-    <div key={viewKey} className="flex flex-col w-full space-y-4" data-testid="landing-v0">
+    // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
+    // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
+    <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
       <Impression ctx={ctx} blockId="quick_actions" position={blockPosition(isConsult, 'quick_actions')}>
         <div className="flex space-s-1 pb-1 md:space-s-3">
           {actions.map((action, i) => {
@@ -440,7 +442,7 @@ export const LandingV0Bottom = () => {
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
       {/* Paziresh24's own palette, not a dark block (owner, 2026-10-29): a light primary tint, the brand navy for the
           title, and a hollow primary button so it never competes with a doctor card's filled one. */}
-      <Card className="space-y-2 border !bg-primary/5 !shadow-none border-primary/15" data-testid="landing-doctor-signup">
+      <Card className="space-y-2 border !bg-primary/5 !shadow-none border-primary/15 md:mx-4" data-testid="landing-doctor-signup">
         <Text fontWeight="bold" className="text-brand">
           {DOCTOR_SIGNUP.title}
         </Text>
