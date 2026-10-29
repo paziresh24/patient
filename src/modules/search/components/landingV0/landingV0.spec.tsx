@@ -74,8 +74,8 @@ describe('DR-56 landing v0 on the page', () => {
       expect(url.searchParams.get('ref')).toBe('search_landing');
       expect(url.searchParams.get('lb')).toBeTruthy();
     });
-    const symptom = links.find(link => link.textContent === 'سرگیجه')!;
-    expect(new URL(symptom.getAttribute('href')!, 'https://x').searchParams.get('text')).toBe('سرگیجه');
+    const symptom = links.find(link => link.textContent === 'دیسک کمر')!;
+    expect(new URL(symptom.getAttribute('href')!, 'https://x').searchParams.get('text')).toBe('دیسک کمر');
     // three service boxes of their own, not tabs
     ['paraclinic', 'diagnostic', 'treatment'].forEach(id => expect(screen.getByTestId(`landing-services-${id}`)).toBeTruthy());
     expect(within(screen.getByTestId('landing-services-diagnostic')).getByText('نوار قلب')).toBeTruthy();
@@ -193,9 +193,9 @@ describe('DR-56 landing v0 on the page', () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    fireEvent.click(screen.getAllByRole('link').find(link => link.textContent === 'سرگیجه')!);
+    fireEvent.click(screen.getAllByRole('link').find(link => link.textContent === 'دیسک کمر')!);
     const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
-    expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'سرگیجه' });
+    expect(click).toMatchObject({ variant: 'v0', template: 'presence_city', city: 'tehran', block_id: 'symptom', item_id: 'دیسک کمر' });
   });
 
   it('logs a services click under its own box, the same id as the box impression', async () => {
