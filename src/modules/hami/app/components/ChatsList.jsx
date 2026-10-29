@@ -1009,7 +1009,7 @@ function ChatsListContent({
 
   const handleTicketContextMenu = useCallback(
     (e, ticketId, showActionsMenu) => {
-      if (!showActionsMenu || isMobileChatListInteraction()) return;
+      if (!showActionsMenu) return;
       if (shouldSkipTicketActionsMenuForEventTarget(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -1026,7 +1026,6 @@ function ChatsListContent({
 
       const touch = e.touches[0];
       const state = longPressStateRef.current;
-      const onAvatar = !!e.target.closest?.("[data-chat-avatar]");
       clearTicketLongPress();
       state.startX = touch.clientX;
       state.startY = touch.clientY;
@@ -1035,15 +1034,14 @@ function ChatsListContent({
       state.timer = window.setTimeout(() => {
         state.timer = null;
         state.fired = true;
-        // مثل تلگرام: نگه داشتن روی عکس، پیش‌نمایش گفتگو. روی بقیه‌ی ردیف، حالت انتخاب
-        if (onAvatar) openTicketActionsMenu(ticketId);
-        else startSelection(ticketId);
+        // مثل تلگرام: نگه داشتن روی هر جای ردیف، پیش‌نمایش و منوی گفتگو؛ «انتخاب» در همان منوست
+        openTicketActionsMenu(ticketId);
         if (typeof navigator !== "undefined" && navigator.vibrate) {
           navigator.vibrate(10);
         }
       }, TICKET_LIST_LONG_PRESS_MS);
     },
-    [clearTicketLongPress, openTicketActionsMenu, startSelection]
+    [clearTicketLongPress, openTicketActionsMenu]
   );
 
   const handleTicketTouchMove = useCallback(
@@ -1263,14 +1261,15 @@ function ChatsListContent({
                 onSelectTicket?.(ticket.id);
               }}
               onClickCapture={(e) => {
-                // لمس داخل پیش‌نمایش (که در کد زیر همین ردیف است ولی روی صفحه جداست) مال منوست، نه ردیف
-                if (!e.currentTarget.contains(e.target)) return;
-                // بعد از نگه داشتن انگشت (حتی روی عکس مخاطب)، رها کردن نباید گفتگو یا پروفایل را باز کند
+                // بعد از نگه داشتن انگشت، کلیکِ رها کردن نباید گفتگو یا پروفایل را باز کند و نه
+                // پیش‌نمایشی که همان لحظه زیر انگشت باز شده را (آن هم در کد زیر همین ردیف است)
                 if (shouldSuppressTicketOpenAfterLongPress(ticket.id)) {
                   e.preventDefault();
                   e.stopPropagation();
                   return;
                 }
+                // لمس داخل پیش‌نمایش (که در کد زیر همین ردیف است ولی روی صفحه جداست) مال منوست، نه ردیف
+                if (!e.currentTarget.contains(e.target)) return;
                 // در حالت انتخاب، لمس هر جای ردیف (حتی عکس) فقط انتخاب را عوض کند
                 if (selectionMode) {
                   e.preventDefault();
@@ -1279,8 +1278,13 @@ function ChatsListContent({
                 }
               }}
               onContextMenu={(e) => {
-                // روی گوشی، نوار «کپی/ترجمه» سیستم نیاید. نگه داشتن را خودمان می‌گیریم
-                if (selectionMode || isMobileChatListInteraction()) {
+                // روی گوشی، نوار «کپی/ترجمه» سیستم نیاید؛ نگه داشتن انگشت را لمس خودمان می‌گیرد.
+                // راست‌کلیک (ماوس، حتی در نمای موبایل) منوی گفتگو را باز می‌کند
+                if (selectionMode) {
+                  e.preventDefault();
+                  return;
+                }
+                if (longPressStateRef.current.timer || longPressStateRef.current.fired) {
                   e.preventDefault();
                   return;
                 }

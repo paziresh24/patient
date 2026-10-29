@@ -6,6 +6,9 @@ import { fetchLatestTicketMessages } from "../utils/prefetchTicket";
 import { getMessageBodyPlainText } from "../utils/formatMessageBody";
 import classNames from "@/common/utils/classNames";
 
+// قدمِ تاریخچه‌ی پیش‌نمایشی که بسته شده و هنوز برداشته نشده (نگاه کنید به effect تاریخچه در ChatPeek)
+let pendingPeekBack = null;
+
 // چند پیام آخر، که با اسکرول داخل پیش‌نمایش دیده می‌شوند
 const PEEK_MESSAGES = 40;
 
@@ -51,7 +54,14 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
   const pushedRef = useRef(false);
   const afterCloseRef = useRef(null);
   useEffect(() => {
-    window.history.pushState({ hamiOverlay: true, hamiPeek: true }, "");
+    if (pendingPeekBack) {
+      // re-mounted in the same tick (StrictMode's effect replay): keep the step already in history,
+      // or its delayed back() would land on this peek and close it the moment it opened
+      window.clearTimeout(pendingPeekBack);
+      pendingPeekBack = null;
+    } else {
+      window.history.pushState({ hamiOverlay: true, hamiPeek: true }, "");
+    }
     pushedRef.current = true;
     const onPop = () => {
       if (!pushedRef.current) return;
@@ -64,10 +74,13 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
     window.addEventListener("popstate", onPop);
     return () => {
       window.removeEventListener("popstate", onPop);
-      // اگر از جای دیگری بسته شد و قدم هنوز هست، بی‌صدا برش دار
+      // اگر از جای دیگری بسته شد و قدم هنوز هست، بی‌صدا برش دار (یک تیک بعد، تا اجرای دوباره‌ی effect آن را نگه دارد)
       if (pushedRef.current && window.history.state?.hamiPeek) {
         pushedRef.current = false;
-        window.history.back();
+        pendingPeekBack = window.setTimeout(() => {
+          pendingPeekBack = null;
+          if (window.history.state?.hamiPeek) window.history.back();
+        }, 0);
       }
     };
   }, []);
