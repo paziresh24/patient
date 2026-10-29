@@ -17,3 +17,32 @@ export const applySearchUnavailableStatus = (res: HeaderWritable) => {
   res.setHeader('Retry-After', '120');
   res.setHeader('Cache-Control', 'no-store, max-age=0');
 };
+
+/**
+ * A search that failed upstream, in either shape: the 200 `degraded` flag, or (should search-service
+ * ever answer 503 itself) a body that carries an `error` and no `search` result.
+ */
+export const isSearchFailed = (searchData: any): boolean =>
+  isSearchDegraded(searchData) || (!!searchData?.error && !searchData?.search);
+
+export type SearchFailure = 'not-found' | 'rate-limited' | 'unavailable' | 'bug';
+
+/**
+ * What a thrown search fetch means for the page. 404 and 429 keep their own pages; any other answer
+ * from upstream (4xx/5xx, timeout, network) is "unavailable" — shown as an error state, not a bare 500.
+ * Only a non-axios error (a bug in patient itself) stays a 500.
+ */
+export const searchFailureOf = (error: any): SearchFailure => {
+  if (!error?.isAxiosError) return 'bug';
+  const status = error.response?.status;
+  if (status === 404) return 'not-found';
+  if (status === 429) return 'rate-limited';
+  return 'unavailable';
+};
+
+export const SEARCH_ERROR_MESSAGE = 'خطا در دریافت نتایج. لطفاً دوباره تلاش کنید.';
+
+/** Props of the error state: the page shell stays, the list is replaced by a message + retry. */
+export const searchErrorProps = () => ({
+  error: { statusCode: 503, message: SEARCH_ERROR_MESSAGE, autoRetry: true },
+});
