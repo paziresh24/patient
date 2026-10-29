@@ -147,3 +147,10 @@ export const rankCenters = <T extends { title?: string; view?: unknown }>(center
     .sort((a, b) => b.v - a.v || a.i - b.i)
     .slice(0, size)
     .map(x => x.c);
+
+/** `display_address` joins a centre's addresses with «|» and often starts with one: the first real address. */
+export const firstAddress = (raw: unknown): string =>
+  String(raw ?? '')
+    .split('|')
+    .map(x => x.trim())
+    .find(Boolean) ?? '';
