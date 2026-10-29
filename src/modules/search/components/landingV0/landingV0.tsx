@@ -33,7 +33,11 @@ import {
   NEAR_ME_FAILED,
   NEAR_ME_WAIT,
   QuickActionIcon,
+  consultSpecialties,
+  presenceSpecialties,
   serviceGroups,
+  SPECIALTIES_TITLE,
+  SPECIALTIES_VISIBLE,
   SYMPTOM_STEP,
   SYMPTOM_TITLE,
   SYMPTOM_VISIBLE,
@@ -185,6 +189,7 @@ export const LandingV0Top = () => {
   const setCity = useSearchStore(state => state.setCity);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const [symptomsShown, setSymptomsShown] = useState(SYMPTOM_VISIBLE);
+  const [specialtiesOpen, setSpecialtiesOpen] = useState(false);
   // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
   // twice in dev: the ref keeps it to one landing_view per landing.
   const sent = useRef<string | null>(null);
@@ -259,7 +264,14 @@ export const LandingV0Top = () => {
                     setGeoLocation({ lat, lon });
                     const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
                     // The click was sent before the address existed: keep it now, so a Back from the list is measured.
-                    rememberClick({ ...ctx, block_id: 'quick_actions', item_type: 'action', item_id: action.id, item_position: i + 1, target_url: href });
+                    rememberClick({
+                      ...ctx,
+                      block_id: 'quick_actions',
+                      item_type: 'action',
+                      item_id: action.id,
+                      item_position: i + 1,
+                      target_url: href,
+                    });
                     router.push(href, undefined, { shallow: true, scroll: true });
                   },
                   error => {
@@ -356,6 +368,41 @@ export const LandingV0Top = () => {
             )}
           </div>
         </Card>
+      </Impression>
+
+      {/* The specialties people ask for most (by search volume), right after the symptom box: who knows what they
+          need picks it here, who does not starts above. */}
+      <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
+        <LandingBox title={SPECIALTIES_TITLE} testId="landing-specialties">
+          <div className="flex flex-wrap gap-2">
+            {(isConsult ? consultSpecialties : presenceSpecialties)
+              .slice(0, specialtiesOpen ? undefined : SPECIALTIES_VISIBLE)
+              .map((sp, i) => (
+                <LandingLink
+                  ctx={ctx}
+                  key={sp.label}
+                  href={landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1)}
+                  block="specialties"
+                  itemType="specialty"
+                  itemId={sp.text}
+                  position={i + 1}
+                >
+                  <Chips className="!bg-white !text-slate-700 border border-slate-200">{sp.label}</Chips>
+                </LandingLink>
+              ))}
+            {(isConsult ? consultSpecialties : presenceSpecialties).length > SPECIALTIES_VISIBLE && (
+              <Chips
+                className="!bg-white !text-primary"
+                onClick={() => {
+                  if (!specialtiesOpen) track('landing_expand', { ...ctx, block_id: 'specialties' });
+                  setSpecialtiesOpen(v => !v);
+                }}
+              >
+                {specialtiesOpen ? 'کمتر' : 'بیشتر'}
+              </Chips>
+            )}
+          </div>
+        </LandingBox>
       </Impression>
 
       {/* Three boxes, each its own group (owner, 2026-10-29: tabs hid two of the three). */}

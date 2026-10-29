@@ -142,7 +142,7 @@ describe('DR-56 landing v0 on the page', () => {
     const { rerender } = render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     rerender(<LandingV0Top />);
-    fireEvent.click(screen.getByText(/بیشتر/));
+    fireEvent.click(screen.getAllByText('بیشتر')[0]);
     await new Promise(r => setTimeout(r, 20));
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_view')).toHaveLength(1);
     query = { params: ['tehran'], turn_type: 'consult' };
@@ -214,11 +214,12 @@ describe('DR-56 landing v0 on the page', () => {
     await screen.findByTestId('landing-v0');
     const chips = () => screen.getAllByRole('link').filter(link => params(link).get('lb') === 'symptom').length;
     expect(chips()).toBe(SYMPTOM_VISIBLE);
-    fireEvent.click(screen.getByText('بیشتر'));
+    const more = () => screen.getAllByText('بیشتر')[0]; // the symptom box comes before the specialties box
+    fireEvent.click(more());
     expect(chips()).toBe(Math.min(SYMPTOM_VISIBLE + SYMPTOM_STEP, presenceSymptoms.length));
-    while (screen.queryByText('بیشتر')) fireEvent.click(screen.getByText('بیشتر'));
+    while (chips() < presenceSymptoms.length) fireEvent.click(more());
     expect(chips()).toBe(presenceSymptoms.length);
-    fireEvent.click(screen.getByText('کمتر'));
+    fireEvent.click(screen.getAllByText('کمتر')[0]);
     expect(chips()).toBe(SYMPTOM_VISIBLE);
     // expanding is not a click that left the page
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(0);
@@ -230,6 +231,23 @@ describe('DR-56 landing v0 on the page', () => {
     expect(commonSuffix(['قلب بندر عباس', 'پوست و مو بندر عباس'])).toBe('بندر عباس');
     expect(commonSuffix(['قلب', 'پوست'])).toBe('');
     expect(commonSuffix(['تهران'])).toBe('');
+  });
+
+  it('offers the most wanted specialties as text searches, with «بیشتر», online ones on the online landing', async () => {
+    const { LandingV0Top } = load();
+    const { presenceSpecialties, consultSpecialties, SPECIALTIES_VISIBLE } = require('./landingContent');
+    render(<LandingV0Top />);
+    const box = await screen.findByTestId('landing-specialties');
+    const links = () => within(box).getAllByRole('link');
+    expect(links()).toHaveLength(SPECIALTIES_VISIBLE);
+    expect(links()[0].textContent).toBe(presenceSpecialties[0].label);
+    expect(params(links()[0]).get('text')).toBe(presenceSpecialties[0].text);
+    expect(params(links()[0]).get('lb')).toBe('specialties');
+    fireEvent.click(within(box).getByText('بیشتر'));
+    expect(links()).toHaveLength(presenceSpecialties.length);
+    // every specialty is a real text search (at least 3 letters, or the gateway sends it to the old engine)
+    presenceSpecialties.forEach((sp: { text: string }) => expect(sp.text.length).toBeGreaterThanOrEqual(3));
+    expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(new Set(presenceSpecialties.map((sp: { label: string }) => sp.label)));
   });
 
   it('turns the preview on from a shared link (?dr56=1) and off again (?dr56=0)', () => {
