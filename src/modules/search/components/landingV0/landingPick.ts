@@ -61,12 +61,25 @@ export const pickCards = (
   return picked;
 };
 
-export const qualifies = (card: LandingCard, only?: 'recommended' | 'psychologist' | 'recommended_psychologist') => {
-  if (only === 'recommended') return isRecommended(card);
+/**
+ * A general practitioner by the first listed specialty. The text search «پزشک عمومی» also brings specialists
+ * (live 2026-10-29: «متخصص کودکان» in Mashhad, surgeons and an ENT in Ardakan, a dermatologist in Tehran), which the
+ * old specialty route never did.
+ */
+const GP_WORDS = ['پزشک عمومی', 'دکترای حرفه‌ای پزشکی', 'دکترای حرفه ای پزشکی'];
+export const isGeneralPractitioner = (card: LandingCard) => GP_WORDS.some(w => mainSpecialty(card).includes(w));
+
+export type CardFilter = 'recommended_gp' | 'gp' | 'psychologist' | 'recommended_psychologist';
+export const qualifies = (card: LandingCard, only?: CardFilter) => {
+  if (only === 'gp') return isGeneralPractitioner(card);
+  if (only === 'recommended_gp') return isRecommended(card) && isGeneralPractitioner(card);
   if (only === 'psychologist') return isPsychologist(card);
   if (only === 'recommended_psychologist') return isRecommended(card) && isPsychologist(card);
   return true;
 };
+/** The plain row a «منتخب» row falls back to: the same specialty, without the badge requirement. */
+export const fallbackFilter = (only?: CardFilter): CardFilter | undefined =>
+  only === 'recommended_gp' ? 'gp' : only === 'recommended_psychologist' ? 'psychologist' : only;
 
 export const fullName = (card: LandingCard) => [card.prefix, card.title].filter(Boolean).join(' ');
 /** The Plasmic card links its name and photo through `url.destination` (as the main list does), not `href`. */

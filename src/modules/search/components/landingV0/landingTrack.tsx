@@ -18,13 +18,21 @@ const send = (type: string, event: Record<string, unknown>) =>
 const LAST_CLICK = 'dr56_last_click';
 /** A return after this long is a new visit, not a Back. */
 export const BACK_WINDOW_MS = 30 * 60 * 1000;
-const here = () => window.location.pathname + window.location.search;
+/** The landing's address without the open-sheet marker (`?sheets=…` while the areas sheet is open on mobile). */
+export const landingAddress = (pathname: string, search: string) => {
+  const q = new URLSearchParams(search);
+  q.delete('sheets');
+  const rest = q.toString();
+  return pathname + (rest ? `?${rest}` : '');
+};
+const here = () => landingAddress(window.location.pathname, window.location.search);
 
 export const track = (type: string, event: Record<string, unknown>) => {
   send(type, event);
-  if (type !== 'landing_item_click' || typeof window === 'undefined') return;
+  // Only a click that leaves the landing can come back (a chip that opens a sheet, a refused «نزدیک من» cannot).
+  if (type !== 'landing_item_click' || typeof window === 'undefined' || !event.target_url) return;
   try {
-    window.sessionStorage.setItem(LAST_CLICK, JSON.stringify({ event, from: here(), at: Date.now() }));
+    window.sessionStorage.setItem(LAST_CLICK, JSON.stringify({ event, from: here(), at: Date.now(), y: window.scrollY }));
   } catch {
     // Private mode without storage: no back measurement for this visitor.
   }
@@ -34,25 +42,46 @@ export const track = (type: string, event: Record<string, unknown>) => {
  * Called when the landing is on screen again; `viaBack` = the browser's Back/Forward brought it (popstate, a
  * bfcache restore or a back_forward load), not a fresh visit through a link.
  */
-export const reportBack = (viaBack: boolean, now = Date.now()) => {
-  if (typeof window === 'undefined') return;
+export const reportBack = (viaBack: boolean, now = Date.now()): number | undefined => {
+  if (typeof window === 'undefined') return undefined;
   try {
     const raw = window.sessionStorage.getItem(LAST_CLICK);
-    if (!raw) return;
-    const last = JSON.parse(raw) as { event: Record<string, unknown>; from: string; at: number };
+    if (!raw) return undefined;
+    const last = JSON.parse(raw) as { event: Record<string, unknown>; from: string; at: number; y?: number };
     const expired = now - last.at > BACK_WINDOW_MS;
     // Somewhere else (the page the click opened): keep it for the return, unless it is too old to be one.
     if (last.from !== here()) {
       if (expired) window.sessionStorage.removeItem(LAST_CLICK);
-      return;
+      return undefined;
     }
     window.sessionStorage.removeItem(LAST_CLICK);
-    if (!viaBack || expired) return;
+    if (!viaBack || expired) return undefined;
     const { block_id, item_type, item_id, item_position, target_url, tab, variant, template, city } = last.event;
     send('landing_back', { variant, template, city, block_id, item_type, item_id, item_position, target_url, tab, away_ms: now - last.at });
+    return last.y;
   } catch {
     // Storage or JSON trouble: skip this one.
+    return undefined;
   }
+};
+
+/**
+ * Back from a list opened inside the same search page (a symptom, «مشاهدهٔ همه») lands at the top: KeepAlivePages
+ * keeps the scroll only across pages (its saved position is overwritten by the list's own on the way back). Put
+ * the visitor at the row they left, a few times while the rows draw from the cache, unless they scroll first.
+ */
+const restoreScroll = (y: number | undefined) => {
+  if (!y) return;
+  let moved = false;
+  const stop = () => (moved = true);
+  window.addEventListener('wheel', stop, { once: true, passive: true });
+  window.addEventListener('touchstart', stop, { once: true, passive: true });
+  [0, 300, 800].forEach(ms =>
+    setTimeout(() => {
+      // eslint-disable-next-line no-undef -- DOM lib type; this repo's eslint env predates it
+      if (!moved && Math.abs(window.scrollY - y) > 40) window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+    }, ms),
+  );
 };
 
 // The search page is kept alive and the landing may not remount on Back: a popstate just before the route
@@ -75,8 +104,8 @@ export const useBackReport = (active: boolean) => {
   const router = useRouter();
   useEffect(() => {
     if (!active) return;
-    reportBack(cameBack());
-    const onRoute = () => reportBack(cameBack());
+    restoreScroll(reportBack(cameBack()));
+    const onRoute = () => restoreScroll(reportBack(cameBack()));
     const onShow = (e: PageTransitionEvent) => e.persisted && reportBack(true);
     router?.events?.on('routeChangeComplete', onRoute);
     window.addEventListener('pageshow', onShow);

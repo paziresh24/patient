@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows } from './landingRows';
 
 const sendEvent = jest.fn();
@@ -82,6 +82,8 @@ const defaultResponder = (route: string, query: Record<string, string>) => {
   if (route === 'tehran/doctor') return page([doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید']), doc('x9', 'متخصص قلب')]);
   if (route === 'tehran' && query.text === 'پزشک عمومی')
     return page([
+      // the text search also brings specialists (Mashhad 2026-10-29: «متخصص کودکان» among «پزشک عمومی»)
+      doc('k1', 'متخصص کودکان', ['منتخب پذیرش24']),
       doc('g1', 'پزشک عمومی', ['منتخب پذیرش24']),
       doc('g2', 'پزشک عمومی', ['منتخب پذیرش24', 'خوش برخورد'], {
         actions: [
@@ -261,6 +263,34 @@ describe('DR-56 rows on the in-person landing', () => {
     // a neighbourhood only one specialty has lists only that one
     fireEvent.click(within(row).getByText('تجریش'));
     await waitFor(() => expect(within(screen.getByTestId('landing-areas-list')).getAllByRole('link')).toHaveLength(1));
+  });
+
+  it('a GP row shows GPs only, and a row that fell back to the plain title keeps the «منتخب» badge', async () => {
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(rowNames('recommended_gp')).not.toContain('دکتر k1');
+    // the visitor's own g1 leaves two «منتخب» (< 3): the plain row, where g2 still says «منتخب»
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
+    expect(screen.getByText('دکتر g2').getAttribute('data-badges')).toContain('منتخب');
+  });
+
+  it('asks for the neighbourhoods only when their box is about to be seen', async () => {
+    let fire: (() => void) | undefined;
+    (window as any).IntersectionObserver = class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe(node: Element) {
+        if ((node as HTMLElement).dataset.testid === 'landing-areas-pending') fire = () => this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    };
+    renderRows();
+    await screen.findByTestId('landing-areas-pending');
+    await new Promise(r => setTimeout(r, 30));
+    expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(false);
+    act(() => fire!());
+    await screen.findByTestId('landing-row-areas');
+    expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(true);
+    delete (window as any).IntersectionObserver;
   });
 
   it('one button per card (the in-person booking here) and no badge the row title already says', async () => {

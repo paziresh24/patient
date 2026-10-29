@@ -140,8 +140,8 @@ export interface DoctorShelf {
   /** Path under /s/<city>/ for the request and «همه». */
   path: string;
   params: Record<string, string>;
-  /** Which cards qualify: `recommended` = badge «منتخب پذیرش24»; `psychologist` = psychology titles only. */
-  only?: 'recommended' | 'psychologist' | 'recommended_psychologist';
+  /** Which cards qualify, by the first listed specialty and the «منتخب پذیرش24» badge (landingPick.qualifies). */
+  only?: 'recommended_gp' | 'gp' | 'psychologist' | 'recommended_psychologist';
   /** One doctor per specialty (rows over the whole city). */
   diverse?: boolean;
   /** Title when fewer than three cards are «منتخب» (small cities): the plain row, `{city}` = city name. */
@@ -156,7 +156,7 @@ export const presenceShelves: DoctorShelf[] = [
     title: 'پزشکان عمومی منتخب {city}',
     path: '',
     params: { text: GP_TEXT },
-    only: 'recommended',
+    only: 'recommended_gp',
     fallbackTitle: 'پزشکان عمومی {city}',
     hideBadges: [RECOMMENDED_BADGE_TEXT],
   },
@@ -180,7 +180,7 @@ export const consultShelves: DoctorShelf[] = [
     params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' },
     only: 'psychologist',
   },
-  { id: 'online_gp', title: 'پزشکان عمومی آنلاین', path: '', params: { text: GP_TEXT, turn_type: 'consult' } },
+  { id: 'online_gp', title: 'پزشکان عمومی آنلاین', path: '', params: { text: GP_TEXT, turn_type: 'consult' }, only: 'gp' },
 ];
 
 /** One row with three tabs: same request shape, one toggle each. */

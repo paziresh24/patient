@@ -36,6 +36,7 @@ import {
 } from './landingContent';
 import {
   cardUrl,
+  fallbackFilter,
   fullName,
   isPersonal,
   LandingCard,
@@ -93,6 +94,7 @@ const STALE = 10 * 60 * 1000;
 /** A group with many doctors but no neighbourhood need of its own (a 2020 group the API still lists). */
 const AREA_SKIP = ['corona-virus'];
 const ROW_LIMIT = 20;
+const FILTERED_ROW_LIMIT = 40;
 
 const useLandingSearch = (route: string, query: Record<string, string>, enabled = true, user = '') =>
   useQuery([LANDING_QUERY_KEY, route, query, user], () => search({ route, query: { ...query, ref: LANDING_REF } }), {
@@ -162,6 +164,10 @@ const Scroller = ({ count, children }: { count: number; children: ReactNode }) =
     setEdges(prev => (prev.start === start && prev.end === end ? prev : { start, end }));
   };
   useEffect(update, [count]);
+  useEffect(() => {
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (forward: boolean) => {
     const el = ref.current;
     if (!el) return;
@@ -301,9 +307,10 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   );
   const rows = useQueries({
     queries: shelves.map(shelf => ({
-      queryKey: [LANDING_QUERY_KEY, routeOf(citySlug, shelf.path), shelf.params],
+      queryKey: [LANDING_QUERY_KEY, routeOf(citySlug, shelf.path), shelf.params, shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT],
       queryFn: () =>
-        search({ route: routeOf(citySlug, shelf.path), query: { ...shelf.params, limit: String(ROW_LIMIT), ref: LANDING_REF } }),
+        // A filtered row reads more: Tehran had 6 «منتخب» GPs and 4 psychologists among the first 20 (2026-10-29).
+        search({ route: routeOf(citySlug, shelf.path), query: { ...shelf.params, limit: String(shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT), ref: LANDING_REF } }),
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
@@ -321,11 +328,11 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
       const strict = all.filter(card => qualifies(card, shelf.only));
       const usesFallback = !!shelf.fallbackTitle && strict.length < MIN_RECOMMENDED;
       // Small cities: too few «منتخب» for a row with that name, so the plain row of the specialty instead.
-      const pool = usesFallback
-        ? all.filter(card => qualifies(card, shelf.only === 'recommended_psychologist' ? 'psychologist' : undefined))
-        : strict;
+      const pool = usesFallback ? all.filter(card => qualifies(card, fallbackFilter(shelf.only))) : strict;
       return {
         shelf,
+        // a row that fell back to the plain title keeps the «منتخب» badge of the few that have it
+        hideBadges: usesFallback ? [] : shelf.hideBadges,
         title: (usesFallback ? String(shelf.fallbackTitle) : shelf.title).replace('{city}', cityName).trim(),
         cards: pickCards(pool, { size: SHELF_SIZE, seen, diverse: shelf.diverse }),
       };
@@ -355,7 +362,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   const drawn = useRef(false);
   if (!loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError)) drawn.current = true;
   const firstReady = drawn.current;
-  const rowFor = ({ shelf, title, cards }: typeof picked.shelfRows[number]) =>
+  const rowFor = ({ shelf, title, cards, hideBadges }: typeof picked.shelfRows[number]) =>
     cards.length ? (
       <DoctorRow
         key={shelf.id}
@@ -365,7 +372,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
         allHref={landingUrl(base + shelf.path, shelf.params, shelf.id, 0)}
         position={pos(shelf.id)}
         isConsult={isConsult}
-        hideBadges={shelf.hideBadges}
+        hideBadges={hideBadges}
         ctx={ctx}
       />
     ) : null;
@@ -501,6 +508,8 @@ const Areas = ({
   const { handleOpen, handleClose, modalProps } = useModal();
   const [area, setArea] = useState<{ value: string; title: string } | null>(null);
   const specialties = topSpecialties(categories, cityName).slice(0, AREA_SPECIALTIES);
+  // Its three requests only when the box is about to be seen (most visits never scroll this far).
+  const [near, nearRef] = useNearViewport();
   const routeOfUrl = (url: string) => url.replace(/^\/s\//, '').replace(/\/$/, '');
   const lists = useQueries({
     queries: specialties.map((sp, i) => ({
@@ -510,7 +519,7 @@ const Areas = ({
       refetchOnMount: false,
       refetchOnWindowFocus: false,
       // The first few give the neighbourhood chips; the rest only once a neighbourhood is chosen.
-      enabled: i < AREA_SOURCES || !!area,
+      enabled: (near && i < AREA_SOURCES) || !!area,
     })),
   });
   const chips = useMemo(() => {
@@ -530,7 +539,9 @@ const Areas = ({
       .map(q => q.dataUpdatedAt)
       .join('|'),
   ]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!chips.length) return null;
+  if (!chips.length)
+    // Until its sources load, a marker the observer can watch (no room kept: below the fold, nothing under it moves).
+    return near || !specialties.length ? null : <div ref={nearRef} data-testid="landing-areas-pending" />;
   const loading = !!area && lists.some(q => q.isLoading && q.fetchStatus !== 'idle');
   const failed = !!area && lists.every(q => q.isError);
   const here = area
@@ -587,6 +598,19 @@ const Areas = ({
       </LandingBox>
     </Impression>
   );
+};
+
+const useNearViewport = (): [boolean, (node: HTMLDivElement | null) => void] => {
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  const observer = useRef<IntersectionObserver | null>(null);
+  const ref = (node: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    if (!node || near || typeof IntersectionObserver === 'undefined') return;
+    observer.current = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && setNear(true), { rootMargin: '600px 0px' });
+    observer.current.observe(node);
+  };
+  useEffect(() => () => observer.current?.disconnect(), []);
+  return [near, ref];
 };
 
 /** The city's specialty groups, largest first, without the city in each name (the page is already that city's). */
