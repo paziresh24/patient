@@ -1,6 +1,7 @@
 import { search } from '@/common/apis/services/search/search';
 import Card from '@/common/components/atom/card';
 import Chips from '@/common/components/atom/chips';
+import Skeleton from '@/common/components/atom/skeleton';
 import Modal from '@/common/components/atom/modal';
 import { Tab, Tabs } from '@/common/components/atom/tabs';
 import Text from '@/common/components/atom/text';
@@ -147,6 +148,38 @@ export const LandingBox = ({
       )}
     </div>
     {children}
+  </Card>
+);
+
+/** A doctor row while it loads: the box, its title bar and grey cards of the real card's size. */
+const CardsSkeleton = () => (
+  <div className="flex overflow-hidden space-s-3" aria-hidden>
+    {[0, 1, 2, 3].map(i => (
+      <Skeleton key={i} w="85%" h="15.5rem" rounded="lg" className="shrink-0 md:!w-[20rem]" />
+    ))}
+  </div>
+);
+const RowSkeleton = () => (
+  <Card className="space-y-3 min-w-0" data-testid="landing-row-pending" aria-busy>
+    <Skeleton w="11rem" h="1rem" rounded="full" />
+    <CardsSkeleton />
+  </Card>
+);
+/** A list or chip box while it loads, under its real title. */
+const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean }) => (
+  <Card className="space-y-3 min-w-0" data-testid="landing-box-pending" aria-busy>
+    <Text as="h2" fontSize="sm" fontWeight="bold">
+      {title}
+    </Text>
+    <div className={chips ? 'flex flex-wrap gap-2' : 'flex flex-col space-y-3'}>
+      {[0, 1, 2, 3, 4, 5].map(i =>
+        chips ? (
+          <Skeleton key={i} w="5rem" h="2rem" rounded="full" />
+        ) : (
+          <Skeleton key={i} w={`${60 + (i % 3) * 12}%`} h="1rem" rounded="full" />
+        ),
+      )}
+    </div>
   </Card>
 );
 
@@ -310,7 +343,10 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
       queryKey: [LANDING_QUERY_KEY, routeOf(citySlug, shelf.path), shelf.params, shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT],
       queryFn: () =>
         // A filtered row reads more: Tehran had 6 «منتخب» GPs and 4 psychologists among the first 20 (2026-10-29).
-        search({ route: routeOf(citySlug, shelf.path), query: { ...shelf.params, limit: String(shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT), ref: LANDING_REF } }),
+        search({
+          route: routeOf(citySlug, shelf.path),
+          query: { ...shelf.params, limit: String(shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT), ref: LANDING_REF },
+        }),
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
@@ -349,6 +385,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
     cityName,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const qualityLoading = qualityQuery.isLoading && qualityQuery.fetchStatus !== 'idle';
   const qualityHref = landingUrl(base, { ...consult, [quality.param]: 'true' }, 'quality', 0);
   const pos = (blockId: string) => blockPosition(isConsult, blockId);
   // The first row sits in room the pre-paint script already kept (landingSlot `ROWS`), so it is drawn only once
@@ -397,39 +434,44 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
   return (
     <div className="flex flex-col w-full space-y-5" data-testid="landing-rows">
       <div className="min-h-[19.5rem] flex flex-col space-y-5" data-testid="landing-rows-first">
-        {firstReady && firstIndex >= 0 && candidates[firstIndex]}
+        {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
       </div>
       {firstReady
         ? candidates.map((row, i) => {
             if (i === firstIndex) return null;
             // A later row keeps its room while it loads, so a row arriving late moves nothing on screen; an
             // empty one collapses (below the fold by then).
-            if (row === 'pending') return <div key={`pending-${i}`} className="min-h-[19.5rem]" data-testid="landing-row-pending" />;
+            if (row === 'pending') return <RowSkeleton key={`pending-${i}`} />;
             return row;
           })
         : // Before the first row is chosen: the room of the other specialty rows (what landingSlot reserves).
-          picked.shelfRows
-            .slice(1)
-            .map(({ shelf }) => <div key={shelf.id} className="min-h-[19.5rem]" data-testid="landing-row-pending" />)}
-      <Impression ctx={ctx} blockId="quality" position={pos('quality')}>
-        <section className="flex flex-col min-w-0 min-h-[23rem]" data-testid="landing-row-quality">
-          <LandingBox title={QUALITY_TITLE} allHref={qualityHref} onAll={() => onClick('quality', 'all', quality.id, 0, qualityHref)}>
-            <Tabs value={qualityTab} onChange={value => setQualityTab(String(value))} className="border-b border-slate-100">
-              {qualityTabs.map(tab => (
-                <Tab key={tab.id} value={tab.id} label={tab.label} />
-              ))}
-            </Tabs>
-            <DoctorCards
-              block="quality"
-              cards={picked.qualityCards}
-              isConsult={isConsult}
-              hideBadges={[quality.badge]}
-              extra={{ tab: quality.id }}
-              ctx={ctx}
-            />
-          </LandingBox>
-        </section>
-      </Impression>
+          picked.shelfRows.slice(1).map(({ shelf }) => <RowSkeleton key={shelf.id} />)}
+      {/* No empty box (owner, 2026-10-29): gone once its answer has no doctor; a skeleton while a tab loads. */}
+      {(qualityLoading || picked.qualityCards.length > 0) && (
+        <Impression ctx={ctx} blockId="quality" position={pos('quality')}>
+          <section className="flex flex-col min-w-0 min-h-[23rem]" data-testid="landing-row-quality">
+            <LandingBox title={QUALITY_TITLE} allHref={qualityHref} onAll={() => onClick('quality', 'all', quality.id, 0, qualityHref)}>
+              <Tabs value={qualityTab} onChange={value => setQualityTab(String(value))} className="border-b border-slate-100">
+                {qualityTabs.map(tab => (
+                  <Tab key={tab.id} value={tab.id} label={tab.label} />
+                ))}
+              </Tabs>
+              {qualityLoading ? (
+                <CardsSkeleton />
+              ) : (
+                <DoctorCards
+                  block="quality"
+                  cards={picked.qualityCards}
+                  isConsult={isConsult}
+                  hideBadges={[quality.badge]}
+                  extra={{ tab: quality.id }}
+                  ctx={ctx}
+                />
+              )}
+            </LandingBox>
+          </section>
+        </Impression>
+      )}
       {!isConsult && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
       {!isConsult && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />
@@ -440,12 +482,13 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx }: 
 
 const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: number; ctx: LandingCtx }) => {
   const onClick = clicker(ctx);
-  const { data } = useLandingSearch(citySlug, { result_type: HOSPITALS_RESULT_TYPE, limit: String(HOSPITALS_POOL) });
+  const { data, isLoading } = useLandingSearch(citySlug, { result_type: HOSPITALS_RESULT_TYPE, limit: String(HOSPITALS_POOL) });
   // The most visited hospitals and clinics (owner, 2026-10-29: «بر حسب بازدید و اقبال کاربران»), offices out.
   const centers = rankCenters(
     (data?.search?.result ?? []) as { id?: string; title?: string; url?: string; display_address?: string; view?: unknown }[],
     HOSPITALS_SHOWN,
   );
+  if (isLoading) return <ListSkeleton title={HOSPITALS_TITLE} />;
   if (!centers.length) return null;
   const allHref = landingUrl(`/s/${citySlug}/`, { result_type: HOSPITALS_RESULT_TYPE }, 'hospitals', 0);
   return (
@@ -539,9 +582,14 @@ const Areas = ({
       .map(q => q.dataUpdatedAt)
       .join('|'),
   ]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!chips.length)
-    // Until its sources load, a marker the observer can watch (no room kept: below the fold, nothing under it moves).
-    return near || !specialties.length ? null : <div ref={nearRef} data-testid="landing-areas-pending" />;
+  if (!chips.length) {
+    if (!specialties.length) return null;
+    // Until it is near the screen: a marker the observer watches. Then a skeleton while its sources load, and
+    // nothing at all if the city has no neighbourhood pages.
+    if (!near) return <div ref={nearRef} data-testid="landing-areas-pending" />;
+    const sourcesLoading = lists.slice(0, AREA_SOURCES).some(q => q.isLoading && q.fetchStatus !== 'idle');
+    return sourcesLoading ? <ListSkeleton title={AREAS_TITLE} chips /> : null;
+  }
   const loading = !!area && lists.some(q => q.isLoading && q.fetchStatus !== 'idle');
   const failed = !!area && lists.every(q => q.isError);
   const here = area
@@ -606,7 +654,9 @@ const useNearViewport = (): [boolean, (node: HTMLDivElement | null) => void] => 
   const ref = (node: HTMLDivElement | null) => {
     observer.current?.disconnect();
     if (!node || near || typeof IntersectionObserver === 'undefined') return;
-    observer.current = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && setNear(true), { rootMargin: '600px 0px' });
+    observer.current = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && setNear(true), {
+      rootMargin: '600px 0px',
+    });
     observer.current.observe(node);
   };
   useEffect(() => () => observer.current?.disconnect(), []);

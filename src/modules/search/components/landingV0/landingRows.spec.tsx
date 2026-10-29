@@ -293,6 +293,27 @@ describe('DR-56 rows on the in-person landing', () => {
     delete (window as any).IntersectionObserver;
   });
 
+  it('shows a loading skeleton in a row while it loads, and no box at all when its answer is empty', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>(r => (release = r));
+    responder = (route, q) => {
+      if (route === 'tehran' && q.text === 'پزشک عمومی') return gate.then(() => defaultResponder(route, q));
+      if (route === 'tehran' && q.good_behave_doctor) return page([]);
+      if (route === 'tehran' && q.result_type) return page([]);
+      return defaultResponder(route, q);
+    };
+    user = { isLogin: false, info: {} };
+    renderRows();
+    expect(within(screen.getByTestId('landing-rows-first')).getByTestId('landing-row-pending')).toBeTruthy();
+    release();
+    await screen.findByTestId('landing-row-recommended_gp');
+    await waitFor(() => expect(screen.queryAllByTestId('landing-row-pending')).toHaveLength(0));
+    // the patients' choice and the hospitals answered with nothing: their boxes are not drawn
+    await waitFor(() => expect(screen.queryByTestId('landing-row-quality')).toBeNull());
+    expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
+    expect(screen.queryByTestId('landing-box-pending')).toBeNull();
+  });
+
   it('one button per card (the in-person booking here) and no badge the row title already says', async () => {
     user = { isLogin: false, info: {} };
     renderRows();
@@ -365,7 +386,7 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    expect(byBlock.quality).toEqual([9]);
+    expect(byBlock.quality).toEqual([10]);
   });
 });
 
