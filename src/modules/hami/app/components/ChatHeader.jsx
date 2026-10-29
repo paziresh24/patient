@@ -38,6 +38,7 @@ import ChatLifecycleUserOverrideModal from "./ChatLifecycleUserOverrideModal";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
+import { useCurrentUser } from "../context/CurrentUserContext";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import ShareIcon from "@/common/components/icons/share";
 import EditIcon from "@/common/components/icons/edit";
@@ -273,14 +274,17 @@ export default function ChatHeader({
   }, [messages]);
 
   // شناسه مؤثر کاربر برای تشخیص نقش (owner / assignee / viewer)
+  // the signed-in user is known before the chat's full data: without it the call button (and what
+  // depends on the viewer's side) appeared a moment after the chat had already been drawn
+  const signedInRemoteId = useCurrentUser()?.remoteId ?? null;
   const effectiveUserRemoteId = useMemo(() => {
-    if (!ticket) return inferredCurrentUserId;
+    if (!ticket) return inferredCurrentUserId ?? (signedInRemoteId != null ? Number(signedInRemoteId) : null);
     const viewedId = ticket.viewed_user_remote_id;
     const viewerId = ticket.viewer_remote_id;
     if (viewedId != null) return Number(viewedId);
     if (viewerId != null) return Number(viewerId);
-    return inferredCurrentUserId;
-  }, [ticket, inferredCurrentUserId]);
+    return inferredCurrentUserId ?? (signedInRemoteId != null ? Number(signedInRemoteId) : null);
+  }, [ticket, inferredCurrentUserId, signedInRemoteId]);
 
   // شخص مقابل گفتگو بر اساس نقش کاربر فعلی
   const otherPerson = useMemo(() => {

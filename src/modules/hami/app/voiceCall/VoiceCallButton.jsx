@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Router from "next/router";
-import { getVoiceCallEligibility, voiceCallReasonText } from "../api/voiceCall";
+import { getVoiceCallEligibility, readCachedVoiceCallEligibility, voiceCallReasonText } from "../api/voiceCall";
 import { showWarningToast } from "../utils/notifications";
 import { openSafeCall, useSafeCallAvailable, useVoiceCall } from "./voiceCallContext";
 import VoiceCallChooser from "./VoiceCallChooser";
@@ -18,12 +18,14 @@ const SAFE_CALL_BLOCKING_REASONS = new Set(["ticket_closed", "outside_working_ho
 export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, isClosed }) {
   const voiceCall = useVoiceCall();
   const safeCall = useSafeCallAvailable(ticketId);
-  const [result, setResult] = useState({ ticketId: null, eligibility: null });
+  // the device's last answer first (no button popping in a moment later), then the server's
+  const [result, setResult] = useState(() => ({ ticketId, eligibility: readCachedVoiceCallEligibility(ticketId) ?? null }));
   const [chooserOpen, setChooserOpen] = useState(false);
 
   useEffect(() => {
     if (!ticketId || !voiceCall) return undefined;
     let cancelled = false;
+    setResult((prev) => (prev.ticketId === ticketId ? prev : { ticketId, eligibility: readCachedVoiceCallEligibility(ticketId) ?? null }));
     getVoiceCallEligibility(ticketId).then((eligibility) => {
       if (!cancelled) setResult({ ticketId, eligibility });
     });

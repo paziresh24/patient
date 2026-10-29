@@ -6,6 +6,7 @@
 
 import { callLabel, useTicketCall } from "./useTicketCall";
 import { formatCallDuration } from "./format";
+import { readCachedVoiceCallEligibility } from "../api/voiceCall";
 
 function CallArrowIcon({ out, ...rest }) {
   return (
@@ -43,7 +44,11 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
 
   const out = sameId(call.callerUserId, viewerRemoteId);
   const connected = call.status === "ended" || call.status === "accepted";
-  const canCallAgain = typeof document !== "undefined" && !!document.querySelector(".chat-header__btn--voice-call");
+  // the header button may not be in the page yet on the first frame: the device's last answer
+  // decides then (the header shows its button whenever there is an answer, even «not now»)
+  const canCallAgain =
+    typeof document !== "undefined" &&
+    (!!document.querySelector(".chat-header__btn--voice-call") || !!readCachedVoiceCallEligibility(ticketId ?? message.ticket_id));
 
   return (
     <div

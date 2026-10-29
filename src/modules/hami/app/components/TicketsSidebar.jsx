@@ -22,7 +22,7 @@ import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
-import { publishLocalMessagesRead, subscribeToAnnouncements } from "../api/wsShared";
+import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
 // import { getAutoReplySettings } from "../api/autoReply";
@@ -662,6 +662,27 @@ export default function TicketsSidebar({
     window.addEventListener("ticketsListRefresh", handler);
     return () => window.removeEventListener("ticketsListRefresh", handler);
   }, [fetchTickets]);
+
+  // پیام‌هایی که وقتی برنامه پشت صفحه بود یا اتصال قطع بود رسیده‌اند از رویداد لحظه‌ای جا می‌مانند:
+  // با برگشتن به برنامه و وصل شدن دوباره، فهرست (و کش دستگاه) از سرور تازه می‌شود
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let lastRefresh = Date.now();
+    const refresh = () => {
+      if (archiveViewRef.current || Date.now() - lastRefresh < 5000) return;
+      lastRefresh = Date.now();
+      fetchTickets(1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const unsubRestored = subscribeToConnectionRestored(refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      unsubRestored?.();
+    };
+  }, [isOpen, fetchTickets]);
 
   useEffect(() => {
     const handler = (e) => {

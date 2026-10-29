@@ -27,13 +27,6 @@ import UploadProgressRing from "./UploadProgressRing";
 import VideoNoteBubble from "./VideoNoteBubble";
 import { isVideoNoteAttachment } from "../utils/videoNote";
 import { getApiUrl } from "../api/client";
-import {
-  audioDownloadName,
-  audioExtension,
-  audioKindFromName,
-  getRememberedAudioBlob,
-  saveAudioBlob,
-} from "../utils/audioDownload";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
 import toast from "react-hot-toast";
@@ -651,44 +644,6 @@ export default function MessageAttachments({
       playTrack?.(track);
     },
     [buildAudioTrack, currentPlayerId, togglePlayPause, playTrack]
-  );
-
-  /** دانلود فایل صوتی: اگر برای پخش گرفته شده همان Blob، وگرنه از همان راهِ دانلود پیوست‌ها. */
-  const resolveAudioFile = useCallback(
-    async (att, validUrl, cleanFilename) => {
-      const playUrl = validUrl || att?.url || att?.name;
-      const blob = getRememberedAudioBlob(playUrl) || (await fetchAttachmentBlob(att));
-      const ext = audioExtension(blob.type || att?.mimetype, att?.name, att?.filename, att?.url);
-      const kind = audioKindFromName(att?.name || att?.filename || playUrl);
-      const original = String(cleanFilename || "")
-        .replace(/[\\/:*?"<>|]/g, "-")
-        .replace(/\p{Cc}/gu, "")
-        .trim();
-      // فایلی که کاربر خودش با نامش فرستاده، با همان نام ذخیره شود
-      const name =
-        kind === "audio" && /\.[a-z0-9]{2,5}$/i.test(original)
-          ? original
-          : audioDownloadName(kind, messageCreatedAt, ext);
-      return { blob, name, kind };
-    },
-    [messageCreatedAt]
-  );
-
-  const handleAudioDownload = useCallback(
-    async (att, validUrl, cleanFilename) => {
-      const { blob, name } = await resolveAudioFile(att, validUrl, cleanFilename);
-      saveAudioBlob(blob, name);
-    },
-    [resolveAudioFile]
-  );
-
-  /** اشتراکِ خودِ فایل صوتی با همان Blob و همان نامِ دانلود. */
-  const handleAudioShare = useCallback(
-    async (att, validUrl, cleanFilename) => {
-      const { blob, name } = await resolveAudioFile(att, validUrl, cleanFilename);
-      await shareOrDownloadBlob(blob, name);
-    },
-    [resolveAudioFile]
   );
 
   /** دانلود و اشتراکِ سند: همان Blob یک بار گرفته می‌شود. */
@@ -1532,20 +1487,8 @@ export default function MessageAttachments({
                     audioToTextLoading={audioToTextLoadingKey === attachmentKey}
                     uploadProgress={showUploadOverlay ? uploadPercent : null}
                     onCancelUpload={showUploadOverlay ? handleCancelOutboundUpload : undefined}
-                    onDownload={
-                      !showUploadOverlay && isAttachmentDownloadable(att)
-                        ? () => handleAudioDownload(att, validUrl, cleanFilename)
-                        : undefined
-                    }
-                    onShare={
-                      !showUploadOverlay && isAttachmentDownloadable(att)
-                        ? () => handleAudioShare(att, validUrl, cleanFilename)
-                        : undefined
-                    }
-                    // ضبط تماس: قبل از اشتراک تأیید می‌گیرد
-                    shareNeedsConfirm={
-                      audioKindFromName(att.name || att.filename || validUrl) === "safeCall"
-                    }
+                    // مثل تلگرام: حباب صوتی فقط پخش، موج، زمان و «تبدیل به متن» دارد؛
+                    // دانلود و اشتراک‌گذاری در منوی پیام است (نگه داشتن یا لمس پیام)
                   />
                 </div>
               </div>

@@ -501,8 +501,9 @@ const BUBBLE_TONE = {
   other: "bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
   owner: "bg-[#dbeafe] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
   private: "border border-indigo-200 border-e-[3px] border-e-indigo-400 bg-indigo-50 text-slate-800",
-  auto: "border border-green-200 border-s-4 border-s-green-500 bg-green-50 text-slate-800",
-  smart: "border border-primary/30 border-s-4 border-s-primary bg-primary/5 text-slate-800",
+  // پاسخ خودکار و دستیار هوشمند مثل پیام ربات در تلگرام: همان حباب سفید، فقط برچسب کوچک رنگی بالای متن
+  auto: "bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
+  smart: "bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
   p24: "border-none bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
 };
 
@@ -2093,7 +2094,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // Telegram: 17px corners, 6px on the sender's side between bubbles of one group; the last one grows the tail
   // voice messages keep their tail too (Telegram); photos/videos are clipped to the bubble, so they do not
   const hasBubbleTail =
-    (!hasAttachments || isVoiceOnlyMessage) && !isMediaOnlyMessage && !replacementOffer && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24");
+    (!hasAttachments || isVoiceOnlyMessage) && !isMediaOnlyMessage && !replacementOffer && !hasNextInGroup && (bubbleTone === "owner" || bubbleTone === "other" || bubbleTone === "p24" || bubbleTone === "auto" || bubbleTone === "smart");
   const tailOnStart = isMine && !isP24System;
   const bubbleShapeClass = classNames(
     "rounded-[17px]",
@@ -2139,11 +2140,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // رنگ ساعت و تیک
   const tsToneClass = isMediaOnlyMessage
     ? "text-white/95"
-    : bubbleTone === "smart"
-      ? "text-primary opacity-90"
-      : bubbleTone === "auto"
-        ? "text-green-600 opacity-90"
-        : bubbleTone === "private"
+    : bubbleTone === "private"
           ? "text-indigo-500 opacity-[0.85]"
           : bubbleTone === "owner"
             ? "text-primary/70"
@@ -2577,10 +2574,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         {showBotReplyStyle && !isP24System && (
           <div
             className={classNames(
-              "mb-1 inline-flex w-fit items-center gap-1.5 rounded-[20px] border px-2 py-[3px] text-[0.7rem] font-semibold tracking-[0.02em] md:mb-2 md:px-2.5 md:py-1 md:text-xs",
+              "mb-0.5 flex w-fit max-w-full items-center gap-1 text-[12.5px] font-semibold leading-[18px]",
               isSmartIntake
-                ? "message-item__auto-reply-badge--smart-intake max-w-full border-primary/30 bg-primary/10 text-primary [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
-                : "border-green-200 bg-green-50 text-green-700",
+                ? "message-item__auto-reply-badge--smart-intake text-primary [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
+                : "text-green-600",
               isMediaOnlyMessage &&
                 `!m-0 box-border w-full max-w-full rounded-t-[18px] rounded-b-none border-none bg-none !px-3.5 !pb-1.5 !pt-2 ${isMine ? "bg-[#ebeffe]" : "bg-white"}`
             )}

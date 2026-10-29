@@ -98,19 +98,37 @@ export function voiceCallReasonText(reason, nextAvailableAt) {
  * آیا در این گفتگو می‌شود تماس گرفت؟
  * null یعنی دکمه اصلاً نشان داده نشود (سرویس نیست یا قابلیت برای این گفتگو نیست).
  */
+const eligibilityCacheKey = (ticketId) => `vc_eligibility:${ticketId}`;
+
+/**
+ * The last answer for this chat, kept on the device: the header's call button and the call
+ * bubbles' «call again» show at once instead of after the request (the server checks again when
+ * a call actually starts). undefined = never asked on this device.
+ */
+export function readCachedVoiceCallEligibility(ticketId) {
+  if (!ticketId) return undefined;
+  const hit = getCacheSync(eligibilityCacheKey(ticketId), { allowStale: true });
+  if (!hit || !("data" in hit)) return undefined;
+  const e = hit.data;
+  return e ? { ...e, reasonText: e.allowed ? "" : voiceCallReasonText(e.reason, e.nextAvailableAt) } : null;
+}
+
 export async function getVoiceCallEligibility(ticketId) {
   try {
     const data = await request(`/tickets/${ticketId}/voice-call/eligibility`);
-    if (typeof data?.allowed !== "boolean") return null;
-    if (!data.allowed && HIDDEN_REASONS.has(data.reason)) return null;
-    return {
-      allowed: data.allowed,
-      reason: data.reason || null,
-      nextAvailableAt: data.nextAvailableAt ?? null,
-      patientCanCall: data.patientCanCall ?? null,
-      role: data.role ?? null,
-      reasonText: data.allowed ? "" : voiceCallReasonText(data.reason, data.nextAvailableAt),
-    };
+    let result = null;
+    if (typeof data?.allowed === "boolean" && !(!data.allowed && HIDDEN_REASONS.has(data.reason))) {
+      result = {
+        allowed: data.allowed,
+        reason: data.reason || null,
+        nextAvailableAt: data.nextAvailableAt ?? null,
+        patientCanCall: data.patientCanCall ?? null,
+        role: data.role ?? null,
+        reasonText: data.allowed ? "" : voiceCallReasonText(data.reason, data.nextAvailableAt),
+      };
+    }
+    setCache(eligibilityCacheKey(ticketId), result && { ...result, reasonText: undefined }).catch(() => {});
+    return result;
   } catch {
     return null;
   }
