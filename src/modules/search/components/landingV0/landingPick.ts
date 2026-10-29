@@ -145,7 +145,8 @@ export const cardAddress = (raw: unknown, hereCity = ''): string => {
   let rest = comma < 0 ? first : first.slice(comma + 1).trim();
   if (city && !rest.startsWith(city)) rest = `${city}، ${rest}`;
   // the city as a word only: «تهرانپارس» is a part of Tehran, not Tehran (review 2026-10-30)
-  if (hereCity && new RegExp(`^${hereCity}(?=$|[\\s،,])`).test(rest)) rest = rest.slice(hereCity.length).replace(/^[\s،,]+/, '');
+  if (hereCity && rest.startsWith(hereCity) && /^($|[\s،,])/.test(rest.slice(hereCity.length)))
+    rest = rest.slice(hereCity.length).replace(/^[\s،,]+/, '');
   return rest;
 };
 

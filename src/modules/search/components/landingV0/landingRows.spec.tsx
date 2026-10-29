@@ -445,9 +445,27 @@ describe('DR-56 rows on the in-person landing', () => {
         .map(b => b.textContent),
     ).toEqual(['تجریش', 'ونک']);
     fireEvent.click(within(all).getByText('ونک'));
+    // on a phone the list's own closing is a history step: it must not cancel the opening (review 2026-10-30)
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await screen.findByTestId('landing-areas-list');
     const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click' && e.event.block_id === 'areas');
     expect(click.event).toMatchObject({ item_id: 'vanak', via: 'all' });
+  });
+
+  it('drops the neighbourhood sheet when the visitor goes Back before it opens', async () => {
+    renderRows();
+    const row = await screen.findByTestId('landing-row-areas');
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
+    fireEvent.click(within(row).getByTestId('landing-see-all'));
+    fireEvent.click(within(screen.getByTestId('landing-row-areas-all')).getByText('ونک'));
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate')); // the list closing
+      window.dispatchEvent(new PopStateEvent('popstate')); // the visitor's own Back
+    });
+    await new Promise(r => setTimeout(r, 500));
+    expect(screen.queryByTestId('landing-areas-list')).toBeNull();
   });
 
   it('lists the visitor’s bookmarked doctors low on the page, and nothing without any or signed out', async () => {

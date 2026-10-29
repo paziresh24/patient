@@ -478,7 +478,12 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
       {!isConsult && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
       {!isConsult && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {randomSpecialty && (
-        <div ref={randomNearRef} data-testid="landing-random-slot">
+        // no gap of its own while it is empty (the next box keeps the usual one)
+        <div
+          ref={randomNearRef}
+          data-testid="landing-random-slot"
+          className={picked.random.length || (randomQuery.isLoading && randomQuery.fetchStatus !== 'idle') ? '' : '!mt-0'}
+        >
           {picked.random.length > 0 ? (
             <DoctorRow
               id="random_specialty"
@@ -644,8 +649,17 @@ const Areas = ({
   const all = useModal();
   const [allOpened, setAllOpened] = useState(false);
   const openLater = useRef<number | undefined>(undefined);
+  // On a phone the list's own closing is a history step (useSheetHistory): that one pop is expected and must not
+  // cancel the opening it leads to (review 2026-10-30); a later Back does.
+  const ownPop = useRef(false);
   useEffect(() => {
-    const drop = () => window.clearTimeout(openLater.current);
+    const drop = (event?: Event) => {
+      if (event && ownPop.current) {
+        ownPop.current = false;
+        return;
+      }
+      window.clearTimeout(openLater.current);
+    };
     window.addEventListener('popstate', drop);
     return () => {
       drop();
@@ -690,10 +704,12 @@ const Areas = ({
     if (!fromAll) return handleOpen();
     // one sheet at a time: the list closes, then the neighbourhood's own sheet opens; dropped if the visitor goes
     // Back or leaves meanwhile (it would open over another page, review 2026-10-30)
-    all.handleClose();
     window.clearTimeout(openLater.current);
+    ownPop.current = true;
+    all.handleClose();
     const from = window.location.pathname;
     openLater.current = window.setTimeout(() => {
+      ownPop.current = false;
       if (window.location.pathname === from) handleOpen();
     }, 350);
   };
