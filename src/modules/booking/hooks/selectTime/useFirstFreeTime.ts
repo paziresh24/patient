@@ -15,6 +15,8 @@ interface UseFirstFreeTime {
   /** `status`: getFreeTurn's code; undefined when the request itself failed. */
   onError?: (errorText: string, status?: number) => void;
   onEvent?: (data: string) => void;
+  /** Drop errors that arrive after this time step unmounted (config.inlineOnBookingError profiles only). */
+  ignoreLateErrors?: boolean;
 }
 
 type FirstFreeTime = {
@@ -26,7 +28,16 @@ type FirstFreeTime = {
   status?: number;
 };
 
-export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, enabled = true, onError, onEvent }: UseFirstFreeTime) => {
+export const useFirstFreeTime = ({
+  centerId,
+  serviceId,
+  userCenterId,
+  serverId,
+  enabled = true,
+  onError,
+  onEvent,
+  ignoreLateErrors = false,
+}: UseFirstFreeTime) => {
   const getFreeTurn = useGetFreeTurn();
   const isWebView = useWebView();
   const isApplication = useApplication();
@@ -64,7 +75,7 @@ export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, 
         setData(dataFormatted);
         return dataFormatted;
       }
-      mounted.current && onError && onError(data.message, status);
+      (mounted.current || !ignoreLateErrors) && onError && onError(data.message, status);
       setData({});
       return {
         message: data.message,
@@ -74,7 +85,7 @@ export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, 
         if (error.code == 'ERR_NETWORK' || error.response?.status == 429) {
           const message = `متأسفانه در دقایق گذشته، درخواست های زیادی ارسال کرده‌اید و به سقف مجاز رسیده‌اید.
 لطفاً چند دقیقه صبر کنید و دوباره تلاش کنید.`;
-          mounted.current && onError && onError(message);
+          (mounted.current || !ignoreLateErrors) && onError && onError(message);
           return {
             message: message,
           };

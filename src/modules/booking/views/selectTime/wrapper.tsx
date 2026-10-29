@@ -10,6 +10,7 @@ interface SelectTimeWrapperProps extends BaseInfo {
   onFirstFreeTimeError?: (errorText: string, status?: number) => void;
   events?: Events;
   showOnlyFirstFreeTime?: boolean;
+  ignoreLateErrors?: boolean;
   onChangeTimeId?: (freeTurnInfo: FreeTurnInfo) => void;
 }
 

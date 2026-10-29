@@ -906,6 +906,8 @@ const BookingSteps = (props: BookingStepsProps) => {
             serverId: center?.server_id ?? '',
             userCenterId: service?.user_center_id ?? center?.user_center_id,
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
+            // Dr. Taheri only: a late answer for a time step already left must not show its error (other doctors unchanged)
+            ignoreLateErrors: !!localSpecialistsConfig?.inlineOnBookingError,
             onFirstFreeTimeError: (errorText: string, status?: number) => {
               setFirstFreeTimeErrorText(errorText);
               const inline = !!localSpecialistsConfig?.inlineOnBookingError;
