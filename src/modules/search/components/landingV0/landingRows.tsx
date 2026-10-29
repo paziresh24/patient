@@ -595,7 +595,15 @@ const Areas = ({
     if (!specialties.length) return null;
     // Until it is near the screen: a marker the observer watches. Then a skeleton while its sources load, and
     // nothing at all if the city has no neighbourhood pages.
-    if (!near) return <div ref={nearRef} data-testid="landing-areas-pending" />;
+    // The marker is the box's own skeleton, so its room is there before the box: a visitor scrolling fast never
+    // sees it pushed in (live 2026-10-29: CLS 0.276 once, on a cold cache). A city without neighbourhood pages
+    // loses the room while it is still 600px below the screen.
+    if (!near)
+      return (
+        <div ref={nearRef} data-testid="landing-areas-pending">
+          <ListSkeleton title={AREAS_TITLE} chips />
+        </div>
+      );
     const sourcesLoading = lists.slice(0, AREA_SOURCES).some(q => q.isLoading && q.fetchStatus !== 'idle');
     return sourcesLoading ? <ListSkeleton title={AREAS_TITLE} chips /> : null;
   }
