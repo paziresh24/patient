@@ -121,7 +121,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     isInPersonView,
     responseData,
     area,
-  } = useSearch();
+  } = useSearch({ enabled: !error });
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const geoLocation = useSearchStore(state => state.geoLocation);

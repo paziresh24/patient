@@ -99,4 +99,27 @@ describe('useSearchAutoRetry', () => {
     act(() => void jest.advanceTimersByTime(3000));
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it('keys the guard by query string too: two URLs with different queries have separate budgets', () => {
+    const reload = jest.fn();
+    window.history.pushState({}, '', '/s/ir/dr?page=1');
+    const first = renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    first.unmount();
+    window.history.pushState({}, '', '/s/ir/dr?page=2');
+    renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('fails safe when reading works but writing fails: no automatic reload', () => {
+    const setSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    const reload = jest.fn();
+    renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(20000));
+    expect(reload).not.toHaveBeenCalled();
+    setSpy.mockRestore();
+  });
 });

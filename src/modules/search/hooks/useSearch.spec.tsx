@@ -7,7 +7,13 @@ let mockRequest: { data: any; isLoading: boolean; isSuccess: boolean; isError: b
 
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 jest.mock('@/common/apis/services/config/baseInfo', () => ({ useGetBaseInfo: () => ({ data: undefined }) }));
-jest.mock('@/common/apis/services/search/search', () => ({ useSearch: () => mockRequest }));
+const mockUseSearchRequest = jest.fn();
+jest.mock('@/common/apis/services/search/search', () => ({
+  useSearch: (...args: any[]) => {
+    mockUseSearchRequest(...args);
+    return mockRequest;
+  },
+}));
 
 const doctors = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ _id: `${prefix}${i}` }));
 const response = (result: any[], page = 1) => ({
@@ -133,5 +139,23 @@ describe('useSearch — «نوبت حضوری» filter shows in-person booking o
     expect(result.current.isInPersonView).toBeFalsy();
     expect(result.current.result[0]).toEqual(card);
     expect((result.current.searchConsultResponseData as any).search.result[0]._id).toBe('p');
+  });
+});
+
+describe('useSearch — enabled option', () => {
+  beforeEach(() => {
+    mockUseSearchRequest.mockClear();
+    mockRouter = { query: { params: ['tehran'] }, asPath: '/s/tehran/' };
+    mockRequest = { data: undefined, isLoading: false, isSuccess: false, isError: false, error: null, refetch: jest.fn() };
+  });
+
+  it('disables the client request when asked to (the page is showing the error state)', () => {
+    renderHook(() => useSearch({ enabled: false }));
+    expect(mockUseSearchRequest.mock.calls[0][1]).toMatchObject({ enabled: false });
+  });
+
+  it('stays enabled by default', () => {
+    renderHook(() => useSearch());
+    expect(mockUseSearchRequest.mock.calls[0][1]?.enabled ?? true).toBe(true);
   });
 });
