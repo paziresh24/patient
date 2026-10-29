@@ -24,7 +24,12 @@ import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
 import Recommend from '../components/recommend';
 import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
-import { LocalPrivateSpecialistsRecommend } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
+import {
+  LocalPrivateSpecialistsList,
+  LocalPrivateSpecialistsRecommend,
+} from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
+import BookingErrorInline from '@/modules/samanBooking/localPrivateSpecialists/BookingErrorInline';
+import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
 
 // Booking Steps
 import Wrapper from '../components/wrapper';
@@ -74,6 +79,7 @@ import { defaultMessengers } from '../constants/defaultMessengers';
 import { reformattedCentersProperty } from '../functions/reformattedCentersProperty';
 import { reformattedServicesProperty } from '../functions/reformattedServicesProperty';
 import {
+  getScopedInPersonAvailability,
   isCenterBookingAvailable,
   mapSamanAvailabilityToCenters,
 } from '../functions/mapSamanAvailabilityToCenters';
@@ -214,6 +220,15 @@ const BookingSteps = (props: BookingStepsProps) => {
   const birthDateInputValue = useRef<any>(null);
   const [insuranceName, setInsuranceName] = useState('');
   const [firstFreeTimeErrorText, setFirstFreeTimeErrorText] = useState('');
+  // config.inlineOnBookingError: the getFreeTurn error shown in the page (no bottom sheet).
+  const [inlineFreeTurnError, setInlineFreeTurnError] = useState<{ message: string; status?: number } | null>(null);
+  // config.inlineOnBookingError: no in-person center bookable now → the suggestion under the closed centers too.
+  const showInlineClosedSuggestion =
+    !!localSpecialistsConfig?.inlineOnBookingError &&
+    !customize?.partnerKey &&
+    !!samanAvailability.data &&
+    !!enrichedCenters?.length &&
+    !getScopedInPersonAvailability(enrichedCenters, samanAvailability.data).bookingAvailable;
   /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
   // موقتاً برای همه پزشکان غیرفعال شد (برای فعال‌سازی دوباره خط زیر را برگردانید)
   // const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
@@ -262,6 +277,7 @@ const BookingSteps = (props: BookingStepsProps) => {
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
   const [step, setStep] = useState<Step>(defaultStep?.step ?? 'SELECT_CENTER');
+  useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
   const centerBookingSettingsQuery = useSamanCenterBookingSettings(center?.id, center?.user_center_id, {
     enabled: !!center?.id && !!center?.user_center_id && step !== 'SELECT_CENTER',
   });
@@ -704,6 +720,11 @@ const BookingSteps = (props: BookingStepsProps) => {
     };
   }, [step]);
 
+  // The inline error holds no turn, so «زمان شما … به پایان رسیده است» must not open over it.
+  useEffect(() => {
+    if (inlineFreeTurnError) clearTimeout(getTurnTimeout.current);
+  }, [inlineFreeTurnError]);
+
   const getInsuranceList = () => {
     let insurances: any[] = [];
     if (!isEmpty(getNationalCodeConfirmation.data?.data?.info?.insurances)) {
@@ -810,6 +831,17 @@ const BookingSteps = (props: BookingStepsProps) => {
           }}
         />
       )}
+      {step === 'SELECT_CENTER' && showInlineClosedSuggestion && (
+        <div className="flex flex-col mt-4" data-testid="booking-closed-inline">
+          <DemandLine text={localSpecialistsConfig?.demandLine} />
+          <LocalPrivateSpecialistsList
+            config={localSpecialistsConfig!}
+            ownSlug={slug}
+            placement="booking-closed"
+            eventFields={localSpecialistsConfig?.demandLine ? { demand_line: true } : undefined}
+          />
+        </div>
+      )}
       {step === 'SELECT_SERVICES' && (
         <Wrapper
           title="انتخاب خدمت"
@@ -829,7 +861,17 @@ const BookingSteps = (props: BookingStepsProps) => {
           }}
         />
       )}
-      {step === 'SELECT_TIME' && (
+      {step === 'SELECT_TIME' && inlineFreeTurnError && localSpecialistsConfig && (
+        <BookingErrorInline
+          config={localSpecialistsConfig}
+          ownSlug={slug}
+          message={inlineFreeTurnError.message}
+          status={inlineFreeTurnError.status}
+          centerId={center?.id}
+          support={mmdpClinicSupportLink}
+        />
+      )}
+      {step === 'SELECT_TIME' && !inlineFreeTurnError && (
         <Wrapper
           title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفت‌وگو' : 'انتخاب زمان نوبت'}
           Component={SelectTimeWrapper}
@@ -863,13 +905,16 @@ const BookingSteps = (props: BookingStepsProps) => {
             serverId: center?.server_id ?? '',
             userCenterId: service?.user_center_id ?? center?.user_center_id,
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
-            onFirstFreeTimeError: (errorText: string) => {
+            onFirstFreeTimeError: (errorText: string, status?: number) => {
               setFirstFreeTimeErrorText(errorText);
+              const inline = !!localSpecialistsConfig?.inlineOnBookingError;
               sendGaEvent({
-                action: 'load-errormodal',
+                // no modal on the inline path — its own action, so «load-errormodal» keeps counting modals only
+                action: inline ? 'load-error-inline' : 'load-errormodal',
                 category: `${center.city}`,
                 label: `${profile?.expertises?.[0]?.expertise_groups?.[0]?.name ?? ''}`,
               });
+              if (inline) return setInlineFreeTurnError({ message: errorText, status });
               handleOpenRecommendModal();
             },
             events: {

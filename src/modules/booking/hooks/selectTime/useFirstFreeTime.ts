@@ -4,7 +4,7 @@ import useApplication from '@/common/hooks/useApplication';
 import useWebView from '@/common/hooks/useWebView';
 import axios from 'axios';
 import pick from 'lodash/pick';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface UseFirstFreeTime {
   centerId: string;
@@ -12,7 +12,8 @@ interface UseFirstFreeTime {
   userCenterId: string;
   serverId: string;
   enabled?: boolean;
-  onError?: (errorText: string) => void;
+  /** `status`: getFreeTurn's code; undefined when the request itself failed. */
+  onError?: (errorText: string, status?: number) => void;
   onEvent?: (data: string) => void;
 }
 
@@ -30,6 +31,15 @@ export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, 
   const isWebView = useWebView();
   const isApplication = useApplication();
   const [data, setData] = useState<FirstFreeTime>({});
+  // A slow answer for a time step the patient already left (Back, another center) must not report an error over
+  // the step they are on now — nor over a new request for the same center (it would hide a free turn).
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     enabled && getFirstFreeTime();
@@ -54,7 +64,7 @@ export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, 
         setData(dataFormatted);
         return dataFormatted;
       }
-      onError && onError(data.message);
+      mounted.current && onError && onError(data.message, status);
       setData({});
       return {
         message: data.message,
@@ -64,7 +74,7 @@ export const useFirstFreeTime = ({ centerId, serviceId, userCenterId, serverId, 
         if (error.code == 'ERR_NETWORK' || error.response?.status == 429) {
           const message = `متأسفانه در دقایق گذشته، درخواست های زیادی ارسال کرده‌اید و به سقف مجاز رسیده‌اید.
 لطفاً چند دقیقه صبر کنید و دوباره تلاش کنید.`;
-          onError && onError(message);
+          mounted.current && onError && onError(message);
           return {
             message: message,
           };

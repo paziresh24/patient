@@ -31,6 +31,7 @@ import PlasmicServicesWrapper from '.plasmic/Services';
 import { Fragment2 } from '@/common/fragment/fragment2';
 import {
   formatSamanAvailabilityTime,
+  getClosedInPersonCenterName,
   getScopedInPersonAvailability,
   getScopedOnlineVisitAvailability,
   mapSamanAvailabilityToCenters,
@@ -194,6 +195,10 @@ export const Services = ({
     () => getScopedInPersonAvailability(centers, samanAvailability.data),
     [centers, samanAvailability.data],
   );
+  const closedInPersonCenterName = useMemo(
+    () => getClosedInPersonCenterName(centers, samanAvailability.data),
+    [centers, samanAvailability.data],
+  );
   // «دبّه» box under the release time of the full card (rollout only, see dabbehOn).
   const dabbehEntry = dabbehOn
     ? {
@@ -212,6 +217,10 @@ export const Services = ({
     () => getScopedOnlineVisitAvailability(centers, samanAvailability.data),
     [centers, samanAvailability.data],
   );
+  const inPersonReopensFirst =
+    !!scopedInPerson.nearestAvailableTime &&
+    (!scopedOnlineVisit.nearestAvailableTime ||
+      new Date(scopedInPerson.nearestAvailableTime).getTime() <= new Date(scopedOnlineVisit.nearestAvailableTime).getTime());
 
   // consult_active_booking (onlineVisit.enabled) is legacy — profile UI uses centers API (5532) + Saman.
   const hasPresence =
@@ -473,6 +482,11 @@ export const Services = ({
           // and the new unnamed banner render together here — the new banner is left exactly as
           // it was, the old card is just no longer suppressed.
           dabbeh={dabbehEntry}
+          demandLine={localSpecialistsConfig?.demandLine}
+          // the time shown is the earliest of in-person and online; name the clinic only when it is the clinic's
+          closedCenterName={
+            localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined
+          }
           showSubstituteDoctor={!localSpecialistsConfig}
         />
         {localSpecialistsConfig ? (
@@ -551,6 +565,8 @@ export const Services = ({
               inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
               dabbeh={dabbehEntry}
+              demandLine={localSpecialistsConfig?.demandLine}
+              closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
             />
           ) : (
             <Presence

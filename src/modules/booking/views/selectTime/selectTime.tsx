@@ -23,7 +23,7 @@ interface SelectTimeProps extends BaseInfo {
     forceClick: boolean;
   }) => void;
   loading?: boolean;
-  onFirstFreeTimeError?: (errorText: string) => void;
+  onFirstFreeTimeError?: (errorText: string, status?: number) => void;
   events?: Events;
   showOnlyFirstFreeTime?: boolean;
 }
