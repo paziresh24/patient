@@ -159,10 +159,25 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const ground = document.createElement("div");
       ground.className = "hami-drm-ground";
       ground.style.background = getComputedStyle(root).backgroundColor;
-      list.prepend(video, ground);
+      // both sit in a frame exactly as tall as the messages, clipping them: the video (two screens
+      // tall) must not make the list scroll further than its content
+      const wrap = document.createElement("div");
+      wrap.className = "hami-drm-wrap";
+      wrap.append(video, ground);
+      list.prepend(wrap);
+      const contentHeight = () => {
+        let h = 0;
+        for (const c of list.children) if (c !== wrap) h = Math.max(h, c.offsetTop + c.offsetHeight);
+        return Math.max(list.clientHeight, h + (parseFloat(getComputedStyle(list).paddingBottom) || 0));
+      };
+      const fitWrap = () => {
+        const h = contentHeight();
+        if (wrap.offsetHeight !== Math.round(h)) wrap.style.height = `${h}px`;
+        return h;
+      };
+      fitWrap();
       cleanups.push(() => {
-        video.remove();
-        ground.remove();
+        wrap.remove();
         Object.assign(list.style, mlPrev);
       });
 
@@ -257,7 +272,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         for (const it of L.items.filter((i) => i.inHeader)) {
           const sy = it.y + mr.top;
           for (const b of list.children) {
-            if (b === video || b === ground) continue;
+            if (b === wrap) continue;
             const br = b.getBoundingClientRect();
             const sx = it.x + mr.left;
             if (br.right <= sx || br.left >= sx + it.w || br.bottom <= sy || br.top >= sy + it.h) continue;
@@ -318,10 +333,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           const list2 = own.get(h);
           rec.bg.style.clipPath = list2 ? clipOf(h.offsetWidth, h.offsetHeight, list2) : "";
         }
-        const gh = Math.max(list.scrollHeight, list.clientHeight);
+        const gh = fitWrap();
         ground.style.height = `${gh}px`;
         const groundHoles = L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => [i.x, i.y, i.w, i.h]);
-        ground.style.clipPath = groundHoles.length ? clipOf(list.scrollWidth, gh, groundHoles) : "";
+        ground.style.clipPath = groundHoles.length ? clipOf(list.clientWidth, gh, groundHoles) : "";
         // the fade under the header (a ::before gradient) is painted above the video too
         const fade = root.querySelector(".chat-page__top-overlay");
         if (fade) {
@@ -390,7 +405,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const targetWindow = () => {
         const vh = list.clientHeight;
         const ahead = Math.max(-vh * 0.45, Math.min(vh * 0.45, velocity * 400));
-        const maxTop = Math.max(0, list.scrollHeight - winH);
+        const maxTop = Math.max(0, fitWrap() - winH);
         return Math.max(0, Math.min(maxTop, Math.round(viewTop() + vh / 2 - winH / 2 + ahead)));
       };
       const nearEdge = (L) => {
@@ -433,6 +448,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         busy = true;
         tickNo++;
         try {
+          if (tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
           const still = performance.now() - lastScrollAt > 120;
           let want = null;
           if (!shownL && !pendingL) want = targetWindow();

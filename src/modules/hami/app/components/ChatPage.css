@@ -92,11 +92,19 @@
   color: transparent !important;
   filter: none !important;
 }
+.chat-page .hami-drm-wrap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  overflow: hidden;
+  z-index: -1;
+  pointer-events: none;
+}
 .chat-page .hami-drm-live {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: -2;
   object-fit: fill;
   pointer-events: none;
 }
@@ -108,7 +116,6 @@
   left: 0;
   top: 0;
   width: 100%;
-  z-index: -1;
   pointer-events: none;
 }
 .chat-page .hami-drm-bg {
