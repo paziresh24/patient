@@ -27,15 +27,20 @@ export const landingAddress = (pathname: string, search: string) => {
 };
 const here = () => landingAddress(window.location.pathname, window.location.search);
 
-export const track = (type: string, event: Record<string, unknown>) => {
-  send(type, event);
-  // Only a click that leaves the landing can come back (a chip that opens a sheet, a refused «نزدیک من» cannot).
-  if (type !== 'landing_item_click' || typeof window === 'undefined' || !event.target_url) return;
+/** Keeps a click that leaves the landing, for `landing_back` (track does it; «نزدیک من» once its address is known). */
+export const rememberClick = (event: Record<string, unknown>) => {
+  if (typeof window === 'undefined' || !event.target_url) return;
   try {
     window.sessionStorage.setItem(LAST_CLICK, JSON.stringify({ event, from: here(), at: Date.now(), y: window.scrollY }));
   } catch {
     // Private mode without storage: no back measurement for this visitor.
   }
+};
+
+export const track = (type: string, event: Record<string, unknown>) => {
+  send(type, event);
+  // Only a click that leaves the landing can come back (a chip that opens a sheet, a refused «نزدیک من» cannot).
+  if (type === 'landing_item_click') rememberClick(event);
 };
 
 /**
@@ -76,6 +81,8 @@ const restoreScroll = (y: number | undefined) => {
   const stop = () => (moved = true);
   window.addEventListener('wheel', stop, { once: true, passive: true });
   window.addEventListener('touchstart', stop, { once: true, passive: true });
+  window.addEventListener('keydown', stop, { once: true });
+  window.addEventListener('mousedown', stop, { once: true });
   [0, 300, 800].forEach(ms =>
     setTimeout(() => {
       // eslint-disable-next-line no-undef -- DOM lib type; this repo's eslint env predates it

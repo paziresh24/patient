@@ -2,7 +2,7 @@ const sendEvent = jest.fn();
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
 jest.mock('next/router', () => ({ useRouter: () => ({ events: { on: jest.fn(), off: jest.fn() } }) }));
 
-import { landingAddress, reportBack, track } from './landingTrack';
+import { landingAddress, rememberClick, reportBack, track } from './landingTrack';
 
 const ctx = { variant: 'v0', template: 'presence_city', city: 'tehran' };
 const backs = () => sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_back');
@@ -61,5 +61,14 @@ describe('DR-56 — Back after a click on the landing', () => {
     go('/s/tehran/?text=y');
     go('/s/tehran/');
     expect(reportBack(true)).toBe(1234);
+  });
+
+  it('«نزدیک من»: a Back from the list it opened is measured once its address is known', () => {
+    track('landing_item_click', { ...ctx, block_id: 'quick_actions', item_id: 'near_me' });
+    rememberClick({ ...ctx, block_id: 'quick_actions', item_id: 'near_me', target_url: '/s/?lat=1&lon=2' });
+    go('/s/?lat=1&lon=2');
+    go('/s/tehran/');
+    reportBack(true);
+    expect(backs().map(b => b.event.item_id)).toEqual(['near_me']);
   });
 });

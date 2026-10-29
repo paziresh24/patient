@@ -39,7 +39,7 @@ import {
   SYMPTOM_VISIBLE,
 } from './landingContent';
 import { LandingBox, LandingRows } from './landingRows';
-import { Impression, LandingCtx, track, useBackReport } from './landingTrack';
+import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
   applyPreviewParam,
@@ -258,6 +258,8 @@ export const LandingV0Top = () => {
                     setCity({ id: '-1', name: 'همه شهرها', en_slug: 'ir', province_id: '-1', is_aroundme: true });
                     setGeoLocation({ lat, lon });
                     const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
+                    // The click was sent before the address existed: keep it now, so a Back from the list is measured.
+                    rememberClick({ ...ctx, block_id: 'quick_actions', item_type: 'action', item_id: action.id, item_position: i + 1, target_url: href });
                     router.push(href, undefined, { shallow: true, scroll: true });
                   },
                   error => {
