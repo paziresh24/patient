@@ -226,9 +226,15 @@ describe('DR-56 landing v0 on the page', () => {
     const { presenceSymptoms, SYMPTOM_STRIP } = require('./landingContent');
     render(<LandingV0Top />);
     const box = await screen.findByTestId('landing-symptoms');
-    const strip = within(box).getAllByRole('link').filter(link => params(link).get('lb') === 'symptom');
+    const strip = within(box)
+      .getAllByRole('link')
+      .filter(link => params(link).get('lb') === 'symptom');
     expect(strip.map(l => l.textContent)).toEqual(presenceSymptoms.slice(0, SYMPTOM_STRIP));
+    // no sheet is mounted until it is first opened; a box whose strip holds all its items has no «مشاهدهٔ همه»
     expect(screen.queryByTestId('sheet')).toBeNull();
+    expect(screen.queryByTestId('landing-symptoms-all')).toBeNull();
+    expect(within(screen.getByTestId('landing-services-paraclinic')).queryByTestId('landing-see-all')).toBeNull();
+    push.mockClear();
     fireEvent.click(within(box).getByTestId('landing-see-all'));
     const sheet = within(screen.getByTestId('landing-symptoms-all')).getAllByRole('link');
     expect(sheet.map(l => l.textContent)).toEqual(presenceSymptoms);
@@ -238,7 +244,10 @@ describe('DR-56 landing v0 on the page', () => {
     fireEvent.click(sheet[30]);
     const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click');
     expect(click.event).toMatchObject({ block_id: 'symptom', item_id: presenceSymptoms[30], item_position: 31, via: 'all' });
+    // the sheet closes first and the page changes after its slide (iOS puts the page back when a sheet closes)
     expect(screen.queryByTestId('sheet')).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => expect(push).toHaveBeenCalledWith(sheet[30].getAttribute('href'), undefined, { shallow: true, scroll: true }));
   });
   it('finds the city of the titles even before the city table arrives', () => {
     const { commonSuffix } = load();

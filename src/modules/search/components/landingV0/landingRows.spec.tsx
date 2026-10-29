@@ -61,6 +61,8 @@ jest.mock('@/common/components/atom/modal', () => ({
   __esModule: true,
   default: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null),
 }));
+const routerPush = jest.fn();
+jest.mock('next/router', () => ({ useRouter: () => ({ push: routerPush }) }));
 jest.mock('next/link', () => ({
   __esModule: true,
   default: ({ href, children, onClick, className }: any) => (

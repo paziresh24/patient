@@ -32,7 +32,7 @@ export const landingReserveScript = (percent: number): string =>
 
 /**
  * Measured on a local build against the live API (2026-10-29, v1.5): the top blocks (quick actions and the two-row
- * symptom strip, with the space under them, 260–276px) and the specialty tile strip with the space above it (182px)
+ * symptom strip, with the space under them: 260–276px from 360px up, 296px at 320px where labels wrap) and the specialty tile strip with the space above it (182px)
  * are the same height at every width now that no box wraps its items; plus the first doctor row's fixed room
  * (23.25rem: a card with its online-price line, landingRows). The slot holds the whole landing, so a larger room than
  * the screen costs nothing: it only has to cover what is on screen first.
@@ -42,6 +42,7 @@ const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(458px + ${FIRST_ROW})}
+@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(478px + ${FIRST_ROW})}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */

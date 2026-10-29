@@ -5,12 +5,15 @@ import Text from '@/common/components/atom/text';
 import { ChevronIcon } from '@/common/components/icons/chevron';
 import useModal from '@/common/hooks/useModal';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { SEE_ALL } from './landingContent';
 
 /** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
 export const CHIP = '!py-2.5 !px-3.5 !text-sm';
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
+/** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
+const SHEET_CLOSE_MS = 350;
 
 /**
  * One box per block, its «مشاهدهٔ همه» inside the box's own header (owner, 2026-10-29: on desktop a bare «همه»
@@ -53,7 +56,7 @@ export const LandingBox = ({
       ) : (
         onAll && (
           // no page of its own: «مشاهدهٔ همه» opens the whole list in a sheet (ItemsBox)
-          <button type="button" className={ALL_LINK} onClick={onAll} data-testid="landing-see-all">
+          <button type="button" className={ALL_LINK} onClick={onAll} aria-haspopup="dialog" data-testid="landing-see-all">
             {SEE_ALL}
             <ChevronIcon dir="left" />
           </button>
@@ -121,7 +124,7 @@ type ItemClick = (item: BoxItem, position: number, fromAll: boolean) => void;
  * An icon in a soft square and the name under it, at most two lines (Snapp Doctor style, owner 2026-10-29). Sized so
  * a phone shows four and a part of the fifth: the cut tile is what says the strip scrolls.
  */
-const Tile = ({ item, onClick }: { item: BoxItem; onClick: () => void }) => (
+const Tile = ({ item, onClick }: { item: BoxItem; onClick: (event: { preventDefault: () => void }) => void }) => (
   <Link
     href={item.href}
     shallow
@@ -143,7 +146,15 @@ const Tile = ({ item, onClick }: { item: BoxItem; onClick: () => void }) => (
   </Link>
 );
 
-const Chip = ({ item, onClick, chipClass }: { item: BoxItem; onClick: () => void; chipClass: string }) => (
+const Chip = ({
+  item,
+  onClick,
+  chipClass,
+}: {
+  item: BoxItem;
+  onClick: (event: { preventDefault: () => void }) => void;
+  chipClass: string;
+}) => (
   <Link href={item.href} shallow scroll onClick={onClick} className="shrink-0" data-testid="landing-chip">
     <Chips className={`${chipClass} ${CHIP}`}>{item.label}</Chips>
   </Link>
@@ -179,14 +190,28 @@ export const ItemsBox = ({
   onOpenAll?: () => void;
 }) => {
   const { handleOpen, handleClose, modalProps } = useModal();
+  const router = useRouter();
+  // The sheet is mounted on its first opening only: a landing has six of them, and a closed vaul sheet with its
+  // history hook is not free (sheetDialog.tsx does the same, docs/performance.md §3.8).
+  const [opened, setOpened] = useState(false);
   if (!items.length) return null;
   const strip = items.slice(0, visible ?? items.length);
-  const hasMore = items.length > strip.length || kind === 'chips';
+  // Only when the sheet has more than the strip (a box whose strip holds every item has no «مشاهدهٔ همه»).
+  const hasMore = items.length > strip.length;
+  const tap = (item: BoxItem, position: number, fromAll: boolean) => (event: { preventDefault: () => void }) => {
+    onItem(item, position, fromAll);
+    if (!fromAll) return;
+    // From the sheet: close it first, then go. On iOS the sheet puts the page back where it was when it closes, which
+    // would scroll the results page down if the page had already changed (review 2026-10-29).
+    event.preventDefault();
+    handleClose();
+    window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
+  };
   const one = (item: BoxItem, i: number, fromAll: boolean) =>
     kind === 'tiles' ? (
-      <Tile key={item.id} item={item} onClick={() => (onItem(item, i + 1, fromAll), fromAll && handleClose())} />
+      <Tile key={item.id} item={item} onClick={tap(item, i + 1, fromAll)} />
     ) : (
-      <Chip key={item.id} item={item} chipClass={chipClass} onClick={() => (onItem(item, i + 1, fromAll), fromAll && handleClose())} />
+      <Chip key={item.id} item={item} chipClass={chipClass} onClick={tap(item, i + 1, fromAll)} />
     );
   return (
     <LandingBox
@@ -197,6 +222,7 @@ export const ItemsBox = ({
         hasMore
           ? () => {
               onOpenAll?.();
+              setOpened(true);
               handleOpen();
             }
           : undefined
@@ -214,14 +240,20 @@ export const ItemsBox = ({
       >
         {strip.map((item, i) => one(item, i, false))}
       </Scroller>
-      <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
-        <div
-          className={kind === 'tiles' ? 'grid grid-cols-4 gap-x-2 gap-y-4 justify-items-center' : 'flex flex-wrap gap-2'}
-          data-testid={`${testId}-all`}
-        >
-          {items.map((item, i) => one(item, i, true))}
-        </div>
-      </Modal>
+      {opened && (
+        <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
+          <div
+            className={
+              kind === 'tiles'
+                ? 'grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-x-1 gap-y-4 justify-items-center'
+                : 'flex flex-wrap gap-2'
+            }
+            data-testid={`${testId}-all`}
+          >
+            {items.map((item, i) => one(item, i, true))}
+          </div>
+        </Modal>
+      )}
     </LandingBox>
   );
 };

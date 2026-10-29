@@ -616,17 +616,20 @@ const Areas = ({
         {/* a sideways strip, not a wall of names (owner, 2026-10-29) */}
         <Scroller count={chips.length} inner="grid grid-flow-col grid-rows-2 auto-cols-max gap-2 pb-1 overflow-x-auto no-scroll">
           {chips.map((a, i) => (
-            <Chips
+            // a real button: reachable by keyboard, now that the strip scrolls sideways
+            <button
+              type="button"
               key={a.value}
-              className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}
+              className="text-right shrink-0"
+              aria-haspopup="dialog"
               onClick={() => {
                 setArea({ value: a.value as string, title: String(a.title ?? '') });
                 onClick('areas', 'area', String(a.value), i + 1, '');
                 handleOpen();
               }}
             >
-              {a.title}
-            </Chips>
+              <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
+            </button>
           ))}
         </Scroller>
         <Modal title={area ? `پزشکان ${area.title}` : ''} {...modalProps} name="dr56-areas">
