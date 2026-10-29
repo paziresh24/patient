@@ -1,10 +1,11 @@
 import {
+  cardActions,
+  cardAddress,
   firstAddress,
   isPersonal,
   isPsychologist,
   isRecommended,
   pickCards,
-  primaryAction,
   rankCenters,
   samePath,
   shownBadges,
@@ -68,11 +69,20 @@ describe('DR-56 — which link of a card was clicked', () => {
 describe('DR-56 — card buttons, badges and centres', () => {
   const online = { title: 'ویزیت آنلاین', url: '/factor/v2/x', outline: false };
   const booking = { title: 'نوبت‌دهی', url: '/dr/x/', outline: true };
-  it('keeps one button: the booking on the in-person landing, the online visit on the online one, always filled', () => {
-    expect(primaryAction([online, booking], false)).toEqual([{ ...booking, outline: false }]);
-    expect(primaryAction([online, booking], true)).toEqual([online]);
-    expect(primaryAction([online], false)).toEqual([online]);
-    expect(primaryAction(undefined, false)).toEqual([]);
+  it('puts the online visit first and filled, the booking hollow beside it, on both landings (owner, 2026-10-29)', () => {
+    const rest = { ...booking, title: 'دریافت نوبت', outline: true };
+    expect(
+      cardActions([
+        { ...booking, outline: false },
+        { ...online, outline: false },
+      ]),
+    ).toEqual([{ ...online, outline: false }, rest]);
+    expect(cardActions([online, booking])).toEqual([{ ...online, outline: false }, rest]);
+  });
+  it('fills the one button a doctor has, and calls booking «دریافت نوبت»', () => {
+    expect(cardActions([booking])).toEqual([{ ...booking, title: 'دریافت نوبت', outline: false }]);
+    expect(cardActions([online])).toEqual([{ ...online, outline: false }]);
+    expect(cardActions(undefined)).toEqual([]);
   });
   it('drops the badges the row title already says', () => {
     expect(shownBadges([{ title: 'منتخب پذیرش24' }, { title: 'خوش برخورد' }], ['منتخب']).map(b => b.title)).toEqual(['خوش برخورد']);
@@ -96,6 +106,13 @@ describe('DR-56 — card buttons, badges and centres', () => {
 });
 
 describe('DR-56 — centre addresses (UX review 2026-10-29)', () => {
+  it("reads a doctor's «city,address» once, without the city twice", () => {
+    expect(cardAddress('تهران,تهران، محله سنگلج، خیابان وحدت')).toBe('تهران، محله سنگلج، خیابان وحدت');
+    expect(cardAddress('مشهد,خیابان احمدآباد|تهران,ونک')).toBe('مشهد، خیابان احمدآباد');
+    expect(cardAddress('خیابان ولی عصر')).toBe('خیابان ولی عصر');
+    expect(cardAddress('')).toBe('');
+  });
+
   it('shows the first address, not the raw «|»-joined field', () => {
     expect(firstAddress('|خیابان ولی عصر (عج)، بالاتر از میدان ونک')).toBe('خیابان ولی عصر (عج)، بالاتر از میدان ونک');
     expect(firstAddress('خیابان الف|خیابان ب')).toBe('خیابان الف');

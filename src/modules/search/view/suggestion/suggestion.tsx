@@ -252,7 +252,10 @@ export const Suggestion = (props: SuggestionProps) => {
     return (
       <div className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
         <SearchGlobalContextsProvider>
+          {/* Keyed on the URL's text: the Plasmic box reads `defaultValue` once, so after Back from «دیسک کمر» to a
+              page without a text it kept «دیسک کمر», and the next search carried it (owner, 2026-10-29). */}
           <Fragment2
+            key={textFromQuery}
             name="SearchInput"
             Component={PlasmicSearch}
             args={{
@@ -260,7 +263,10 @@ export const Suggestion = (props: SuggestionProps) => {
                 onChangeCity({ ...val });
               },
               selectedCity: city,
-              defaultValue: textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
+              // On a search page the URL says what was searched; the store still holds the last text for a moment.
+              defaultValue: router.pathname.startsWith('/s')
+                ? textFromQuery || defaultInputValue || selectedFilters?.text || ''
+                : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
               onClickOverlay: handleClickOverlay,
               onFocusChange: (val: any) => {
                 setIsOpenSuggestion(val);

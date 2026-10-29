@@ -31,30 +31,25 @@ export const landingReserveScript = (percent: number): string =>
   `if(on)document.documentElement.setAttribute('${LANDING_HTML_ATTR}','');}catch(e){}})();`;
 
 /**
- * Measured heights of the top blocks on the live page (2026-10-28, first tab, symptoms closed), plus the doctor
- * rows below them (landingRows): the first row's fixed room (19.5rem) and 1rem above it; on the online landing,
- * whose top blocks are short enough to leave the results list on screen, also the two later rows (19.5rem each)
- * and «به انتخاب بیماران» (23rem), 1.25rem apart. A smaller block leaves blank room under it, a taller one
- * shifts by the difference only.
+ * Measured on a local build against the live API (2026-10-29, v1.4 order): the top blocks (quick actions and the
+ * symptom box, with the space under them), then «تخصص‌های پرتقاضا» and the space above it, by width; plus the first
+ * doctor row's fixed room (23.25rem: a card with its online-price line, landingRows `FIRST_ROW`). The slot holds the
+ * whole landing, so a larger room than the screen costs nothing: it only has to cover what is on screen first.
  */
-const ROWS = {
-  presence_city: '19.5rem + 1rem',
-  consult_city: '19.5rem + 1rem + 2 * (19.5rem + 1.25rem) + 23rem + 1.25rem',
-};
-const room = (template: keyof typeof ROWS, px: number) => `min-height:calc(${px}px + ${ROWS[template]})`;
+const FIRST_ROW = '23.25rem';
+const room = (px: number) => `min-height:calc(${px}px + ${FIRST_ROW})`;
 const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 543)}}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 226)}}
-@media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 258)}}}
-@media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 562)}}}
-@media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room('presence_city', 511)}}}
-@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(
-  'presence_city',
-  432,
-)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room('consult_city', 193)}}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(744)}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(680)}}
+@media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(744)}}}
+@media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(
+  792,
+)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(842)}}}
+@media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{${room(532)}}}
+@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{${room(498)}}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */

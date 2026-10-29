@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react';
+import { useState } from 'react';
+
+let routerQuery: Record<string, string> = {};
+jest.mock('../../hooks/useSearchRouter', () => ({
+  useSearchRouter: () => ({ pathname: '/s/[[...params]]', query: routerQuery, asPath: '/s/tehran/' }),
+}));
+jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
+jest.mock('../../hooks/useSearch', () => ({ useSearch: () => ({ selectedFilters: {}, searchCity: {} }) }));
+jest.mock('@/common/apis/services/search/suggestion', () => ({ useSearchSuggestion: () => ({ data: [] }) }));
+jest.mock('@/common/hooks/useResponsive', () => ({ __esModule: true, default: () => ({ isMobile: true }) }));
+jest.mock('@/common/hooks/useVirtualBack', () => ({ __esModule: true, default: () => ({ neutralizeBack: jest.fn() }) }));
+jest.mock('@/common/hooks/useLockScroll', () => ({ __esModule: true, default: () => ({ lockScroll: jest.fn(), openScroll: jest.fn() }) }));
+jest.mock('@growthbook/growthbook-react', () => ({ useFeatureIsOn: () => false }));
+jest.mock('@/common/fragment', () => ({ Fragment: () => null }));
+jest.mock('@/common/fragment/fragment2', () => ({
+  Fragment2: ({ Component, args }: { Component: any; args: any }) => <Component {...args} />,
+}));
+jest.mock('../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider', () => ({
+  __esModule: true,
+  default: ({ children }: { children: any }) => <>{children}</>,
+}));
+jest.mock('../../components/suggestion/searchBar', () => ({ __esModule: true, default: () => null }));
+jest.mock('.plasmic/plasmic/paziresh_24_search/PlasmicSearch', () => ({ __esModule: true, default: () => null }));
+
+import { Suggestion } from './suggestion';
+
+/** Like the Plasmic box: the text is read once, when it mounts (`defaultValue`). */
+const UncontrolledBox = ({ defaultValue }: { defaultValue: string }) => {
+  const [value] = useState(defaultValue);
+  return <input data-testid="box" value={value} readOnly />;
+};
+
+describe('search box text follows the URL (owner, 2026-10-29)', () => {
+  it('drops a searched text after Back to a page without one', () => {
+    routerQuery = { text: 'دیسک کمر' };
+    const { rerender } = render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
+    expect((screen.getByTestId('box') as HTMLInputElement).value).toBe('دیسک کمر');
+    routerQuery = {};
+    rerender(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
+    expect((screen.getByTestId('box') as HTMLInputElement).value).toBe('');
+  });
+});

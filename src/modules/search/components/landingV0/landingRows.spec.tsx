@@ -15,13 +15,33 @@ jest.mock('@/common/apis/services/search/search', () => ({
     return responder(route, query);
   },
 }));
+let bookmarks: any[] = [];
+const bookmarkCalls = jest.fn();
+jest.mock('@/common/apis/services/bookmarks/getBookmarksList', () => ({
+  getBookmarksList: async () => {
+    bookmarkCalls();
+    return { data: { result: bookmarks } };
+  },
+}));
+jest.mock('@/modules/patient/views/bookmarksList', () => ({
+  BookmarkDoctorInfo: ({ item }: any) => <span>{`${item.name} ${item.family}`}</span>,
+}));
+jest.mock('@/common/utils/onlineVisitPriceWithVat', () => ({ useOnlineVisitPriceWithVat: () => false }));
+jest.mock('@/modules/corporate/rollout', () => ({ useCorporateMember: () => null }));
+jest.mock('@/modules/corporate/livePrices', () => ({ corporateCardPrice: (label: unknown) => label }));
+jest.mock('@/modules/search/components/productCard/onlineVisitPrice', () => ({
+  onlineVisitPriceLabel: (item: any) =>
+    item?.consult_services?.[0]?.free_price ? `ویزیت آنلاین: ${item.consult_services[0].free_price}` : '',
+}));
 jest.mock('.plasmic/ProductCard', () => ({
   __esModule: true,
   default: (p: any) => (
     <a
       href={p.url?.destination}
       data-badges={(p.badges ?? []).map((b: any) => b.title).join('|')}
-      data-actions={(p.actionButtons ?? []).map((b: any) => b.title).join('|')}
+      data-actions={(p.actionButtons ?? []).map((b: any) => `${b.title}${b.outline ? '(outline)' : ''}`).join('|')}
+      data-price={p.price ?? ''}
+      data-address={p.address ?? ''}
     >
       {p.title}
     </a>
@@ -79,17 +99,20 @@ const renderRows = (props: Partial<Parameters<typeof LandingRows>[0]> = {}) => {
 };
 
 const defaultResponder = (route: string, query: Record<string, string>) => {
-  if (route === 'tehran/doctor') return page([doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید']), doc('x9', 'متخصص قلب')]);
+  if (route === 'tehran/doctor')
+    return page([doc('g1', 'پزشک عمومی', ['قبلاً نوبت گرفته‌اید'], { display_address: 'تهران,تهران، ونک' }), doc('x9', 'متخصص قلب')]);
   if (route === 'tehran' && query.text === 'پزشک عمومی')
     return page([
       // the text search also brings specialists (Mashhad 2026-10-29: «متخصص کودکان» among «پزشک عمومی»)
       doc('k1', 'متخصص کودکان', ['منتخب پذیرش24']),
       doc('g1', 'پزشک عمومی', ['منتخب پذیرش24']),
       doc('g2', 'پزشک عمومی', ['منتخب پذیرش24', 'خوش برخورد'], {
+        // the no-text route sends both filled, booking first (live Tehran 2026-10-29)
         actions: [
-          { title: 'ویزیت آنلاین', url: '/factor/v2/g2' },
-          { title: 'نوبت‌دهی', url: '/dr/g2/' },
+          { title: 'نوبت‌دهی', url: '/dr/g2/', outline: false },
+          { title: 'ویزیت آنلاین', url: '/factor/v2/g2', outline: false },
         ],
+        consult_services: [{ free_price: '1500000' }],
       }),
       doc('g3', 'پزشک عمومی', ['منتخب پذیرش24']),
       doc('g4', 'پزشک عمومی'),
@@ -138,6 +161,8 @@ const defaultResponder = (route: string, query: Record<string, string>) => {
 
 beforeEach(() => {
   user = { isLogin: true, info: { id: 'u1' } };
+  bookmarks = [];
+  bookmarkCalls.mockClear();
   calls.length = 0;
   sendEvent.mockClear();
   responder = defaultResponder;
@@ -218,12 +243,18 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(rowNames('recommended_psychologist')).toEqual(['دکتر p1', 'دکتر p2']);
   });
 
-  it('keeps one doctor per specialty in the patients’ choice row and switches its request with the tab', async () => {
+  it('shows the patients’ choice as three rows of their own, one doctor per specialty, cards without badges', async () => {
     renderRows();
-    await waitFor(() => expect(rowNames('quality').length).toBeGreaterThan(0));
-    expect(rowNames('quality')).toEqual(['دکتر q1', 'دکتر q3']);
-    fireEvent.click(screen.getByText('محبوب'));
-    await waitFor(() => expect(calls.some(c => c.route === 'tehran' && c.query.popular_doctor === 'true')).toBe(true));
+    await waitFor(() => expect(rowNames('quality_good_behave').length).toBeGreaterThan(0));
+    expect(rowNames('quality_good_behave')).toEqual(['دکتر q1', 'دکتر q3']);
+    expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد تهران');
+    // a doctor is shown once on the page: what is left goes to the next row, and a row with nobody left is not drawn
+    await waitFor(() => expect(rowNames('quality_popular')).toEqual(['دکتر q2']));
+    expect(screen.queryByTestId('landing-row-quality_least_wait')).toBeNull();
+    expect(
+      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param => calls.some(c => c.query[param] === 'true')),
+    ).toBe(true);
+    expect(screen.getByText('دکتر q1').getAttribute('data-badges')).toBe('');
   });
 
   it('lists hospitals and sends every request and link with the landing origin', async () => {
@@ -311,30 +342,67 @@ describe('DR-56 rows on the in-person landing', () => {
     await screen.findByTestId('landing-row-recommended_gp');
     await waitFor(() => expect(screen.queryAllByTestId('landing-row-pending')).toHaveLength(0));
     // the patients' choice and the hospitals answered with nothing: their boxes are not drawn
-    await waitFor(() => expect(screen.queryByTestId('landing-row-quality')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('landing-row-quality_good_behave')).toBeNull());
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.queryByTestId('landing-box-pending')).toBeNull();
   });
 
-  it('keeps the patients’ choice box when a later tab comes back empty, and says so', async () => {
-    responder = (route, q) => (route === 'tehran' && q.popular_doctor ? page([]) : defaultResponder(route, q));
-    renderRows();
-    await waitFor(() => expect(rowNames('quality').length).toBeGreaterThan(0));
-    fireEvent.click(screen.getByText('محبوب'));
-    await screen.findByTestId('landing-quality-empty');
-    expect(screen.getByText('خوش‌برخورد')).toBeTruthy(); // the way back is still there
-    fireEvent.click(screen.getByText('خوش‌برخورد'));
-    await waitFor(() => expect(rowNames('quality').length).toBeGreaterThan(0));
-  });
-
-  it('one button per card (the in-person booking here) and no badge the row title already says', async () => {
+  it('online visit first and filled, the booking hollow as «دریافت نوبت», the online price, no badge the title says', async () => {
     user = { isLogin: false, info: {} };
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
     const g2 = screen.getByText('دکتر g2');
-    expect(g2.getAttribute('data-actions')).toBe('نوبت‌دهی');
+    expect(g2.getAttribute('data-actions')).toBe('ویزیت آنلاین|دریافت نوبت(outline)');
+    expect(g2.getAttribute('data-price')).toBe('ویزیت آنلاین: 1500000');
     expect(g2.getAttribute('data-badges')).toBe('خوش برخورد');
     expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی منتخب تهران');
+  });
+
+  it('says where the visitor’s own doctors are, and only there', async () => {
+    renderRows();
+    await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1']));
+    expect(screen.getByText('دکتر g1').getAttribute('data-address')).toBe('تهران، ونک');
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(screen.getByText('دکتر g2').getAttribute('data-address')).toBe('');
+  });
+
+  it('draws «تخصص‌های پرتقاضا» right under the first doctor row and the services after the doctor rows', async () => {
+    renderRows({ specialties: <div data-testid="sp-box" />, services: <div data-testid="sv-box" /> });
+    await screen.findByTestId('landing-row-quality_good_behave');
+    const order = Array.from(screen.getByTestId('landing-rows').querySelectorAll('[data-testid]'))
+      .map(e => e.getAttribute('data-testid'))
+      .filter(id =>
+        ['landing-rows-first', 'sp-box', 'landing-row-recommended_psychologist', 'landing-row-quality_good_behave', 'sv-box'].includes(id!),
+      );
+    expect(order).toEqual([
+      'landing-rows-first',
+      'sp-box',
+      'landing-row-recommended_psychologist',
+      'landing-row-quality_good_behave',
+      'sv-box',
+    ]);
+  });
+
+  it('lists the visitor’s bookmarked doctors low on the page, and nothing without any or signed out', async () => {
+    bookmarks = [
+      { id: 'b1', name: 'علی', family: 'رضایی', doctor_url: '/dr/ali/' },
+      { id: 'b2', name: 'بی', family: 'لینک' },
+    ];
+    const { unmount } = renderRows();
+    const box = await screen.findByTestId('landing-row-bookmarks');
+    expect(within(box).getByText('علی رضایی').closest('a')!.getAttribute('href')).toBe('/dr/ali/');
+    expect(within(box).queryByText('بی لینک')).toBeNull();
+    unmount();
+    bookmarks = [];
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('landing-row-bookmarks')).toBeNull();
+    user = { isLogin: false, info: {} };
+    bookmarkCalls.mockClear();
+    renderRows();
+    await new Promise(r => setTimeout(r, 20));
+    expect(bookmarkCalls).not.toHaveBeenCalled();
   });
 
   it('asks the specialty rows by text (the semantic route), not by the specialty path', async () => {
@@ -399,18 +467,23 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    expect(byBlock.quality).toEqual([10]);
+    // the first doctor row right under the symptoms (positions: quick 1, symptom 2, yours 3, first row 4, specialties 5)
+    expect(byBlock.recommended_gp).toEqual([4]);
+    expect(byBlock.quality_good_behave).toEqual([7]);
   });
 });
 
 describe('DR-56 trust strip', () => {
-  it('claims only the platform-wide online count the API returns (a city total widens small cities)', async () => {
+  it('claims only the platform-wide count the API returns, of the page’s own kind (a city total widens small cities)', async () => {
     responder = (route, q) =>
-      route === 'ir' && q.turn_type === 'consult' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q);
-    renderRows();
+      route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 41230 } } : defaultResponder(route, q);
+    const { unmount } = renderRows();
     const strip = await screen.findByTestId('landing-trust');
-    expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
+    expect(strip.textContent).toBe('۴۱٬۲۳۰ پزشک و درمانگر در پذیرش۲۴');
     expect(strip.textContent).not.toContain('تهران');
+    unmount();
+    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
+    expect((await screen.findByTestId('landing-trust')).textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
   });
 
   it('shows nothing when the count is missing (no made-up number)', async () => {
@@ -422,12 +495,19 @@ describe('DR-56 trust strip', () => {
 
 describe('DR-56 rows on the online landing', () => {
   it('asks every row for online visits and has no hospitals or neighbourhoods', async () => {
-    responder = (route, q) => page([doc(`${route}-${q.sortBy ?? ''}`, 'پزشک عمومی'), doc(`${route}-2`, 'کارشناس ارشد روانشناسی')]);
+    // one set of doctors per request, so every row has its own
+    responder = (route, q) => {
+      const key = `${route}-${Object.keys(q).sort().join('-')}`;
+      return page([doc(key, 'پزشک عمومی'), doc(`${key}-2`, 'کارشناس ارشد روانشناسی')]);
+    };
     renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
     await screen.findByTestId('landing-row-online_now');
     expect(calls.length).toBeGreaterThan(3);
     expect(calls.every(c => c.query.turn_type === 'consult')).toBe(true);
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.queryByTestId('landing-row-areas')).toBeNull();
+    // the online rows are the same in every city: no city in their titles
+    await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
+    expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
   });
 });

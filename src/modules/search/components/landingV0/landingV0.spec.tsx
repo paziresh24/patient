@@ -31,7 +31,14 @@ jest.mock('@/modules/search/store/search', () => ({
   useSearchStore: (pick: (s: unknown) => unknown) => pick({ city: { en_slug: 'tehran' }, setCity, setGeoLocation }),
 }));
 jest.mock('./landingRows', () => ({
-  LandingRows: () => <div data-testid="landing-rows" />,
+  CHIP: '',
+  // The real one draws the specialties under its first row and the services after the rows.
+  LandingRows: ({ specialties, services }: any) => (
+    <div data-testid="landing-rows">
+      {specialties}
+      {services}
+    </div>
+  ),
   LandingBox: ({ title, children, testId }: any) => (
     <section data-testid={testId}>
       <h2>{title}</h2>
@@ -247,7 +254,9 @@ describe('DR-56 landing v0 on the page', () => {
     expect(links()).toHaveLength(presenceSpecialties.length);
     // every specialty is a real text search (at least 3 letters, or the gateway sends it to the old engine)
     presenceSpecialties.forEach((sp: { text: string }) => expect(sp.text.length).toBeGreaterThanOrEqual(3));
-    expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(new Set(presenceSpecialties.map((sp: { label: string }) => sp.label)));
+    expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(
+      new Set(presenceSpecialties.map((sp: { label: string }) => sp.label)),
+    );
   });
 
   it('turns the preview on from a shared link (?dr56=1) and off again (?dr56=0)', () => {
@@ -373,5 +382,19 @@ describe('DR-56 landing v0 on the page', () => {
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     expect(screen.queryByText('نزدیک من')).toBeNull();
+  });
+
+  it('is not on a desktop (no touch pointer: the browser places itself by network, often a city off)', async () => {
+    const matchMedia = jest.fn((q: string) => ({ matches: q !== '(pointer: coarse)' }));
+    Object.defineProperty(window, 'matchMedia', { value: matchMedia, configurable: true });
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    expect(screen.queryByText('نزدیک من')).toBeNull();
+    expect(screen.getByText('نوبت امروز')).toBeTruthy();
+    matchMedia.mockImplementation(() => ({ matches: true }));
+    const again = render(<LandingV0Top />);
+    expect(await within(again.container).findByText('نزدیک من')).toBeTruthy();
+    delete (window as any).matchMedia;
   });
 });
