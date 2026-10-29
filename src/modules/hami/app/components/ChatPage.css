@@ -85,3 +85,23 @@
   filter: blur(5px);
   transition: none;
 }
+
+/* آزمایشی: کد ملی با ویدیوی محافظت‌شده (useDrmTextSpans). روی صفحه عدد دیده می‌شود، در اسکرین‌شات مستطیل سیاه */
+.chat-page .hami-drm[data-drm-state="on"] {
+  font-size: 0;
+  filter: none !important;
+}
+.chat-page .hami-drm:not([data-drm-state="on"]) .hami-drm-video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.chat-page .hami-drm-video {
+  display: inline-block;
+  height: 1.35rem;
+  width: auto;
+  vertical-align: middle;
+  background: #fff;
+  pointer-events: none;
+}

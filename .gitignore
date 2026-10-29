@@ -75,3 +75,7 @@ e2e/.report/
 e2e/.artifacts/
 test-results/
 /.dev-comments/
+
+# trial files on the dev box only
+/public/hami-trial-drm/
+/public/hami-demo/
