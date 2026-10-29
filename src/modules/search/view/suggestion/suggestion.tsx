@@ -263,9 +263,10 @@ export const Suggestion = (props: SuggestionProps) => {
                 onChangeCity({ ...val });
               },
               selectedCity: city,
-              // On a search page the URL says what was searched; the store still holds the last text for a moment.
+              // On a search page the URL says what was searched: the store and the previous response (kept while the
+              // next one loads) still hold the last text for a moment.
               defaultValue: router.pathname.startsWith('/s')
-                ? textFromQuery || defaultInputValue || selectedFilters?.text || ''
+                ? textFromQuery || defaultInputValue || ''
                 : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
               onClickOverlay: handleClickOverlay,
               onFocusChange: (val: any) => {

@@ -448,7 +448,6 @@ export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوبار�
 export const SEE_ALL = 'مشاهدهٔ همه';
 /** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
 export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
-export const TRUST_ALL = '{n} پزشک و درمانگر در پذیرش۲۴';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
 

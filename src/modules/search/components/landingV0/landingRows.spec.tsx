@@ -326,6 +326,14 @@ describe('DR-56 rows on the in-person landing', () => {
     delete (window as any).IntersectionObserver;
   });
 
+  it('leaves no blank room under the symptoms when no row has a doctor', async () => {
+    responder = (route, q) => (route.startsWith('tehran') && !q.result_type ? page([]) : defaultResponder(route, q));
+    user = { isLogin: false, info: {} };
+    renderRows();
+    await waitFor(() => expect(screen.queryAllByTestId('landing-row-pending')).toHaveLength(0));
+    expect(screen.getByTestId('landing-rows-first').className).not.toContain('min-h');
+  });
+
   it('shows a loading skeleton in a row while it loads, and no box at all when its answer is empty', async () => {
     let release: () => void = () => {};
     const gate = new Promise<void>(r => (release = r));
@@ -474,16 +482,19 @@ describe('DR-56 rows on the in-person landing', () => {
 });
 
 describe('DR-56 trust strip', () => {
-  it('claims only the platform-wide count the API returns, of the page’s own kind (a city total widens small cities)', async () => {
+  it('claims only the platform-wide online count, on the online page only (the in-person total counts clinics too)', async () => {
     responder = (route, q) =>
-      route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 41230 } } : defaultResponder(route, q);
+      route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 334552 } } : defaultResponder(route, q);
     const { unmount } = renderRows();
-    const strip = await screen.findByTestId('landing-trust');
-    expect(strip.textContent).toBe('۴۱٬۲۳۰ پزشک و درمانگر در پذیرش۲۴');
-    expect(strip.textContent).not.toContain('تهران');
+    await screen.findByTestId('landing-row-recommended_gp');
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
+    expect(calls.some(c => c.route === 'ir' && !c.query.turn_type)).toBe(false);
     unmount();
     renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
-    expect((await screen.findByTestId('landing-trust')).textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
+    const strip = await screen.findByTestId('landing-trust');
+    expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
+    expect(strip.textContent).not.toContain('تهران');
   });
 
   it('shows nothing when the count is missing (no made-up number)', async () => {

@@ -6,7 +6,8 @@ jest.mock('../../hooks/useSearchRouter', () => ({
   useSearchRouter: () => ({ pathname: '/s/[[...params]]', query: routerQuery, asPath: '/s/tehran/' }),
 }));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
-jest.mock('../../hooks/useSearch', () => ({ useSearch: () => ({ selectedFilters: {}, searchCity: {} }) }));
+let selectedFilters: Record<string, string> = {};
+jest.mock('../../hooks/useSearch', () => ({ useSearch: () => ({ selectedFilters, searchCity: {} }) }));
 jest.mock('@/common/apis/services/search/suggestion', () => ({ useSearchSuggestion: () => ({ data: [] }) }));
 jest.mock('@/common/hooks/useResponsive', () => ({ __esModule: true, default: () => ({ isMobile: true }) }));
 jest.mock('@/common/hooks/useVirtualBack', () => ({ __esModule: true, default: () => ({ neutralizeBack: jest.fn() }) }));
@@ -36,7 +37,9 @@ describe('search box text follows the URL (owner, 2026-10-29)', () => {
     routerQuery = { text: 'دیسک کمر' };
     const { rerender } = render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
     expect((screen.getByTestId('box') as HTMLInputElement).value).toBe('دیسک کمر');
+    // the previous response is kept while the next one loads, with the old text in it
     routerQuery = {};
+    selectedFilters = { text: 'دیسک کمر' };
     rerender(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
     expect((screen.getByTestId('box') as HTMLInputElement).value).toBe('');
   });

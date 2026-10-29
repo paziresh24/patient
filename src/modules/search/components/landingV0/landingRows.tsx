@@ -38,7 +38,6 @@ import {
   qualityShelves,
   SHELF_SIZE,
   shelfTitle,
-  TRUST_ALL,
   TRUST_ONLINE,
   YOUR_DOCTORS_TITLE,
 } from './landingContent';
@@ -389,7 +388,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, sp
   });
   const qualityRows = useQueries({
     queries: qualityShelves.map(q => ({
-      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT) }, ''],
+      // per user: a no-text search is sent with the visitor's cookies and may be personal (DR-02), and a shared
+      // device must never show the last visitor's doctors
+      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT) }, isLogin ? userId : ''],
       queryFn: () => search({ route: citySlug, query: { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT), ref: LANDING_REF } }),
       staleTime: STALE,
       refetchOnMount: false,
@@ -489,7 +490,12 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, sp
 
   return (
     <div className="flex flex-col w-full space-y-5" data-testid="landing-rows">
-      <div className="min-h-[23.25rem] flex flex-col space-y-5" data-testid="landing-rows-first">
+      {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
+          symptoms). */}
+      <div
+        className={`flex flex-col space-y-5 ${!firstReady || firstIndex >= 0 ? 'min-h-[23.25rem]' : ''}`}
+        data-testid="landing-rows-first"
+      >
         {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
       </div>
       {specialties}
@@ -523,6 +529,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, sp
 };
 
 const BOOKMARKS_SHOWN = 6;
+const BOOKMARKS_ALL = '/patient/bookmarks/';
 
 /**
  * The doctors the visitor bookmarked (owner, 2026-10-29), low on the page and only when there are some: the same
@@ -534,8 +541,8 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
   const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
   const { data } = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), {
     enabled: isLogin && !!userId,
-    staleTime: STALE,
-    refetchOnMount: false,
+    // a doctor bookmarked a minute ago is on the list when the visitor comes back
+    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
   const items = ((data?.data?.result ?? []) as { id?: string; doctor_url?: string; [key: string]: unknown }[])
@@ -544,7 +551,12 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
   if (!isLogin || !items.length) return null;
   return (
     <Impression ctx={ctx} blockId="bookmarks" position={position}>
-      <LandingBox title={BOOKMARKS_TITLE} allHref="/patient/bookmarks/" testId="landing-row-bookmarks">
+      <LandingBox
+        title={BOOKMARKS_TITLE}
+        allHref={BOOKMARKS_ALL}
+        onAll={() => onClick('bookmarks', 'all', 'all', 0, BOOKMARKS_ALL)}
+        testId="landing-row-bookmarks"
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
           {items.map((item, i) => (
             <Link
@@ -823,14 +835,15 @@ const Categories = ({
  * («فقط ویزیت‌شده نظر می‌دهد», refunds, …) stay out until checked against today's product rules.
  */
 const TrustStrip = ({ isConsult, position, ctx }: { isConsult: boolean; position: number; ctx: LandingCtx }) => {
-  // The page's own kind (UX review 2026-10-29: the in-person page counted online doctors).
-  const { data } = useLandingSearch('ir', { ...(isConsult ? { turn_type: 'consult' } : {}), limit: '1' });
+  // Online only (UX review 2026-10-29: the in-person page counted online doctors). The all-Iran in-person total
+  // (334,552 live) also counts the 31,651 clinics and hospitals, so it is no count of doctors: no line there.
+  const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
   const total: number | undefined = data?.search?.total;
-  if (!total) return null;
+  if (!isConsult || !total) return null;
   return (
     <Impression ctx={ctx} blockId="trust" position={position}>
       <div className="flex justify-center py-2 text-xs text-slate-600" data-testid="landing-trust">
-        <span>{(isConsult ? TRUST_ONLINE : TRUST_ALL).replace('{n}', total.toLocaleString('fa-IR'))}</span>
+        <span>{TRUST_ONLINE.replace('{n}', total.toLocaleString('fa-IR'))}</span>
       </div>
     </Impression>
   );
