@@ -871,7 +871,9 @@ export default function ChatHeader({
             }}
           >
             {/* the name keeps the whole line, as in Telegram */}
-            <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900">{headerTitle}</span>
+            <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900" data-drm-header="">
+              {headerTitle}
+            </span>
             {headerSubtitle || hasHeaderBadges || showConversationTitle ? (
               <div className="flex min-w-0 items-center gap-1.5">
                 {showConversationTitle || headerSubtitle ? (

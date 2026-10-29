@@ -298,7 +298,7 @@ import { useTicket, isPartialTicketCache } from "../hooks/useTicket";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { usePrivacyBlur } from "../hooks/usePrivacyBlur";
-import { useDrmTextSpans } from "../hooks/useDrmTextSpans";
+import { useDrmLiveLayer } from "../hooks/useDrmLiveLayer";
 import ChatHeader from "./ChatHeader";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import ChatBlockBanner from "./ChatBlockBanner";
@@ -984,7 +984,7 @@ export default function ChatPage() {
   const topOverlayRef = useRef(null);
   const chatPageRef = useRef(null);
   const privacyBlurred = usePrivacyBlur();
-  useDrmTextSpans(chatPageRef);
+  useDrmLiveLayer(chatPageRef);
   const [composeHeight, setComposeHeight] = useState(120);
   const prevComposeHeightRef = useRef(composeHeight);
   const [topOverlayHeight, setTopOverlayHeight] = useState(72);

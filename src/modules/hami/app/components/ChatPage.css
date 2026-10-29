@@ -87,16 +87,37 @@
 }
 
 /* آزمایشی: کد ملی با ویدیوی محافظت‌شده (useDrmTextSpans). روی صفحه عدد دیده می‌شود، در اسکرین‌شات مستطیل سیاه */
-.chat-page .hami-drm[data-drm-state="on"] {
-  /* the protected video under the bubble draws these letters; the layout stays the same */
+/* trial: the live protected video draws these (hooks/useDrmLiveLayer) */
+.chat-page [data-drm-live="on"] {
   color: transparent !important;
   filter: none !important;
 }
-.chat-page .hami-drm-host {
-  isolation: isolate;
+.chat-page [data-drm-live="moving"] {
+  filter: blur(5px);
 }
-.chat-page .hami-drm-layer {
+.chat-page .hami-drm-live {
   position: absolute;
-  display: block;
+  left: 0;
+  top: 0;
+  z-index: -2;
+  object-fit: fill;
+  pointer-events: none;
+}
+.chat-page .chat-page__top-overlay::before {
+  clip-path: var(--hami-drm-holes, none);
+}
+.chat-page .hami-drm-ground {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.chat-page .hami-drm-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   pointer-events: none;
 }
