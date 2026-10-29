@@ -31,25 +31,18 @@ export const landingReserveScript = (percent: number): string =>
   `if(on)document.documentElement.setAttribute('${LANDING_HTML_ATTR}','');}catch(e){}})();`;
 
 /**
- * Measured on a local build against the live API (2026-10-29, v1.4 order): the top blocks (quick actions and the
- * symptom box, with the space under them), then «تخصص‌های پرتقاضا» and the space above it, by width; plus the first
- * doctor row's fixed room (23.25rem: a card with its online-price line, landingRows `FIRST_ROW`). The slot holds the
- * whole landing, so a larger room than the screen costs nothing: it only has to cover what is on screen first.
+ * Measured on a local build against the live API (2026-10-29, v1.5): the top blocks (quick actions and the two-row
+ * symptom strip, with the space under them: 260–276px from 360px up, 296px at 320px where labels wrap) and the specialty tile strip with the space above it (182px)
+ * are the same height at every width now that no box wraps its items; plus the first doctor row's fixed room
+ * (23.25rem: a card with its online-price line, landingRows). The slot holds the whole landing, so a larger room than
+ * the screen costs nothing: it only has to cover what is on screen first.
  */
 const FIRST_ROW = '23.25rem';
-const room = (px: number) => `min-height:calc(${px}px + ${FIRST_ROW})`;
 const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(744)}}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(680)}}
-@media (max-width:411px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(744)}}}
-@media (max-width:389px){html[${LANDING_HTML_ATTR}] [data-dr56-slot=presence_city]{${room(
-  792,
-)}}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{${room(842)}}}
-@media (min-width:600px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{${room(532)}}}
-@media (min-width:768px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{${room(498)}}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(458px + ${FIRST_ROW})}
+@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(478px + ${FIRST_ROW})}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */

@@ -1,0 +1,259 @@
+import Card from '@/common/components/atom/card';
+import Chips from '@/common/components/atom/chips';
+import Modal from '@/common/components/atom/modal';
+import Text from '@/common/components/atom/text';
+import { ChevronIcon } from '@/common/components/icons/chevron';
+import useModal from '@/common/hooks/useModal';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { SEE_ALL } from './landingContent';
+
+/** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
+export const CHIP = '!py-2.5 !px-3.5 !text-sm';
+const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
+/** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
+const SHEET_CLOSE_MS = 350;
+
+/**
+ * One box per block, its «مشاهدهٔ همه» inside the box's own header (owner, 2026-10-29: on desktop a bare «همه»
+ * between two rows read as belonging to either).
+ */
+export const LandingBox = ({
+  title,
+  subtitle,
+  allHref,
+  onAll,
+  testId,
+  className = '',
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  allHref?: string;
+  onAll?: () => void;
+  testId?: string;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <Card className={`space-y-3 min-w-0 ${className}`} data-testid={testId}>
+    <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-col min-w-0">
+        <Text as="h2" fontSize="sm" fontWeight="bold">
+          {title}
+        </Text>
+        {subtitle && (
+          <Text fontSize="xs" className="text-slate-500">
+            {subtitle}
+          </Text>
+        )}
+      </div>
+      {allHref ? (
+        <Link href={allHref} shallow scroll className={ALL_LINK} onClick={onAll}>
+          {SEE_ALL}
+          <ChevronIcon dir="left" />
+        </Link>
+      ) : (
+        onAll && (
+          // no page of its own: «مشاهدهٔ همه» opens the whole list in a sheet (ItemsBox)
+          <button type="button" className={ALL_LINK} onClick={onAll} aria-haspopup="dialog" data-testid="landing-see-all">
+            {SEE_ALL}
+            <ChevronIcon dir="left" />
+          </button>
+        )
+      )}
+    </div>
+    {children}
+  </Card>
+);
+
+/** A horizontal row; on desktop (no touch swipe, often no horizontal wheel) with previous/next buttons. */
+export const Scroller = ({ count, inner, children }: { count: number; inner?: string; children: ReactNode }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: true, end: true });
+  const update = () => {
+    const el = ref.current;
+    if (!el) return;
+    // RTL: scrollLeft runs from 0 down to negative values.
+    const x = Math.abs(el.scrollLeft);
+    const start = x < 4;
+    const end = x + el.clientWidth >= el.scrollWidth - 4;
+    setEdges(prev => (prev.start === start && prev.end === end ? prev : { start, end }));
+  };
+  useEffect(update, [count]);
+  useEffect(() => {
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const go = (forward: boolean) => {
+    const el = ref.current;
+    if (!el) return;
+    const rtl = getComputedStyle(el).direction === 'rtl';
+    el.scrollBy({ left: (forward === rtl ? -1 : 1) * el.clientWidth * 0.85, behavior: 'smooth' });
+  };
+  const arrow =
+    'absolute top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center w-9 h-9 bg-white rounded-full shadow-card text-slate-700 md:flex';
+  return (
+    <div className="relative">
+      <div
+        ref={ref}
+        onScroll={update}
+        className={inner ?? 'flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x'}
+        data-testid="landing-scroller"
+      >
+        {children}
+      </div>
+      {!edges.start && (
+        <button type="button" aria-label="قبلی" onClick={() => go(false)} className={`${arrow} -right-3`} data-testid="landing-scroll-back">
+          <ChevronIcon dir="right" />
+        </button>
+      )}
+      {!edges.end && (
+        <button type="button" aria-label="بعدی" onClick={() => go(true)} className={`${arrow} -left-3`} data-testid="landing-scroll-next">
+          <ChevronIcon dir="left" />
+        </button>
+      )}
+    </div>
+  );
+};
+
+export type BoxItem = { id: string; label: string; href: string; icon?: string };
+type ItemClick = (item: BoxItem, position: number, fromAll: boolean) => void;
+
+/**
+ * An icon in a soft square and the name under it, at most two lines (Snapp Doctor style, owner 2026-10-29). Sized so
+ * a phone shows four and a part of the fifth: the cut tile is what says the strip scrolls.
+ */
+const Tile = ({ item, onClick }: { item: BoxItem; onClick: (event: { preventDefault: () => void }) => void }) => (
+  <Link
+    href={item.href}
+    shallow
+    scroll
+    onClick={onClick}
+    className="flex flex-col items-center w-[4.25rem] shrink-0 space-y-1.5 text-center snap-start"
+    data-testid="landing-tile"
+  >
+    <span className="flex items-center justify-center border w-14 h-14 rounded-2xl bg-slate-50 border-slate-100">
+      {item.icon ? (
+        <img src={item.icon} alt="" width={40} height={40} loading="lazy" decoding="async" className="object-contain w-10 h-10" />
+      ) : (
+        <span className="text-lg font-bold text-primary">{item.label.slice(0, 1)}</span>
+      )}
+    </span>
+    <Text fontSize="xs" fontWeight="medium" className="leading-4 line-clamp-2 text-slate-700">
+      {item.label}
+    </Text>
+  </Link>
+);
+
+const Chip = ({
+  item,
+  onClick,
+  chipClass,
+}: {
+  item: BoxItem;
+  onClick: (event: { preventDefault: () => void }) => void;
+  chipClass: string;
+}) => (
+  <Link href={item.href} shallow scroll onClick={onClick} className="shrink-0" data-testid="landing-chip">
+    <Chips className={`${chipClass} ${CHIP}`}>{item.label}</Chips>
+  </Link>
+);
+
+/**
+ * A list box that keeps to a strip of the screen (owner, 2026-10-29: the chip walls put too much text in view): the
+ * first items in a sideways scroll, as icon tiles or as one or two rows of chips, and «مشاهدهٔ همه» opens the whole
+ * list in a sheet. A tap in the sheet closes it and goes like a tap in the strip, marked `fromAll`.
+ */
+export const ItemsBox = ({
+  title,
+  items,
+  kind,
+  rows = 1,
+  visible,
+  testId,
+  className,
+  chipClass = '!bg-white !text-slate-700 border border-slate-200',
+  onItem,
+  onOpenAll,
+}: {
+  title: string;
+  items: BoxItem[];
+  kind: 'tiles' | 'chips';
+  rows?: 1 | 2;
+  /** How many the strip shows; the sheet always has them all. */
+  visible?: number;
+  testId: string;
+  className?: string;
+  chipClass?: string;
+  onItem: ItemClick;
+  onOpenAll?: () => void;
+}) => {
+  const { handleOpen, handleClose, modalProps } = useModal();
+  const router = useRouter();
+  // The sheet is mounted on its first opening only: a landing has six of them, and a closed vaul sheet with its
+  // history hook is not free (sheetDialog.tsx does the same, docs/performance.md §3.8).
+  const [opened, setOpened] = useState(false);
+  if (!items.length) return null;
+  const strip = items.slice(0, visible ?? items.length);
+  // Only when the sheet has more than the strip (a box whose strip holds every item has no «مشاهدهٔ همه»).
+  const hasMore = items.length > strip.length;
+  const tap = (item: BoxItem, position: number, fromAll: boolean) => (event: { preventDefault: () => void }) => {
+    onItem(item, position, fromAll);
+    if (!fromAll) return;
+    // From the sheet: close it first, then go. On iOS the sheet puts the page back where it was when it closes, which
+    // would scroll the results page down if the page had already changed (review 2026-10-29).
+    event.preventDefault();
+    handleClose();
+    window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
+  };
+  const one = (item: BoxItem, i: number, fromAll: boolean) =>
+    kind === 'tiles' ? (
+      <Tile key={item.id} item={item} onClick={tap(item, i + 1, fromAll)} />
+    ) : (
+      <Chip key={item.id} item={item} chipClass={chipClass} onClick={tap(item, i + 1, fromAll)} />
+    );
+  return (
+    <LandingBox
+      title={title}
+      testId={testId}
+      className={className}
+      onAll={
+        hasMore
+          ? () => {
+              onOpenAll?.();
+              setOpened(true);
+              handleOpen();
+            }
+          : undefined
+      }
+    >
+      <Scroller
+        count={strip.length}
+        inner={
+          kind === 'tiles'
+            ? 'flex items-start pb-1 overflow-x-auto no-scroll space-s-2 snap-x'
+            : rows === 2
+            ? 'grid grid-flow-col grid-rows-2 auto-cols-max gap-2 pb-1 overflow-x-auto no-scroll'
+            : 'flex pb-1 overflow-x-auto no-scroll space-s-2'
+        }
+      >
+        {strip.map((item, i) => one(item, i, false))}
+      </Scroller>
+      {opened && (
+        <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
+          <div
+            className={
+              kind === 'tiles'
+                ? 'grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-x-1 gap-y-4 justify-items-center'
+                : 'flex flex-wrap gap-2'
+            }
+            data-testid={`${testId}-all`}
+          >
+            {items.map((item, i) => one(item, i, true))}
+          </div>
+        </Modal>
+      )}
+    </LandingBox>
+  );
+};

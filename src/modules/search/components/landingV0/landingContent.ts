@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.4';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.5';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -58,9 +58,11 @@ export const consultQuickActions: QuickAction[] = [
 ];
 
 export const SYMPTOM_TITLE = 'نمی‌دانید پیش کدام متخصص بروید؟';
-/** Chips shown first, and how many more each «بیشتر» adds (the lists are ordered by search volume). */
-export const SYMPTOM_VISIBLE = 9;
-export const SYMPTOM_STEP = 9;
+/**
+ * The symptom box is a two-row sideways strip of the most searched (owner, 2026-10-29: the chip walls put too much
+ * text in view); «مشاهدهٔ همه» opens the whole list, still in search-volume order.
+ */
+export const SYMPTOM_STRIP = 24;
 
 export const presenceSymptoms = [
   'دیسک کمر',
@@ -245,40 +247,41 @@ export const consultSymptoms = [
  */
 export const SPECIALTIES_TITLE = 'تخصص‌های پرتقاضا';
 export const SPECIALTIES_VISIBLE = 16;
-type Specialty = { label: string; text: string };
-const S = (label: string, text: string): Specialty => ({ label, text });
+/** `icon`: the curated specialty icon of home (public/specialties/<slug>.webp, specialtyIcon.ts) closest to it. */
+type Specialty = { label: string; text: string; icon: string };
+const S = (label: string, text: string, icon: string): Specialty => ({ label, text, icon: `/specialties/${icon}.webp` });
 export const presenceSpecialties: Specialty[] = [
-  S('زنان و زایمان', 'متخصص زنان و زایمان'),
-  S('ارتوپد', 'ارتوپد'),
-  S('چشم‌پزشک', 'چشم پزشک'),
-  S('غدد', 'متخصص غدد'),
-  S('غدد کودکان', 'دکتر غدد کودکان'),
-  S('پوست و مو', 'متخصص پوست'),
-  S('گوش و حلق و بینی', 'گوش و حلق و بینی'),
-  S('گوارش و کبد', 'متخصص گوارش'),
-  S('قلب و عروق', 'متخصص قلب و عروق'),
-  S('مغز و اعصاب', 'متخصص مغز و اعصاب'),
-  S('روانپزشک', 'روانپزشک'),
-  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان'),
-  S('کلیه و مجاری ادراری', 'اورولوژی'),
-  S('داخلی', 'متخصص داخلی'),
-  S('دندانپزشک', 'دندانپزشک'),
-  S('جراح دندان عقل', 'دکتر جراح دندان عقل'),
-  S('پوست کودکان', 'دکتر پوست کودکان'),
-  S('ارتوپد شانه', 'دکتر ارتوپد شانه و کتف'),
-  S('ریه', 'متخصص ریه'),
-  S('کودکان', 'متخصص کودکان'),
-  S('جراح عمومی', 'جراح عمومی'),
-  S('جراح مغز و اعصاب', 'متخصص جراحی مغز و اعصاب'),
-  S('روانشناس', 'روانشناس'),
-  S('گفتاردرمانی کودکان', 'دکتر گفتار درمانی کودکان'),
-  S('تغذیه', 'متخصص تغذیه'),
-  S('روماتولوژی', 'روماتولوژی'),
-  S('عفونی', 'متخصص عفونی'),
-  S('نفرولوژی', 'نفرولوژی'),
-  S('ناباروری مردان', 'دکتر ناباروری در مردان'),
-  S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی'),
-  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم'),
+  S('زنان و زایمان', 'متخصص زنان و زایمان', 'obstetrics-gynecology'),
+  S('ارتوپد', 'ارتوپد', 'orthopedics'),
+  S('چشم‌پزشک', 'چشم پزشک', 'ophthalmology'),
+  S('غدد', 'متخصص غدد', 'endocrinology'),
+  S('غدد کودکان', 'دکتر غدد کودکان', 'endocrinology'),
+  S('پوست و مو', 'متخصص پوست', 'dermatology'),
+  S('گوش و حلق و بینی', 'گوش و حلق و بینی', 'otorhinolaryngology'),
+  S('گوارش و کبد', 'متخصص گوارش', 'gastroenterology'),
+  S('قلب و عروق', 'متخصص قلب و عروق', 'cardiovascular'),
+  S('مغز و اعصاب', 'متخصص مغز و اعصاب', 'neurology'),
+  S('روانپزشک', 'روانپزشک', 'psychiatry'),
+  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان', 'psychiatry'),
+  S('کلیه و مجاری ادراری', 'اورولوژی', 'urology'),
+  S('داخلی', 'متخصص داخلی', 'internal'),
+  S('دندانپزشک', 'دندانپزشک', 'dental-oral'),
+  S('جراح دندان عقل', 'دکتر جراح دندان عقل', 'dental-oral'),
+  S('پوست کودکان', 'دکتر پوست کودکان', 'dermatology'),
+  S('ارتوپد شانه', 'دکتر ارتوپد شانه و کتف', 'orthopedics'),
+  S('ریه', 'متخصص ریه', 'pulmonology'),
+  S('کودکان', 'متخصص کودکان', 'pediatrics'),
+  S('جراح عمومی', 'جراح عمومی', 'surgery'),
+  S('جراح مغز و اعصاب', 'متخصص جراحی مغز و اعصاب', 'neurology'),
+  S('روانشناس', 'روانشناس', 'psychology'),
+  S('گفتاردرمانی کودکان', 'دکتر گفتار درمانی کودکان', 'rehabilitation'),
+  S('تغذیه', 'متخصص تغذیه', 'nutrition'),
+  S('روماتولوژی', 'روماتولوژی', 'internal'),
+  S('عفونی', 'متخصص عفونی', 'infectious'),
+  S('نفرولوژی', 'نفرولوژی', 'urology'),
+  S('ناباروری مردان', 'دکتر ناباروری در مردان', 'urology'),
+  S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی', 'beauty'),
+  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery'),
 ];
 const CONSULT_ORDER = [
   'زنان و زایمان',

@@ -61,6 +61,8 @@ jest.mock('@/common/components/atom/modal', () => ({
   __esModule: true,
   default: ({ isOpen, children }: any) => (isOpen ? <div>{children}</div> : null),
 }));
+const routerPush = jest.fn();
+jest.mock('next/router', () => ({ useRouter: () => ({ push: routerPush }) }));
 jest.mock('next/link', () => ({
   __esModule: true,
   default: ({ href, children, onClick, className }: any) => (
@@ -280,7 +282,7 @@ describe('DR-56 rows on the in-person landing', () => {
     const row = await screen.findByTestId('landing-row-areas');
     // neighbourhoods by doctors over the largest specialties (ونک 12+3, تجریش 20), never a bad slug
     await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
-    const chips = Array.from(row.querySelectorAll('div.flex-wrap > *')).map(c => c.textContent);
+    const chips = Array.from(row.querySelectorAll('[data-testid="landing-scroller"] > *')).map(c => c.textContent);
     expect(chips).toEqual(['تجریش', 'ونک']);
     fireEvent.click(within(row).getByText('ونک'));
     const list = await screen.findByTestId('landing-areas-list');
@@ -441,14 +443,22 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1', 'دکتر e1']));
   });
 
-  it('shows the specialty groups as one box with «بیشتر», not the old full list', async () => {
-    const many = Array.from({ length: 15 }, (_, i) => ({ title: `گروه ${i} تهران`, url: `/s/tehran/g${i}/`, count: 100 - i }));
+  it('shows the specialty groups as icon tiles in a strip, all of them under «مشاهدهٔ همه»', async () => {
+    const many = [
+      { title: 'قلب و عروق تهران', url: '/s/tehran/cardiovascular/', count: 200 },
+      ...Array.from({ length: 14 }, (_, i) => ({ title: `گروه ${i} تهران`, url: `/s/tehran/g${i}/`, count: 100 - i })),
+    ];
     renderRows({ categories: many });
     const box = await screen.findByTestId('landing-row-categories');
-    expect(within(box).getAllByRole('link')).toHaveLength(12);
+    const strip = within(box).getAllByRole('link');
+    expect(strip).toHaveLength(12);
+    // the curated icon where the group has one, the first letter where it has none
+    expect(strip[0].querySelector('img')!.getAttribute('src')).toBe('/specialties/cardiovascular.webp');
+    expect(strip[1].querySelector('img')).toBeNull();
     expect(within(box).getByText('گروه 0')).toBeTruthy();
-    fireEvent.click(within(box).getByText(/بیشتر/));
-    expect(within(box).getAllByRole('link')).toHaveLength(15);
+    fireEvent.click(within(box).getByTestId('landing-see-all'));
+    expect(within(screen.getByTestId('landing-row-categories-all')).getAllByRole('link')).toHaveLength(15);
+    expect(sendEvent.mock.calls.some(c => c[0].type === 'landing_expand' && c[0].event.block_id === 'categories')).toBe(true);
   });
 
   it('tags every click with the arm and the row', async () => {

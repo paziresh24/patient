@@ -57,6 +57,8 @@ import {
   samePath,
   shownBadges,
 } from './landingPick';
+import { BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
+import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 
@@ -74,8 +76,7 @@ export interface RowsProps {
   services?: ReactNode;
 }
 
-/** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
-export const CHIP = '!py-2.5 !px-3.5 !text-sm';
+export { CHIP, LandingBox };
 
 type Clicked = (block: string, itemType: string, itemId: string, position: number, href: string, extra?: Record<string, unknown>) => void;
 const clicker =
@@ -123,50 +124,6 @@ const useLandingSearch = (route: string, query: Record<string, string>, enabled 
 const routeOf = (citySlug: string, path: string) => `${citySlug}${path ? `/${path.replace(/\/$/, '')}` : ''}`;
 
 /**
- * One box per block, its «مشاهدهٔ همه» inside the box's own header (owner, 2026-10-29: on desktop a bare «همه»
- * between two rows read as belonging to either).
- */
-export const LandingBox = ({
-  title,
-  subtitle,
-  allHref,
-  onAll,
-  testId,
-  className = '',
-  children,
-}: {
-  title: string;
-  subtitle?: string;
-  allHref?: string;
-  onAll?: () => void;
-  testId?: string;
-  className?: string;
-  children: ReactNode;
-}) => (
-  <Card className={`space-y-3 min-w-0 ${className}`} data-testid={testId}>
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex flex-col min-w-0">
-        <Text as="h2" fontSize="sm" fontWeight="bold">
-          {title}
-        </Text>
-        {subtitle && (
-          <Text fontSize="xs" className="text-slate-500">
-            {subtitle}
-          </Text>
-        )}
-      </div>
-      {allHref && (
-        <Link href={allHref} shallow scroll className="flex items-center gap-1 text-xs font-medium shrink-0 text-primary" onClick={onAll}>
-          {SEE_ALL}
-          <ChevronIcon dir="left" />
-        </Link>
-      )}
-    </div>
-    {children}
-  </Card>
-);
-
-/**
  * A doctor row is a band of cards on the page's own background, not a white box like the chip boxes (owner,
  * 2026-10-29: «مثل اسنپ دکتر … که کاربر گیج نشه»), so a row of doctors never reads as one more list of buttons.
  */
@@ -203,56 +160,6 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
     </div>
   </Card>
 );
-
-/** A horizontal row; on desktop (no touch swipe, often no horizontal wheel) with previous/next buttons. */
-const Scroller = ({ count, children }: { count: number; children: ReactNode }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: true });
-  const update = () => {
-    const el = ref.current;
-    if (!el) return;
-    // RTL: scrollLeft runs from 0 down to negative values.
-    const x = Math.abs(el.scrollLeft);
-    const start = x < 4;
-    const end = x + el.clientWidth >= el.scrollWidth - 4;
-    setEdges(prev => (prev.start === start && prev.end === end ? prev : { start, end }));
-  };
-  useEffect(update, [count]);
-  useEffect(() => {
-    window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const go = (forward: boolean) => {
-    const el = ref.current;
-    if (!el) return;
-    const rtl = getComputedStyle(el).direction === 'rtl';
-    el.scrollBy({ left: (forward === rtl ? -1 : 1) * el.clientWidth * 0.85, behavior: 'smooth' });
-  };
-  const arrow =
-    'absolute top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center w-9 h-9 bg-white rounded-full shadow-card text-slate-700 md:flex';
-  return (
-    <div className="relative">
-      <div
-        ref={ref}
-        onScroll={update}
-        className="flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x"
-        data-testid="landing-scroller"
-      >
-        {children}
-      </div>
-      {!edges.start && (
-        <button type="button" aria-label="قبلی" onClick={() => go(false)} className={`${arrow} -right-3`} data-testid="landing-scroll-back">
-          <ChevronIcon dir="right" />
-        </button>
-      )}
-      {!edges.end && (
-        <button type="button" aria-label="بعدی" onClick={() => go(true)} className={`${arrow} -left-3`} data-testid="landing-scroll-next">
-          <ChevronIcon dir="left" />
-        </button>
-      )}
-    </div>
-  );
-};
 
 /**
  * The search page's own ProductCard with the search results' buttons (online first, `cardActions`) and online-visit
@@ -706,21 +613,25 @@ const Areas = ({
   return (
     <Impression ctx={ctx} blockId="areas" position={position}>
       <LandingBox title={AREAS_TITLE} subtitle={AREAS_SUBTITLE} testId="landing-row-areas">
-        <div className="flex flex-wrap gap-2">
+        {/* a sideways strip, not a wall of names (owner, 2026-10-29) */}
+        <Scroller count={chips.length} inner="grid grid-flow-col grid-rows-2 auto-cols-max gap-2 pb-1 overflow-x-auto no-scroll">
           {chips.map((a, i) => (
-            <Chips
+            // a real button: reachable by keyboard, now that the strip scrolls sideways
+            <button
+              type="button"
               key={a.value}
-              className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}
+              className="text-right shrink-0"
+              aria-haspopup="dialog"
               onClick={() => {
                 setArea({ value: a.value as string, title: String(a.title ?? '') });
                 onClick('areas', 'area', String(a.value), i + 1, '');
                 handleOpen();
               }}
             >
-              {a.title}
-            </Chips>
+              <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
+            </button>
           ))}
-        </div>
+        </Scroller>
         <Modal title={area ? `پزشکان ${area.title}` : ''} {...modalProps} name="dr56-areas">
           <div className="flex flex-col divide-y divide-slate-100" data-testid="landing-areas-list">
             {loading && !here.length && <Text fontSize="sm">در حال بارگذاری…</Text>}
@@ -797,34 +708,30 @@ const Categories = ({
   ctx: LandingCtx;
 }) => {
   const onClick = clicker(ctx);
-  const [open, setOpen] = useState(false);
-  const all = categories
+  const items: BoxItem[] = categories
     .filter(c => c.url && c.title)
-    .map(c => {
+    .map((c, i) => {
       const title = String(c.title);
-      return { url: c.url as string, title: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title };
+      return {
+        id: c.url as string,
+        label: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title,
+        href: landingUrl(String(c.url).split('?')[0], isConsult ? { turn_type: 'consult' } : {}, 'categories', i + 1),
+        // the curated specialty icons of home (specialtyIcon), a letter where a group has none
+        icon: getSpecialtyIcon(c.url),
+      };
     });
-  if (!all.length) return null;
-  const shown = open ? all : all.slice(0, CATEGORIES_VISIBLE);
+  if (!items.length) return null;
   return (
     <Impression ctx={ctx} blockId="categories" position={position}>
-      <LandingBox title={CATEGORIES_TITLE} testId="landing-row-categories">
-        <div className="flex flex-wrap gap-2">
-          {shown.map((c, i) => {
-            const href = landingUrl(c.url.split('?')[0], isConsult ? { turn_type: 'consult' } : {}, 'categories', i + 1);
-            return (
-              <Link key={c.url} href={href} shallow scroll onClick={() => onClick('categories', 'specialty', c.url, i + 1, href)}>
-                <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{c.title}</Chips>
-              </Link>
-            );
-          })}
-          {all.length > CATEGORIES_VISIBLE && (
-            <Chips className={`!bg-white !text-primary ${CHIP}`} onClick={() => setOpen(v => !v)}>
-              {open ? 'کمتر' : 'بیشتر'}
-            </Chips>
-          )}
-        </div>
-      </LandingBox>
+      <ItemsBox
+        title={CATEGORIES_TITLE}
+        items={items}
+        kind="tiles"
+        visible={CATEGORIES_VISIBLE}
+        testId="landing-row-categories"
+        onItem={(item, i, fromAll) => onClick('categories', 'specialty', item.id, i, item.href, fromAll ? { via: 'all' } : undefined)}
+        onOpenAll={() => track('landing_expand', { ...ctx, block_id: 'categories' })}
+      />
     </Impression>
   );
 };

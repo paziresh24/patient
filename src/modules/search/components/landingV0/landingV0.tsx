@@ -38,11 +38,11 @@ import {
   serviceGroups,
   SPECIALTIES_TITLE,
   SPECIALTIES_VISIBLE,
-  SYMPTOM_STEP,
+  SYMPTOM_STRIP,
   SYMPTOM_TITLE,
-  SYMPTOM_VISIBLE,
 } from './landingContent';
-import { CHIP, LandingBox, LandingRows } from './landingRows';
+import { LandingRows } from './landingRows';
+import { BoxItem, ItemsBox } from './landingTiles';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -192,8 +192,6 @@ export const LandingV0Top = () => {
   const [geoState, setGeoState] = useState<'idle' | 'wait' | 'denied' | 'failed'>('idle');
   const setCity = useSearchStore(state => state.setCity);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
-  const [symptomsShown, setSymptomsShown] = useState(SYMPTOM_VISIBLE);
-  const [specialtiesOpen, setSpecialtiesOpen] = useState(false);
   // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
   // twice in dev: the ref keeps it to one landing_view per landing.
   const sent = useRef<string | null>(null);
@@ -224,38 +222,37 @@ export const LandingV0Top = () => {
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // The specialties people ask for most (by search volume), right under the first doctor row (owner, 2026-10-29: the
   // first doctor right after the symptoms); who knows what they need picks it here, who does not starts above.
+  // A tap anywhere in a list box is the same click event; `via: 'all'` when it came from the «مشاهدهٔ همه» sheet.
+  const clickOf = (block: string, itemType: string) => (item: BoxItem, position: number, fromAll: boolean) =>
+    track('landing_item_click', {
+      ...ctx,
+      block_id: block,
+      item_type: itemType,
+      item_id: item.id,
+      item_position: position,
+      target_url: item.href,
+      ...(fromAll ? { via: 'all' } : {}),
+    });
+  const expandOf = (block: string) => () => track('landing_expand', { ...ctx, block_id: block });
+  const specialtyItems: BoxItem[] = (isConsult ? consultSpecialties : presenceSpecialties).map((sp, i) => ({
+    id: sp.text,
+    label: sp.label,
+    href: landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
+    icon: sp.icon,
+  }));
+  // The specialties people ask for most (by search volume), right under the first doctor row: icon tiles in a
+  // sideways strip, the whole list in «مشاهدهٔ همه» (owner, 2026-10-29).
   const specialtiesBox = (
     <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
-      <LandingBox title={SPECIALTIES_TITLE} testId="landing-specialties">
-        <div className="flex flex-wrap gap-2">
-          {(isConsult ? consultSpecialties : presenceSpecialties)
-            .slice(0, specialtiesOpen ? undefined : SPECIALTIES_VISIBLE)
-            .map((sp, i) => (
-              <LandingLink
-                ctx={ctx}
-                key={sp.label}
-                href={landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1)}
-                block="specialties"
-                itemType="specialty"
-                itemId={sp.text}
-                position={i + 1}
-              >
-                <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{sp.label}</Chips>
-              </LandingLink>
-            ))}
-          {(isConsult ? consultSpecialties : presenceSpecialties).length > SPECIALTIES_VISIBLE && (
-            <Chips
-              className={`!bg-white !text-primary ${CHIP}`}
-              onClick={() => {
-                if (!specialtiesOpen) track('landing_expand', { ...ctx, block_id: 'specialties' });
-                setSpecialtiesOpen(v => !v);
-              }}
-            >
-              {specialtiesOpen ? 'کمتر' : 'بیشتر'}
-            </Chips>
-          )}
-        </div>
-      </LandingBox>
+      <ItemsBox
+        title={SPECIALTIES_TITLE}
+        items={specialtyItems}
+        kind="tiles"
+        visible={SPECIALTIES_VISIBLE}
+        testId="landing-specialties"
+        onItem={clickOf('specialties', 'specialty')}
+        onOpenAll={expandOf('specialties')}
+      />
     </Impression>
   );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
@@ -268,31 +265,30 @@ export const LandingV0Top = () => {
           ctx={ctx}
           blockId={`services_${group.id}`}
           position={blockPosition(isConsult, `services_${group.id}`)}
-          className="h-full"
+          className="h-full min-w-0"
         >
-          <LandingBox title={group.label} testId={`landing-services-${group.id}`} className="h-full">
-            <div className="flex flex-wrap gap-2">
-              {group.items.map((service, i) => (
-                <LandingLink
-                  ctx={ctx}
-                  key={service}
-                  href={landingUrl(base, { text: service }, `services_${group.id}`, i + 1)}
-                  block={`services_${group.id}`}
-                  itemType="service"
-                  itemId={service}
-                  position={i + 1}
-                >
-                  <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{service}</Chips>
-                </LandingLink>
-              ))}
-            </div>
-          </LandingBox>
+          <ItemsBox
+            title={group.label}
+            items={group.items.map((service, i) => ({
+              id: service,
+              label: service,
+              href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+            }))}
+            kind="chips"
+            testId={`landing-services-${group.id}`}
+            className="h-full"
+            onItem={clickOf(`services_${group.id}`, 'service')}
+            onOpenAll={expandOf(`services_${group.id}`)}
+          />
         </Impression>
       ))}
     </div>
   );
-  const shownSymptoms = symptoms.slice(0, symptomsShown);
-  const moreSymptoms = symptoms.length - symptomsShown;
+  const symptomItems: BoxItem[] = symptoms.map((symptom, i) => ({
+    id: symptom,
+    label: symptom,
+    href: landingUrl(base, { text: symptom, ...consultParams }, 'symptom', i + 1),
+  }));
 
   return (
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
@@ -406,44 +402,18 @@ export const LandingV0Top = () => {
       </Impression>
 
       <Impression ctx={ctx} blockId="symptom" position={blockPosition(isConsult, 'symptom')}>
-        <Card className="space-y-3 !bg-primary/5 !shadow-none">
-          <Text as="h2" fontSize="sm" fontWeight="bold">
-            {SYMPTOM_TITLE}
-          </Text>
-          <div className="flex flex-wrap gap-2">
-            {shownSymptoms.map((symptom, i) => (
-              <LandingLink
-                ctx={ctx}
-                key={symptom}
-                href={landingUrl(base, { text: symptom, ...consultParams }, 'symptom', i + 1)}
-                block="symptom"
-                itemType="symptom"
-                itemId={symptom}
-                position={i + 1}
-              >
-                <Chips className={`!bg-white !text-slate-700 ${CHIP}`}>{symptom}</Chips>
-              </LandingLink>
-            ))}
-            {/* Each «بیشتر» adds the next most searched ones (the list is in search-volume order). */}
-            {moreSymptoms > 0 ? (
-              <Chips
-                className={`!bg-white !text-primary ${CHIP}`}
-                onClick={() => {
-                  setSymptomsShown(n => n + SYMPTOM_STEP);
-                  track('landing_expand', { ...ctx, block_id: 'symptom', shown: Math.min(symptomsShown + SYMPTOM_STEP, symptoms.length) });
-                }}
-              >
-                بیشتر
-              </Chips>
-            ) : (
-              symptoms.length > SYMPTOM_VISIBLE && (
-                <Chips className={`!bg-white !text-primary ${CHIP}`} onClick={() => setSymptomsShown(SYMPTOM_VISIBLE)}>
-                  کمتر
-                </Chips>
-              )
-            )}
-          </div>
-        </Card>
+        <ItemsBox
+          title={SYMPTOM_TITLE}
+          items={symptomItems}
+          kind="chips"
+          rows={2}
+          visible={SYMPTOM_STRIP}
+          testId="landing-symptoms"
+          className="!bg-primary/5 !shadow-none"
+          chipClass="!bg-white !text-slate-700"
+          onItem={clickOf('symptom', 'symptom')}
+          onOpenAll={expandOf('symptom')}
+        />
       </Impression>
 
       <LandingRows
@@ -468,18 +438,20 @@ export const LandingV0Bottom = () => {
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
-      <Card className="!bg-slate-800 space-y-2">
-        <Text fontWeight="bold" className="text-white">
+      {/* Paziresh24's own palette, not a dark block (owner, 2026-10-29): a light primary tint, the brand navy for the
+          title, and a hollow primary button so it never competes with a doctor card's filled one. */}
+      <Card className="space-y-2 border !bg-primary/5 !shadow-none border-primary/15" data-testid="landing-doctor-signup">
+        <Text fontWeight="bold" className="text-brand">
           {DOCTOR_SIGNUP.title}
         </Text>
-        <Text fontSize="sm" className="text-slate-200">
+        <Text fontSize="sm" className="text-slate-600">
           {DOCTOR_SIGNUP.text}
         </Text>
         <a
           href={href}
           target="_blank"
           rel="noreferrer"
-          className="self-start px-4 py-1.5 text-sm font-bold bg-white rounded-lg text-slate-800"
+          className="inline-flex self-start px-4 py-2 text-sm font-bold bg-white border rounded-lg border-primary text-primary"
           onClick={() =>
             track('landing_item_click', {
               ...ctx,
