@@ -1,0 +1,41 @@
+import { act, renderHook } from '@testing-library/react';
+import { useFirstFreeTime } from './useFirstFreeTime';
+
+let resolveFreeTurn: (value: any) => void;
+const mockMutateAsync = jest.fn(() => new Promise(resolve => (resolveFreeTurn = resolve)));
+jest.mock('@/common/apis/services/booking/getFreeTurn', () => ({
+  useGetFreeTurn: () => ({ mutateAsync: mockMutateAsync, isLoading: false, isSuccess: false }),
+}));
+jest.mock('@/common/hooks/useWebView', () => () => false);
+jest.mock('@/common/hooks/useApplication', () => () => false);
+
+const params = { centerId: '408', serviceId: '3607', userCenterId: 'u', serverId: 's' };
+
+describe('useFirstFreeTime', () => {
+  beforeEach(() => mockMutateAsync.mockClear());
+
+  it('reports getFreeTurn errors with their status while the time step is on screen', async () => {
+    const onError = jest.fn();
+    renderHook(() => useFirstFreeTime({ ...params, onError }));
+    await act(async () => resolveFreeTurn({ data: { status: 29, message: 'down' } }));
+    expect(onError).toHaveBeenCalledWith('down', 29);
+  });
+
+  it('ignores an answer that arrives after the patient left the time step', async () => {
+    const onError = jest.fn();
+    const { unmount } = renderHook(() => useFirstFreeTime({ ...params, onError }));
+    unmount();
+    await act(async () => resolveFreeTurn({ data: { status: 29, message: 'down' } }));
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('a free turn is never reported as an error', async () => {
+    const onError = jest.fn();
+    const { result } = renderHook(() => useFirstFreeTime({ ...params, onError }));
+    await act(async () =>
+      resolveFreeTurn({ data: { status: 1, result: { from: 10, to: 20, full_date: 'فردا', request_code: 'r1' } } }),
+    );
+    expect(onError).not.toHaveBeenCalled();
+    expect(result.current.timeId).toBe('r1');
+  });
+});

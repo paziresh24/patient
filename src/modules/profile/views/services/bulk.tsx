@@ -6,6 +6,7 @@ import useCustomize from '@/common/hooks/useCustomize';
 import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 import type { DabbehEntryProps } from '@/modules/dabbeh/components/dabbehEntry/dabbehEntry';
+import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
 import dynamic from 'next/dynamic';
 
 // «دبّه» box: only the rollout user ever gets `dabbeh` (see modules/dabbeh/rollout), so nobody else downloads it.
@@ -21,6 +22,10 @@ interface BulkServiceProps {
   showSubstituteDoctor?: boolean;
   /** «دبّه» box under the release time; only on the full-capacity state. */
   dabbeh?: DabbehEntryProps;
+  /** Amber ⏱ line under the release time (local-specialists config.demandLine); only on the full-capacity state. */
+  demandLine?: string;
+  /** Names the center in the «ended» line (local-specialists profiles with inlineOnBookingError only). */
+  closedCenterName?: string | null;
 }
 
 export const BulkService = ({
@@ -31,6 +36,8 @@ export const BulkService = ({
   inPersonCity,
   showSubstituteDoctor = true,
   dabbeh,
+  demandLine,
+  closedCenterName,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
@@ -42,7 +49,11 @@ export const BulkService = ({
         <Text className="text-sm font-medium"
         >
           {
-            availableTime ? "زمان نوبت دهی پزشک به پایان رسیده است." : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`
+            availableTime
+              ? closedCenterName
+                ? `زمان نوبت دهی پزشک در ${closedCenterName} به پایان رسیده است.`
+                : "زمان نوبت دهی پزشک به پایان رسیده است."
+              : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`
           }
         </Text>
       </Alert>
@@ -54,6 +65,7 @@ export const BulkService = ({
           </Text>
         </div>
       )}
+      {availableTime && !dabbeh && <DemandLine text={demandLine} />}
       {availableTime && dabbeh && <DabbehEntry {...dabbeh} />}
       {shouldShowSubstitute && !customize.partnerKey && (
         <SubstituteDoctorButton

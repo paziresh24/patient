@@ -24,9 +24,9 @@ describe('getLocalPrivateSpecialistsConfig', () => {
     expect(getLocalPrivateSpecialistsConfig('toString')).toBeUndefined();
   });
 
-  it('titles the block «سایر پزشکان رادیولوژی شهرکرد»', () => {
+  it('titles the block «سایر پزشکان سونوگرافی در شهرکرد» (owner 2026-10-28)', () => {
     expect(localPrivateSpecialistsTitle(getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')!)).toBe(
-      'سایر پزشکان رادیولوژی شهرکرد',
+      'سایر پزشکان سونوگرافی در شهرکرد',
     );
   });
 });
@@ -102,7 +102,7 @@ describe('plan profiles (owner 2026-10-23)', () => {
     expect(plan.preferred[1].slugs).toEqual(expect.arrayContaining(['دکتر-الهام-مرادی-8', 'دکتر-حسن-کیانی-هرچگانی-0']));
     expect(plan.localOnline.max).toBe(0);
     expect(plan.nationalOnline.max).toBe(0);
-    expect(localPrivateSpecialistsTitle(config)).toBe('سایر پزشکان رادیولوژی شهرکرد');
+    expect(localPrivateSpecialistsTitle(config)).toBe('سایر پزشکان سونوگرافی در شهرکرد');
   });
 
   it('Dr. Asilian (owner 2026-10-24): plan with in-person doctors first and online visit mixed in; the old tiers stay as data', () => {

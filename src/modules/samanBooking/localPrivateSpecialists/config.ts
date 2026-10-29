@@ -50,6 +50,16 @@ export interface LocalPrivateSpecialistsConfig {
    * best few doctors instead of sending every one to the same calendar; the modal lists everyone anyway.
    */
   profileRotation?: number[];
+  /**
+   * Booking page: when getFreeTurn fails (full, or the clinic's own system unreachable) the error, its explanation and
+   * the suggestion are shown in the page itself instead of the «نوبت پر شده» bottom sheet; the closed booking page
+   * gets the suggestion too.
+   */
+  inlineOnBookingError?: boolean;
+  /** Amber line (⏱) under the closed / failed booking box — only for a doctor measured as hard to book. */
+  demandLine?: string;
+  /** Heading instead of «سایر پزشکان {تخصص} {شهر}» (localPrivateSpecialistsTitle). */
+  title?: string;
 }
 
 /** One priority group of preferred doctors (all slugs of the same doctor may be listed). */
@@ -120,6 +130,13 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     // The profile card is not always Jafari (owner): ~50% her, 30% the second, 20% the third doctor of the list — the
     // calendars share the patients and Moradi / Kiani get their own numbers. The modal lists them all in order.
     profileRotation: [5, 3, 2],
+    // Owner 2026-10-27: no bottom sheet on his booking errors — ~97% of them are code 29 (clinic 408's system
+    // unreachable at the 07:00 release), which the sheet called «نوبت پزشک پر شده است.». The demand line is
+    // measured: on 2026-10-23 83.6% of the visitors who came to book these doctors (mostly him) left without one.
+    inlineOnBookingError: true,
+    demandLine: 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند',
+    // owner 2026-10-29: patients come to him for ultrasound
+    title: 'سایر پزشکان سونوگرافی در شهرکرد',
     plan: {
       preferred: [
         { slugs: ['دکتر-عصمت-جعفری-دهکردی'] },
@@ -400,7 +417,7 @@ export const getLocalPrivateSpecialistsConfig = (slug?: string | null): LocalPri
   slug && Object.prototype.hasOwnProperty.call(LOCAL_PRIVATE_SPECIALISTS, slug) ? LOCAL_PRIVATE_SPECIALISTS[slug] : undefined;
 
 export const localPrivateSpecialistsTitle = (config: LocalPrivateSpecialistsConfig) =>
-  `سایر پزشکان ${config.expertiseName} ${config.cityName}`;
+  config.title ?? `سایر پزشکان ${config.expertiseName} ${config.cityName}`;
 
 /** Search filter value for private-office doctors («پزشکان مطبی»). */
 export const PRIVATE_OFFICE_RESULT_TYPE = 'پزشکان مطبی';

@@ -108,6 +108,27 @@ export const getScopedInPersonAvailability = (
   return { bookingAvailable, nearestAvailableTime };
 };
 
+/**
+ * The in-person center whose booking has ended and opens again first (the one behind
+ * getScopedInPersonAvailability's nearestAvailableTime) — its name, whitespace tidied («(ع )» → «(ع)»).
+ */
+export const getClosedInPersonCenterName = (
+  profileCenters: { id: string; name?: string | null }[],
+  samanData?: SamanDoctorAvailabilityStatus,
+): string | null => {
+  if (!samanData) return null;
+  const reopening = profileCenters
+    .filter(center => String(center.id) !== CENTERS.CONSULT)
+    .map(center => ({ center, availability: findCenterAvailability(samanData, center.id) }))
+    .filter(({ availability }) => availability && !availability.booking_available && availability.nearest_available_time)
+    .sort(
+      (a, b) =>
+        new Date(a.availability!.nearest_available_time!).getTime() - new Date(b.availability!.nearest_available_time!).getTime(),
+    )[0];
+  const name = reopening?.center.name?.replace(/\s+/g, ' ').replace(/\s+\)/g, ')').replace(/\(\s+/g, '(').trim();
+  return name || null;
+};
+
 export const getScopedOnlineVisitAvailability = (
   profileCenters: { id: string }[],
   samanData?: SamanDoctorAvailabilityStatus,

@@ -9,13 +9,19 @@ import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
 import { splunkInstance } from '@/common/services/splunk';
 import RecommendCard from '@/modules/booking/components/recommend/card/card';
+import SuggestionCarousel from './SuggestionCarousel';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import SearchCard from '@/modules/search/components/card/card';
 import { useQueries } from '@tanstack/react-query';
 import random from 'lodash/random';
 import { useEffect, useMemo, useRef } from 'react';
 import { LocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle, searchFilters } from './config';
-import { LocalSpecialistsEventType, LocalSpecialistsPlacement, buildLocalSpecialistsEvent } from './events';
+import {
+  BookingInlinePlacement,
+  LocalSpecialistsEventType,
+  LocalSpecialistsPlacement,
+  buildLocalSpecialistsEvent,
+} from './events';
 import { onlineVisitFactorUrl } from '@/common/utils/onlineVisitFactorUrl';
 import { formatSamanAvailabilityTime } from '@/modules/booking/functions/mapSamanAvailabilityToCenters';
 import {
@@ -123,6 +129,8 @@ const useLocalPrivateSpecialists = (
   config: LocalPrivateSpecialistsConfig,
   ownSlug: string,
   placement: LocalSpecialistsPlacement,
+  /** Added to every event of this surface (e.g. booking-error's error_status). */
+  eventFields?: Record<string, unknown>,
 ) => {
   const customize = useCustomize(state => state.customize);
   const enabled = !customize.partnerKey;
@@ -243,7 +251,9 @@ const useLocalPrivateSpecialists = (
   );
 
   const track = (type: LocalSpecialistsEventType, fields?: Record<string, unknown>) =>
-    splunkInstance('search').sendEvent(buildLocalSpecialistsEvent(type, { slug: ownSlug, placement, config }, fields));
+    splunkInstance('search').sendEvent(
+      buildLocalSpecialistsEvent(type, { slug: ownSlug, placement, config }, { ...eventFields, ...fields }),
+    );
   // Plan mode: candidates per tier before Saman, so «nobody bookable» can be told apart from «nobody listed».
   const planCandidateCounts = planned
     ? {
@@ -312,12 +322,19 @@ interface Props {
  * Booking «نوبت پر شده» modal: the same carousel the modal shows for online doctors (Recommend), with
  * this city's bookable private specialists and their first free turn right above «دریافت نوبت».
  */
-const Recommend = ({ config, ownSlug }: Props) => {
+type RecommendProps = Props & {
+  placement?: 'booking-full' | BookingInlinePlacement;
+  eventFields?: Record<string, unknown>;
+};
+
+const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }: RecommendProps) => {
   const { doctors, candidateCount, planCandidateCounts, isLoading, hidden, track } = useLocalPrivateSpecialists(
     config,
     ownSlug,
-    'booking-full',
+    placement,
+    eventFields,
   );
+  const inline = placement !== 'booking-full';
   useViewEvent(isLoading ? undefined : doctors, { bookable_count: doctors.length, candidate_count: candidateCount }, track, {
     all: doctors,
     candidateTiers: planCandidateCounts,
@@ -334,7 +351,16 @@ const Recommend = ({ config, ownSlug }: Props) => {
   };
 
   return (
-    <div className="flex flex-col space-y-3" data-testid="local-private-specialists">
+    <div
+      // booking page (inline): its own white card under the booking card's content (BookingSteps' `p-5`) — a band of
+      // the page background above it, so it hides together with the list when nobody is bookable.
+      className={
+        inline
+          ? 'flex flex-col -mx-5 px-5 pt-5 mt-5 space-y-3 border-0 border-t-[0.75rem] border-solid border-[#F2F2F2]'
+          : 'flex flex-col space-y-3'
+      }
+      data-testid="local-private-specialists"
+    >
       <Text fontSize="sm" fontWeight="bold" className="leading-6">
         {localPrivateSpecialistsTitle(config)}
       </Text>
@@ -343,6 +369,33 @@ const Recommend = ({ config, ownSlug }: Props) => {
           <Skeleton w="15rem" h="13rem" rounded="lg" className="min-w-[15rem]" />
           <Skeleton w="15rem" h="13rem" rounded="lg" />
         </div>
+      ) : inline ? (
+        <SuggestionCarousel
+          doctors={doctors.map(doctor => ({
+            id: idOf(doctor),
+            name: doctor.title ?? doctor.display_name,
+            expertise: doctor.display_expertise,
+            image: doctor.image,
+            isVerify: !doctor.is_bulk,
+            satisfaction: doctor.satisfaction,
+            ratesCount: doctor.rates_count,
+            line: suggestionLine(doctor, config),
+            buttonText: isOnlineSuggestion(doctor) ? 'ویزیت آنلاین' : 'دریافت نوبت',
+          }))}
+          onOpen={(id, element) => {
+            const doctor = doctors.find(item => idOf(item) === id);
+            if (!doctor) return;
+            handleClickDoctor(id, element);
+            location.assign(element === 'button' ? actionHref(doctor) : doctor.url);
+          }}
+          more={{
+            text: `همه پزشکان ${config.expertiseName} ${config.cityName}`,
+            onClick: () => {
+              track('click-more', { target: searchPageUrl(config) });
+              location.assign(searchPageUrl(config));
+            },
+          }}
+        />
       ) : (
         <RecommendCard
           listOfDoctors={doctors.map(doctor => ({
@@ -456,6 +509,14 @@ const Suggestion = ({ config, ownSlug, placement = 'profile' }: SuggestionProps)
 };
 
 /**
+ * Booking page itself (config.inlineOnBookingError), under the getFreeTurn error or the closed centers: the sheet's
+ * carousel on the sheet's grey, so the white cards read as in the «نوبت پر شده» sheet (owner: not a search-like list).
+ */
+type ListProps = Props & { placement: BookingInlinePlacement; eventFields?: Record<string, unknown> };
+
+const List = (props: ListProps) => <Recommend {...props} />;
+
+/**
  * Both surfaces behind an error boundary: an unexpected error in the suggestion hides only the
  * suggestion — never the profile's booking card or the booking page around it.
  */
@@ -467,6 +528,12 @@ const logRenderError = (placement: LocalSpecialistsPlacement, { config, ownSlug 
 export const LocalPrivateSpecialistsRecommend = (props: Props) => (
   <ErrorBoundary onError={logRenderError('booking-full', props)}>
     <Recommend {...props} />
+  </ErrorBoundary>
+);
+
+export const LocalPrivateSpecialistsList = (props: ListProps) => (
+  <ErrorBoundary onError={logRenderError(props.placement, props)}>
+    <List {...props} />
   </ErrorBoundary>
 );
 

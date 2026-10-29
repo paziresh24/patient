@@ -126,7 +126,7 @@ describe('LocalPrivateSpecialistsRecommend (booking «full» modal)', () => {
     renderWith(<LocalPrivateSpecialistsRecommend config={config} ownSlug={OWN} />);
     await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(2));
     expect(screen.getAllByTestId('recommend-card')[0]).toHaveTextContent('bookable | /dr/bookable/ | دریافت نوبت | اولین نوبت: فردا');
-    expect(screen.getByText('سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
+    expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
     expect(screen.getByText('همه پزشکان رادیولوژی شهرکرد').closest('a')).toHaveAttribute(
       'href',
       `/s/shahrekord/imaging/?result_type=${encodeURIComponent('پزشکان مطبی')}`,
@@ -199,7 +199,7 @@ describe('LocalPrivateSpecialistSuggestion (profile)', () => {
     await waitFor(() => expect(screen.getByTestId('suggestion-card')).toBeInTheDocument());
     expect(screen.getAllByTestId('suggestion-card')).toHaveLength(1);
     expect(screen.getByTestId('suggestion-card')).toHaveTextContent('bookable | دریافت نوبت از دکتر bookable | اولین نوبت: فردا');
-    expect(screen.getByText('سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
+    expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
     expect(screen.getByText('مشاهده سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
     await waitFor(() => expect(sent('view')).toBeDefined());
     expect(sent('view')?.event).toEqual(
@@ -274,7 +274,7 @@ describe('Dr. Taheri (plan, owner 2026-10-24)', () => {
   it('the profile card is Jafari, the same one every time; with her full, the next group', async () => {
     renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
     await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`${JAFARI} | دریافت نوبت از دکتر ${JAFARI}`));
-    expect(screen.getByText('سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
+    expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
   });
 
   it.each([

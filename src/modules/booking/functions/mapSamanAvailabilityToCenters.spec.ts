@@ -1,7 +1,39 @@
 import {
   enrichProfileCentersWithSamanAvailability,
+  getClosedInPersonCenterName,
   mapSamanAvailabilityToCenters,
 } from './mapSamanAvailabilityToCenters';
+
+describe('getClosedInPersonCenterName', () => {
+  const status = (booking_available: boolean, nearest_available_time: string | null) => ({
+    booking_available,
+    nearest_time_slot: null,
+    nearest_available_time,
+  });
+
+  it('names the in-person center that reopens first, whitespace tidied', () => {
+    const centers = [
+      { id: '5532', name: 'ویزیت آنلاین' },
+      { id: 'office', name: 'مطب' },
+      { id: '408', name: 'کلینیک تخصصی امام علی (ع ) شهرکرد' },
+    ];
+    const samanData = {
+      centers: [
+        { id: '5532', availability_status: status(false, '2026-10-29T07:00:00+03:30') },
+        { id: 'office', availability_status: status(false, null) },
+        { id: '408', availability_status: status(false, '2026-10-30T07:45:00+03:30') },
+      ],
+    } as any;
+    expect(getClosedInPersonCenterName(centers, samanData)).toBe('کلینیک تخصصی امام علی (ع) شهرکرد');
+  });
+
+  it('null when nothing reopens, a center is bookable now, or Saman did not answer', () => {
+    const centers = [{ id: '408', name: 'کلینیک' }];
+    expect(getClosedInPersonCenterName(centers, { centers: [{ id: '408', availability_status: status(true, null) }] } as any)).toBeNull();
+    expect(getClosedInPersonCenterName(centers, { centers: [{ id: '408', availability_status: status(false, null) }] } as any)).toBeNull();
+    expect(getClosedInPersonCenterName(centers, undefined)).toBeNull();
+  });
+});
 
 describe('enrichProfileCentersWithSamanAvailability', () => {
   it('fills freeturn_text from Saman when missing', () => {
