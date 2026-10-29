@@ -21,9 +21,17 @@ describe('useFirstFreeTime', () => {
     expect(onError).toHaveBeenCalledWith('down', 29);
   });
 
-  it('ignores an answer that arrives after the patient left the time step', async () => {
+  it('every other doctor: a late answer is still reported, exactly as before', async () => {
     const onError = jest.fn();
     const { unmount } = renderHook(() => useFirstFreeTime({ ...params, onError }));
+    unmount();
+    await act(async () => resolveFreeTurn({ data: { status: 29, message: 'down' } }));
+    expect(onError).toHaveBeenCalledWith('down', 29);
+  });
+
+  it('ignoreLateErrors (Dr. Taheri): an answer after the patient left the time step is dropped', async () => {
+    const onError = jest.fn();
+    const { unmount } = renderHook(() => useFirstFreeTime({ ...params, onError, ignoreLateErrors: true }));
     unmount();
     await act(async () => resolveFreeTurn({ data: { status: 29, message: 'down' } }));
     expect(onError).not.toHaveBeenCalled();
@@ -31,7 +39,7 @@ describe('useFirstFreeTime', () => {
 
   it('a free turn is never reported as an error', async () => {
     const onError = jest.fn();
-    const { result } = renderHook(() => useFirstFreeTime({ ...params, onError }));
+    const { result } = renderHook(() => useFirstFreeTime({ ...params, onError, ignoreLateErrors: true }));
     await act(async () =>
       resolveFreeTurn({ data: { status: 1, result: { from: 10, to: 20, full_date: 'فردا', request_code: 'r1' } } }),
     );
