@@ -50,7 +50,7 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { MMDP24_BALE_URL } from '../utils/mmdpClinicSupport';
+import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
 import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -230,9 +230,10 @@ const BookingSteps = (props: BookingStepsProps) => {
     !!enrichedCenters?.length &&
     !getScopedInPersonAvailability(enrichedCenters, samanAvailability.data).bookingAvailable;
   /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
-  // موقتاً برای همه پزشکان غیرفعال شد (برای فعال‌سازی دوباره خط زیر را برگردانید)
-  // const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
-  const showMmdpClinicSupport = false;
+  // موقتاً برای همه پزشکان غیرفعال شد؛ فقط دکتر طاهری (config.inlineOnBookingError) روشن است — owner 2026-10-29.
+  // برای فعال‌سازی دوباره برای همه: const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  const showMmdpClinicSupport =
+    !!localSpecialistsConfig?.inlineOnBookingError && shouldShowMmdpClinicSupport(slug, center?.id);
   const mmdpClinicSupportLink = showMmdpClinicSupport ? (
     <a
       href={MMDP24_BALE_URL}
