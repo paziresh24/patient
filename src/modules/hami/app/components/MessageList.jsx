@@ -26,6 +26,7 @@ import MessageFeedback, { FEEDBACK_EMOJIS, MessageReactionBar } from "./MessageF
 import AppleEmoji from "./AppleEmoji";
 import UserAvatar from "./UserAvatar";
 import { formatMessageBody, extractLinkButtons } from "../utils/formatMessageBody";
+import { markSensitiveHtml, sensitiveNameWords } from "../utils/sensitiveText";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import DoctorReplacementCard from "./DoctorReplacementCard";
 import { parseDoctorReplacementOffer } from "../utils/doctorReplacementOffer";
@@ -480,7 +481,7 @@ const RICH_TEXT = [
 
 const MENU_ITEM = POPUP_MENU_ITEM;
 const AVATAR_CLASS =
-  "relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
+  "message-item__avatar relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-white [@media(min-width:481px)_and_(max-width:999px)]:h-8 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:481px)_and_(max-width:999px)]:text-xs [@media(min-width:1000px)]:h-9 [@media(min-width:1000px)]:w-9 [@media(min-width:1000px)]:text-sm [&_.user-avatar-root]:h-full [&_.user-avatar-root]:w-full [&_img]:h-full [&_img]:w-full [&_img]:rounded-full [&_img]:object-cover";
 
 /** ساعت و تیک زیر پیام */
 const TS_ICON_BASE =
@@ -1465,7 +1466,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     () => extractResolvedMarker(rawBodyText),
     [rawBodyText]
   );
-  const bodyHtml = formatMessageBody(bodyText);
+  // تکه‌های هویتی متن (نام بیمار، عدد ۵ رقم به بالا، ایمیل) علامت می‌خورند تا وقتی صفحه از دید
+  // خارج شد فقط همان‌ها تار شوند (usePrivacyBlur، ChatPage.css)
+  const sensitiveWords = useMemo(
+    () => sensitiveNameWords([ticket?.owner?.full_name, ticket?.owner?.name, ticket?.owner?.first_name, ticket?.owner?.last_name]),
+    [ticket?.owner?.full_name, ticket?.owner?.name, ticket?.owner?.first_name, ticket?.owner?.last_name]
+  );
+  const bodyHtml = useMemo(() => markSensitiveHtml(formatMessageBody(bodyText), sensitiveWords), [bodyText, sensitiveWords]);
   // دکمه‌های لینک مثل تلگرام زیر متن پیام می‌آیند، نه وسط آن
   const { html: bodyHtmlText, buttons: linkButtons } = useMemo(() => extractLinkButtons(bodyHtml), [bodyHtml]);
   const replacementOffer = useMemo(() => parseDoctorReplacementOffer(bodyText), [bodyText]);
@@ -2234,7 +2241,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           {quickChatParts.map((part, partIndex) => {
             if (part.type === "text") {
               if (!part.text || !part.text.trim()) return null;
-              const partHtml = formatMessageBody(part.text);
+              const partHtml = markSensitiveHtml(formatMessageBody(part.text), sensitiveWords);
               return partHtml && partHtml.trim() ? (
                 <div
                   key={`quickchat-text-${partIndex}`}
@@ -2359,7 +2366,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                 {quickChatParts.map((part, partIndex) => {
                   if (part.type === "text") {
                     if (!part.text || !part.text.trim()) return null;
-                    const partHtml = formatMessageBody(part.text);
+                    const partHtml = markSensitiveHtml(formatMessageBody(part.text), sensitiveWords);
                     return partHtml && partHtml.trim() ? (
                       <span
                         key={`sys-quickchat-text-${partIndex}`}

@@ -297,6 +297,7 @@ import { buildStarterMessageContent } from "../utils/starterMessage";
 import { useTicket, isPartialTicketCache } from "../hooks/useTicket";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
+import { usePrivacyBlur } from "../hooks/usePrivacyBlur";
 import ChatHeader from "./ChatHeader";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import ChatBlockBanner from "./ChatBlockBanner";
@@ -981,6 +982,7 @@ export default function ChatPage() {
   const insertDraftRef = useRef(null);
   const topOverlayRef = useRef(null);
   const chatPageRef = useRef(null);
+  const privacyBlurred = usePrivacyBlur();
   const [composeHeight, setComposeHeight] = useState(120);
   const prevComposeHeightRef = useRef(composeHeight);
   const [topOverlayHeight, setTopOverlayHeight] = useState(72);
@@ -2998,6 +3000,7 @@ export default function ChatPage() {
         })}
         dir="rtl"
         aria-busy={showFullSkeleton || showMessagesSkeleton || undefined}
+        data-privacy-blur={privacyBlurred ? "" : undefined}
         style={{
           "--top-overlay-height": `${topOverlayHeight}px`,
           "--compose-height": `${composeHeight}px`,
