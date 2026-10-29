@@ -109,7 +109,8 @@ type Footers = {
   }[];
 }[];
 
-export const useSearch = () => {
+// `enabled: false`: no client request at all (the page is showing the server-side error state).
+export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const {
     query: { params, ...query },
     asPath,
@@ -117,15 +118,18 @@ export const useSearch = () => {
   const geoLocation = useSearchStore(state => state.geoLocation);
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
-  const searchRequest = useSearchRequest({
-    route: (params as string[])?.join('/') ?? '',
-    query: {
-      ...query,
-      ...(geoLocation && {
-        ...geoLocation,
-      }),
+  const searchRequest = useSearchRequest(
+    {
+      route: (params as string[])?.join('/') ?? '',
+      query: {
+        ...query,
+        ...(geoLocation && {
+          ...geoLocation,
+        }),
+      },
     },
-  });
+    { enabled },
+  );
 
   const {
     search = { result: [], is_landing: false, pagination: { limit: 20, page: 1 }, total: 0, query_id: '' },

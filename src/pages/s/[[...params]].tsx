@@ -58,7 +58,14 @@ const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomI
 import { LandingV0Slot } from '@/modules/search/components/landingV0/landingSlot';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
 const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
-import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
+import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
+import {
+  applySearchUnavailableStatus,
+  isSearchFailed,
+  searchErrorProps,
+  searchFailureOf,
+  shouldAutoRetry,
+} from '@/modules/search/functions/searchUnavailableStatus';
 import {
   buildSsrLoginCookieHeaders,
   isSsrLoginCookieForwardingEnabled,
@@ -114,7 +121,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     isInPersonView,
     responseData,
     area,
-  } = useSearch();
+  } = useSearch({ enabled: !error });
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const geoLocation = useSearchStore(state => state.geoLocation);
@@ -303,6 +310,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     () => listingPageJsonLds({ jsonld: (seoInfo as any)?.jsonld, area, asPath, total, result }),
     [area, asPath, seoInfo, total, result],
   );
+
+  // One automatic full reload for a failed search (see the hook); the Retry button stays for the rest.
+  useSearchAutoRetry(!!error?.autoRetry);
 
   if (error) {
     return (
@@ -577,9 +587,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           ),
       );
 
-      // No search backend answered: still render for people, but answer crawlers/CDN with 503.
-      if (isSearchDegraded(searchData)) {
+      // No search backend answered (degraded flag, or an error-shaped body): 503 for crawlers/CDN, and an
+      // error state for people — never the empty list, which reads as a real "no doctors found".
+      if (isSearchFailed(searchData)) {
         applySearchUnavailableStatus(context.res);
+        return { props: searchErrorProps() };
       }
 
       // DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13 condition 1):
@@ -603,8 +615,9 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       };
     } catch (error) {
       console.dir(error);
+      const failure = searchFailureOf(error);
       if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404) {
+        if (failure === 'not-found') {
           // DR-43: a 404 on /s/<city>/<specialty>/<area> is a person at a dead end — say what is true and link to the
           // specialty in the city. Still a real 404 (and noindex); every other 404 stays the default page. «True» is checked:
           // only when the specialty page of that city answers (one cached call, 3 s cap) is the neighbourhood the one missing;
@@ -623,7 +636,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             notFound: true,
           };
         }
-        if (error.response?.status === 429) {
+        if (failure === 'rate-limited') {
           // The page shows a "too many requests" message; without this it went out as a 200 page.
           applySearchUnavailableStatus(context.res);
           return {
@@ -635,6 +648,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
             },
           };
         }
+      }
+      if (failure === 'unavailable') {
+        // Any other upstream failure (4xx/5xx, timeout, network): an error state with 503, not a bare 500.
+        applySearchUnavailableStatus(context.res);
+        return { props: searchErrorProps(shouldAutoRetry(error)) };
       }
       throw new TypeError(JSON.stringify(error));
     }
