@@ -39,8 +39,9 @@ export const previewCookieFor = (search: string): string | null => {
 };
 export const applyPreviewParam = () => {
   if (typeof window === 'undefined') return;
-  const cookie = previewCookieFor(window.location.search);
-  if (cookie) document.cookie = cookie;
+  [previewCookieFor(window.location.search), ctaCookieFor(window.location.search)].forEach(cookie => {
+    if (cookie) document.cookie = cookie;
+  });
 };
 
 /** `SEARCH_LANDING_V0_PERCENT`: an integer share 0..100; anything else is 0 (off). */
@@ -61,6 +62,51 @@ const fnv1a32 = (input: string): number => {
 
 /** 0..99, salted so this split is independent of other experiments keyed on the same id. */
 export const landingBucket = (terminalId: string): number => fnv1a32(`dr56:${terminalId}`) % 100;
+
+/**
+ * A second split inside the new landing (owner, 2026-10-30): are filled card buttons a pull to click, or, with several
+ * on screen at once, a load that confuses? Half the new-landing visitors get every card button hollow. Its own salt,
+ * so it is independent of the landing split; the style rides on every event (`cta`) and the report compares the two.
+ */
+export type CtaStyle = 'filled' | 'outline';
+export const CTA_COOKIE = 'dr56_cta';
+export const CTA_PARAM = 'dr56cta';
+/**
+ * MurmurHash3's finaliser: spreads every input bit over the output. FNV-1a's low bit is only the parity of the input,
+ * so `fnv % 2` followed the landing bucket (`% 100`, even) and the two halves were balanced only at even shares
+ * (review 2026-10-30); the mixed top bit is not.
+ */
+const fmix32 = (h: number): number => {
+  let x = h >>> 0;
+  x ^= x >>> 16;
+  x = Math.imul(x, 0x85ebca6b);
+  x ^= x >>> 13;
+  x = Math.imul(x, 0xc2b2ae35);
+  x ^= x >>> 16;
+  return x >>> 0;
+};
+export const ctaStyle = ({
+  terminalId,
+  override,
+  preview = false,
+}: {
+  terminalId?: string | null;
+  override?: unknown;
+  /** The look cookie counts only in the preview: a measured visitor keeps the terminal's half. */
+  preview?: boolean;
+}): CtaStyle => {
+  if (preview && (override === 'filled' || override === 'outline')) return override;
+  if (!terminalId) return 'filled';
+  return fmix32(fnv1a32(`dr56cta:${terminalId}`)) >>> 31 ? 'outline' : 'filled';
+};
+/** `?dr56cta=outline|filled` shows that style in this browser (30 days), for a look; `?dr56cta=0` drops it. */
+export const ctaCookieFor = (search: string): string | null => {
+  const m = search.match(new RegExp(`[?&]${CTA_PARAM}=(outline|filled|0)(?:&|$)`));
+  if (!m) return null;
+  return m[1] === '0'
+    ? `${CTA_COOKIE}=; path=/; max-age=0; samesite=lax`
+    : `${CTA_COOKIE}=${m[1]}; path=/; max-age=${LANDING_PREVIEW_DAYS * 86400}; samesite=lax`;
+};
 
 /** `null` = not in the experiment at all (no `landing_view` either). */
 export const landingVariant = ({

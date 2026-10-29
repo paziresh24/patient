@@ -47,6 +47,8 @@ import { Impression, LandingCtx, rememberClick, track, useBackReport } from './l
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
   applyPreviewParam,
+  CTA_COOKIE,
+  ctaStyle,
   isLandingHost,
   isLandingPreview,
   LANDING_PREVIEW_COOKIE,
@@ -141,6 +143,10 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
 export const hasTouchLocation = () =>
   typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
 
+/** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
+const currentCtaStyle = (arm?: LandingArm | null) =>
+  ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE), preview: arm === 'preview' });
+
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({
   ctx,
@@ -200,6 +206,7 @@ export const LandingV0Top = () => {
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
   const blocks = landingBlocks(isConsult);
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
+  const cta = currentCtaStyle(arm);
 
   useEffect(() => {
     if (!viewKey || sent.current === viewKey) return;
@@ -210,13 +217,14 @@ export const LandingV0Top = () => {
       city: citySlug,
       turn_type: isConsult ? 'consult' : null,
       blocks: arm === 'control' ? [] : blocks,
+      ...(arm === 'control' ? {} : { cta }),
     });
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useBackReport(arm === 'v0' || arm === 'preview');
 
   if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta };
 
   const base = `/s/${citySlug}/`;
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
@@ -240,8 +248,8 @@ export const LandingV0Top = () => {
     href: landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
     icon: sp.icon,
   }));
-  // The specialties people ask for most (by search volume), right under the first doctor row: icon tiles in a
-  // sideways strip, the whole list in «مشاهدهٔ همه» (owner, 2026-10-29).
+  // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
+  // in a sideways strip, the whole list in «مشاهده همه».
   const specialtiesBox = (
     <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
       <ItemsBox
@@ -408,7 +416,6 @@ export const LandingV0Top = () => {
           title={SYMPTOM_TITLE}
           items={symptomItems}
           kind="chips"
-          rows={2}
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
           className="!bg-primary/5 !shadow-none"
@@ -418,13 +425,14 @@ export const LandingV0Top = () => {
         />
       </Impression>
 
+      {specialtiesBox}
+
       <LandingRows
         citySlug={citySlug}
         cityName={cityName}
         isConsult={isConsult}
         categories={categories}
         ctx={ctx}
-        specialties={specialtiesBox}
         services={servicesBoxes}
       />
     </div>
@@ -436,7 +444,7 @@ export const LandingV0Bottom = () => {
   const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle(arm) };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>

@@ -1,4 +1,14 @@
-import { isLandingHost, isLandingPreview, LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import {
+  ctaCookieFor,
+  ctaStyle,
+  isLandingHost,
+  isLandingPreview,
+  LANDING_REF,
+  landingBucket,
+  landingUrl,
+  landingVariant,
+  parseLandingPercent,
+} from './landingVariant';
 
 describe('DR-56 landing v0 — who sees it', () => {
   it('reads the percent fail-closed: anything unknown is 0', () => {
@@ -86,5 +96,28 @@ describe('DR-56 landing v0 — main site only', () => {
     expect(isLandingHost('nobat.sbmu.ac.ir')).toBe(false);
     expect(isLandingHost('paziresh24.com')).toBe(false);
     expect(isLandingHost(undefined)).toBe(false);
+  });
+});
+
+describe('DR-56 card buttons: filled or hollow, inside the new landing (owner, 2026-10-30)', () => {
+  const ids = Array.from({ length: 4000 }, (_, i) => `t-${i}`);
+  it('splits every share of the new landing about half and half (independent of the landing bucket)', () => {
+    // review 2026-10-30: an FNV hash mod 2 is the parity of the input, so an unmixed bit followed the landing bucket
+    const many = Array.from({ length: 40000 }, (_, i) => `${(i * 2654435761) >>> 0}-${i}`);
+    [1, 5, 7, 10, 33].forEach(percent => {
+      const inArm = many.filter(id => landingBucket(id) < percent);
+      const hollow = inArm.filter(id => ctaStyle({ terminalId: id }) === 'outline').length / inArm.length;
+      expect([percent, hollow > 0.42 && hollow < 0.58]).toEqual([percent, true]);
+    });
+  });
+  it('lets a link pick a style for a look in the preview only (?dr56cta=outline|filled, 0 clears); no terminal means filled', () => {
+    expect(ctaStyle({ terminalId: 't-1', override: 'outline', preview: true })).toBe('outline');
+    expect(ctaStyle({ terminalId: 't-1', override: 'filled', preview: true })).toBe('filled');
+    // a measured visitor keeps the terminal's half whatever cookie a look left behind
+    expect(ctaStyle({ terminalId: 't-1', override: 'outline' })).toBe(ctaStyle({ terminalId: 't-1' }));
+    expect(ctaStyle({ terminalId: null, override: 'bogus' })).toBe('filled');
+    expect(ctaCookieFor('?dr56=1&dr56cta=outline')).toContain('dr56_cta=outline');
+    expect(ctaCookieFor('?dr56cta=0')).toContain('max-age=0');
+    expect(ctaCookieFor('?dr56=1')).toBeNull();
   });
 });

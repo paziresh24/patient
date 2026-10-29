@@ -28,6 +28,15 @@ describe('DR-56 — Back after a click on the landing', () => {
     expect(backs()).toHaveLength(1);
   });
 
+  it("carries the card-button style and the random row's specialty, so a Back can be split by them", () => {
+    track('landing_item_click', { ...ctx, cta: 'outline', specialty: 'ارتوپد', block_id: 'random_specialty', target_url: '/dr/x/' });
+    go('/dr/x/');
+    reportBack(false);
+    go('/s/tehran/');
+    reportBack(true);
+    expect(backs()[0].event).toMatchObject({ cta: 'outline', specialty: 'ارتوپد', block_id: 'random_specialty' });
+  });
+
   it('a fresh visit through a link is not a Back', () => {
     track('landing_item_click', { ...ctx, block_id: 'symptom', target_url: '/s/tehran/?text=x' });
     go('/s/tehran/?text=x');

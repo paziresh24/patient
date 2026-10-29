@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows } from './landingRows';
 
 const sendEvent = jest.fn();
@@ -165,6 +165,7 @@ beforeEach(() => {
   user = { isLogin: true, info: { id: 'u1' } };
   bookmarks = [];
   bookmarkCalls.mockClear();
+  window.sessionStorage.clear();
   calls.length = 0;
   sendEvent.mockClear();
   responder = defaultResponder;
@@ -270,7 +271,7 @@ describe('DR-56 rows on the in-person landing', () => {
       .map(a => a.textContent)
       .filter(t => !t!.includes('مشاهده'));
     expect(names.map(n => n!.replace(/تهران، ونک$/, ''))).toEqual(['بیمارستان یک', 'کلینیک دو']);
-    screen.getAllByText('مشاهدهٔ همه').forEach(a => {
+    screen.getAllByText('مشاهده همه').forEach(a => {
       const url = new URL(a.closest('a')!.getAttribute('href')!, 'https://x');
       expect(url.searchParams.get('ref')).toBe('search_landing');
       expect(url.searchParams.get('lb')).toBeTruthy();
@@ -319,7 +320,7 @@ describe('DR-56 rows on the in-person landing', () => {
     renderRows();
     const pending = await screen.findByTestId('landing-areas-pending');
     // its room is kept from the start (a skeleton under its title), so the box never pushes in on screen
-    expect(within(pending).getByText('پزشک در محلهٔ شما')).toBeTruthy();
+    expect(within(pending).getByText('پزشک در محله شما')).toBeTruthy();
     await new Promise(r => setTimeout(r, 30));
     expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(false);
     act(() => fire!());
@@ -368,29 +369,103 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی منتخب تهران');
   });
 
+  it('shows every card button hollow to the hollow-button group, the order unchanged', async () => {
+    user = { isLogin: false, info: {} };
+    renderRows({ ctx: { ...ctx, cta: 'outline' } });
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(screen.getByText('دکتر g2').getAttribute('data-actions')).toBe('ویزیت آنلاین(outline)|دریافت نوبت(outline)');
+    // and every event of that visitor says which style it saw
+    fireEvent.click(screen.getByText('دکتر g2'));
+    const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click');
+    expect(click.event.cta).toBe('outline');
+  });
+
   it('says where the visitor’s own doctors are, and only there', async () => {
     renderRows();
     await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1']));
     expect(screen.getByText('دکتر g1').getAttribute('data-address')).toBe('تهران، ونک');
     await screen.findByTestId('landing-row-recommended_gp');
     expect(screen.getByText('دکتر g2').getAttribute('data-address')).toBe('');
+    // every card is a column with its buttons at the bottom, so a row's buttons stand on one line
+    expect(screen.getByText('دکتر g2').closest('[data-testid="landing-row-card"]')!.className).toContain(
+      '[&_[class*=actionButtonsContainer]]:mt-auto',
+    );
   });
 
-  it('draws «تخصص‌های پرتقاضا» right under the first doctor row and the services after the doctor rows', async () => {
-    renderRows({ specialties: <div data-testid="sp-box" />, services: <div data-testid="sv-box" /> });
-    await screen.findByTestId('landing-row-quality_good_behave');
-    const order = Array.from(screen.getByTestId('landing-rows').querySelectorAll('[data-testid]'))
-      .map(e => e.getAttribute('data-testid'))
-      .filter(id =>
-        ['landing-rows-first', 'sp-box', 'landing-row-recommended_psychologist', 'landing-row-quality_good_behave', 'sv-box'].includes(id!),
-      );
-    expect(order).toEqual([
+  it('draws the services after the doctor rows, a random specialty row near the bottom, and wide gaps between rows', async () => {
+    // the random specialty brings a doctor no row above has shown
+    responder = (route, q) =>
+      route === 'tehran' && q.text && !['پزشک عمومی', 'روانشناس'].includes(q.text) ? page([doc('r1', 'جراح')]) : defaultResponder(route, q);
+    renderRows({ services: <div data-testid="sv-box" /> });
+    await screen.findByTestId('landing-row-random_specialty');
+    const wanted = [
       'landing-rows-first',
-      'sp-box',
       'landing-row-recommended_psychologist',
       'landing-row-quality_good_behave',
       'sv-box',
-    ]);
+      'landing-row-random_specialty',
+      'landing-row-categories',
+    ];
+    const order = Array.from(screen.getByTestId('landing-rows').querySelectorAll('[data-testid]'))
+      .map(e => e.getAttribute('data-testid'))
+      .filter(id => wanted.includes(id!));
+    expect(order).toEqual(wanted);
+    expect(screen.getByTestId('landing-rows').className).toContain('space-y-9');
+  });
+
+  it('draws one of the most wanted specialties at random, never a doctor shown above it', async () => {
+    const { presenceSpecialties } = jest.requireActual('./landingContent');
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.999);
+    const last = presenceSpecialties[presenceSpecialties.length - 1];
+    responder = (route, q) =>
+      route === 'tehran' && q.text === last.text ? page([doc('q1', 'جراح'), doc('z1', 'جراح')]) : defaultResponder(route, q);
+    renderRows();
+    const row = await screen.findByTestId('landing-row-random_specialty');
+    random.mockRestore();
+    expect(row.textContent).toContain(`پیشنهاد امروز: ${last.label} در تهران`);
+    // q1 is already in a row above: the random row keeps only the new doctor
+    await waitFor(() => expect(rowNames('random_specialty')).toEqual(['دکتر z1']));
+    // the draw is kept for the tab: the rows remount on Back and find the same specialty
+    const other = jest.spyOn(Math, 'random').mockReturnValue(0);
+    cleanup();
+    renderRows();
+    expect((await screen.findByTestId('landing-row-random_specialty')).textContent).toContain(last.label);
+    other.mockRestore();
+  });
+
+  it('opens every neighbourhood under «مشاهده همه», and a tap there opens that neighbourhood', async () => {
+    renderRows();
+    const row = await screen.findByTestId('landing-row-areas');
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
+    fireEvent.click(within(row).getByTestId('landing-see-all'));
+    const all = screen.getByTestId('landing-row-areas-all');
+    expect(
+      within(all)
+        .getAllByRole('button')
+        .map(b => b.textContent),
+    ).toEqual(['تجریش', 'ونک']);
+    fireEvent.click(within(all).getByText('ونک'));
+    // on a phone the list's own closing is a history step: it must not cancel the opening (review 2026-10-30)
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await screen.findByTestId('landing-areas-list');
+    const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click' && e.event.block_id === 'areas');
+    expect(click.event).toMatchObject({ item_id: 'vanak', via: 'all' });
+  });
+
+  it('drops the neighbourhood sheet when the visitor goes Back before it opens', async () => {
+    renderRows();
+    const row = await screen.findByTestId('landing-row-areas');
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
+    fireEvent.click(within(row).getByTestId('landing-see-all'));
+    fireEvent.click(within(screen.getByTestId('landing-row-areas-all')).getByText('ونک'));
+    act(() => {
+      window.dispatchEvent(new PopStateEvent('popstate')); // the list closing
+      window.dispatchEvent(new PopStateEvent('popstate')); // the visitor's own Back
+    });
+    await new Promise(r => setTimeout(r, 500));
+    expect(screen.queryByTestId('landing-areas-list')).toBeNull();
   });
 
   it('lists the visitor’s bookmarked doctors low on the page, and nothing without any or signed out', async () => {
@@ -424,9 +499,9 @@ describe('DR-56 rows on the in-person landing', () => {
         .filter(c => c.query.text)
         .map(c => c.query.text)
         .sort(),
-    ).toEqual(['روانشناس', 'پزشک عمومی']);
+    ).toEqual(expect.arrayContaining(['روانشناس', 'پزشک عمومی']));
     const all = new URL(
-      within(screen.getByTestId('landing-row-recommended_psychologist')).getByText('مشاهدهٔ همه').closest('a')!.getAttribute('href')!,
+      within(screen.getByTestId('landing-row-recommended_psychologist')).getByText('مشاهده همه').closest('a')!.getAttribute('href')!,
       'https://x',
     );
     expect(all.pathname).toBe('/s/tehran/');
@@ -443,7 +518,7 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1', 'دکتر e1']));
   });
 
-  it('shows the specialty groups as icon tiles in a strip, all of them under «مشاهدهٔ همه»', async () => {
+  it('shows the specialty groups as icon tiles in a strip, all of them under «مشاهده همه»', async () => {
     const many = [
       { title: 'قلب و عروق تهران', url: '/s/tehran/cardiovascular/', count: 200 },
       ...Array.from({ length: 14 }, (_, i) => ({ title: `گروه ${i} تهران`, url: `/s/tehran/g${i}/`, count: 100 - i })),
@@ -485,8 +560,8 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    // the first doctor row right under the symptoms (positions: quick 1, symptom 2, yours 3, first row 4, specialties 5)
-    expect(byBlock.recommended_gp).toEqual([4]);
+    // positions: quick 1, symptom 2, specialties 3, yours 4, the first row 5
+    expect(byBlock.recommended_gp).toEqual([5]);
     expect(byBlock.quality_good_behave).toEqual([7]);
   });
 });
