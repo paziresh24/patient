@@ -92,9 +92,6 @@
   color: transparent !important;
   filter: none !important;
 }
-.chat-page [data-drm-live="moving"] {
-  filter: blur(5px);
-}
 .chat-page .hami-drm-live {
   position: absolute;
   left: 0;

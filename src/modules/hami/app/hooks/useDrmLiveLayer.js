@@ -17,7 +17,7 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  * turns transparent. A new frame is made only when the layout changes or the screen nears the
  * window's edge; each frame also keeps the bits' picture for the video's previous place, so the
  * moment the video moves never shows a wrong or empty hole. The header's name is drawn for one
- * scroll position: it blurs while the list moves and comes back when it stops.
+ * scroll position: while the list moves it is plain text, and the video takes it back when it stops.
  *
  * Anything missing (no hardware DRM, no WebCodecs, a failure) leaves the plain text as it was.
  */
@@ -340,9 +340,9 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           }
         }
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
-        // a bit not drawn by the video stays plain text; only the header's name, drawn for one scroll
-        // position, blurs while the list moves (it comes back when it stops)
-        for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : el.hasAttribute("data-drm-header") && !headerOn ? "moving" : null);
+        // a bit the video does not draw right now (not ready yet, outside the window, the header's
+        // name while the list moves) is just plain text: the switch either way is invisible
+        for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : null);
       };
 
       const DUR = Math.round(90000 / FPS);
@@ -464,7 +464,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         lastScrollAt = now;
         lastScrollTop = st;
         if (!placedL) return;
-        // the header's name was drawn for one scroll position: blur it the moment the list moves
+        // the header's name was drawn for one scroll position: plain text the moment the list moves
         if (Math.abs(st - placedL.scrollTop) >= 0.5 && placedL.items.some((i) => i.inHeader && i.el.dataset.drmLive === "on")) {
           applyHoles(placedL, false);
         }
