@@ -39,6 +39,7 @@ import {
 import {
   cardUrl,
   fallbackFilter,
+  firstAddress,
   fullName,
   isPersonal,
   LandingCard,
@@ -521,9 +522,9 @@ const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: nu
               <Text fontWeight="medium" fontSize="sm" className="transition-colors hover:text-primary">
                 {center.title}
               </Text>
-              {center.display_address && (
+              {firstAddress(center.display_address) && (
                 <Text fontSize="xs" className="text-slate-500 line-clamp-1">
-                  {center.display_address}
+                  {firstAddress(center.display_address)}
                 </Text>
               )}
             </Link>

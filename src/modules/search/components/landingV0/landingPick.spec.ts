@@ -1,4 +1,5 @@
 import {
+  firstAddress,
   isPersonal,
   isPsychologist,
   isRecommended,
@@ -91,5 +92,14 @@ describe('DR-56 — card buttons, badges and centres', () => {
       8,
     );
     expect(ranked.map(c => c.title)).toEqual(['کلینیک ج', 'بیمارستان ب']);
+  });
+});
+
+describe('DR-56 — centre addresses (UX review 2026-10-29)', () => {
+  it('shows the first address, not the raw «|»-joined field', () => {
+    expect(firstAddress('|خیابان ولی عصر (عج)، بالاتر از میدان ونک')).toBe('خیابان ولی عصر (عج)، بالاتر از میدان ونک');
+    expect(firstAddress('خیابان الف|خیابان ب')).toBe('خیابان الف');
+    expect(firstAddress(' | ')).toBe('');
+    expect(firstAddress(undefined)).toBe('');
   });
 });
