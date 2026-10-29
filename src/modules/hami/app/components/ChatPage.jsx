@@ -2154,6 +2154,7 @@ export default function ChatPage() {
     }
 
     // کادر تازه (beta): بار اول، اگر پیام خوانده‌نشده هست، صفحه از اولینش باز می‌شود
+    let unreadAtBottom = false;
     if (isFirstLoad && len > 0 && !deepLinkMessageId && listRef.current) {
       const all = mergedMessages || [];
       let firstIdx = -1;
@@ -2173,7 +2174,18 @@ export default function ChatPage() {
       const anchorEl = anchorKey != null
         ? listRef.current.querySelector(`[data-message-id="${anchorKey}"]`)
         : null;
-      if (anchorEl) {
+      // مثل تلگرام: اگر اولین پیام خوانده‌نشده در پایینِ گفتگو هم دیده می‌شود، همان پایین باز کن.
+      // لنگر گرفتن روی آن و بعد چسبیدنِ دوباره به پایین، صفحه را جلوی چشم بالا-پایین می‌برد
+      const listEl = listRef.current;
+      const anchorFitsAtBottom =
+        !!anchorEl &&
+        anchorEl.getBoundingClientRect().top - listEl.getBoundingClientRect().top + listEl.scrollTop - 56 >=
+          listEl.scrollHeight - listEl.clientHeight;
+      if (anchorEl && anchorFitsAtBottom) {
+        const count = all.slice(firstIdx).filter((m) => !m.system && !isMessageFromCurrentUser(m, currentUserRemoteId)).length;
+        setBetaUnreadAnchor({ ticketId: routeTicketId, key: anchorKey, count });
+        unreadAtBottom = true;
+      } else if (anchorEl) {
         const count = all.slice(firstIdx).filter((m) => !m.system && !isMessageFromCurrentUser(m, currentUserRemoteId)).length;
         setBetaUnreadAnchor({ ticketId: routeTicketId, key: anchorKey, count });
         hasScrolledToEndRef.current = true;
@@ -2197,7 +2209,7 @@ export default function ChatPage() {
     }
 
     // جای خواندنِ دفعه‌ی قبل (اگر پیام تازه‌ی خوانده‌نشده نبود)
-    if (isFirstLoad && len > 0 && !deepLinkMessageId && listRef.current) {
+    if (isFirstLoad && !unreadAtBottom && len > 0 && !deepLinkMessageId && listRef.current) {
       const saved = readChatScroll(routeTicketId);
       const el = listRef.current;
       const target = saved ? el.querySelector(`[data-message-id="${CSS.escape(saved.key)}"]`) : null;

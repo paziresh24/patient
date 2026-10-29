@@ -74,11 +74,15 @@ export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, tim
             {connected && call.durationSec > 0 ? ` · ${formatCallDuration(call.durationSec)}` : null}
           </span>
         </div>
-        {/* calls back through the header button, so only offered when that button exists */}
-        {canCallAgain && (
+        {/* calls back through the header button, so only offered when that button exists. Its place is
+            kept from the first frame: the header button comes after a server check, and adding the
+            icon then moved the bubble's text */}
+        {canCallAgain ? (
           <button type="button" className="vc-bubble__again flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-primary active:bg-black/[0.06]" onClick={callAgain} aria-label="تماس دوباره" title="تماس دوباره">
             <FilledPhoneIcon className="h-6 w-6" />
           </button>
+        ) : (
+          <span className="size-10 shrink-0" aria-hidden="true" />
         )}
       </div>
     </div>
