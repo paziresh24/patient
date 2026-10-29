@@ -1,4 +1,4 @@
-import { applySearchUnavailableStatus, isSearchDegraded, isSearchFailed, searchErrorProps, searchFailureOf } from './searchUnavailableStatus';
+import { applySearchUnavailableStatus, isSearchDegraded, isSearchFailed, searchErrorProps, searchFailureOf, shouldAutoRetry } from './searchUnavailableStatus';
 
 const fakeRes = () => {
   const headers: Record<string, string> = {};
@@ -73,5 +73,21 @@ describe('searchErrorProps', () => {
     expect(searchErrorProps()).toEqual({
       error: { statusCode: 503, message: 'خطا در دریافت نتایج. لطفاً دوباره تلاش کنید.', autoRetry: true },
     });
+  });
+});
+
+describe('shouldAutoRetry', () => {
+  const axiosErr = (status?: number, code?: string) => ({ isAxiosError: true, code, response: status ? { status } : undefined });
+  it('retries automatically for 5xx, timeout and network errors', () => {
+    expect(shouldAutoRetry(axiosErr(502))).toBe(true);
+    expect(shouldAutoRetry(axiosErr(503))).toBe(true);
+    expect(shouldAutoRetry(axiosErr(undefined, 'ECONNABORTED'))).toBe(true);
+  });
+  it('does not retry automatically for a persistent 4xx (e.g. a malformed URL)', () => {
+    expect(shouldAutoRetry(axiosErr(400))).toBe(false);
+    expect(shouldAutoRetry(axiosErr(422))).toBe(false);
+  });
+  it('searchErrorProps can switch the auto retry off', () => {
+    expect(searchErrorProps(false).error.autoRetry).toBe(false);
   });
 });

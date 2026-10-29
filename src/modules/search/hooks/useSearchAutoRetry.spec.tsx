@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { useSearchAutoRetry } from './useSearchAutoRetry';
+import { SEARCH_AUTO_RETRY_TTL_MS, useSearchAutoRetry } from './useSearchAutoRetry';
 
 let mockActive = true;
 jest.mock('@/common/hooks/useKeepAliveShown', () => ({ useKeepAliveActive: () => mockActive }));
@@ -8,10 +8,12 @@ describe('useSearchAutoRetry', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockActive = true;
+    window.sessionStorage.clear();
+    window.history.pushState({}, '', '/s/ir/dr');
   });
   afterEach(() => jest.useRealTimers());
 
-  it('reloads once after 3 seconds, and never again', () => {
+  it('reloads after 3 seconds, and not again within the same mount', () => {
     const reload = jest.fn();
     const { rerender } = renderHook(({ on }) => useSearchAutoRetry(on, reload), { initialProps: { on: true } });
     act(() => void jest.advanceTimersByTime(2999));
@@ -47,5 +49,54 @@ describe('useSearchAutoRetry', () => {
     rerender({ cb: () => reload() });
     act(() => void jest.advanceTimersByTime(1000));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not loop across reloads: a new document (new mount, same sessionStorage) does not reload again within the TTL', () => {
+    const reload = jest.fn();
+    const first = renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    first.unmount(); // what a real reload does: the module state is gone, sessionStorage stays
+    renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(60000));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('allows one more automatic reload once the TTL has passed', () => {
+    const reload = jest.fn();
+    const first = renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    first.unmount();
+    jest.setSystemTime(Date.now() + SEARCH_AUTO_RETRY_TTL_MS + 1);
+    const again = renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    expect(reload).toHaveBeenCalledTimes(2);
+    again.unmount();
+  });
+
+  it('fails safe without sessionStorage: no automatic reload (the manual button remains)', () => {
+    const spy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    const setSpy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    const reload = jest.fn();
+    renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(20000));
+    expect(reload).not.toHaveBeenCalled();
+    spy.mockRestore();
+    setSpy.mockRestore();
+  });
+
+  it('the guard is per URL', () => {
+    const reload = jest.fn();
+    const first = renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    first.unmount();
+    window.history.pushState({}, '', '/s/ir/other');
+    renderHook(() => useSearchAutoRetry(true, reload));
+    act(() => void jest.advanceTimersByTime(3000));
+    expect(reload).toHaveBeenCalledTimes(2);
   });
 });

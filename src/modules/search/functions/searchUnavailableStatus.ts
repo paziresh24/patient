@@ -42,7 +42,18 @@ export const searchFailureOf = (error: any): SearchFailure => {
 
 export const SEARCH_ERROR_MESSAGE = 'خطا در دریافت نتایج. لطفاً دوباره تلاش کنید.';
 
+/**
+ * Whether the error state retries by itself. A persistent client error (e.g. 400 from a malformed URL)
+ * will answer the same again, so it keeps the message and the manual button only. 5xx, timeout and
+ * network errors may be transient — and so may a 400 from the infrastructure (2026-09-27), which is why
+ * those still get the 503 + error state; only the automatic reload is withheld.
+ */
+export const shouldAutoRetry = (error: any): boolean => {
+  const status = error?.response?.status;
+  return !(typeof status === 'number' && status >= 400 && status < 500);
+};
+
 /** Props of the error state: the page shell stays, the list is replaced by a message + retry. */
-export const searchErrorProps = () => ({
-  error: { statusCode: 503, message: SEARCH_ERROR_MESSAGE, autoRetry: true },
+export const searchErrorProps = (autoRetry = true) => ({
+  error: { statusCode: 503, message: SEARCH_ERROR_MESSAGE, autoRetry },
 });

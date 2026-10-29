@@ -64,6 +64,7 @@ import {
   isSearchFailed,
   searchErrorProps,
   searchFailureOf,
+  shouldAutoRetry,
 } from '@/modules/search/functions/searchUnavailableStatus';
 import {
   buildSsrLoginCookieHeaders,
@@ -651,7 +652,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       if (failure === 'unavailable') {
         // Any other upstream failure (4xx/5xx, timeout, network): an error state with 503, not a bare 500.
         applySearchUnavailableStatus(context.res);
-        return { props: searchErrorProps() };
+        return { props: searchErrorProps(shouldAutoRetry(error)) };
       }
       throw new TypeError(JSON.stringify(error));
     }

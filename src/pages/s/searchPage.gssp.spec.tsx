@@ -57,13 +57,21 @@ describe('search page getServerSideProps upstream failures', () => {
     expect(headers['cache-control']).toContain('no-store');
   });
 
-  it.each([[502, undefined], [400, undefined], [503, undefined], [undefined, 'ECONNABORTED']])('upstream %s %s -> error props + 503, no throw', async (status, code) => {
+  it.each([[502, undefined], [503, undefined], [undefined, 'ECONNABORTED']])('upstream %s %s -> error props + 503, no throw', async (status, code) => {
     mockSearch.mockRejectedValue(axiosErr(status as any, code as any));
     const { ctx, headers } = makeCtx();
     const out: any = await getServerSideProps(ctx);
     expect(out.props).toMatchObject(errorProps);
     expect(ctx.res.statusCode).toBe(503);
     expect(headers['cache-control']).toContain('no-store');
+  });
+
+  it.each([[400], [422]])('upstream %s -> same error state with 503 but no automatic retry', async status => {
+    mockSearch.mockRejectedValue(axiosErr(status));
+    const { ctx } = makeCtx();
+    const out: any = await getServerSideProps(ctx);
+    expect(out.props.error).toEqual({ ...errorProps.error, autoRetry: false });
+    expect(ctx.res.statusCode).toBe(503);
   });
 
   it('404 stays notFound', async () => {
