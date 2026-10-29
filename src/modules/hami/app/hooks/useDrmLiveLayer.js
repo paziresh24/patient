@@ -399,6 +399,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         return (v < L.winTop + vh * 0.2 || v + vh > L.winTop + winH - vh * 0.2) && Math.abs(targetWindow() - L.winTop) > vh * 0.1;
       };
 
+      // only a frame the video reports as PRESENTED counts: going by currentTime alone opened the
+      // holes on the very first frame before anything was on screen (a second of empty boxes)
       const reveal = (mediaTime) => {
         if (!pendingL || mediaTime * 90000 + 1 < pendingL.time) return;
         const L = pendingL;
@@ -446,7 +448,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             nextTime += DUR;
           }
           if (video.paused && video.readyState >= 2) video.play().catch(() => {});
-          reveal(video.currentTime);
+          // no frame callbacks (old browsers): wait until the picture is past the frame and playing
+          if (!video.requestVideoFrameCallback && video.readyState >= 3 && video.currentTime * 90000 > (pendingL?.time ?? Infinity) + DUR) reveal(video.currentTime);
         } catch (e) {
           console.warn("[hami drm live]", e?.message || e);
         } finally {
