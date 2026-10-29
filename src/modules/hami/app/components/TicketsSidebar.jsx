@@ -138,6 +138,24 @@ function SidebarSearchRefreshIsland({ onOpenSearch }) {
   );
 }
 
+const ARCHIVED_COUNTS_KEY = "hami_archived_counts";
+function readArchivedCounts() {
+  if (!betaArchiveEnabled || typeof window === "undefined") return { count: 0, unread: 0 };
+  try {
+    const v = JSON.parse(localStorage.getItem(ARCHIVED_COUNTS_KEY) || "null");
+    return { count: Number(v?.count) || 0, unread: Number(v?.unread) || 0 };
+  } catch {
+    return { count: 0, unread: 0 };
+  }
+}
+function writeArchivedCounts(count, unread) {
+  try {
+    localStorage.setItem(ARCHIVED_COUNTS_KEY, JSON.stringify({ count, unread }));
+  } catch {
+    /* storage full or blocked: the row just shows after the first load, as before */
+  }
+}
+
 function saveTicketsToStorage(tickets, hasMore, currentPage) {
   void saveTicketsSidebarCache(tickets, hasMore, currentPage);
 }
@@ -197,8 +215,12 @@ export default function TicketsSidebar({
   const [pinningTicketId, setPinningTicketId] = useState(null);
   // بایگانی (beta): archiveView یعنی پوشه‌ی «بایگانی‌شده‌ها» باز است
   const [archiveView, setArchiveView] = useState(false);
-  const [archivedCount, setArchivedCount] = useState(0);
-  const [archivedUnreadCount, setArchivedUnreadCount] = useState(0);
+  // تعداد بایگانی‌ها کنار کش فهرست می‌ماند تا ردیف «بایگانی‌شده‌ها» با همان فریم اول بیاید و بعد فهرست را هل ندهد
+  const [archivedCount, setArchivedCount] = useState(() => readArchivedCounts().count);
+  const [archivedUnreadCount, setArchivedUnreadCount] = useState(() => readArchivedCounts().unread);
+  useEffect(() => {
+    writeArchivedCounts(archivedCount, archivedUnreadCount);
+  }, [archivedCount, archivedUnreadCount]);
   const archiveViewRef = useRef(false);
   archiveViewRef.current = archiveView;
   const [searchLoading, setSearchLoading] = useState(false);
@@ -501,6 +523,28 @@ export default function TicketsSidebar({
   const handleArchiveToggle = useCallback(async (ticket) => {
     if (!ticket?.id) return;
     const toArchive = !archiveViewRef.current;
+    // فوراً از فهرست برود؛ اگر سرور رد کرد سرِ جای قبلی برمی‌گردد
+    let snapshot = [];
+    cachedTicketsShownRef.current = false;
+    setTickets((prev) => {
+      snapshot = prev;
+      const next = prev.filter((t) => t.id !== ticket.id);
+      if (!archiveViewRef.current) saveTicketsToStorage(next, hasMoreRef.current, pageRef.current);
+      return next;
+    });
+    setArchivedCount((c) => Math.max(0, c + (toArchive ? 1 : -1)));
+    const rollback = () => {
+      setTickets((prev) => {
+        if (prev.some((t) => t.id === ticket.id)) return prev;
+        const merged = snapshot.filter((t) => t.id === ticket.id || prev.some((p) => p.id === t.id));
+        prev.forEach((t) => {
+          if (!merged.some((m) => m.id === t.id)) merged.unshift(t);
+        });
+        if (!archiveViewRef.current) saveTicketsToStorage(merged, hasMoreRef.current, pageRef.current);
+        return merged;
+      });
+      setArchivedCount((c) => Math.max(0, c + (toArchive ? -1 : 1)));
+    };
     try {
       const res = await fetch(getApiUrl(`/tickets/${ticket.id}/archive`), {
         method: toArchive ? "POST" : "DELETE",
@@ -509,18 +553,12 @@ export default function TicketsSidebar({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.status !== "OK") {
+        rollback();
         showErrorToast(toUserMessage(data?.message, "بایگانی انجام نشد."));
-        return;
       }
-      cachedTicketsShownRef.current = false;
-      setTickets((prev) => {
-        const next = prev.filter((t) => t.id !== ticket.id);
-        if (!archiveViewRef.current) saveTicketsToStorage(next, hasMoreRef.current, pageRef.current);
-        return next;
-      });
-      setArchivedCount((c) => Math.max(0, c + (toArchive ? 1 : -1)));
     } catch (err) {
       console.error("Archive toggle error:", err);
+      rollback();
       showErrorToast("بایگانی انجام نشد.");
     }
   }, []);
@@ -613,6 +651,8 @@ export default function TicketsSidebar({
     cachedTicketsShownRef.current = false;
     fetchTickets(1);
   }, [fetchTickets]);
+  // دکمهٔ برگشت گوشی/مرورگر از بایگانی به فهرست اصلی برمی‌گردد
+  useBrowserBackToClose(archiveView, () => openArchiveView(false), "archive");
 
   useEffect(() => {
     const handler = () => {

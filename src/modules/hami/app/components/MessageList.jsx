@@ -1726,6 +1726,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     [openActionsMenu, suppressMenuClickBriefly]
   );
 
+  // کلیک، راست‌کلیک و لانگ‌پرس در ردیف پیام و بیرون از حباب هم مثل خود حباب کار کند
+  const outsideBubble = (e) => !!bubbleRef.current && !bubbleRef.current.contains(e.target);
+
   const handleBubbleContextMenu = (e) => {
     if (selectionMode) return;
     if (isMobileMessageInteraction()) return;
@@ -2499,7 +2502,16 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     <div
       className={messageItemClassName}
       data-message-id={message.id ?? message._messageKey}
-      onClick={selectionMode ? handleBubbleClick : undefined}
+      onClick={selectionMode ? handleBubbleClick : (e) => outsideBubble(e) && !isMobileMessageInteraction() && handleBubbleMenuClick(e)}
+      onContextMenu={(e) => outsideBubble(e) && handleBubbleContextMenu(e)}
+      onMouseDown={(e) => outsideBubble(e) && handleBubbleMouseDown(e)}
+      onMouseMove={(e) => outsideBubble(e) && handleBubbleMouseMove(e)}
+      onMouseUp={(e) => outsideBubble(e) && handleBubbleMouseUp(e)}
+      onMouseLeave={(e) => outsideBubble(e) && handleBubbleMouseLeave(e)}
+      onTouchStart={(e) => outsideBubble(e) && handleBubbleTouchStart(e)}
+      onTouchMove={(e) => outsideBubble(e) && handleBubbleTouchMove(e)}
+      onTouchEnd={(e) => outsideBubble(e) && handleBubbleTouchEnd(e)}
+      onTouchCancel={(e) => outsideBubble(e) && handleBubbleTouchCancel(e)}
     >
       {selectionMode && canSelectMessage && (
         <div

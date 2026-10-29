@@ -1,37 +1,14 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useSheetHistory } from "@/common/hooks/useSheetHistory";
 
 /**
- * When `isOpen` is true, pushes a history entry so the browser back button
- * closes the overlay instead of navigating away. The returned close function
- * syncs history when the overlay is dismissed programmatically.
+ * When `isOpen` is true, the browser/phone back button closes the overlay instead of leaving
+ * the page. Built on the site's `useSheetHistory`: closing from the UI (or any state change
+ * that sets `isOpen` to false) drops the history entry too, so no dead Back presses are left.
  */
-export function useBrowserBackToClose(isOpen, onClose) {
+export function useBrowserBackToClose(isOpen, onClose, key = "hami") {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const historyPushedRef = useRef(false);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    window.history.pushState({ hamiOverlay: true }, "");
-    historyPushedRef.current = true;
-
-    const handlePopState = () => {
-      if (!historyPushedRef.current) return;
-      historyPushedRef.current = false;
-      onCloseRef.current();
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
-  }, [isOpen]);
-
-  return useCallback(() => {
-    const shouldGoBack = historyPushedRef.current;
-    historyPushedRef.current = false;
-    onCloseRef.current();
-    if (shouldGoBack) {
-      window.history.back();
-    }
-  }, []);
+  useSheetHistory(!!isOpen, () => onCloseRef.current?.(), key);
+  return useCallback(() => onCloseRef.current?.(), []);
 }

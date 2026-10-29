@@ -46,7 +46,8 @@ function getInitialTicketState(ticketId) {
   if (!ticketId) {
     return { ticket: null, messages: [], hasOlder: false, loading: false };
   }
-  const cached = readTicketCacheSync(ticketId);
+  // کپی ذخیره‌شده (حتی قدیمی) فوراً نشان داده می‌شود و دریافت از سرور پشتش تازه‌اش می‌کند
+  const cached = readTicketCacheSync(ticketId, { includeStale: true });
   if (cached) {
     return {
       ticket: cached,
@@ -173,7 +174,7 @@ export function useTicket(ticketId) {
       setLoading(false);
       return;
     }
-    const cached = readTicketCacheSync(ticketId);
+    const cached = readTicketCacheSync(ticketId, { includeStale: true });
     if (cached) {
       setTicket(cached);
       setMessages(cached.contents || []);
@@ -185,7 +186,7 @@ export function useTicket(ticketId) {
       setHasOlder(false);
       setLoading(true);
       let cancelled = false;
-      readTicketCache(ticketId).then((fromIdb) => {
+      readTicketCache(ticketId, { includeStale: true }).then((fromIdb) => {
         if (cancelled || !fromIdb) return;
         setTicket(fromIdb);
         setMessages(fromIdb.contents || []);
@@ -237,7 +238,8 @@ export function useTicket(ticketId) {
         setHasOlder(Boolean(cached.contents_has_older));
         setLoading(loadingFromCache(cached));
       } else if (!forceRefetch) {
-        const fromIdb = await readTicketCache(ticketId);
+        // فقط برای نمایش فوری؛ تصمیمِ «لازم نیست از سرور بگیریم» پایین‌تر فقط با کپی تازه است
+        const fromIdb = await readTicketCache(ticketId, { includeStale: true });
         if (fromIdb) {
           setTicket(fromIdb);
           setMessages(fromIdb.contents || []);

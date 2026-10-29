@@ -4,6 +4,7 @@
  * and the ghost-click shield. Used by chat messages (MessageList) and announcement posts.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSheetHistory } from "@/common/hooks/useSheetHistory";
 
 export function isMobileMessageInteraction() {
   if (typeof window === "undefined") return false;
@@ -233,6 +234,8 @@ export function useActionsStackSize(open, menuRef, barRef) {
 export function useActionsMenuDismiss({ open, openedAtRef, bubbleRef, menuRef, barRef, onClose, setMenuState }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // دکمهٔ برگشت منو را می‌بندد، نه گفتگو را
+  useSheetHistory(!!open, () => onCloseRef.current?.(), "message-menu");
   useEffect(() => {
     if (!open) return undefined;
     const handler = (e) => {

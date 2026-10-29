@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useSheetHistory } from "@/common/hooks/useSheetHistory";
 import ToolSession from "./ToolSession";
 import { heicToJpeg } from "../../utils/heicToJpeg";
 import VideoSession from "./VideoSession";
@@ -177,6 +178,10 @@ export default function MediaEditor({
   const isVideo = isVideoLike(file);
   // پوشیده فقط برای عکس؛ سمت گیرنده فعلاً فقط عکس را محو نشان می‌دهد
   const canSpoiler = isImageLike(file);
+
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useSheetHistory(true, () => onCloseRef.current?.(), "media-editor");
 
   const go = useCallback(
     (delta) => {

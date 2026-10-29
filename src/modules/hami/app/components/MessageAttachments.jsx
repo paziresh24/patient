@@ -82,8 +82,38 @@ function isLocalBlobUrl(url) {
   return typeof url === "string" && url.startsWith("blob:");
 }
 
-/** size of an image as it loaded, for attachments the server sends without width/height */
-const loadedImageDims = new Map();
+/**
+ * size of an image as it loaded, for attachments the server sends without width/height.
+ * Kept on the device too, so the next time the chat opens the photo has its real shape from the
+ * first frame instead of a 4:3 slot that jumps when the file arrives.
+ */
+const IMAGE_DIMS_KEY = "hami_image_dims";
+const IMAGE_DIMS_MAX = 600;
+const loadedImageDims = (() => {
+  const map = new Map();
+  if (typeof window === "undefined") return map;
+  try {
+    const saved = JSON.parse(localStorage.getItem(IMAGE_DIMS_KEY) || "[]");
+    if (Array.isArray(saved)) saved.forEach(([k, w, h]) => w > 0 && h > 0 && map.set(k, { width: w, height: h }));
+  } catch {
+    /* unreadable: start empty */
+  }
+  return map;
+})();
+let saveImageDimsTimer = null;
+function rememberImageDims(key, width, height) {
+  loadedImageDims.set(key, { width, height });
+  if (typeof window === "undefined" || saveImageDimsTimer) return;
+  saveImageDimsTimer = window.setTimeout(() => {
+    saveImageDimsTimer = null;
+    try {
+      const entries = [...loadedImageDims].slice(-IMAGE_DIMS_MAX).map(([k, d]) => [k, d.width, d.height]);
+      localStorage.setItem(IMAGE_DIMS_KEY, JSON.stringify(entries));
+    } catch {
+      /* storage full: sizes stay in memory for this session */
+    }
+  }, 1000);
+}
 function loadedDimsKey(att) {
   return att ? getImageCacheId(att) || (att.id != null ? String(att.id) : null) : null;
 }
@@ -124,8 +154,12 @@ function getImageSlotStyle(att, imageCount, outboundPreview) {
 
 function getCaptionFillSlotStyle(att, outboundPreview) {
   const dims = getImageLayoutDimensions(att, outboundPreview);
+  // the slot carries its own width: with only «100%» the bubble was as narrow as the caption until
+  // the file loaded, then the photo pushed it open (the bubble visibly jumped)
+  const display = dims ? computeSingleImageDisplaySize(dims.width, dims.height) : { width: 320 };
   return {
-    width: "100%",
+    width: `${display.width}px`,
+    maxWidth: "100%",
     aspectRatio: dims ? `${dims.width} / ${dims.height}` : "4 / 3",
     maxHeight: "440px",
   };
@@ -1334,7 +1368,7 @@ export default function MessageAttachments({
                       const img = e?.currentTarget;
                       const dimsKey = loadedDimsKey(att);
                       if (dimsKey && img?.naturalWidth > 0 && img.naturalHeight > 0 && !loadedImageDims.has(dimsKey)) {
-                        loadedImageDims.set(dimsKey, { width: img.naturalWidth, height: img.naturalHeight });
+                        rememberImageDims(dimsKey, img.naturalWidth, img.naturalHeight);
                       }
                       setLoadedThumbs((prev) => ({ ...prev, [thumbStateKey]: true }));
                       imageRetryCountRef.current[attachmentKey] = 0;
