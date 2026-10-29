@@ -284,7 +284,9 @@ describe('DR-56 rows on the in-person landing', () => {
       disconnect() {}
     };
     renderRows();
-    await screen.findByTestId('landing-areas-pending');
+    const pending = await screen.findByTestId('landing-areas-pending');
+    // its room is kept from the start (a skeleton under its title), so the box never pushes in on screen
+    expect(within(pending).getByText('پزشک در محلهٔ شما')).toBeTruthy();
     await new Promise(r => setTimeout(r, 30));
     expect(calls.some(c => c.route === 'tehran/cardiovascular')).toBe(false);
     act(() => fire!());
