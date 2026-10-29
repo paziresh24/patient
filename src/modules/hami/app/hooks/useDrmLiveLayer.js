@@ -97,10 +97,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
     const setState = (el, s) => {
       if (s) el.dataset.drmLive = s;
-      else {
-        delete el.dataset.drmLive;
-        el.style.removeProperty("--drm-dot");
-      }
+      else delete el.dataset.drmLive;
     };
 
     let sessionNo = 0;
@@ -360,7 +357,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
         // a bit the video does not draw right now (not ready yet, outside the window, the header's
         // name while the list moves) is just plain text: the switch either way is invisible
-        for (const it of L.items) it.el.style.setProperty("--drm-dot", it.bgColor);
         for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : null);
       };
 
