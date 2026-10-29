@@ -39,12 +39,16 @@ const keyOf = (card: LandingCard) => String(card.id ?? card.title ?? '');
  * Up to `size` cards in the API's order, skipping cards already shown in an earlier row (`seen`, updated)
  * and, with `diverse`, a second card of a specialty already in this row.
  */
-export const pickCards = (cards: LandingCard[], { size, seen, diverse = false }: { size: number; seen: Set<string>; diverse?: boolean }) => {
+export const pickCards = (
+  cards: LandingCard[],
+  { size, seen, diverse = false }: { size: number; seen: Set<string>; diverse?: boolean },
+) => {
   const picked: LandingCard[] = [];
   const specialties = new Set<string>();
   for (const card of cards) {
     if (picked.length >= size) break;
     const key = keyOf(card);
+    // `seen` grows as cards are taken: a card listed twice (the city and all-Iran lists) is shown once.
     if (!key || seen.has(key)) continue;
     if (diverse) {
       const spec = mainSpecialty(card);
@@ -52,8 +56,8 @@ export const pickCards = (cards: LandingCard[], { size, seen, diverse = false }:
       specialties.add(spec);
     }
     picked.push(card);
+    seen.add(key);
   }
-  picked.forEach(card => seen.add(keyOf(card)));
   return picked;
 };
 
@@ -80,3 +84,53 @@ export const samePath = (a: string, b: string) => {
   const path = (u: string) => decoded(u.replace(/^https?:\/\/[^/]+/, '')).replace(/\/+$/, '');
   return path(a) === path(b);
 };
+
+type Action = { title?: string; url?: string; outline?: boolean; top_title?: string };
+type Badge = { title?: string };
+
+/**
+ * One button per card (owner, 2026-10-29: two equal blue buttons on every card competed with each other and
+ * with the page's own buttons). The in-person landing keeps the booking button, the online one the online visit;
+ * a doctor without that kind of turn keeps the button they have.
+ */
+export const primaryAction = (actions: unknown, isConsult: boolean): Action[] => {
+  const list = (Array.isArray(actions) ? actions : []) as Action[];
+  if (!list.length) return list;
+  const online = (a: Action) => String(a.title ?? '').includes('آنلاین') || String(a.url ?? '').startsWith('/factor/');
+  const chosen = list.find(a => (isConsult ? online(a) : !online(a))) ?? list[0];
+  // The text route marks the booking button `outline` when an online button sits beside it; alone it is the
+  // card's one action and looks the same in every row (live 2026-10-29: hollow in two rows, filled in a third).
+  return [{ ...chosen, outline: false }];
+};
+
+/** The card's badges without the ones the row's title already says. */
+export const shownBadges = (badges: unknown, hide: string[] = []): Badge[] =>
+  ((Array.isArray(badges) ? badges : []) as Badge[]).filter(b => !hide.some(h => String(b?.title ?? '').includes(h)));
+
+/** `view` of a centre as the API writes it: 981, «3K», «1204K», «1.2M». */
+export const viewsOf = (raw: unknown): number => {
+  const m = String(raw ?? '')
+    .trim()
+    .match(/^([\d.]+)\s*([KkMm]?)$/);
+  if (!m) return 0;
+  return Number(m[1]) * (m[2] ? (m[2].toLowerCase() === 'k' ? 1e3 : 1e6) : 1);
+};
+
+/**
+ * A hospital or clinic, not a doctor's own office (Mashhad 2026-10-29: three «مطب دکتر …» with a few thousand
+ * visits opened the list above hospitals with a million) and not the platform's own service pages
+ * («ویزیت آنلاین پذیرش24», «پشتیبانی پذیرش24» in Tehran).
+ */
+export const isHospitalOrClinic = (title: unknown): boolean => {
+  const t = String(title ?? '').trim();
+  return !!t && !/^مطب/.test(t) && !/پذیرش\s*(24|۲۴)/.test(t);
+};
+
+/** The most visited hospitals and clinics first. */
+export const rankCenters = <T extends { title?: string; view?: unknown }>(centers: T[], size: number): T[] =>
+  centers
+    .filter(c => isHospitalOrClinic(c.title))
+    .map((c, i) => ({ c, i, v: viewsOf(c.view) }))
+    .sort((a, b) => b.v - a.v || a.i - b.i)
+    .slice(0, size)
+    .map(x => x.c);

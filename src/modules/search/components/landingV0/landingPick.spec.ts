@@ -1,4 +1,14 @@
-import { isPersonal, isPsychologist, isRecommended, pickCards, samePath } from './landingPick';
+import {
+  isPersonal,
+  isPsychologist,
+  isRecommended,
+  pickCards,
+  primaryAction,
+  rankCenters,
+  samePath,
+  shownBadges,
+  viewsOf,
+} from './landingPick';
 
 const badge = (title: string) => ({ title });
 
@@ -51,5 +61,35 @@ describe('DR-56 — which link of a card was clicked', () => {
     expect(samePath('https://www.paziresh24.com' + encodeURI(raw), raw.slice(0, -1))).toBe(true);
     expect(samePath('/booking/x/', raw)).toBe(false);
     expect(samePath('%E0%A4%A', '%E0%A4%A')).toBe(true);
+  });
+});
+
+describe('DR-56 — card buttons, badges and centres', () => {
+  const online = { title: 'ویزیت آنلاین', url: '/factor/v2/x', outline: false };
+  const booking = { title: 'نوبت‌دهی', url: '/dr/x/', outline: true };
+  it('keeps one button: the booking on the in-person landing, the online visit on the online one, always filled', () => {
+    expect(primaryAction([online, booking], false)).toEqual([{ ...booking, outline: false }]);
+    expect(primaryAction([online, booking], true)).toEqual([online]);
+    expect(primaryAction([online], false)).toEqual([online]);
+    expect(primaryAction(undefined, false)).toEqual([]);
+  });
+  it('drops the badges the row title already says', () => {
+    expect(shownBadges([{ title: 'منتخب پذیرش24' }, { title: 'خوش برخورد' }], ['منتخب']).map(b => b.title)).toEqual(['خوش برخورد']);
+    expect(shownBadges(null, ['x'])).toEqual([]);
+  });
+  it('reads visits as the API writes them and keeps the most visited hospitals and clinics, no offices', () => {
+    expect([viewsOf('981'), viewsOf('3K'), viewsOf('1204K'), viewsOf('1.2M'), viewsOf(undefined)]).toEqual([
+      981, 3000, 1204000, 1200000, 0,
+    ]);
+    const ranked = rankCenters(
+      [
+        { title: 'مطب دکتر الف', view: '3K' },
+        { title: 'بیمارستان ب', view: '50K' },
+        { title: 'ویزیت آنلاین پذیرش24', view: '900K' },
+        { title: 'کلینیک ج', view: '1204K' },
+      ],
+      8,
+    );
+    expect(ranked.map(c => c.title)).toEqual(['کلینیک ج', 'بیمارستان ب']);
   });
 });

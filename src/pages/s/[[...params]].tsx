@@ -357,8 +357,11 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
             means the patient is acting on plain search, so the Yara offer must not
             appear. Captured on the row itself (a wrapper would break `space-s-5`);
             the filter column opts out with `data-yara-ignore`. */}
+        {/* On a city landing this row is the old full-width specialty list (+ the consult banner); the DR-56 arm
+            shows its own specialty box instead, so the pre-paint CSS of LandingV0Slot hides it there only. */}
         <div
           ref={resultsRowRef}
+          data-dr56-hide={isLanding && !isLoading ? '' : undefined}
           className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);

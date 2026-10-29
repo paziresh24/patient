@@ -21,9 +21,27 @@ export type LandingArm = 'v0' | 'control' | 'preview';
 export const LANDING_HOSTS = ['www.paziresh24.com', 'localhost'];
 export const isLandingHost = (host: unknown): boolean => LANDING_HOSTS.includes(String(host ?? ''));
 
-/** The preview cookie, set by hand in the browser; only the exact value 1 counts. */
+/** The preview cookie; only the exact value 1 counts. */
 export const LANDING_PREVIEW_COOKIE = 'dr56_preview';
 export const isLandingPreview = (cookie: unknown): boolean => cookie === '1';
+/**
+ * A link a colleague can just open (owner, 2026-10-29: setting a cookie by hand was too hard):
+ * `?dr56=1` turns the preview on in that browser for 30 days, `?dr56=0` turns it off.
+ */
+export const LANDING_PREVIEW_PARAM = 'dr56';
+export const LANDING_PREVIEW_DAYS = 30;
+export const previewCookieFor = (search: string): string | null => {
+  const m = search.match(new RegExp(`[?&]${LANDING_PREVIEW_PARAM}=([01])(?:&|$)`));
+  if (!m) return null;
+  return m[1] === '1'
+    ? `${LANDING_PREVIEW_COOKIE}=1; path=/; max-age=${LANDING_PREVIEW_DAYS * 86400}; samesite=lax`
+    : `${LANDING_PREVIEW_COOKIE}=; path=/; max-age=0; samesite=lax`;
+};
+export const applyPreviewParam = () => {
+  if (typeof window === 'undefined') return;
+  const cookie = previewCookieFor(window.location.search);
+  if (cookie) document.cookie = cookie;
+};
 
 /** `SEARCH_LANDING_V0_PERCENT`: an integer share 0..100; anything else is 0 (off). */
 export const parseLandingPercent = (raw: unknown): number => {

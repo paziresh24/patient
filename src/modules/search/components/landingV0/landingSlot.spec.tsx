@@ -46,6 +46,24 @@ describe('DR-56 room for the blocks before the first paint', () => {
     expect(runScript(0)).toBe(true);
   });
 
+  it('a shared link ?dr56=1 opens it (and keeps the preview for later visits); ?dr56=0 turns it off', () => {
+    window.history.pushState({}, '', '/s/tehran/?dr56=1');
+    expect(runScript(0)).toBe(true);
+    expect(document.cookie).toContain('dr56_preview=1');
+    window.history.pushState({}, '', '/s/tehran/');
+    expect(runScript(0)).toBe(true); // the cookie stays
+    window.history.pushState({}, '', '/s/tehran/?dr56=0');
+    expect(runScript(0)).toBe(false);
+    expect(document.cookie).not.toContain('dr56_preview=1');
+    window.history.pushState({}, '', '/');
+  });
+
+  it('hides the old pieces this arm replaces, only in the arm (the two buttons, the full specialty list)', () => {
+    const { LandingV0Slot } = require('./landingSlot');
+    const { container } = render(<LandingV0Slot><i /></LandingV0Slot>);
+    expect(container.querySelector('style')!.innerHTML).toContain(`html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}`);
+  });
+
   it('keeps it closed in the app (installed PWA or the native web view), like the arm itself', () => {
     document.cookie = 'terminal_id=abc; path=/';
     expect(runScript(100)).toBe(true);
