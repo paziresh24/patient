@@ -36,7 +36,9 @@ export function isPaziresh24SystemMessage(msg, options = {}) {
   if (senderIdOf(msg) !== P24_BOT_SENDER_REMOTE_ID) return false;
   const kind = String(msg.auto_reply_kind ?? msg.autoReplyKind ?? "").trim().toLowerCase();
   if (kind !== "system") return false;
-  return options.smartIntake === null ? null : true;
+  // the server already said «system»: whatever the intake session turns out to be, it ends up as the
+  // system frame, so draw it from the first frame (waiting for the session made it jump a second later)
+  return true;
 }
 
 /**
