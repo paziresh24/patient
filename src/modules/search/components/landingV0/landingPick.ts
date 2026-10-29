@@ -35,7 +35,18 @@ export const isPsychologist = (card: LandingCard) => PSYCHOLOGY_WORDS.some(w => 
 /** A «منتخب» row needs at least this many; fewer and it becomes the plain row of that specialty. */
 export const MIN_RECOMMENDED = 3;
 
-const keyOf = (card: LandingCard) => String(card.id ?? card.title ?? '');
+/**
+ * One doctor, one place on the page (owner, 2026-10-30): the profile page is the doctor, whatever centre the API card
+ * stands for (the same doctor can come back under another centre's id).
+ */
+export const cardKey = (card: LandingCard) => {
+  const path = decoded(
+    String(card.url ?? '')
+      .replace(/^https?:\/\/[^/]+/, '')
+      .split('?')[0],
+  ).replace(/\/+$/, '');
+  return path || String(card.id ?? card.title ?? '');
+};
 
 /**
  * Up to `size` cards in the API's order, skipping cards already shown in an earlier row (`seen`, updated)
@@ -49,7 +60,7 @@ export const pickCards = (
   const specialties = new Set<string>();
   for (const card of cards) {
     if (picked.length >= size) break;
-    const key = keyOf(card);
+    const key = cardKey(card);
     // `seen` grows as cards are taken: a card listed twice (the city and all-Iran lists) is shown once.
     if (!key || seen.has(key)) continue;
     if (diverse) {
@@ -121,15 +132,24 @@ export const cardActions = (actions: unknown): Action[] => {
   }));
 };
 
-/** A doctor's `display_address` is «city,address» (often the city again): the first one, the city said once. */
-export const cardAddress = (raw: unknown): string => {
+/**
+ * A doctor's `display_address` is «city,address» (often the city again): the first one, the city said once. On the
+ * landing of that city (`hereCity`) the city is left out: the line is there to say which part of town (owner,
+ * 2026-10-30).
+ */
+export const cardAddress = (raw: unknown, hereCity = ''): string => {
   const first = firstAddress(raw);
   const comma = first.indexOf(',');
-  if (comma < 0) return first;
-  const city = first.slice(0, comma).trim();
-  const rest = first.slice(comma + 1).trim();
-  return !city ? rest : rest.startsWith(city) ? rest : `${city}، ${rest}`;
+  const city = comma < 0 ? '' : first.slice(0, comma).trim();
+  let rest = comma < 0 ? first : first.slice(comma + 1).trim();
+  if (city && !rest.startsWith(city)) rest = `${city}، ${rest}`;
+  if (hereCity && rest.startsWith(hereCity)) rest = rest.slice(hereCity.length).replace(/^[\s،,]+/, '');
+  return rest;
 };
+
+/** One of `list` at random (`rnd` for tests). */
+export const pickRandom = <T>(list: T[], rnd: () => number = Math.random): T | undefined =>
+  list.length ? list[Math.min(list.length - 1, Math.floor(rnd() * list.length))] : undefined;
 
 /** The card's badges without the ones the row's title already says. */
 export const shownBadges = (badges: unknown, hide: string[] = []): Badge[] =>

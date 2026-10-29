@@ -31,6 +31,22 @@ describe('DR-56 rows — which cards qualify', () => {
   });
 });
 
+describe('DR-56 rows — one doctor, one place', () => {
+  it('counts a doctor once whatever centre id the card has (the profile is the doctor)', () => {
+    const seen = new Set<string>();
+    const first = pickCards([{ id: 'a-center1', url: '/dr/ali/' }], { size: 5, seen });
+    const second = pickCards(
+      [
+        { id: 'a-center2', url: 'https://www.paziresh24.com/dr/ali/?x=1' },
+        { id: 'b', url: '/dr/bahar/' },
+      ],
+      { size: 5, seen },
+    );
+    expect(first.map(c => c.id)).toEqual(['a-center1']);
+    expect(second.map(c => c.id)).toEqual(['b']);
+  });
+});
+
 describe('DR-56 rows — what a row shows', () => {
   const cards = [
     { id: '1', display_expertise: 'پزشک عمومی' },
@@ -111,6 +127,9 @@ describe('DR-56 — centre addresses (UX review 2026-10-29)', () => {
     expect(cardAddress('مشهد,خیابان احمدآباد|تهران,ونک')).toBe('مشهد، خیابان احمدآباد');
     expect(cardAddress('خیابان ولی عصر')).toBe('خیابان ولی عصر');
     expect(cardAddress('')).toBe('');
+    // on that city's own landing the line starts with the part of town
+    expect(cardAddress('تهران,تهران، محله سنگلج، خیابان وحدت', 'تهران')).toBe('محله سنگلج، خیابان وحدت');
+    expect(cardAddress('مشهد,خیابان احمدآباد', 'تهران')).toBe('مشهد، خیابان احمدآباد');
   });
 
   it('shows the first address, not the raw «|»-joined field', () => {

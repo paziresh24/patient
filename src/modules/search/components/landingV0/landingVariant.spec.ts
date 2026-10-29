@@ -1,4 +1,12 @@
-import { isLandingHost, isLandingPreview, LANDING_REF, landingBucket, landingUrl, landingVariant, parseLandingPercent } from './landingVariant';
+import {
+  isLandingHost,
+  isLandingPreview,
+  LANDING_REF,
+  landingBucket,
+  landingUrl,
+  landingVariant,
+  parseLandingPercent,
+} from './landingVariant';
 
 describe('DR-56 landing v0 — who sees it', () => {
   it('reads the percent fail-closed: anything unknown is 0', () => {

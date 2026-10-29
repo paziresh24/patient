@@ -196,8 +196,9 @@ export const ItemsBox = ({
   const [opened, setOpened] = useState(false);
   if (!items.length) return null;
   const strip = items.slice(0, visible ?? items.length);
-  // Only when the sheet has more than the strip (a box whose strip holds every item has no «مشاهدهٔ همه»).
-  const hasMore = items.length > strip.length;
+  // Every chip strip has «مشاهده همه» (owner, 2026-10-30: all the list boxes like the specialty box); a tile strip
+  // has it when the sheet holds more than the strip.
+  const hasMore = items.length > strip.length || kind === 'chips';
   const tap = (item: BoxItem, position: number, fromAll: boolean) => (event: { preventDefault: () => void }) => {
     onItem(item, position, fromAll);
     if (!fromAll) return;

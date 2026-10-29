@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.5';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.6';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -34,26 +34,31 @@ const GP_TEXT = 'پزشک عمومی';
 /** Part of the «منتخب پذیرش24» badge (the API spells 24 in Latin digits). */
 export const RECOMMENDED_BADGE_TEXT = 'منتخب';
 
-/** Online visit first, psychology its own button (owner, 2026-10-28). «نزدیک من» = lat/lon on the city list (live: north and south Tehran return different doctors). */
+/**
+ * Online visit first, psychology its own button (owner, 2026-10-28). «نزدیک من» = lat/lon on the city list (live: north
+ * and south Tehran return different doctors). «ویزیت آنلاین» opens the online doctors themselves, soonest first, not the
+ * online landing with its symptom and specialty lists (owner, 2026-10-30: «تمرکز کاربر از بین نرود»).
+ */
 export const presenceQuickActions: QuickAction[] = [
-  { id: 'online_visit', label: 'ویزیت آنلاین', icon: 'phone', path: '', params: { turn_type: 'consult' } },
-  { id: 'psychology', label: 'مشاورهٔ روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
+  { id: 'online_visit', label: 'ویزیت آنلاین', icon: 'phone', path: '', params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' } },
+  { id: 'psychology', label: 'مشاوره روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
   { id: 'today', label: 'نوبت امروز', icon: 'calender', path: '', params: { sortBy: 'clinic_first_freeturn' } },
   // No `text` with this result_type: the gateway would send it to the old engine.
-  { id: 'hospitals', label: 'بیمارستان‌ها', icon: 'hospital', path: '', params: { result_type: HOSPITALS_RESULT_TYPE } },
+  { id: 'hospitals', label: 'بیمارستان و کلینیک‌ها', icon: 'hospital', path: '', params: { result_type: HOSPITALS_RESULT_TYPE } },
   { id: 'near_me', label: 'نزدیک من', icon: 'location', path: '', params: {}, geo: true },
 ];
 
 export const consultQuickActions: QuickAction[] = [
   {
     id: 'online_now',
-    label: 'آنلاین و آماده',
+    // «آنلاین و آماده» did not say what it gives (owner, 2026-10-30); the list is the soonest online visits
+    label: 'زودترین ویزیت',
     icon: 'sparkle',
     path: '',
     params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' },
   },
-  { id: 'psychology', label: 'مشاورهٔ روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
-  { id: 'cheapest', label: 'هزینهٔ کمتر', icon: 'money', path: '', params: { turn_type: 'consult', sortBy: 'clinic_doctor_price' } },
+  { id: 'psychology', label: 'مشاوره روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
+  { id: 'cheapest', label: 'مقرون‌به‌صرفه', icon: 'money', path: '', params: { turn_type: 'consult', sortBy: 'clinic_doctor_price' } },
   { id: 'presence', label: 'نوبت حضوری', icon: 'office', path: '', params: {} },
 ];
 
@@ -403,7 +408,13 @@ export const presenceShelves: DoctorShelf[] = [
 ];
 
 export const consultShelves: DoctorShelf[] = [
-  { id: 'online_now', title: 'آنلاین و آماده', path: '', params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, diverse: true },
+  {
+    id: 'online_now',
+    title: 'زودترین ویزیت آنلاین',
+    path: '',
+    params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' },
+    diverse: true,
+  },
   {
     id: 'online_psychologist',
     title: 'روانشناسان آنلاین',
@@ -429,11 +440,11 @@ export const qualityShelves = [
  */
 export const shelfTitle = (title: string, cityName: string, isConsult: boolean) =>
   (isConsult ? title.replace(/\s*(در\s+)?\{city\}/, '') : title.replace('{city}', cityName)).trim();
-export const BOOKMARKS_TITLE = 'پزشکان نشان‌شدهٔ من';
+export const BOOKMARKS_TITLE = 'پزشکان نشان‌شده من';
 
 export const YOUR_DOCTORS_TITLE = 'پزشکان شما';
 export const HOSPITALS_TITLE = 'بیمارستان‌ها و کلینیک‌ها';
-export const AREAS_TITLE = 'پزشک در محلهٔ شما';
+export const AREAS_TITLE = 'پزشک در محله شما';
 export const AREAS_SUBTITLE = 'محله‌تان را انتخاب کنید تا ببینید کدام متخصص‌ها آن‌جا مطب دارند.';
 /** The city's largest specialties: the first few give the neighbourhood list, all of them the modal of one area. */
 export const AREA_SPECIALTIES = 8;
@@ -446,13 +457,21 @@ export const SHELF_SIZE = 8;
 export const HOSPITALS_POOL = 40;
 export const HOSPITALS_SHOWN = 8;
 export const NEAR_ME_WAIT = 'در حال یافتن موقعیت…';
-export const NEAR_ME_DENIED = 'برای «نزدیک من»، اجازهٔ دسترسی به موقعیت را در مرورگر بدهید.';
+export const NEAR_ME_DENIED = 'برای «نزدیک من»، اجازه دسترسی به موقعیت را در مرورگر بدهید.';
 export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوباره امتحان کنید.';
-export const SEE_ALL = 'مشاهدهٔ همه';
+export const SEE_ALL = 'مشاهده همه';
 /** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
 export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
+
+/**
+ * One row near the bottom with the doctors of a specialty drawn at random on every visit (owner, 2026-10-30: «فرصت
+ * کشف و دیده شدن برای همه»), from the most wanted specialties; psychologists and GPs have rows of their own.
+ */
+export const RANDOM_SKIP = ['روانشناس'];
+export const randomSpecialtyTitle = (label: string, cityName: string, isConsult: boolean) =>
+  isConsult ? `پزشکان ${label} آنلاین` : `پزشکان ${label} ${cityName}`.trim();
 
 /**
  * Every block a landing offers, in page order; an event's `position` is the block's place here, so it does not
@@ -461,13 +480,13 @@ export const BOOKING_LABEL = 'دریافت نوبت';
 export const landingBlocks = (isConsult: boolean) => [
   'quick_actions',
   'symptom',
-  // the first doctor row right under the symptoms (owner, 2026-10-29: about 60 chips came before the first doctor)
-  'your_doctors',
-  ...(isConsult ? ['online_now'] : ['recommended_gp']),
+  // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
   'specialties',
-  ...(isConsult ? ['online_psychologist', 'online_gp'] : ['recommended_psychologist']),
+  'your_doctors',
+  ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
   ...qualityShelves.map(q => q.id),
   ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
+  'random_specialty',
   'bookmarks',
   'categories',
   'trust',

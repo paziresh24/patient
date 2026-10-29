@@ -137,7 +137,7 @@ describe('DR-56 landing v0 on the page', () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    const hospitals = screen.getAllByRole('link').find(link => link.textContent === 'بیمارستان‌ها')!;
+    const hospitals = screen.getAllByRole('link').find(link => link.textContent === 'بیمارستان و کلینیک‌ها')!;
     expect(params(hospitals).get('result_type')).toBe('فقط کلینیک‌ها و بیمارستان‌ها');
     expect(params(hospitals).has('text')).toBe(false);
   });
@@ -221,7 +221,7 @@ describe('DR-56 landing v0 on the page', () => {
     expect(click.block_id).toBe('services_treatment');
   });
 
-  it('shows the most searched symptoms in a sideways strip and all of them, in order, under «مشاهدهٔ همه»', async () => {
+  it('shows the most searched symptoms in a sideways strip and all of them, in order, under «مشاهده همه»', async () => {
     const { LandingV0Top } = load();
     const { presenceSymptoms, SYMPTOM_STRIP } = require('./landingContent');
     render(<LandingV0Top />);
@@ -230,10 +230,10 @@ describe('DR-56 landing v0 on the page', () => {
       .getAllByRole('link')
       .filter(link => params(link).get('lb') === 'symptom');
     expect(strip.map(l => l.textContent)).toEqual(presenceSymptoms.slice(0, SYMPTOM_STRIP));
-    // no sheet is mounted until it is first opened; a box whose strip holds all its items has no «مشاهدهٔ همه»
+    // no sheet is mounted until it is first opened; every chip box has «مشاهده همه» (owner, 2026-10-30)
     expect(screen.queryByTestId('sheet')).toBeNull();
     expect(screen.queryByTestId('landing-symptoms-all')).toBeNull();
-    expect(within(screen.getByTestId('landing-services-paraclinic')).queryByTestId('landing-see-all')).toBeNull();
+    expect(within(screen.getByTestId('landing-services-paraclinic')).getByTestId('landing-see-all')).toBeTruthy();
     push.mockClear();
     fireEvent.click(within(box).getByTestId('landing-see-all'));
     const sheet = within(screen.getByTestId('landing-symptoms-all')).getAllByRole('link');
@@ -257,7 +257,7 @@ describe('DR-56 landing v0 on the page', () => {
     expect(commonSuffix(['تهران'])).toBe('');
   });
 
-  it('offers the most wanted specialties as icon tiles that run text searches, all of them under «مشاهدهٔ همه»', async () => {
+  it('offers the most wanted specialties as icon tiles that run text searches, all of them under «مشاهده همه»', async () => {
     const { LandingV0Top } = load();
     const { presenceSpecialties, consultSpecialties, SPECIALTIES_VISIBLE } = require('./landingContent');
     render(<LandingV0Top />);
@@ -363,7 +363,7 @@ describe('DR-56 landing v0 on the page', () => {
     const geo = sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_geo');
     expect(geo.map(e => e.event.outcome)).toEqual(['denied']);
     // and the visitor is told why nothing happened
-    expect(screen.getByTestId('landing-geo-message').textContent).toContain('اجازهٔ دسترسی به موقعیت');
+    expect(screen.getByTestId('landing-geo-message').textContent).toContain('اجازه دسترسی به موقعیت');
     // the refusal is not a second click
     expect(sendEvent.mock.calls.filter(c => c[0].type === 'landing_item_click')).toHaveLength(1);
   });
@@ -403,6 +403,21 @@ describe('DR-56 landing v0 on the page', () => {
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     expect(screen.queryByText('نزدیک من')).toBeNull();
+  });
+
+  it('opens the online doctors themselves from «ویزیت آنلاین», soonest first, and keeps the specialties under the symptoms', async () => {
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    const online = screen.getAllByRole('link').find(link => link.textContent === 'ویزیت آنلاین')!;
+    expect(params(online).get('turn_type')).toBe('consult');
+    expect(params(online).get('sortBy')).toBe('clinic_first_freeturn');
+    const order = Array.from(screen.getByTestId('landing-v0').querySelectorAll('[data-testid]'))
+      .map(e => e.getAttribute('data-testid'))
+      .filter(id => ['landing-symptoms', 'landing-specialties', 'landing-rows'].includes(id!));
+    expect(order).toEqual(['landing-symptoms', 'landing-specialties', 'landing-rows']);
+    // no Arabic hamza on the labels (owner, 2026-10-30)
+    expect(screen.getByTestId('landing-v0').textContent).not.toContain('هٔ');
   });
 
   it('is not on a desktop (no touch pointer: the browser places itself by network, often a city off)', async () => {

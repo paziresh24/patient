@@ -240,8 +240,8 @@ export const LandingV0Top = () => {
     href: landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
     icon: sp.icon,
   }));
-  // The specialties people ask for most (by search volume), right under the first doctor row: icon tiles in a
-  // sideways strip, the whole list in «مشاهدهٔ همه» (owner, 2026-10-29).
+  // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
+  // in a sideways strip, the whole list in «مشاهده همه».
   const specialtiesBox = (
     <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
       <ItemsBox
@@ -408,7 +408,6 @@ export const LandingV0Top = () => {
           title={SYMPTOM_TITLE}
           items={symptomItems}
           kind="chips"
-          rows={2}
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
           className="!bg-primary/5 !shadow-none"
@@ -418,13 +417,14 @@ export const LandingV0Top = () => {
         />
       </Impression>
 
+      {specialtiesBox}
+
       <LandingRows
         citySlug={citySlug}
         cityName={cityName}
         isConsult={isConsult}
         categories={categories}
         ctx={ctx}
-        specialties={specialtiesBox}
         services={servicesBoxes}
       />
     </div>
