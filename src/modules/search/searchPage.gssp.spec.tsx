@@ -2,7 +2,7 @@
  * getServerSideProps of the search page: how an upstream failure is answered.
  * The page module is heavy, so everything around the search call is mocked.
  */
-import { getServerSideProps } from './[[...params]]';
+import { getServerSideProps } from '../../pages/s/[[...params]]';
 
 jest.mock('next/config', () => ({ __esModule: true, default: () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }) }));
 jest.mock('uuid', () => ({ v4: () => 'id' }));

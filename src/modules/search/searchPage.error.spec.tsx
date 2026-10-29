@@ -4,7 +4,7 @@
  */
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import SearchPage from './[[...params]]';
+import SearchPage from '../../pages/s/[[...params]]';
 
 jest.mock('next/config', () => ({ __esModule: true, default: () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }) }));
 jest.mock('uuid', () => ({ v4: () => 'id' }));
