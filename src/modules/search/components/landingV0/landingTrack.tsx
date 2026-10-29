@@ -2,10 +2,11 @@ import { splunkInstance } from '@/common/services/splunk';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef } from 'react';
 import { LANDING_CONFIG_VERSION } from './landingContent';
-import { LandingArm } from './landingVariant';
+import { CtaStyle, LandingArm } from './landingVariant';
 
 /** Which arm and landing an event belongs to; sent with every event of this module. */
-export type LandingCtx = { variant: LandingArm; template: string; city: string };
+/** `cta`: the card-button style of the visitor (landingVariant `ctaStyle`), on every event of the new landing. */
+export type LandingCtx = { variant: LandingArm; template: string; city: string; cta?: CtaStyle };
 
 const send = (type: string, event: Record<string, unknown>) =>
   splunkInstance('search').sendEvent({ group: 'search_landing', type, event: { config_version: LANDING_CONFIG_VERSION, ...event } });

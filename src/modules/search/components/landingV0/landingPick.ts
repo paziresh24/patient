@@ -122,13 +122,14 @@ const isOnline = (a: Action) => String(a.title ?? '').includes('آنلاین') |
  * buttons competed); a doctor with one kind of turn gets that one, filled. «نوبت‌دهی» is the office's word: the
  * patient's is «دریافت نوبت».
  */
-export const cardActions = (actions: unknown): Action[] => {
+export const cardActions = (actions: unknown, allOutline = false): Action[] => {
   const list = (Array.isArray(actions) ? actions : []) as Action[];
   const ordered = [...list.filter(isOnline), ...list.filter(a => !isOnline(a))];
   return ordered.map((a, i) => ({
     ...a,
     ...(/^نوبت[\u200c ]?دهی$/.test(String(a.title ?? '').trim()) ? { title: BOOKING_LABEL } : {}),
-    outline: i > 0,
+    // the hollow-button group of the button split (landingVariant `ctaStyle`): every button hollow
+    outline: allOutline || i > 0,
   }));
 };
 

@@ -368,6 +368,17 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی منتخب تهران');
   });
 
+  it('shows every card button hollow to the hollow-button group, the order unchanged', async () => {
+    user = { isLogin: false, info: {} };
+    renderRows({ ctx: { ...ctx, cta: 'outline' } });
+    await screen.findByTestId('landing-row-recommended_gp');
+    expect(screen.getByText('دکتر g2').getAttribute('data-actions')).toBe('ویزیت آنلاین(outline)|دریافت نوبت(outline)');
+    // and every event of that visitor says which style it saw
+    fireEvent.click(screen.getByText('دکتر g2'));
+    const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click');
+    expect(click.event.cta).toBe('outline');
+  });
+
   it('says where the visitor’s own doctors are, and only there', async () => {
     renderRows();
     await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1']));

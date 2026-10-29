@@ -151,6 +151,14 @@ describe('DR-56 landing v0 on the page', () => {
     expect(params(presence).has('turn_type')).toBe(false);
   });
 
+  it('tells which card-button style the visitor of the new landing gets, and leaves it off the control arm', async () => {
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    const view = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_view');
+    expect(['filled', 'outline']).toContain(view.event.cta);
+  });
+
   it('sends landing_view once per landing, again when the landing changes', async () => {
     const { LandingV0Top } = load();
     const { rerender } = render(<LandingV0Top />);

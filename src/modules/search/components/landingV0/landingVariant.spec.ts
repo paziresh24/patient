@@ -1,4 +1,6 @@
 import {
+  ctaCookieFor,
+  ctaStyle,
   isLandingHost,
   isLandingPreview,
   LANDING_REF,
@@ -94,5 +96,29 @@ describe('DR-56 landing v0 — main site only', () => {
     expect(isLandingHost('nobat.sbmu.ac.ir')).toBe(false);
     expect(isLandingHost('paziresh24.com')).toBe(false);
     expect(isLandingHost(undefined)).toBe(false);
+  });
+});
+
+describe('DR-56 card buttons: filled or hollow, inside the new landing (owner, 2026-10-30)', () => {
+  const ids = Array.from({ length: 4000 }, (_, i) => `t-${i}`);
+  it('splits the new landing about half and half, the same way on every visit', () => {
+    const hollow = ids.filter(id => ctaStyle({ terminalId: id }) === 'outline').length;
+    expect(hollow / ids.length).toBeGreaterThan(0.46);
+    expect(hollow / ids.length).toBeLessThan(0.54);
+    expect(ids.slice(0, 50).map(id => ctaStyle({ terminalId: id }))).toEqual(ids.slice(0, 50).map(id => ctaStyle({ terminalId: id })));
+  });
+  it('does not follow the landing split (its own salt): both styles in the new-landing share', () => {
+    const inArm = ids.filter(id => landingBucket(id) < 10);
+    const hollow = inArm.filter(id => ctaStyle({ terminalId: id }) === 'outline').length;
+    expect(hollow / inArm.length).toBeGreaterThan(0.38);
+    expect(hollow / inArm.length).toBeLessThan(0.62);
+  });
+  it('lets a link pick a style for a look (?dr56cta=outline|filled, 0 clears), and no terminal means filled', () => {
+    expect(ctaStyle({ terminalId: 't-1', override: 'outline' })).toBe('outline');
+    expect(ctaStyle({ terminalId: 't-1', override: 'filled' })).toBe('filled');
+    expect(ctaStyle({ terminalId: null, override: 'bogus' })).toBe('filled');
+    expect(ctaCookieFor('?dr56=1&dr56cta=outline')).toContain('dr56_cta=outline');
+    expect(ctaCookieFor('?dr56cta=0')).toContain('max-age=0');
+    expect(ctaCookieFor('?dr56=1')).toBeNull();
   });
 });

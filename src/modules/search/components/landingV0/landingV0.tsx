@@ -47,6 +47,8 @@ import { Impression, LandingCtx, rememberClick, track, useBackReport } from './l
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
   applyPreviewParam,
+  CTA_COOKIE,
+  ctaStyle,
   isLandingHost,
   isLandingPreview,
   LANDING_PREVIEW_COOKIE,
@@ -141,6 +143,9 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
 export const hasTouchLocation = () =>
   typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
 
+/** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
+const currentCtaStyle = () => ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE) });
+
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({
   ctx,
@@ -200,6 +205,7 @@ export const LandingV0Top = () => {
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
   const blocks = landingBlocks(isConsult);
   const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
+  const cta = currentCtaStyle();
 
   useEffect(() => {
     if (!viewKey || sent.current === viewKey) return;
@@ -210,13 +216,14 @@ export const LandingV0Top = () => {
       city: citySlug,
       turn_type: isConsult ? 'consult' : null,
       blocks: arm === 'control' ? [] : blocks,
+      ...(arm === 'control' ? {} : { cta }),
     });
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useBackReport(arm === 'v0' || arm === 'preview');
 
   if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta };
 
   const base = `/s/${citySlug}/`;
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
@@ -436,7 +443,7 @@ export const LandingV0Bottom = () => {
   const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug };
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle() };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>

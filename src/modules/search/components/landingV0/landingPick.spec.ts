@@ -95,6 +95,13 @@ describe('DR-56 — card buttons, badges and centres', () => {
     ).toEqual([{ ...online, outline: false }, rest]);
     expect(cardActions([online, booking])).toEqual([{ ...online, outline: false }, rest]);
   });
+  it('makes every button hollow for the hollow-button group, order and labels unchanged', () => {
+    expect(cardActions([online, booking], true).map(a => [a.title, a.outline])).toEqual([
+      ['ویزیت آنلاین', true],
+      ['دریافت نوبت', true],
+    ]);
+    expect(cardActions([booking], true).map(a => a.outline)).toEqual([true]);
+  });
   it('fills the one button a doctor has, and calls booking «دریافت نوبت»', () => {
     expect(cardActions([booking])).toEqual([{ ...booking, title: 'دریافت نوبت', outline: false }]);
     expect(cardActions([online])).toEqual([{ ...online, outline: false }]);

@@ -222,7 +222,7 @@ const DoctorCards = ({
             rateCount={card.rates_count as number | undefined}
             price={priceOf(card)}
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
-            actionButtons={cardActions(card.actions)}
+            actionButtons={cardActions(card.actions, ctx.cta === 'outline')}
             address={
               (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
             }
