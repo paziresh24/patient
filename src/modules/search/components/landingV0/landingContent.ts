@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.6';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.7';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -252,41 +252,54 @@ export const consultSymptoms = [
  */
 export const SPECIALTIES_TITLE = 'تخصص‌های پرتقاضا';
 export const SPECIALTIES_VISIBLE = 16;
-/** `icon`: the curated specialty icon of home (public/specialties/<slug>.webp, specialtyIcon.ts) closest to it. */
-type Specialty = { label: string; text: string; icon: string };
-const S = (label: string, text: string, icon: string): Specialty => ({ label, text, icon: `/specialties/${icon}.webp` });
+/**
+ * `icon`: the curated specialty icon of home (public/specialties/<slug>.webp, specialtyIcon.ts) closest to it.
+ * `slug`: the specialty's own listing page, /s/<city>/exp-<slug>/ (v1.7, 2026-10-30): the tile links there, not to a
+ * `?text=` search, which canonicalises to the city root and passes no weight to the page that should rank for
+ * «دکتر <specialty> <city>». Each slug is the site's own (the search API's sub_categories), and each page answered 200,
+ * self-canonical, with that specialty in its H1, in Tehran and Yazd. No slug = no page of its own (a narrower or wider
+ * wish than any one expertise: «ارتوپد شانه» has 18 Tehran doctors on its page, «روانشناس» is split over several), so
+ * the tile stays a text search. `text` stays for the random specialty row, which searches it.
+ */
+type Specialty = { label: string; text: string; icon: string; slug?: string };
+const S = (label: string, text: string, icon: string, slug?: string): Specialty => ({
+  label,
+  text,
+  icon: `/specialties/${icon}.webp`,
+  ...(slug ? { slug } : {}),
+});
 export const presenceSpecialties: Specialty[] = [
-  S('زنان و زایمان', 'متخصص زنان و زایمان', 'obstetrics-gynecology'),
-  S('ارتوپد', 'ارتوپد', 'orthopedics'),
-  S('چشم‌پزشک', 'چشم پزشک', 'ophthalmology'),
-  S('غدد', 'متخصص غدد', 'endocrinology'),
-  S('غدد کودکان', 'دکتر غدد کودکان', 'endocrinology'),
-  S('پوست و مو', 'متخصص پوست', 'dermatology'),
-  S('گوش و حلق و بینی', 'گوش و حلق و بینی', 'otorhinolaryngology'),
-  S('گوارش و کبد', 'متخصص گوارش', 'gastroenterology'),
-  S('قلب و عروق', 'متخصص قلب و عروق', 'cardiovascular'),
-  S('مغز و اعصاب', 'متخصص مغز و اعصاب', 'neurology'),
-  S('روانپزشک', 'روانپزشک', 'psychiatry'),
-  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان', 'psychiatry'),
-  S('کلیه و مجاری ادراری', 'اورولوژی', 'urology'),
-  S('داخلی', 'متخصص داخلی', 'internal'),
-  S('دندانپزشک', 'دندانپزشک', 'dental-oral'),
+  S('زنان و زایمان', 'متخصص زنان و زایمان', 'obstetrics-gynecology', 'obstetrics-gynecology'),
+  S('ارتوپد', 'ارتوپد', 'orthopedics', 'orthopedics'),
+  S('چشم‌پزشک', 'چشم پزشک', 'ophthalmology', 'ophthalmology'),
+  S('غدد', 'متخصص غدد', 'endocrinology', 'endocrinology-and-metabolism'),
+  S('غدد کودکان', 'دکتر غدد کودکان', 'endocrinology', 'pediatric-endocrinology-and-metabolism'),
+  S('پوست و مو', 'متخصص پوست', 'dermatology', 'skin-diseases'),
+  S('گوش و حلق و بینی', 'گوش و حلق و بینی', 'otorhinolaryngology', 'ent-head-and-neck-surgery'),
+  S('گوارش و کبد', 'متخصص گوارش', 'gastroenterology', 'adult-digestive-and-liver'),
+  S('قلب و عروق', 'متخصص قلب و عروق', 'cardiovascular', 'cardiovascular-diseases'),
+  S('مغز و اعصاب', 'متخصص مغز و اعصاب', 'neurology', 'neurological-diseases'),
+  S('روانپزشک', 'روانپزشک', 'psychiatry', 'psychiatry'),
+  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان', 'psychiatry', 'pediatric-and-adolescent-psychiatry'),
+  S('کلیه و مجاری ادراری', 'اورولوژی', 'urology', 'kidney-and-genitourinary-surgery'),
+  S('داخلی', 'متخصص داخلی', 'internal', 'internal-diseases'),
+  S('دندانپزشک', 'دندانپزشک', 'dental-oral', 'dentistry'),
   S('جراح دندان عقل', 'دکتر جراح دندان عقل', 'dental-oral'),
   S('پوست کودکان', 'دکتر پوست کودکان', 'dermatology'),
   S('ارتوپد شانه', 'دکتر ارتوپد شانه و کتف', 'orthopedics'),
-  S('ریه', 'متخصص ریه', 'pulmonology'),
-  S('کودکان', 'متخصص کودکان', 'pediatrics'),
-  S('جراح عمومی', 'جراح عمومی', 'surgery'),
-  S('جراح مغز و اعصاب', 'متخصص جراحی مغز و اعصاب', 'neurology'),
+  S('ریه', 'متخصص ریه', 'pulmonology', 'lung-diseases'),
+  S('کودکان', 'متخصص کودکان', 'pediatrics', 'pediatrics'),
+  S('جراح عمومی', 'جراح عمومی', 'surgery', 'general-surgery'),
+  S('جراح مغز و اعصاب', 'متخصص جراحی مغز و اعصاب', 'neurology', 'neurosurgery'),
   S('روانشناس', 'روانشناس', 'psychology'),
   S('گفتاردرمانی کودکان', 'دکتر گفتار درمانی کودکان', 'rehabilitation'),
-  S('تغذیه', 'متخصص تغذیه', 'nutrition'),
-  S('روماتولوژی', 'روماتولوژی', 'internal'),
-  S('عفونی', 'متخصص عفونی', 'infectious'),
-  S('نفرولوژی', 'نفرولوژی', 'urology'),
+  S('تغذیه', 'متخصص تغذیه', 'nutrition', 'nutrition-science'),
+  S('روماتولوژی', 'روماتولوژی', 'internal', 'rheumatology'),
+  S('عفونی', 'متخصص عفونی', 'infectious', 'infectious-and-tropical-diseases'),
+  S('نفرولوژی', 'نفرولوژی', 'urology', 'nephrology'),
   S('ناباروری مردان', 'دکتر ناباروری در مردان', 'urology'),
-  S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی', 'beauty'),
-  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery'),
+  S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی', 'beauty', 'plastic-reconstructive-and-burn-surgery'),
+  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery', 'colorectal-surgery'),
 ];
 const CONSULT_ORDER = [
   'زنان و زایمان',
