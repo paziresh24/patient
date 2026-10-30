@@ -160,6 +160,34 @@ export const areaFilterItems = (filters: unknown): AreaFilterItem[] => {
   return out;
 };
 
+export type AreaRelatedLink = { title: string; href: string };
+export type AreaRelatedLinks = { nearby: AreaRelatedLink[]; specialties: AreaRelatedLink[] };
+
+const RELATED_CAP = 8;
+
+const relatedList = (list: unknown, titleKey: 'name_fa' | 'name'): AreaRelatedLink[] => {
+  if (!Array.isArray(list)) return [];
+  const out: AreaRelatedLink[] = [];
+  for (const item of list as Record<string, unknown>[]) {
+    if (out.length >= RELATED_CAP) break;
+    const title = item?.[titleKey];
+    const href = item?.href;
+    // a crawlable link to a listing page only: the clean path, never a query, an off-site address or another route
+    if (typeof title !== 'string' || !title.trim() || typeof href !== 'string' || !ITEM_HREF.test(href) || href.includes('?')) continue;
+    out.push({ title: title.trim(), href });
+  }
+  return out;
+};
+
+/**
+ * `area_related` of an area-page response (search-service): the closest neighbourhoods for the same specialty and the same
+ * neighbourhood in other specialties — indexable pages only, decided by the API. Everything printed is validated here.
+ */
+export const areaRelatedLinks = (raw: unknown): AreaRelatedLinks => {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return { nearby: relatedList(r.nearby, 'name_fa'), specialties: relatedList(r.specialties, 'name') };
+};
+
 /** Where deselecting the neighbourhood goes: the parent listing with the visitor's own query (area is a PATH filter). */
 export const areaResetHref = (filters: unknown): string | undefined => {
   const href = areaGroupOf(filters)?.reset_href;

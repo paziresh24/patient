@@ -141,6 +141,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     footers = undefined,
     promoted_online_visit: promotedOnlineVisit = undefined,
     area: rawArea = undefined,
+    area_related: areaRelated = undefined,
   }: {
     search: Search | undefined;
     filters: Filter[];
@@ -151,6 +152,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     footers: Footers | undefined;
     promoted_online_visit?: PromotedOnlineVisit;
     area?: AreaInfo;
+    area_related?: unknown;
   } = useMemo(() => {
     return searchRequest.data ?? {};
   }, [searchRequest.data]);
@@ -266,6 +268,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     footers,
     seoInfo,
     area,
+    areaRelated,
     selectedCategory,
     selectedSubCategory,
     searchCity,

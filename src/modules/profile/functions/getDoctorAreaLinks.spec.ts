@@ -1,0 +1,92 @@
+jest.mock('@/common/apis/services/search/areaOf', () => ({ areaOf: jest.fn() }));
+
+import { getDoctorAreaLinks, pickAreaTargets, DOCTOR_AREA_TIMEOUT_MS, __clearDoctorAreaCache } from './getDoctorAreaLinks';
+
+const props = {
+  centers: [
+    { id: '5532', city_en_slug: 'ir', location: { lat: 1, lon: 1 } },
+    { id: '10', city: 'تهران', city_en_slug: 'tehran', location: { lat: 35.782651582522, lon: 51.377222836018 } },
+  ],
+  expertises: {
+    group_expertises: [
+      { en_slug: 'obstetrics-gynecology', name: 'زنان، زایمان و نازایی' },
+      { en_slug: 'general-practitioner', name: 'پزشک عمومی' },
+    ],
+  },
+};
+const hit = (slug: string, gexp: string, name: string) => ({ area: { slug, name_fa: name, href: `/s/tehran/${gexp}/${slug}/` } });
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+beforeEach(() => __clearDoctorAreaCache());
+
+describe('pickAreaTargets', () => {
+  it('uses the first physical centre with a pin and at most 3 specialties', () => {
+    expect(pickAreaTargets(props)).toEqual({
+      city: 'tehran',
+      lat: 35.782651582522,
+      lon: 51.377222836018,
+      groups: [
+        { slug: 'obstetrics-gynecology', name: 'زنان، زایمان و نازایی' },
+        { slug: 'general-practitioner', name: 'پزشک عمومی' },
+      ],
+    });
+  });
+  it('is null without a pin, a city or a specialty', () => {
+    expect(pickAreaTargets({ ...props, centers: [{ id: '10', city_en_slug: 'tehran', location: null }] })).toBeNull();
+    expect(pickAreaTargets({ ...props, centers: [{ id: '5532', city_en_slug: 'ir', location: { lat: 1, lon: 1 } }] })).toBeNull();
+    expect(pickAreaTargets({ ...props, expertises: {} })).toBeNull();
+    expect(pickAreaTargets({ ...props, centers: [{ id: '10', city_en_slug: 'tehran', location: { lat: 'x', lon: 5 } }] })).toBeNull();
+  });
+});
+
+describe('getDoctorAreaLinks', () => {
+  it('returns a plain link per specialty the API names an indexable area for', async () => {
+    const fetcher = jest.fn(async ({ gexp }: any) => (gexp === 'obstetrics-gynecology' ? hit('saadat-abad', gexp, 'سعادت‌آباد') : { area: null }));
+    const links = await getDoctorAreaLinks(props, { fetcher });
+    expect(links).toEqual([{ label: 'پزشکان زنان، زایمان و نازایی سعادت‌آباد', url: '/s/tehran/obstetrics-gynecology/saadat-abad/' }]);
+    expect(fetcher).toHaveBeenCalledWith(expect.objectContaining({ city: 'tehran', gexp: 'obstetrics-gynecology', lat: 35.782651582522 }));
+  });
+
+  it('caps at two links and never repeats a url', async () => {
+    const fetcher = jest.fn(async ({ gexp }: any) => hit('saadat-abad', gexp, 'سعادت‌آباد'));
+    const three = { ...props, expertises: { group_expertises: [{ en_slug: 'a', name: 'الف' }, { en_slug: 'b', name: 'ب' }, { en_slug: 'c', name: 'ج' }] } };
+    expect(await getDoctorAreaLinks(three, { fetcher })).toHaveLength(2);
+  });
+
+  it('refuses an answer that is not the page it was asked about (other route, off-site, bad slug)', async () => {
+    for (const bad of [
+      { area: { slug: 'x', name_fa: 'ایکس', href: 'https://evil.example/s/tehran/obstetrics-gynecology/x/' } },
+      { area: { slug: 'x', name_fa: 'ایکس', href: '/s/tehran/dentistry/x/' } },
+      { area: { slug: 'X Y', name_fa: 'ایکس', href: '/s/tehran/obstetrics-gynecology/X Y/' } },
+      { area: { slug: 'x', name_fa: '', href: '/s/tehran/obstetrics-gynecology/x/' } },
+      { area: { slug: 'x', name_fa: 'ایکس', href: '/s/tehran/obstetrics-gynecology/y/' } },
+      {},
+    ]) {
+      __clearDoctorAreaCache();
+      expect(await getDoctorAreaLinks({ ...props, expertises: { group_expertises: [{ en_slug: 'obstetrics-gynecology', name: 'زنان' }] } }, { fetcher: async () => bad })).toEqual([]);
+    }
+  });
+
+  it('is silent on failure and on a slow API (hard wait, default 400 ms)', async () => {
+    expect(await getDoctorAreaLinks(props, { fetcher: async () => { throw new Error('boom'); } })).toEqual([]);
+    expect(DOCTOR_AREA_TIMEOUT_MS).toBe(400);
+    __clearDoctorAreaCache();
+    const started = Date.now();
+    expect(await getDoctorAreaLinks(props, { fetcher: () => sleep(300).then(() => hit('s', 'obstetrics-gynecology', 'س')), timeoutMs: 20 })).toEqual([]);
+    expect(Date.now() - started).toBeLessThan(250);
+  });
+
+  it('asks once per place and specialty (per-pod cache)', async () => {
+    const fetcher = jest.fn(async ({ gexp }: any) => hit('saadat-abad', gexp, 'سعادت‌آباد'));
+    await getDoctorAreaLinks(props, { fetcher });
+    const calls = fetcher.mock.calls.length;
+    await getDoctorAreaLinks(props, { fetcher });
+    expect(fetcher.mock.calls.length).toBe(calls);
+  });
+
+  it('no call at all without a target', async () => {
+    const fetcher = jest.fn();
+    expect(await getDoctorAreaLinks({ centers: [] }, { fetcher })).toEqual([]);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+});

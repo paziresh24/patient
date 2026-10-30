@@ -58,6 +58,29 @@ describe('ProfileSeoSimilarLinks (Plasmic wrapper)', () => {
   });
 });
 
+describe('SimilarDoctorsLinks area links (DR-43, server HTML)', () => {
+  const base = { cityName: 'تهران', label: 'متخصصان زنان در تهران', listUrl: '/s/tehran/exp-x/', doctors: [] as any[] };
+  const areaLinks = [{ label: 'پزشکان زنان، زایمان و نازایی سعادت‌آباد', url: '/s/tehran/obstetrics-gynecology/saadat-abad/' }];
+
+  it('renders a plain <a href> to the neighbourhood listing, with or without named doctors', () => {
+    for (const doctors of [[], [{ name: 'دکتر الف', url: '/dr/دکتر-الف/' }]]) {
+      const html = decode(renderToString(<SimilarDoctorsLinks data={{ ...base, doctors, areaLinks }} />));
+      expect(html).toContain('href="/s/tehran/obstetrics-gynecology/saadat-abad/"');
+      expect(html).toContain('پزشکان زنان، زایمان و نازایی سعادت‌آباد');
+    }
+  });
+
+  it('unchanged without area links', () => {
+    expect(renderToString(<SimilarDoctorsLinks data={base} />)).not.toContain('saadat-abad');
+  });
+
+  it('ignores a link that is not a listing page', () => {
+    const html = decode(renderToString(<SimilarDoctorsLinks data={{ ...base, areaLinks: [{ label: 'x', url: 'https://evil.example/' }, { label: 'y', url: '/dr/a/' }] }} />));
+    expect(html).not.toContain('evil.example');
+    expect(html).not.toContain('/dr/a/');
+  });
+});
+
 describe('SimilarDoctorsLinks (server HTML)', () => {
   it('renders anchors for similar doctors and a link to the listing', () => {
     const html = decode(
