@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const sendEvent = jest.fn();
 let cookie: string | undefined = 'terminal-1';
@@ -265,7 +265,7 @@ describe('DR-56 landing v0 on the page', () => {
     expect(commonSuffix(['تهران'])).toBe('');
   });
 
-  it('offers the most wanted specialties as icon tiles that run text searches, all of them under «مشاهده همه»', async () => {
+  it('offers the most wanted specialties as icon tiles, all of them under «مشاهده همه»', async () => {
     const { LandingV0Top } = load();
     const { presenceSpecialties, consultSpecialties, SPECIALTIES_VISIBLE } = require('./landingContent');
     render(<LandingV0Top />);
@@ -274,7 +274,6 @@ describe('DR-56 landing v0 on the page', () => {
     expect(links()).toHaveLength(SPECIALTIES_VISIBLE);
     expect(links()[0].textContent).toBe(presenceSpecialties[0].label);
     expect(links()[0].querySelector('img')!.getAttribute('src')).toBe('/specialties/obstetrics-gynecology.webp');
-    expect(params(links()[0]).get('text')).toBe(presenceSpecialties[0].text);
     expect(params(links()[0]).get('lb')).toBe('specialties');
     fireEvent.click(within(box).getByTestId('landing-see-all'));
     expect(within(screen.getByTestId('landing-specialties-all')).getAllByRole('link')).toHaveLength(presenceSpecialties.length);
@@ -286,6 +285,74 @@ describe('DR-56 landing v0 on the page', () => {
     expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(
       new Set(presenceSpecialties.map((sp: { label: string }) => sp.label)),
     );
+  });
+
+  it('links each specialty tile to its own page, /s/<city>/exp-<slug>/, in person and online', async () => {
+    const { LandingV0Top } = load();
+    const { presenceSpecialties, consultSpecialties } = require('./landingContent');
+    const tile = (label: string) => within(screen.getByTestId('landing-specialties')).getByText(label).closest('a')!;
+    const path = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'https://x').pathname;
+
+    const view = render(<LandingV0Top />);
+    await screen.findByTestId('landing-specialties');
+    // the tile text and icon stay; the address is the specialty's own page, with the landing's origin and position
+    const orthopedics = tile('ارتوپد');
+    expect(orthopedics.textContent).toBe('ارتوپد');
+    expect(orthopedics.querySelector('img')!.getAttribute('src')).toBe('/specialties/orthopedics.webp');
+    expect(path(orthopedics)).toBe('/s/tehran/exp-orthopedics/');
+    expect(params(orthopedics).has('text')).toBe(false);
+    expect(params(orthopedics).has('turn_type')).toBe(false);
+    expect(params(orthopedics).get('ref')).toBe('search_landing');
+    expect(params(orthopedics).get('lb')).toBe('specialties');
+    expect(params(orthopedics).get('lp')).toBe(String(presenceSpecialties.findIndex((sp: any) => sp.label === 'ارتوپد') + 1));
+    expect(path(tile('زنان و زایمان'))).toBe('/s/tehran/exp-obstetrics-gynecology/');
+    // the «مشاهده همه» sheet has the same addresses, and a specialty with no page of its own stays a text search
+    fireEvent.click(within(screen.getByTestId('landing-specialties')).getByTestId('landing-see-all'));
+    const all = within(screen.getByTestId('landing-specialties-all')).getAllByRole('link');
+    presenceSpecialties.forEach((sp: { label: string; text: string; slug?: string }, i: number) => {
+      const link = all.find(a => a.textContent === sp.label)!;
+      if (sp.slug) {
+        expect(path(link)).toBe(`/s/tehran/exp-${sp.slug}/`);
+        expect(params(link).has('text')).toBe(false);
+      } else {
+        expect(path(link)).toBe('/s/tehran/');
+        expect(params(link).get('text')).toBe(sp.text);
+      }
+      expect(params(link).get('lp')).toBe(String(i + 1));
+    });
+    const shoulder = all.find(a => a.textContent === 'ارتوپد شانه')!;
+    expect(params(shoulder).get('text')).toBe('دکتر ارتوپد شانه و کتف');
+    // the click event is the same as before: the specialty's text as its id, its position, the address it opens
+    sendEvent.mockClear();
+    fireEvent.click(orthopedics);
+    const click = sendEvent.mock.calls.find(c => c[0].type === 'landing_item_click')![0].event;
+    expect(click).toMatchObject({
+      block_id: 'specialties',
+      item_type: 'specialty',
+      item_id: 'ارتوپد',
+      target_url: orthopedics.getAttribute('href'),
+    });
+    view.unmount();
+
+    query = { params: ['tehran'], turn_type: 'consult' };
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-specialties');
+    const online = tile('ارتوپد');
+    expect(path(online)).toBe('/s/tehran/exp-orthopedics/');
+    expect(params(online).get('turn_type')).toBe('consult');
+    expect(params(online).has('text')).toBe(false);
+    expect(params(online).get('lp')).toBe(String(consultSpecialties.findIndex((sp: any) => sp.label === 'ارتوپد') + 1));
+    expect(path(tile('مغز و اعصاب'))).toBe('/s/tehran/exp-neurological-diseases/');
+    cleanup();
+
+    // the city is the page's own, and the child specialties stay text searches (empty pages in smaller cities)
+    query = { params: ['mashhad'] };
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-specialties');
+    expect(path(tile('ارتوپد'))).toBe('/s/mashhad/exp-orthopedics/');
+    const child = tile('غدد کودکان');
+    expect(path(child)).toBe('/s/mashhad/');
+    expect(params(child).get('text')).toBe('دکتر غدد کودکان');
   });
 
   it('turns the preview on from a shared link (?dr56=1) and off again (?dr56=0)', () => {

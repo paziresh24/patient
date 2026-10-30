@@ -433,6 +433,35 @@ describe('DR-56 rows on the in-person landing', () => {
     other.mockRestore();
   });
 
+  it("sends the random row's «مشاهده همه» to the specialty's own page when it has one", async () => {
+    const { presenceSpecialties } = jest.requireActual('./landingContent');
+    const seeAll = async () => {
+      const row = await screen.findByTestId('landing-row-random_specialty');
+      return new URL(within(row).getByText('مشاهده همه').closest('a')!.getAttribute('href')!, 'https://x');
+    };
+    // each drawn specialty brings a doctor no row above has shown, so the row is drawn
+    const texts = [presenceSpecialties[0].text, presenceSpecialties[presenceSpecialties.length - 1].text];
+    responder = (route, q) =>
+      route === 'tehran' && texts.includes(String(q.text)) ? page([doc('z1', 'جراح')]) : defaultResponder(route, q);
+    window.sessionStorage.clear();
+    const first = jest.spyOn(Math, 'random').mockReturnValue(0);
+    renderRows();
+    const withPage = await seeAll();
+    first.mockRestore();
+    expect(withPage.pathname).toBe(`/s/tehran/exp-${presenceSpecialties[0].slug}/`);
+    expect(withPage.searchParams.has('text')).toBe(false);
+    expect(withPage.searchParams.get('lb')).toBe('random_specialty');
+    cleanup();
+    window.sessionStorage.clear();
+    // the last one (colorectal surgery) has no page of its own in most cities: a text search, as before
+    const last = jest.spyOn(Math, 'random').mockReturnValue(0.999);
+    renderRows();
+    const textOnly = await seeAll();
+    last.mockRestore();
+    expect(textOnly.pathname).toBe('/s/tehran/');
+    expect(textOnly.searchParams.get('text')).toBe(presenceSpecialties[presenceSpecialties.length - 1].text);
+  });
+
   it('opens every neighbourhood under «مشاهده همه», and a tap there opens that neighbourhood', async () => {
     renderRows();
     const row = await screen.findByTestId('landing-row-areas');

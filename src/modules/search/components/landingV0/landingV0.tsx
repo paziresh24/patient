@@ -245,7 +245,10 @@ export const LandingV0Top = () => {
   const specialtyItems: BoxItem[] = (isConsult ? consultSpecialties : presenceSpecialties).map((sp, i) => ({
     id: sp.text,
     label: sp.label,
-    href: landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
+    // its own page when it has one (a `?text=` search canonicalises to the city root); online keeps turn_type
+    href: sp.slug
+      ? landingUrl(`${base}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
+      : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
     icon: sp.icon,
   }));
   // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
