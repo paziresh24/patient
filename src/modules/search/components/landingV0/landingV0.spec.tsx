@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 const sendEvent = jest.fn();
 let cookie: string | undefined = 'terminal-1';
@@ -343,6 +343,16 @@ describe('DR-56 landing v0 on the page', () => {
     expect(params(online).has('text')).toBe(false);
     expect(params(online).get('lp')).toBe(String(consultSpecialties.findIndex((sp: any) => sp.label === 'ارتوپد') + 1));
     expect(path(tile('مغز و اعصاب'))).toBe('/s/tehran/exp-neurological-diseases/');
+    cleanup();
+
+    // the city is the page's own, and the child specialties stay text searches (empty pages in smaller cities)
+    query = { params: ['mashhad'] };
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-specialties');
+    expect(path(tile('ارتوپد'))).toBe('/s/mashhad/exp-orthopedics/');
+    const child = tile('غدد کودکان');
+    expect(path(child)).toBe('/s/mashhad/');
+    expect(params(child).get('text')).toBe('دکتر غدد کودکان');
   });
 
   it('turns the preview on from a shared link (?dr56=1) and off again (?dr56=0)', () => {

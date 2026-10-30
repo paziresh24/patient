@@ -260,6 +260,8 @@ export const SPECIALTIES_VISIBLE = 16;
  * self-canonical, with that specialty in its H1, in Tehran and Yazd. No slug = no page of its own (a narrower or wider
  * wish than any one expertise: «ارتوپد شانه» has 18 Tehran doctors on its page, «روانشناس» is split over several), so
  * the tile stays a text search. `text` stays for the random specialty row, which searches it.
+ * غدد کودکان, روانپزشک کودکان and جراح کولون و رکتوم stay on text: their pages are empty in many smaller cities (review
+ * 2026-10-30: colorectal 16, child psychiatry 9, child endocrinology 3 of 28 cities).
  */
 type Specialty = { label: string; text: string; icon: string; slug?: string };
 const S = (label: string, text: string, icon: string, slug?: string): Specialty => ({
@@ -273,14 +275,14 @@ export const presenceSpecialties: Specialty[] = [
   S('ارتوپد', 'ارتوپد', 'orthopedics', 'orthopedics'),
   S('چشم‌پزشک', 'چشم پزشک', 'ophthalmology', 'ophthalmology'),
   S('غدد', 'متخصص غدد', 'endocrinology', 'endocrinology-and-metabolism'),
-  S('غدد کودکان', 'دکتر غدد کودکان', 'endocrinology', 'pediatric-endocrinology-and-metabolism'),
+  S('غدد کودکان', 'دکتر غدد کودکان', 'endocrinology'),
   S('پوست و مو', 'متخصص پوست', 'dermatology', 'skin-diseases'),
   S('گوش و حلق و بینی', 'گوش و حلق و بینی', 'otorhinolaryngology', 'ent-head-and-neck-surgery'),
   S('گوارش و کبد', 'متخصص گوارش', 'gastroenterology', 'adult-digestive-and-liver'),
   S('قلب و عروق', 'متخصص قلب و عروق', 'cardiovascular', 'cardiovascular-diseases'),
   S('مغز و اعصاب', 'متخصص مغز و اعصاب', 'neurology', 'neurological-diseases'),
   S('روانپزشک', 'روانپزشک', 'psychiatry', 'psychiatry'),
-  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان', 'psychiatry', 'pediatric-and-adolescent-psychiatry'),
+  S('روانپزشک کودکان', 'دکتر روانپزشک کودکان', 'psychiatry'),
   S('کلیه و مجاری ادراری', 'اورولوژی', 'urology', 'kidney-and-genitourinary-surgery'),
   S('داخلی', 'متخصص داخلی', 'internal', 'internal-diseases'),
   S('دندانپزشک', 'دندانپزشک', 'dental-oral', 'dentistry'),
@@ -299,7 +301,7 @@ export const presenceSpecialties: Specialty[] = [
   S('نفرولوژی', 'نفرولوژی', 'urology', 'nephrology'),
   S('ناباروری مردان', 'دکتر ناباروری در مردان', 'urology'),
   S('جراح پلاستیک', 'فوق تخصص جراحی پلاستیک، ترمیمی و سوختگی', 'beauty', 'plastic-reconstructive-and-burn-surgery'),
-  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery', 'colorectal-surgery'),
+  S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery'),
 ];
 const CONSULT_ORDER = [
   'زنان و زایمان',

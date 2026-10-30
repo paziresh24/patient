@@ -489,7 +489,11 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
               id="random_specialty"
               title={randomSpecialtyTitle(randomSpecialty.label, cityName, isConsult)}
               cards={picked.random}
-              allHref={landingUrl(base, { text: randomSpecialty.text, ...consult }, 'random_specialty', 0)}
+              allHref={
+                randomSpecialty.slug
+                  ? landingUrl(`${base}exp-${randomSpecialty.slug}/`, consult, 'random_specialty', 0)
+                  : landingUrl(base, { text: randomSpecialty.text, ...consult }, 'random_specialty', 0)
+              }
               position={pos('random_specialty')}
               hereCity={isConsult ? undefined : cityName}
               extra={{ specialty: randomSpecialty.text }}
