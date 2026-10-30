@@ -10,6 +10,25 @@ const rowClass =
  * Named doctors appear only when the profile allows recommending other doctors (decided server-side);
  * the listing link (e.g. «متخصصان جراحی مغز و اعصاب در تهران») is always shown, as a row like its neighbours.
  */
+// DR-43: plain text links to the neighbourhood listing page(s) of the doctor's office (listing pages only).
+const AREA_LISTING = /^\/s\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/$/;
+
+const AreaLinks = ({ links }: { links?: SimilarDoctorsData['areaLinks'] }) => {
+  const valid = (links ?? []).filter(l => l?.label && typeof l.url === 'string' && AREA_LISTING.test(l.url));
+  if (!valid.length) return null;
+  return (
+    <ul className="flex flex-col px-4 pb-3">
+      {valid.map(link => (
+        <li key={link.url}>
+          <Link href={link.url} prefetch={false} className="inline-flex items-center min-h-[44px] text-xs text-slate-600 hover:text-primary">
+            {link.label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
 export const SimilarDoctorsLinks = ({ data }: { data?: SimilarDoctorsData | null }) => {
   if (!data?.listUrl || !data.label) return null;
   const doctors = data.doctors ?? [];
@@ -21,7 +40,13 @@ export const SimilarDoctorsLinks = ({ data }: { data?: SimilarDoctorsData | null
     </Link>
   );
 
-  if (!doctors.length) return <nav aria-label={data.label}>{listingRow}</nav>;
+  if (!doctors.length)
+    return (
+      <nav aria-label={data.label} className="flex flex-col bg-white md:rounded-lg">
+        {listingRow}
+        <AreaLinks links={data.areaLinks} />
+      </nav>
+    );
 
   const title = data.cityName ? `پزشکان مشابه در ${data.cityName}` : 'پزشکان مشابه';
   return (
@@ -38,6 +63,7 @@ export const SimilarDoctorsLinks = ({ data }: { data?: SimilarDoctorsData | null
         ))}
       </ul>
       {listingRow}
+      <AreaLinks links={data.areaLinks} />
     </nav>
   );
 };
