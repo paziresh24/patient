@@ -8,6 +8,7 @@ import { getApiUrl } from "../api/client";
 import cn from "@/common/utils/classNames";
 import SearchIcon from "@/common/components/icons/search";
 import CloseIcon from "@/common/components/icons/close";
+import PillTabs from "./PillTabs";
 
 const DEBOUNCE_MS = 300;
 
@@ -179,26 +180,13 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           )}
         </div>
         {!hideScopes && (
-          <div className="flex items-center justify-start gap-1 pb-2" role="group" aria-label="محدوده جستجو">
-            {SEARCH_SCOPES.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={cn(
-                  "inline-flex h-8 cursor-pointer items-center whitespace-nowrap rounded-full border-0 px-3.5 text-[15px] font-medium transition-colors duration-150 [font-family:inherit]",
-                  (lockedScope || scope) === item.id ? "bg-slate-100 text-slate-900" : "bg-transparent text-slate-500 active:bg-slate-50"
-                )}
-                onClick={() => {
-                  if (lockedScope) return;
-                  setScope(item.id);
-                }}
-                aria-pressed={(lockedScope || scope) === item.id}
-                disabled={!!lockedScope}
-              >
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </div>
+          <PillTabs
+            className="mb-2"
+            label="محدوده جستجو"
+            value={lockedScope || scope}
+            onChange={lockedScope ? undefined : setScope}
+            items={SEARCH_SCOPES}
+          />
         )}
       </div>
     </div>

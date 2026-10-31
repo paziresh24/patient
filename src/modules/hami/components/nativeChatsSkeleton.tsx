@@ -1,4 +1,5 @@
 import { useRouter } from 'next/router';
+import PillTabs from '../app/components/PillTabs';
 
 /**
  * The messenger's own first frame, shown from the moment /_/chats opens until the real list is
@@ -8,6 +9,10 @@ import { useRouter } from 'next/router';
 const TITLE_W = ['w-[58%]', 'w-[48%]', 'w-[72%]', 'w-[58%]', 'w-[44%]', 'w-[62%]', 'w-[50%]', 'w-[66%]'];
 const PREVIEW_W = ['w-[82%]', 'w-[65%]', 'w-[82%]', 'w-[55%]', 'w-[74%]', 'w-[60%]', 'w-[80%]', 'w-[58%]'];
 const SKEL = 'block animate-pulse bg-slate-200';
+const SKELETON_TABS = [
+  { id: 'all', label: 'همه' },
+  { id: 'unread', label: 'خوانده‌نشده' },
+];
 
 export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boolean }) =>
   chatDetail ? (
@@ -35,10 +40,7 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
           <span className="text-[20px] font-semibold text-slate-900">گفت‌وگوها</span>
           <span className={`${SKEL} -me-1.5 size-10 rounded-full !bg-slate-100`} />
         </div>
-        <div className="flex gap-1 pb-2 pt-0.5">
-          <span className="flex h-8 items-center rounded-full bg-slate-100 px-3.5 text-[15px] font-medium text-slate-900">همه</span>
-          <span className="flex h-8 items-center px-3.5 text-[15px] font-medium text-slate-500">خوانده‌نشده</span>
-        </div>
+          <PillTabs className="mb-2 mt-0.5" label="فیلتر گفتگوها" value="all" onChange={undefined} items={SKELETON_TABS} />
       </div>
       {TITLE_W.map((w, i) => (
         <div

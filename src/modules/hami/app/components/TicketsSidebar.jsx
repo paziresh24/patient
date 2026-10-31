@@ -32,6 +32,7 @@ import {
   saveTicketsSidebarCache,
 } from "../utils/ticketsSidebarLocalCache";
 import { isBrowserOffline } from "../utils/offline";
+import PillTabs from "./PillTabs";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
@@ -168,6 +169,12 @@ function readSavedProfileSections() {
   } catch {
     return null;
   }
+}
+
+function formatUnreadBadge(tickets) {
+  const count = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
+  if (!count) return null;
+  return count > 99 ? "99+" : count.toLocaleString("fa-IR");
 }
 
 export default function TicketsSidebar({
@@ -1179,31 +1186,16 @@ export default function TicketsSidebar({
                     <SearchIcon className="h-6 w-6" />
                   </button>
                 </div>
-                {(() => {
-                  const unreadCount = tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
-                  const unreadOn = betaListFilter === "unread";
-                  // Telegram folder tabs (current app): capsules; the chosen one sits on a grey pill, no underline
-                  const tab = (on) =>
-                    cn(
-                      "flex h-8 cursor-pointer items-center gap-1.5 rounded-full border-0 px-3.5 text-[15px] font-medium [font-family:inherit] transition-colors",
-                      on ? "bg-slate-100 text-slate-900" : "bg-transparent text-slate-500 active:bg-slate-50"
-                    );
-                  return (
-                    <div className="flex w-full gap-1 pb-2 pt-0.5">
-                      <button type="button" className={tab(!unreadOn)} onClick={() => setBetaListFilter("all")}>
-                        همه
-                      </button>
-                      <button type="button" className={tab(unreadOn)} onClick={() => setBetaListFilter("unread")}>
-                        خوانده‌نشده
-                        {unreadCount > 0 ? (
-                          <span className={cn("min-w-[20px] rounded-full px-1.5 text-center text-[12px] font-semibold leading-5", unreadOn ? "bg-primary text-white" : "bg-slate-200 text-slate-600")}>
-                            {unreadCount > 99 ? "99+" : unreadCount.toLocaleString("fa-IR")}
-                          </span>
-                        ) : null}
-                      </button>
-                    </div>
-                  );
-                })()}
+                <PillTabs
+                  className="mb-2 mt-0.5"
+                  label="فیلتر گفتگوها"
+                  value={betaListFilter === "unread" ? "unread" : "all"}
+                  onChange={setBetaListFilter}
+                  items={[
+                    { id: "all", label: "همه" },
+                    { id: "unread", label: "خوانده‌نشده", badge: formatUnreadBadge(tickets) },
+                  ]}
+                />
               </div>
             ) : (
               <>
