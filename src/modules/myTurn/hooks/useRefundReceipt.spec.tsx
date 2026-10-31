@@ -15,6 +15,7 @@ import { BookingRefundInvoice, refundPollInterval, toRefundReceipt, useRefundRec
 
 const invoice = (refund: Partial<NonNullable<BookingRefundInvoice['refund']>> | null): BookingRefundInvoice => ({
   paid_amount: 6000000,
+  payment: { rrn: '225223421977' },
   canceled_at: '2026-10-30 12:34:47',
   refund:
     refund === null
@@ -53,6 +54,7 @@ describe('toRefundReceipt', () => {
       short: '۱۱٬۳۳۰ تومان در ۳ آبان به کارت منتهی به ۵۶۳۹ برگشت داده شد',
       hint: null,
       reference: '778899',
+      rrn: '225223421977',
       final: true,
     });
     expect(r?.label).not.toMatch(/چند ساعت آینده/);
@@ -149,7 +151,9 @@ describe('RefundReceiptCard / RefundReceiptStrip', () => {
     const { container, rerender } = render(<RefundReceiptCard receipt={toRefundReceipt(invoice({}))} />);
     expect(screen.getByText('پول این نوبت')).toBeTruthy();
     expect(screen.getByText(/برگشت داده شد/)).toBeTruthy();
-    expect(screen.getByText('شناسهٔ مرجع')).toBeTruthy();
+    expect(screen.getByText('شناسهٔ پیگیری استرداد')).toBeTruthy();
+    expect(screen.getByText('شماره مرجع')).toBeTruthy();
+    expect(screen.getByText(/225223421977/)).toBeTruthy();
     expect(screen.queryByText(/از بانک خود بپرسید/)).toBeNull();
     rerender(<RefundReceiptCard receipt={null} />);
     expect(container.innerHTML).toBe('');
@@ -158,7 +162,7 @@ describe('RefundReceiptCard / RefundReceiptStrip', () => {
   it('«نوبت‌های من»: the refund inline in one short line with the bank reference, no link', () => {
     const { container } = render(<RefundReceiptStrip receipt={toRefundReceipt(invoice({}))} />);
     expect(screen.getByText('۱۱٬۳۳۰ تومان در ۳ آبان به کارت منتهی به ۵۶۳۹ برگشت داده شد')).toBeTruthy();
-    expect(screen.getByText('شناسهٔ مرجع')).toBeTruthy();
+    expect(screen.getByText('شناسهٔ پیگیری استرداد')).toBeTruthy();
     expect(container.querySelector('a')).toBeNull();
   });
 });

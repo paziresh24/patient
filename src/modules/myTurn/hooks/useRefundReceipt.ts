@@ -22,6 +22,8 @@ export type RefundState =
 /** Katibe GET /katibe/v1/receipts/bookings/{book_id}/invoice — only the fields the card reads. */
 export interface BookingRefundInvoice {
   paid_amount: number;
+  /** The original payment; `rrn` = شماره مرجع of the gateway payment. */
+  payment?: { rrn?: string | null } | null;
   canceled_at: string | null;
   refund: {
     state: RefundState;
@@ -50,7 +52,10 @@ export interface RefundReceipt {
   short: string;
   /** Optional follow-up line (e.g. ask the bank with the tracking id). */
   hint: string | null;
+  /** شناسهٔ پیگیری استرداد (Refund_ReferenceId / Reverse_StraceNo). */
   reference: string | null;
+  /** شماره مرجع of the original card payment (RRN); only for a card refund. */
+  rrn: string | null;
   final: boolean;
 }
 
@@ -66,6 +71,7 @@ export const toRefundReceipt = (invoice: BookingRefundInvoice | null | undefined
     short: refund.receipt_short,
     hint: refund.receipt_hint || null,
     reference: refund.refund_reference_id || null,
+    rrn: refund.state.startsWith('original_rail') ? invoice!.payment?.rrn || null : null,
     final: refund.final,
   };
 };
