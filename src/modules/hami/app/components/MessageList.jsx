@@ -4314,7 +4314,7 @@ const MessageList = forwardRef(function MessageList({
         <div className="flex flex-col gap-3">
           {reportModalState.message && (
             <SettingsSection title="متن پیام">
-              <p className="m-0 max-h-[4.4em] overflow-hidden px-[18px] pb-2.5 pt-1 text-[14px] leading-6 text-[#222]">
+              <p className="mx-[18px] mb-2.5 mt-1 line-clamp-2 text-[14px] leading-6 text-[#222]">
                 {(reportModalState.message.body || reportModalState.message.content || "")
                   .toString()
                   .slice(0, 220) || "بدون متن"}

@@ -31,7 +31,7 @@ export const SettingsTextArea = ({ className, ...rest }: TextareaHTMLAttributes<
       rows={4}
       {...rest}
       className={classNames(
-        'min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-7 text-[#222] outline-none placeholder:text-[#a3a3a3]',
+        'min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-7 text-[#222] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[#a3a3a3]',
         className,
       )}
     />

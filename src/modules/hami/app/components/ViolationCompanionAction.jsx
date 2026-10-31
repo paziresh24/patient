@@ -45,7 +45,7 @@ export default function ViolationCompanionAction({
       </SettingsSection>
       {enabled && variant === "report" && previewText && (
         <SettingsSection title={config.previewLabel}>
-          <p className="m-0 max-h-[4.4em] overflow-hidden px-[18px] pb-2.5 pt-1 text-[14px] leading-6 text-[#222]">
+          <p className="mx-[18px] mb-2.5 mt-1 line-clamp-2 text-[14px] leading-6 text-[#222]">
             {previewText.slice(0, 180)}
             {previewText.length > 180 ? "…" : ""}
           </p>
