@@ -18,6 +18,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState } from 'react';
 import { isResultsCodeReady, loadResultsCode } from '../../functions/resultsCode';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { stripCityFromOnlineLandingTitles } from '../../functions/onlineLandingTitles';
 // LCP fix (DR-08 §۱۸, docs/dev-requests/dr-08-listing-pagespeed.md): this banner used to be
 // `ssr: false`, which meant the server sent nothing for it and its own text could not paint until
 // the chunk was downloaded and mounted. RUM (index=p24_web_vitals) showed that on 20% of mobile
@@ -38,7 +39,9 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
     query: { params, ...query },
   } = useSearchRouter();
 
-  const { result, isLanding, isLoading, search, responseData, searchConsultResponseData, isError, error, refetch, area } = useSearch();
+  const { result: rawResult, searchCity, isLanding, isLoading, search, responseData, searchConsultResponseData, isError, error, refetch, area } = useSearch();
+  // Online visit has no city: on /s/<city>/?turn_type=consult the specialty links must not say «… شهرکرد».
+  const result = stripCityFromOnlineLandingTitles(rawResult, isLanding, query.turn_type === 'consult', searchCity?.name);
   const { changeRoute } = useSearchRouting();
   const city = useSearchStore(state => state.city);
   const geoLocation = useSearchStore(state => state.geoLocation);
