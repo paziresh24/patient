@@ -49,12 +49,21 @@ describe('useRefundDestinationChoice — today’s behaviour when not rolled out
     await expect(result.current.commit()).resolves.toBe(true);
     expect(mockGet).not.toHaveBeenCalled();
     expect(mockPut).not.toHaveBeenCalled();
+    expect(mockSendEvent.mock.calls[0][0]).toMatchObject({
+      group: 'refund-destination',
+      type: 'hidden',
+      event: { book_id: 'B-1', reason: 'flag_off' },
+    });
   });
 
   it('not eligible (not refundable / visit request / no policy): no request', async () => {
-    const { result } = render({ bookId: 'B-1', isOpen: true, eligible: false });
+    const { result } = renderHook(
+      () => useRefundDestinationChoice({ bookId: 'B-1', isOpen: true, eligible: false, context: { refundable: false, is_paid: true } }),
+      { wrapper },
+    );
     await expect(result.current.commit()).resolves.toBe(true);
     expect(mockGet).not.toHaveBeenCalled();
+    expect(mockSendEvent.mock.calls[0][0].event).toMatchObject({ reason: 'not_eligible', refundable: false, is_paid: true });
   });
 
   it('single option (snapp, wallet-paid): nothing shown, no PUT', async () => {
@@ -65,14 +74,29 @@ describe('useRefundDestinationChoice — today’s behaviour when not rolled out
     expect(result.current.showChoice).toBe(false);
     await expect(result.current.commit()).resolves.toBe(true);
     expect(mockPut).not.toHaveBeenCalled();
+    expect(mockSendEvent.mock.calls[0][0].event).toMatchObject({ reason: 'single_option', rail: 'snapppay', options: ['original_rail'] });
   });
 
   it('GET fails: nothing shown, cancel proceeds as today', async () => {
-    mockGet.mockRejectedValue(new Error('down'));
+    mockGet.mockRejectedValue(Object.assign(new Error('down'), { response: { status: 502 }, code: 'ERR_BAD_RESPONSE' }));
     const { result } = render({ bookId: 'B-1', isOpen: true, eligible: true });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.showChoice).toBe(false);
     await expect(result.current.commit()).resolves.toBe(true);
+    expect(mockSendEvent.mock.calls[0][0].event).toMatchObject({
+      reason: 'service_error',
+      http_status: 502,
+      error_code: 'ERR_BAD_RESPONSE',
+      error_message: 'down',
+    });
+  });
+
+  it('status=false from Katibe: nothing shown, reason logged', async () => {
+    mockGet.mockResolvedValue({ data: { ...twoOptions, status: false } });
+    const { result } = render({ bookId: 'B-1', isOpen: true, eligible: true });
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await expect(result.current.commit()).resolves.toBe(true);
+    expect(mockSendEvent.mock.calls[0][0].event).toMatchObject({ reason: 'status_false' });
   });
 });
 

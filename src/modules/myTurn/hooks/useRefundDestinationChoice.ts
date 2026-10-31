@@ -47,6 +47,19 @@ export const originalRailLabel = (rail: RefundDestinationInfo['rail']) => {
   }
 };
 
+/** Why the choice was not shown when the patient cancelled (sent to Splunk, see `commit`). */
+export type RefundChoiceHiddenReason =
+  | 'flag_off'
+  | 'no_book'
+  | 'not_eligible'
+  | 'loading'
+  | 'service_error'
+  | 'status_false'
+  | 'single_option';
+
+const track = (type: string, event: Record<string, unknown>) =>
+  splunkInstance('booking-v2').sendEvent({ group: 'refund-destination', type, event, keepalive: true });
+
 /**
  * Refund destination choice inside the cancel modal (behind REFUND_DESTINATION_CHOICE_FLAG).
  * Shown only when the flag is on, the booking is known to be paid and refundable (`eligible`)
@@ -54,7 +67,18 @@ export const originalRailLabel = (rail: RefundDestinationInfo['rail']) => {
  * nothing is requested or shown and the cancel flow is exactly today's.
  * The choice is saved for this booking only (Katibe stores no global preference).
  */
-export const useRefundDestinationChoice = ({ bookId, isOpen, eligible }: { bookId?: string; isOpen: boolean; eligible: boolean }) => {
+export const useRefundDestinationChoice = ({
+  bookId,
+  isOpen,
+  eligible,
+  context,
+}: {
+  bookId?: string;
+  isOpen: boolean;
+  eligible: boolean;
+  /** Inputs of `eligible` (policy fields, visit type), logged when the choice stays hidden. */
+  context?: Record<string, unknown>;
+}) => {
   const isFlagOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
   const active = isFlagOn && isOpen && eligible && !!bookId;
   const [selected, setSelected] = useState<RefundDestination | null>(null);
@@ -80,9 +104,34 @@ export const useRefundDestinationChoice = ({ bookId, isOpen, eligible }: { bookI
     if (showChoice && !selected) setSelected(query.data?.suggested === 'wallet' ? 'wallet' : 'original_rail');
   }, [showChoice, selected, query.data?.suggested]);
 
+  const hiddenReason = (): RefundChoiceHiddenReason => {
+    if (!isFlagOn) return 'flag_off';
+    if (!bookId) return 'no_book';
+    if (!eligible) return 'not_eligible';
+    if (query.isError) return 'service_error';
+    if (!query.isSuccess) return 'loading';
+    if (query.data?.status !== true) return 'status_false';
+    return 'single_option';
+  };
+
   /** Saves the choice before cancel. `false` = do not cancel (not saved, or already saving). */
   const commit = async (): Promise<boolean> => {
-    if (!showChoice || !selected || !bookId) return true;
+    if (!showChoice) {
+      // The patient cancels without seeing the choice: record why, so a hidden dialog is never a guess.
+      const error = query.error as { response?: { status?: number }; code?: string; message?: string } | null;
+      track('hidden', {
+        book_id: bookId ?? null,
+        reason: hiddenReason(),
+        options: available,
+        rail: query.data?.rail ?? null,
+        http_status: error?.response?.status ?? null,
+        error_code: error?.code ?? null,
+        error_message: error?.message ?? null,
+        ...context,
+      });
+      return true;
+    }
+    if (!selected || !bookId) return true;
     if (inFlight.current) return false;
     inFlight.current = true;
     let ok = false;
@@ -94,17 +143,13 @@ export const useRefundDestinationChoice = ({ bookId, isOpen, eligible }: { bookI
     } finally {
       inFlight.current = false;
     }
-    splunkInstance('doctor-profile').sendEvent({
-      group: 'refund-destination',
-      type: 'choice',
-      event: {
-        book_id: bookId,
-        rail: query.data?.rail ?? null,
-        options: available,
-        suggested: query.data?.suggested ?? null,
-        selected,
-        saved: ok,
-      },
+    track('choice', {
+      book_id: bookId,
+      rail: query.data?.rail ?? null,
+      options: available,
+      suggested: query.data?.suggested ?? null,
+      selected,
+      saved: ok,
     });
     return ok;
   };

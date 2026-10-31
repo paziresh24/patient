@@ -788,6 +788,14 @@ const Receipt = () => {
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
       (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'receipt',
+      request_visit: !!turnStatus.requestedTurn,
+      online_visit: centerType === CenterType.consult,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
   });
 
   /** Saves the refund destination the patient picked; `false` = do not cancel. */
