@@ -1,11 +1,11 @@
 import { getDoctorMedicalCode } from '@/common/apis/services/doctor/getDoctorMedicalCode';
 import Avatar from '@/common/components/atom/avatar';
 import AppBar from '@/common/components/layouts/appBar';
+import { SettingsSubScreen } from '@/common/components/settings/settingsSubScreen';
 import NotificationBell from '@/common/components/layouts/notificationBell';
 import {
   SETTINGS_PAGE_BG,
   SettingsActionRow,
-  SettingsBarActionHost,
   SettingsRow,
   SettingsSection,
 } from '@/common/components/settings/settingsList';
@@ -165,43 +165,6 @@ const IconButton = ({ label, onClick, children }: { label: string; onClick: () =
     {children}
   </button>
 );
-
-/** Telegram-style pushed screen with the app's shared AppBar; covers the bottom nav. */
-const SubScreen = ({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) => {
-  // Telegram/Eitaa (measured on the phone): the bar has the page colour at rest and turns white only once content scrolls under it.
-  const [scrolled, setScrolled] = useState(false);
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      onScroll={event => setScrolled(event.currentTarget.scrollTop > 2)}
-      className={classNames(
-        'fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain animate-[profileScreenIn_220ms_cubic-bezier(0.2,0,0,1)]',
-        SETTINGS_PAGE_BG,
-      )}
-    >
-      <SettingsBarActionHost
-        renderBar={done => (
-          <AppBar
-            title={title}
-            backButton
-            onBackClick={onBack}
-            notification={false}
-            largeTitle
-            className={classNames(
-              'shrink-0 !shadow-none transition-colors duration-150',
-              scrolled ? '!bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]' : '!bg-[#F2F2F2]',
-            )}
-            actionButton={done}
-          />
-        )}
-      >
-        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col px-3 pb-6 pt-1">{children}</div>
-      </SettingsBarActionHost>
-    </div>
-  );
-};
 
 /** The doctor's page editor (biography, expertise, photo, offices) is the providers app; shown in place, not as a separate dashboard page. */
 const ProfileEditFrame = () => {
@@ -703,9 +666,9 @@ export const DoctorProfileSettings = () => {
       </div>
 
       {screen && (
-        <SubScreen key={screen} title={SCREENS[screen].title} onBack={closeScreen}>
+        <SettingsSubScreen key={screen} title={SCREENS[screen].title} onBack={closeScreen}>
           {renderScreen(screen)}
-        </SubScreen>
+        </SettingsSubScreen>
       )}
     </>
   );

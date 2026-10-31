@@ -22,7 +22,7 @@ import ViolationModalActions from "./ViolationModalActions";
 import ViolationCompanionAction from "./ViolationCompanionAction";
 import { toUserMessage } from "../utils/userMessage";
 
-const CARD = "flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3";
+const CARD = "flex flex-col gap-2.5";
 
 const OPTION =
   "flex min-h-11 w-full cursor-pointer items-center gap-[0.45rem] rounded-xl border px-[0.55rem] py-[0.45rem] text-start transition-colors enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55";
@@ -51,7 +51,7 @@ export function ViolationDurationPicker({
   return (
     <div className="flex flex-col gap-2">
       <span className="mb-0.5 text-xs font-medium text-primary">مدت مسدود کردن</span>
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-[0.35rem]" role="radiogroup" aria-label="مدت مسدود کردن">
+      <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#F2F2F2] p-1" role="radiogroup" aria-label="مدت مسدود کردن">
         <button
           type="button"
           role="radio"

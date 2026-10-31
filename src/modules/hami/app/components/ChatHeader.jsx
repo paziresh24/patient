@@ -34,7 +34,7 @@ import { EasybookPaidBadge } from "./EasybookPaidIndicator";
 import { MarhamIndicatorBadge, QuickChatIndicatorBadge } from "./ChatPageIndicators";
 import BlockUserForm from "./BlockUserForm";
 import TransferChatForm from "./TransferChatForm";
-import ChatLifecycleUserOverrideModal from "./ChatLifecycleUserOverrideModal";
+import ChatLifecycleUserOverrideScreen from "./ChatLifecycleUserOverrideScreen";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
@@ -1138,7 +1138,7 @@ export default function ChatHeader({
           onClose={() => setChangeTitleOpen(false)}
         />
       </Modal>
-      <ChatLifecycleUserOverrideModal
+      <ChatLifecycleUserOverrideScreen
         open={lifecycleOverrideOpen}
         onClose={() => setLifecycleOverrideOpen(false)}
         userRemoteId={ticket?.owner?.remote_id}

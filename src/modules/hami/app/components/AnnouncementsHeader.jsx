@@ -32,7 +32,7 @@ export const TOP_OVERLAY_CLASS =
 export const ANNOUNCEMENTS_PAGE_CLASS = "relative h-full w-full overflow-hidden bg-[#efeff4] text-slate-900";
 
 /** کارتِ سفیدِ فرم‌ها در صفحه‌های فرعی */
-export const SUBPAGE_CARD_CLASS = "flex flex-col gap-3.5 rounded-2xl border border-slate-200 bg-white px-4 py-3.5";
+export const SUBPAGE_CARD_CLASS = "flex flex-col gap-3.5 rounded-[14px] bg-white px-4 py-3.5";
 
 /** متنِ وسط‌چینِ «اجازه ندارید / پیدا نشد» */
 export const SUBPAGE_DENIED_CLASS = "mt-6 self-center text-center text-[13px] text-slate-500";

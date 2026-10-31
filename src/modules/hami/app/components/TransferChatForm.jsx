@@ -94,7 +94,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
       }
     >
       <form id="transfer-chat-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
-        <section className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <section className="flex flex-col gap-2.5">
           <TextField
             label={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
             placeholder="۰۹۱۲۳۴۵۶۷۸۹"
@@ -127,7 +127,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
             />
           )}
         </section>
-        <section className="flex flex-col gap-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+        <section className="flex flex-col gap-1.5 px-1">
           <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">
             همه پیام‌ها و فایل‌های این گفتگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند.
           </p>
