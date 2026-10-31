@@ -15,6 +15,7 @@ import { useConsultBannerDismiss } from '../../hooks/useConsultBannerDismiss';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
+import { CONSULT_BANNER_COLORS } from './consultBannerColors';
 
 /**
  * `hold`: the results column is still showing its loading skeleton. The banner then keeps what it
@@ -111,9 +112,10 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         data-testid="consult-banner"
         onClick={open}
         onKeyDown={event => event.key === 'Enter' && open()}
-        className="flex items-center gap-1.5 px-2 py-1.5 overflow-hidden text-green-800 bg-green-50 border border-green-100 rounded-lg cursor-pointer"
+        style={{ color: CONSULT_BANNER_COLORS.text, backgroundColor: CONSULT_BANNER_COLORS.background, borderColor: CONSULT_BANNER_COLORS.border }}
+        className="flex items-center gap-1.5 px-2 py-1.5 overflow-hidden border rounded-lg cursor-pointer"
       >
-        <button type="button" aria-label="بستن" onClick={handleDismiss} className="flex items-center justify-center w-6 h-6 shrink-0 text-green-800/70">
+        <button type="button" aria-label="بستن" onClick={handleDismiss} className="flex items-center justify-center w-6 h-6 shrink-0">
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
             <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
@@ -121,8 +123,8 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
           <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.3A8.5 8.5 0 1 1 21 11.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
         </svg>
-        <Text fontWeight="medium" fontSize="sm" className="flex-1 min-w-0 truncate !text-[13px]">
-          گفتگو و مشاوره فوری با پزشک متخصص در ۲ دقیقه
+        <Text fontWeight="medium" fontSize="sm" className="flex-1 min-w-0 truncate" style={{ color: CONSULT_BANNER_COLORS.text }}>
+          گفتگوی فوری با پزشک در ۲ دقیقه
         </Text>
         <ChevronIcon dir="left" className="w-4 h-4 shrink-0" />
       </div>

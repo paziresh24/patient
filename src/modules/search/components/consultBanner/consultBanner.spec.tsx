@@ -69,9 +69,25 @@ describe('ConsultBanner slim bar + dismiss (2026-10-31)', () => {
   it('is one slim line with the 2-minute promise and a close button', () => {
     mockLive = { selectedCategory: heart, isConsult: false };
     render(<ConsultBanner />);
-    expect(text()).toContain('گفتگو و مشاوره فوری با پزشک متخصص در ۲ دقیقه');
+    expect(text()).toContain('گفتگوی فوری با پزشک در ۲ دقیقه');
     expect(screen.getByRole('button', { name: 'بستن' })).toBeTruthy();
     expect(document.querySelector('img')).toBeNull();
+  });
+
+  it('says each thing once: no «گفتگو» next to «مشاوره», no «پزشک» next to «متخصص» (owner review 2026-10-31)', () => {
+    mockLive = { selectedCategory: heart, isConsult: false };
+    render(<ConsultBanner />);
+    const label = screen.getByTestId('consult-banner').textContent ?? '';
+    expect(label.includes('مشاوره') && label.includes('گفتگو')).toBe(false);
+    expect(label.includes('متخصص') && label.includes('پزشک')).toBe(false);
+  });
+
+  it('draws its edge with a dark border so the bar shows without colour vision', () => {
+    mockLive = { selectedCategory: undefined, isConsult: false };
+    render(<ConsultBanner />);
+    const bar = screen.getByTestId('consult-banner');
+    expect(bar.style.borderColor).not.toBe('');
+    expect(bar.className).toContain('border');
   });
 
   it('the close button hides it and remembers for two months in a cookie, without opening the banner', () => {
