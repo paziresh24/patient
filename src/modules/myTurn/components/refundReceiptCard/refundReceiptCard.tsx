@@ -1,53 +1,53 @@
 import Text from '@/common/components/atom/text/text';
+import { ChevronIcon } from '@/components/icons/chevron';
+import Link from 'next/link';
 import { RefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
 
 const LRM = '‎';
 
-/** «۱۴۰۵/۰۸/۰۸ ساعت ۱۲:۳۴» from Katibe's Tehran wall-clock «2026-10-30 12:34:47». */
-export const formatTehranStamp = (value: string | null) => {
-  const match = value?.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})/);
-  if (!match) return null;
-  const at = new Date(`${match[1]}T${match[2]}:${match[3]}:00+03:30`);
-  if (Number.isNaN(at.getTime())) return null;
-  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'Asia/Tehran',
-  }).format(at);
-  const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Tehran' }).format(
-    at,
-  );
-  return `${date} ساعت ${time}`;
-};
-
-/** Refund status of a canceled booking (receipt page and «نوبت‌های من»). Renders nothing without a receipt. */
+/** Receipt page, under the booking details: where the money of this canceled booking went. */
 export const RefundReceiptCard = ({ receipt }: { receipt: RefundReceipt | null }) => {
   if (!receipt) return null;
-  const canceledAt = formatTehranStamp(receipt.canceledAt);
-  const rows = [
-    receipt.amount ? { title: 'مبلغ', value: `${receipt.amount.toLocaleString('fa-IR')} تومان` } : null,
-    canceledAt ? { title: 'زمان لغو', value: canceledAt } : null,
-    // Bank ids are Latin digits; keep them a left-to-right run inside the RTL row.
-    receipt.reference ? { title: 'شناسهٔ پیگیری بانک', value: `${LRM}${receipt.reference}${LRM}` } : null,
-  ].filter(Boolean) as { title: string; value: string }[];
-
   return (
-    <div className="flex flex-col gap-2 p-3 rounded-lg bg-slate-50 border border-solid border-slate-200" data-testid="refund-receipt-card">
+    <div className="flex flex-col gap-2 p-4 rounded-lg border border-solid border-slate-200" data-testid="refund-receipt-card">
       <Text fontSize="sm" fontWeight="bold">
         پول این نوبت
       </Text>
-      <Text fontSize="sm">{receipt.label}</Text>
-      {rows.map(row => (
-        <div key={row.title} className="flex justify-between gap-2">
+      <Text fontSize="sm" className="leading-6">
+        {receipt.label}
+      </Text>
+      {receipt.reference && (
+        <div className="flex justify-between gap-2">
           <Text fontSize="sm" className="text-slate-500">
-            {row.title}
+            شناسهٔ پیگیری بانک
           </Text>
+          {/* Bank ids are Latin digits; keep them a left-to-right run inside the RTL row. */}
           <Text fontSize="sm" fontWeight="medium" className="select-all">
-            {row.value}
+            {`${LRM}${receipt.reference}${LRM}`}
           </Text>
         </div>
-      ))}
+      )}
+      {receipt.hint && (
+        <Text fontSize="xs" className="text-slate-500">
+          {receipt.hint}
+        </Text>
+      )}
+    </div>
+  );
+};
+
+/** «نوبت‌های من»: one short line in the style of the review strip, linking to the receipt for details. */
+export const RefundReceiptStrip = ({ receipt, href }: { receipt: RefundReceipt | null; href: string }) => {
+  if (!receipt) return null;
+  return (
+    <div className="flex items-center justify-between w-full gap-3 bg-gray p-3 px-4 rounded-md" data-testid="refund-receipt-strip">
+      <Text fontSize="sm">پول این نوبت {receipt.short}.</Text>
+      <Link href={href} className="flex min-h-11 min-w-[44px] items-center text-secondary shrink-0">
+        <Text fontWeight="bold" fontSize="sm" className="ml-2">
+          جزئیات
+        </Text>
+        <ChevronIcon dir="left" width="10" height="12" />
+      </Link>
     </div>
   );
 };
