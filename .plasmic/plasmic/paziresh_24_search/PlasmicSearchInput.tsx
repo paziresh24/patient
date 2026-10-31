@@ -106,6 +106,8 @@ export type PlasmicSearchInput__ArgsType = {
   isAroundMe?: boolean;
   citySlug?: string;
   placeholderText?: string;
+  placeholderAnimated?: boolean;
+  placeholderLeaving?: boolean;
 };
 type ArgPropType = keyof PlasmicSearchInput__ArgsType;
 export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
@@ -118,7 +120,9 @@ export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
   "cityName",
   "isAroundMe",
   "citySlug",
-  "placeholderText"
+  "placeholderText",
+  "placeholderAnimated",
+  "placeholderLeaving"
 );
 
 export type PlasmicSearchInput__OverridesType = {
@@ -137,6 +141,8 @@ export interface DefaultSearchInputProps {
   isAroundMe?: boolean;
   citySlug?: string;
   placeholderText?: string;
+  placeholderAnimated?: boolean;
+  placeholderLeaving?: boolean;
   isFocused?: SingleBooleanChoiceArg<"isFocused">;
   className?: string;
 }
@@ -376,6 +382,7 @@ function PlasmicSearchInput__RenderFunc(props: {
 
           <div
             className={classNames(projectcss.all, sty.freeBox__mYtRl, {
+              [sty.hintAnimated]: !!args.placeholderAnimated,
               [sty.freeBoxisFocused__mYtRlo9DZj]: hasVariant(
                 $state,
                 "isFocused",
@@ -727,6 +734,17 @@ function PlasmicSearchInput__RenderFunc(props: {
                 generateStateValueProp($state, ["textInput", "value"]) ?? ""
               }
             />
+            {args.placeholderAnimated && args.placeholderText && !$state.textInput.value ? (
+              <span
+                key={args.placeholderText}
+                aria-hidden="true"
+                className={classNames(sty.hintOverlay, {
+                  [sty.hintOverlayLeaving]: !!args.placeholderLeaving
+                })}
+              >
+                <span className={sty.hintText}>{args.placeholderText}</span>
+              </span>
+            ) : null}
           </div>
         </div>
         <div className={classNames(projectcss.all, sty.freeBox___4GS1M)} />

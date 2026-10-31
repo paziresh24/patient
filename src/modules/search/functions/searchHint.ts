@@ -4,7 +4,7 @@
  * Three arms, only on the web home page:
  *  - `current`  — today's long hint («نام بیماری، تخصص، پزشک، بیمارستان و ...»), the baseline;
  *  - `control`  — «جستجو در پذیرش۲۴»;
- *  - `rotating` — one «مثلاً: …» example at a time, each a query the live search really answers
+ *  - `rotating` — one example at a time, each a query the live search really answers
  *                 (tested on live search 2026-10-31, ghane sa-explain), so the hint never promises
  *                 what the search cannot keep. No real doctor's name: it would favour one doctor.
  * Every other page (listing, header search) always shows the control text.
@@ -18,21 +18,23 @@
 export const HINT_CONTROL = 'جستجو در پذیرش۲۴';
 
 export const HINT_ROTATING = [
-  'مثلاً: دکتر خوب برای درد زانو',
-  'مثلاً: چند روزه سردرد دارم، کدوم دکتر برم؟',
-  'مثلاً: دکتر اطفال برای سرماخوردگی بچه',
-  'مثلاً: بیمارستان بهمن',
-  'مثلاً: کلینیک چشم',
-  'مثلاً: متخصص پوست و مو',
-  'مثلاً: سونوگرافی رحم و تخمدان',
-  'مثلاً: مشاوره ازدواج',
+  'دکتر خوب برای درد زانو',
+  'سردرد دارم، کدوم دکتر برم؟',
+  'دکتر اطفال برای تب بچه',
+  'بیمارستان بهمن',
+  'کلینیک چشم',
+  'متخصص پوست و مو',
+  'سونوگرافی رحم و تخمدان',
+  'مشاوره ازدواج',
 ] as const;
 
 export type HintArm = 'current' | 'control' | 'rotating';
 const ARMS: readonly HintArm[] = ['current', 'control', 'rotating'];
 
-/** How long one example stays, in ms. */
+/** How long one example stays, in ms (the fade-out below is part of it). */
 export const HINT_ROTATE_MS = 3000;
+/** The fade-out before the next example, in ms; matches `hintOut` in PlasmicSearchInput.module.css. */
+export const HINT_LEAVE_MS = 200;
 
 /** `SEARCH_HOME_HINT_PERCENT`: an integer share 0..100; anything else is 0 (off). */
 export const parseHintPercent = (raw: unknown): number => {

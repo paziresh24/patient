@@ -28,7 +28,7 @@ jest.mock('cookies-next', () => ({ getCookie: (k: string) => (k === 'terminal_id
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
 
-import { HINT_CONTROL, HINT_ROTATE_MS, HINT_ROTATING, hintArm } from '../../functions/searchHint';
+import { HINT_CONTROL, HINT_LEAVE_MS, HINT_ROTATE_MS, HINT_ROTATING, hintArm } from '../../functions/searchHint';
 import { useSearchStore } from '../../store/search';
 import { Suggestion } from './suggestion';
 
@@ -38,14 +38,20 @@ const idFor = (arm: string) => {
 };
 
 let seen: Array<string | undefined> = [];
-const Box = ({ searchPlaceholder }: { searchPlaceholder?: string }) => {
+let leavingSeen: boolean[] = [];
+let animatedSeen: boolean[] = [];
+const Box = ({ searchPlaceholder, searchPlaceholderLeaving, searchPlaceholderAnimated }: { searchPlaceholder?: string; searchPlaceholderLeaving?: boolean; searchPlaceholderAnimated?: boolean }) => {
   seen.push(searchPlaceholder);
+  leavingSeen.push(!!searchPlaceholderLeaving);
+  animatedSeen.push(!!searchPlaceholderAnimated);
   return <input id="searchInput" data-testid="box" placeholder={searchPlaceholder ?? 'today'} readOnly />;
 };
 const last = () => seen[seen.length - 1];
 
 beforeEach(() => {
   seen = [];
+  leavingSeen = [];
+  animatedSeen = [];
   terminal = undefined;
   partnerKey = undefined;
   jest.useFakeTimers();
@@ -87,7 +93,7 @@ describe('search box hint (owner, 2026-10-31)', () => {
     terminal = idFor('rotating');
     render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
     expect(last()).toBe(HINT_ROTATING[0]);
-    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS + HINT_LEAVE_MS));
     expect(last()).toBe(HINT_ROTATING[1]);
     act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS * (HINT_ROTATING.length - 1)));
     expect(last()).toBe(HINT_ROTATING[0]);
@@ -99,6 +105,39 @@ describe('search box hint (owner, 2026-10-31)', () => {
     expect(last()).toBe(frozen);
   });
 
+  it('home, rotating arm: the example fades out for 200 ms, then the next one comes in; only this arm is animated', () => {
+    terminal = idFor('rotating');
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
+    // first paint: the plain placeholder, no overlay (nothing blinks)
+    expect(animatedSeen[animatedSeen.length - 1]).toBe(false);
+    expect(leavingSeen[leavingSeen.length - 1]).toBe(false);
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    // fading out: the overlay takes over with the same text
+    expect(animatedSeen[animatedSeen.length - 1]).toBe(true);
+    expect(leavingSeen[leavingSeen.length - 1]).toBe(true);
+    expect(last()).toBe(HINT_ROTATING[0]);
+    act(() => void jest.advanceTimersByTime(HINT_LEAVE_MS));
+    expect(leavingSeen[leavingSeen.length - 1]).toBe(false);
+    expect(last()).toBe(HINT_ROTATING[1]);
+    // the other arms never animate
+    seen = [];
+    animatedSeen = [];
+    terminal = idFor('control');
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
+    expect(animatedSeen.every(a => a === false)).toBe(true);
+  });
+
+  it('home, rotating arm: a click into the box during the fade keeps the example the visitor was reading', () => {
+    terminal = idFor('rotating');
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
+    const box = screen.getByTestId('box');
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS)); // fade-out starts
+    act(() => void box.focus()); // clicked during the 200 ms
+    act(() => void jest.advanceTimersByTime(HINT_LEAVE_MS));
+    expect(last()).toBe(HINT_ROTATING[0]);
+    expect(leavingSeen[leavingSeen.length - 1]).toBe(false);
+  });
+
   it('home, rotating arm: stops while the box has focus (desktop click does not reach the store) and resumes on blur', () => {
     terminal = idFor('rotating');
     render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
@@ -108,7 +147,7 @@ describe('search box hint (owner, 2026-10-31)', () => {
     act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS * 3));
     expect(last()).toBe(frozen);
     act(() => void box.blur());
-    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS + HINT_LEAVE_MS));
     expect(last()).not.toBe(frozen);
   });
 
@@ -122,7 +161,7 @@ describe('search box hint (owner, 2026-10-31)', () => {
     expect(last()).toBe(frozen);
     // the overlay input disappears while focused: no focusout is sent
     act(() => void box.remove());
-    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS + HINT_LEAVE_MS));
     expect(last()).not.toBe(frozen);
   });
 
