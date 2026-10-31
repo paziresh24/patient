@@ -25,8 +25,8 @@ const invoice = (refund: Partial<NonNullable<BookingRefundInvoice['refund']>> | 
           destination_label: 'درخواست برگشت مبلغ پرداختی به کارت ‎502229****9351‎ ثبت شد و تا چند ساعت آینده واریز می‌شود',
           refund_reference_id: '778899',
           receipt_label: '۱۱٬۳۳۰ تومان در ۳ آبان ساعت ۱۴:۳۶ به کارت ‎621986****5639‎ برگشت داده شد',
-          receipt_short: 'به کارت شما برگشت داده شد',
-          receipt_hint: 'اگر در صورت‌حساب کارت نمی‌بینید، با شناسهٔ پیگیری از بانک خود بپرسید',
+          receipt_short: '۱۱٬۳۳۰ تومان در ۳ آبان به کارت منتهی به ۵۶۳۹ برگشت داده شد',
+          receipt_hint: null,
           ...refund,
         },
 });
@@ -50,8 +50,8 @@ describe('toRefundReceipt', () => {
     const r = toRefundReceipt(invoice({}));
     expect(r).toEqual({
       label: expect.stringContaining('برگشت داده شد'),
-      short: 'به کارت شما برگشت داده شد',
-      hint: expect.stringContaining('شناسهٔ پیگیری'),
+      short: '۱۱٬۳۳۰ تومان در ۳ آبان به کارت منتهی به ۵۶۳۹ برگشت داده شد',
+      hint: null,
       reference: '778899',
       final: true,
     });
@@ -145,19 +145,20 @@ describe('useRefundReceipt', () => {
 });
 
 describe('RefundReceiptCard / RefundReceiptStrip', () => {
-  it('receipt page: title, the full sentence, bank reference and hint; nothing without a receipt', () => {
+  it('receipt page: title, the full sentence and bank reference — no «ask your bank» line; nothing without a receipt', () => {
     const { container, rerender } = render(<RefundReceiptCard receipt={toRefundReceipt(invoice({}))} />);
     expect(screen.getByText('پول این نوبت')).toBeTruthy();
     expect(screen.getByText(/برگشت داده شد/)).toBeTruthy();
     expect(screen.getByText('شناسهٔ پیگیری بانک')).toBeTruthy();
-    expect(screen.getByText(/از بانک خود بپرسید/)).toBeTruthy();
+    expect(screen.queryByText(/از بانک خود بپرسید/)).toBeNull();
     rerender(<RefundReceiptCard receipt={null} />);
     expect(container.innerHTML).toBe('');
   });
 
-  it('«نوبت‌های من»: one short line and a link to the receipt', () => {
-    render(<RefundReceiptStrip receipt={toRefundReceipt(invoice({}))} href="/receipt/C/B" />);
-    expect(screen.getByText('پول این نوبت به کارت شما برگشت داده شد.')).toBeTruthy();
-    expect(screen.getByText('جزئیات').closest('a')?.getAttribute('href')).toBe('/receipt/C/B');
+  it('«نوبت‌های من»: the refund inline in one short line with the bank reference, no link', () => {
+    const { container } = render(<RefundReceiptStrip receipt={toRefundReceipt(invoice({}))} />);
+    expect(screen.getByText('۱۱٬۳۳۰ تومان در ۳ آبان به کارت منتهی به ۵۶۳۹ برگشت داده شد')).toBeTruthy();
+    expect(screen.getByText('شناسهٔ پیگیری بانک')).toBeTruthy();
+    expect(container.querySelector('a')).toBeNull();
   });
 });

@@ -98,7 +98,7 @@ export const Turn: React.FC<TurnProps> = props => {
         currentTime={currentTime}
       />
 
-      <RefundReceiptStrip receipt={refundReceipt} href={`/receipt/${centerInfo.centerId}/${id}`} />
+      <RefundReceiptStrip receipt={refundReceipt} />
 
       <TurnFooter
         id={id}
