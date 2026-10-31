@@ -37,8 +37,15 @@ export const useFilterChange = () => {
     haptic('selection');
     delete queries[name];
     delete queries.page;
+    // no reset_href from the API: leaving the area still means dropping the path segment — naming the specialty makes
+    // changeRoute build /s/<city>/<specialty>/ (it keeps the area only while city and specialty are untouched)
+    const slug = params as string[] | undefined;
+    const leaveArea = name === 'area' && Array.isArray(slug) && slug.length === 3 && !!slug[1];
+    // (`filters` merged selected_filters — city/category/area, all path parts — into `queries`; none belongs in the new query)
+    const { city: _city, category: _category, ...rest } = withoutArea(queries);
     changeRoute({
-      query: withoutArea(queries),
+      ...(leaveArea && { params: { category: slug[1] } }),
+      query: leaveArea ? rest : withoutArea(queries),
       previousQueries: false,
     });
   };

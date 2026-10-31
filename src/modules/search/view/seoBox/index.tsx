@@ -19,31 +19,51 @@ export const SearchSeoBox = () => {
   const { asPath } = useRouter();
   const { area, areaRelated } = useSearch();
 
-  // DR-43: the neighbouring neighbourhoods / other specialties are two more groups of the SEO box (collapsed like its other
-  // links, in the server HTML), not a visible chip row. Only on the clean, indexable area page.
-  const footerGroups = (() => {
-    if (!area || hasUserQuery(asPath)) return footers;
+  // DR-43: the neighbouring neighbourhoods / other specialties. Not a visible chip row (owner, 2026-10-30): a closed
+  // <details> under the SEO box, plain <a href> links. NOT handed to the Plasmic box as `footer` groups: Plasmic renders its
+  // footer items as clickable <div>s (router.push), so after hydration the links were gone for Google (review 2026-10-31).
+  // Only on the clean, indexable area page.
+  const relatedGroups = (() => {
+    if (!area || hasUserQuery(asPath) || !customize.showSeoBoxs) return [];
     const related = areaRelatedLinks(areaRelated);
-    const toItems = (links: { href: string; title: string }[]) => links.map(l => ({ name: l.title, url: l.href }));
-    const extra = [
-      { title: 'محله‌های هم‌جوار', items: toItems(related.nearby) },
-      { title: `تخصص‌های دیگر در ${area.name_fa}`, items: toItems(related.specialties) },
-    ].filter(g => g.items.length > 0);
-    return extra.length ? [...(footers ?? []), ...extra] : footers;
+    return [
+      { title: 'محله‌های هم‌جوار', links: related.nearby },
+      { title: `تخصص‌های دیگر در ${area.name_fa}`, links: related.specialties },
+    ].filter(g => g.links.length > 0);
   })();
+  const relatedBlock = relatedGroups.length > 0 && (
+    <details data-testid="area-related-links" className="mt-3 text-sm text-slate-600">
+      <summary className="py-2 cursor-pointer select-none">{`پزشکان نزدیک ${area?.name_fa ?? ''}`}</summary>
+      {relatedGroups.map(group => (
+        <nav key={group.title} aria-label={group.title} className="mt-2">
+          <h2 className="text-sm font-bold">{group.title}</h2>
+          <ul className="mt-1 space-y-1">
+            {group.links.map(link => (
+              <li key={link.href}>
+                <a href={link.href}>{link.title}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))}
+    </details>
+  );
 
   // SEO text and breadcrumbs are for search engines, not for people in the app.
   if (isApp) return null;
 
   if (showPlasmicSeo) {
     return (
-      <Fragment
-        name="SeoBox"
-        props={{
-          seoInfo: seoInfo,
-          footer: footerGroups,
-        }}
-      />
+      <>
+        <Fragment
+          name="SeoBox"
+          props={{
+            seoInfo: seoInfo,
+            footer: footers,
+          }}
+        />
+        {relatedBlock}
+      </>
     );
   }
 
@@ -65,7 +85,7 @@ export const SearchSeoBox = () => {
           </Text>
           <Accordion title="درباره این صفحه" className="!bg-white shadow-card !mt-5">
             <div className="text-justify text-sm [&>h2]:font-bold" dangerouslySetInnerHTML={{ __html: seoInfo?.seo_box ?? '' }} />
-            {footerGroups?.map((item: any, index: any) => (
+            {footers?.map((item: any, index: any) => (
               <Accordion key={index} title={item.title} className="mt-2">
                 <MenuList className="flex !flex-row flex-wrap gap-x-14">
                   {item.items.map((menu: any) => (
@@ -79,6 +99,7 @@ export const SearchSeoBox = () => {
           </Accordion>
         </div>
       )}
+      {relatedBlock}
     </>
   );
 };
