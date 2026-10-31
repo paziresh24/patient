@@ -40,6 +40,8 @@ import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
 import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
 import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
+import { RefundReceiptCard } from '@/modules/myTurn/components/refundReceiptCard/refundReceiptCard';
+import { useRefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -778,6 +780,11 @@ const Receipt = () => {
     )
       getCancellationPolicyStatus.refetch();
   }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
+  const refundReceipt = useRefundReceipt({
+    bookId: bookId as string,
+    enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
+    page: 'receipt',
+  });
   const refundChoice = useRefundDestinationChoice({
     bookId: bookId as string,
     isOpen: removeModalProps.isOpen,
@@ -1352,6 +1359,7 @@ const Receipt = () => {
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
             />
+            <RefundReceiptCard receipt={refundReceipt} />
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
@@ -1620,7 +1628,7 @@ const Receipt = () => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>
@@ -1645,7 +1653,7 @@ const Receipt = () => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>

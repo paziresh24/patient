@@ -78,6 +78,7 @@ export const PatientHomePage = ({ embedded = false }: PatientHomePageProps) => {
         )}
         <div className="flex w-full flex-col items-center gap-3">
           <Suggestion
+            searchHint="home"
             showPlasmicSuggestion={showPlasmicSuggestion}
             defaultInputValue={defaultInputValue}
             setDefaultInputValue={setDefaultInputValue}

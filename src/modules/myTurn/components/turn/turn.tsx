@@ -2,11 +2,25 @@ import Card from '@/components/atom/card';
 import omit from 'lodash/omit';
 import useTranslation from 'next-translate/useTranslation';
 import { useMemo } from 'react';
+import { useRefundReceipt } from '../../hooks/useRefundReceipt';
+import { BookStatus } from '../../types/bookStatus';
+import { PaymentStatus } from '../../types/paymentStatus';
+import { RefundReceiptStrip } from '../refundReceiptCard/refundReceiptCard';
 import TurnBody from './body';
 import TurnFooter from './footer';
 import TurnHeader from './header';
 import { turnDetailsData } from './turnDetails';
 import type { TurnProps } from './turnType';
+
+/** Payment statuses of a booking that was paid (only these can have a refund to show). */
+const PAID_STATUSES: (PaymentStatus | undefined)[] = [
+  PaymentStatus.paid,
+  PaymentStatus.refunded,
+  PaymentStatus.refundQueue,
+  PaymentStatus.refundRequest,
+  PaymentStatus.notRefunded,
+  PaymentStatus.rejectedRefund,
+];
 
 export const Turn: React.FC<TurnProps> = props => {
   const {
@@ -42,6 +56,12 @@ export const Turn: React.FC<TurnProps> = props => {
       }),
     [turnDetails, status, centerType],
   );
+  // Canceled paid booking (pazireshe24 server): where the money went, from Katibe — same as the cancel SMS.
+  const refundReceipt = useRefundReceipt({
+    bookId: id,
+    enabled: (isDelete || status === BookStatus.deleted) && serverId == 1 && PAID_STATUSES.includes(paymentStatus),
+    page: 'appointments',
+  });
 
   return (
     <Card
@@ -77,6 +97,8 @@ export const Turn: React.FC<TurnProps> = props => {
         bookTimestamp={turnDetails.bookTimestamp}
         currentTime={currentTime}
       />
+
+      <RefundReceiptStrip receipt={refundReceipt} />
 
       <TurnFooter
         id={id}

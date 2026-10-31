@@ -7,6 +7,8 @@
  *   invalid route is not retried (and waited on) by every request.
  * - Stale-while-revalidate: after `ttlMs`, a good value is still served at once for up to `staleMs`
  *   while one background load refreshes it; a failed or empty refresh keeps the good value.
+ * - `emptyIsAnswer`: an empty value the loader RESOLVES is a definite answer («there is nothing»), so it replaces the
+ *   stale value at once; only a REJECTED load (network error, timeout, 5xx) keeps serving the stale value.
  * - Concurrent requests for the same key share one in-flight load.
  */
 export type BoundedCache<T> = {
@@ -21,19 +23,21 @@ export const createBoundedCache = <T>({
   failTtlMs,
   staleMs = 0,
   maxEntries = 2000,
+  emptyIsAnswer = false,
 }: {
   ttlMs: number;
   failTtlMs: number;
   staleMs?: number;
   maxEntries?: number;
+  emptyIsAnswer?: boolean;
 }): BoundedCache<T> => {
   const cache = new Map<string, { freshUntil: number; staleUntil: number; value: T | null }>();
   const inflight = new Map<string, Promise<T | null>>();
 
-  const store = (key: string, value: T | null) => {
+  const store = (key: string, value: T | null, failed: boolean) => {
     const now = Date.now();
     const previous = cache.get(key);
-    if (isEmptyValue(value) && previous && !isEmptyValue(previous.value) && previous.staleUntil > now) {
+    if (isEmptyValue(value) && (failed || !emptyIsAnswer) && previous && !isEmptyValue(previous.value) && previous.staleUntil > now) {
       // failed/empty refresh: keep serving the good value, retry after failTtlMs
       previous.freshUntil = now + failTtlMs;
       return;
@@ -56,10 +60,13 @@ export const createBoundedCache = <T>({
       promise = Promise.resolve(null);
     }
     const settled = promise
-      .catch(() => null)
-      .then(value => {
-        store(key, value ?? null);
-        return value ?? null;
+      .then(
+        value => ({ value: value ?? null, failed: false }),
+        () => ({ value: null, failed: true }),
+      )
+      .then(({ value, failed }) => {
+        store(key, value, failed);
+        return value;
       })
       .finally(() => inflight.delete(key));
     inflight.set(key, settled);

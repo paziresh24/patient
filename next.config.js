@@ -215,6 +215,9 @@ const nextConfig = {
   trailingSlash: true,
   serverRuntimeConfig: {
     DOCTORS_BASE_URL: process.env.DOCTORS_BASE_URL,
+    // In-cluster drprofile for SSR only (http://drprofile.paziresh24.internal on Sokan).
+    // Server-only on purpose: unset → drProfileClient uses the public host.
+    DRPROFILE_INTERNAL_URL: process.env.DRPROFILE_INTERNAL_URL,
     FULL_PROFILE_API_URL: process.env.FULL_PROFILE_API_URL,
     // Profile microservice (GrowthBook profile.api-source-by-slug → these APIs)
     PROFILE_API_BASE_URL: process.env.PROFILE_API_BASE_URL || defaultProfileApiBaseUrl,
@@ -247,6 +250,9 @@ const nextConfig = {
     // DR-56 v0: share (0..100) of web visitors with a terminal_id who see the new city landing.
     // Unset or invalid ⇒ 0 (off). Read at process start ⇒ change it in platform-gitops and restart.
     SEARCH_LANDING_V0_PERCENT: process.env.SEARCH_LANDING_V0_PERCENT,
+    // Home search-box hint experiment (ghane, owner 2026-10-31): share (0..100) of web visitors with a terminal_id
+    // who enter the 3-arm split (today's hint / «جستجو در پذیرش۲۴» / rotating examples). Unset or invalid ⇒ 0 (off).
+    SEARCH_HOME_HINT_PERCENT: process.env.SEARCH_HOME_HINT_PERCENT,
     GROWTHBOOK_API_HOST: process.env.GROWTHBOOK_API_HOST,
     GROWTHBOOK_CLIENT_KEY: process.env.GROWTHBOOK_CLIENT_KEY,
     FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,

@@ -105,6 +105,7 @@ export type PlasmicSearchInput__ArgsType = {
   cityName?: string;
   isAroundMe?: boolean;
   citySlug?: string;
+  placeholderText?: string;
 };
 type ArgPropType = keyof PlasmicSearchInput__ArgsType;
 export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
@@ -116,7 +117,8 @@ export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
   "onFocuse",
   "cityName",
   "isAroundMe",
-  "citySlug"
+  "citySlug",
+  "placeholderText"
 );
 
 export type PlasmicSearchInput__OverridesType = {
@@ -134,6 +136,7 @@ export interface DefaultSearchInputProps {
   cityName?: string;
   isAroundMe?: boolean;
   citySlug?: string;
+  placeholderText?: string;
   isFocused?: SingleBooleanChoiceArg<"isFocused">;
   className?: string;
 }
@@ -702,9 +705,10 @@ function PlasmicSearchInput__RenderFunc(props: {
                 }).apply(null, eventArgs);
               }}
               placeholder={
-                hasVariant(globalVariants, "screen", "mobileOnly")
+                args.placeholderText ??
+                (hasVariant(globalVariants, "screen", "mobileOnly")
                   ? "\u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ..."
-                  : "\u0646\u0627\u0645 \u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ..."
+                  : "\u0646\u0627\u0645 \u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ...")
               }
               showEndIcon={(() => {
                 try {

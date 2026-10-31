@@ -104,11 +104,15 @@ export const areaEmptyTitle = (areaName: string, asPath: string, freeturnLabels:
   return hasActiveFilter(asPath) ? `با فیلترهای انتخاب‌شده در ${areaName} پزشکی پیدا نشد` : `در ${areaName} پزشکی پیدا نشد`;
 };
 
-/** `/s/<city>/<specialty>/<area>` as the route params of a page, or null. */
+/** Expertise (`exp-`) and free-text (`q-`) segments never get neighbourhood pages (DR-43 §95: group specialties only). */
+const NON_GROUP_SEGMENT = /^(exp|q)-/;
+
+/** `/s/<city>/<specialty>/<area>` as the route params of a page, or null. The specialty must be a group specialty. */
 export const areaRouteOf = (params: unknown): { city: string; gexp: string; area: string } | null => {
   if (!Array.isArray(params) || params.length !== 3) return null;
   const [city, gexp, area] = params as string[];
-  return [city, gexp, area].every(v => typeof v === 'string' && SLUG.test(v)) ? { city, gexp, area } : null;
+  if (!([city, gexp, area].every(v => typeof v === 'string' && SLUG.test(v)))) return null;
+  return NON_GROUP_SEGMENT.test(gexp) ? null : { city, gexp, area };
 };
 
 /** `/s/tehran/dermatology/saadat-abad/?page=2` → `/s/tehran/dermatology/`. */

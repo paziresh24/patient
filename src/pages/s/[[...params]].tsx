@@ -25,7 +25,9 @@ import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import AreaLinks from '@/modules/search/view/areaLinks';
 import AreaNotFound from '@/modules/search/view/areaNotFound';
-import { areaCanonicalUrl, areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaNotFoundFor } from '@/modules/search/functions/areaNotFound';
+import { listingCanonicalUrl } from '@/modules/search/functions/listingCanonical';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
@@ -144,7 +146,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const showDesktopFiltersRow = useFeatureIsOn('search::desktop-filters-row');
   const showPlasmicSort = useFeatureIsOn('search_plasmic_sort');
   const showPlasmicConsultBanner = useFeatureIsOn('search_plasmic_consult_banner');
-  const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
 
@@ -343,14 +344,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           {...seoInfo}
           title={experimentSeo.title}
           description={experimentSeo.description}
-          canonicalUrl={seoInfo?.canonical_link}
+          canonicalUrl={listingCanonicalUrl({ asPath, apiCanonical: seoInfo?.canonical_link })}
           jsonlds={experimentSeo.jsonlds}
           host={host}
         />
       ) : (
         <Seo
           {...seoInfo}
-          canonicalUrl={area ? areaCanonicalUrl(asPath) : seoInfo?.canonical_link}
+          canonicalUrl={listingCanonicalUrl({ asPath, area, apiCanonical: seoInfo?.canonical_link })}
           robots={areaRobots(area, asPath)}
           jsonlds={pageJsonLds}
           host={host}
@@ -370,7 +371,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
         </div>
       </div>
-      <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
+      <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
         {landingTemplate && (
           <LandingV0Slot>
             <LandingV0Top />
@@ -385,7 +386,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <div
           ref={resultsRowRef}
           data-dr56-hide={landingTemplate && !isLoading ? '' : undefined}
-          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5')}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
           }}
@@ -635,16 +636,14 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           // DR-43: a 404 on /s/<city>/<specialty>/<area> is a person at a dead end — say what is true and link to the
           // specialty in the city. Still a real 404 (and noindex); every other 404 stays the default page. «True» is checked:
           // only when the specialty page of that city answers (one cached call, 3 s cap) is the neighbourhood the one missing;
-          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood.
-          const areaRoute = areaRouteOf(params);
-          if (areaRoute) {
-            const parentExists = await searchApi({ route: `${areaRoute.city}/${areaRoute.gexp}`, query: {}, timeout: 3000 })
-              .then(data => !!data?.search)
-              .catch(() => false);
-            if (parentExists) {
-              context.res.statusCode = 404;
-              return { props: { areaNotFound: { city: areaRoute.city, gexp: areaRoute.gexp } } };
-            }
+          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood. The check runs only
+          // for a group-specialty area route and once per city + specialty per pod (bots make many of these 404s).
+          const areaNotFound = await areaNotFoundFor(params, (city, gexp) =>
+            searchApi({ route: `${city}/${gexp}`, query: {}, timeout: 3000 }).then(data => !!data?.search),
+          );
+          if (areaNotFound) {
+            context.res.statusCode = 404;
+            return { props: { areaNotFound } };
           }
           return {
             notFound: true,

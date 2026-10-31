@@ -56,7 +56,7 @@ export const verifyDoctorForMobileChange = async (nationalcode: string, mobile: 
 /** Step 2 — send OTP to the new number. */
 export const requestChangeUsernameOtp = async (phone: string): Promise<MobileChangeResult> => {
   try {
-    const response = await apiGatewayClient.post('/v1/n8n-nelson/webhook/change-username', { phone });
+    const response = await apiGatewayClient.post('/v1/luthuli/n8n-nelson/webhook/change-username', { phone });
     return {
       success: !isFalse(response.data?.success),
       message: typeof response.data?.message === 'string' ? response.data.message : '',

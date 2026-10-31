@@ -2,16 +2,16 @@ import Seo from '@/common/components/layouts/seo';
 import Text from '@/common/components/atom/text';
 
 /**
- * DR-43. `/s/<city>/<specialty>/<area>` that answered 404 (a neighbourhood with no doctor of that specialty yet, or a
- * slug that does not exist). Still HTTP 404, noindex — but a person lands here from a link or from Google, so it says
+ * DR-43. `/s/<city>/<specialty>/<area>` that answered 404 (a neighbourhood with too few doctors of that specialty for
+ * a page, or a slug that does not exist) — so the text never claims «no doctor here», only that this page is not there. Still HTTP 404, noindex — but a person lands here from a link or from Google, so it says
  * what is true and links to the page that has doctors. Only for area URLs; every other 404 stays the default.
  */
 export const AreaNotFound = ({ city, gexp, host }: { city: string; gexp: string; host?: string }) => (
   <>
-    <Seo title="پزشکی در این محله پیدا نشد" noIndex host={host} />
+    <Seo title="صفحهٔ این محله پیدا نشد" noIndex host={host} />
     <div data-testid="area-not-found" className="container flex flex-col items-center p-5 mx-auto space-y-4 text-center min-h-[50vh] justify-center">
       <Text as="h1" fontWeight="bold" fontSize="lg">
-        برای این تخصص هنوز پزشکی در این محله ثبت نشده است
+        صفحهٔ این محله برای این تخصص وجود ندارد
       </Text>
       <Text as="p" fontSize="sm" className="text-slate-600">
         پزشکان همین تخصص در بقیهٔ شهر را ببینید و نوبت بگیرید.
