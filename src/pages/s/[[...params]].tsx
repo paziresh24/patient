@@ -25,7 +25,8 @@ import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import AreaLinks from '@/modules/search/view/areaLinks';
 import AreaNotFound from '@/modules/search/view/areaNotFound';
-import { areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaNotFoundFor } from '@/modules/search/functions/areaNotFound';
 import { listingCanonicalUrl } from '@/modules/search/functions/listingCanonical';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
@@ -622,16 +623,14 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           // DR-43: a 404 on /s/<city>/<specialty>/<area> is a person at a dead end — say what is true and link to the
           // specialty in the city. Still a real 404 (and noindex); every other 404 stays the default page. «True» is checked:
           // only when the specialty page of that city answers (one cached call, 3 s cap) is the neighbourhood the one missing;
-          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood.
-          const areaRoute = areaRouteOf(params);
-          if (areaRoute) {
-            const parentExists = await searchApi({ route: `${areaRoute.city}/${areaRoute.gexp}`, query: {}, timeout: 3000 })
-              .then(data => !!data?.search)
-              .catch(() => false);
-            if (parentExists) {
-              context.res.statusCode = 404;
-              return { props: { areaNotFound: { city: areaRoute.city, gexp: areaRoute.gexp } } };
-            }
+          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood. The check runs only
+          // for a group-specialty area route and once per city + specialty per pod (bots make many of these 404s).
+          const areaNotFound = await areaNotFoundFor(params, (city, gexp) =>
+            searchApi({ route: `${city}/${gexp}`, query: {}, timeout: 3000 }).then(data => !!data?.search),
+          );
+          if (areaNotFound) {
+            context.res.statusCode = 404;
+            return { props: { areaNotFound } };
           }
           return {
             notFound: true,

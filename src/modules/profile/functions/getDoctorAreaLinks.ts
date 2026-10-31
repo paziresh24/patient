@@ -10,6 +10,8 @@ import { createBoundedCache } from './boundedCache';
  *   ONLY pages that are indexable (enough doctors) are ever named. A thin, unknown or disabled page → no link.
  * - Specialties: the doctor's group expertises (the listing pages' own level), the first 3 asked, at most 2 links.
  * - Cost: per-pod cache per (place, specialty) — 10 min, 2 min for none/failure — hard 400 ms wait, silent skip.
+ * - A definite «no page» (200 `{ area: null }`, e.g. AREA_PAGES_ENABLED off or the area fell under 3 doctors, or 404) drops
+ *   the link at the next refresh; only a failure (network, timeout, 5xx) keeps the last good link for the stale window.
  */
 
 const IGNORED_CENTER_ID = '5532'; // online-visit pseudo centre (city = ir)
@@ -27,7 +29,21 @@ const cache = createBoundedCache<DoctorAreaLink | null>({
   ttlMs: 10 * 60 * 1000,
   failTtlMs: 2 * 60 * 1000,
   staleMs: 24 * 60 * 60 * 1000,
+  emptyIsAnswer: true,
 });
+
+/**
+ * search-service's own 404 (`{"message":"not found"}`, area pages switched off) is an answer, not a failure. Any other
+ * error — a gateway 404 with another body, 5xx, timeout, network — stays a failure and keeps the stale link.
+ */
+const askArea = async (fetcher: Fetcher, params: Parameters<Fetcher>[0]) => {
+  try {
+    return await fetcher(params);
+  } catch (error: any) {
+    if (error?.response?.status === 404 && error.response.data?.message === 'not found') return { area: null };
+    throw error;
+  }
+};
 
 export const __clearDoctorAreaCache = () => cache.clear();
 
@@ -69,7 +85,7 @@ export const getDoctorAreaLinks = async (
         cache
           .get(
             `${city}|${group.slug}|${lat.toFixed(4)}|${lon.toFixed(4)}`,
-            async () => toLink(await fetcher({ city, gexp: group.slug, lat, lon, timeout: 3000 }), city, group),
+            async () => toLink(await askArea(fetcher, { city, gexp: group.slug, lat, lon, timeout: 3000 }), city, group),
             timeoutMs,
           )
           .catch(() => null),

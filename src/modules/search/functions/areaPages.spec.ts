@@ -192,4 +192,9 @@ describe('tracking parameters vs real filters (DR-43 e2e)', () => {
     for (const bad of [['tehran', 'dermatology'], ['a', 'b', 'c', 'd'], ['tehran', 'dermatology', 'ا'], ['tehran', 'dermatology', 'x y'], undefined, 'tehran'])
       expect(areaRouteOf(bad)).toBeNull();
   });
+
+  it('area pages are for group specialties only: an exp-/q- segment is never an area route (DR-43 §95, review 2026-10-31)', () => {
+    expect(areaRouteOf(['tehran', 'exp-obstetrics-gynecology', 'saadat-abad'])).toBeNull();
+    expect(areaRouteOf(['tehran', 'q-foo', 'saadat-abad'])).toBeNull();
+  });
 });

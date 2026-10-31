@@ -89,4 +89,40 @@ describe('getDoctorAreaLinks', () => {
     expect(await getDoctorAreaLinks({ centers: [] }, { fetcher })).toEqual([]);
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  // DR-43 review (2026-10-31): a definite «no page» (AREA_PAGES_ENABLED off, or the area fell under 3 doctors) must drop
+  // the link at the next refresh — not keep serving it for the 24 h stale window as if the API had failed.
+  describe('a definite «no page» drops the cached link; only a failure keeps it', () => {
+    const one = { ...props, expertises: { group_expertises: [{ en_slug: 'obstetrics-gynecology', name: 'زنان' }] } };
+    const httpError = (status?: number, data: any = undefined) =>
+      Object.assign(new Error(`http ${status}`), { isAxiosError: true, ...(status && { response: { status, data } }) });
+    const after = async (answer: () => Promise<any>) => {
+      const now = jest.spyOn(Date, 'now');
+      now.mockReturnValue(1_000_000);
+      expect(await getDoctorAreaLinks(one, { fetcher: async () => hit('saadat-abad', 'obstetrics-gynecology', 'سعادت‌آباد') })).toHaveLength(1);
+      now.mockReturnValue(1_000_000 + 11 * 60 * 1000); // past the 10 min ttl, well inside the 24 h stale window
+      await getDoctorAreaLinks(one, { fetcher: answer }); // may answer stale and refresh in the background
+      await sleep(0);
+      now.mockReturnValue(1_000_000 + 11 * 60 * 1000 + 1000);
+      const result = await getDoctorAreaLinks(one, { fetcher: answer });
+      now.mockRestore();
+      return result;
+    };
+
+    it('the off switch: 200 {area: null} → no link', async () => {
+      expect(await after(async () => ({ area: null }))).toEqual([]);
+    });
+
+    it('search-service 404 (area pages off: {"message":"not found"}) → no link', async () => {
+      expect(await after(() => Promise.reject(httpError(404, { message: 'not found' })))).toEqual([]);
+    });
+
+    it('5xx, timeout or network error → the last good link stays', async () => {
+      // (a gateway 404 with another body is a route miss, not search-service's answer)
+      for (const err of [httpError(503), httpError(), httpError(404, { error_msg: '404 Route Not Found' })]) {
+        __clearDoctorAreaCache();
+        expect(await after(() => Promise.reject(err))).toHaveLength(1);
+      }
+    });
+  });
 });
