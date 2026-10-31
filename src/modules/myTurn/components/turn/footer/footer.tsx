@@ -532,7 +532,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
               <WarningIcon className="w-5" />
               <Text fontSize="sm" fontWeight="medium">
                 {getCancellationPolicyStatus.data?.data?.refundable
-                  ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                  ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                   : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
               </Text>
             </Alert>
@@ -565,7 +565,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>
