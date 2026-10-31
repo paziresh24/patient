@@ -1,4 +1,7 @@
+import { isNativeWebView } from '@/common/utils/isNativeWebView';
+import { isPWA } from '@/common/utils/isPwa';
 import { useSearch } from '@/modules/search/hooks/useSearch';
+import { getCookie } from 'cookies-next';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
 import { ReactNode } from 'react';
@@ -7,8 +10,12 @@ import {
   LANDING_PREVIEW_COOKIE,
   LANDING_PREVIEW_DAYS,
   LANDING_PREVIEW_PARAM,
+  applyPreviewParam,
+  isLandingHost,
+  isLandingPreview,
   isNationalTemplate,
   landingTemplate,
+  landingVariant,
   parseLandingPercent,
 } from './landingVariant';
 
@@ -41,23 +48,45 @@ export const landingReserveScript = (percent: number, national = false): string 
   `if(on)document.documentElement.setAttribute('${LANDING_HTML_ATTR}','');}catch(e){}})();`;
 
 /**
+ * Is the old list this element sits in hidden by the new landing (`[data-dr56-hide]` under `html[data-dr56]`, the CSS
+ * below)? Its cards are then not on screen, so the page sends no card view (impression) for them: they would count
+ * as seen and inflate the impressions and the CTR denominator of the arm.
+ * `html[data-dr56]` is set by the pre-paint script on a page load, but on a client-side visit only once the landing's
+ * own code has loaded, which can be after the search's events; so without it the same decision is taken here (the
+ * pre-paint script's: host, the saved city of all Iran, preview cookie, app, terminal hash below the share).
+ */
+export const listHiddenByLanding = (el: Element | null | undefined, national = false): boolean => {
+  if (typeof window === 'undefined' || !el?.closest('[data-dr56-hide]')) return false;
+  if (document.documentElement.hasAttribute(LANDING_HTML_ATTR)) return true;
+  if (!isLandingHost(window.location.hostname)) return false;
+  applyPreviewParam();
+  if (national && getCookie('new-city')) return false;
+  const arm = landingVariant({
+    terminalId: getCookie('terminal_id') as string | undefined,
+    percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
+    isApp: isPWA() || isNativeWebView(),
+    preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
+  });
+  return arm === 'v0' || arm === 'preview';
+};
+
+/**
  * Measured on a local build against the live API (2026-10-30, v1.6): everything above the first doctor row (quick
  * actions, the one-row symptom strip and the specialty tile strip, with the spaces between them) is 390–406px from
  * 360px up and 426px at 320px where labels wrap; plus the first doctor row's fixed room (23.25rem: a card with its
  * online-price line, landingRows). The slot holds the whole landing, so a larger room than the screen costs nothing.
  */
 const FIRST_ROW = '23.25rem';
-/** v1.8: the online landing's trust line under the quick actions (one 20px line and the 16px gap above it). */
+/** The trust line under the quick actions (one 20px line and the 16px gap above it): online since v1.8, every landing since v2.0. */
 const TRUST_LINE = '36px';
 /** v1.9: the city box of the general nationwide landing (title, one row of chips, padding, and the gap above it). */
 const CITIES_BOX = '124px';
 const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(406px + ${FIRST_ROW})}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city],html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_ir]{min-height:calc(406px + ${TRUST_LINE} + ${FIRST_ROW})}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(406px + ${TRUST_LINE} + ${FIRST_ROW})}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot=general_ir]{min-height:calc(406px + ${TRUST_LINE} + ${CITIES_BOX} + ${FIRST_ROW})}
-@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city],html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_ir]{min-height:calc(426px + ${TRUST_LINE} + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=general_ir]{min-height:calc(426px + ${TRUST_LINE} + ${CITIES_BOX} + ${FIRST_ROW})}}
+@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${TRUST_LINE} + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=general_ir]{min-height:calc(426px + ${TRUST_LINE} + ${CITIES_BOX} + ${FIRST_ROW})}}
 `;
 
 /**

@@ -40,9 +40,11 @@ import {
   consultSpecialties,
   presenceSpecialties,
   RANDOM_SKIP,
+  RANDOM_SKIP_ONLINE,
   randomSpecialtyTitle,
   SHELF_SIZE,
   shelfTitle,
+  TRUST_ACTIVE,
   TRUST_ONLINE,
   YOUR_DOCTORS_TITLE,
 } from './landingContent';
@@ -351,7 +353,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
     drawSpecialty(
-      (online ? consultSpecialties : presenceSpecialties).filter(sp => !RANDOM_SKIP.includes(sp.text)),
+      (online ? consultSpecialties : presenceSpecialties).filter(
+        sp => !RANDOM_SKIP.includes(sp.text) && !(online && RANDOM_SKIP_ONLINE.includes(sp.label)),
+      ),
       `${citySlug}:${online}`,
     ),
   );
@@ -897,24 +901,29 @@ const Categories = ({
 
 /**
  * The trust line under the quick actions (owner, 2026-10-31; it replaces the strip at the bottom, which 1.6% of
- * visitors reached): true claims only (landingContent `TRUST_ONLINE`). Online: the platform-wide count of doctors with
- * an online visit, as the search API returns it. In person: nothing (no true number, see landingContent).
- * Its one line of room (`h-5`, landingSlot `TRUST_LINE`) is always there on the online landing, so nothing moves
- * when the count arrives or fails; a count that does not arrive (an error, no total, 0) leaves the room blank, never a
- * 0, and only a claim actually shown counts as an impression.
+ * visitors reached): true claims only (landingContent `TRUST_ONLINE`, `TRUST_ACTIVE`). Online: the platform-wide count
+ * of doctors with an online visit, as the search API returns it, in whole thousands. In person and the general all-Iran
+ * landing: the nationwide figure of who is active, a constant.
+ * Its one line of room (`h-5`, landingSlot `TRUST_LINE`) is always there, so nothing moves when the count arrives or
+ * fails; an online count that does not arrive (an error, no total, under 1,000) leaves the room blank, never a 0, and
+ * only a claim actually shown counts as an impression.
  */
+export const trustText = (isConsult: boolean, onlineTotal: number): string => {
+  if (!isConsult) return TRUST_ACTIVE;
+  const thousands = Number.isFinite(onlineTotal) && onlineTotal > 0 ? Math.floor(onlineTotal / 1000) : 0;
+  return thousands > 0 ? TRUST_ONLINE.replace('{n}', thousands.toLocaleString('fa-IR')) : '';
+};
+
 export const TrustLine = ({ isConsult, position, ctx }: { isConsult: boolean; position?: number; ctx: LandingCtx }) => {
   const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
-  const raw = Number(data?.search?.total);
-  const total = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  if (!isConsult) return null;
+  const text = trustText(isConsult, Number(data?.search?.total));
   return (
     <div className="flex items-center justify-center h-5 text-xs leading-5 text-slate-600" data-testid="landing-trust-room">
-      {total > 0 && (
+      {!!text && (
         <Impression ctx={ctx} blockId="trust" position={position ?? blockPosition(isConsult, 'trust')} className="min-w-0">
           <span className="flex items-center gap-1 min-w-0" data-testid="landing-trust">
             <UsersIcon className="w-4 h-4 shrink-0 text-primary" aria-hidden />
-            <span className="truncate">{TRUST_ONLINE.replace('{n}', total.toLocaleString('fa-IR'))}</span>
+            <span className="truncate">{text}</span>
           </span>
         </Impression>
       )}

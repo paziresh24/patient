@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows, TrustLine } from './landingRows';
+import { blockPosition, landingBlocks, TRUST_ACTIVE } from './landingContent';
 
 const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
@@ -433,6 +434,29 @@ describe('DR-56 rows on the in-person landing', () => {
     other.mockRestore();
   });
 
+  it('online never draws a surgeon for the random row; in person every specialty can be drawn (owner, 2026-10-31)', async () => {
+    const { consultSpecialties, presenceSpecialties } = jest.requireActual('./landingContent');
+    const surgeons = ['جراح دندان عقل', 'جراح عمومی', 'جراح مغز و اعصاب', 'جراح پلاستیک', 'جراح کولون و رکتوم'];
+    const labelOf = (list: { label: string; text: string }[], text: string | null) => list.find(sp => sp.text === text)?.label;
+    const drawn = (consult: boolean) => {
+      const labels = new Set<string>();
+      for (let i = 0; i < 50; i++) {
+        window.sessionStorage.clear();
+        const random = jest.spyOn(Math, 'random').mockReturnValue(i / 50);
+        const { unmount } = renderRows(consult ? { isConsult: true, ctx: { ...ctx, template: 'consult_city' } } : {});
+        random.mockRestore();
+        const text = window.sessionStorage.getItem(`dr56_random:tehran:${consult}`);
+        labels.add(String(labelOf(consult ? consultSpecialties : presenceSpecialties, text)));
+        unmount();
+      }
+      return Array.from(labels);
+    };
+    const online = drawn(true);
+    expect(online.filter(label => surgeons.includes(label))).toEqual([]);
+    expect(online).toEqual(expect.arrayContaining(['زنان و زایمان', 'ارتوپد شانه', 'گفتاردرمانی کودکان']));
+    expect(drawn(false)).toEqual(expect.arrayContaining(surgeons));
+  });
+
   it("sends the random row's «مشاهده همه» to the specialty's own page when it has one", async () => {
     const { presenceSpecialties } = jest.requireActual('./landingContent');
     const seeAll = async () => {
@@ -589,9 +613,9 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    // positions: quick 1, symptom 2, specialties 3, yours 4, the first row 5
-    expect(byBlock.recommended_gp).toEqual([5]);
-    expect(byBlock.quality_good_behave).toEqual([7]);
+    // positions: quick 1, trust 2, symptom 3, specialties 4, yours 5, the first row 6
+    expect(byBlock.recommended_gp).toEqual([6]);
+    expect(byBlock.quality_good_behave).toEqual([8]);
   });
 });
 
@@ -610,12 +634,17 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
       route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 334552 } } : defaultResponder(route, q);
     renderTrust(true);
     const line = await screen.findByTestId('landing-trust');
-    await waitFor(() => expect(line.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴'));
+    // whole thousands, rounded down, in Persian digits (interim copy, owner 2026-10-31)
+    await waitFor(() => expect(line.textContent).toBe('مشاوره بدون رفت‌وآمد با بیش از ۱۵ هزار پزشک و درمانگر'));
     expect(calls.some(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
   });
 
   it('online without a count (missing, 0, an error): no line at all, never a 0 or a placeholder', async () => {
-    for (const reply of [() => ({ search: { result: [] } }), () => ({ search: { result: [], total: 0 } })]) {
+    for (const reply of [
+      () => ({ search: { result: [] } }),
+      () => ({ search: { result: [], total: 0 } }),
+      () => ({ search: { result: [], total: 999 } }),
+    ]) {
       responder = reply;
       const { unmount } = renderTrust(true);
       await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
@@ -641,7 +670,7 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     expect(room.className).toContain('h-5');
     expect(screen.queryByTestId('landing-trust')).toBeNull();
     await act(async () => release({ search: { result: [], total: 15080 } }));
-    await waitFor(() => expect(within(room).getByTestId('landing-trust').textContent).toContain('۱۵٬۰۸۰'));
+    await waitFor(() => expect(within(room).getByTestId('landing-trust').textContent).toContain('۱۵ هزار'));
     unmount();
     responder = () => {
       throw new Error('down');
@@ -680,12 +709,20 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     }
   });
 
-  it('in person: no line (no true count of a city’s doctors: the totals count clinics and widen small cities)', async () => {
+  it('in person and general: the nationwide figure of who is active, a constant in one line of room, no request', async () => {
     renderTrust(false);
+    const line = await screen.findByTestId('landing-trust');
+    expect(line.textContent).toBe(TRUST_ACTIVE);
+    expect(TRUST_ACTIVE).toBe('بیش از ۲۵ هزار پزشک و نزدیک به ۵۰۰ بیمارستان و کلینیک فعال');
+    expect(screen.getByTestId('landing-trust-room').className).toContain('h-5');
     await new Promise(r => setTimeout(r, 20));
-    expect(screen.queryByTestId('landing-trust')).toBeNull();
-    expect(screen.queryByTestId('landing-trust-room')).toBeNull();
     expect(calls.some(c => c.route === 'ir')).toBe(false);
+  });
+
+  it('in person the trust line is block 2, so every later block moves one place down', () => {
+    expect(landingBlocks(false).slice(0, 3)).toEqual(['quick_actions', 'trust', 'symptom']);
+    expect(blockPosition(false, 'trust')).toBe(2);
+    expect(blockPosition(true, 'trust')).toBe(2);
   });
 
   it('is no longer drawn at the bottom of the rows (one claim, once)', async () => {

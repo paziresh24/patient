@@ -47,7 +47,7 @@ jest.mock('@/common/components/atom/modal', () => ({
   default: ({ isOpen, children }: any) => (isOpen ? <div data-testid="sheet">{children}</div> : null),
 }));
 jest.mock('./landingRows', () => ({
-  TrustLine: ({ isConsult }: any) => (isConsult ? <div data-testid="landing-trust" /> : null),
+  TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
   LandingRows: ({ specialties, services }: any) => (
     <div data-testid="landing-rows">
@@ -122,7 +122,7 @@ describe('DR-56 landing v0 on the page', () => {
     expect(sendEvent).not.toHaveBeenCalled();
   });
 
-  it('puts the trust line right under the quick actions on the online landing, and none in person', async () => {
+  it('puts the trust line right under the quick actions: the online count online, the active figure in person', async () => {
     query = { params: ['tehran'], turn_type: 'consult' };
     const { LandingV0Top } = load();
     const { unmount } = render(<LandingV0Top />);
@@ -130,11 +130,15 @@ describe('DR-56 landing v0 on the page', () => {
     const order = Array.from(top.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
     expect(order.indexOf('landing-trust')).toBeGreaterThan(-1);
     expect(order.indexOf('landing-trust')).toBeLessThan(order.indexOf('landing-symptoms'));
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('online');
     unmount();
     query = { params: ['tehran'] };
     render(<LandingV0Top />);
-    await screen.findByTestId('landing-v0');
-    expect(screen.queryByTestId('landing-trust')).toBeNull();
+    const presence = await screen.findByTestId('landing-v0');
+    const presenceOrder = Array.from(presence.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
+    expect(presenceOrder.indexOf('landing-trust')).toBeGreaterThan(-1);
+    expect(presenceOrder.indexOf('landing-trust')).toBeLessThan(presenceOrder.indexOf('landing-symptoms'));
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('active');
   });
 
   it('keeps online links online and drops the services box for the consult landing', async () => {

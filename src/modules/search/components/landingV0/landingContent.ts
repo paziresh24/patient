@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.9';
+export const LANDING_CONFIG_VERSION = 'dr56-v2.0';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -535,17 +535,24 @@ export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوبار�
 export const SEE_ALL = 'مشاهده همه';
 /**
  * The trust line under the quick actions (owner, 2026-10-31), true claims only (Hamidi's trust-signal table: a real
- * number or a real platform rule, nothing else; a part whose number does not arrive is left out).
- * Online: the platform-wide count of doctors with an online visit (the search API's `total` of /ir?turn_type=consult;
- * the API's city totals widen small cities to their province, so no city count is claimed).
+ * number or a real platform rule, nothing else; a part whose number does not arrive is left out). Interim copy until
+ * the owner picks the final one (he turned down «۱۵٬۱۳۹ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴» as weak).
+ * Online (city and all Iran): the platform-wide count of doctors with an online visit (the search API's `total` of
+ * /ir?turn_type=consult), in whole thousands rounded down; no count, no line. The API's city totals widen small cities
+ * to their province, so no city count is claimed.
+ * In person and the general all-Iran landing: one nationwide figure of who is really active, a constant (no API).
  * No refund guarantee: the online visit's payment page shows none today. The only wording in the code,
  * «تضمین بازپرداخت مبلغ ویزیت در صورت نارضایتی» (.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList.tsx),
- * belongs to a booking box no page renders (not on a live profile, the payment page, home or /online-visit/,
- * 2026-10-31), so it is not a claim the product makes.
- * In person: no line. The city total also counts clinics and hospitals (Tehran 8,107 of 69,717), its «فقط پزشکان»
- * count widens small cities to the province (Ardakan = Yazd = 3,593, 2026-10-31), and no API gives a count of reviews.
+ * belongs to a booking box no page renders (2026-10-31), so it is not a claim the product makes.
  */
-export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
+export const TRUST_ONLINE = 'مشاوره بدون رفت‌وآمد با بیش از {n} هزار پزشک و درمانگر';
+/**
+ * Clinic DB books, 2026-10-01..2026-10-31, bookings not cancelled: 25,202 distinct doctors and providers (deduplicated
+ * across centres) and 497 hospitals and clinics (374 hospitals, 123 clinics) with at least one booking. Refresh monthly.
+ */
+// The full line («… پزشک و درمانگر و نزدیک به ۵۰۰ … فعال در پذیرش۲۴», 418px) was cut at 360 and 390px; this one is 306px
+// and fits from 360px up (316px free). «نزدیک به ۵۰۰» stays: 497 is not «۵۰۰».
+export const TRUST_ACTIVE = 'بیش از ۲۵ هزار پزشک و نزدیک به ۵۰۰ بیمارستان و کلینیک فعال';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
 
@@ -554,6 +561,13 @@ export const BOOKING_LABEL = 'دریافت نوبت';
  * کشف و دیده شدن برای همه»), from the most wanted specialties; psychologists and GPs have rows of their own.
  */
 export const RANDOM_SKIP = ['روانشناس'];
+/**
+ * Online, the random row never draws a surgeon (owner, 2026-10-31): an operation needs the clinic, so «پیشنهاد امروز:
+ * جراح عمومی آنلاین» promises a visit that cannot help. By label, the specialties whose work is the operation itself.
+ * Kept online: «ارتوپد شانه» (an orthopaedist, the first visit is a consultation), «دندانپزشک» (dentists do give online
+ * consultations), «گفتاردرمانی کودکان» (speech therapy is done online). In person every specialty can be drawn.
+ */
+export const RANDOM_SKIP_ONLINE = ['جراح دندان عقل', 'جراح عمومی', 'جراح مغز و اعصاب', 'جراح پلاستیک', 'جراح کولون و رکتوم'];
 // «پزشکان دندانپزشک» read badly for most labels (review 2026-10-30); a «today's pick» reads well for all of them
 export const randomSpecialtyTitle = (label: string, cityName: string, isConsult: boolean) =>
   isConsult ? `پیشنهاد امروز: ${label} آنلاین` : `پیشنهاد امروز: ${label}${cityName ? ` در ${cityName}` : ''}`;
@@ -584,8 +598,9 @@ export const landingBlocks = (isConsult: boolean, national = false) =>
       ]
     : [
         'quick_actions',
-        // the trust line, right under the quick actions (owner, 2026-10-31); online only: in person there is no true number
-        ...(isConsult ? ['trust'] : []),
+        // the trust line, right under the quick actions (owner, 2026-10-31): online the online count, in person the
+        // nationwide figure of who is active
+        'trust',
         'symptom',
         // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
         'specialties',

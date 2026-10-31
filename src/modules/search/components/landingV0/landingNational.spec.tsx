@@ -68,7 +68,7 @@ jest.mock('@/common/components/atom/modal', () => ({
   default: ({ isOpen, children }: any) => (isOpen ? <div data-testid="sheet">{children}</div> : null),
 }));
 jest.mock('./landingRows', () => ({
-  TrustLine: ({ isConsult }: any) => (isConsult ? <div data-testid="landing-trust" /> : null),
+  TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   LandingRows: (props: any) => {
     rowsProps.push(props);
     return <div data-testid="landing-rows">{props.services}</div>;
@@ -191,6 +191,8 @@ describe('DR-56 nationwide general landing (/s/)', () => {
     expect(screen.queryByText('بیمارستان و کلینیک‌ها')).toBeNull();
     expect(screen.queryByText('نوبت امروز')).toBeNull();
     expect(orderOf(top)).toEqual(['landing-trust', 'landing-cities', 'landing-symptoms', 'landing-specialties', 'landing-rows']);
+    // general: the nationwide figure of who is active, not the online count (owner, 2026-10-31)
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('active');
     // no service boxes on all Iran
     expect(screen.queryByTestId('landing-services-paraclinic')).toBeNull();
   });
@@ -293,6 +295,7 @@ describe('DR-56 nationwide online landing (/s/ir/?turn_type=consult)', () => {
     await waitFor(() => expect(views()).toHaveLength(1));
     expect(views()[0].event).toMatchObject({ variant: 'v0', template: 'consult_ir', city: 'ir', turn_type: 'consult' });
     expect(orderOf(top)).toEqual(['landing-trust', 'landing-symptoms', 'landing-specialties', 'landing-rows']);
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('online');
     expect(screen.queryByTestId('landing-cities')).toBeNull();
   });
 

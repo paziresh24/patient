@@ -483,9 +483,9 @@ export const LandingV0Top = () => {
         )}
       </Impression>
 
-      {/* True claims only, right under the quick actions (owner, 2026-10-31); online only (landingContent TRUST_ONLINE).
-          All Iran without turn_type puts the online visit first, so the online count is true there too. */}
-      {(isConsult || general) && <TrustLine isConsult position={pos('trust')} ctx={ctx} />}
+      {/* True claims only, right under the quick actions (owner, 2026-10-31): online the online count, in person and
+          on the general all-Iran landing the nationwide figure of who is active (landingContent TRUST_*). */}
+      <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />
 
       {national && <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />}
 

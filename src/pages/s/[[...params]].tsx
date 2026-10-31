@@ -55,8 +55,8 @@ import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/sympto
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 // DR-56 v0: browser-only on purpose — the CDN shares the HTML of /s/*, so the arm cannot be in it.
-import { LandingV0Slot } from '@/modules/search/components/landingV0/landingSlot';
-import { landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
+import { LandingV0Slot, listHiddenByLanding } from '@/modules/search/components/landingV0/landingSlot';
+import { isNationalTemplate, landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
 const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
 import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
@@ -218,8 +218,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           });
         }
 
-        // Only send search_card_view event if it's NOT a listing page
-        if (!isListingPage) {
+        // Only send search_card_view event if it's NOT a listing page, and not for the old list the new landing
+        // (DR-56 v0/preview arm) hides: its cards are not on screen (landingSlot `listHiddenByLanding`)
+        if (!isListingPage && !listHiddenByLanding(resultsRowRef.current, isNationalTemplate(landingTemplate))) {
           splunkInstance('search').sendBatchEvent({
             group: 'search_metrics',
             type: 'search_card_view',

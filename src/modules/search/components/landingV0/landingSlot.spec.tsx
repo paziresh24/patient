@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react';
-import { landingReserveScript, LANDING_HTML_ATTR } from './landingSlot';
+import { landingReserveScript, LANDING_HTML_ATTR, listHiddenByLanding } from './landingSlot';
 import { landingVariant } from './landingVariant';
 
 let query: Record<string, unknown> = { params: ['tehran'] };
@@ -153,7 +153,19 @@ describe('DR-56 room for the blocks before the first paint', () => {
       </LandingV0Slot>,
     ).container.querySelector('style')!.innerHTML;
     expect(css).toMatch(/\[data-dr56-slot=general_ir\]\{min-height:calc\(406px \+ 36px \+ \d+px \+ 23\.25rem\)\}/);
-    expect(css).toContain('[data-dr56-slot=consult_ir]');
+  });
+  it("every city landing keeps the trust line's room too (v2.0: in person gained the line)", () => {
+    const { LandingV0Slot } = require('./landingSlot');
+    query = { params: ['tehran'] };
+    landing = { isLanding: true, isLoading: false };
+    const css = render(
+      <LandingV0Slot>
+        <i />
+      </LandingV0Slot>,
+    ).container.querySelector('style')!.innerHTML;
+    // the base room (presence_city, consult_city, consult_ir) holds the quick actions, the trust line and the first row
+    expect(css).toContain('[data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(406px + 36px + 23.25rem)}');
+    expect(css).toContain('[data-dr56-slot]{min-height:calc(426px + 36px + 23.25rem)}');
   });
   it('on all Iran never opens the room for a visitor with a saved city (the page sends them to that city)', () => {
     document.cookie = 'terminal_id=abc; path=/';
@@ -197,5 +209,54 @@ describe('DR-56 room for the blocks before the first paint', () => {
     if (saved) Object.defineProperty(proto, 'noModule', saved);
     else proto.noModule = false;
     expect(opened).toBe(false);
+  });
+});
+
+describe('DR-56 the old list the arm hides sends no card views', () => {
+  const row = (tagged: boolean) => {
+    const wrap = document.createElement('div');
+    if (tagged) wrap.setAttribute('data-dr56-hide', '');
+    const card = document.createElement('a');
+    wrap.appendChild(card);
+    document.body.appendChild(wrap);
+    return card;
+  };
+  beforeEach(() => {
+    document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+    window.history.pushState({}, '', '/s/tehran/');
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false }) as any;
+  });
+
+  it('hidden: the page has the arm attribute and the list is tagged', () => {
+    document.documentElement.setAttribute(LANDING_HTML_ATTR, '');
+    expect(listHiddenByLanding(row(true))).toBe(true);
+    // an untagged list (not a landing) is on screen whatever the arm
+    expect(listHiddenByLanding(row(false))).toBe(false);
+    expect(listHiddenByLanding(null)).toBe(false);
+  });
+
+  it('before the landing code has set the attribute (a client-side visit): the same decision as the pre-paint script', () => {
+    // control (or no terminal): the list is the page, its cards count
+    expect(listHiddenByLanding(row(true))).toBe(false);
+    let control = '';
+    for (let i = 0; !control; i++) if (landingVariant({ terminalId: `t${i}`, percent: 5, isApp: false }) === 'control') control = `t${i}`;
+    document.cookie = `terminal_id=${control}; path=/`;
+    expect(listHiddenByLanding(row(true))).toBe(false);
+    // v0 (the share is 5% in this file's config)
+    let v0 = '';
+    for (let i = 0; !v0; i++) if (landingVariant({ terminalId: `t${i}`, percent: 5, isApp: false }) === 'v0') v0 = `t${i}`;
+    document.cookie = `terminal_id=${v0}; path=/`;
+    expect(listHiddenByLanding(row(true))).toBe(true);
+    // all Iran with a saved city never shows the landing (the page sends the visitor to the city)
+    document.cookie = 'new-city=tehran; path=/';
+    expect(listHiddenByLanding(row(true), true)).toBe(false);
+    expect(listHiddenByLanding(row(true), false)).toBe(true);
+  });
+
+  it('a preview link hides it at once, and ?dr56=0 brings the cards back', () => {
+    window.history.pushState({}, '', '/s/tehran/?dr56=1');
+    expect(listHiddenByLanding(row(true))).toBe(true);
+    window.history.pushState({}, '', '/s/tehran/?dr56=0');
+    expect(listHiddenByLanding(row(true))).toBe(false);
   });
 });
