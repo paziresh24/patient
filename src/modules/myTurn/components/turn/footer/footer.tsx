@@ -173,6 +173,15 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
       (isOnlineVisitTurn || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'appointments',
+      request_visit: isRequestVisitTurn,
+      online_visit: isOnlineVisitTurn,
+      not_refundable: !!notRefundable,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
   });
   const shouldShowRemoveTurn =
     !isDelete &&
