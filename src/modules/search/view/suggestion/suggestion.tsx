@@ -1,4 +1,5 @@
 import { useSearchSuggestion } from '@/common/apis/services/search/suggestion';
+import useCustomize from '@/common/hooks/useCustomize';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import useResponsive from '@/common/hooks/useResponsive';
 import useVirtualBack from '@/common/hooks/useVirtualBack';
@@ -18,6 +19,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment } from '@/common/fragment';
 import { preloadable } from '@/common/fragment/preloadable';
 import { useSearch } from '../../hooks/useSearch';
+import { useSearchHint } from '../../hooks/useSearchHint';
 const SuggestionContent = dynamic(() => import('../../components/suggestion/suggestionContent'));
 // DR-11: the conversational layer expands *under* the existing search box. Loaded
 // lazily and client-only so a search box on a partner/university host (where it is
@@ -43,6 +45,8 @@ interface SuggestionProps {
   showPlasmicSuggestion?: boolean;
   plasmicSearchComponent?: ComponentType<any>;
   className?: string;
+  /** `home` = the web home page (hint experiment); `keep` = leave the page's own hint (app home). Anywhere else: «جستجو در پذیرش۲۴». */
+  searchHint?: 'home' | 'keep';
 }
 
 export const Suggestion = (props: SuggestionProps) => {
@@ -55,6 +59,7 @@ export const Suggestion = (props: SuggestionProps) => {
     showPlasmicSuggestion,
     plasmicSearchComponent,
     className,
+    searchHint,
   } = props;
   const PlasmicSearch = plasmicSearchComponent ?? PlasmicSearchLazy;
   const router = useSearchRouter();
@@ -65,6 +70,9 @@ export const Suggestion = (props: SuggestionProps) => {
   const { isMobile } = useResponsive();
   const userSearchValue = useSearchStore(state => state.userSearchValue);
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
+  const partnerKey = useCustomize(state => state.customize.partnerKey);
+  // A partner (white-label) site keeps its own unbranded hint and stays out of the experiment.
+  const hint = useSearchHint({ scope: partnerKey ? 'keep' : (searchHint ?? 'other'), paused: isOpenSuggestion || !!userSearchValue });
   const city = useSearchStore(state => state.city);
   const setCity = useSearchStore(state => state.setCity);
   const { changeRoute } = useSearchRouting();
@@ -273,6 +281,7 @@ export const Suggestion = (props: SuggestionProps) => {
                 setIsOpenSuggestion(val);
               },
               isAroundMe: city.is_aroundme,
+              searchPlaceholder: hint.placeholder,
             }}
             variants={{
               hasOverlay: overlay,

@@ -187,6 +187,7 @@ const ApphomePatientContent = () => {
         <div ref={searchHeader} data-home-search-header className="sticky z-30 w-full" style={{ top: -searchOffset }}>
           <div className="relative z-10 bg-white px-4 pb-3 pt-4">
             <Suggestion
+              searchHint="keep"
               showPlasmicSuggestion={showPlasmicSuggestion}
               defaultInputValue={defaultInputValue}
               setDefaultInputValue={setDefaultInputValue}
