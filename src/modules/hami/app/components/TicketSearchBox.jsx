@@ -181,7 +181,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
         </div>
         {!hideScopes && (
           <PillTabs
-            className="mb-2"
+            className="mb-2 mt-2.5"
             label="محدوده جستجو"
             value={lockedScope || scope}
             onChange={lockedScope ? undefined : setScope}

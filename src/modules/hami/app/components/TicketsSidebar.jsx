@@ -1187,7 +1187,7 @@ export default function TicketsSidebar({
                   </button>
                 </div>
                 <PillTabs
-                  className="!w-[calc(100%+10px)] -mx-[5px] mb-2 mt-0.5"
+                  className="mb-2 mt-0.5"
                   label="فیلتر گفتگوها"
                   value={betaListFilter === "unread" ? "unread" : "all"}
                   onChange={setBetaListFilter}

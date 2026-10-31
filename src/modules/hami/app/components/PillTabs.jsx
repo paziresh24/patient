@@ -4,9 +4,10 @@ import cn from "@/common/utils/classNames";
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
- * Telegram 13's tabs, measured on its real screen: a full-width floating capsule 35px tall, a
- * hairline and a soft 3px shadow; a 28px pale pill slides to the chosen tab in
- * 200ms and takes its width. Tabs share the width; too many scroll inside the capsule.
+ * Telegram 13's tabs: a floating capsule 35px tall, a hairline and a soft 3px shadow; a 28px pale
+ * pill slides to the chosen tab in 200ms and takes its width. Like its profile tabs the capsule
+ * hugs a few tabs and stays centered: stretched, two tabs read as a form control with a huge
+ * pill. Too many tabs fill the width and scroll inside.
  * items: [{ id, label, badge? }]
  */
 export default function PillTabs({ items, value, onChange, label, className = "" }) {
@@ -33,7 +34,7 @@ export default function PillTabs({ items, value, onChange, label, className = ""
       role="tablist"
       aria-label={label}
       className={cn(
-        "relative flex h-[35px] w-full shrink-0 overflow-x-auto rounded-full bg-white p-[3.5px] shadow-[0_0_0_0.36px_rgba(0,0,0,0.04),0_0.5px_3.4px_rgba(0,0,0,0.13)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        "relative mx-auto flex h-[35px] w-fit max-w-full shrink-0 overflow-x-auto rounded-full bg-white p-[3.5px] shadow-[0_0_0_0.36px_rgba(0,0,0,0.04),0_0.5px_3.4px_rgba(0,0,0,0.13)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         className
       )}
     >
@@ -54,7 +55,7 @@ export default function PillTabs({ items, value, onChange, label, className = ""
             aria-selected={on}
             onClick={() => onChange?.(item.id)}
             className={cn(
-              "relative flex h-7 shrink-0 grow basis-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-0 bg-transparent px-3 text-[14.5px] font-medium transition-colors duration-200 [font-family:inherit]",
+              "relative flex h-7 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-0 bg-transparent px-3.5 text-[14.5px] font-medium transition-colors duration-200 [font-family:inherit]",
               on ? "text-primary" : "text-[#7b8087]",
               on && !pill && "bg-primary/10"
             )}
