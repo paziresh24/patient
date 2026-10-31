@@ -551,8 +551,8 @@ export const TRUST_ONLINE = 'مشاوره بدون رفت‌وآمد با بیش
  * across centres) and 497 hospitals and clinics (374 hospitals, 123 clinics) with at least one booking. Refresh monthly.
  */
 // The full line («… پزشک و درمانگر و نزدیک به ۵۰۰ … فعال در پذیرش۲۴», 418px) was cut at 360 and 390px; this one is 306px
-// and fits from 360px up (316px free). «نزدیک به ۵۰۰» stays: 497 is not «۵۰۰».
-export const TRUST_ACTIVE = 'بیش از ۲۵ هزار پزشک و نزدیک به ۵۰۰ بیمارستان و کلینیک فعال';
+// and «نزدیک به ۵۰۰» still cut at 320px; the exact count is true and shorter (fits from 320px).
+export const TRUST_ACTIVE = 'بیش از ۲۵ هزار پزشک و ۴۹۷ بیمارستان و کلینیک فعال';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
 

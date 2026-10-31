@@ -713,7 +713,7 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     renderTrust(false);
     const line = await screen.findByTestId('landing-trust');
     expect(line.textContent).toBe(TRUST_ACTIVE);
-    expect(TRUST_ACTIVE).toBe('بیش از ۲۵ هزار پزشک و نزدیک به ۵۰۰ بیمارستان و کلینیک فعال');
+    expect(TRUST_ACTIVE).toBe('بیش از ۲۵ هزار پزشک و ۴۹۷ بیمارستان و کلینیک فعال');
     expect(screen.getByTestId('landing-trust-room').className).toContain('h-5');
     await new Promise(r => setTimeout(r, 20));
     expect(calls.some(c => c.route === 'ir')).toBe(false);
