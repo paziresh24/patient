@@ -33,7 +33,7 @@ export const RefundReceiptStrip = ({ receipt }: { receipt: RefundReceipt | null 
 const ReferenceRow = ({ reference, small = false }: { reference: string; small?: boolean }) => (
   <div className="flex justify-between gap-2">
     <Text fontSize={small ? 'xs' : 'sm'} className="text-slate-500">
-      شناسهٔ پیگیری بانک
+      شناسهٔ مرجع
     </Text>
     {/* Bank ids are Latin digits; keep them a left-to-right run inside the RTL row. */}
     <Text fontSize={small ? 'xs' : 'sm'} fontWeight="medium" className="select-all">
