@@ -14,7 +14,7 @@ export const RefundReceiptCard = ({ receipt }: { receipt: RefundReceipt | null }
       <Text fontSize="sm" className="leading-6">
         {receipt.label}
       </Text>
-      {receipt.reference && <ReferenceRow reference={receipt.reference} />}
+      <RefundIds receipt={receipt} />
     </div>
   );
 };
@@ -25,19 +25,27 @@ export const RefundReceiptStrip = ({ receipt }: { receipt: RefundReceipt | null 
   return (
     <div className="flex flex-col gap-1 w-full bg-gray p-3 px-4 rounded-md" data-testid="refund-receipt-strip">
       <Text fontSize="sm">{receipt.short}</Text>
-      {receipt.reference && <ReferenceRow reference={receipt.reference} small />}
+      <RefundIds receipt={receipt} small />
     </div>
   );
 };
 
-const ReferenceRow = ({ reference, small = false }: { reference: string; small?: boolean }) => (
+const IdRow = ({ title, value, small }: { title: string; value: string; small: boolean }) => (
   <div className="flex justify-between gap-2">
     <Text fontSize={small ? 'xs' : 'sm'} className="text-slate-500">
-      شناسهٔ مرجع
+      {title}
     </Text>
     {/* Bank ids are Latin digits; keep them a left-to-right run inside the RTL row. */}
     <Text fontSize={small ? 'xs' : 'sm'} fontWeight="medium" className="select-all">
-      {`${LRM}${reference}${LRM}`}
+      {`${LRM}${value}${LRM}`}
     </Text>
   </div>
+);
+
+/** شناسهٔ پیگیری استرداد (the refund) and شماره مرجع (the original card payment), when known. */
+const RefundIds = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => (
+  <>
+    {receipt.reference && <IdRow title="شناسهٔ پیگیری استرداد" value={receipt.reference} small={small} />}
+    {receipt.rrn && <IdRow title="شماره مرجع" value={receipt.rrn} small={small} />}
+  </>
 );
