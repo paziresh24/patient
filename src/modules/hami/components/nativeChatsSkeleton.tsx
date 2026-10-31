@@ -40,7 +40,7 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
           <span className="text-[20px] font-semibold text-slate-900">گفت‌وگوها</span>
           <span className={`${SKEL} -me-1.5 size-10 rounded-full !bg-slate-100`} />
         </div>
-          <PillTabs className="mb-2 mt-0.5" label="فیلتر گفتگوها" value="all" onChange={undefined} items={SKELETON_TABS} />
+          <PillTabs className="!w-[calc(100%+10px)] -mx-[5px] mb-2 mt-0.5" label="فیلتر گفتگوها" value="all" onChange={undefined} items={SKELETON_TABS} />
       </div>
       {TITLE_W.map((w, i) => (
         <div
