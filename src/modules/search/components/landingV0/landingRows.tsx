@@ -80,6 +80,11 @@ export interface RowsProps {
   ctx: LandingCtx;
   /** The three service boxes, below the doctor rows (in-person only). */
   services?: ReactNode;
+  /**
+   * All Iran (`citySlug` = 'ir', no city name). Without turn_type every doctor row is an online one: an in-person
+   * row of all Iran, a hospital or a neighbourhood is of no use to someone who has not said where they are.
+   */
+  national?: boolean;
 }
 
 export { CHIP, LandingBox };
@@ -292,10 +297,16 @@ const DoctorRow = ({
  * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
  * doctor shown in one row is not repeated in a later one.
  */
-export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, services }: RowsProps) => {
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, services, national = false }: RowsProps) => {
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
-  const base = `/s/${citySlug}/`;
-  const shelves = isConsult ? consultShelves : presenceShelves;
+  // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
+  const general = national && !isConsult;
+  const online = isConsult || general;
+  const onlineParams: Record<string, string> = online ? { turn_type: 'consult' } : {};
+  // All Iran: the root is /s/ (the server redirects /s/ir/ there); a specialty page stays /s/ir/exp-<slug>/.
+  const base = national ? '/s/' : `/s/${citySlug}/`;
+  const pageBase = `/s/${citySlug}/`;
+  const shelves = online ? consultShelves : presenceShelves;
 
   // DR-02: the no-text list is personal for a signed-in visitor with history; only those cards are kept.
   // Asked only when signed in, and cached per user: a shared device must never show the last visitor's doctors.
@@ -325,7 +336,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
     })),
   });
   const qualityRows = useQueries({
-    queries: qualityShelves.map(q => ({
+    queries: (general ? [] : qualityShelves).map(q => ({
       // per user: a no-text search is sent with the visitor's cookies and may be personal (DR-02), and a shared
       // device must never show the last visitor's doctors
       queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT) }, isLogin ? userId : ''],
@@ -340,14 +351,14 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
     drawSpecialty(
-      (isConsult ? consultSpecialties : presenceSpecialties).filter(sp => !RANDOM_SKIP.includes(sp.text)),
-      `${citySlug}:${isConsult}`,
+      (online ? consultSpecialties : presenceSpecialties).filter(sp => !RANDOM_SKIP.includes(sp.text)),
+      `${citySlug}:${online}`,
     ),
   );
   const [randomNear, randomNearRef] = useNearViewport();
   const randomQuery = useLandingSearch(
     citySlug,
-    { ...consult, text: String(randomSpecialty?.text ?? ''), limit: String(ROW_LIMIT) },
+    { ...onlineParams, text: String(randomSpecialty?.text ?? ''), limit: String(ROW_LIMIT) },
     !!randomSpecialty && randomNear,
   );
 
@@ -366,11 +377,11 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         shelf,
         // a row that fell back to the plain title keeps the «منتخب» badge of the few that have it
         hideBadges: usesFallback ? [] : shelf.hideBadges,
-        title: shelfTitle(usesFallback ? String(shelf.fallbackTitle) : shelf.title, cityName, isConsult),
+        title: shelfTitle(usesFallback ? String(shelf.fallbackTitle) : shelf.title, cityName, online),
         cards: pickCards(pool, { size: SHELF_SIZE, seen, diverse: shelf.diverse }),
       };
     });
-    const quality = qualityShelves.map((q, i) => ({
+    const quality = (general ? [] : qualityShelves).map((q, i) => ({
       shelf: q,
       title: shelfTitle(q.title, cityName, isConsult),
       // a rating on fewer than three reviews never opens the row (owner, 2026-10-31); it stays, after the first card
@@ -389,7 +400,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
     cityName,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pos = (blockId: string) => blockPosition(isConsult, blockId);
+  const pos = (blockId: string) => blockPosition(isConsult, blockId, national);
   // The first row sits in room the pre-paint script already kept (landingSlot `FIRST_ROW`), so it is drawn only once
   // whether the visitor is signed in is known and their own doctors and the first specialty row are both in; it takes the first row that has cards,
   // so an empty or failed first row leaves no blank room above the results.
@@ -411,7 +422,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         allHref={landingUrl(base + shelf.path, shelf.params, shelf.id, 0)}
         position={pos(shelf.id)}
         hideBadges={hideBadges}
-        hereCity={isConsult ? undefined : cityName}
+        hereCity={online ? undefined : cityName}
         ctx={ctx}
       />
     ) : null;
@@ -478,8 +489,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         );
       })}
       {services}
-      {!isConsult && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
-      {!isConsult && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
+      {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
+      {!online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {randomSpecialty && (
         // no gap of its own while it is empty (the next box keeps the usual one)
         <div
@@ -490,15 +501,15 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
           {picked.random.length > 0 ? (
             <DoctorRow
               id="random_specialty"
-              title={randomSpecialtyTitle(randomSpecialty.label, cityName, isConsult)}
+              title={randomSpecialtyTitle(randomSpecialty.label, cityName, online)}
               cards={picked.random}
               allHref={
                 randomSpecialty.slug
-                  ? landingUrl(`${base}exp-${randomSpecialty.slug}/`, consult, 'random_specialty', 0)
-                  : landingUrl(base, { text: randomSpecialty.text, ...consult }, 'random_specialty', 0)
+                  ? landingUrl(`${pageBase}exp-${randomSpecialty.slug}/`, onlineParams, 'random_specialty', 0)
+                  : landingUrl(base, { text: randomSpecialty.text, ...onlineParams }, 'random_specialty', 0)
               }
               position={pos('random_specialty')}
-              hereCity={isConsult ? undefined : cityName}
+              hereCity={online ? undefined : cityName}
               extra={{ specialty: randomSpecialty.text }}
               ctx={ctx}
             />
@@ -508,7 +519,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         </div>
       )}
       <Bookmarks position={pos('bookmarks')} ctx={ctx} />
-      <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />
+      {!general && <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />}
     </div>
   );
 };

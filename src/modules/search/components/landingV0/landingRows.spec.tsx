@@ -733,3 +733,80 @@ describe('DR-56 rows on the online landing', () => {
     expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
   });
 });
+
+describe('DR-56 rows on the nationwide landings (v1.9)', () => {
+  const national = { national: true, citySlug: 'ir', cityName: '', categories: [] };
+  const perRequest = (route: string, q: Record<string, string>) => {
+    const key = `${route}-${Object.keys(q).sort().join('-')}-${q.text ?? ''}`;
+    return page([doc(key, 'پزشک عمومی'), doc(`${key}-2`, 'کارشناس ارشد روانشناسی'), doc(`${key}-3`, 'متخصص قلب')]);
+  };
+
+  it('general (/s/): online rows only, all asked on the all-Iran route, no hospitals, neighbourhoods, quality or groups', async () => {
+    user = { isLogin: false, info: {} };
+    responder = perRequest;
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-online_now');
+    await screen.findByTestId('landing-row-online_psychologist');
+    expect(calls.length).toBeGreaterThan(2);
+    expect(calls.every(c => c.route === 'ir')).toBe(true);
+    expect(calls.every(c => c.query.turn_type === 'consult')).toBe(true);
+    expect(calls.some(c => c.query.result_type || c.query.good_behave_doctor || c.query.popular_doctor)).toBe(false);
+    ['hospitals', 'areas', 'areas-pending', 'categories', 'quality_good_behave', 'recommended_gp'].forEach(id =>
+      expect(screen.queryByTestId(`landing-row-${id}`)).toBeNull(),
+    );
+    expect(screen.queryByTestId('landing-areas-pending')).toBeNull();
+    const text = screen.getByTestId('landing-rows').textContent ?? '';
+    expect(text).not.toContain('تهران');
+    expect(text).not.toMatch(/\sدر\s*$/m);
+    expect(screen.getByTestId('landing-row-online_now').textContent).toContain('زودترین ویزیت آنلاین');
+    // «مشاهده همه» goes to the all-Iran list (/s/), online
+    const all = within(screen.getByTestId('landing-row-online_now')).getByText('مشاهده همه').closest('a')!;
+    const href = new URL(all.getAttribute('href')!, 'https://x');
+    expect(href.pathname).toBe('/s/');
+    expect(href.searchParams.get('turn_type')).toBe('consult');
+  });
+
+  it('general: the visitor’s own doctors come from the all-Iran personal list (no turn_type), asked once', async () => {
+    responder = (route, q) =>
+      route === 'ir/doctor'
+        ? page([doc('mine', 'متخصص قلب', ['قبلاً نوبت گرفته‌اید'], { display_address: 'شیراز,شیراز، معالی آباد' })])
+        : perRequest(route, q);
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر mine']));
+    const personal = calls.filter(c => c.route.endsWith('/doctor'));
+    expect(personal).toHaveLength(1);
+    expect(personal[0].route).toBe('ir/doctor');
+    expect(personal[0].query.turn_type).toBeUndefined();
+  });
+
+  it('general: the random specialty row is online and links to the all-Iran specialty page', async () => {
+    user = { isLogin: false, info: {} };
+    window.sessionStorage.setItem('dr56_random:ir:true', 'ارتوپد');
+    responder = perRequest;
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-random_specialty');
+    const row = screen.getByTestId('landing-row-random_specialty');
+    expect(row.textContent).toContain('پیشنهاد امروز: ارتوپد آنلاین');
+    const random = calls.find(c => c.query.text === 'ارتوپد')!;
+    expect(random).toMatchObject({ route: 'ir', query: expect.objectContaining({ turn_type: 'consult' }) });
+    const all = new URL(within(row).getByText('مشاهده همه').closest('a')!.getAttribute('href')!, 'https://x');
+    expect(all.pathname).toBe('/s/ir/exp-orthopedics/');
+    expect(all.searchParams.get('turn_type')).toBe('consult');
+  });
+
+  it('online (/s/ir/?turn_type=consult): the online rows of a city, all Iran, no city in any title, no hospitals', async () => {
+    user = { isLogin: false, info: {} };
+    responder = perRequest;
+    renderRows({ ...national, isConsult: true, ctx: { ...ctx, template: 'consult_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-online_now');
+    await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
+    expect(calls.every(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
+    expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
+    expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
+    const all = new URL(
+      within(screen.getByTestId('landing-row-quality_good_behave')).getByText('مشاهده همه').closest('a')!.getAttribute('href')!,
+      'https://x',
+    );
+    expect(all.pathname).toBe('/s/');
+  });
+});

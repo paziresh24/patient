@@ -2,7 +2,15 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
 import { ReactNode } from 'react';
-import { LANDING_HOSTS, LANDING_PREVIEW_COOKIE, LANDING_PREVIEW_DAYS, LANDING_PREVIEW_PARAM, parseLandingPercent } from './landingVariant';
+import {
+  LANDING_HOSTS,
+  LANDING_PREVIEW_COOKIE,
+  LANDING_PREVIEW_DAYS,
+  LANDING_PREVIEW_PARAM,
+  isNationalTemplate,
+  landingTemplate,
+  parseLandingPercent,
+} from './landingVariant';
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
@@ -15,7 +23,7 @@ export const LANDING_HTML_ATTR = 'data-dr56';
  * specialty list does not jump when they arrive after hydration (CLS 0.5–0.7 without it, 2026-10-28).
  * The blocks themselves stay client-only: the CDN shares this HTML between both arms.
  */
-export const landingReserveScript = (percent: number): string =>
+export const landingReserveScript = (percent: number, national = false): string =>
   // `noModule` = a browser that also runs the Next bundles; an older one would keep the room empty forever.
   `(function(){try{if(!('noModule' in HTMLScriptElement.prototype))return;if(${JSON.stringify(
     LANDING_HOSTS,
@@ -24,6 +32,8 @@ export const landingReserveScript = (percent: number): string =>
   `var p=location.search.match(/[?&]${LANDING_PREVIEW_PARAM}=([01])(?:&|$)/);if(p)document.cookie='${LANDING_PREVIEW_COOKIE}='+(p[1]==='1'?'1; path=/; max-age=${
     LANDING_PREVIEW_DAYS * 86400
   }':'; path=/; max-age=0')+'; samesite=lax';var c=document.cookie,g=function(n){var m=c.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null};` +
+  // All Iran: a saved city (or «اطراف من») is sent on to that city by the page, never shown this landing.
+  (national ? `if(g('new-city'))return;` : '') +
   `var on=g('${LANDING_PREVIEW_COOKIE}')==='1';if(!on){var ua=navigator.userAgent.toLowerCase(),` +
   `pwa=matchMedia('(display-mode: standalone)').matches||document.referrer.indexOf('android-app://')>-1||document.referrer.indexOf('ios-app://')>-1,` +
   `wv=!pwa&&((ua.indexOf('android')>-1&&ua.indexOf('wv')>-1)||(ua.indexOf('iphone')>-1&&ua.indexOf('safari')<0)),t=g('terminal_id');` +
@@ -39,23 +49,33 @@ export const landingReserveScript = (percent: number): string =>
 const FIRST_ROW = '23.25rem';
 /** v1.8: the online landing's trust line under the quick actions (one 20px line and the 16px gap above it). */
 const TRUST_LINE = '36px';
+/** v1.9: the city box of the general nationwide landing (title, one row of chips, padding, and the gap above it). */
+const CITIES_BOX = '124px';
 const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(406px + ${FIRST_ROW})}
-html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:calc(406px + ${TRUST_LINE} + ${FIRST_ROW})}
-@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:calc(426px + ${TRUST_LINE} + ${FIRST_ROW})}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city],html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_ir]{min-height:calc(406px + ${TRUST_LINE} + ${FIRST_ROW})}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=general_ir]{min-height:calc(406px + ${TRUST_LINE} + ${CITIES_BOX} + ${FIRST_ROW})}
+@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city],html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_ir]{min-height:calc(426px + ${TRUST_LINE} + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=general_ir]{min-height:calc(426px + ${TRUST_LINE} + ${CITIES_BOX} + ${FIRST_ROW})}}
 `;
 
-/** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */
-export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
+/**
+ * The landing of this address as the server can know it (no cookie, no store): `landingTemplate` without the saved
+ * city. The page uses it to keep the room and to mark what the arm hides; the browser decides the rest.
+ */
+export const useLandingPage = () => {
   const { isLanding, isLoading } = useSearch();
   const {
-    query: { params, turn_type },
+    query: { params, ...query },
   } = useSearchRouter();
-  const citySlug = (params as string[] | undefined)?.[0];
-  if (!isLanding || !citySlug || citySlug === 'ir') return <>{children}</>;
-  const template = turn_type === 'consult' ? 'consult_city' : 'presence_city';
+  return { template: landingTemplate({ params, query, isLanding }), isLoading };
+};
+
+/** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult) and on all Iran. */
+export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
+  const { template, isLoading } = useLandingPage();
+  if (!template) return <>{children}</>;
   return (
     // `hidden` keeps it out of the parent's space-y spacing for everyone outside the arm. While a client-side
     // search loads, `isLanding` is only a guess and the blocks are not drawn: no room then (a quick action like
@@ -64,7 +84,9 @@ export const LandingV0Slot = ({ children }: { children: ReactNode }) => {
     <div hidden data-dr56-slot={isLoading ? undefined : template}>
       <style dangerouslySetInnerHTML={{ __html: RESERVE_CSS }} />
       <script
-        dangerouslySetInnerHTML={{ __html: landingReserveScript(parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT)) }}
+        dangerouslySetInnerHTML={{
+          __html: landingReserveScript(parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT), isNationalTemplate(template)),
+        }}
       />
       {children}
     </div>

@@ -19,8 +19,14 @@ import { getCookie } from 'cookies-next';
 import getConfig from 'next/config';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
+import { ComponentType, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import {
+  CITIES_TITLE,
+  CITIES_VISIBLE,
+  generalQuickActions,
+  LANDING_CITIES,
+  nationalConsultQuickActions,
   consultQuickActions,
   consultSymptoms,
   blockPosition,
@@ -42,7 +48,7 @@ import {
   SYMPTOM_TITLE,
 } from './landingContent';
 import { LandingRows, TrustLine } from './landingRows';
-import { BoxItem, ItemsBox } from './landingTiles';
+import { BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -53,6 +59,7 @@ import {
   isLandingPreview,
   LANDING_PREVIEW_COOKIE,
   LandingArm,
+  landingTemplate,
   landingUrl,
   landingVariant,
   parseLandingPercent,
@@ -80,25 +87,44 @@ const useLandingContext = () => {
     query: { params, ...query },
   } = useSearchRouter();
   const isConsult = query.turn_type === 'consult';
-  // The city comes from the URL only: /s/?turn_type=consult is a landing too, and the store would
-  // hand it the visitor's saved city. v0 covers /s/<city>/ (with or without ?turn_type=consult).
-  const citySlug = (params as string[] | undefined)?.[0];
+  // The city comes from the URL only: the store would hand /s/?turn_type=consult the visitor's saved city.
+  const urlCity = (params as string[] | undefined)?.[0];
   const partnerKey = useCustomize(state => state.customize?.partnerKey);
   const mainSite = typeof window !== 'undefined' && isLandingHost(window.location.hostname) && !partnerKey;
-  const eligiblePage = mainSite && isLanding && !isLoading && !!citySlug && citySlug !== 'ir';
-  const template = isConsult ? 'consult_city' : 'presence_city';
   const storeCity = useSearchStore(state => state.city);
+  const geoLocation = useSearchStore(state => state.geoLocation);
+  // All Iran is the landing only of a visitor the page keeps there: a saved city (cookie or store, read before the
+  // search box copies the cookie into the store) or «اطراف من» sends /s/ on to that city or to the list around them.
+  const savedCity =
+    !!getCookie('new-city') || (!!storeCity?.en_slug && storeCity.en_slug !== 'ir') || !!storeCity?.is_aroundme || !!geoLocation;
+  const template = landingTemplate({ params, query, isLanding, savedCity });
+  const national = template === 'general_ir' || template === 'consult_ir';
+  const eligiblePage = mainSite && !isLoading && !!template;
+  // Every request of a nationwide landing goes to `ir` (the API's all-Iran route, the same answer as no route).
+  const citySlug = national ? 'ir' : String(urlCity ?? '');
   const categories = ((result ?? []) as unknown as { type?: string; title?: string; url?: string; count?: number }[]).filter(
     r => r?.type === 'group_expertise',
   );
   // Titles say the city («پزشکان عمومی منتخب تهران»). The city table comes from a separate request; until it
   // arrives, the saved city of the same slug, or the name every specialty card of this landing ends with.
-  const cityName = String(
-    searchCity?.name ||
-      (storeCity?.en_slug === citySlug ? storeCity?.name : '') ||
-      commonSuffix(categories.map(c => String(c.title ?? ''))),
-  ).trim();
-  return { eligiblePage, isLoading, isConsult, citySlug: citySlug as string, template, cityName, categories };
+  // All Iran names no city anywhere.
+  const cityName = national
+    ? ''
+    : String(
+        searchCity?.name ||
+          (storeCity?.en_slug === citySlug ? storeCity?.name : '') ||
+          commonSuffix(categories.map(c => String(c.title ?? ''))),
+      ).trim();
+  return {
+    eligiblePage,
+    isLoading,
+    isConsult,
+    national,
+    citySlug,
+    template: (template ?? (isConsult ? 'consult_city' : 'presence_city')) as string,
+    cityName,
+    categories,
+  };
 };
 
 /** «قلب و عروق تهران», «پوست و مو تهران» ⇒ «تهران» (whole words only; '' when they share none). */
@@ -191,9 +217,12 @@ const LandingLink = ({
 );
 
 export const LandingV0Top = () => {
-  const { eligiblePage, isLoading, isConsult, citySlug, template, cityName, categories } = useLandingContext();
+  const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   const router = useRouter();
+  // general = all Iran without turn_type: no city, so the online rows and a box that asks for the city
+  const general = national && !isConsult;
+  const [citySheet, setCitySheet] = useState(0);
   const geoPending = useRef(false);
   const [geoState, setGeoState] = useState<'idle' | 'wait' | 'denied' | 'failed'>('idle');
   const setCity = useSearchStore(state => state.setCity);
@@ -202,10 +231,16 @@ export const LandingV0Top = () => {
   // twice in dev: the ref keeps it to one landing_view per landing.
   const sent = useRef<string | null>(null);
 
-  const actions = isConsult ? consultQuickActions : presenceQuickActions;
+  const actions = national
+    ? isConsult
+      ? nationalConsultQuickActions
+      : generalQuickActions
+    : isConsult
+    ? consultQuickActions
+    : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
-  const blocks = landingBlocks(isConsult);
-  const viewKey = arm ? `${arm}:${citySlug}:${isConsult}` : null;
+  const blocks = landingBlocks(isConsult, national);
+  const viewKey = arm ? `${arm}:${template}:${citySlug}` : null;
   const cta = currentCtaStyle(arm);
 
   useEffect(() => {
@@ -226,7 +261,11 @@ export const LandingV0Top = () => {
   if (arm !== 'v0' && arm !== 'preview') return null;
   const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta };
 
-  const base = `/s/${citySlug}/`;
+  // All Iran: links to its root go to /s/ (the server sends /s/ir/ there with a redirect); a specialty page is
+  // /s/ir/exp-<slug>/ (live 2026-10-31: «ارتوپد» 3,747 doctors in person, 143 online).
+  const base = national ? '/s/' : `/s/${citySlug}/`;
+  const pageBase = `/s/${citySlug}/`;
+  const pos = (blockId: string) => blockPosition(isConsult, blockId, national);
   const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // The specialties people ask for most (by search volume), right under the first doctor row (owner, 2026-10-29: the
   // first doctor right after the symptoms); who knows what they need picks it here, who does not starts above.
@@ -247,14 +286,14 @@ export const LandingV0Top = () => {
     label: sp.label,
     // its own page when it has one (a `?text=` search canonicalises to the city root); online keeps turn_type
     href: sp.slug
-      ? landingUrl(`${base}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
+      ? landingUrl(`${pageBase}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
       : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
     icon: sp.icon,
   }));
   // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
   // in a sideways strip, the whole list in «مشاهده همه».
   const specialtiesBox = (
-    <Impression ctx={ctx} blockId="specialties" position={blockPosition(isConsult, 'specialties')}>
+    <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
       <ItemsBox
         title={SPECIALTIES_TITLE}
         items={specialtyItems}
@@ -268,33 +307,34 @@ export const LandingV0Top = () => {
   );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
   // 60 chips came before the first doctor).
-  const servicesBoxes = isConsult ? null : (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-      {serviceGroups.map(group => (
-        <Impression
-          key={group.id}
-          ctx={ctx}
-          blockId={`services_${group.id}`}
-          position={blockPosition(isConsult, `services_${group.id}`)}
-          className="h-full min-w-0"
-        >
-          <ItemsBox
-            title={group.label}
-            items={group.items.map((service, i) => ({
-              id: service,
-              label: service,
-              href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
-            }))}
-            kind="chips"
-            testId={`landing-services-${group.id}`}
-            className="h-full"
-            onItem={clickOf(`services_${group.id}`, 'service')}
-            onOpenAll={expandOf(`services_${group.id}`)}
-          />
-        </Impression>
-      ))}
-    </div>
-  );
+  const servicesBoxes =
+    isConsult || national ? null : (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {serviceGroups.map(group => (
+          <Impression
+            key={group.id}
+            ctx={ctx}
+            blockId={`services_${group.id}`}
+            position={pos(`services_${group.id}`)}
+            className="h-full min-w-0"
+          >
+            <ItemsBox
+              title={group.label}
+              items={group.items.map((service, i) => ({
+                id: service,
+                label: service,
+                href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+              }))}
+              kind="chips"
+              testId={`landing-services-${group.id}`}
+              className="h-full"
+              onItem={clickOf(`services_${group.id}`, 'service')}
+              onOpenAll={expandOf(`services_${group.id}`)}
+            />
+          </Impression>
+        ))}
+      </div>
+    );
   const symptomItems: BoxItem[] = symptoms.map((symptom, i) => ({
     id: symptom,
     label: symptom,
@@ -307,13 +347,42 @@ export const LandingV0Top = () => {
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
-      <Impression ctx={ctx} blockId="quick_actions" position={blockPosition(isConsult, 'quick_actions')}>
+      <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
         <div className="flex space-s-1 pb-1 md:space-s-3">
           {actions.map((action, i) => {
             const Icon = ICONS[action.icon];
             // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
             // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.
             if (action.geo && !hasTouchLocation()) return null;
+            if (action.city) {
+              // In person needs a city: the city sheet (the same list as the city box of the general landing).
+              return (
+                <button
+                  type="button"
+                  key={action.id}
+                  aria-haspopup="dialog"
+                  data-testid="landing-city-action"
+                  onClick={() => {
+                    track('landing_item_click', {
+                      ...ctx,
+                      block_id: 'quick_actions',
+                      item_type: 'action',
+                      item_id: action.id,
+                      item_position: i + 1,
+                    });
+                    setCitySheet(n => n + 1);
+                  }}
+                  className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                >
+                  <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                    <Icon className="w-6 h-6" />
+                  </span>
+                  <Text fontSize="xs" fontWeight="semiBold">
+                    {action.label}
+                  </Text>
+                </button>
+              );
+            }
             if (action.geo) {
               // «اطراف من» of the city box: the browser's location as lat/lon on the city list.
               const goNearMe = () => {
@@ -414,10 +483,13 @@ export const LandingV0Top = () => {
         )}
       </Impression>
 
-      {/* True claims only, right under the quick actions (owner, 2026-10-31); online only (landingContent TRUST_ONLINE) */}
-      {isConsult && <TrustLine isConsult={isConsult} ctx={ctx} />}
+      {/* True claims only, right under the quick actions (owner, 2026-10-31); online only (landingContent TRUST_ONLINE).
+          All Iran without turn_type puts the online visit first, so the online count is true there too. */}
+      {(isConsult || general) && <TrustLine isConsult position={pos('trust')} ctx={ctx} />}
 
-      <Impression ctx={ctx} blockId="symptom" position={blockPosition(isConsult, 'symptom')}>
+      {national && <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />}
+
+      <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
           title={SYMPTOM_TITLE}
           items={symptomItems}
@@ -434,6 +506,7 @@ export const LandingV0Top = () => {
       {specialtiesBox}
 
       <LandingRows
+        national={national}
         citySlug={citySlug}
         cityName={cityName}
         isConsult={isConsult}
@@ -442,6 +515,64 @@ export const LandingV0Top = () => {
         services={servicesBoxes}
       />
     </div>
+  );
+};
+
+/**
+ * All Iran: where the visitor wants an in-person visit. General landing: a box of chips under the trust line, whose
+ * «مشاهده همه» is the sheet; online landing: the sheet only, opened by «نوبت حضوری». Capitals first (largest first),
+ * then every other city of the site's city table (the request the search page makes already) by name.
+ */
+const NationalCities = ({ ctx, box, openSignal, position }: { ctx: LandingCtx; box: boolean; openSignal: number; position: number }) => {
+  const cityTable = useGetBaseInfo({ table: ['city', 'province'] });
+  const items: BoxItem[] = useMemo(() => {
+    // a slug is a path segment («ardestān» too: the site's own, live 2026-10-31), so only a separator rules one out
+    const rest = ((cityTable.data?.data?.result?.city ?? []) as { name?: string; en_slug?: string }[])
+      .filter(c => c?.name && c?.en_slug && !/[\s/?#]/.test(c.en_slug) && !LANDING_CITIES.some(k => k.slug === c.en_slug))
+      .map(c => ({ name: String(c.name), slug: String(c.en_slug) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    return [...LANDING_CITIES, ...rest].map((c, i) => ({
+      id: c.slug,
+      label: c.name,
+      href: landingUrl(`/s/${encodeURIComponent(c.slug)}/`, {}, 'cities', i + 1),
+    }));
+  }, [cityTable.data]);
+  // Which opener the sheet last had: the box's «مشاهده همه», or «نوبت حضوری» (the only one on the online landing).
+  const opener = useRef<'all' | 'quick_actions'>(box ? 'all' : 'quick_actions');
+  const lastSignal = useRef(openSignal);
+  if (openSignal > lastSignal.current) {
+    lastSignal.current = openSignal;
+    opener.current = 'quick_actions';
+  }
+  const onItem = (item: BoxItem, i: number, fromAll: boolean) =>
+    track('landing_item_click', {
+      ...ctx,
+      block_id: 'cities',
+      item_type: 'city',
+      item_id: item.id,
+      item_position: i,
+      target_url: item.href,
+      // from the box's «مشاهده همه», or the sheet «نوبت حضوری» opened
+      ...(fromAll ? { via: opener.current } : {}),
+    });
+  if (!box)
+    return <ItemsSheet title={CITIES_TITLE} items={items} kind="chips" testId="landing-cities" openSignal={openSignal} onItem={onItem} />;
+  return (
+    <Impression ctx={ctx} blockId="cities" position={position}>
+      <ItemsBox
+        title={CITIES_TITLE}
+        items={items}
+        kind="chips"
+        visible={CITIES_VISIBLE}
+        testId="landing-cities"
+        openSignal={openSignal}
+        onItem={onItem}
+        onOpenAll={() => {
+          opener.current = 'all';
+          track('landing_expand', { ...ctx, block_id: 'cities' });
+        }}
+      />
+    </Impression>
   );
 };
 
