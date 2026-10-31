@@ -41,6 +41,8 @@ const changedTitles: { [key: string]: string } = {
 
 export const FilterChip = (props: FilterProps) => {
   const { handleClick = () => {}, removable, name, title, icon, isActive } = props;
+  // نقطهٔ سبز کنار «فقط پزشکان آنلاین»: همان نشانهٔ حضور آنلاین روی کارت‌ها.
+  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   const { removeFilter } = useFilterChange();
 
   const handleRemove = (ev: MouseEvent) => {
@@ -50,7 +52,7 @@ export const FilterChip = (props: FilterProps) => {
 
   return (
     <Chips
-      className={`py-[6px] px-3 border !rounded-3xl flex flex-nowrap gap-1 justify-center items-center ${
+      className={`py-[6px] px-3 border !rounded-lg flex flex-nowrap gap-1 justify-center items-center ${
         isActive ? '!text-primary border-primary bg-[#DBE5FF]' : 'text-slate-600 border-slate-200 bg-white'
       }`}
       icon={icon}
@@ -58,6 +60,7 @@ export const FilterChip = (props: FilterProps) => {
     >
       <div className="flex flex-nowrap justify-center items-center gap-1">
         {title}
+        {showOnlineDot && <span aria-hidden data-testid="online-dot" className="inline-block w-2 h-2 rounded-full bg-green-500" />}
         {removable && (
           <button onClick={handleRemove} aria-label={typeof title === 'string' ? `حذف ${title}` : undefined}>
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
@@ -244,7 +247,7 @@ export const MobileRowFilter = () => {
 
   return (
     <>
-      <div className="p-4 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll">
+      <div className="px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll">
         {navFilters.map((item, index) => (
           <FilterChip key={index} {...item} />
         ))}

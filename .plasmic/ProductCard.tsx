@@ -13,6 +13,11 @@ import { getSpecialtyIcon } from "@/modules/search/functions/specialtyIcon";
 import { isInPersonView } from "@/modules/search/functions/inPersonView";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
+import dynamic from "next/dynamic";
+
+// دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
+const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
 
 /** Rendered card height on mobile (measured 2026-09-26); keeps scroll position stable. */
 const CARD_PLACEHOLDER_HEIGHT = 325;
@@ -67,7 +72,15 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
   }
 
-  return <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug }} {...props} />;
+  const card = <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug, className: styles.compact }} {...props} />;
+  // «ذخیره» و «اشتراک‌گذاری» گوشهٔ بالای کارت (فقط کارت پزشک؛ کارت چت‌بات/متخصص‌آیکون‌دار ندارد).
+  if (!slug || (props as { recordType?: string }).recordType === "application.chatbot") return card;
+  return (
+    <div className="relative w-full">
+      {card}
+      <CardActions slug={slug} title={props.title} />
+    </div>
+  );
 }
 
 const ProductCard = React.forwardRef(ProductCard_);
