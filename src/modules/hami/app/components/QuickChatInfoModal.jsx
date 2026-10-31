@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Modal from "@/common/components/atom/modal";
+import { SettingsButton } from "@/common/components/settings/settingsList";
+import { RowSwitch } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import classNames from "@/common/utils/classNames";
 import { getQuickChatStatus, updateQuickChatStatus } from "../api/quickChat";
 import {
@@ -32,7 +34,7 @@ const MODAL_TITLE = (
     <span>گفت‌وگوی سریع</span>
   </span>
 );
-const VALUE_CLS = "m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800";
+const VALUE_CLS = "m-0 whitespace-pre-wrap break-words text-[15px] leading-7 text-[#222]";
 
 export function isQuickChatAssigneeViewer(ticket, currentUserRemoteId) {
   return canManageQuickChatStatus(ticket, currentUserRemoteId);
@@ -52,13 +54,9 @@ export function QuickChatGuestInfoModal({ open, onClose }) {
     <Modal name="quick-chat-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات گفت‌وگوی سریع">
         <p className={VALUE_CLS}>{QUICK_CHAT_LIST_GUEST_INFO}</p>
-        <button
-          type="button"
-          className="mt-4 block w-full cursor-pointer rounded-xl border-0 bg-primary px-3.5 py-3 text-sm font-medium text-white transition active:opacity-90"
-          onClick={onClose}
-        >
+        <SettingsButton className="mt-4" onClick={onClose}>
           متوجه شدم
-        </button>
+        </SettingsButton>
       </div>
     </Modal>
   );
@@ -141,43 +139,19 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
                     : QUICK_CHAT_STATUS_DISABLED_DESC}
               </p>
             </div>
-            <span
-              className={classNames(
-                "hidden",
-                statusLoading
-                  ? "border-blue-200 bg-blue-100 text-blue-900"
-                  : quickChatStatus
-                    ? "border-green-300 bg-green-100 text-green-800"
-                    : "border-red-200 bg-red-100 text-red-700"
-              )}
-            >
-              {statusLoading ? "در حال بررسی" : quickChatStatus ? "فعال" : "غیرفعال"}
-            </span>
             <div className="inline-flex items-center gap-2">
-              <button
-                type="button"
-                className={classNames(
-                  "h-6 w-10 cursor-pointer rounded-full border-0 p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-70",
-                  quickChatStatus ? "bg-primary" : "bg-slate-300"
-                )}
-                onClick={handleToggleQuickChatStatus}
-                disabled={quickChatStatusLoading || quickChatStatusSaving || quickChatStatus == null}
-                aria-pressed={!!quickChatStatus}
-                aria-label="تغییر وضعیت گفت‌وگوی سریع"
-              >
-                <span
-                  className={classNames(
-                    "block h-5 w-5 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.2)] transition-transform",
-                    quickChatStatus ? "-translate-x-4" : "translate-x-0"
-                  )}
-                />
-              </button>
               {quickChatStatusSaving && (
                 <span
                   className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary"
                   aria-label="در حال به‌روزرسانی"
                 />
               )}
+              <RowSwitch
+                checked={!!quickChatStatus}
+                disabled={quickChatStatusLoading || quickChatStatusSaving || quickChatStatus == null}
+                label="تغییر وضعیت گفت‌وگوی سریع"
+                onChange={handleToggleQuickChatStatus}
+              />
             </div>
           </div>
         )}

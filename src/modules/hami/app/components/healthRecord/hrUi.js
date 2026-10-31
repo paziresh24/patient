@@ -20,12 +20,12 @@ export const notifySuccess = (message) => {
   toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message);
 };
 
-/** The site's flat white card: rounded-2xl, hairline border, sits on slate-100. */
-export const CARD = "overflow-hidden rounded-2xl border border-slate-200 bg-white";
+/** The settings card: white, no border, sits on the settings grey. */
+export const CARD = "overflow-hidden rounded-[14px] bg-white";
 
 export const HR = {
   // ---- page frame ----
-  page: "min-h-full overflow-x-hidden bg-slate-100 pb-[calc(96px+env(safe-area-inset-bottom,0px))] text-slate-900",
+  page: "min-h-full overflow-x-hidden bg-[#F2F2F2] pb-[calc(96px+env(safe-area-inset-bottom,0px))] text-slate-900",
   top: "sticky top-0 z-10 bg-white",
   inner: "mx-auto w-full max-w-[760px]",
   body: "mx-auto flex w-full max-w-[760px] flex-col gap-4 px-3 pt-3 md:px-4 md:pt-5",
@@ -46,7 +46,7 @@ export const HR = {
   // ---- row groups ----
   block: "flex flex-col gap-1.5",
   blockHead: "flex items-center justify-between px-1",
-  blockTitle: "m-0 text-sm font-medium text-primary",
+  blockTitle: "m-0 px-3 text-[13px] font-semibold leading-5 text-primary",
   group: cn("m-0 list-none p-0", CARD),
   row: "relative flex min-h-[60px] items-center gap-1 pe-2 before:pointer-events-none before:absolute before:end-0 before:start-[68px] before:top-0 before:h-px before:bg-slate-100 before:content-[''] first:before:hidden has-[>button[data-hit]:not(:disabled)]:hover:bg-slate-50",
   rowStack: "flex-wrap",
@@ -55,8 +55,8 @@ export const HR = {
   rowButton: "flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2.5 text-start text-inherit hover:bg-slate-50",
   rowDetail: "basis-full px-4 pb-3.5 ps-[68px]",
   rowMain: "flex min-w-0 flex-1 flex-col gap-0.5",
-  rowTitle: "text-[15px] font-semibold leading-[1.6] text-slate-900 [overflow-wrap:anywhere]",
-  rowMeta: "text-[13px] leading-[1.6] text-slate-500",
+  rowTitle: "text-[15px] font-normal leading-[1.6] text-[#222] [overflow-wrap:anywhere]",
+  rowMeta: "text-[12.5px] leading-5 text-[#767c86]",
   caret: "me-1.5 flex-none text-slate-400 transition-transform",
   caretOpen: "rotate-180",
   note: "whitespace-pre-wrap text-sm leading-[1.9] text-slate-900",
@@ -134,7 +134,7 @@ export const HR = {
   field: "flex min-w-0 flex-col gap-1.5",
   fieldLabel: "text-[13px] font-semibold text-slate-500",
   input:
-    "min-h-[46px] w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10",
+    "min-h-[46px] w-full rounded-[12px] border-0 bg-[#F2F2F2] px-3 py-2.5 text-[15px] text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/10",
   textarea: "resize-y leading-[1.9]",
   pair: "grid grid-cols-2 gap-2.5",
   date: "grid grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,1fr)] gap-2",
@@ -179,7 +179,7 @@ export const HR = {
   muted: "text-xs text-slate-500",
   fileLine: "mt-[3px] px-1.5 text-[11.5px] text-slate-500 opacity-85",
   fileLineOpen: "p-0 text-primary",
-  profile: "flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3.5",
+  profile: "flex flex-col gap-3 rounded-[14px] bg-white px-4 py-3.5",
   profileLink: "flex items-center justify-between gap-2 text-inherit no-underline",
   profileText: "flex flex-col gap-0.5",
   profileTitle: "text-[15px] font-bold",

@@ -14,8 +14,7 @@ import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
-import Button from "@/common/components/atom/button";
-import TextField from "@/common/components/atom/textField";
+import { SettingsButton, SettingsInput } from "@/common/components/settings/settingsList";
 import { getApiUrl } from "../api/client";
 import { usePresence } from "../context/PresenceContext";
 import { useTyping } from "../context/TypingContext";
@@ -34,7 +33,7 @@ import { EasybookPaidBadge } from "./EasybookPaidIndicator";
 import { MarhamIndicatorBadge, QuickChatIndicatorBadge } from "./ChatPageIndicators";
 import BlockUserForm from "./BlockUserForm";
 import TransferChatForm from "./TransferChatForm";
-import ChatLifecycleUserOverrideScreen from "./ChatLifecycleUserOverrideScreen";
+import ChatLifecycleUserOverrideSheet from "./ChatLifecycleUserOverrideSheet";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
@@ -177,28 +176,25 @@ function ChangeTitleForm({ initialTitle, ticketId, onDone, onClose }) {
   };
 
   return (
-    <form onSubmit={handleSubmit}>
-      <TextField
-        label="عنوان گفتگو"
-        value={value}
-        onChange={(e) => {
-          setValue(e.currentTarget.value);
-          if (error) setError("");
-        }}
-        maxLength={255}
-        autoFocus
-        disabled={saving}
-        error={!!error}
-        helperText={error || undefined}
-      />
-      <div className="mt-4 flex justify-end gap-2">
-        <Button type="button" variant="secondary" size="sm" onClick={onClose} disabled={saving}>
-          انصراف
-        </Button>
-        <Button type="submit" size="sm" loading={saving}>
-          ذخیره
-        </Button>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+      <div className="rounded-[14px] bg-[#F2F2F2]">
+        <SettingsInput
+          aria-label="عنوان گفتگو"
+          value={value}
+          onValueChange={(next) => {
+            setValue(next);
+            if (error) setError("");
+          }}
+          maxLength={255}
+          autoFocus
+          disabled={saving}
+          error={!!error}
+        />
       </div>
+      {error && <p className="m-0 px-1 text-[13px] leading-5 text-red-500">{error}</p>}
+      <SettingsButton type="submit" loading={saving}>
+        ذخیره
+      </SettingsButton>
     </form>
   );
 }
@@ -1100,20 +1096,18 @@ export default function ChatHeader({
         title={confirmCopy.title}
         name="chat-header-confirm"
       >
-        <p className="m-0 text-sm leading-7 text-slate-700">{confirmCopy.body}</p>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setConfirmKind(null)} disabled={confirmBusy}>
-            انصراف
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            theme="error"
+        <p className="m-0 text-[15px] leading-7 text-[#222]">{confirmCopy.body}</p>
+        <div className="mt-4 flex flex-col gap-1">
+          <SettingsButton
+            className="!bg-red-500"
             loading={confirmBusy}
             onClick={confirmKind === "delete" ? runDeleteTicket : runCloseTicket}
           >
             {confirmCopy.confirm}
-          </Button>
+          </SettingsButton>
+          <SettingsButton variant="plain" onClick={() => setConfirmKind(null)} disabled={confirmBusy}>
+            انصراف
+          </SettingsButton>
         </div>
       </Modal>
       <Modal
@@ -1138,7 +1132,7 @@ export default function ChatHeader({
           onClose={() => setChangeTitleOpen(false)}
         />
       </Modal>
-      <ChatLifecycleUserOverrideScreen
+      <ChatLifecycleUserOverrideSheet
         open={lifecycleOverrideOpen}
         onClose={() => setLifecycleOverrideOpen(false)}
         userRemoteId={ticket?.owner?.remote_id}

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { reportExternalReferral } from "../api/externalReferral";
 import toast from "react-hot-toast";
-import Modal from "@/common/components/atom/modal";
-import Button from "@/common/components/atom/button";
+import { SettingsSection } from "@/common/components/settings/settingsList";
 import { toUserMessage } from "../utils/userMessage";
+import AppSheetModal from "./AppSheetModal";
+import ViolationModalActions from "./ViolationModalActions";
+import ViolationModalHeader from "./ViolationModalHeader";
+import ViolationReasonList from "./ViolationReasonList";
 
 const REASONS = [
   { id: "payment", label: "درخواست پرداخت بیرون از حامی" },
@@ -45,41 +48,34 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
   };
 
   return (
-    <Modal name="report-message" isOpen onClose={onClose} title="گزارش یک پیام">
-      <div dir="rtl" role="dialog" aria-modal="true" aria-label="گزارش پیام" className="text-slate-800">
-        <p className="m-0 mb-2 text-sm leading-[1.9]">پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.</p>
+    <AppSheetModal
+      open
+      onClose={onClose}
+      grouped
+      header={<ViolationModalHeader title="گزارش یک پیام" subtitle="فقط به پشتیبانی می‌رسد و پزشک آن را نمی‌بیند" onClose={onClose} />}
+      footer={candidates.length ? <ViolationModalActions submitLabel="ارسال گزارش" submitting={busy} onSubmit={submit} /> : null}
+    >
+      <div className="flex flex-col gap-3" aria-label="گزارش پیام">
+        <p className="m-0 px-4 text-[13px] leading-[1.9] text-[#767c86]">
+          پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.
+        </p>
         {candidates.length === 0 ? (
-          <p className="text-sm leading-[1.9]">پیامی از پزشک برای گزارش نیست.</p>
+          <SettingsSection>
+            <p className="m-0 px-[18px] py-3 text-[15px] leading-6 text-[#222]">پیامی از پزشک برای گزارش نیست.</p>
+          </SettingsSection>
         ) : (
           <>
-            <fieldset className="m-0 my-3 border-0 p-0">
-              <legend className="mb-1 text-sm font-medium text-primary">کدام پیام؟</legend>
-              {candidates.map((m) => (
-                <label key={m.id} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="radio" name="ext-ref-msg" checked={messageId === m.id} onChange={() => setMessageId(m.id)} />
-                  <span>{flat(m.body ?? m.content).slice(0, 90)}</span>
-                </label>
-              ))}
-            </fieldset>
-            <fieldset className="m-0 my-3 border-0 p-0">
-              <legend className="mb-1 text-sm font-medium text-primary">چه شده؟</legend>
-              {REASONS.map((r) => (
-                <label key={r.id} className="flex min-h-11 items-center gap-2 text-sm">
-                  <input type="radio" name="ext-ref-reason" checked={reason === r.id} onChange={() => setReason(r.id)} />
-                  <span>{r.label}</span>
-                </label>
-              ))}
-            </fieldset>
+            <ViolationReasonList
+              label="کدام پیام؟"
+              reasons={candidates.map((m) => ({ id: m.id, label: flat(m.body ?? m.content).slice(0, 90) }))}
+              valueKey="id"
+              value={messageId}
+              onChange={setMessageId}
+            />
+            <ViolationReasonList label="چه شده؟" reasons={REASONS} valueKey="id" value={reason} onChange={setReason} />
           </>
         )}
-        <div className="mb-2 mt-4 flex gap-2">
-          <Button type="button" size="sm" loading={busy} disabled={busy || !messageId} onClick={submit}>
-            ارسال گزارش
-          </Button>
-          <Button type="button" variant="secondary" size="sm" onClick={onClose}>انصراف</Button>
-        </div>
-        <small className="text-xs leading-[1.9] text-slate-500">گزارش شما فقط به پشتیبانی می‌رسد و پزشک آن را نمی‌بیند.</small>
       </div>
-    </Modal>
+    </AppSheetModal>
   );
 }

@@ -3,7 +3,8 @@
  */
 
 import Modal from "@/common/components/atom/modal";
-import Button from "@/common/components/atom/button";
+import { SettingsButton } from "@/common/components/settings/settingsList";
+import { toFaDigits } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import { STORY_PHOTO_RULES } from "../utils/storyPhotoRules";
 
 /**
@@ -32,39 +33,35 @@ export default function StoryPhotoRulesModal({
     <Modal
       isOpen={opened}
       onClose={onDecline}
-      title={<span className="text-red-700">هشدار مهم — قوانین عکس استوری</span>}
+      title="قوانین عکس استوری"
       name="story-photo-rules"
     >
-      <div className="flex flex-col gap-3.5" dir="rtl">
-        <p className="m-0 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold leading-[1.7] text-red-800">
-          قبل از افزودن عکس، هر مورد را جداگانه بخوانید و تأیید کنید.
-        </p>
-
+      <div className="flex flex-col gap-3" dir="rtl">
         <div
-          className="mt-0.5 h-2 w-full overflow-hidden rounded-full bg-slate-200"
+          className="h-1 w-full overflow-hidden rounded-full bg-[#F2F2F2]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress)}
         >
-          <div className="h-full rounded-full bg-red-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-red-500 transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
-        <div className="text-xs font-bold tracking-[0.01em] text-red-700">
-          هشدار {safeIndex + 1} از {total}
+        <p className="m-0 text-[12.5px] leading-5 text-[#767c86]">
+          هشدار {toFaDigits(safeIndex + 1)} از {toFaDigits(total)} — قبل از افزودن عکس، هر مورد را جداگانه بخوانید و تأیید کنید.
+        </p>
+
+        <div key={rule.id}>
+          <h3 className="m-0 mb-1 text-[15px] font-semibold leading-6 text-red-500">{rule.title}</h3>
+          <p className="m-0 text-[15px] leading-7 text-[#222]">{rule.body}</p>
         </div>
 
-        <div className="rounded-2xl border border-red-300 bg-red-50 p-4" key={rule.id}>
-          <h3 className="m-0 mb-2 text-md font-extrabold text-red-800">{rule.title}</h3>
-          <p className="m-0 text-[0.95rem] font-medium leading-[1.85] text-slate-800">{rule.body}</p>
-        </div>
-
-        <div className="mt-1 flex flex-wrap justify-start gap-2.5">
-          <Button type="button" variant="secondary" size="sm" onClick={onDecline}>
-            انصراف
-          </Button>
-          <Button type="button" theme="error" size="sm" onClick={onAcceptStep}>
+        <div className="mt-1 flex flex-col gap-1">
+          <SettingsButton className="!bg-red-500" onClick={onAcceptStep}>
             {isLast ? "متوجه‌ام؛ ادامه می‌دهم" : "متوجه‌ام؛ بعدی"}
-          </Button>
+          </SettingsButton>
+          <SettingsButton variant="plain" onClick={onDecline}>
+            انصراف
+          </SettingsButton>
         </div>
       </div>
     </Modal>

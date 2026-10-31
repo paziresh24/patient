@@ -9,7 +9,8 @@ import { fetchAuthMe, getUserRemoteId } from "../api/authMe";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
-import TextField from "@/common/components/atom/textField";
+import { SettingsButton, SettingsInput } from "@/common/components/settings/settingsList";
+import { SettingsTextArea } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import StoryPhotoRulesModal from "./StoryPhotoRulesModal";
 import {
   STORY_PHOTO_RULES,
@@ -654,24 +655,23 @@ export default function CreateStory() {
         title={isEditingExisting ? "ویرایش متن" : "متن جدید"}
       >
         <div className="flex flex-col gap-3 text-slate-900">
-          <TextField
-            multiLine
-            rows={4}
-            className="resize-none"
-            placeholder="متن را بنویسید... (حداکثر ۱۵۰ کاراکتر، Enter برای خط بعد)"
-            value={editingTextValue}
-            onChange={(e) => {
-              const raw = e.target.value;
-              if (raw.length > MAX_TEXT_BLOCK_LENGTH) {
-                setEditingTextValue(raw.slice(0, MAX_TEXT_BLOCK_LENGTH));
-                toast(TEXT_LIMIT_MESSAGE);
-              } else {
-                setEditingTextValue(raw);
-              }
-            }}
-            autoFocus
-            data-autofocus
-          />
+          <div className="rounded-[14px] bg-[#F2F2F2]">
+            <SettingsTextArea
+              placeholder="متن را بنویسید... (حداکثر ۱۵۰ کاراکتر، Enter برای خط بعد)"
+              value={editingTextValue}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (raw.length > MAX_TEXT_BLOCK_LENGTH) {
+                  setEditingTextValue(raw.slice(0, MAX_TEXT_BLOCK_LENGTH));
+                  toast(TEXT_LIMIT_MESSAGE);
+                } else {
+                  setEditingTextValue(raw);
+                }
+              }}
+              autoFocus
+              data-autofocus
+            />
+          </div>
           <div className="text-xs text-slate-500 text-end" aria-live="polite">
             {editingTextValue.length} / {MAX_TEXT_BLOCK_LENGTH}
           </div>
@@ -735,24 +735,20 @@ export default function CreateStory() {
 
       <Modal isOpen={buttonModalOpen} onClose={closeButtonModal} title="دکمه / لینک">
         <div className="flex flex-col gap-3 text-slate-900">
-          <TextField
-            placeholder="متن دکمه (مثلاً: مشاهده بیشتر)"
-            value={buttonLabel}
-            onChange={(e) => setButtonLabel(e.target.value)}
-          />
-          <TextField
-            placeholder="لینک (مثال: https://example.com)"
-            value={buttonUrl}
-            onChange={(e) => setButtonUrl(e.target.value)}
-            error={!!linkError}
-          />
-          <div className="flex items-center justify-end gap-2.5 mt-1">
-            {(!buttonLabel.trim() || buttonUrl.trim()) && (
-              <button type="button" className={classNames(MODAL_ICON_BTN_CLS, "bg-primary text-white")} onClick={saveButton} aria-label="تأیید">
-                {Icons.save}
-              </button>
-            )}
+          <div className="overflow-hidden rounded-[14px] bg-[#F2F2F2]">
+            <SettingsInput
+              placeholder="متن دکمه (مثلاً: مشاهده بیشتر)"
+              value={buttonLabel}
+              onValueChange={setButtonLabel}
+            />
+            <SettingsInput
+              placeholder="لینک (مثال: https://example.com)"
+              value={buttonUrl}
+              onValueChange={setButtonUrl}
+              error={!!linkError}
+            />
           </div>
+          {(!buttonLabel.trim() || buttonUrl.trim()) && <SettingsButton onClick={saveButton}>تأیید</SettingsButton>}
         </div>
       </Modal>
 

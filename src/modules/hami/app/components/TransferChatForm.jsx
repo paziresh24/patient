@@ -3,7 +3,7 @@
  */
 
 import { useState } from "react";
-import TextField from "@/common/components/atom/textField";
+import { SettingsInput, SettingsSection } from "@/common/components/settings/settingsList";
 import { requestTransferCode, transferTicket } from "../api/ticketTransfer";
 import AppSheetModal from "./AppSheetModal";
 import ViolationModalHeader from "./ViolationModalHeader";
@@ -74,69 +74,65 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
     <AppSheetModal
       open={open}
       onClose={handleClose}
+      grouped
       header={
         <ViolationModalHeader
           tone="block"
           title={toBookedPatient ? "انتقال گفتگو به بیمار" : "انتقال گفتگو به شخص دیگر"}
-          subtitle={challenge ? "کد پیامکی را وارد کنید" : "شماره موبایل گیرنده"}
+          subtitle={challenge ? "کد پیامکی را وارد کنید" : "با تأیید پیامکی"}
           onClose={handleClose}
         />
       }
       footer={
         <ViolationModalActions
-          onCancel={handleClose}
-          cancelLabel="انصراف"
           submitLabel={challenge ? "انتقال گفتگو" : "ارسال کد تأیید"}
           submitting={saving}
           submitType="submit"
           formId="transfer-chat-form"
+          danger={false}
         />
       }
     >
       <form id="transfer-chat-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
-        <section className="flex flex-col gap-2.5">
-          <TextField
-            label={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
+        <SettingsSection
+          title={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
+          footer={`همه پیام‌ها و فایل‌های این گفتگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند. بعد از انتقال، شما دیگر به این گفتگو دسترسی ندارید. انتقال فقط یک بار ممکن است و برگشت ندارد.`}
+        >
+          <SettingsInput
             placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+            aria-label={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
             readOnly={toBookedPatient}
             value={toBookedPatient ? bookedPatientMobile : mobile}
-            onChange={(e) => {
-              setMobile(e.currentTarget.value);
+            onValueChange={(value) => {
+              setMobile(value);
               if (error) setError("");
             }}
             inputMode="numeric"
-            dir={toBookedPatient ? "rtl" : "ltr"}
             disabled={saving || !!challenge}
             autoFocus
           />
-          {challenge && (
-            <TextField
-              label="کد تأیید"
-              helperText={toBookedPatient ? "کدی که به موبایل بیمار پیامک شد. آن را از خودش بگیرید." : "کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."}
+        </SettingsSection>
+        {challenge && (
+          <SettingsSection
+            title="کد تأیید"
+            footer={toBookedPatient ? "کدی که به موبایل بیمار پیامک شد. آن را از خودش بگیرید." : "کدی که به موبایل گیرنده پیامک شد. آن را از خودش بگیرید."}
+          >
+            <SettingsInput
               placeholder="۶ رقم"
+              aria-label="کد تأیید"
               value={code}
-              onChange={(e) => {
-                setCode(e.currentTarget.value);
+              onValueChange={(value) => {
+                setCode(value);
                 if (error) setError("");
               }}
               inputMode="numeric"
-              dir="ltr"
               disabled={saving}
               autoFocus
-              classNameWrapper="mt-3"
             />
-          )}
-        </section>
-        <section className="flex flex-col gap-1.5 px-1">
-          <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">
-            همه پیام‌ها و فایل‌های این گفتگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند.
-          </p>
-          <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">
-            بعد از انتقال، شما دیگر به این گفتگو دسترسی ندارید. انتقال فقط یک بار ممکن است و برگشت ندارد.
-          </p>
-        </section>
+          </SettingsSection>
+        )}
         {error && (
-          <p className="m-0 rounded-xl border border-red-700/15 bg-red-50 px-3 py-2.5 text-[0.85rem] text-red-700" role="alert">
+          <p className="m-0 px-4 text-[13px] leading-5 text-red-500" role="alert">
             {error}
           </p>
         )}

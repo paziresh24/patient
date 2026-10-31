@@ -51,8 +51,8 @@ export default function ViolationModalHeader({
           </div>
         ) : null}
         <div className="min-w-0">
-          <h2 className="m-0 truncate text-[0.98rem] font-medium tracking-tight text-slate-900">{heading}</h2>
-          {sub ? <p className="m-0 mt-0.5 text-xs leading-[1.4] text-slate-500">{sub}</p> : null}
+          <h2 className="m-0 truncate text-[15px] font-semibold leading-6 text-[#222]">{heading}</h2>
+          {sub ? <p className="m-0 truncate text-[12.5px] leading-5 text-[#767c86]">{sub}</p> : null}
         </div>
       </div>
       {onClose ? (

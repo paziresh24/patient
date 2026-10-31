@@ -1,5 +1,6 @@
 import { useState } from "react";
-import classNames from "@/common/utils/classNames";
+import { Ban, Clock } from "lucide-react";
+import { SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
 import {
   BLOCK_DURATION_PRESETS,
   DEFAULT_BLOCK_DURATION_PRESET_ID,
@@ -14,32 +15,11 @@ import {
   reportMessage,
 } from "../api/reportMessage";
 import AppSheetModal from "./AppSheetModal";
-import ClockIcon from "../icons/ClockIcon";
-import BlockIcon from "../icons/BlockIcon";
 import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationReasonList from "./ViolationReasonList";
 import ViolationModalActions from "./ViolationModalActions";
 import ViolationCompanionAction from "./ViolationCompanionAction";
 import { toUserMessage } from "../utils/userMessage";
-
-const CARD = "flex flex-col gap-2.5";
-
-const OPTION =
-  "flex min-h-11 w-full cursor-pointer items-center gap-[0.45rem] rounded-xl border px-[0.55rem] py-[0.45rem] text-start transition-colors enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55";
-const PRESET =
-  "min-h-9 cursor-pointer rounded-xl border px-[0.35rem] py-[0.4rem] text-xs font-semibold leading-[1.3] transition [font-family:inherit] enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55";
-
-function DurationIconTemporary() {
-  return (
-    <ClockIcon className="h-5 w-5" />
-  );
-}
-
-function DurationIconPermanent() {
-  return (
-    <BlockIcon className="h-5 w-5" />
-  );
-}
 
 export function ViolationDurationPicker({
   durationType,
@@ -49,60 +29,42 @@ export function ViolationDurationPicker({
   disabled,
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <span className="mb-0.5 text-xs font-medium text-primary">مدت مسدود کردن</span>
-      <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-[#F2F2F2] p-1" role="radiogroup" aria-label="مدت مسدود کردن">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={durationType === "temporary"}
-          className={classNames(OPTION, durationType === "temporary" ? "border-primary/[0.28] bg-white text-slate-900" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
-          onClick={() => setDurationType("temporary")}
-          disabled={disabled}
-        >
-          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-primary transition-colors", durationType === "temporary" ? "bg-primary/[0.16]" : "bg-primary/10")}>
-            <DurationIconTemporary />
-          </span>
-          <span className="flex min-w-0 flex-col gap-[0.1rem]">
-            <span className="text-[0.8125rem] font-medium leading-[1.3]">موقت</span>
-            <span className={classNames("text-[0.6875rem] leading-[1.35]", durationType === "temporary" ? "text-slate-500" : "text-slate-400")}>با مدت مشخص</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={durationType === "permanent"}
-          className={classNames(OPTION, durationType === "permanent" ? "border-primary/[0.28] bg-white text-slate-900" : "border-transparent bg-transparent text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
-          onClick={() => setDurationType("permanent")}
-          disabled={disabled}
-        >
-          <span className={classNames("flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-red-500 transition-colors", durationType === "permanent" ? "bg-red-500/[0.14]" : "bg-red-500/10")}>
-            <DurationIconPermanent />
-          </span>
-          <span className="flex min-w-0 flex-col gap-[0.1rem]">
-            <span className="text-[0.8125rem] font-medium leading-[1.3]">دائمی</span>
-            <span className={classNames("text-[0.6875rem] leading-[1.35]", durationType === "permanent" ? "text-slate-500" : "text-slate-400")}>تا لغو توسط شما</span>
-          </span>
-        </button>
-      </div>
-      {durationType === "temporary" && (
-        <div className="grid animate-doctor-content-in grid-cols-2 gap-[0.4rem] rounded-xl border border-primary/[0.14] bg-white p-[0.35rem] [@media(min-width:381px)]:grid-cols-4" role="radiogroup" aria-label="مدت موقت">
-          {BLOCK_DURATION_PRESETS.map((preset) => (
-            <button
-              key={preset.id}
-              type="button"
-              role="radio"
-              aria-checked={durationPresetId === preset.id}
-              className={classNames(PRESET, durationPresetId === preset.id ? "border-primary/35 bg-white text-primary" : "border-transparent bg-slate-50/90 text-slate-500 hover:enabled:bg-white hover:enabled:text-slate-900")}
-              onClick={() => setDurationPresetId(preset.id)}
-              disabled={disabled}
-            >
-              {preset.label}
-            </button>
-          ))}
+    <>
+      <SettingsSection title="مدت مسدود کردن" dividers={false}>
+        <div role="radiogroup" aria-label="مدت مسدود کردن">
+          <SettingsRow
+            icon={Clock}
+            iconColor="bg-blue-500"
+            title="موقت"
+            subtitle="بعد از مدت انتخابی برداشته می‌شود"
+            onClick={disabled ? undefined : () => setDurationType("temporary")}
+            end={<SettingsRadio checked={durationType === "temporary"} />}
+          />
+          <SettingsRow
+            icon={Ban}
+            iconColor="bg-red-500"
+            title="دائمی"
+            subtitle="تا وقتی خودتان لغو کنید"
+            onClick={disabled ? undefined : () => setDurationType("permanent")}
+            end={<SettingsRadio checked={durationType === "permanent"} />}
+          />
         </div>
+      </SettingsSection>
+      {durationType === "temporary" && (
+        <SettingsSection title="چه مدت؟" dividers={false}>
+          <div role="radiogroup" aria-label="چه مدت؟">
+            {BLOCK_DURATION_PRESETS.map((preset) => (
+              <SettingsRow
+                key={preset.id}
+                title={preset.label}
+                onClick={disabled ? undefined : () => setDurationPresetId(preset.id)}
+                end={<SettingsRadio checked={durationPresetId === preset.id} />}
+              />
+            ))}
+          </div>
+        </SettingsSection>
       )}
-    </div>
+    </>
   );
 }
 
@@ -208,6 +170,7 @@ export default function BlockUserForm({
     <AppSheetModal
       open={open}
       onClose={onClose}
+      grouped
       header={
         <ViolationModalHeader
           tone="block"
@@ -220,8 +183,6 @@ export default function BlockUserForm({
       }
       footer={
         <ViolationModalActions
-          onCancel={onClose}
-          cancelLabel="انصراف"
           submitLabel={
             alsoReportViolation && canAlsoReport ? "مسدود و گزارش" : "مسدود کردن"
           }
@@ -232,45 +193,38 @@ export default function BlockUserForm({
       }
     >
       <form id="block-user-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
-        <section className={CARD}>
-          <p className="m-0 text-[0.76rem] leading-[1.45] text-slate-500">{blockDurationNotice}</p>
-          <ViolationReasonList
-            name="block-reason"
-            valueKey="id"
-            value={reasonId}
-            onChange={(value) => {
-              setReasonId(value);
-              if (error) setError("");
-            }}
-            disabled={saving}
-            label="دلیل"
-          />
-        </section>
+        <ViolationReasonList
+          valueKey="id"
+          value={reasonId}
+          onChange={(value) => {
+            setReasonId(value);
+            if (error) setError("");
+          }}
+          disabled={saving}
+          label="دلیل"
+          footer={blockDurationNotice}
+        />
 
-        <section className={CARD}>
-          <ViolationDurationPicker
-            durationType={durationType}
-            setDurationType={setDurationType}
-            durationPresetId={durationPresetId}
-            setDurationPresetId={setDurationPresetId}
-            disabled={saving}
-          />
-        </section>
+        <ViolationDurationPicker
+          durationType={durationType}
+          setDurationType={setDurationType}
+          durationPresetId={durationPresetId}
+          setDurationPresetId={setDurationPresetId}
+          disabled={saving}
+        />
 
         {canAlsoReport && (
-          <section className={CARD}>
-            <ViolationCompanionAction
-              variant="report"
-              enabled={alsoReportViolation}
-              onEnabledChange={setAlsoReportViolation}
-              disabled={saving}
-              messagePreview={reportPreview}
-            />
-          </section>
+          <ViolationCompanionAction
+            variant="report"
+            enabled={alsoReportViolation}
+            onEnabledChange={setAlsoReportViolation}
+            disabled={saving}
+            messagePreview={reportPreview}
+          />
         )}
 
         {error && (
-          <p className="m-0 rounded-xl border border-red-700/15 bg-red-50 px-3 py-2.5 text-[0.85rem] text-red-700" role="alert">
+          <p className="m-0 px-4 text-[13px] leading-5 text-red-500" role="alert">
             {error}
           </p>
         )}

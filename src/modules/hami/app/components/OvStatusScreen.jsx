@@ -1,4 +1,4 @@
-import Button from "@/common/components/atom/button";
+import { SettingsButton } from "@/common/components/settings/settingsList";
 
 /**
  * قاب صفحه‌های گذرای ویزیت آنلاین چت‌اول (/chats/ov/start، finish، failed): یک خط وضعیت وسط صفحه
@@ -14,9 +14,9 @@ export default function OvStatusScreen({ message, onRetry = null }) {
     >
       <p className="m-0">{message}</p>
       {onRetry ? (
-        <Button type="button" variant="secondary" size="sm" className="rounded-xl px-5" onClick={onRetry}>
+        <SettingsButton className="max-w-[240px]" onClick={onRetry}>
           تلاش دوباره
-        </Button>
+        </SettingsButton>
       ) : null}
     </div>
   );

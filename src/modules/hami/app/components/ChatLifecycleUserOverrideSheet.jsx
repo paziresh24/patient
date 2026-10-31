@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 import { Hourglass, MessageCircleQuestion, RotateCcw, Trash2, Users } from "lucide-react";
-import { SettingsActionRow, SettingsDone, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
-import { SettingsSubScreen } from "@/common/components/settings/settingsSubScreen";
+import { SettingsActionRow, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
 import { CLOSED_CHAT_MODES } from "@/modules/doctorHome/components/profileSettings/ChatCloseRulesPanel";
 import { LoadFailed, RowsSkeleton, RowSwitch, Stepper, toFaDigits } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import {
@@ -10,11 +8,11 @@ import {
   getChatLifecycleUserOverride,
   updateChatLifecycleUserOverride,
 } from "../api/chatLifecycleSettings";
-import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
-import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import { toUserMessage } from "../utils/userMessage";
-import UserAvatar from "./UserAvatar";
+import AppSheetModal from "./AppSheetModal";
+import ViolationModalActions from "./ViolationModalActions";
+import ViolationModalHeader from "./ViolationModalHeader";
 
 const FIELDS = [
   "auto_close_idle_hours",
@@ -43,11 +41,11 @@ function StepRow({ label, value, min, max, unit, onChange, onReset }) {
 }
 
 /**
- * Chat header → «تنظیمات بستن برای این کاربر»: the rules of the profile's «بستن گفت‌وگو» for one
+ * Chat header → «تنظیمات بستن برای این کاربر» (a sheet over the chat): the rules of the profile's «بستن گفت‌وگو» for one
  * person. A field left null follows the doctor's general setting. The chat's total lifetime stays
  * shown but not editable here (the service does not take it per user yet).
  */
-function Screen({ userRemoteId, userDisplayName, onClose }) {
+export default function ChatLifecycleUserOverrideSheet({ open, onClose, userRemoteId, userDisplayName }) {
   const [effective, setEffective] = useState(null);
   const [form, setForm] = useState({});
   const [hasOverride, setHasOverride] = useState(false);
@@ -69,8 +67,10 @@ function Screen({ userRemoteId, userDisplayName, onClose }) {
   }, [userRemoteId]);
 
   useEffect(() => {
+    if (!open) return;
+    setEffective(null);
     load();
-  }, [load]);
+  }, [open, load]);
 
   const set = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const value = (field) => form[field] ?? effective?.[field];
@@ -112,24 +112,22 @@ function Screen({ userRemoteId, userDisplayName, onClose }) {
       : `${toFaDigits(lifetimeHours)} ساعت`;
 
   return (
-    <SettingsSubScreen title="تنظیمات بستن برای این کاربر" onBack={onClose}>
-      {ready && <SettingsDone label="ذخیره" loading={saving} onClick={save} />}
-      <div className="flex flex-col gap-3">
-        <SettingsSection footer="این تنظیمات فقط برای همین نفر اعمال می‌شود و برای بقیه همان تنظیمات کلی پروفایل می‌ماند.">
-          <div className="flex min-h-[64px] items-center gap-3 px-4 py-2">
-            <UserAvatar
-              remoteId={userRemoteId}
-              fullName={userDisplayName || ""}
-              avatarUrl={userRemoteId != null ? getPazireshAvatarUrl(userRemoteId) : undefined}
-              className="size-11 shrink-0"
-              alt={userDisplayName || "آواتار کاربر"}
-            />
-            <span className="min-w-0 truncate text-[15px] font-medium leading-6 text-[#222]">
-              {userDisplayName || `کاربر ${userRemoteId}`}
-            </span>
-          </div>
-        </SettingsSection>
-
+    <AppSheetModal
+      open={open}
+      onClose={onClose}
+      grouped
+      header={
+        <ViolationModalHeader
+          remoteId={userRemoteId}
+          fullName={userDisplayName || `کاربر ${userRemoteId}`}
+          title="بستن گفت‌وگو"
+          subtitle="فقط برای همین کاربر"
+          onClose={onClose}
+        />
+      }
+      footer={ready ? <ViolationModalActions danger={false} submitLabel="ذخیره" submitting={saving} onSubmit={save} /> : null}
+    >
+      <div className="flex flex-col gap-3 pb-1">
         {failed ? (
           <LoadFailed onRetry={load} />
         ) : !ready ? (
@@ -227,16 +225,6 @@ function Screen({ userRemoteId, userDisplayName, onClose }) {
           </>
         )}
       </div>
-    </SettingsSubScreen>
-  );
-}
-
-/** Over the whole app, like the profile's settings screens (the chat page clips what is inside it). */
-export default function ChatLifecycleUserOverrideScreen({ open, onClose, userRemoteId, userDisplayName }) {
-  useBrowserBackToClose(open, onClose, "chat-lifecycle-user");
-  if (!open || typeof document === "undefined") return null;
-  return createPortal(
-    <Screen userRemoteId={userRemoteId} userDisplayName={userDisplayName} onClose={onClose} />,
-    document.body,
+    </AppSheetModal>
   );
 }

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import classNames from "@/common/utils/classNames";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
+import { SETTINGS_PAGE_BG } from "@/common/components/settings/settingsList";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import { useTopOverlayHeight } from "../hooks/useTopOverlayHeight";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
@@ -31,9 +32,6 @@ export const TOP_OVERLAY_CLASS =
 /** پوسته‌ی همه‌ی صفحه‌های اطلاع‌رسانی: همان زمینه‌ی گفتگو. */
 export const ANNOUNCEMENTS_PAGE_CLASS = "relative h-full w-full overflow-hidden bg-[#efeff4] text-slate-900";
 
-/** کارتِ سفیدِ فرم‌ها در صفحه‌های فرعی */
-export const SUBPAGE_CARD_CLASS = "flex flex-col gap-3.5 rounded-[14px] bg-white px-4 py-3.5";
-
 /** متنِ وسط‌چینِ «اجازه ندارید / پیدا نشد» */
 export const SUBPAGE_DENIED_CLASS = "mt-6 self-center text-center text-[13px] text-slate-500";
 
@@ -44,13 +42,13 @@ export const SUBPAGE_DENIED_CLASS = "mt-6 self-center text-center text-[13px] te
 export function AnnouncementsSubpage({ className = "", title, subtitle, onBack, children }) {
   const [overlayRef, overlayHeight] = useTopOverlayHeight();
   return (
-    <div className={classNames(ANNOUNCEMENTS_PAGE_CLASS, className)} dir="rtl" style={{ "--top-overlay-height": `${overlayHeight}px` }}>
+    <div className={classNames(ANNOUNCEMENTS_PAGE_CLASS, SETTINGS_PAGE_BG, className)} dir="rtl" style={{ "--top-overlay-height": `${overlayHeight}px` }}>
       <div className={TOP_OVERLAY_CLASS} ref={overlayRef}>
         <AnnouncementsHeader title={title} subtitle={subtitle} onBack={onBack} alwaysShowBack />
       </div>
       <div className="absolute inset-0 z-[1] overflow-hidden">
         <div className="absolute inset-0 box-border overflow-y-auto overscroll-contain px-2.5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-3.5">{children}</div>
+          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-3">{children}</div>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import Modal from "@/common/components/atom/modal";
+import { SettingsButton } from "@/common/components/settings/settingsList";
 import {
   MARHAM_DOCTOR_URL,
   MARHAM_LIST_GUEST_INFO,
@@ -32,12 +33,12 @@ export function MarhamInfoModal({ open, onClose }) {
   return (
     <Modal name="marham-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات مَرهَم">
-        <p className="m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800">{MARHAM_TICKET_CONTEXT}</p>
+        <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-7 text-[#222]">{MARHAM_TICKET_CONTEXT}</p>
         <a
           href={MARHAM_DOCTOR_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex w-full items-center justify-center rounded-xl border-0 bg-green-600 px-3.5 py-3 text-sm font-medium text-white no-underline transition active:opacity-90"
+          className="mt-4 flex h-12 w-full items-center justify-center rounded-[12px] bg-green-600 text-[15px] font-medium text-white no-underline active:opacity-85"
         >
           ورود به صفحه مَرهَم
         </a>
@@ -52,14 +53,10 @@ export function MarhamGuestInfoModal({ open, onClose }) {
   return (
     <Modal name="marham-info" isOpen={!!open} onClose={onClose} title={MODAL_TITLE}>
       <div dir="rtl" role="dialog" aria-label="اطلاعات مَرهَم">
-        <p className="m-0 whitespace-pre-wrap break-words text-sm leading-[1.65] text-slate-800">{MARHAM_LIST_GUEST_INFO}</p>
-        <button
-          type="button"
-          className="mt-4 block w-full cursor-pointer rounded-xl border-0 bg-green-600 px-3.5 py-3 text-sm font-medium text-white transition active:opacity-90"
-          onClick={onClose}
-        >
+        <p className="m-0 whitespace-pre-wrap break-words text-[15px] leading-7 text-[#222]">{MARHAM_LIST_GUEST_INFO}</p>
+        <SettingsButton className="mt-4 !bg-green-600" onClick={onClose}>
           متوجه شدم
-        </button>
+        </SettingsButton>
       </div>
     </Modal>
   );

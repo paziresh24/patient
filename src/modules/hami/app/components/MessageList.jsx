@@ -71,8 +71,8 @@ import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationReasonList from "./ViolationReasonList";
 import ViolationModalActions from "./ViolationModalActions";
 import AppSheetModal from "./AppSheetModal";
+import { SettingsSection } from "@/common/components/settings/settingsList";
 import "../styles/app-sheet-modal.css";
-import "./ViolationActionModal.css";
 import {
   parseQuickChatParts,
   findLatestEasybookActionPart,
@@ -4283,8 +4283,7 @@ const MessageList = forwardRef(function MessageList({
       <AppSheetModal
         open={reportModalState.open}
         onClose={closeReportModal}
-        className="violation-sheet"
-        zIndex={4200}
+        grouped
         header={
           <ViolationModalHeader
             tone="report"
@@ -4302,7 +4301,6 @@ const MessageList = forwardRef(function MessageList({
         }
         footer={
           <ViolationModalActions
-            onCancel={closeReportModal}
             onSubmit={handleSubmitReport}
             submitting={reportModalState.submitting}
             submitLabel={
@@ -4313,56 +4311,48 @@ const MessageList = forwardRef(function MessageList({
           />
         }
       >
-        <div className="violation-sheet__form">
+        <div className="flex flex-col gap-3">
           {reportModalState.message && (
-            <section className="asm-card">
-              <div className="violation-action-modal__preview">
-                <div className="violation-action-modal__preview-label">متن پیام</div>
-                <div className="violation-action-modal__preview-body">
-                  {(reportModalState.message.body || reportModalState.message.content || "")
-                    .toString()
-                    .slice(0, 220) || "بدون متن"}
-                  {((reportModalState.message.body || reportModalState.message.content || "")
-                    .length || 0) > 220 && "…"}
-                </div>
-              </div>
-            </section>
+            <SettingsSection title="متن پیام">
+              <p className="m-0 max-h-[4.4em] overflow-hidden px-[18px] pb-2.5 pt-1 text-[14px] leading-6 text-[#222]">
+                {(reportModalState.message.body || reportModalState.message.content || "")
+                  .toString()
+                  .slice(0, 220) || "بدون متن"}
+                {((reportModalState.message.body || reportModalState.message.content || "")
+                  .length || 0) > 220 && "…"}
+              </p>
+            </SettingsSection>
           )}
-          <section className="asm-card">
-            <ViolationReasonList
-              name="report-reason"
-              value={reportModalState.reason}
-              onChange={handleChangeReportReason}
-              disabled={reportModalState.submitting}
-              label="دلیل"
-            />
-          </section>
+          <ViolationReasonList
+            value={reportModalState.reason}
+            onChange={handleChangeReportReason}
+            disabled={reportModalState.submitting}
+            label="دلیل"
+          />
           {canAlsoBlockInReportModal && (
-            <section className="asm-card">
-              <ViolationCompanionAction
-                variant="block"
-                enabled={reportModalState.alsoBlockUser}
-                onEnabledChange={(checked) =>
-                  setReportModalState((state) => ({
-                    ...state,
-                    alsoBlockUser: checked,
-                  }))
+            <ViolationCompanionAction
+              variant="block"
+              enabled={reportModalState.alsoBlockUser}
+              onEnabledChange={(checked) =>
+                setReportModalState((state) => ({
+                  ...state,
+                  alsoBlockUser: checked,
+                }))
+              }
+              disabled={reportModalState.submitting}
+            >
+              <ViolationDurationPicker
+                durationType={reportModalState.durationType}
+                setDurationType={(value) =>
+                  setReportModalState((state) => ({ ...state, durationType: value }))
+                }
+                durationPresetId={reportModalState.durationPresetId}
+                setDurationPresetId={(value) =>
+                  setReportModalState((state) => ({ ...state, durationPresetId: value }))
                 }
                 disabled={reportModalState.submitting}
-              >
-                <ViolationDurationPicker
-                  durationType={reportModalState.durationType}
-                  setDurationType={(value) =>
-                    setReportModalState((state) => ({ ...state, durationType: value }))
-                  }
-                  durationPresetId={reportModalState.durationPresetId}
-                  setDurationPresetId={(value) =>
-                    setReportModalState((state) => ({ ...state, durationPresetId: value }))
-                  }
-                  disabled={reportModalState.submitting}
-                />
-              </ViolationCompanionAction>
-            </section>
+              />
+            </ViolationCompanionAction>
           )}
         </div>
       </AppSheetModal>
