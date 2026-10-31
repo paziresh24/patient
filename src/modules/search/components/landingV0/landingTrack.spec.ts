@@ -81,3 +81,16 @@ describe('DR-56 — Back after a click on the landing', () => {
     expect(backs().map(b => b.event.item_id)).toEqual(['near_me']);
   });
 });
+
+describe('DR-56 — block places (v1.8: the trust line moved under the quick actions)', () => {
+  const { blockPosition, landingBlocks } = jest.requireActual('./landingContent') as typeof import('./landingContent');
+  it('puts trust second on the online landing, keeps the in-person places as they were, and offers trust once', () => {
+    expect(blockPosition(true, 'trust')).toBe(2);
+    expect(blockPosition(true, 'symptom')).toBe(3);
+    expect(landingBlocks(true).filter(b => b === 'trust')).toHaveLength(1);
+    expect(landingBlocks(false)).not.toContain('trust');
+    expect(['quick_actions', 'symptom', 'specialties', 'your_doctors', 'recommended_gp'].map(b => blockPosition(false, b))).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+});

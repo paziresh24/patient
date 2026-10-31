@@ -633,21 +633,58 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     expect(screen.queryByTestId('landing-trust')).toBeNull();
   });
 
-  it('keeps its one line of room while the count loads (nothing moves when it arrives)', async () => {
+  it('keeps its one line of room while the count loads and after it fails (nothing moves either way)', async () => {
     let release: (v: unknown) => void = () => undefined;
     responder = () => new Promise(r => (release = r));
-    renderTrust(true);
-    const line = await screen.findByTestId('landing-trust');
-    expect(line.className).toContain('h-5');
-    expect(line.textContent).toBe('');
+    const { unmount } = renderTrust(true);
+    const room = await screen.findByTestId('landing-trust-room');
+    expect(room.className).toContain('h-5');
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
     await act(async () => release({ search: { result: [], total: 15080 } }));
-    await waitFor(() => expect(screen.getByTestId('landing-trust').textContent).toContain('۱۵٬۰۸۰'));
+    await waitFor(() => expect(within(room).getByTestId('landing-trust').textContent).toContain('۱۵٬۰۸۰'));
+    unmount();
+    responder = () => {
+      throw new Error('down');
+    };
+    renderTrust(true);
+    await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.getByTestId('landing-trust-room').className).toContain('h-5');
+    expect(screen.getByTestId('landing-trust-room').textContent).toBe('');
+  });
+
+  it('counts a trust impression only for a claim on screen, at place 2 of the online landing', async () => {
+    (window as any).IntersectionObserver = class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    };
+    try {
+      responder = () => ({ search: { result: [] } });
+      const { unmount } = renderTrust(true);
+      await screen.findByTestId('landing-trust-room');
+      await new Promise(r => setTimeout(r, 1200));
+      const trustImpressions = () =>
+        sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_block_impression' && e.event.block_id === 'trust');
+      expect(trustImpressions()).toHaveLength(0);
+      unmount();
+      responder = () => ({ search: { result: [], total: 15080 } });
+      renderTrust(true);
+      await screen.findByTestId('landing-trust');
+      await new Promise(r => setTimeout(r, 1200));
+      expect(trustImpressions().map(e => e.event.position)).toEqual([2]);
+    } finally {
+      delete (window as any).IntersectionObserver;
+    }
   });
 
   it('in person: no line (no true count of a city’s doctors: the totals count clinics and widen small cities)', async () => {
     renderTrust(false);
     await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByTestId('landing-trust')).toBeNull();
+    expect(screen.queryByTestId('landing-trust-room')).toBeNull();
     expect(calls.some(c => c.route === 'ir')).toBe(false);
   });
 

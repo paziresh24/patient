@@ -888,30 +888,25 @@ const Categories = ({
  * The trust line under the quick actions (owner, 2026-10-31; it replaces the strip at the bottom, which 1.6% of
  * visitors reached): true claims only (landingContent `TRUST_ONLINE`). Online: the platform-wide count of doctors with
  * an online visit, as the search API returns it. In person: nothing (no true number, see landingContent).
- * Its one line of room is kept while the count loads, so it moves nothing when it arrives; a count that does not
- * arrive (an error, no total, 0) leaves no line and no room, never a 0.
+ * Its one line of room (`h-5`, landingSlot `TRUST_LINE`) is always there on the online landing, so nothing moves
+ * when the count arrives or fails; a count that does not arrive (an error, no total, 0) leaves the room blank, never a
+ * 0, and only a claim actually shown counts as an impression.
  */
 export const TrustLine = ({ isConsult, position, ctx }: { isConsult: boolean; position?: number; ctx: LandingCtx }) => {
-  const query = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
-  const raw = Number(query.data?.search?.total);
+  const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
+  const raw = Number(data?.search?.total);
   const total = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
   if (!isConsult) return null;
-  const loading = !total && query.isLoading && query.fetchStatus !== 'idle';
-  if (!total && !loading) return null;
   return (
-    <Impression ctx={ctx} blockId="trust" position={position ?? blockPosition(isConsult, 'trust')}>
-      <div
-        className="flex items-center justify-center h-5 text-xs leading-5 text-slate-600"
-        data-testid="landing-trust"
-        aria-busy={loading}
-      >
-        {total > 0 && (
-          <span className="inline-flex items-center gap-1 min-w-0">
+    <div className="flex items-center justify-center h-5 text-xs leading-5 text-slate-600" data-testid="landing-trust-room">
+      {total > 0 && (
+        <Impression ctx={ctx} blockId="trust" position={position ?? blockPosition(isConsult, 'trust')} className="min-w-0">
+          <span className="flex items-center gap-1 min-w-0" data-testid="landing-trust">
             <UsersIcon className="w-4 h-4 shrink-0 text-primary" aria-hidden />
             <span className="truncate">{TRUST_ONLINE.replace('{n}', total.toLocaleString('fa-IR'))}</span>
           </span>
-        )}
-      </div>
-    </Impression>
+        </Impression>
+      )}
+    </div>
   );
 };
