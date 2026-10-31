@@ -94,7 +94,8 @@ describe('getDoctorAreaLinks', () => {
   // the link at the next refresh — not keep serving it for the 24 h stale window as if the API had failed.
   describe('a definite «no page» drops the cached link; only a failure keeps it', () => {
     const one = { ...props, expertises: { group_expertises: [{ en_slug: 'obstetrics-gynecology', name: 'زنان' }] } };
-    const httpError = (status?: number) => Object.assign(new Error(`http ${status}`), { isAxiosError: true, ...(status && { response: { status } }) });
+    const httpError = (status?: number, data: any = undefined) =>
+      Object.assign(new Error(`http ${status}`), { isAxiosError: true, ...(status && { response: { status, data } }) });
     const after = async (answer: () => Promise<any>) => {
       const now = jest.spyOn(Date, 'now');
       now.mockReturnValue(1_000_000);
@@ -112,12 +113,13 @@ describe('getDoctorAreaLinks', () => {
       expect(await after(async () => ({ area: null }))).toEqual([]);
     });
 
-    it('404 → no link', async () => {
-      expect(await after(() => Promise.reject(httpError(404)))).toEqual([]);
+    it('search-service 404 (area pages off: {"message":"not found"}) → no link', async () => {
+      expect(await after(() => Promise.reject(httpError(404, { message: 'not found' })))).toEqual([]);
     });
 
     it('5xx, timeout or network error → the last good link stays', async () => {
-      for (const err of [httpError(503), httpError()]) {
+      // (a gateway 404 with another body is a route miss, not search-service's answer)
+      for (const err of [httpError(503), httpError(), httpError(404, { error_msg: '404 Route Not Found' })]) {
         __clearDoctorAreaCache();
         expect(await after(() => Promise.reject(err))).toHaveLength(1);
       }

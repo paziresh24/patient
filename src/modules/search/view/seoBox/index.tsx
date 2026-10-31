@@ -32,8 +32,8 @@ export const SearchSeoBox = () => {
     ].filter(g => g.links.length > 0);
   })();
   const relatedBlock = relatedGroups.length > 0 && (
-    <details data-testid="area-related-links" className="mt-3 text-sm text-slate-600">
-      <summary className="py-2 cursor-pointer select-none">{`پزشکان نزدیک ${area?.name_fa ?? ''}`}</summary>
+    <details data-testid="area-related-links" className="mt-3 text-sm pwa:hidden text-slate-600">
+      <summary className="py-2 cursor-pointer select-none">محله‌ها و تخصص‌های دیگر</summary>
       {relatedGroups.map(group => (
         <nav key={group.title} aria-label={group.title} className="mt-2">
           <h2 className="text-sm font-bold">{group.title}</h2>

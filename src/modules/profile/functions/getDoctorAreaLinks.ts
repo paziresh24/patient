@@ -32,12 +32,15 @@ const cache = createBoundedCache<DoctorAreaLink | null>({
   emptyIsAnswer: true,
 });
 
-/** 404 is an answer («no such page»), not a failure. Anything else thrown stays a failure (keeps the stale link). */
+/**
+ * search-service's own 404 (`{"message":"not found"}`, area pages switched off) is an answer, not a failure. Any other
+ * error — a gateway 404 with another body, 5xx, timeout, network — stays a failure and keeps the stale link.
+ */
 const askArea = async (fetcher: Fetcher, params: Parameters<Fetcher>[0]) => {
   try {
     return await fetcher(params);
   } catch (error: any) {
-    if (error?.response?.status === 404) return { area: null };
+    if (error?.response?.status === 404 && error.response.data?.message === 'not found') return { area: null };
     throw error;
   }
 };
