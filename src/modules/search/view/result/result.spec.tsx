@@ -17,12 +17,13 @@ const mockLoadResultsCode = jest.fn(
 
 // Signed out: the corporate online-visit pieces (corporate/rollout.ts) stay off.
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
-jest.mock('next/router', () => ({ useRouter: () => ({ query: { params: ['tehran', 'cardiovascular'] }, asPath: mockAsPath }) }));
+let mockQuery: Record<string, unknown> = { params: ['tehran', 'cardiovascular'] };
+jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery, asPath: mockAsPath }) }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { CDN_BASE_URL: '' } }));
 jest.mock('@/common/hooks/useApplication', () => () => false);
 jest.mock('next/dynamic', () => () => (props: { hold?: boolean }) => <div data-testid="banner" data-hold={String(props.hold)} />);
 jest.mock('../../hooks/useSearch', () => ({
-  useSearch: () => ({ ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),
+  useSearch: () => ({ searchCity: { name: 'شهرکرد' }, ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),
 }));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
 jest.mock('../../store/search', () => ({ useSearchStore: (select: any) => select({ city: {}, geoLocation: undefined }) }));
@@ -30,7 +31,9 @@ jest.mock('../../functions/resultsCode', () => ({
   isResultsCodeReady: () => mockCodeReady,
   loadResultsCode: () => mockLoadResultsCode(),
 }));
-jest.mock('@/common/fragment', () => ({ Fragment: () => <div data-testid="list" /> }));
+jest.mock('@/common/fragment', () => ({
+  Fragment: (p: any) => <div data-testid="list">{(p.props?.searchResultResponse?.search?.result ?? []).map((r: any) => r.title).join('|')}</div>,
+}));
 jest.mock('../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider', () => ({ children }: any) => <>{children}</>);
 
 const skeleton = () => screen.queryByText('در حال آماده سازی نتایج جستجو ...');
@@ -141,5 +144,20 @@ describe('Result — an area page emptied by a filter (DR-43)', () => {
     render(<Result />);
     expect(screen.queryByTestId('area-empty')).toBeNull();
     expect(list()).not.toBeNull();
+  });
+});
+
+describe('Result — online landing of a city', () => {
+  it('drops the city from group titles when turn_type=consult, and only then', () => {
+    mockCodeReady = true;
+    const items = [{ type: 'group_expertise', title: 'استخوان و مفاصل شهرکرد', url: '/s/shahrekord/orthopedics/?turn_type=consult' }];
+    mockState = { isLoading: false, result: items, isLanding: true, isError: false };
+    mockQuery = { params: ['shahrekord'], turn_type: 'consult' };
+    const { unmount } = render(<Result />);
+    expect(list()?.textContent).toBe('استخوان و مفاصل');
+    unmount();
+    mockQuery = { params: ['shahrekord'] };
+    render(<Result />);
+    expect(list()?.textContent).toBe('استخوان و مفاصل شهرکرد');
   });
 });
