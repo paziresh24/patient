@@ -25,7 +25,8 @@ import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
 import AreaLinks from '@/modules/search/view/areaLinks';
 import AreaNotFound from '@/modules/search/view/areaNotFound';
-import { areaCanonicalUrl, areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaRobots, areaRouteOf, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { listingCanonicalUrl } from '@/modules/search/functions/listingCanonical';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
@@ -333,14 +334,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           {...seoInfo}
           title={experimentSeo.title}
           description={experimentSeo.description}
-          canonicalUrl={seoInfo?.canonical_link}
+          canonicalUrl={listingCanonicalUrl({ asPath, apiCanonical: seoInfo?.canonical_link })}
           jsonlds={experimentSeo.jsonlds}
           host={host}
         />
       ) : (
         <Seo
           {...seoInfo}
-          canonicalUrl={area ? areaCanonicalUrl(asPath) : seoInfo?.canonical_link}
+          canonicalUrl={listingCanonicalUrl({ asPath, area, apiCanonical: seoInfo?.canonical_link })}
           robots={areaRobots(area, asPath)}
           jsonlds={pageJsonLds}
           host={host}
