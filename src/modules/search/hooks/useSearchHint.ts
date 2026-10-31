@@ -27,32 +27,23 @@ const prefersReducedMotion = () => typeof window !== 'undefined' && typeof windo
 export const useSearchHint = ({ scope, paused }: { scope: 'home' | 'keep' | 'other'; paused: boolean }): { placeholder: string | undefined; arm: HintArm | null } => {
   const [arm, setArm] = useState<HintArm | null>(null);
   const [step, setStep] = useState(0);
-  const [focused, setFocused] = useState(false);
 
   useEffect(() => {
     if (scope === 'home') setArm(decideHomeHintArm());
   }, [scope]);
 
   // The box keeps showing its hint while it is focused and empty, and the Plasmic focus callback does not fire on
-  // desktop click (seen in the browser 2026-10-31), so watch the box itself: its ids are searchInput / searchInput23.
+  // desktop click (seen in the browser 2026-10-31). Ask the document at each tick instead of tracking focus events:
+  // on mobile the focused overlay input is unmounted when it closes and no blur is sent, so a remembered flag
+  // would stay "focused" for good (review 2026-10-31). The box ids are searchInput / searchInput23.
   useEffect(() => {
-    if (scope !== 'home' || arm !== 'rotating') return;
-    const isBox = (t: EventTarget | null) => t instanceof HTMLElement && t.id.startsWith('searchInput');
-    const onIn = (e: Event) => isBox(e.target) && setFocused(true);
-    const onOut = (e: Event) => isBox(e.target) && setFocused(false);
-    document.addEventListener('focusin', onIn);
-    document.addEventListener('focusout', onOut);
-    return () => {
-      document.removeEventListener('focusin', onIn);
-      document.removeEventListener('focusout', onOut);
-    };
-  }, [scope, arm]);
-
-  useEffect(() => {
-    if (scope !== 'home' || arm !== 'rotating' || paused || focused || prefersReducedMotion()) return;
-    const id = setInterval(() => setStep(nextHintStep), HINT_ROTATE_MS);
+    if (scope !== 'home' || arm !== 'rotating' || paused || prefersReducedMotion()) return;
+    const id = setInterval(() => {
+      if (document.activeElement?.id?.startsWith('searchInput')) return;
+      setStep(nextHintStep);
+    }, HINT_ROTATE_MS);
     return () => clearInterval(id);
-  }, [scope, arm, paused, focused]);
+  }, [scope, arm, paused]);
 
   if (scope === 'other') return { placeholder: HINT_CONTROL, arm: null };
   if (scope === 'keep') return { placeholder: undefined, arm: null };

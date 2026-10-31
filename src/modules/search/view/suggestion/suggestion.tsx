@@ -1,4 +1,5 @@
 import { useSearchSuggestion } from '@/common/apis/services/search/suggestion';
+import useCustomize from '@/common/hooks/useCustomize';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import useResponsive from '@/common/hooks/useResponsive';
 import useVirtualBack from '@/common/hooks/useVirtualBack';
@@ -69,7 +70,9 @@ export const Suggestion = (props: SuggestionProps) => {
   const { isMobile } = useResponsive();
   const userSearchValue = useSearchStore(state => state.userSearchValue);
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
-  const hint = useSearchHint({ scope: searchHint ?? 'other', paused: isOpenSuggestion || !!userSearchValue });
+  const partnerKey = useCustomize(state => state.customize.partnerKey);
+  // A partner (white-label) site keeps its own unbranded hint and stays out of the experiment.
+  const hint = useSearchHint({ scope: partnerKey ? 'keep' : (searchHint ?? 'other'), paused: isOpenSuggestion || !!userSearchValue });
   const city = useSearchStore(state => state.city);
   const setCity = useSearchStore(state => state.setCity);
   const { changeRoute } = useSearchRouting();

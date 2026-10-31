@@ -59,7 +59,7 @@ const HomePageBody = ({
         features: {
           'health-assistants-button': showHealthAssistantsButton,
           // Home search-hint experiment arm (null = outside it). Joins to search events on terminal_id.
-          'search-hint-arm': decideHomeHintArm(),
+          'search-hint-arm': customize.partnerKey ? null : decideHomeHintArm(),
         },
       },
     });

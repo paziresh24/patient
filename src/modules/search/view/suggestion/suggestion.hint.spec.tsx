@@ -22,6 +22,8 @@ jest.mock('../../components/suggestion/searchBar', () => ({ __esModule: true, de
 jest.mock('.plasmic/plasmic/paziresh_24_search/PlasmicSearch', () => ({ __esModule: true, default: () => null }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { SEARCH_HOME_HINT_PERCENT: '100' } }));
 let terminal: string | undefined;
+let partnerKey: string | undefined;
+jest.mock('@/common/hooks/useCustomize', () => ({ __esModule: true, default: (sel: any) => sel({ customize: { partnerKey } }) }));
 jest.mock('cookies-next', () => ({ getCookie: (k: string) => (k === 'terminal_id' ? terminal : undefined) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
@@ -45,6 +47,7 @@ const last = () => seen[seen.length - 1];
 beforeEach(() => {
   seen = [];
   terminal = undefined;
+  partnerKey = undefined;
   jest.useFakeTimers();
   useSearchStore.setState({ isOpenSuggestion: false, userSearchValue: '' } as any);
 });
@@ -107,6 +110,27 @@ describe('search box hint (owner, 2026-10-31)', () => {
     act(() => void box.blur());
     act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
     expect(last()).not.toBe(frozen);
+  });
+
+  it('home, rotating arm: keeps rotating after the focused input was unmounted without a blur (mobile overlay closing)', () => {
+    terminal = idFor('rotating');
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
+    const box = screen.getByTestId('box');
+    act(() => void box.focus());
+    const frozen = last();
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    expect(last()).toBe(frozen);
+    // the overlay input disappears while focused: no focusout is sent
+    act(() => void box.remove());
+    act(() => void jest.advanceTimersByTime(HINT_ROTATE_MS));
+    expect(last()).not.toBe(frozen);
+  });
+
+  it('a partner site keeps its own hint and is outside the experiment', () => {
+    terminal = idFor('rotating');
+    partnerKey = 'uni';
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={Box} searchHint="home" />);
+    expect(last()).toBeUndefined();
   });
 
   it('home, rotating arm, reduced motion: stays on the first example', () => {
