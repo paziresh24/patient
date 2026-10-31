@@ -137,7 +137,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const showDesktopFiltersRow = useFeatureIsOn('search::desktop-filters-row');
   const showPlasmicSort = useFeatureIsOn('search_plasmic_sort');
   const showPlasmicConsultBanner = useFeatureIsOn('search_plasmic_consult_banner');
-  const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
 
@@ -359,7 +358,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         />
         {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
       </div>
-      <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
+      <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
         {isLanding && (
           <LandingV0Slot>
             <LandingV0Top />
@@ -374,7 +373,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <div
           ref={resultsRowRef}
           data-dr56-hide={isLanding && !isLoading ? '' : undefined}
-          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5')}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
           }}
