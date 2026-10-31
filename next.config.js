@@ -215,6 +215,9 @@ const nextConfig = {
   trailingSlash: true,
   serverRuntimeConfig: {
     DOCTORS_BASE_URL: process.env.DOCTORS_BASE_URL,
+    // In-cluster drprofile for SSR only (http://drprofile.paziresh24.internal on Sokan).
+    // Server-only on purpose: unset → drProfileClient uses the public host.
+    DRPROFILE_INTERNAL_URL: process.env.DRPROFILE_INTERNAL_URL,
     FULL_PROFILE_API_URL: process.env.FULL_PROFILE_API_URL,
     // Profile microservice (GrowthBook profile.api-source-by-slug → these APIs)
     PROFILE_API_BASE_URL: process.env.PROFILE_API_BASE_URL || defaultProfileApiBaseUrl,
