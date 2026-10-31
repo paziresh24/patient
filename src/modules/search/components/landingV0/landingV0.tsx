@@ -41,7 +41,7 @@ import {
   SYMPTOM_STRIP,
   SYMPTOM_TITLE,
 } from './landingContent';
-import { LandingRows } from './landingRows';
+import { LandingRows, TrustLine } from './landingRows';
 import { BoxItem, ItemsBox } from './landingTiles';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
@@ -413,6 +413,9 @@ export const LandingV0Top = () => {
           </Text>
         )}
       </Impression>
+
+      {/* True claims only, right under the quick actions (owner, 2026-10-31); online only (landingContent TRUST_ONLINE) */}
+      {isConsult && <TrustLine isConsult={isConsult} ctx={ctx} />}
 
       <Impression ctx={ctx} blockId="symptom" position={blockPosition(isConsult, 'symptom')}>
         <ItemsBox

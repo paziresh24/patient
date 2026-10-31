@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { LandingRows } from './landingRows';
+import { LandingRows, TrustLine } from './landingRows';
 
 const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
@@ -595,26 +595,86 @@ describe('DR-56 rows on the in-person landing', () => {
   });
 });
 
-describe('DR-56 trust strip', () => {
-  it('claims only the platform-wide online count, on the online page only (the in-person total counts clinics too)', async () => {
+const renderTrust = (isConsult: boolean) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <TrustLine isConsult={isConsult} ctx={{ ...ctx, template: isConsult ? 'consult_city' : 'presence_city' }} />
+    </QueryClientProvider>,
+  );
+};
+
+describe('DR-56 trust line (top, owner 2026-10-31)', () => {
+  it('online: the platform-wide online count, one line, no city and no claim the product does not make', async () => {
     responder = (route, q) =>
       route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 334552 } } : defaultResponder(route, q);
-    const { unmount } = renderRows();
-    await screen.findByTestId('landing-row-recommended_gp');
-    await new Promise(r => setTimeout(r, 20));
-    expect(screen.queryByTestId('landing-trust')).toBeNull();
-    expect(calls.some(c => c.route === 'ir' && !c.query.turn_type)).toBe(false);
-    unmount();
-    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
-    const strip = await screen.findByTestId('landing-trust');
-    expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
-    expect(strip.textContent).not.toContain('تهران');
+    renderTrust(true);
+    const line = await screen.findByTestId('landing-trust');
+    await waitFor(() => expect(line.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴'));
+    expect(calls.some(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
   });
 
-  it('shows nothing when the count is missing (no made-up number)', async () => {
-    renderRows();
-    await screen.findByTestId('landing-row-recommended_gp');
+  it('online without a count (missing, 0, an error): no line at all, never a 0 or a placeholder', async () => {
+    for (const reply of [() => ({ search: { result: [] } }), () => ({ search: { result: [], total: 0 } })]) {
+      responder = reply;
+      const { unmount } = renderTrust(true);
+      await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+      await new Promise(r => setTimeout(r, 20));
+      expect(screen.queryByTestId('landing-trust')).toBeNull();
+      unmount();
+      calls.length = 0;
+    }
+    responder = () => {
+      throw new Error('down');
+    };
+    renderTrust(true);
+    await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+    await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByTestId('landing-trust')).toBeNull();
+  });
+
+  it('keeps its one line of room while the count loads (nothing moves when it arrives)', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    responder = () => new Promise(r => (release = r));
+    renderTrust(true);
+    const line = await screen.findByTestId('landing-trust');
+    expect(line.className).toContain('h-5');
+    expect(line.textContent).toBe('');
+    await act(async () => release({ search: { result: [], total: 15080 } }));
+    await waitFor(() => expect(screen.getByTestId('landing-trust').textContent).toContain('۱۵٬۰۸۰'));
+  });
+
+  it('in person: no line (no true count of a city’s doctors: the totals count clinics and widen small cities)', async () => {
+    renderTrust(false);
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
+    expect(calls.some(c => c.route === 'ir')).toBe(false);
+  });
+
+  it('is no longer drawn at the bottom of the rows (one claim, once)', async () => {
+    responder = (route, q) => (route === 'ir' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q));
+    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
+    await screen.findByTestId('landing-row-online_now').catch(() => undefined);
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
+  });
+});
+
+describe('DR-56 quality rows: a thin rating never leads (owner, 2026-10-31)', () => {
+  it('puts the first doctor with three or more reviews first, keeps the thin one in the row', async () => {
+    user = { isLogin: false, info: {} };
+    responder = (route, q) =>
+      route === 'tehran' && q.good_behave_doctor
+        ? page([
+            doc('t1', 'متخصص قلب', [], { rates_count: 1 }),
+            doc('t2', 'متخصص پوست', [], { rates_count: 0 }),
+            doc('t3', 'متخصص چشم', [], { rates_count: 420 }),
+            doc('t4', 'متخصص گوارش', [], { rates_count: 2 }),
+          ])
+        : defaultResponder(route, q);
+    renderRows();
+    await waitFor(() => expect(rowNames('quality_good_behave').length).toBe(4));
+    expect(rowNames('quality_good_behave')).toEqual(['دکتر t3', 'دکتر t1', 'دکتر t2', 'دکتر t4']);
   });
 });
 

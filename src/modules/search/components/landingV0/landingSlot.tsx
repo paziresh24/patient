@@ -37,11 +37,14 @@ export const landingReserveScript = (percent: number): string =>
  * online-price line, landingRows). The slot holds the whole landing, so a larger room than the screen costs nothing.
  */
 const FIRST_ROW = '23.25rem';
+/** v1.8: the online landing's trust line under the quick actions (one 20px line and the 16px gap above it). */
+const TRUST_LINE = '36px';
 const RESERVE_CSS = `
 html[${LANDING_HTML_ATTR}] [data-dr56-hide]{display:none!important}
 [data-dr56-slot]{display:none}
 html[${LANDING_HTML_ATTR}] [data-dr56-slot]{display:block!important;margin-bottom:.75rem;min-height:calc(406px + ${FIRST_ROW})}
-@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${FIRST_ROW})}}
+html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:calc(406px + ${TRUST_LINE} + ${FIRST_ROW})}
+@media (max-width:340px){html[${LANDING_HTML_ATTR}] [data-dr56-slot]{min-height:calc(426px + ${FIRST_ROW})}html[${LANDING_HTML_ATTR}] [data-dr56-slot=consult_city]{min-height:calc(426px + ${TRUST_LINE} + ${FIRST_ROW})}}
 `;
 
 /** Server-rendered room for the top blocks on /s/<city>/ (with or without ?turn_type=consult). */

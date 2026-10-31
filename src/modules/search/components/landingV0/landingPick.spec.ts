@@ -9,6 +9,7 @@ import {
   rankCenters,
   samePath,
   shownBadges,
+  thinRatingNotFirst,
   viewsOf,
 } from './landingPick';
 
@@ -147,5 +148,37 @@ describe('DR-56 — centre addresses (UX review 2026-10-29)', () => {
     expect(firstAddress('خیابان الف|خیابان ب')).toBe('خیابان الف');
     expect(firstAddress(' | ')).toBe('');
     expect(firstAddress(undefined)).toBe('');
+  });
+});
+
+describe('DR-56 — a thin rating never leads a quality row (owner, 2026-10-31)', () => {
+  const card = (id: string, rates_count?: unknown) => ({ id, ...(rates_count === undefined ? {} : { rates_count }) });
+  const ids = (cards: { id?: string }[]) => cards.map(c => c.id);
+
+  it('moves the first doctor with at least three reviews to the front, the rest in the API order', () => {
+    expect(ids(thinRatingNotFirst([card('a', 1), card('b', 0), card('c', 420), card('d', 2), card('e', 30)]))).toEqual([
+      'c',
+      'a',
+      'b',
+      'd',
+      'e',
+    ]);
+  });
+
+  it('counts a missing or unreadable review count as thin, and reads a numeric string', () => {
+    expect(ids(thinRatingNotFirst([card('a'), card('b', 'x'), card('c', '12')]))).toEqual(['c', 'a', 'b']);
+  });
+
+  it('leaves a row alone when its first doctor already has three reviews, or when nobody has', () => {
+    expect(ids(thinRatingNotFirst([card('a', 3), card('b', 1), card('c', 50)]))).toEqual(['a', 'b', 'c']);
+    expect(ids(thinRatingNotFirst([card('a', 1), card('b', 2)]))).toEqual(['a', 'b']);
+    expect(thinRatingNotFirst([])).toEqual([]);
+  });
+
+  it('drops nobody and does not change the list it was given', () => {
+    const list = [card('a', 1), card('b', 9)];
+    const out = thinRatingNotFirst(list);
+    expect(out).toHaveLength(2);
+    expect(ids(list)).toEqual(['a', 'b']);
   });
 });

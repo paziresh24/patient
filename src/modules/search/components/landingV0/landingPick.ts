@@ -74,6 +74,26 @@ export const pickCards = (
   return picked;
 };
 
+/** Under this many reviews people ignore a rating (Hamidi's trust-signal table): it never opens a quality row. */
+export const MIN_LEAD_REVIEWS = 3;
+const reviewsOf = (card: LandingCard) => {
+  const n = Number(card.rates_count);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/**
+ * A quality row («خوش‌برخورد», «محبوب», «کمترین معطلی») opens with a doctor whose rating stands on at least three
+ * reviews (owner, 2026-10-31): the first such card moves to the front, every other card keeps its place in the API's
+ * order and nobody is dropped. A row where nobody has three reviews is left as it is. `rates_count` is the number the
+ * card shows as «(۴۲۰ نظر)».
+ */
+export const thinRatingNotFirst = <T extends LandingCard>(cards: T[], min = MIN_LEAD_REVIEWS): T[] => {
+  if (!cards.length || reviewsOf(cards[0]) >= min) return cards;
+  const lead = cards.findIndex(card => reviewsOf(card) >= min);
+  if (lead < 0) return cards;
+  return [cards[lead], ...cards.slice(0, lead), ...cards.slice(lead + 1)];
+};
+
 /**
  * A general practitioner by the first listed specialty. The text search «پزشک عمومی» also brings specialists
  * (live 2026-10-29: «متخصص کودکان» in Mashhad, surgeons and an ENT in Ardakan, a dermatologist in Tehran), which the

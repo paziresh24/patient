@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.7';
+export const LANDING_CONFIG_VERSION = 'dr56-v1.8';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -475,7 +475,18 @@ export const NEAR_ME_WAIT = 'در حال یافتن موقعیت…';
 export const NEAR_ME_DENIED = 'برای «نزدیک من»، اجازه دسترسی به موقعیت را در مرورگر بدهید.';
 export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوباره امتحان کنید.';
 export const SEE_ALL = 'مشاهده همه';
-/** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
+/**
+ * The trust line under the quick actions (owner, 2026-10-31), true claims only (Hamidi's trust-signal table: a real
+ * number or a real platform rule, nothing else; a part whose number does not arrive is left out).
+ * Online: the platform-wide count of doctors with an online visit (the search API's `total` of /ir?turn_type=consult;
+ * the API's city totals widen small cities to their province, so no city count is claimed).
+ * No refund guarantee: the online visit's payment page shows none today. The only wording in the code,
+ * «تضمین بازپرداخت مبلغ ویزیت در صورت نارضایتی» (.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList.tsx),
+ * belongs to a booking box no page renders (not on a live profile, the payment page, home or /online-visit/,
+ * 2026-10-31), so it is not a claim the product makes.
+ * In person: no line. The city total also counts clinics and hospitals (Tehran 8,107 of 69,717), its «فقط پزشکان»
+ * count widens small cities to the province (Ardakan = Yazd = 3,593, 2026-10-31), and no API gives a count of reviews.
+ */
 export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
@@ -495,6 +506,8 @@ export const randomSpecialtyTitle = (label: string, cityName: string, isConsult:
  */
 export const landingBlocks = (isConsult: boolean) => [
   'quick_actions',
+  // the trust line, right under the quick actions (owner, 2026-10-31); online only: in person there is no true number
+  ...(isConsult ? ['trust'] : []),
   'symptom',
   // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
   'specialties',
@@ -505,7 +518,6 @@ export const landingBlocks = (isConsult: boolean) => [
   'random_specialty',
   'bookmarks',
   'categories',
-  'trust',
   'doctor_signup',
 ];
 export const blockPosition = (isConsult: boolean, blockId: string) => landingBlocks(isConsult).indexOf(blockId) + 1;

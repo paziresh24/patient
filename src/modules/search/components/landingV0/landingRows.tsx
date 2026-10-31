@@ -16,6 +16,7 @@ import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/o
 import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ChevronIcon } from '@/common/components/icons/chevron';
+import UsersIcon from '@/common/components/icons/users';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AREA_CHIPS,
@@ -62,6 +63,7 @@ import {
   rankCenters,
   samePath,
   shownBadges,
+  thinRatingNotFirst,
 } from './landingPick';
 import { BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
@@ -371,7 +373,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
     const quality = qualityShelves.map((q, i) => ({
       shelf: q,
       title: shelfTitle(q.title, cityName, isConsult),
-      cards: pickCards(result(qualityRows[i] ?? {}), { size: SHELF_SIZE, seen, diverse: true }),
+      // a rating on fewer than three reviews never opens the row (owner, 2026-10-31); it stays, after the first card
+      cards: thinRatingNotFirst(pickCards(result(qualityRows[i] ?? {}), { size: SHELF_SIZE, seen, diverse: true })),
     }));
     const random = pickCards(result(randomQuery), { size: SHELF_SIZE, seen });
     return { your, shelfRows, quality, random };
@@ -506,7 +509,6 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
       )}
       <Bookmarks position={pos('bookmarks')} ctx={ctx} />
       <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />
-      <TrustStrip isConsult={isConsult} position={pos('trust')} ctx={ctx} />
     </div>
   );
 };
@@ -883,20 +885,32 @@ const Categories = ({
 };
 
 /**
- * The trust strip, in the only form that is checked: one count the search API itself returns, platform-wide
- * (a city's own total widens small cities to their province). The four written claims of the plan
- * («فقط ویزیت‌شده نظر می‌دهد», refunds, …) stay out until checked against today's product rules.
+ * The trust line under the quick actions (owner, 2026-10-31; it replaces the strip at the bottom, which 1.6% of
+ * visitors reached): true claims only (landingContent `TRUST_ONLINE`). Online: the platform-wide count of doctors with
+ * an online visit, as the search API returns it. In person: nothing (no true number, see landingContent).
+ * Its one line of room is kept while the count loads, so it moves nothing when it arrives; a count that does not
+ * arrive (an error, no total, 0) leaves no line and no room, never a 0.
  */
-const TrustStrip = ({ isConsult, position, ctx }: { isConsult: boolean; position: number; ctx: LandingCtx }) => {
-  // Online only (UX review 2026-10-29: the in-person page counted online doctors). The all-Iran in-person total
-  // (334,552 live) also counts the 31,651 clinics and hospitals, so it is no count of doctors: no line there.
-  const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
-  const total: number | undefined = data?.search?.total;
-  if (!isConsult || !total) return null;
+export const TrustLine = ({ isConsult, position, ctx }: { isConsult: boolean; position?: number; ctx: LandingCtx }) => {
+  const query = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
+  const raw = Number(query.data?.search?.total);
+  const total = Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+  if (!isConsult) return null;
+  const loading = !total && query.isLoading && query.fetchStatus !== 'idle';
+  if (!total && !loading) return null;
   return (
-    <Impression ctx={ctx} blockId="trust" position={position}>
-      <div className="flex justify-center py-2 text-xs text-slate-600" data-testid="landing-trust">
-        <span>{TRUST_ONLINE.replace('{n}', total.toLocaleString('fa-IR'))}</span>
+    <Impression ctx={ctx} blockId="trust" position={position ?? blockPosition(isConsult, 'trust')}>
+      <div
+        className="flex items-center justify-center h-5 text-xs leading-5 text-slate-600"
+        data-testid="landing-trust"
+        aria-busy={loading}
+      >
+        {total > 0 && (
+          <span className="inline-flex items-center gap-1 min-w-0">
+            <UsersIcon className="w-4 h-4 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">{TRUST_ONLINE.replace('{n}', total.toLocaleString('fa-IR'))}</span>
+          </span>
+        )}
       </div>
     </Impression>
   );
