@@ -282,6 +282,8 @@ export const Suggestion = (props: SuggestionProps) => {
               },
               isAroundMe: city.is_aroundme,
               searchPlaceholder: hint.placeholder,
+              searchPlaceholderAnimated: hint.animated,
+              searchPlaceholderLeaving: hint.leaving,
             }}
             variants={{
               hasOverlay: overlay,

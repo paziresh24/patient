@@ -3,10 +3,10 @@ import { HINT_CONTROL, HINT_ROTATING, hintArm, hintPlaceholder, parseHintPercent
 const ids = Array.from({ length: 3000 }, (_, i) => `clinic-${i}.${(i * 7919) % 100000}`);
 
 describe('home search hint experiment', () => {
-  it('the control text is the one the owner asked for, and every rotating hint starts with «مثلاً:»', () => {
+  it('the control text is the one the owner asked for, and no rotating hint carries a «مثلاً» lead-in', () => {
     expect(HINT_CONTROL).toBe('جستجو در پذیرش۲۴');
     expect(HINT_ROTATING).toHaveLength(8);
-    HINT_ROTATING.forEach(h => expect(h.startsWith('مثلاً: ')).toBe(true));
+    HINT_ROTATING.forEach(h => expect(h).not.toContain('مثلاً'));
     // no real doctor's name in a hint (owner decision: it would favour one doctor)
     HINT_ROTATING.forEach(h => expect(h.replace(/دکتر (خوب|اطفال)|کدوم دکتر/g, '')).not.toMatch(/دکتر/));
   });
