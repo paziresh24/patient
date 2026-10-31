@@ -10,7 +10,7 @@ jest.mock('@growthbook/growthbook-react', () => ({ useFeatureIsOn: (key: string)
 jest.mock('@/common/apis/client', () => ({ apiGatewayClient: { get: (...args: unknown[]) => mockGet(...args) } }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: mockSendEvent }) }));
 
-import { RefundReceiptCard, formatTehranStamp } from '../components/refundReceiptCard/refundReceiptCard';
+import { RefundReceiptCard, RefundReceiptStrip } from '../components/refundReceiptCard/refundReceiptCard';
 import { BookingRefundInvoice, refundPollInterval, toRefundReceipt, useRefundReceipt } from './useRefundReceipt';
 
 const invoice = (refund: Partial<NonNullable<BookingRefundInvoice['refund']>> | null): BookingRefundInvoice => ({
@@ -24,6 +24,9 @@ const invoice = (refund: Partial<NonNullable<BookingRefundInvoice['refund']>> | 
           final: true,
           destination_label: 'درخواست برگشت مبلغ پرداختی به کارت ‎502229****9351‎ ثبت شد و تا چند ساعت آینده واریز می‌شود',
           refund_reference_id: '778899',
+          receipt_label: '۱۱٬۳۳۰ تومان در ۳ آبان ساعت ۱۴:۳۶ به کارت ‎621986****5639‎ برگشت داده شد',
+          receipt_short: 'به کارت شما برگشت داده شد',
+          receipt_hint: 'اگر در صورت‌حساب کارت نمی‌بینید، با شناسهٔ پیگیری از بانک خود بپرسید',
           ...refund,
         },
 });
@@ -43,28 +46,25 @@ beforeEach(() => {
 });
 
 describe('toRefundReceipt', () => {
-  it('card refund: the SMS sentence, amount in toman, cancel time, bank reference', () => {
-    expect(toRefundReceipt(invoice({}))).toEqual({
-      label: expect.stringContaining('ثبت شد'),
-      amount: 600000,
-      canceledAt: '2026-10-30 12:34:47',
+  it('uses the receipt texts, never the SMS sentence («تا چند ساعت آینده»)', () => {
+    const r = toRefundReceipt(invoice({}));
+    expect(r).toEqual({
+      label: expect.stringContaining('برگشت داده شد'),
+      short: 'به کارت شما برگشت داده شد',
+      hint: expect.stringContaining('شناسهٔ پیگیری'),
       reference: '778899',
       final: true,
     });
+    expect(r?.label).not.toMatch(/چند ساعت آینده/);
   });
 
-  it('wallet: same sentence as the SMS, no bank reference', () => {
-    const r = toRefundReceipt(
-      invoice({ state: 'wallet', destination_label: 'مبلغ پرداختی به کیف پول شما برگشت', refund_reference_id: null }),
-    );
-    expect(r?.label).toBe('مبلغ پرداختی به کیف پول شما برگشت');
-    expect(r?.reference).toBeNull();
+  it('older Katibe without receipt texts: no card (the SMS sentence is not reused)', () => {
+    expect(toRefundReceipt(invoice({ receipt_label: undefined, receipt_short: undefined }))).toBeNull();
   });
 
-  it('nothing to say: no refund, unknown state or no sentence → null', () => {
+  it('nothing to say: no refund or unknown → null', () => {
     expect(toRefundReceipt(invoice(null))).toBeNull();
     expect(toRefundReceipt(invoice({ state: 'unknown' }))).toBeNull();
-    expect(toRefundReceipt(invoice({ destination_label: null }))).toBeNull();
     expect(toRefundReceipt(null)).toBeNull();
   });
 });
@@ -81,7 +81,7 @@ describe('refundPollInterval', () => {
   it('final, unknown or no sentence: never poll', () => {
     expect(refundPollInterval(invoice({}), 1)).toBe(false);
     expect(refundPollInterval(invoice({ state: 'unknown', final: false }), 1)).toBe(false);
-    expect(refundPollInterval(invoice({ destination_label: null, final: false }), 1)).toBe(false);
+    expect(refundPollInterval(invoice({ receipt_label: null, final: false }), 1)).toBe(false);
   });
 });
 
@@ -144,19 +144,20 @@ describe('useRefundReceipt', () => {
   });
 });
 
-describe('RefundReceiptCard', () => {
-  it('renders the sentence and the rows; nothing without a receipt', () => {
+describe('RefundReceiptCard / RefundReceiptStrip', () => {
+  it('receipt page: title, the full sentence, bank reference and hint; nothing without a receipt', () => {
     const { container, rerender } = render(<RefundReceiptCard receipt={toRefundReceipt(invoice({}))} />);
-    expect(screen.getByText(/ثبت شد/)).toBeTruthy();
-    expect(screen.getByText('مبلغ')).toBeTruthy();
-    expect(screen.getByText('زمان لغو')).toBeTruthy();
+    expect(screen.getByText('پول این نوبت')).toBeTruthy();
+    expect(screen.getByText(/برگشت داده شد/)).toBeTruthy();
     expect(screen.getByText('شناسهٔ پیگیری بانک')).toBeTruthy();
+    expect(screen.getByText(/از بانک خود بپرسید/)).toBeTruthy();
     rerender(<RefundReceiptCard receipt={null} />);
     expect(container.innerHTML).toBe('');
   });
 
-  it('formats Tehran wall-clock as a Persian date', () => {
-    expect(formatTehranStamp('2026-10-30 12:34:47')).toMatch(/۱۴۰۵\/۰۸\/۰۸ ساعت ۱۲:۳۴/);
-    expect(formatTehranStamp(null)).toBeNull();
+  it('«نوبت‌های من»: one short line and a link to the receipt', () => {
+    render(<RefundReceiptStrip receipt={toRefundReceipt(invoice({}))} href="/receipt/C/B" />);
+    expect(screen.getByText('پول این نوبت به کارت شما برگشت داده شد.')).toBeTruthy();
+    expect(screen.getByText('جزئیات').closest('a')?.getAttribute('href')).toBe('/receipt/C/B');
   });
 });

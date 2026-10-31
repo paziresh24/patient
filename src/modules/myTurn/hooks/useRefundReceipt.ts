@@ -29,6 +29,10 @@ export interface BookingRefundInvoice {
     destination_label: string | null;
     refund_reference_id: string | null;
     refunded_at?: string | null;
+    /** Receipt texts (not the SMS): a fact after the money went back, the SMS sentence while in progress. */
+    receipt_label?: string | null;
+    receipt_short?: string | null;
+    receipt_hint?: string | null;
   } | null;
 }
 
@@ -40,23 +44,27 @@ export const getBookingInvoice = async (bookId: string): Promise<BookingRefundIn
 };
 
 export interface RefundReceipt {
-  /** Same sentence as the cancel SMS (Katibe `destination_label`). */
+  /** Full sentence for the receipt page (amount, date, destination) — Katibe `receipt_label`. */
   label: string;
-  /** Toman. */
-  amount: number | null;
-  canceledAt: string | null;
+  /** One line for the «نوبت‌های من» strip — Katibe `receipt_short`. */
+  short: string;
+  /** Optional follow-up line (e.g. ask the bank with the tracking id). */
+  hint: string | null;
   reference: string | null;
   final: boolean;
 }
 
-/** null = show nothing: no refund, state unknown, or no sentence from Katibe. */
+/**
+ * null = show nothing: no refund, state unknown, or no receipt text from Katibe. The SMS sentence
+ * (`destination_label`) is never used here: it says «تا چند ساعت آینده», wrong on a receipt opened days later.
+ */
 export const toRefundReceipt = (invoice: BookingRefundInvoice | null | undefined): RefundReceipt | null => {
   const refund = invoice?.refund;
-  if (!refund || refund.state === 'unknown' || !refund.destination_label) return null;
+  if (!refund || refund.state === 'unknown' || !refund.receipt_label || !refund.receipt_short) return null;
   return {
-    label: refund.destination_label,
-    amount: invoice!.paid_amount > 0 ? Math.round(invoice!.paid_amount / 10) : null,
-    canceledAt: invoice!.canceled_at ?? null,
+    label: refund.receipt_label,
+    short: refund.receipt_short,
+    hint: refund.receipt_hint || null,
     reference: refund.refund_reference_id || null,
     final: refund.final,
   };

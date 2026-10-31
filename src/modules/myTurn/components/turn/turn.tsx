@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { useRefundReceipt } from '../../hooks/useRefundReceipt';
 import { BookStatus } from '../../types/bookStatus';
 import { PaymentStatus } from '../../types/paymentStatus';
-import { RefundReceiptCard } from '../refundReceiptCard/refundReceiptCard';
+import { RefundReceiptStrip } from '../refundReceiptCard/refundReceiptCard';
 import TurnBody from './body';
 import TurnFooter from './footer';
 import TurnHeader from './header';
@@ -98,11 +98,7 @@ export const Turn: React.FC<TurnProps> = props => {
         currentTime={currentTime}
       />
 
-      {refundReceipt && (
-        <div className="px-4">
-          <RefundReceiptCard receipt={refundReceipt} />
-        </div>
-      )}
+      <RefundReceiptStrip receipt={refundReceipt} href={`/receipt/${centerInfo.centerId}/${id}`} />
 
       <TurnFooter
         id={id}

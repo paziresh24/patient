@@ -1335,7 +1335,6 @@ const Receipt = () => {
                 )}
               </>
             )}
-            <RefundReceiptCard receipt={refundReceipt} />
             {hasHolidays && (
               <Alert severity="info" className="p-3 font-medium text-cyan-800 text-sm">
                 به دلیل اینکه نوبت شما در بازه‌ی بین التعطیلی است، لطفا پیش از مراجعه، از طریق شماره تلفن مطب، از حضور پزشک در مطب اطمینان
@@ -1360,6 +1359,7 @@ const Receipt = () => {
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
             />
+            <RefundReceiptCard receipt={refundReceipt} />
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
