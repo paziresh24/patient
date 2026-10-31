@@ -6,16 +6,21 @@ const ORIGIN = 'https://www.paziresh24.com';
 const GROUP_CONSULT_CANONICAL = `${ORIGIN}/s/ir/obstetrics-gynecology/?turn_type=consult`;
 
 describe('listingCanonicalUrl', () => {
-  it('an online-visit specialty page is its own canonical and keeps turn_type=consult (city and all-Iran)', () => {
+  it('the all-Iran online-visit specialty page is its own canonical, and a city one points to it', () => {
     expect(listingCanonicalUrl({ asPath: '/s/ir/exp-obstetrics-gynecology/?turn_type=consult' })).toBe(
       `${ORIGIN}/s/ir/exp-obstetrics-gynecology/?turn_type=consult`,
     );
+    // a city's online list is the nationwide one: the all-Iran page is the canonical
     expect(listingCanonicalUrl({ asPath: '/s/tehran/exp-obstetrics-gynecology/?turn_type=consult', apiCanonical: null })).toBe(
-      `${ORIGIN}/s/tehran/exp-obstetrics-gynecology/?turn_type=consult`,
+      `${ORIGIN}/s/ir/exp-obstetrics-gynecology/?turn_type=consult`,
     );
     // no trailing slash in the request: the canonical still has one, like the group pages
     expect(listingCanonicalUrl({ asPath: '/s/mashhad/exp-cardiology?turn_type=consult' })).toBe(
-      `${ORIGIN}/s/mashhad/exp-cardiology/?turn_type=consult`,
+      `${ORIGIN}/s/ir/exp-cardiology/?turn_type=consult`,
+    );
+    // a non-ASCII city slug arrives percent-encoded
+    expect(listingCanonicalUrl({ asPath: '/s/esfar%C4%81yen/exp-pediatrics/?turn_type=consult' })).toBe(
+      `${ORIGIN}/s/ir/exp-pediatrics/?turn_type=consult`,
     );
   });
 
@@ -24,7 +29,7 @@ describe('listingCanonicalUrl', () => {
       listingCanonicalUrl({
         asPath: '/s/tehran/exp-dermatology/?ref=search_suggestion_box&lb=1&lp=2&turn_type=consult&page=3&sortBy=rate&utm_source=x#top',
       }),
-    ).toBe(`${ORIGIN}/s/tehran/exp-dermatology/?turn_type=consult`);
+    ).toBe(`${ORIGIN}/s/ir/exp-dermatology/?turn_type=consult`);
     expect(listingCanonicalUrl({ asPath: '/s/ir/exp-dermatology/?page=2&turn_type=consult&freeturn=today' })).toBe(
       `${ORIGIN}/s/ir/exp-dermatology/?turn_type=consult`,
     );
