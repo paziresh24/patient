@@ -186,10 +186,16 @@ export const bikoClient = axios.create({
   ...baseConfig,
 });
 
+// SSR only: in-cluster drprofile (serverRuntimeConfig.DRPROFILE_INTERNAL_URL, never sent
+// to the browser). The browser keeps the public host. Through Arvan this client runs
+// keep-alive off, i.e. one new TLS handshake per request (~120/s from patient-dr across
+// mobin+asia on 2026-10-31); in-cluster the keep-alive pool is safe and the CDN trip is gone.
+const drProfileInternalUrl: string | undefined = isServer ? serverRuntimeConfig?.DRPROFILE_INTERNAL_URL : undefined;
+
 export const drProfileClient = axios.create({
-  baseURL: `https://drprofile.paziresh24.com`,
+  baseURL: drProfileInternalUrl || `https://drprofile.paziresh24.com`,
   ...baseConfig,
-  ...resolveOutboundAgents(false),
+  ...resolveOutboundAgents(!!drProfileInternalUrl),
 });
 
 export const samanClient = axios.create({
