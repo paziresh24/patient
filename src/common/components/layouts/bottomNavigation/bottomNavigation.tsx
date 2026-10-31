@@ -1,6 +1,7 @@
 import haptic from '@/common/utils/haptics';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
+import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
@@ -63,6 +64,9 @@ export const BottomNavigation = () => {
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
   const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
+  // Live top-up over the same socket (hami-backend!169): keeps the badge honest between polls
+  // without opening a connection for every visitor — same isLogin && isMobile gate as above.
+  useChatsUnreadLiveSocket(isLogin && isMobile);
   const wasInChatsRef = useRef(false);
 
   const isShowDashboard = !customize.partnerKey;
