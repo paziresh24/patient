@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { LandingRows } from './landingRows';
+import { LandingRows, TrustLine } from './landingRows';
+import { blockPosition, landingBlocks, TRUST_ACTIVE } from './landingContent';
 
 const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
@@ -433,6 +434,29 @@ describe('DR-56 rows on the in-person landing', () => {
     other.mockRestore();
   });
 
+  it('online never draws a surgeon for the random row; in person every specialty can be drawn (owner, 2026-10-31)', async () => {
+    const { consultSpecialties, presenceSpecialties } = jest.requireActual('./landingContent');
+    const surgeons = ['جراح دندان عقل', 'جراح عمومی', 'جراح مغز و اعصاب', 'جراح پلاستیک', 'جراح کولون و رکتوم'];
+    const labelOf = (list: { label: string; text: string }[], text: string | null) => list.find(sp => sp.text === text)?.label;
+    const drawn = (consult: boolean) => {
+      const labels = new Set<string>();
+      for (let i = 0; i < 50; i++) {
+        window.sessionStorage.clear();
+        const random = jest.spyOn(Math, 'random').mockReturnValue(i / 50);
+        const { unmount } = renderRows(consult ? { isConsult: true, ctx: { ...ctx, template: 'consult_city' } } : {});
+        random.mockRestore();
+        const text = window.sessionStorage.getItem(`dr56_random:tehran:${consult}`);
+        labels.add(String(labelOf(consult ? consultSpecialties : presenceSpecialties, text)));
+        unmount();
+      }
+      return Array.from(labels);
+    };
+    const online = drawn(true);
+    expect(online.filter(label => surgeons.includes(label))).toEqual([]);
+    expect(online).toEqual(expect.arrayContaining(['زنان و زایمان', 'ارتوپد شانه', 'گفتاردرمانی کودکان']));
+    expect(drawn(false)).toEqual(expect.arrayContaining(surgeons));
+  });
+
   it("sends the random row's «مشاهده همه» to the specialty's own page when it has one", async () => {
     const { presenceSpecialties } = jest.requireActual('./landingContent');
     const seeAll = async () => {
@@ -589,32 +613,142 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    // positions: quick 1, symptom 2, specialties 3, yours 4, the first row 5
-    expect(byBlock.recommended_gp).toEqual([5]);
-    expect(byBlock.quality_good_behave).toEqual([7]);
+    // positions: quick 1, trust 2, symptom 3, specialties 4, yours 5, the first row 6
+    expect(byBlock.recommended_gp).toEqual([6]);
+    expect(byBlock.quality_good_behave).toEqual([8]);
   });
 });
 
-describe('DR-56 trust strip', () => {
-  it('claims only the platform-wide online count, on the online page only (the in-person total counts clinics too)', async () => {
+const renderTrust = (isConsult: boolean) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <TrustLine isConsult={isConsult} ctx={{ ...ctx, template: isConsult ? 'consult_city' : 'presence_city' }} />
+    </QueryClientProvider>,
+  );
+};
+
+describe('DR-56 trust line (top, owner 2026-10-31)', () => {
+  it('online: the platform-wide online count, one line, no city and no claim the product does not make', async () => {
     responder = (route, q) =>
       route === 'ir' ? { search: { result: [], total: q.turn_type === 'consult' ? 15080 : 334552 } } : defaultResponder(route, q);
-    const { unmount } = renderRows();
-    await screen.findByTestId('landing-row-recommended_gp');
-    await new Promise(r => setTimeout(r, 20));
-    expect(screen.queryByTestId('landing-trust')).toBeNull();
-    expect(calls.some(c => c.route === 'ir' && !c.query.turn_type)).toBe(false);
-    unmount();
-    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
-    const strip = await screen.findByTestId('landing-trust');
-    expect(strip.textContent).toBe('۱۵٬۰۸۰ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴');
-    expect(strip.textContent).not.toContain('تهران');
+    renderTrust(true);
+    const line = await screen.findByTestId('landing-trust');
+    // whole thousands, rounded down, in Persian digits (interim copy, owner 2026-10-31)
+    await waitFor(() => expect(line.textContent).toBe('مشاوره بدون رفت‌وآمد با بیش از ۱۵ هزار پزشک و درمانگر'));
+    expect(calls.some(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
   });
 
-  it('shows nothing when the count is missing (no made-up number)', async () => {
-    renderRows();
-    await screen.findByTestId('landing-row-recommended_gp');
+  it('online without a count (missing, 0, an error): no line at all, never a 0 or a placeholder', async () => {
+    for (const reply of [
+      () => ({ search: { result: [] } }),
+      () => ({ search: { result: [], total: 0 } }),
+      () => ({ search: { result: [], total: 999 } }),
+    ]) {
+      responder = reply;
+      const { unmount } = renderTrust(true);
+      await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+      await new Promise(r => setTimeout(r, 20));
+      expect(screen.queryByTestId('landing-trust')).toBeNull();
+      unmount();
+      calls.length = 0;
+    }
+    responder = () => {
+      throw new Error('down');
+    };
+    renderTrust(true);
+    await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+    await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByTestId('landing-trust')).toBeNull();
+  });
+
+  it('keeps its one line of room while the count loads and after it fails (nothing moves either way)', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    responder = () => new Promise(r => (release = r));
+    const { unmount } = renderTrust(true);
+    const room = await screen.findByTestId('landing-trust-room');
+    expect(room.className).toContain('h-5');
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
+    await act(async () => release({ search: { result: [], total: 15080 } }));
+    await waitFor(() => expect(within(room).getByTestId('landing-trust').textContent).toContain('۱۵ هزار'));
+    unmount();
+    responder = () => {
+      throw new Error('down');
+    };
+    renderTrust(true);
+    await waitFor(() => expect(calls.some(c => c.route === 'ir')).toBe(true));
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.getByTestId('landing-trust-room').className).toContain('h-5');
+    expect(screen.getByTestId('landing-trust-room').textContent).toBe('');
+  });
+
+  it('counts a trust impression only for a claim on screen, at place 2 of the online landing', async () => {
+    (window as any).IntersectionObserver = class {
+      constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
+      observe() {
+        this.cb([{ isIntersecting: true }]);
+      }
+      disconnect() {}
+    };
+    try {
+      responder = () => ({ search: { result: [] } });
+      const { unmount } = renderTrust(true);
+      await screen.findByTestId('landing-trust-room');
+      await new Promise(r => setTimeout(r, 1200));
+      const trustImpressions = () =>
+        sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === 'landing_block_impression' && e.event.block_id === 'trust');
+      expect(trustImpressions()).toHaveLength(0);
+      unmount();
+      responder = () => ({ search: { result: [], total: 15080 } });
+      renderTrust(true);
+      await screen.findByTestId('landing-trust');
+      await new Promise(r => setTimeout(r, 1200));
+      expect(trustImpressions().map(e => e.event.position)).toEqual([2]);
+    } finally {
+      delete (window as any).IntersectionObserver;
+    }
+  });
+
+  it('in person and general: the nationwide figure of who is active, a constant in one line of room, no request', async () => {
+    renderTrust(false);
+    const line = await screen.findByTestId('landing-trust');
+    expect(line.textContent).toBe(TRUST_ACTIVE);
+    expect(TRUST_ACTIVE).toBe('بیش از ۲۵ هزار پزشک و ۴۹۷ بیمارستان و کلینیک فعال');
+    expect(screen.getByTestId('landing-trust-room').className).toContain('h-5');
+    await new Promise(r => setTimeout(r, 20));
+    expect(calls.some(c => c.route === 'ir')).toBe(false);
+  });
+
+  it('in person the trust line is block 2, so every later block moves one place down', () => {
+    expect(landingBlocks(false).slice(0, 3)).toEqual(['quick_actions', 'trust', 'symptom']);
+    expect(blockPosition(false, 'trust')).toBe(2);
+    expect(blockPosition(true, 'trust')).toBe(2);
+  });
+
+  it('is no longer drawn at the bottom of the rows (one claim, once)', async () => {
+    responder = (route, q) => (route === 'ir' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q));
+    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
+    await screen.findByTestId('landing-row-online_now').catch(() => undefined);
+    await new Promise(r => setTimeout(r, 20));
+    expect(screen.queryByTestId('landing-trust')).toBeNull();
+  });
+});
+
+describe('DR-56 quality rows: a thin rating never leads (owner, 2026-10-31)', () => {
+  it('puts the first doctor with three or more reviews first, keeps the thin one in the row', async () => {
+    user = { isLogin: false, info: {} };
+    responder = (route, q) =>
+      route === 'tehran' && q.good_behave_doctor
+        ? page([
+            doc('t1', 'متخصص قلب', [], { rates_count: 1 }),
+            doc('t2', 'متخصص پوست', [], { rates_count: 0 }),
+            doc('t3', 'متخصص چشم', [], { rates_count: 420 }),
+            doc('t4', 'متخصص گوارش', [], { rates_count: 2 }),
+          ])
+        : defaultResponder(route, q);
+    renderRows();
+    await waitFor(() => expect(rowNames('quality_good_behave').length).toBe(4));
+    expect(rowNames('quality_good_behave')).toEqual(['دکتر t3', 'دکتر t1', 'دکتر t2', 'دکتر t4']);
   });
 });
 
@@ -634,5 +768,82 @@ describe('DR-56 rows on the online landing', () => {
     // the online rows are the same in every city: no city in their titles
     await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
     expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
+  });
+});
+
+describe('DR-56 rows on the nationwide landings (v1.9)', () => {
+  const national = { national: true, citySlug: 'ir', cityName: '', categories: [] };
+  const perRequest = (route: string, q: Record<string, string>) => {
+    const key = `${route}-${Object.keys(q).sort().join('-')}-${q.text ?? ''}`;
+    return page([doc(key, 'پزشک عمومی'), doc(`${key}-2`, 'کارشناس ارشد روانشناسی'), doc(`${key}-3`, 'متخصص قلب')]);
+  };
+
+  it('general (/s/): online rows only, all asked on the all-Iran route, no hospitals, neighbourhoods, quality or groups', async () => {
+    user = { isLogin: false, info: {} };
+    responder = perRequest;
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-online_now');
+    await screen.findByTestId('landing-row-online_psychologist');
+    expect(calls.length).toBeGreaterThan(2);
+    expect(calls.every(c => c.route === 'ir')).toBe(true);
+    expect(calls.every(c => c.query.turn_type === 'consult')).toBe(true);
+    expect(calls.some(c => c.query.result_type || c.query.good_behave_doctor || c.query.popular_doctor)).toBe(false);
+    ['hospitals', 'areas', 'areas-pending', 'categories', 'quality_good_behave', 'recommended_gp'].forEach(id =>
+      expect(screen.queryByTestId(`landing-row-${id}`)).toBeNull(),
+    );
+    expect(screen.queryByTestId('landing-areas-pending')).toBeNull();
+    const text = screen.getByTestId('landing-rows').textContent ?? '';
+    expect(text).not.toContain('تهران');
+    expect(text).not.toMatch(/\sدر\s*$/m);
+    expect(screen.getByTestId('landing-row-online_now').textContent).toContain('زودترین ویزیت آنلاین');
+    // «مشاهده همه» goes to the all-Iran list (/s/), online
+    const all = within(screen.getByTestId('landing-row-online_now')).getByText('مشاهده همه').closest('a')!;
+    const href = new URL(all.getAttribute('href')!, 'https://x');
+    expect(href.pathname).toBe('/s/');
+    expect(href.searchParams.get('turn_type')).toBe('consult');
+  });
+
+  it('general: the visitor’s own doctors come from the all-Iran personal list (no turn_type), asked once', async () => {
+    responder = (route, q) =>
+      route === 'ir/doctor'
+        ? page([doc('mine', 'متخصص قلب', ['قبلاً نوبت گرفته‌اید'], { display_address: 'شیراز,شیراز، معالی آباد' })])
+        : perRequest(route, q);
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر mine']));
+    const personal = calls.filter(c => c.route.endsWith('/doctor'));
+    expect(personal).toHaveLength(1);
+    expect(personal[0].route).toBe('ir/doctor');
+    expect(personal[0].query.turn_type).toBeUndefined();
+  });
+
+  it('general: the random specialty row is online and links to the all-Iran specialty page', async () => {
+    user = { isLogin: false, info: {} };
+    window.sessionStorage.setItem('dr56_random:ir:true', 'ارتوپد');
+    responder = perRequest;
+    renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-random_specialty');
+    const row = screen.getByTestId('landing-row-random_specialty');
+    expect(row.textContent).toContain('پیشنهاد امروز: ارتوپد آنلاین');
+    const random = calls.find(c => c.query.text === 'ارتوپد')!;
+    expect(random).toMatchObject({ route: 'ir', query: expect.objectContaining({ turn_type: 'consult' }) });
+    const all = new URL(within(row).getByText('مشاهده همه').closest('a')!.getAttribute('href')!, 'https://x');
+    expect(all.pathname).toBe('/s/ir/exp-orthopedics/');
+    expect(all.searchParams.get('turn_type')).toBe('consult');
+  });
+
+  it('online (/s/ir/?turn_type=consult): the online rows of a city, all Iran, no city in any title, no hospitals', async () => {
+    user = { isLogin: false, info: {} };
+    responder = perRequest;
+    renderRows({ ...national, isConsult: true, ctx: { ...ctx, template: 'consult_ir', city: 'ir' } });
+    await screen.findByTestId('landing-row-online_now');
+    await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
+    expect(calls.every(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
+    expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
+    expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
+    const all = new URL(
+      within(screen.getByTestId('landing-row-quality_good_behave')).getByText('مشاهده همه').closest('a')!.getAttribute('href')!,
+      'https://x',
+    );
+    expect(all.pathname).toBe('/s/');
   });
 });

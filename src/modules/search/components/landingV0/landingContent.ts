@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v1.7';
+export const LANDING_CONFIG_VERSION = 'dr56-v2.0';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -21,6 +21,8 @@ export interface QuickAction {
   params: Record<string, string>;
   /** Asks the browser for the visitor's location and adds `lat`/`lon` (the same as «اطراف من» in the city box). */
   geo?: boolean;
+  /** Nationwide landings: an in-person visit needs a city, so the button opens the city sheet (`LANDING_CITIES`). */
+  city?: boolean;
 }
 
 const HOSPITALS_RESULT_TYPE = 'فقط کلینیک‌ها و بیمارستان‌ها';
@@ -61,6 +63,62 @@ export const consultQuickActions: QuickAction[] = [
   { id: 'cheapest', label: 'مقرون‌به‌صرفه', icon: 'money', path: '', params: { turn_type: 'consult', sortBy: 'clinic_doctor_price' } },
   { id: 'presence', label: 'نوبت حضوری', icon: 'office', path: '', params: {} },
 ];
+
+/**
+ * The nationwide landings (v1.9, owner 2026-10-31). A visitor with no city has not said in person: the online visit,
+ * which needs no city, comes first; in person asks for the city («نوبت حضوری» opens the city sheet), or the visitor's
+ * own location on a phone («نزدیک من» works without a city: lat/lon on the all-Iran list). No hospitals: a list of
+ * every hospital in Iran helps nobody choose one.
+ */
+export const generalQuickActions: QuickAction[] = [
+  presenceQuickActions[0],
+  presenceQuickActions[1],
+  { id: 'presence', label: 'نوبت حضوری', icon: 'office', path: '', params: {}, city: true },
+  presenceQuickActions.find(a => a.id === 'near_me') as QuickAction,
+];
+/** Online, all Iran: the online buttons; «نوبت حضوری» asks for the city instead of opening the all-Iran list. */
+export const nationalConsultQuickActions: QuickAction[] = consultQuickActions.map(a => (a.id === 'presence' ? { ...a, city: true } : a));
+
+/**
+ * The city box of the general nationwide landing and the sheet of «نوبت حضوری»: the provincial capitals, largest
+ * first (population, census 1395: a proxy until the visitors of each city are counted), then every other city of the
+ * site's city table by name in «مشاهده همه». Slugs and names are the site's own (getbaseinfo, 2026-10-31).
+ */
+export const CITIES_TITLE = 'نوبت حضوری در کدام شهر؟';
+export const CITIES_VISIBLE = 12;
+export const LANDING_CITIES: { name: string; slug: string }[] = [
+  ['تهران', 'tehran'],
+  ['مشهد', 'mashhad'],
+  ['اصفهان', 'isfahan'],
+  ['کرج', 'karaj'],
+  ['شیراز', 'shiraz'],
+  ['تبریز', 'tabriz'],
+  ['قم', 'qom'],
+  ['اهواز', 'ahvaz'],
+  ['کرمانشاه', 'kermanshah'],
+  ['ارومیه', 'orumieh'],
+  ['رشت', 'rasht'],
+  ['زاهدان', 'zahedan'],
+  ['همدان', 'hamedan'],
+  ['کرمان', 'kerman'],
+  ['یزد', 'yazd'],
+  ['اردبیل', 'ardabil'],
+  ['بندرعباس', 'bandar-abbas'],
+  ['اراک', 'arak'],
+  ['زنجان', 'zanjan'],
+  ['سنندج', 'sanandaj'],
+  ['قزوین', 'qazvin'],
+  ['خرم آباد', 'khorramabad'],
+  ['گرگان', 'gorgan'],
+  ['ساری', 'sari'],
+  ['بجنورد', 'bojnurd'],
+  ['بوشهر', 'bushehr'],
+  ['بیرجند', 'birjand'],
+  ['ایلام', 'ilam'],
+  ['شهرکرد', 'shahrekord'],
+  ['سمنان', 'semnan'],
+  ['یاسوج', 'yasuj'],
+].map(([name, slug]) => ({ name, slug }));
 
 export const SYMPTOM_TITLE = 'نمی‌دانید پیش کدام متخصص بروید؟';
 /**
@@ -475,8 +533,26 @@ export const NEAR_ME_WAIT = 'در حال یافتن موقعیت…';
 export const NEAR_ME_DENIED = 'برای «نزدیک من»، اجازه دسترسی به موقعیت را در مرورگر بدهید.';
 export const NEAR_ME_FAILED = 'موقعیت شما پیدا نشد؛ دوباره امتحان کنید.';
 export const SEE_ALL = 'مشاهده همه';
-/** Platform-wide: the API's city totals widen small cities to their province, so no city count is claimed. */
-export const TRUST_ONLINE = '{n} پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴';
+/**
+ * The trust line under the quick actions (owner, 2026-10-31), true claims only (Hamidi's trust-signal table: a real
+ * number or a real platform rule, nothing else; a part whose number does not arrive is left out). Interim copy until
+ * the owner picks the final one (he turned down «۱۵٬۱۳۹ پزشک و درمانگر با ویزیت آنلاین در پذیرش۲۴» as weak).
+ * Online (city and all Iran): the platform-wide count of doctors with an online visit (the search API's `total` of
+ * /ir?turn_type=consult), in whole thousands rounded down; no count, no line. The API's city totals widen small cities
+ * to their province, so no city count is claimed.
+ * In person and the general all-Iran landing: one nationwide figure of who is really active, a constant (no API).
+ * No refund guarantee: the online visit's payment page shows none today. The only wording in the code,
+ * «تضمین بازپرداخت مبلغ ویزیت در صورت نارضایتی» (.plasmic/plasmic/paziresh_24_booking/PlasmicBookingServiceList.tsx),
+ * belongs to a booking box no page renders (2026-10-31), so it is not a claim the product makes.
+ */
+export const TRUST_ONLINE = 'مشاوره بدون رفت‌وآمد با بیش از {n} هزار پزشک و درمانگر';
+/**
+ * Clinic DB books, 2026-10-01..2026-10-31, bookings not cancelled: 25,202 distinct doctors and providers (deduplicated
+ * across centres) and 497 hospitals and clinics (374 hospitals, 123 clinics) with at least one booking. Refresh monthly.
+ */
+// The full line («… پزشک و درمانگر و نزدیک به ۵۰۰ … فعال در پذیرش۲۴», 418px) was cut at 360 and 390px; this one is 306px
+// and «نزدیک به ۵۰۰» still cut at 320px; the exact count is true and shorter (fits from 320px).
+export const TRUST_ACTIVE = 'بیش از ۲۵ هزار پزشک و ۴۹۷ بیمارستان و کلینیک فعال';
 /** The doctor card's booking button, in the patient's words (owner, 2026-10-29: «نوبت‌دهی» is the office's side). */
 export const BOOKING_LABEL = 'دریافت نوبت';
 
@@ -485,6 +561,13 @@ export const BOOKING_LABEL = 'دریافت نوبت';
  * کشف و دیده شدن برای همه»), from the most wanted specialties; psychologists and GPs have rows of their own.
  */
 export const RANDOM_SKIP = ['روانشناس'];
+/**
+ * Online, the random row never draws a surgeon (owner, 2026-10-31): an operation needs the clinic, so «پیشنهاد امروز:
+ * جراح عمومی آنلاین» promises a visit that cannot help. By label, the specialties whose work is the operation itself.
+ * Kept online: «ارتوپد شانه» (an orthopaedist, the first visit is a consultation), «دندانپزشک» (dentists do give online
+ * consultations), «گفتاردرمانی کودکان» (speech therapy is done online). In person every specialty can be drawn.
+ */
+export const RANDOM_SKIP_ONLINE = ['جراح دندان عقل', 'جراح عمومی', 'جراح مغز و اعصاب', 'جراح پلاستیک', 'جراح کولون و رکتوم'];
 // «پزشکان دندانپزشک» read badly for most labels (review 2026-10-30); a «today's pick» reads well for all of them
 export const randomSpecialtyTitle = (label: string, cityName: string, isConsult: boolean) =>
   isConsult ? `پیشنهاد امروز: ${label} آنلاین` : `پیشنهاد امروز: ${label}${cityName ? ` در ${cityName}` : ''}`;
@@ -492,20 +575,43 @@ export const randomSpecialtyTitle = (label: string, cityName: string, isConsult:
 /**
  * Every block a landing offers, in page order; an event's `position` is the block's place here, so it does not
  * move with which rows have loaded (and `landing_view.blocks` lists what was offered, not what rendered).
+ * `national`: the landings of all Iran (`general_ir`, `consult_ir`). Online, all Iran is the online landing of a city
+ * without the city (its rows are the same in every city). General (no turn_type): no city to place a hospital, a
+ * neighbourhood, a service or a «doctors of the city» row in, so the doctor rows are the online ones and the city box
+ * asks for the city.
  */
-export const landingBlocks = (isConsult: boolean) => [
-  'quick_actions',
-  'symptom',
-  // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
-  'specialties',
-  'your_doctors',
-  ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
-  ...qualityShelves.map(q => q.id),
-  ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
-  'random_specialty',
-  'bookmarks',
-  'categories',
-  'trust',
-  'doctor_signup',
-];
-export const blockPosition = (isConsult: boolean, blockId: string) => landingBlocks(isConsult).indexOf(blockId) + 1;
+export const landingBlocks = (isConsult: boolean, national = false) =>
+  national && !isConsult
+    ? [
+        'quick_actions',
+        'trust',
+        'cities',
+        'symptom',
+        'specialties',
+        'your_doctors',
+        'online_now',
+        'online_psychologist',
+        'online_gp',
+        'random_specialty',
+        'bookmarks',
+        'doctor_signup',
+      ]
+    : [
+        'quick_actions',
+        // the trust line, right under the quick actions (owner, 2026-10-31): online the online count, in person the
+        // nationwide figure of who is active
+        'trust',
+        'symptom',
+        // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
+        'specialties',
+        'your_doctors',
+        ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
+        ...qualityShelves.map(q => q.id),
+        ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
+        'random_specialty',
+        'bookmarks',
+        'categories',
+        'doctor_signup',
+      ];
+export const blockPosition = (isConsult: boolean, blockId: string, national = false) =>
+  landingBlocks(isConsult, national).indexOf(blockId) + 1;

@@ -57,7 +57,8 @@ import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/sympto
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
 // DR-56 v0: browser-only on purpose — the CDN shares the HTML of /s/*, so the arm cannot be in it.
-import { LandingV0Slot } from '@/modules/search/components/landingV0/landingSlot';
+import { LandingV0Slot, listHiddenByLanding } from '@/modules/search/components/landingV0/landingSlot';
+import { isNationalTemplate, landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
 const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
 import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
@@ -124,6 +125,14 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     responseData,
     area,
   } = useSearch({ enabled: !error });
+  // DR-56: the landings of the new-landing arm, the city ones and, since v1.9, all Iran (`/s/` is a list in the API).
+  // From this page's own search state: a second useSearch() here would ask again with the error state's search off.
+  const landingTemplate = landingTemplateOf({
+    params,
+    query: { ...queries, ...(lat !== undefined && { lat }), ...(lon !== undefined && { lon }) },
+    isLanding,
+  });
+  const generalLanding = landingTemplate === 'general_ir';
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const geoLocation = useSearchStore(state => state.geoLocation);
@@ -210,8 +219,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           });
         }
 
-        // Only send search_card_view event if it's NOT a listing page
-        if (!isListingPage) {
+        // Only send search_card_view event if it's NOT a listing page, and not for the old list the new landing
+        // (DR-56 v0/preview arm) hides: its cards are not on screen (landingSlot `listHiddenByLanding`)
+        if (!isListingPage && !listHiddenByLanding(resultsRowRef.current, isNationalTemplate(landingTemplate))) {
           splunkInstance('search').sendBatchEvent({
             group: 'search_metrics',
             type: 'search_card_view',
@@ -356,10 +366,13 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           key={`${typeof queries.text === 'string' ? queries.text : ''}|${city?.id}`}
           overlay
         />
-        {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
+        {/* All Iran in the new-landing arm: the landing is the page, the list's filter bar is hidden with the list. */}
+        <div className="contents" data-dr56-hide={generalLanding && !isLoading ? '' : undefined}>
+          {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
+        </div>
       </div>
       <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
-        {isLanding && (
+        {landingTemplate && (
           <LandingV0Slot>
             <LandingV0Top />
           </LandingV0Slot>
@@ -372,7 +385,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
             shows its own specialty box instead, so the pre-paint CSS of LandingV0Slot hides it there only. */}
         <div
           ref={resultsRowRef}
-          data-dr56-hide={isLanding && !isLoading ? '' : undefined}
+          data-dr56-hide={landingTemplate && !isLoading ? '' : undefined}
           className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5')}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
@@ -472,7 +485,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           <SearchSeoBox />
         </div>
         <AreaLinks />
-        {isLanding && <LandingV0Bottom />}
+        {landingTemplate && <LandingV0Bottom />}
       </div>
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
@@ -543,7 +556,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicResult = growthbook.isOn('search_plasmic_result');
       showPlasmicSort = growthbook.isOn('search_plasmic_sort');
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
-      listingSeoRoutes = growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
+      listingSeoRoutes =
+        growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
     } catch (error) {
       console.error(error);
     }
@@ -664,4 +678,3 @@ const SearchPage = (props: any) =>
 SearchPage.getLayout = Search.getLayout;
 
 export default SearchPage;
-

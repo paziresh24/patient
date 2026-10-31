@@ -21,6 +21,8 @@ jest.mock('@/common/hooks/useCustomize', () => ({
 }));
 jest.mock('cookies-next', () => ({ getCookie: (name: string) => (name === 'dr56_preview' ? previewCookie : cookie) }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent }) }));
+// the city table of the nationwide city box (landingNational.spec covers it)
+jest.mock('@/common/apis/services/config/baseInfo', () => ({ useGetBaseInfo: () => ({ data: undefined }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
 jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => ({ ...landing, searchCity: { name: 'تهران' }, result: [] }) }));
@@ -45,6 +47,7 @@ jest.mock('@/common/components/atom/modal', () => ({
   default: ({ isOpen, children }: any) => (isOpen ? <div data-testid="sheet">{children}</div> : null),
 }));
 jest.mock('./landingRows', () => ({
+  TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
   LandingRows: ({ specialties, services }: any) => (
     <div data-testid="landing-rows">
@@ -117,6 +120,25 @@ describe('DR-56 landing v0 on the page', () => {
     await new Promise(r => setTimeout(r, 20));
     expect(container.innerHTML).toBe('');
     expect(sendEvent).not.toHaveBeenCalled();
+  });
+
+  it('puts the trust line right under the quick actions: the online count online, the active figure in person', async () => {
+    query = { params: ['tehran'], turn_type: 'consult' };
+    const { LandingV0Top } = load();
+    const { unmount } = render(<LandingV0Top />);
+    const top = await screen.findByTestId('landing-v0');
+    const order = Array.from(top.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
+    expect(order.indexOf('landing-trust')).toBeGreaterThan(-1);
+    expect(order.indexOf('landing-trust')).toBeLessThan(order.indexOf('landing-symptoms'));
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('online');
+    unmount();
+    query = { params: ['tehran'] };
+    render(<LandingV0Top />);
+    const presence = await screen.findByTestId('landing-v0');
+    const presenceOrder = Array.from(presence.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
+    expect(presenceOrder.indexOf('landing-trust')).toBeGreaterThan(-1);
+    expect(presenceOrder.indexOf('landing-trust')).toBeLessThan(presenceOrder.indexOf('landing-symptoms'));
+    expect(screen.getByTestId('landing-trust').getAttribute('data-kind')).toBe('active');
   });
 
   it('keeps online links online and drops the services box for the consult landing', async () => {

@@ -160,10 +160,79 @@ const Chip = ({
   </Link>
 );
 
+type Kind = 'tiles' | 'chips';
+const DEFAULT_CHIP = '!bg-white !text-slate-700 border border-slate-200';
+const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void) =>
+  kind === 'tiles' ? (
+    <Tile key={item.id} item={item} onClick={onClick} />
+  ) : (
+    <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} />
+  );
+
+/**
+ * The whole list in a sheet, opened each time `openSignal` grows (a box's «مشاهدهٔ همه», or a button elsewhere: the
+ * nationwide «نوبت حضوری» opens the city list). A tap closes it and goes like a tap in the strip, marked `fromAll`.
+ */
+export const ItemsSheet = ({
+  title,
+  items,
+  kind,
+  testId,
+  openSignal,
+  chipClass = DEFAULT_CHIP,
+  onItem,
+}: {
+  title: string;
+  items: BoxItem[];
+  kind: Kind;
+  testId: string;
+  openSignal: number;
+  chipClass?: string;
+  onItem: ItemClick;
+}) => {
+  const { handleOpen, handleClose, modalProps } = useModal();
+  const router = useRouter();
+  // The sheet is mounted on its first opening only: a landing has six of them, and a closed vaul sheet with its
+  // history hook is not free (sheetDialog.tsx does the same, docs/performance.md §3.8).
+  const [opened, setOpened] = useState(false);
+  // Only a signal that grows while the sheet is on screen opens it: a sheet mounted again (the landing is keyed on its
+  // template) with an old signal stays shut (review 2026-10-31: the city list popped up on its own after a switch).
+  const seen = useRef(openSignal);
+  useEffect(() => {
+    if (openSignal <= seen.current) return;
+    seen.current = openSignal;
+    setOpened(true);
+    handleOpen();
+  }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!opened) return null;
+  const tap = (item: BoxItem, position: number) => (event: { preventDefault: () => void }) => {
+    onItem(item, position, true);
+    // From the sheet: close it first, then go. On iOS the sheet puts the page back where it was when it closes, which
+    // would scroll the results page down if the page had already changed (review 2026-10-29).
+    event.preventDefault();
+    handleClose();
+    window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
+  };
+  return (
+    <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
+      <div
+        className={
+          kind === 'tiles'
+            ? 'grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-x-1 gap-y-4 justify-items-center'
+            : 'flex flex-wrap gap-2'
+        }
+        data-testid={`${testId}-all`}
+      >
+        {items.map((item, i) => one(kind, chipClass, item, tap(item, i + 1)))}
+      </div>
+    </Modal>
+  );
+};
+
 /**
  * A list box that keeps to a strip of the screen (owner, 2026-10-29: the chip walls put too much text in view): the
  * first items in a sideways scroll, as icon tiles or as one or two rows of chips, and «مشاهدهٔ همه» opens the whole
- * list in a sheet. A tap in the sheet closes it and goes like a tap in the strip, marked `fromAll`.
+ * list in a sheet (`ItemsSheet`; `openSignal` opens it from elsewhere too).
  */
 export const ItemsBox = ({
   title,
@@ -173,47 +242,30 @@ export const ItemsBox = ({
   visible,
   testId,
   className,
-  chipClass = '!bg-white !text-slate-700 border border-slate-200',
+  chipClass = DEFAULT_CHIP,
+  openSignal = 0,
   onItem,
   onOpenAll,
 }: {
   title: string;
   items: BoxItem[];
-  kind: 'tiles' | 'chips';
+  kind: Kind;
   rows?: 1 | 2;
   /** How many the strip shows; the sheet always has them all. */
   visible?: number;
   testId: string;
   className?: string;
   chipClass?: string;
+  openSignal?: number;
   onItem: ItemClick;
   onOpenAll?: () => void;
 }) => {
-  const { handleOpen, handleClose, modalProps } = useModal();
-  const router = useRouter();
-  // The sheet is mounted on its first opening only: a landing has six of them, and a closed vaul sheet with its
-  // history hook is not free (sheetDialog.tsx does the same, docs/performance.md §3.8).
-  const [opened, setOpened] = useState(false);
+  const [opens, setOpens] = useState(0);
   if (!items.length) return null;
   const strip = items.slice(0, visible ?? items.length);
   // Every chip strip has «مشاهده همه» (owner, 2026-10-30: all the list boxes like the specialty box); a tile strip
   // has it when the sheet holds more than the strip.
   const hasMore = items.length > strip.length || kind === 'chips';
-  const tap = (item: BoxItem, position: number, fromAll: boolean) => (event: { preventDefault: () => void }) => {
-    onItem(item, position, fromAll);
-    if (!fromAll) return;
-    // From the sheet: close it first, then go. On iOS the sheet puts the page back where it was when it closes, which
-    // would scroll the results page down if the page had already changed (review 2026-10-29).
-    event.preventDefault();
-    handleClose();
-    window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
-  };
-  const one = (item: BoxItem, i: number, fromAll: boolean) =>
-    kind === 'tiles' ? (
-      <Tile key={item.id} item={item} onClick={tap(item, i + 1, fromAll)} />
-    ) : (
-      <Chip key={item.id} item={item} chipClass={chipClass} onClick={tap(item, i + 1, fromAll)} />
-    );
   return (
     <LandingBox
       title={title}
@@ -223,8 +275,7 @@ export const ItemsBox = ({
         hasMore
           ? () => {
               onOpenAll?.();
-              setOpened(true);
-              handleOpen();
+              setOpens(n => n + 1);
             }
           : undefined
       }
@@ -239,22 +290,17 @@ export const ItemsBox = ({
             : 'flex pb-1 overflow-x-auto no-scroll space-s-2'
         }
       >
-        {strip.map((item, i) => one(item, i, false))}
+        {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
       </Scroller>
-      {opened && (
-        <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
-          <div
-            className={
-              kind === 'tiles'
-                ? 'grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-x-1 gap-y-4 justify-items-center'
-                : 'flex flex-wrap gap-2'
-            }
-            data-testid={`${testId}-all`}
-          >
-            {items.map((item, i) => one(item, i, true))}
-          </div>
-        </Modal>
-      )}
+      <ItemsSheet
+        title={title}
+        items={items}
+        kind={kind}
+        testId={testId}
+        chipClass={chipClass}
+        openSignal={opens + openSignal}
+        onItem={onItem}
+      />
     </LandingBox>
   );
 };

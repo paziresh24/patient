@@ -137,3 +137,52 @@ export const landingUrl = (path: string, params: Record<string, string | undefin
   if (position) query.set('lp', String(position));
   return `${path}?${query.toString()}`;
 };
+
+/**
+ * Which landing an address is (`template` of every event). The city landings (`/s/<city>/`, ±`?turn_type=consult`) are
+ * the API's `is_landing`. The nationwide ones (owner, 2026-10-31: «میخوام ساخته بشه»): `/s/` (and `/s/ir/`, which the
+ * server sends to `/s/`) is a list of every doctor in the API, never `is_landing`, so its address decides; online
+ * (`/s/?turn_type=consult`) is the API's landing as in a city. A visitor with a saved city (or «اطراف من») is sent on
+ * from `/s/` to that city by the page itself (`[[...params]].tsx`), so the nationwide landing is never theirs.
+ */
+export type LandingTemplate = 'presence_city' | 'consult_city' | 'general_ir' | 'consult_ir';
+/** Query keys that change nothing `/s/` shows: the landing's own origin, the preview links, campaign tags. */
+const NEUTRAL_KEYS = [
+  'ref',
+  'lb',
+  'lp',
+  LANDING_PREVIEW_PARAM,
+  CTA_PARAM,
+  // click ids and Google's own link tags (`srsltid` rides on many organic results)
+  'gclid',
+  'fbclid',
+  'yclid',
+  'msclkid',
+  'srsltid',
+  'gad_source',
+  'gbraid',
+  'wbraid',
+  '_gl',
+];
+export const isNationalTemplate = (template: unknown) => template === 'general_ir' || template === 'consult_ir';
+export const landingTemplate = ({
+  params,
+  query,
+  isLanding,
+  savedCity = false,
+}: {
+  params?: unknown;
+  query: Record<string, unknown>;
+  isLanding: boolean;
+  /** Only known in the browser (cookie `new-city`, the store); the server render passes nothing. */
+  savedCity?: boolean;
+}): LandingTemplate | null => {
+  const slugs = (Array.isArray(params) ? params : params ? [params] : []).map(String).filter(Boolean);
+  const consult = query.turn_type === 'consult';
+  if (slugs.length > 1) return null;
+  if (slugs.length === 1 && slugs[0] !== 'ir') return isLanding ? (consult ? 'consult_city' : 'presence_city') : null;
+  if (savedCity) return null;
+  if (consult) return isLanding ? 'consult_ir' : null;
+  const other = Object.keys(query).filter(key => !NEUTRAL_KEYS.includes(key) && !key.startsWith('utm_'));
+  return other.length ? null : 'general_ir';
+};
