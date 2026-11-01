@@ -22,6 +22,8 @@ jest.mock('@/common/apis/services/search/search', () => ({
       ? { data: undefined, isSuccess: false, isError: true, isLoading: false }
       : { data: { search: { result: mockSearchResult } }, isSuccess: true, isError: false, isLoading: false },
 }));
+// Booking-page insurance lookup (DrProfile + Biko): none listed in these tests — the search hit's list is the fallback.
+jest.mock('./doctorInsurance', () => ({ useDoctorsInsurance: () => ({}) }));
 jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => ({
   samanDoctorAvailabilityStatus: async (slug: string) =>
     mockSamanFull[slug] ?? {
@@ -127,7 +129,7 @@ describe('LocalPrivateSpecialistsRecommend (booking «full» modal)', () => {
     await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(2));
     expect(screen.getAllByTestId('recommend-card')[0]).toHaveTextContent('bookable | /dr/bookable/ | دریافت نوبت | اولین نوبت: فردا');
     expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
-    expect(screen.getByText('همه پزشکان رادیولوژی شهرکرد').closest('a')).toHaveAttribute(
+    expect(screen.getByText('همه پزشکان سونوگرافی شهرکرد').closest('a')).toHaveAttribute(
       'href',
       `/s/shahrekord/imaging/?result_type=${encodeURIComponent('پزشکان مطبی')}`,
     );
@@ -160,7 +162,7 @@ describe('LocalPrivateSpecialistsRecommend (booking «full» modal)', () => {
       }),
     );
 
-    fireEvent.click(screen.getByText('همه پزشکان رادیولوژی شهرکرد'));
+    fireEvent.click(screen.getByText('همه پزشکان سونوگرافی شهرکرد'));
     expect(sent('click-more')?.event).toEqual(
       expect.objectContaining({ placement: 'booking-full', target: `/s/shahrekord/imaging/?result_type=${encodeURIComponent('پزشکان مطبی')}` }),
     );
@@ -198,9 +200,13 @@ describe('LocalPrivateSpecialistSuggestion (profile)', () => {
     renderWith(<LocalPrivateSpecialistSuggestion config={config} ownSlug={OWN} />);
     await waitFor(() => expect(screen.getByTestId('suggestion-card')).toBeInTheDocument());
     expect(screen.getAllByTestId('suggestion-card')).toHaveLength(1);
-    expect(screen.getByTestId('suggestion-card')).toHaveTextContent('bookable | دریافت نوبت از دکتر bookable | اولین نوبت: فردا');
-    expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
-    expect(screen.getByText('مشاهده سایر پزشکان رادیولوژی شهرکرد')).toBeInTheDocument();
+    // Dr. Taheri's profile card (config.availableTitle): the booking page's card and its count heading
+    expect(screen.getByTestId('suggestion-card')).toHaveTextContent('bookable');
+    expect(screen.getByTestId('suggestion-card')).toHaveTextContent('اولین نوبت: فردا');
+    expect(screen.getByRole('button', { name: 'دریافت نوبت از دکتر bookable' })).toBeInTheDocument();
+    expect(screen.getByTestId('local-specialists-count')).toHaveTextContent('پزشک سونوگرافی در شهرکرد');
+    expect(screen.getByTestId('local-specialists-count')).toHaveTextContent('همین حالا نوبت خالی');
+    expect(screen.getByText('مشاهده سایر پزشکان سونوگرافی شهرکرد')).toBeInTheDocument();
     await waitFor(() => expect(sent('view')).toBeDefined());
     expect(sent('view')?.event).toEqual(
       expect.objectContaining({ placement: 'profile', shown_doctors: ['bookable'], shown_count: 1, bookable_count: 2 }),
@@ -261,41 +267,41 @@ describe('Dr. Taheri (plan, owner 2026-10-24)', () => {
     };
   });
 
-  it('Dr. Jafari is first whenever she is bookable, then Moradi / Kiani, then the offices; no online doctors', async () => {
+  it('Dr. Kiani first, Dr. Jafari second, Dr. Moradi third (owner 2026-11-01), then the offices; no online doctors', async () => {
     renderWith(<LocalPrivateSpecialistsRecommend config={taheri} ownSlug={OWN} />);
     await waitFor(() => expect(screen.getAllByTestId('recommend-card')).toHaveLength(4));
     const cards = screen.getAllByTestId('recommend-card').map(card => (card.textContent ?? '').split(' | ')[0]);
-    expect(cards[0]).toBe(JAFARI);
-    expect(cards.slice(1, 3).sort()).toEqual([KIANI, MORADI].sort());
+    expect(cards.slice(0, 3)).toEqual([KIANI, JAFARI, MORADI]);
     expect(cards[3]).toBe('office-x');
     expect(screen.getAllByTestId('recommend-card').every(card => !/ویزیت آنلاین/.test(card.textContent ?? ''))).toBe(true);
   });
 
-  it('the profile card is Jafari, the same one every time; with her full, the next group', async () => {
+  it('the profile card is Kiani, the same one every time; with him full, the next group', async () => {
     renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`${JAFARI} | دریافت نوبت از دکتر ${JAFARI}`));
-    expect(screen.getByText('سایر پزشکان سونوگرافی در شهرکرد')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`دریافت نوبت از دکتر ${KIANI}`));
+    expect(screen.getByTestId('suggestion-card')).toHaveTextContent('منتخب مراجعان');
+    expect(screen.getByTestId('local-specialists-count')).toHaveTextContent('پزشک سونوگرافی در شهرکرد');
   });
 
   it.each([
-    [0, JAFARI],
-    [4, JAFARI],
-    [5, KIANI], // the 2nd doctor of the list (Kiani: same day as Moradi, but with a bookable online visit)
-    [7, KIANI],
+    [0, KIANI],
+    [5, KIANI], // [6,2,2]: draws 0–5 → Kiani (60%)
+    [6, JAFARI],
+    [7, JAFARI],
     [8, MORADI],
     [9, MORADI],
   ])('the profile card rotates over the first three doctors (draw %i → %s)', async (draw, expected) => {
     mockRandom.mockReturnValue(draw);
     renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
     await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`دریافت نوبت از دکتر ${expected}`));
-    expect(mockRandom).toHaveBeenCalledWith(0, 9); // [5,3,2] → one draw in 0..9
+    expect(mockRandom).toHaveBeenCalledWith(0, 9); // [6,2,2] → one draw in 0..9
     mockRandom.mockReturnValue(0);
   });
 
-  it('Dr. Jafari full → Moradi / Kiani in their group order, not a random office', async () => {
-    mockSamanFull[JAFARI] = status(false, null);
+  it('Dr. Kiani full → Dr. Jafari, not a random office', async () => {
+    mockSamanFull[KIANI] = status(false, null);
     renderWith(<LocalPrivateSpecialistSuggestion config={taheri} ownSlug={OWN} />);
-    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(/دریافت نوبت از دکتر (دکتر-الهام-مرادی-8|دکتر-حسن-کیانی-هرچگانی-0)/));
+    await waitFor(() => expect(screen.getByTestId('suggestion-card')).toHaveTextContent(`دریافت نوبت از دکتر ${JAFARI}`));
   });
 });
 

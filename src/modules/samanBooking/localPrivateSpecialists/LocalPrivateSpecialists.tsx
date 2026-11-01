@@ -9,7 +9,8 @@ import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
 import { splunkInstance } from '@/common/services/splunk';
 import RecommendCard from '@/modules/booking/components/recommend/card/card';
-import SuggestionCarousel from './SuggestionCarousel';
+import SuggestionCarousel, { CarouselDoctor, PriceLine, SuggestionCard } from './SuggestionCarousel';
+import { DoctorInsurance, useDoctorsInsurance } from './doctorInsurance';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import SearchCard from '@/modules/search/components/card/card';
 import { useQueries } from '@tanstack/react-query';
@@ -49,6 +50,28 @@ const onlineResponseLabel = (doctor: any): string => {
   return (action?.top_title ?? '').replace(/<[^>]*>/g, '').trim();
 };
 
+/**
+ * The insurances the doctor registered (search hit `insurances`), short names — «سلامت (خدمات درمانی)» → «سلامت» so the
+ * card's one line holds them; none registered → nothing is shown.
+ */
+export const insurancesOf = (doctor: any): string[] =>
+  Array.isArray(doctor?.insurances)
+    ? Array.from(
+        new Set<string>(
+          doctor.insurances
+            .filter((name: unknown): name is string => typeof name === 'string')
+            .map((name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').trim())
+            .filter(Boolean),
+        ),
+      )
+    : [];
+
+/** «متخصص رادیولوژی, متخصص رادیولوژی» (a doctor with two centers in search) → each specialty once. */
+export const uniqueExpertise = (value?: string | null): string | undefined => {
+  const parts = Array.from(new Set((value ?? '').split(/[,،]/).map(part => part.trim()).filter(Boolean)));
+  return parts.length ? parts.join('، ') : undefined;
+};
+
 /** Plan mode (config.plan): the line above the button tells which kind of suggestion it is. */
 const planLine = (doctor: any, config?: LocalPrivateSpecialistsConfig): string => {
   if (doctor._mode === 'online') {
@@ -86,22 +109,82 @@ export const suggestionTitle = (doctor: any, config: LocalPrivateSpecialistsConf
   return localPrivateSpecialistsTitle(config);
 };
 
+/** The specialty in the «مشاهده/همه پزشکان …» links: config.linkName (e.g. «سونوگرافی») or the specialty. */
+const linkName = (config: LocalPrivateSpecialistsConfig) => config.linkName ?? config.expertiseName;
+
 /** «مشاهده سایر …» under the profile card: online plan tiers open the online-visit search. */
 const moreLink = (doctor: any, config: LocalPrivateSpecialistsConfig) => {
   const groupMore = doctor?._tier === 'preferred' ? config.plan?.preferred[doctor._group]?.more : undefined;
   if (groupMore) return groupMore;
   if (config.plan && doctor?._tier === 'local-online')
     return {
-      text: `مشاهده سایر پزشکان آنلاین ${config.expertiseName} ${config.cityName}`,
+      text: `مشاهده سایر پزشکان آنلاین ${linkName(config)} ${config.cityName}`,
       url: `/s/${config.city}/${config.groupSlug}/?turn_type=consult`,
     };
   if (config.plan && doctor?._tier === 'national-online')
     return {
-      text: `مشاهده سایر پزشکان آنلاین ${config.expertiseName}`,
+      text: `مشاهده سایر پزشکان آنلاین ${linkName(config)}`,
       url: `/s/${config.plan.nationalOnline.route}/?turn_type=consult`,
     };
-  return { text: `مشاهده سایر پزشکان ${config.expertiseName} ${config.cityName}`, url: searchPageUrl(config) };
+  return { text: `مشاهده سایر پزشکان ${linkName(config)} ${config.cityName}`, url: searchPageUrl(config) };
 };
+
+/** One suggested doctor in the card's own shape (booking page carousel and the profile card). */
+const toCarouselDoctor = (
+  doctor: any,
+  config: LocalPrivateSpecialistsConfig,
+  profileInsurance: DoctorInsurance | null | undefined,
+  { id, buttonText }: { id: string; buttonText: string },
+): CarouselDoctor => ({
+  id,
+  name: doctor.title ?? doctor.display_name,
+  expertise: uniqueExpertise(doctor.display_expertise),
+  image: doctor.image,
+  isVerify: !doctor.is_bulk,
+  satisfaction: doctor.satisfaction,
+  ratesCount: doctor.rates_count,
+  line: suggestionLine(doctor, config),
+  // what the doctor lists on their own profile (Biko), the search hit's list as the fallback
+  insurances: profileInsurance?.base.length ? profileInsurance.base : insurancesOf(doctor),
+  supplementCount: profileInsurance?.supplement.length ?? 0,
+  // plan's preferred doctors = the ones patients of this profile actually booked most (Splunk, config.ts)
+  badge: doctor._tier === 'preferred' ? 'منتخب مراجعان' : undefined,
+  waitingTitle: doctor.waiting_time_info?.waiting_time_title === 'کمتر از یک ساعت' ? 'کمتر از یک ساعت' : undefined,
+  buttonText,
+});
+
+/**
+ * config.availableTitle: the heading is the count itself — exactly the doctors Saman confirms bookable right now —
+ * read top to bottom: «۱۱ پزشک سونوگرافی در شهرکرد» (title) / «● همین حالا نوبت خالی دارند» (green) / the usual price.
+ */
+const AvailableHeading = ({
+  config,
+  count,
+  isLoading,
+}: {
+  config: LocalPrivateSpecialistsConfig;
+  count: number;
+  isLoading: boolean;
+}) => (
+  <div className="flex flex-col gap-1" data-testid="local-specialists-count">
+    {isLoading ? (
+      <Text fontWeight="bold" className="text-base leading-7">
+        {localPrivateSpecialistsTitle(config)}
+      </Text>
+    ) : (
+      <>
+        <h2 className="text-base font-bold leading-7 text-slate-800">
+          {count.toLocaleString('fa-IR')} {config.availableTitle}
+        </h2>
+        <span className="flex items-center gap-1.5 text-xs font-medium text-green-700">
+          <span className="w-2 h-2 bg-green-500 rounded-full shrink-0 ring-2 ring-green-100" aria-hidden />
+          همین حالا نوبت خالی {count === 1 ? 'دارد' : 'دارند'}
+        </span>
+      </>
+    )}
+    {config.price && <PriceLine price={config.price} />}
+  </div>
+);
 
 /** click-doctor fields shared by both surfaces. */
 const clickFields = (doctor: any, position: number, element?: string, config?: LocalPrivateSpecialistsConfig) => ({
@@ -341,6 +424,11 @@ const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }:
     config,
     title: localPrivateSpecialistsTitle(config),
   });
+  // booking page only: what each doctor lists on their own profile (Biko), the search hit's list as the fallback
+  const profileInsurance = useDoctorsInsurance(
+    useMemo(() => (inline && !isLoading ? doctors.map(slugOf).filter(Boolean) : []), [inline, isLoading, doctors]),
+    inline && !isLoading,
+  );
   if (hidden) return null;
 
   const idOf = (doctor: any) => doctor.id ?? doctor.url;
@@ -361,9 +449,13 @@ const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }:
       }
       data-testid="local-private-specialists"
     >
-      <Text fontSize="sm" fontWeight="bold" className="leading-6">
-        {localPrivateSpecialistsTitle(config)}
-      </Text>
+      {inline && config.availableTitle ? (
+        <AvailableHeading config={config} count={doctors.length} isLoading={isLoading} />
+      ) : (
+        <Text fontSize="sm" fontWeight="bold" className="leading-6">
+          {localPrivateSpecialistsTitle(config)}
+        </Text>
+      )}
       {isLoading ? (
         <div className="flex pb-5 overflow-auto no-scroll space-s-3">
           <Skeleton w="15rem" h="13rem" rounded="lg" className="min-w-[15rem]" />
@@ -371,17 +463,12 @@ const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }:
         </div>
       ) : inline ? (
         <SuggestionCarousel
-          doctors={doctors.map(doctor => ({
-            id: idOf(doctor),
-            name: doctor.title ?? doctor.display_name,
-            expertise: doctor.display_expertise,
-            image: doctor.image,
-            isVerify: !doctor.is_bulk,
-            satisfaction: doctor.satisfaction,
-            ratesCount: doctor.rates_count,
-            line: suggestionLine(doctor, config),
-            buttonText: isOnlineSuggestion(doctor) ? 'ویزیت آنلاین' : 'دریافت نوبت',
-          }))}
+          doctors={doctors.map(doctor =>
+            toCarouselDoctor(doctor, config, profileInsurance[slugOf(doctor)], {
+              id: idOf(doctor),
+              buttonText: isOnlineSuggestion(doctor) ? 'ویزیت آنلاین' : 'دریافت نوبت',
+            }),
+          )}
           onOpen={(id, element) => {
             const doctor = doctors.find(item => idOf(item) === id);
             if (!doctor) return;
@@ -389,7 +476,7 @@ const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }:
             location.assign(element === 'button' ? actionHref(doctor) : doctor.url);
           }}
           more={{
-            text: `همه پزشکان ${config.expertiseName} ${config.cityName}`,
+            text: `همه پزشکان ${linkName(config)} ${config.cityName}`,
             onClick: () => {
               track('click-more', { target: searchPageUrl(config) });
               location.assign(searchPageUrl(config));
@@ -417,7 +504,7 @@ const Recommend = ({ config, ownSlug, placement = 'booking-full', eventFields }:
             ],
           }))}
           clickRecommendEvent={handleClickDoctor}
-          showMore={{ text: `همه پزشکان ${config.expertiseName} ${config.cityName}`, url: searchPageUrl(config) }}
+          showMore={{ text: `همه پزشکان ${linkName(config)} ${config.cityName}`, url: searchPageUrl(config) }}
           onShowMoreClick={() => track('click-more', { target: searchPageUrl(config) })}
         />
       )}
@@ -463,6 +550,12 @@ const Suggestion = ({ config, ownSlug, placement = 'profile' }: SuggestionProps)
     title,
   });
   const raviRate = useRaviCardRate(doctor ? slugOf(doctor) : undefined);
+  // config.availableTitle profiles (Dr. Taheri): the booking page's heading and card, the shown doctor's insurance
+  const redesigned = !!config.availableTitle;
+  const shownInsurance = useDoctorsInsurance(
+    useMemo(() => (redesigned && doctor ? [slugOf(doctor)] : []), [redesigned, doctor]),
+    redesigned && !!doctor,
+  );
   if (hidden || !doctor) return null;
 
   const openDoctor = (element: string) => {
@@ -473,6 +566,23 @@ const Suggestion = ({ config, ownSlug, placement = 'profile' }: SuggestionProps)
     track('click-more', { target: more.url });
     location.assign(more.url);
   };
+
+  if (redesigned)
+    return (
+      <Card className="space-y-3 !rounded-none md:!rounded-lg" data-testid="local-private-specialists">
+        <AvailableHeading config={config} count={doctors.length} isLoading={false} />
+        <SuggestionCard
+          doctor={toCarouselDoctor(doctor, config, shownInsurance[slugOf(doctor)], {
+            id: slugOf(doctor) || doctor.url,
+            buttonText: isOnlineSuggestion(doctor) ? `ویزیت آنلاین با دکتر ${doctor.title}` : `دریافت نوبت از دکتر ${doctor.title}`,
+          })}
+          onOpen={openDoctor}
+        />
+        <Button block size="sm" className="text-xs" variant="text" onClick={openMore}>
+          {more.text}
+        </Button>
+      </Card>
+    );
 
   return (
     <Card className="space-y-2 !rounded-none md:!rounded-lg" data-testid="local-private-specialists">

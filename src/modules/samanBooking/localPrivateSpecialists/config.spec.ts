@@ -93,13 +93,14 @@ describe('plan profiles (owner 2026-10-23)', () => {
     expect(plan.preferred[0].slugs).toEqual(expect.arrayContaining(['دکتر-نادر-ترکاشوند-1', 'دکتر-امیر-وفائی', 'دکتر-سیامک-یوسف-سیبدری']));
   });
 
-  it('Dr. Taheri (owner 2026-10-24): Dr. Jafari alone first, Dr. Moradi / Dr. Kiani next, no online tiers', () => {
+  it('Dr. Taheri (owner 2026-11-01): Dr. Kiani first, Dr. Jafari second, Dr. Moradi third, no online tiers', () => {
     const config = getLocalPrivateSpecialistsConfig('دکتر-عبدالمجید-طاهری-0')!;
     const plan = config.plan!;
     expect(config.order).toBe('first-turn');
-    expect(config.profileRotation).toEqual([5, 3, 2]); // the profile card is not always Jafari
-    expect(plan.preferred[0].slugs).toEqual(['دکتر-عصمت-جعفری-دهکردی']);
-    expect(plan.preferred[1].slugs).toEqual(expect.arrayContaining(['دکتر-الهام-مرادی-8', 'دکتر-حسن-کیانی-هرچگانی-0']));
+    expect(config.profileRotation).toEqual([6, 2, 2]); // Kiani ~60%, Jafari / Moradi ~20% each
+    expect(plan.preferred[0].slugs).toEqual(['دکتر-حسن-کیانی-هرچگانی-0', 'دکتر-حسن-کیانی']);
+    expect(plan.preferred[1].slugs).toEqual(['دکتر-عصمت-جعفری-دهکردی']);
+    expect(plan.preferred[2].slugs).toEqual(['دکتر-الهام-مرادی-8']);
     expect(plan.localOnline.max).toBe(0);
     expect(plan.nationalOnline.max).toBe(0);
     expect(localPrivateSpecialistsTitle(config)).toBe('سایر پزشکان سونوگرافی در شهرکرد');
