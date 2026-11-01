@@ -28,8 +28,8 @@ workflow:
 ai-review:
   stage: review
   interruptible: true
-  # 2 attempts x 10 min (GRIFFIN_REVIEW_TIMEOUT_SEC) + GitLab calls; never the 1h default.
-  timeout: 25m
+  # Big MRs are read in parts, one after another (2 open requests per agent): up to ~7 parts x ~5 min.
+  timeout: 60m
   # MR‌های خیلی بزرگ از پنجرهٔ مدل بازبین بیرون می‌زنند (context_window_exceeded). این حالت با کد خروج ۴۲
   # «هشدار» است نه شکست: بقیهٔ پایپ‌لاین اجرا می‌شود و مرج دستی ممکن می‌ماند. auto-merge-safe بدون
   # حکم READY هرگز مرج نمی‌کند، پس مرج خودکار بدون بازبینی اتفاق نمی‌افتد.
