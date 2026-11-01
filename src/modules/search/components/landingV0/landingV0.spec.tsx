@@ -502,13 +502,13 @@ describe('DR-56 landing v0 on the page', () => {
     expect(screen.queryByText('نزدیک من')).toBeNull();
   });
 
-  it('opens the online doctors themselves from «ویزیت آنلاین», soonest first, and keeps the specialties under the symptoms', async () => {
+  it('opens the online landing from «ویزیت آنلاین», with no sort, and keeps the specialties under the symptoms', async () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
     const online = screen.getAllByRole('link').find(link => link.textContent === 'ویزیت آنلاین')!;
     expect(params(online).get('turn_type')).toBe('consult');
-    expect(params(online).get('sortBy')).toBe('clinic_first_freeturn');
+    expect(params(online).has('sortBy')).toBe(false);
     const order = Array.from(screen.getByTestId('landing-v0').querySelectorAll('[data-testid]'))
       .map(e => e.getAttribute('data-testid'))
       .filter(id => ['landing-symptoms', 'landing-specialties', 'landing-rows'].includes(id!));
