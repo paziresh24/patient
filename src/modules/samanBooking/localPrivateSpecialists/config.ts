@@ -60,6 +60,15 @@ export interface LocalPrivateSpecialistsConfig {
   demandLine?: string;
   /** Heading instead of «سایر پزشکان {تخصص} {شهر}» (localPrivateSpecialistsTitle). */
   title?: string;
+  /**
+   * Booking page: the suggestion heading becomes «{count} {availableTitle}» / «همین حالا نوبت خالی دارند», count =
+   * doctors Saman confirms bookable now (e.g. «پزشک سونوگرافی در شهرکرد»). Without it: localPrivateSpecialistsTitle.
+   */
+  availableTitle?: string;
+  /** The specialty as the «مشاهده/همه پزشکان …» links name it (default expertiseName). */
+  linkName?: string;
+  /** Usual price range of the service in the city (toman), one line under the booking page's suggestion heading. */
+  price?: { service: string; min: number; max: number };
 }
 
 /** One priority group of preferred doctors (all slugs of the same doctor may be listed). */
@@ -127,9 +136,10 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     // else ≤ 6. So: Jafari first whenever she is bookable (own group — otherwise Kiani's online visit would outrank her
     // on the same day), then Moradi / Kiani, then the offices list. Radiology has no online visit to offer.
     order: 'first-turn',
-    // The profile card is not always Jafari (owner): ~50% her, 30% the second, 20% the third doctor of the list — the
-    // calendars share the patients and Moradi / Kiani get their own numbers. The modal lists them all in order.
-    profileRotation: [5, 3, 2],
+    // The profile card is not always the same doctor (owner): it rotates over the first three of the list so the
+    // calendars share the patients. Owner 2026-11-01: insurance matters — Dr. Kiani (lists his insurances) ~60%,
+    // Dr. Jafari and Dr. Moradi ~20% each. The booking page lists them all in order.
+    profileRotation: [6, 2, 2],
     // Owner 2026-10-27: no bottom sheet on his booking errors — ~97% of them are code 29 (clinic 408's system
     // unreachable at the 07:00 release), which the sheet called «نوبت پزشک پر شده است.». The demand line is
     // measured: on 2026-10-23 83.6% of the visitors who came to book these doctors (mostly him) left without one.
@@ -137,10 +147,16 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
     demandLine: 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند',
     // owner 2026-10-29: patients come to him for ultrasound
     title: 'سایر پزشکان سونوگرافی در شهرکرد',
+    // owner 2026-10-31: «سونوگرافی: 1.500 تا 2»
+    price: { service: 'سونوگرافی', min: 1_500_000, max: 2_000_000 },
+    availableTitle: 'پزشک سونوگرافی در شهرکرد',
+    linkName: 'سونوگرافی',
     plan: {
+      // owner 2026-11-01 («فعلاً»): Dr. Kiani first (he lists his insurances), Dr. Jafari second, then Dr. Moradi.
       preferred: [
+        { slugs: ['دکتر-حسن-کیانی-هرچگانی-0', 'دکتر-حسن-کیانی'] },
         { slugs: ['دکتر-عصمت-جعفری-دهکردی'] },
-        { slugs: ['دکتر-الهام-مرادی-8', 'دکتر-حسن-کیانی-هرچگانی-0', 'دکتر-حسن-کیانی'] },
+        { slugs: ['دکتر-الهام-مرادی-8'] },
       ],
       localOnline: { includeExpertise: ['متخصص رادیولوژی'], max: 0, title: 'ویزیت آنلاین با پزشکان رادیولوژی شهرکرد', mixIntoPreferred: false },
       nationalOnline: {
