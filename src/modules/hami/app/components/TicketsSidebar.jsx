@@ -174,9 +174,14 @@ function readSavedProfileSections() {
   }
 }
 
-function formatUnreadBadge(tickets, announcementUnread = 0) {
-  const count =
-    tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length + (announcementUnread > 0 ? 1 : 0);
+const countUnreadChats = (tickets) =>
+  tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
+
+// the list is paged: the server's count, moved by what changed here since it was read
+function formatUnreadBadge(tickets, announcementUnread = 0, server = null) {
+  const loaded = countUnreadChats(tickets);
+  const chats = server ? Math.max(loaded, server.total + loaded - server.loaded) : loaded;
+  const count = chats + (announcementUnread > 0 ? 1 : 0);
   if (!count) return null;
   return count > 99 ? "99+" : count.toLocaleString("fa-IR");
 }
@@ -229,6 +234,7 @@ export default function TicketsSidebar({
   // تعداد بایگانی‌ها کنار کش فهرست می‌ماند تا ردیف «بایگانی‌شده‌ها» با همان فریم اول بیاید و بعد فهرست را هل ندهد
   const [archivedCount, setArchivedCount] = useState(() => readArchivedCounts().count);
   const [archivedUnreadCount, setArchivedUnreadCount] = useState(() => readArchivedCounts().unread);
+  const [serverUnreadChats, setServerUnreadChats] = useState(null);
   useEffect(() => {
     writeArchivedCounts(archivedCount, archivedUnreadCount);
   }, [archivedCount, archivedUnreadCount]);
@@ -471,6 +477,9 @@ export default function TicketsSidebar({
       setHasMore(more);
       hasMoreRef.current = more;
       const sortedList = sortTicketsRef.current(applyLocalReadToTickets(list));
+      if (isFirstPage && !inArchive && data.unread_chats_count !== undefined) {
+        setServerUnreadChats({ total: Number(data.unread_chats_count) || 0, loaded: countUnreadChats(sortedList) });
+      }
       if (isFirstPage && betaArchiveEnabled && !inArchive && data.archived_count !== undefined) {
         setArchivedCount(Number(data.archived_count) || 0);
         setArchivedUnreadCount(Number(data.archived_unread_count) || 0);
@@ -1267,7 +1276,7 @@ export default function TicketsSidebar({
                   onChange={switchListFilter}
                   items={[
                     { id: "all", label: "همه" },
-                    { id: "unread", label: "خوانده‌نشده", badge: formatUnreadBadge(tickets, announcementUnread) },
+                    { id: "unread", label: "خوانده‌نشده", badge: formatUnreadBadge(tickets, announcementUnread, serverUnreadChats) },
                   ]}
                 />
               </div>
