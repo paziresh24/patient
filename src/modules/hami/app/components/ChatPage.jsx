@@ -3208,6 +3208,7 @@ export default function ChatPage() {
         })}
         dir="rtl"
         aria-busy={showFullSkeleton || showMessagesSkeleton || undefined}
+        data-selecting={selectionMode ? "" : undefined}
         style={{
           "--top-overlay-height": `${topOverlayHeight}px`,
           "--compose-height": `${composeHeight}px`,

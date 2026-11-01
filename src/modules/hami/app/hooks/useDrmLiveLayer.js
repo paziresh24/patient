@@ -11,16 +11,16 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  * bits read normally on screen and come out black in a screenshot. Chrome on Android shows only
  * one protected video at a time, hence one video for every bit.
  *
- * The video lies under the message list (inside it, so it scrolls with the bubbles — no lag) and
- * is only as tall as the bits near the screen need: a strip for the header's name alone, taller
- * when a message with bits comes near. The painted layers above it (each bubble's background, the
- * header pill) get holes exactly where the bits are; the bits' own text turns transparent. A new
- * frame is made only when the layout changes or a bit nears the video's edge; each frame also keeps
- * the bits' picture for the video's previous place, so the moment the video moves never shows a
- * wrong or empty hole. A change of size cannot keep that: the bits are plain text for that moment,
- * so a smaller size waits until the list is moving with no bit on screen, when nobody can see it.
- * The header's name is drawn for one scroll position: while the list moves it is plain text, and
- * the video takes it back when it stops.
+ * The video lies still behind the message list, so a scroll that starts before the holes have shut
+ * does not move the header's picture, and is only as tall as the bits on screen need. The painted
+ * layers above it (each bubble's background, the header pill) get holes exactly where the bits are;
+ * the bits' own text turns transparent.
+ *
+ * Only a chat at rest is drawn this way: nobody touching it, the list still, no menu, sheet or
+ * keyboard, no selection, the page in front (isNormal). Anything else and every hole shuts, the bits
+ * are plain text; nothing is encoded until the chat is at rest again, so a change of size, or the
+ * secure layer lagging the page, is never seen. The video plays only until a new picture is up, then
+ * it is paused: a picture that does not change costs no decoding.
  *
  * Reading comes first: every bit is plain text from the first frame, and the video takes it over
  * (a short cross-fade, ChatPage.css) when its picture is up. So until then a screenshot does catch
@@ -28,14 +28,14 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  * for them. Anything missing (no hardware DRM, no WebCodecs, a failure) stays plain text.
  */
 const FPS = 30;
-const BITRATE = 40_000_000; // one picture stays on screen for long: it must read as sharp as the page
+const BITRATE = 10_000_000;
 const LICENSE = "https://cwip-shaka-proxy.appspot.com/no_auth";
 const AVATAR = ".chat-header__avatar";
 const BITS = `.message-item__bubble span.hami-drm, [data-drm-header], ${AVATAR}`;
 const PAD = 4;
 // heights the video can have (device pixels): few, because changing one costs a moment of plain text
 const TIERS = [192, 1024, 2048, 4096];
-const SHRINK_AFTER_MS = 5000;
+const SETTLE_MS = 250; // at rest this long before the video takes over
 
 const toFa = (t) => t.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const ring = (x, y, w, h, round) =>
@@ -119,7 +119,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
     const cleanups = [];
     const holders = new Map(); // painted layer above the video → { bg: inserted div, restore }
     const colorOf = new WeakMap(); // a bit's colour, read before its text turned transparent
-    const cutRows = new Set(); // message rows cut under the header's name
     const stats = { frames: 0, reveals: [], heights: [] };
     window.__hamiDrmLive = stats;
 
@@ -175,13 +174,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         holders.forEach((r) => r.restore());
         holders.clear();
       });
-      cleanups.push(() => {
-        cutRows.forEach((r) => (r.style.clipPath = ""));
-        cutRows.clear();
-      });
       cleanups.push(() => root.querySelector(".chat-page__top-overlay")?.style.removeProperty("--hami-drm-holes"));
       const list = root.querySelector(".chat-page__list");
       if (!list) throw new Error("no message list");
+      cleanups.push(() => (list.style.clipPath = ""));
       await document.fonts?.ready;
 
       const k = await loadKey();
@@ -204,41 +200,38 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const shared = await loadKeys(CODEC, SW ? "SW_SECURE_CRYPTO" : "HW_SECURE_ALL");
       if (!live()) return;
 
-      // the video: inside the scroller (it scrolls with the bubbles), under all of its content
+      // the video: behind the message list, not inside it. The chat's ground over it, with holes
+      // only at the bits: a screenshot keeps the chat's own background and shows black just there
       const video = document.createElement("video");
       video.className = "hami-drm-live";
       Object.assign(video, { muted: true, playsInline: true });
       video.setAttribute("muted", "");
       video.setAttribute("playsinline", "");
       video.style.width = `${W / dpr}px`;
-      const mlPrev = { position: list.style.position, isolation: list.style.isolation };
-      if (getComputedStyle(list).position === "static") list.style.position = "relative";
-      list.style.isolation = "isolate";
-      // the chat's ground over the video, with holes only at the bits: a screenshot keeps the
-      // chat's own background and shows black just there
+      const rootPrev = { position: root.style.position, isolation: root.style.isolation };
+      if (getComputedStyle(root).position === "static") root.style.position = "relative";
+      root.style.isolation = "isolate";
       const ground = document.createElement("div");
       ground.className = "hami-drm-ground";
       ground.style.background = getComputedStyle(root).backgroundColor;
-      // both sit in a frame exactly as tall as the messages, clipping them: the video (two screens
-      // tall) must not make the list scroll further than its content
       const wrap = document.createElement("div");
       wrap.className = "hami-drm-wrap";
       wrap.append(video, ground);
-      list.prepend(wrap);
-      const contentHeight = () => {
-        let h = 0;
-        for (const c of list.children) if (c !== wrap) h = Math.max(h, c.offsetTop + c.offsetHeight);
-        return Math.max(list.clientHeight, h + (parseFloat(getComputedStyle(list).paddingBottom) || 0));
-      };
+      root.prepend(wrap);
+      // the frame over the list's place on the page
       const fitWrap = () => {
-        const h = contentHeight();
-        if (wrap.offsetHeight !== Math.round(h)) wrap.style.height = `${h}px`;
-        return h;
+        const r = list.getBoundingClientRect();
+        const rr = root.getBoundingClientRect();
+        wrap.style.left = `${r.left - rr.left + list.clientLeft}px`;
+        wrap.style.top = `${r.top - rr.top + list.clientTop}px`;
+        wrap.style.width = `${list.clientWidth}px`;
+        wrap.style.height = `${list.clientHeight}px`;
+        return list.clientHeight;
       };
       fitWrap();
       cleanups.push(() => {
         wrap.remove();
-        Object.assign(list.style, mlPrev);
+        Object.assign(root.style, rootPrev);
       });
 
       await detaching; // the last chat's video must let go of the keys first
@@ -297,10 +290,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       });
 
       // ---- the layout of one frame: every bit in the window, in message-list coordinates ----
-      // content coordinates of the scroller: what the video's own position is measured in
+      // the list's corner on the page: what the video's own position is measured from
       const origin = () => {
         const r = list.getBoundingClientRect();
-        return { left: r.left + list.clientLeft - list.scrollLeft, top: r.top + list.clientTop - list.scrollTop };
+        return { left: r.left + list.clientLeft, top: r.top + list.clientTop };
       };
       const isHeaderBit = (el) => el.hasAttribute("data-drm-header") || el.matches(AVATAR);
       const drawable = (el) => !el.matches(AVATAR) || !!photos.get(photoSrcOf(el)); // a photo not ready stays plain
@@ -339,20 +332,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           it.bgColor = rec.color;
           it.fg = colorOf.get(it.el) || "#171717";
           if (!it.round) it.base = baselineOf(it.el) - mr.top;
-        }
-        // rows (bubbles, date chips…) that slide under the header's name at this scroll position:
-        // cut through them there, or their own text would show through the header's hole
-        L.under = new Map();
-        for (const it of L.items.filter((i) => i.inHeader)) {
-          const sy = it.y + mr.top;
-          for (const b of list.children) {
-            if (b === wrap) continue;
-            const br = b.getBoundingClientRect();
-            const sx = it.x + mr.left;
-            if (br.right <= sx || br.left >= sx + it.w || br.bottom <= sy || br.top >= sy + it.h) continue;
-            if (!L.under.has(b)) L.under.set(b, []);
-            L.under.get(b).push([sx - br.left, sy - br.top, it.w, it.h]);
-          }
         }
         return L;
       };
@@ -407,11 +386,11 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         }
       };
 
-      // ---- holes for the frame on screen; the header's only at the frame's scroll position ----
-      let headerShown = false;
+      // ---- holes for the frame on screen ----
+      let holesOpen = false;
       const applyHoles = (L, wantHeader) => {
         const headerOn = wantHeader && L.headerIn;
-        headerShown = headerOn;
+        holesOpen = true;
         const own = new Map();
         for (const it of L.items) {
           if ((it.inHeader && !headerOn) || it.hidden) continue;
@@ -435,17 +414,12 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           if (heads.length) fade.style.setProperty("--hami-drm-holes", clipOf(fr.width, fr.height, heads.map((i) => [i.x + o.left - fr.left, i.y + o.top - fr.top, i.w, i.h, i.round])));
           else fade.style.removeProperty("--hami-drm-holes");
         }
-        for (const row of cutRows) if (!headerOn || !L.under?.has(row)) row.style.clipPath = "";
-        cutRows.clear();
-        if (headerOn && L.under) {
-          for (const [row, u] of L.under) {
-            row.style.clipPath = clipOf(row.offsetWidth, row.offsetHeight, u);
-            cutRows.add(row);
-          }
-        }
+        // the messages under the header's name and photo: cut on the list itself, which stays put, not
+        // on its rows, which a scroll that has just begun would carry away with their cut
+        const cuts = headerOn ? L.items.filter((i) => i.inHeader && !i.hidden).map((i) => [i.x, i.y, i.w, i.h, i.round]) : [];
+        list.style.clipPath = cuts.length ? clipOf(list.clientWidth, list.clientHeight, cuts) : "";
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
-        // a bit the video does not draw right now (not ready yet, outside the window, the header's
-        // name while the list moves) is just plain text: the switch either way is invisible
+        // a bit the video does not draw right now (not ready yet, outside the window) is plain text
         for (const el of root.querySelectorAll(BITS)) setState(el, on.has(el) ? "on" : null);
       };
 
@@ -454,9 +428,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         for (const [, rec] of holders) rec.bg.style.clipPath = "";
         ground.style.clipPath = "";
         root.querySelector(".chat-page__top-overlay")?.style.removeProperty("--hami-drm-holes");
-        for (const row of cutRows) row.style.clipPath = "";
-        cutRows.clear();
-        headerShown = false;
+        list.style.clipPath = "";
+        holesOpen = false;
         root.querySelectorAll("[data-drm-live]").forEach((el) => setState(el, null));
       };
 
@@ -470,12 +443,9 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       let busy = false;
       let initDone = false;
       let frameH = 0;
-      let resizing = false;
-      let lastResizeAt = 0;
       let lastScrollAt = 0;
       let touching = false;
-      let lastScrollTop = list.scrollTop;
-      let velocity = 0;
+      let normalSince = 0;
       let tickNo = 0;
       // the layout is read only after something could have moved it: reading it on a timer forced
       // a reflow of every message several times a second
@@ -496,8 +466,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const encodeLayout = async (L) => {
         const a = performance.now();
         if (L.H !== frameH) {
-          resizing = true;
-          lastResizeAt = a;
           closeHoles();
           if (encoder.state === "configured") await encoder.flush();
           encoder.configure({ codec: CODEC, width: W, height: L.H, bitrate: BITRATE, framerate: FPS, avc: { format: "avc" }, latencyMode: "realtime", contentHint: "text" });
@@ -509,7 +477,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         }
         const prevL = placedL?.H === L.H ? placedL : null;
         draw(complete(L), prevL);
-        if (L.clashes.length && prevL) {
+        if (L.clashes.length && prevL && holesOpen) {
           L.clashes.forEach((it) => (it.hidden = true)); // its old picture could not be kept: close it first
           applyHoles(prevL, false);
         }
@@ -533,14 +501,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         stats.frames++;
       };
 
-      // what must be inside the video: the bits on screen and half a screen around it (more on the
-      // side it is moving to). The header's name only when the list is still: it is plain otherwise.
-      // Still, nothing above the screen: a video that starts above it reads softer than the page's text
-      const needed = (withHeader) => {
-        const vh = list.clientHeight;
-        const ahead = velocity * 400;
-        const from = list.scrollTop - (withHeader ? 0 : vh / 2) + Math.min(0, ahead);
-        const to = list.scrollTop + vh * 1.5 + Math.max(0, ahead);
+      // what must be inside the video: the bits on screen
+      const needed = () => {
+        const from = 0;
+        const to = list.clientHeight;
         const mr = origin();
         let top = Infinity;
         let bottom = -Infinity;
@@ -548,36 +512,35 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           const rects = el.getClientRects();
           if (rects.length !== 1 || !rects[0].width) continue;
           if (!drawable(el)) continue;
-          const inHeader = isHeaderBit(el);
-          if (inHeader && !withHeader) continue;
           const y = rects[0].top - mr.top;
-          if (!inHeader && (y + rects[0].height < from || y > to)) continue;
+          if (!isHeaderBit(el) && (y + rects[0].height < from || y > to)) continue;
           top = Math.min(top, y - 2 * PAD);
           bottom = Math.max(bottom, y + rects[0].height + 2 * PAD);
         }
         return bottom > top ? { top, bottom } : null;
       };
-      const bitOnScreen = () => {
-        const r = list.getBoundingClientRect();
-        for (const el of root.querySelectorAll(`[data-drm-live="on"]:not([data-drm-header]):not(${AVATAR})`)) {
-          const b = el.getBoundingClientRect();
-          if (b.bottom > r.top && b.top < r.bottom) return true;
-        }
-        return false;
-      };
       const tierOf = (n) => TIERS.find((t) => t >= (n.bottom - n.top) * dpr) ?? TIERS.at(-1);
       // (a box of the largest size cannot do better than it did)
-      const fits = (n, L) => !n || (L.H === TIERS.at(-1) && (n.bottom - n.top) * dpr >= L.H) || (Math.max(0, n.top) >= L.winTop - 0.5 && n.bottom <= L.winTop + L.winH + 0.5);
-      // the box for what is needed; a box already bigger keeps its size until it is shrunk on purpose
-      const targetBox = (n, keepH) => {
-        const H = Math.max(n ? tierOf(n) : TIERS[0], keepH || 0);
-        const winH = H / dpr;
-        const n2 = n || { top: list.scrollTop, bottom: list.scrollTop };
-        const slack = winH - (n2.bottom - n2.top);
-        const lean = velocity ? Math.max(-slack / 2, Math.min(slack / 2, velocity * 400)) : slack / 2;
-        const maxTop = Math.max(0, fitWrap() - winH);
+      const fits = (n, L) => (L.H === TIERS.at(-1) && (n.bottom - n.top) * dpr >= L.H) || (Math.max(0, n.top) >= L.winTop - 0.5 && n.bottom <= L.winTop + L.winH + 0.5);
+      const targetBox = (n) => {
+        const H = tierOf(n);
+        const maxTop = Math.max(0, fitWrap() - H / dpr);
         // on a whole device pixel: else the picture is resampled and reads softer than the page's text
-        return { top: Math.floor(Math.max(0, Math.min(maxTop, n2.top - slack / 2 + lean)) * dpr) / dpr, H };
+        return { top: Math.floor(Math.max(0, Math.min(maxTop, n.top)) * dpr) / dpr, H };
+      };
+
+      // a chat at rest with nothing over it: the only time the video draws the bits
+      const isNormal = () => {
+        if (touching || performance.now() - lastScrollAt < 150) return false;
+        if (document.visibilityState !== "visible" || !document.hasFocus()) return false;
+        if (root.hasAttribute("data-selecting")) return false;
+        const a = document.activeElement;
+        if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable)) return false; // the keyboard
+        if (root.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"], [aria-expanded="true"]')) return false;
+        if (document.querySelector(".chat-header__more-menu")) return false;
+        const r = list.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); // a menu, a sheet or its scrim
+        return !!hit && root.contains(hit);
       };
 
       // only a frame the video reports as PRESENTED counts: going by currentTime alone opened the
@@ -596,16 +559,16 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             placing = false;
             return;
           }
-          if (placedL?.H === L.H && placedL.winTop !== L.winTop) applyHoles(placedL, false); // (the header's has no copy)
+          if (holesOpen && placedL?.H === L.H && placedL.winTop !== L.winTop) applyHoles(placedL, false); // (the header's has no copy)
           video.style.height = `${L.winH}px`;
           video.style.transform = `translateY(${L.winTop}px)`;
           window.setTimeout(() => {
             placing = false;
             if (!live() || shownL !== L) return;
             placedL = L;
-            resizing = false;
-            const still = performance.now() - lastScrollAt > 120 && !touching;
-            applyHoles(L, still && Math.abs(list.scrollTop - L.scrollTop) < 0.5);
+            if (isNormal() && Math.abs(list.scrollTop - L.scrollTop) < 0.5) applyHoles(L, true);
+            else closeHoles();
+            video.pause(); // the picture is up and stays
             stats.reveals.push(Math.round(performance.now() - L.madeAt));
           }, 100);
         }, 120);
@@ -624,74 +587,64 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         busy = true;
         tickNo++;
         try {
-          if (dirty && tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
-          if (tickNo % 15 === 0) {
+          if (tickNo % 5 === 0) {
             const a = root.querySelector(AVATAR);
             const src = a ? photoSrcOf(a) : "";
             if (src) loadPhoto(src, markDirty); // the header's photo comes after the page does
           }
-          const still = performance.now() - lastScrollAt > 120 && !touching;
-          if (still) velocity = 0; // or the box leans away from a list that has stopped
+          const now = performance.now();
+          const normal = isNormal();
+          if (!normal) {
+            normalSince = 0;
+            if (holesOpen) closeHoles();
+          } else {
+            normalSince ||= now;
+          }
           let want = null;
-          if (!shownL && !pendingL) want = targetBox(needed(true));
-          else if (!pendingL && !placing) {
-            const L = shownL;
-            if (!still) {
-              if (tickNo % 3 === 0) {
-                const n = needed(false);
-                // sized for the header's name too: it comes back when the list stops, and that must not resize
-                if (!fits(n, L)) want = targetBox(n, Math.max(L.H, tierOf(needed(true))));
-                else if ((n ? tierOf(n) < L.H : L.H > TIERS[0]) && performance.now() - lastResizeAt > SHRINK_AFTER_MS && !bitOnScreen()) want = targetBox(n);
+          if (normal && now - normalSince >= SETTLE_MS && !pendingL && !placing && (dirty || !holesOpen)) {
+            dirty = false;
+            const n = needed();
+            if (n) {
+              const L = placedL === shownL ? placedL : null;
+              // (the same picture, but a re-render may have replaced the elements it was made for)
+              if (L && tierOf(n) === L.H && fits(n, L) && Math.abs(list.scrollTop - L.scrollTop) < 0.5 && plan({ top: L.winTop, H: L.H }).key === L.key && L.items.every((i) => i.el.isConnected && i.holder.isConnected)) {
+                if (!holesOpen) applyHoles(L, true);
+              } else {
+                want = targetBox(n);
               }
-            } else if ((dirty || (!headerShown && L.headerIn)) && tickNo % 3 === 0) {
-              dirty = false;
-              const n = needed(true);
-              if (!fits(n, L) || plan({ top: L.winTop, H: L.H }).key !== L.key || Math.abs(list.scrollTop - L.scrollTop) >= 0.5) want = targetBox(n, L.H);
             }
           }
-          // the frame came up while the list was still moving: nothing else would give the header back
-          if (want === null && still && !headerShown && !pendingL && !placing && placedL === shownL && placedL?.headerIn && Math.abs(list.scrollTop - placedL.scrollTop) < 0.5) applyHoles(placedL, true);
           if (want !== null) await encodeLayout(plan(want));
-          else if (lastSample && nextTime / 90000 - video.currentTime < 0.25) {
-            // keep the stream going with copies of the last picture (below ~0.2s queued it stalls)
+          else if ((pendingL || placing) && lastSample && nextTime / 90000 - video.currentTime < 0.25) {
+            // a new picture is on its way: keep the stream going with copies (below ~0.2s queued it stalls)
             await append(mediaSegment({ ...lastSample, time: nextTime, dur: DUR, key: true }));
             nextTime += DUR;
           }
-          if (video.paused && video.readyState >= 2) video.play().catch(() => {});
+          if (video.paused && pendingL && video.readyState >= 2) video.play().catch(() => {});
           // no frame callbacks (old browsers): wait until the picture is past the frame and playing
           if (!video.requestVideoFrameCallback && video.readyState >= 3 && video.currentTime * 90000 > (pendingL?.time ?? Infinity) + DUR) reveal(video.currentTime);
         } catch (e) {
           console.warn("[hami drm live]", e?.message || e);
-          resizing = false;
         } finally {
           busy = false;
         }
       };
-      const timer = window.setInterval(tick, 1000 / FPS);
+      const timer = window.setInterval(tick, 100);
       cleanups.push(() => window.clearInterval(timer));
 
       const onScroll = () => {
-        const now = performance.now();
-        const dt = now - lastScrollAt;
-        const st = list.scrollTop;
-        velocity = dt > 0 && dt < 200 ? 0.7 * velocity + 0.3 * ((st - lastScrollTop) / dt) : 0;
-        lastScrollAt = now;
-        lastScrollTop = st;
+        lastScrollAt = performance.now();
         dirty = true;
-        if (!placedL || resizing) return;
-        // the header's name was drawn for one scroll position: plain text the moment the list moves
-        if (Math.abs(st - placedL.scrollTop) >= 0.5 && placedL.items.some((i) => i.inHeader && i.el.dataset.drmLive === "on")) {
-          applyHoles(placedL, false);
-        }
+        if (holesOpen) closeHoles();
       };
       list.addEventListener("scroll", onScroll, { passive: true });
       cleanups.push(() => list.removeEventListener("scroll", onScroll));
-      // a finger scrolls off the main thread: the list moves before any scroll event, with the
-      // header's holes still open on it. So they shut as soon as a finger is down, and the listeners
-      // are not passive: the browser waits for them before it starts the scroll
+      // a finger scrolls off the main thread: the list moves before any scroll event, with the holes
+      // still open on it. So they shut as soon as a finger is down, and the listeners are not
+      // passive: the browser waits for them before it starts the scroll
       const onTouchStart = () => {
         touching = true;
-        if (placedL && !resizing && headerShown) applyHoles(placedL, false);
+        if (holesOpen) closeHoles();
       };
       const onTouchEnd = (e) => {
         touching = e.touches.length > 0;
