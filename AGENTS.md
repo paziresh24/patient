@@ -47,7 +47,7 @@ Remotes commonly include `origin` → `gitlab.paziresh24.com/paziresh24/patient`
 
 ### Merge Request AI review (`gitlab.paziresh24.com`)
 
-On MRs, GitLab CI runs job `ai-review` ([Nikita-Filonov/ai-review](https://github.com/Nikita-Filonov/ai-review)): summary comment tagged `#ai-review-summary`. Config: `.ai-review.yaml`, prompt: `prompts/ai-review/summary.md` (two axes: Standards vs Spec; severity: Important / Should fix / Nit / Pre-existing; Persian + emoji). Generated Plasmic under `.plasmic/plasmic/**` is ignored. The job **fails** on missing tokens, LLM/VCS errors, or empty summary (no `allow_failure`).
+On MRs, GitLab CI runs job `ai-review` (`scripts/ci-internal-review.py`): it gives the in-house review agent only the MR link and head commit; the agent reads the code itself and its answer becomes the summary comment tagged `#ai-review-summary`. How to review (format, risk rules, repo conventions) lives in that agent's own knowledge, not in this repo. The first line of the answer is the verdict (`READY` / `NEEDS_WORK` / `BLOCKING`). The job never locks an MR: if the reviewer cannot answer it exits `42` (warning, `allow_failure`) and a human merges; a non-`READY` verdict exits `43` (also allowed) and the owner is asked right away.
 
 **Identity:** review comments and merges must be performed as [@harun](https://gitlab.paziresh24.com/harun). CI asserts `GET /user` username is `harun` before review/merge (`scripts/ci-assert-gitlab-user.py`). Create PATs while logged in as that user.
 
@@ -57,15 +57,13 @@ After a green `ai-review`, job `auto-merge-safe` may schedule **merge when pipel
 
 | Variable | Masked | Required | Notes |
 |---|---|---|---|
-| `OPENAI_API_KEY` | yes | yes | LLM API token. **Not Protected** (same pitfall as below) or MR pipelines get `Bearer ` / empty key. |
+| `GRIFFIN_REVIEW_TOKEN` | yes | yes | Peer token of the review agent (`grf_...`). **Not Protected** or MR pipelines get an empty token. Optional: `GRIFFIN_MCP_URL`, `GRIFFIN_REVIEW_AGENT`. |
 | `GITLAB_API_TOKEN` | yes | yes | **Personal Access Token of [@harun](https://gitlab.paziresh24.com/harun)** with `api` scope (for MR notes/changes). Masked, **not Protected**. |
 | `GITLAB_MERGE_TOKEN` | yes | for auto-merge | Same user **@harun**, role able to merge (Maintainer on the project) + `api` scope. Can be the same PAT if it can merge. Masked, **not Protected**. |
 | `GITLAB_BOT_USERNAME` | no | no | Default `harun` — identity enforced in CI. |
 | `AUTO_MERGE_SAFE_MRS` | no | for auto-merge | Set to `true` to enable auto-merge on `READY`. Anything else = off. |
-| `LLM_API_URL` | no | no | Default `https://api.openai.com/v1` — override for OpenRouter, Azure, proxies, etc. |
-| `LLM_MODEL` | no | no | Default `gpt-4o-mini` |
 
-Also enable pipelines for merge requests. To get inline comments later, change the job script from `ai-review run-summary` to `ai-review run`.
+Also enable pipelines for merge requests.
 
 ### Docker deploy pipelines
 

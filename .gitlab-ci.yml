@@ -15,18 +15,27 @@ workflow:
   auto_cancel:
     on_new_commit: interruptible
 
-# AI summary review on Merge Requests (Nikita-Filonov/ai-review).
-# Required CI/CD variables: OPENAI_API_KEY, GITLAB_API_TOKEN (PAT of @harun, api scope).
-# Optional: LLM_API_URL, LLM_MODEL, GITLAB_BOT_USERNAME (default harun).
+# AI summary review on Merge Requests, by the in-house agent (scripts/ci-internal-review.py).
+# Required CI/CD variables: GRIFFIN_REVIEW_TOKEN (peer token of the review agent), GITLAB_API_TOKEN
+# (PAT of @harun, api scope). Optional: GRIFFIN_MCP_URL (default https://griffin-beigi.p24cloud.ir/mcp),
+# GRIFFIN_REVIEW_AGENT, GRIFFIN_REVIEW_TIMEOUT_SEC (default 600 per attempt).
+# If the reviewer cannot answer (down, token refused, timeout) the script exits 42 = warning
+# (allow_failure below): the pipeline goes on and auto-merge-safe, which needs a READY note, leaves the
+# merge to a human. A verdict other than READY exits 43 (also allowed) and the owner is asked at once.
+# The reviewer being down must never lock an MR (MR !659, 2026-11-01: avalai answered 503 twice and
+# the tests and ci-app-image never ran).
 # Comments/merges must appear as https://gitlab.paziresh24.com/harun
 ai-review:
   stage: review
   interruptible: true
+  # 2 attempts x 10 min (GRIFFIN_REVIEW_TIMEOUT_SEC) + GitLab calls; never the 1h default.
+  timeout: 25m
   # MR‌های خیلی بزرگ از پنجرهٔ مدل بازبین بیرون می‌زنند (context_window_exceeded). این حالت با کد خروج ۴۲
   # «هشدار» است نه شکست: بقیهٔ پایپ‌لاین اجرا می‌شود و مرج دستی ممکن می‌ماند. auto-merge-safe بدون
   # حکم READY هرگز مرج نمی‌کند، پس مرج خودکار بدون بازبینی اتفاق نمی‌افتد.
+  # 42 = reviewer could not answer, 43 = verdict is not READY (a human must look). Neither locks the MR.
   allow_failure:
-    exit_codes: 42
+    exit_codes: [42, 43]
   # این جاب دروازه‌ی ادغام است و تا امروز هیچ retryای نداشت: یک runner_system_failure
   # (پایپ‌لاین ۱۵۰۵۷) کلِ MR را زمین زد در حالی که هیچ ربطی به کدِ MR نداشت.
   retry:
@@ -38,63 +47,23 @@ ai-review:
       - stuck_or_timeout_failure
       - api_failure
       - job_execution_timeout
-  image: nikitafilonov/ai-review:latest
+  image: python:3.12-alpine
   rules:
     - if: $CI_MERGE_REQUEST_IID
   variables:
-    GIT_DEPTH: "0"
     GITLAB_BOT_USERNAME: "harun"
-    # Defaults — override via project CI/CD Variables with the same names.
-    LLM_API_URL: "https://api.openai.com/v1"
-    LLM_MODEL: "gpt-4o-mini"
-    LLM__PROVIDER: "OPENAI"
-    LLM__META__MODEL: "$LLM_MODEL"
-    LLM__META__MAX_TOKENS: "15000"
-    LLM__META__TEMPERATURE: "0.3"
-    LLM__HTTP_CLIENT__API_URL: "$LLM_API_URL"
-    LLM__HTTP_CLIENT__API_TOKEN: "$OPENAI_API_KEY"
-    VCS__PROVIDER: "GITLAB"
-    VCS__PIPELINE__PROJECT_ID: "$CI_PROJECT_ID"
-    VCS__PIPELINE__MERGE_REQUEST_ID: "$CI_MERGE_REQUEST_IID"
-    VCS__HTTP_CLIENT__API_URL: "$CI_SERVER_URL"
-    VCS__HTTP_CLIENT__API_TOKEN: "$GITLAB_API_TOKEN"
-    PROMPT__SUMMARY_PROMPT_FILES: '["./prompts/ai-review/summary.md"]'
+    # The review agent (Hanza) of the in-house assistant; override with a project CI/CD variable.
+    GRIFFIN_REVIEW_AGENT: "agent-7e1d"
   script:
     - |
-      set -euo pipefail
-      missing=0
+      set -eu
       if [ -z "${GITLAB_API_TOKEN:-}" ]; then
         echo "ERROR: GITLAB_API_TOKEN is empty (Masked, NOT Protected)."
-        missing=1
-      fi
-      if [ -z "${OPENAI_API_KEY:-}" ]; then
-        echo "ERROR: OPENAI_API_KEY is empty (Masked, NOT Protected)."
-        missing=1
-      fi
-      if [ "$missing" -ne 0 ]; then
         exit 1
       fi
       python3 scripts/ci-assert-gitlab-user.py "$GITLAB_API_TOKEN"
-      # ai-review's own schema requires the MR description to be a string, so an
-      # MR opened without one crashes the tool with a pydantic ValidationError
-      # and the job fails for a reason that has nothing to do with the code
-      # (seen on MR !257, 2026-08-31). Fill it from the branch name rather than
-      # letting a missing field block a merge.
-      python3 scripts/ci-ensure-mr-description.py || true
-      ai-review run-summary 2>&1 | tee /tmp/ai-review.log
-      if grep -q "context_window_exceeded" /tmp/ai-review.log; then
-        echo "WARNING: MR is too large for the review model (context_window_exceeded) — no AI verdict; merge needs a human."
-        exit 42
-      fi
-      # Tool often exits 0 even after LLM/VCS failures — treat log errors as job failure.
-      if grep -E -q "ERROR \\||Illegal header value|LLM request failed|Failed to fetch|HTTPStatusError|LocalProtocolError" /tmp/ai-review.log; then
-        echo "ERROR: ai-review reported failures (see log above)."
-        exit 1
-      fi
-      if grep -E -q "LLM returned empty summary|Summary LLM output was empty" /tmp/ai-review.log; then
-        echo "ERROR: ai-review produced an empty summary."
-        exit 1
-      fi
+      # Exit 42/43 (reviewer unavailable / verdict is not READY) are allowed to fail; see allow_failure above.
+      exec python3 scripts/ci-internal-review.py
 
 # Direct-download APK guard (2026-09-17). The file used to be copied onto the server by hand, a
 # deploy wiped it, and the /app button pointed at a 404 for weeks. It now ships in public/apps;
