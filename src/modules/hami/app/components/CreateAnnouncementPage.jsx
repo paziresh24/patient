@@ -6,10 +6,11 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
-import { SettingsActionRow, SettingsButton, SettingsInput, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
-import { RowSwitch, SettingsTextArea } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
+import { SettingsActionRow, SettingsDone, SettingsInput, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { RowSwitch, RowsSkeleton, SettingsTextArea } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import { useLocation, useNavigate, useSearchParams } from "../router";
 import { createAnnouncement, fetchAnnouncements, fetchCanWriteAnnouncement, updateAnnouncement } from "../api/announcements";
+import { openConfirmModal, usePageBack } from "../utils/modals";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import { AnnouncementsSubpage, SUBPAGE_DENIED_CLASS } from "./AnnouncementsHeader";
 
@@ -24,6 +25,7 @@ const FEED_PATH = "/chats/announcements";
 
 export default function CreateAnnouncementPage() {
   const navigate = useNavigate();
+  const pageBack = usePageBack(FEED_PATH);
   const [searchParams] = useSearchParams();
   const stateEdit = useLocation().state?.edit || null;
   const editId = searchParams.get("edit") || (stateEdit ? String(stateEdit.id) : null);
@@ -83,25 +85,41 @@ export default function CreateAnnouncementPage() {
 
   const isEdit = !!editId;
   const pageTitle = isEdit ? "ویرایش اطلاعیه" : "نوشتن اطلاعیه‌ی تازه";
-  const goBack = () => navigate(FEED_PATH);
+  const dirty = isEdit
+    ? !!editing && (title !== (editing.title || "") || body !== (editing.body || "") || audience !== (editing.audience || "all") || !!imageFile)
+    : !!(title.trim() || body.trim() || imageFile);
+  const goBack = () => {
+    if (!dirty) {
+      pageBack();
+      return;
+    }
+    openConfirmModal({
+      title: isEdit ? "تغییرات ذخیره نشده" : "پیش‌نویس ذخیره نمی‌شود",
+      children: isEdit ? "از این صفحه بیرون بروید؟ تغییراتی که داده‌اید از بین می‌رود." : "از این صفحه بیرون بروید؟ چیزی که نوشته‌اید از بین می‌رود.",
+      labels: { confirm: "خروج", cancel: "ادامه‌ی نوشتن" },
+      confirmProps: { color: "red" },
+      leaving: true,
+      onConfirm: pageBack,
+    });
+  };
 
   if (permission === null || (isEdit && !editing && !editMissing)) {
     return (
-      <AnnouncementsSubpage title={pageTitle} subtitle="در حال بارگذاری..." onBack={goBack}>
-        {null}
+      <AnnouncementsSubpage title={pageTitle} onBack={goBack}>
+        <RowsSkeleton rows={4} />
       </AnnouncementsSubpage>
     );
   }
   if (!permission.can_write && !permission.is_admin) {
     return (
-      <AnnouncementsSubpage title={pageTitle} subtitle="اطلاع‌رسانی پذیرش۲۴" onBack={goBack}>
+      <AnnouncementsSubpage title={pageTitle} onBack={goBack}>
         <p className={SUBPAGE_DENIED_CLASS}>اجازه‌ی نوشتن اطلاعیه را ندارید.</p>
       </AnnouncementsSubpage>
     );
   }
   if (isEdit && editMissing) {
     return (
-      <AnnouncementsSubpage title={pageTitle} subtitle="اطلاع‌رسانی پذیرش۲۴" onBack={goBack}>
+      <AnnouncementsSubpage title={pageTitle} onBack={goBack}>
         <p className={SUBPAGE_DENIED_CLASS}>این اطلاعیه پیدا نشد. شاید حذف شده باشد.</p>
       </AnnouncementsSubpage>
     );
@@ -158,7 +176,12 @@ export default function CreateAnnouncementPage() {
   const currentImage = imagePreview || (isEdit ? editing?.image_url : null);
 
   return (
-    <AnnouncementsSubpage title={pageTitle} subtitle="اطلاع‌رسانی پذیرش۲۴" onBack={goBack}>
+    <AnnouncementsSubpage title={pageTitle} onBack={goBack}>
+      <SettingsDone
+        label={isEdit ? "ذخیره‌ی تغییرات" : permission.needs_approval ? "فرستادن برای تأیید" : "انتشار"}
+        loading={submitting}
+        onClick={handleSubmit}
+      />
       <p className="m-0 px-4 text-[12.5px] leading-5 text-[#767c86]">
         {permission.needs_approval
           ? "این اطلاعیه مستقیم منتشر نمی‌شود. اول ادمین باید تأییدش کند."
@@ -196,7 +219,7 @@ export default function CreateAnnouncementPage() {
             {imageFile && (
               <button
                 type="button"
-                className="absolute left-1.5 top-1.5 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-900/60 text-white"
+                className="absolute left-1.5 top-1.5 flex h-[26px] w-[26px] items-center justify-center rounded-full bg-slate-900/60 text-white before:absolute before:-inset-2 before:content-['']"
                 onClick={() => setImageFile(null)}
                 aria-label="برداشتن عکس"
               >
@@ -241,10 +264,6 @@ export default function CreateAnnouncementPage() {
           />
         </SettingsSection>
       )}
-
-      <SettingsButton loading={submitting} onClick={handleSubmit}>
-        {isEdit ? "ذخیره‌ی تغییرات" : permission.needs_approval ? "فرستادن برای تأیید" : "انتشار"}
-      </SettingsButton>
     </AnnouncementsSubpage>
   );
 }

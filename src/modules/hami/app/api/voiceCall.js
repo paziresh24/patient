@@ -1,5 +1,5 @@
 /**
- * تماس صوتی داخل گفتگو — همه‌ی درخواست‌های بک‌اند همین‌جاست.
+ * تماس صوتی داخل گفت‌وگو — همه‌ی درخواست‌های بک‌اند همین‌جاست.
  * پاسخ موفق: {status:'OK', data} — خطا: {status:'ERROR', code, message, reason?, nextAvailableAt?}
  */
 
@@ -52,7 +52,7 @@ export function normalizeCall(raw) {
 
 /* ---------- اجازه‌ی تماس ---------- */
 
-/** دلیل‌هایی که یعنی این قابلیت اصلاً برای این گفتگو نیست، پس دکمه پنهان می‌شود */
+/** دلیل‌هایی که یعنی این قابلیت اصلاً برای این گفت‌وگو نیست، پس دکمه پنهان می‌شود */
 const HIDDEN_REASONS = new Set([
   "disabled",
   "livekit_not_configured",
@@ -64,8 +64,8 @@ const HIDDEN_REASONS = new Set([
 ]);
 
 const REASON_TEXT = {
-  ticket_closed: "این گفتگو بسته شده است",
-  no_doctor: "هنوز پزشکی برای این گفتگو نیست",
+  ticket_closed: "این گفت‌وگو بسته شده است",
+  no_doctor: "هنوز پزشکی برای این گفت‌وگو نیست",
   patient_cannot_call: "پزشک تماس از طرف بیمار را بسته است",
   no_booking: "برای تماس، نوبت ویزیت آنلاین لازم است",
   panel_unavailable: "الان امکان تماس نیست، کمی بعد امتحان کنید",
@@ -96,8 +96,8 @@ export function voiceCallReasonText(reason, nextAvailableAt) {
 }
 
 /**
- * آیا در این گفتگو می‌شود تماس گرفت؟
- * null یعنی دکمه اصلاً نشان داده نشود (سرویس نیست یا قابلیت برای این گفتگو نیست).
+ * آیا در این گفت‌وگو می‌شود تماس گرفت؟
+ * null یعنی دکمه اصلاً نشان داده نشود (سرویس نیست یا قابلیت برای این گفت‌وگو نیست).
  */
 const eligibilityCacheKey = (ticketId) => `vc_eligibility:${ticketId}`;
 
@@ -281,7 +281,7 @@ export async function fetchVoiceCallRecordingBlob(callId, { download = false } =
   return raw.type ? raw : new Blob([raw], { type: "audio/ogg" });
 }
 
-/* ---------- تماس‌های یک گفتگو، برای پیام‌های سیستمی ---------- */
+/* ---------- تماس‌های یک گفت‌وگو، برای پیام‌های سیستمی ---------- */
 
 /**
  * به سرور خبر می‌دهد که فایل ضبط به اشتراک گذاشته شد (برای دفتر دسترسی).
@@ -296,7 +296,13 @@ const callsByTicket = new Map();
 /** the last list seen per chat, readable in the first render (call bubbles are there with the messages) */
 const callsResolved = new Map();
 const callsListeners = new Set();
+const callsRetries = new Map();
 const callsCacheKey = (ticketId) => `ticket_calls:${ticketId}`;
+
+/** The server has answered for this chat: a call missing from the list is really not there. */
+export function ticketVoiceCallsConfirmed(ticketId) {
+  return callsResolved.has(String(ticketId));
+}
 
 /** Calls of a chat known right now (memory, else the copy saved on the phone); undefined if never loaded. */
 export function getTicketVoiceCallsSync(ticketId) {
@@ -314,18 +320,23 @@ export function listTicketVoiceCalls(ticketId, { force = false } = {}) {
       const list = Array.isArray(data) ? data : Array.isArray(data?.calls) ? data.calls : [];
       const calls = list.map(normalizeCall).filter(Boolean);
       callsResolved.set(key, calls);
+      callsRetries.delete(key);
       setCache(callsCacheKey(key), calls).catch(() => {});
       return calls;
     })
     .catch(() => {
       callsByTicket.delete(key);
-      return [];
+      // a failed request says nothing about the calls: rows and groups keep what is known, and it is asked again
+      const tries = (callsRetries.get(key) || 0) + 1;
+      callsRetries.set(key, tries);
+      if (tries <= 3) setTimeout(() => invalidateTicketVoiceCalls(ticketId), tries * 3000);
+      return getTicketVoiceCallsSync(key) ?? [];
     });
   callsByTicket.set(key, p);
   return p;
 }
 
-/** بعد از پایان تماس، فهرست همان گفتگو دوباره گرفته شود */
+/** بعد از پایان تماس، فهرست همان گفت‌وگو دوباره گرفته شود */
 export function invalidateTicketVoiceCalls(ticketId) {
   if (ticketId == null) return;
   callsByTicket.delete(String(ticketId));

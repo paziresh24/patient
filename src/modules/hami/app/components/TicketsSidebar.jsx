@@ -1,5 +1,5 @@
 /**
- * TicketsSidebar – سایدبار سمت چپ با لیست گفتگوها (مثل TicketList فرانت قدیمی)
+ * TicketsSidebar – سایدبار سمت چپ با لیست گفت‌وگوها (مثل TicketList فرانت قدیمی)
  * درخواست به tickets list API می‌زند؛ با کلیک روی هر تیکت، آن تیکت در صفحه نمایش داده می‌شود.
  */
 
@@ -17,13 +17,13 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 // import { useStories } from "../context/StoriesContext";
 import { ExternalPushPreviewAnchor } from "./GlobalExternalAlerts";
 import ChatsList from "./ChatsList";
-import GlassLoadIndicator from "./GlassLoadIndicator";
 import TicketSearchBox from "./TicketSearchBox";
 import SearchResults from "./SearchResults";
 import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
+import { listToastOptions } from "../utils/ticketChatActions";
 import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
@@ -66,46 +66,12 @@ const LIST_SCROLL =
 
 const PER_PAGE = 50;
 const SCROLL_LOAD_THRESHOLD = 120;
-const SEARCH_CACHE_KEY = "hami_ticket_search";
 const PROFILE_PROMPT_DISMISSED_KEY = "hami_profile_prompt_dismissed_until";
 const PROFILE_PROMPT_DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 // const SMART_INTAKE_PROMPT_DISMISSED_KEY = "hami_smart_intake_prompt_dismissed_until";
 // const SMART_INTAKE_PROMPT_DISMISS_MS = 7 * 24 * 60 * 60 * 1000; // 1 week
 
 const toPersianDigitsSafe = (n) => String(n ?? "").replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
-
-function loadSearchFromStorage() {
-  try {
-    const raw = sessionStorage.getItem(SEARCH_CACHE_KEY);
-    if (!raw) return null;
-    const cached = JSON.parse(raw);
-    if (!cached || (!cached.sections && cached.query === undefined)) return null;
-    return {
-      sections: Array.isArray(cached.sections) ? cached.sections : [],
-      query: typeof cached.query === "string" ? cached.query : "",
-      scope: typeof cached.scope === "string" ? cached.scope : "all",
-      page: Number.isFinite(cached.page) ? cached.page : 1,
-    };
-  } catch (e) {
-    return null;
-  }
-}
-
-function saveSearchToStorage(sections, query, scope, page) {
-  try {
-    sessionStorage.setItem(
-      SEARCH_CACHE_KEY,
-      JSON.stringify({
-        sections: sections || [],
-        query: query || "",
-        scope: scope || "all",
-        page: page || 1,
-      })
-    );
-  } catch (e) {
-    // ignore
-  }
-}
 
 /** آیا احتمالاً صفحهٔ بعدی نتیجه دارد (بر اساس پر بودن صفحهٔ فعلی) */
 function searchResultsHasMore(sections, scope = "all", perPage = 10) {
@@ -174,6 +140,38 @@ function readSavedProfileSections() {
   }
 }
 
+// the row's last answer on the device (latest + unread only), so it is in the list's first frame
+const SAVED_ANNOUNCEMENTS_KEY = "hami_announcements_row";
+function readSavedAnnouncements() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED_ANNOUNCEMENTS_KEY) || "null");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+function saveAnnouncements(list) {
+  try {
+    const kept = list
+      .filter((a, i) => i === 0 || a.seen_by_viewer === false)
+      .map(({ id, title, published_at, seen_by_viewer }) => ({ id, title, published_at, seen_by_viewer }));
+    localStorage.setItem(SAVED_ANNOUNCEMENTS_KEY, JSON.stringify(kept));
+  } catch {
+    // storage full: the row just comes with the first answer
+  }
+}
+
+/**
+ * Page 1 arrived while more pages are on screen: its rows replace their old copies and what is
+ * below them stays. A row newer than page 1's last one that page 1 lacks is gone from the list.
+ */
+function mergeFirstPage(loaded, firstPage, sort) {
+  const ids = new Set(firstPage.map((t) => t.id));
+  const time = (t) => new Date(t.updated_at || 0).getTime();
+  const oldest = time(firstPage[firstPage.length - 1]);
+  return sort([...firstPage, ...loaded.filter((t) => !ids.has(t.id) && time(t) < oldest)]);
+}
+
 const countUnreadChats = (tickets) =>
   tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
 
@@ -183,7 +181,7 @@ function formatUnreadBadge(tickets, announcementUnread = 0, server = null) {
   const chats = server ? Math.max(loaded, server.total + loaded - server.loaded) : loaded;
   const count = chats + (announcementUnread > 0 ? 1 : 0);
   if (!count) return null;
-  return count > 99 ? "99+" : count.toLocaleString("fa-IR");
+  return count > 99 ? "۹۹+" : count.toLocaleString("fa-IR");
 }
 
 export default function TicketsSidebar({
@@ -222,15 +220,33 @@ export default function TicketsSidebar({
   const pageRef = useRef(1);
   const cachedTicketsShownRef = useRef(false);
   const [tickets, setTickets] = useState([]);
+  const ticketsRef = useRef(tickets);
+  ticketsRef.current = tickets;
+  const serverListShownRef = useRef(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
+  // starts true: the first frame is the skeleton, never «گفت‌وگویی یافت نشد» before the first answer
+  const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  // a page after the first failed: paging stops here until the retry row is tapped
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
+  const loadMoreFailedRef = useRef(false);
+  const markLoadMoreFailed = useCallback((failed) => {
+    loadMoreFailedRef.current = failed;
+    setLoadMoreFailed(failed);
+  }, []);
   const [error, setError] = useState(null);
   const [canParticipate, setCanParticipate] = useState(false);
   const [pinningTicketId, setPinningTicketId] = useState(null);
   // بایگانی (beta): archiveView یعنی پوشه‌ی «بایگانی‌شده‌ها» باز است
-  const [archiveView, setArchiveView] = useState(false);
+  // reloading «?archive=1» is the archive from the first frame, never the main list under its title
+  const [archiveView, setArchiveView] = useState(
+    () =>
+      betaArchiveEnabled &&
+      mode === "fullpage" &&
+      location.pathname === "/chats" &&
+      new URLSearchParams(location.search).get("archive") === "1"
+  );
   // تعداد بایگانی‌ها کنار کش فهرست می‌ماند تا ردیف «بایگانی‌شده‌ها» با همان فریم اول بیاید و بعد فهرست را هل ندهد
   const [archivedCount, setArchivedCount] = useState(() => readArchivedCounts().count);
   const [archivedUnreadCount, setArchivedUnreadCount] = useState(() => readArchivedCounts().unread);
@@ -238,12 +254,13 @@ export default function TicketsSidebar({
   useEffect(() => {
     writeArchivedCounts(archivedCount, archivedUnreadCount);
   }, [archivedCount, archivedUnreadCount]);
-  const archiveViewRef = useRef(false);
+  const archiveViewRef = useRef(archiveView);
   archiveViewRef.current = archiveView;
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchResult, setSearchResult] = useState(null);
   const [searchNoMore, setSearchNoMore] = useState(false);
   const [searchLoadingMore, setSearchLoadingMore] = useState(false);
+  const [searchLoadMoreFailed, setSearchLoadMoreFailed] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   // { short, long, tags, links } — the last answer is kept on the device, so the «complete your
   // profile» banner is in the list's first frame instead of pushing every row down when it arrives
@@ -257,7 +274,7 @@ export default function TicketsSidebar({
     }
   }, []);
   const [profileBannerDismissed, setProfileBannerDismissed] = useState(false);
-  // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفتگوهای بارگذاری‌شده
+  // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفت‌وگوهای بارگذاری‌شده
   const [betaListFilter, setBetaListFilter] = useState("all");
   // Telegram: a chat opened from the unread tab stays there until the tab is left
   const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
@@ -297,17 +314,18 @@ export default function TicketsSidebar({
   const sortTicketsRef = useRef(sortTickets);
   sortTicketsRef.current = sortTickets;
 
-  // اطلاع‌رسانی پذیرش۲۴: مثل یک گفتگوی واقعی داخل همین لیست می‌نشیند و بر اساس زمانِ
-  // آخرین خبر مرتب می‌شود (نه سنجاق‌شده‌ی ثابت) — با پیام تازه در گفتگوی دیگر پایین می‌رود.
-  const [announcementList, setAnnouncementList] = useState([]);
+  // اطلاع‌رسانی پذیرش۲۴: مثل یک گفت‌وگوی واقعی داخل همین لیست می‌نشیند و بر اساس زمانِ
+  // آخرین خبر مرتب می‌شود (نه سنجاق‌شده‌ی ثابت) — با پیام تازه در گفت‌وگوی دیگر پایین می‌رود.
+  const [announcementList, setAnnouncementList] = useState(readSavedAnnouncements);
+  const refreshAnnouncements = useCallback(() => {
+    fetchAnnouncements().then(setAnnouncementList).catch(() => {});
+  }, []);
+  useEffect(() => {
+    saveAnnouncements(announcementList);
+  }, [announcementList]);
 
   useEffect(() => {
-    let cancelled = false;
-    fetchAnnouncements()
-      .then((list) => {
-        if (!cancelled) setAnnouncementList(list);
-      })
-      .catch(() => {});
+    refreshAnnouncements();
     const unsubscribe = subscribeToAnnouncements((evt) => {
       setAnnouncementList((prev) => applyAnnouncementEvent(prev, evt));
     });
@@ -320,11 +338,10 @@ export default function TicketsSidebar({
     };
     window.addEventListener(ANNOUNCEMENTS_READ_EVENT, onRead);
     return () => {
-      cancelled = true;
       unsubscribe();
       window.removeEventListener(ANNOUNCEMENTS_READ_EVENT, onRead);
     };
-  }, []);
+  }, [refreshAnnouncements]);
 
   const latestAnnouncement = announcementList[0] || null;
   const announcementUnread = useMemo(
@@ -372,7 +389,7 @@ export default function TicketsSidebar({
     saveList(nextTickets, hasMoreRef.current, pageRef.current);
   }, [saveList]);
 
-  // یک گفتگوی کاملاً تازه (مثلاً از یک نوبت تازه‌گرفته‌شده) در فهرست محلی نیست؛
+  // یک گفت‌وگوی کاملاً تازه (مثلاً از یک نوبت تازه‌گرفته‌شده) در فهرست محلی نیست؛
   // به‌جای نادیده گرفتن رویداد، صفحه‌ی اول را دوباره می‌گیریم تا بدون رفرش دستی دیده شود.
   const fetchTicketsRef = useRef(null);
   const refreshingForUnknownTicketRef = useRef(false);
@@ -406,12 +423,25 @@ export default function TicketsSidebar({
     // پاسخی که برای فهرست قبلی رسیده، فهرستی را که الان باز است عوض نمی‌کند
     const view = archiveViewRef.current;
     const switchedAway = () => view !== archiveViewRef.current;
+    // a first page that failed never takes away the rows already on screen
+    const showFallback = (message) => {
+      if (ticketsRef.current.length) return;
+      const fallback = loadFallback();
+      if (fallback?.tickets?.length) {
+        setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
+        setError(null);
+      } else {
+        setError(message);
+        setTickets([]);
+      }
+    };
 
     if (isBrowserOffline()) {
       if (isFirstPage) {
-        const fallback =
-          loadFallback() ??
-          (archiveViewRef.current ? null : await loadTicketsSidebarCache({ allowStale: true }));
+        const fallback = ticketsRef.current.length
+          ? null
+          : loadFallback() ??
+            (archiveViewRef.current ? null : await loadTicketsSidebarCache({ allowStale: true }));
         if (fallback?.tickets?.length) {
           setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
           setHasMore(fallback.hasMore);
@@ -419,11 +449,13 @@ export default function TicketsSidebar({
           pageRef.current = fallback.currentPage;
           hasMoreRef.current = fallback.hasMore;
           setError(null);
-        } else {
-          setError("اتصال اینترنت برقرار نیست و لیست گفتگو ذخیره نشده است.");
+        } else if (!ticketsRef.current.length) {
+          setError("اتصال اینترنت برقرار نیست و فهرست گفت‌وگوها روی دستگاه ذخیره نشده است.");
         }
         setLoading(false);
         loadingNextRef.current = false;
+      } else {
+        markLoadMoreFailed(true);
       }
       return;
     }
@@ -452,16 +484,8 @@ export default function TicketsSidebar({
       const text = await res.text();
       if (switchedAway()) return;
       if (!res.ok) {
-        if (isFirstPage) {
-          const fallback = loadFallback();
-          if (fallback?.tickets?.length) {
-            setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
-            setError(null);
-          } else {
-            setError("بارگذاری گفتگوها ناموفق بود.");
-            setTickets([]);
-          }
-        }
+        if (isFirstPage) showFallback("بارگذاری گفت‌وگوها ناموفق بود.");
+        else markLoadMoreFailed(true);
         return;
       }
       if (!text || !text.trim()) {
@@ -474,11 +498,19 @@ export default function TicketsSidebar({
       const list = data.status === "OK" && Array.isArray(data.data) ? data.data : [];
       const totalPages = data.totalPages ?? (list.length >= PER_PAGE ? 999 : 1);
       const more = pageNum < totalPages;
-      setHasMore(more);
-      hasMoreRef.current = more;
+      // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay
+      const keepPages = isFirstPage && more && pageRef.current > 1;
+      if (!keepPages) {
+        setHasMore(more);
+        hasMoreRef.current = more;
+        markLoadMoreFailed(false);
+      }
       const sortedList = sortTicketsRef.current(applyLocalReadToTickets(list));
+      const firstPageList = keepPages
+        ? mergeFirstPage(ticketsRef.current, sortedList, sortTicketsRef.current)
+        : sortedList;
       if (isFirstPage && !inArchive && data.unread_chats_count !== undefined) {
-        setServerUnreadChats({ total: Number(data.unread_chats_count) || 0, loaded: countUnreadChats(sortedList) });
+        setServerUnreadChats({ total: Number(data.unread_chats_count) || 0, loaded: countUnreadChats(firstPageList) });
       }
       if (isFirstPage && betaArchiveEnabled && !inArchive && data.archived_count !== undefined) {
         setArchivedCount(Number(data.archived_count) || 0);
@@ -496,29 +528,29 @@ export default function TicketsSidebar({
           .catch(() => {});
       }
       if (isFirstPage) {
-        setTickets(sortedList);
-        saveList(sortedList, totalPages > 1, 1);
+        setTickets(firstPageList);
+        saveList(firstPageList, hasMoreRef.current, keepPages ? pageRef.current : 1);
         cachedTicketsShownRef.current = false;
+        serverListShownRef.current = true;
       } else {
-        setTickets((prev) => {
-          const prevIds = new Set(prev.map((t) => t.id));
-          const toAdd = list.filter((t) => t.id != null && !prevIds.has(t.id));
-          return sortTicketsRef.current([...prev, ...toAdd]);
-        });
+        const have = new Set(ticketsRef.current.map((t) => t.id));
+        const toAdd = sortedList.filter((t) => t.id != null && !have.has(t.id));
+        const merged = sortTicketsRef.current([...ticketsRef.current, ...toAdd]);
+        setTickets(merged);
+        // on the device too, or coming back from a chat starts again from page 1
+        saveList(merged, more, pageNum);
+        // the badge adds the server's total to what is loaded beyond `loaded`: appended rows are part of it
+        if (!inArchive) setServerUnreadChats((s) => (s ? { ...s, loaded: s.loaded + countUnreadChats(toAdd) } : s));
       }
-      setPage(pageNum);
-      pageRef.current = pageNum;
+      if (!keepPages) {
+        setPage(pageNum);
+        pageRef.current = pageNum;
+      }
     } catch (err) {
       console.error("TicketsSidebar fetch error:", err);
-      if (isFirstPage && !switchedAway()) {
-        const fallback = loadFallback();
-        if (fallback?.tickets?.length) {
-          setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
-          setError(null);
-        } else {
-          setError("خطا در دریافت گفتگوها.");
-          setTickets([]);
-        }
+      if (!switchedAway()) {
+        if (isFirstPage) showFallback("خطا در دریافت گفت‌وگوها.");
+        else markLoadMoreFailed(true);
       }
     } finally {
       if (switchedAway()) {
@@ -531,7 +563,7 @@ export default function TicketsSidebar({
         loadingNextRef.current = false;
       }
     }
-  }, []);
+  }, [markLoadMoreFailed]);
 
   fetchTicketsRef.current = fetchTickets;
 
@@ -563,58 +595,18 @@ export default function TicketsSidebar({
           saveList(sorted, hasMoreRef.current, pageRef.current);
           return sorted;
         });
+      } else {
+        showErrorToast(toUserMessage(data?.message, wasPinned ? "لغو سنجاق انجام نشد." : "سنجاق کردن انجام نشد."));
       }
     } catch (err) {
       console.error("Pin toggle error:", err);
+      showErrorToast(wasPinned ? "لغو سنجاق انجام نشد." : "سنجاق کردن انجام نشد.");
     } finally {
       setPinningTicketId(null);
     }
   }, [pinningTicketId, fetchTickets, sortTickets]);
 
-  const handleArchiveToggle = useCallback(async (ticket) => {
-    if (!ticket?.id) return;
-    const toArchive = !archiveViewRef.current;
-    // فوراً از فهرست برود؛ اگر سرور رد کرد سرِ جای قبلی برمی‌گردد
-    let snapshot = [];
-    cachedTicketsShownRef.current = false;
-    setTickets((prev) => {
-      snapshot = prev;
-      const next = prev.filter((t) => t.id !== ticket.id);
-      saveList(next, hasMoreRef.current, pageRef.current);
-      return next;
-    });
-    setArchivedCount((c) => Math.max(0, c + (toArchive ? 1 : -1)));
-    const rollback = () => {
-      setTickets((prev) => {
-        if (prev.some((t) => t.id === ticket.id)) return prev;
-        const merged = snapshot.filter((t) => t.id === ticket.id || prev.some((p) => p.id === t.id));
-        prev.forEach((t) => {
-          if (!merged.some((m) => m.id === t.id)) merged.unshift(t);
-        });
-        saveList(merged, hasMoreRef.current, pageRef.current);
-        return merged;
-      });
-      setArchivedCount((c) => Math.max(0, c + (toArchive ? -1 : 1)));
-    };
-    try {
-      const res = await fetch(getApiUrl(`/tickets/${ticket.id}/archive`), {
-        method: toArchive ? "POST" : "DELETE",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.status !== "OK") {
-        rollback();
-        showErrorToast(toUserMessage(data?.message, "بایگانی انجام نشد."));
-      }
-    } catch (err) {
-      console.error("Archive toggle error:", err);
-      rollback();
-      showErrorToast("بایگانی انجام نشد.");
-    }
-  }, []);
-
-  // بایگانیِ چند گفتگو با هم: فوراً از فهرست می‌روند، درخواست‌ها هم‌زمان و در پس‌زمینه
+  // بایگانیِ چند گفت‌وگو با هم: فوراً از فهرست می‌روند، درخواست‌ها هم‌زمان و در پس‌زمینه
   const handleArchiveBulk = useCallback((list) => {
     const items = (list || []).filter((t) => t?.id);
     if (!items.length) return;
@@ -630,7 +622,7 @@ export default function TicketsSidebar({
     });
     setArchivedCount((c) => Math.max(0, c + (toArchive ? items.length : -items.length)));
 
-    // برگرداندنِ گفتگوها سرِ جای قبلی‌شان در فهرست
+    // برگرداندنِ گفت‌وگوها سرِ جای قبلی‌شان در فهرست
     const restore = (back) => {
       if (!back.length) return;
       const backIds = new Set(back.map((t) => t.id));
@@ -661,25 +653,28 @@ export default function TicketsSidebar({
       const failed = items.filter((_, i) => !oks[i]);
       if (failed.length) {
         restore(failed);
-        showErrorToast(
-          failed.length === items.length
-            ? "بایگانی انجام نشد."
-            : `${failed.length.toLocaleString("fa-IR")} گفتگو بایگانی نشد.`
-        );
+        const failedCount = failed.length.toLocaleString("fa-IR");
+        if (toArchive) {
+          showErrorToast(failed.length === items.length ? "بایگانی انجام نشد." : `${failedCount} گفت‌وگو بایگانی نشد.`);
+        } else {
+          showErrorToast(
+            failed.length === items.length ? "برگرداندن از بایگانی انجام نشد." : `${failedCount} گفت‌وگو از بایگانی برنگشت.`
+          );
+        }
       }
     });
 
     const n = items.length.toLocaleString("fa-IR");
     const text = toArchive
-      ? items.length > 1 ? `${n} گفتگو بایگانی شد` : "بایگانی شد"
-      : items.length > 1 ? `${n} گفتگو از بایگانی بیرون آمد` : "از بایگانی بیرون آمد";
+      ? items.length > 1 ? `${n} گفت‌وگو بایگانی شد` : "بایگانی شد"
+      : items.length > 1 ? `${n} گفت‌وگو از بایگانی بیرون آمد` : "از بایگانی بیرون آمد";
     toast(
       (t) => (
         <span className="flex w-full items-center gap-3">
           <span>{text}</span>
           <button
             type="button"
-            className="ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary"
+            className="relative ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary before:absolute before:-inset-x-2 before:-inset-y-3"
             onClick={() => {
               undone = true;
               restore(items);
@@ -691,25 +686,31 @@ export default function TicketsSidebar({
           </button>
         </span>
       ),
-      { duration: 4000 }
+      { ...listToastOptions(), duration: 4000 }
     );
   }, []);
+
+  // one chat from the menu: the same instant move and undo as many
+  const handleArchiveToggle = useCallback((ticket) => handleArchiveBulk([ticket]), [handleArchiveBulk]);
 
   const openArchiveView = useCallback((open) => {
     archiveViewRef.current = open;
     setArchiveView(open);
+    markLoadMoreFailed(false);
     const cached = open ? loadTicketsArchiveCache() : loadTicketsSidebarCacheFromStorage({ allowStale: true });
     const shown = cached?.tickets?.length ? cached : null;
-    setTickets(shown ? sortTicketsRef.current(applyLocalReadToTickets(shown.tickets)) : []);
+    const nextTickets = shown ? sortTicketsRef.current(applyLocalReadToTickets(shown.tickets)) : [];
+    ticketsRef.current = nextTickets;
+    setTickets(nextTickets);
     setHasMore(shown ? shown.hasMore : true);
     hasMoreRef.current = shown ? shown.hasMore : true;
     setPage(shown ? shown.currentPage : 1);
     pageRef.current = shown ? shown.currentPage : 1;
-    setLoading(true); // with nothing kept yet, the skeleton until the list arrives; never «گفتگویی یافت نشد»
+    setLoading(true); // with nothing kept yet, the skeleton until the list arrives; never «گفت‌وگویی یافت نشد»
     cachedTicketsShownRef.current = !!shown;
     fetchTickets(1);
-  }, [fetchTickets]);
-  // در موبایل بایگانی آدرس خودش را دارد (/chats?archive=1)، پس برگشت از گفتگو دوباره به همان‌جا می‌رسد
+  }, [fetchTickets, markLoadMoreFailed]);
+  // در موبایل بایگانی آدرس خودش را دارد (/chats?archive=1)، پس برگشت از گفت‌وگو دوباره به همان‌جا می‌رسد
   const archiveRouted = mode === "fullpage";
   const archivePushedRef = useRef(false);
   useEffect(() => {
@@ -732,8 +733,11 @@ export default function TicketsSidebar({
   useBrowserBackToClose(!archiveRouted && archiveView, () => openArchiveView(false), "archive");
 
   useEffect(() => {
-    const handler = () => {
+    const handler = (e) => {
       cachedTicketsShownRef.current = false;
+      // a deleted chat deep in the list is not in page 1: it leaves here, not with the merge
+      const removedId = e?.detail?.removedId;
+      if (removedId != null) setTickets((prev) => prev.filter((t) => t.id !== removedId));
       fetchTickets(1);
     };
     window.addEventListener("ticketsListRefresh", handler);
@@ -746,9 +750,10 @@ export default function TicketsSidebar({
     if (!isOpen) return undefined;
     let lastRefresh = Date.now();
     const refresh = () => {
-      if (archiveViewRef.current || Date.now() - lastRefresh < 5000) return;
+      if (Date.now() - lastRefresh < 5000) return;
       lastRefresh = Date.now();
       fetchTickets(1);
+      refreshAnnouncements();
     };
     const onVisible = () => {
       if (document.visibilityState === "visible") refresh();
@@ -759,7 +764,7 @@ export default function TicketsSidebar({
       document.removeEventListener("visibilitychange", onVisible);
       unsubRestored?.();
     };
-  }, [isOpen, fetchTickets]);
+  }, [isOpen, fetchTickets, refreshAnnouncements]);
 
   useEffect(() => {
     const handler = (e) => {
@@ -888,13 +893,14 @@ export default function TicketsSidebar({
       return false;
     };
 
-    const syncCached =
-      loadTicketsSidebarCacheFromStorage() ??
-      loadTicketsSidebarCacheFromStorage({ allowStale: true });
+    const syncCached = archiveViewRef.current
+      ? loadTicketsArchiveCache()
+      : loadTicketsSidebarCacheFromStorage() ?? loadTicketsSidebarCacheFromStorage({ allowStale: true });
     applyCached(syncCached);
 
     void loadTicketsSidebarCache({ allowStale: true }).then((cached) => {
-      if (cancelled || !cached?.tickets?.length) return;
+      // a late read is the main list: never over the archive or a newer answer from the server
+      if (cancelled || archiveViewRef.current || serverListShownRef.current || !cached?.tickets?.length) return;
       if (!syncCached?.tickets?.length) {
         applyCached(cached);
       }
@@ -903,9 +909,8 @@ export default function TicketsSidebar({
     setLoadingMore(false);
     loadingNextRef.current = false;
     hasMoreRef.current = syncCached?.hasMore ?? true;
-    if (!isBrowserOffline()) {
-      fetchTickets(1);
-    }
+    // offline it answers from the device, or with the offline state when nothing is saved
+    fetchTickets(1);
     return () => {
       cancelled = true;
     };
@@ -914,7 +919,7 @@ export default function TicketsSidebar({
   const handleListScroll = useCallback(() => {
     const el = listRef.current;
     if (!el || loading) return;
-    if (!hasMore || loadingNextRef.current) return;
+    if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const nearBottom = scrollHeight - clientHeight <= scrollTop + SCROLL_LOAD_THRESHOLD;
     if (nearBottom) {
@@ -923,7 +928,7 @@ export default function TicketsSidebar({
   }, [hasMore, loading, fetchTickets]);
 
   useEffect(() => {
-    if (!isOpen || !hasMore || loading || loadingNextRef.current) return;
+    if (!isOpen || !hasMore || loading || loadMoreFailed || loadingNextRef.current) return;
     let observer = null;
     const id = setTimeout(() => {
       const listEl = listRef.current;
@@ -933,7 +938,7 @@ export default function TicketsSidebar({
         (entries) => {
           const [e] = entries;
           if (!e?.isIntersecting) return;
-          if (!hasMoreRef.current || loadingNextRef.current) return;
+          if (!hasMoreRef.current || loadingNextRef.current || loadMoreFailedRef.current) return;
           fetchTickets(pageRef.current + 1);
         },
         { root: listEl, rootMargin: "200px 0px", threshold: 0 }
@@ -944,7 +949,12 @@ export default function TicketsSidebar({
       clearTimeout(id);
       if (observer) observer.disconnect();
     };
-  }, [isOpen, hasMore, loading, loadingMore, tickets.length, fetchTickets]);
+  }, [isOpen, hasMore, loading, loadingMore, loadMoreFailed, tickets.length, fetchTickets]);
+
+  const retryNextPage = useCallback(() => {
+    markLoadMoreFailed(false);
+    fetchTickets(pageRef.current + 1);
+  }, [fetchTickets, markLoadMoreFailed]);
 
   const handleSelectTicket = (ticketId) => {
     noteChatOpenedFromList();
@@ -960,8 +970,9 @@ export default function TicketsSidebar({
     setPage(1);
     setHasMore(true);
     fetchTickets(1);
+    refreshAnnouncements();
     window.dispatchEvent(new CustomEvent("storyListRefresh", { detail: { force: true } }));
-  }, [fetchTickets]);
+  }, [fetchTickets, refreshAnnouncements]);
 
   // کشیدن فهرست به پایین برای تازه کردن، مثل تلگرام (به‌جای دکمه‌ی بروزرسانی)
   const [ptrBusy, setPtrBusy] = useState(false);
@@ -993,30 +1004,18 @@ export default function TicketsSidebar({
   });
 
   const handleOpenSearch = useCallback(() => {
-    const cached = loadSearchFromStorage();
-    flushSync(() => {
-      setIsSearchOpen(true);
-      if (cached?.sections?.length || cached?.query) {
-        setSearchResult({
-          sections: cached.sections || [],
-          query: cached.query || "",
-          scope: cached.scope || "all",
-          page: cached.page || 1,
-        });
-        setSearchNoMore(
-          !searchResultsHasMore(cached.sections || [], cached.scope || "all", 10)
-        );
-      } else {
-        setSearchResult(null);
-        setSearchNoMore(false);
-      }
-    });
+    flushSync(() => setIsSearchOpen(true));
     searchBoxRef.current?.focus();
   }, []);
 
+  // search opens clean every time, like Telegram
   const closeSearchInternal = useCallback(() => {
     setIsSearchOpen(false);
     setSearchLoading(false);
+    setSearchLoadingMore(false);
+    setSearchLoadMoreFailed(false);
+    setSearchResult(null);
+    setSearchNoMore(false);
   }, []);
   // Telegram: the phone's back button closes search (it used to leave the messenger)
   const handleCloseSearch = useBrowserBackToClose(isSearchOpen, closeSearchInternal);
@@ -1050,6 +1049,7 @@ export default function TicketsSidebar({
   const showProfileBanner =
     isListLayout &&
     !isSearchOpen &&
+    !archiveView &&
     hasAssigneeTicket &&
     profileSections &&
     (!profileSections.short ||
@@ -1072,7 +1072,7 @@ export default function TicketsSidebar({
           .length
       : 0;
     return (
-      <div className="tickets-sidebar__list-top flex shrink-0 flex-col">
+      <div className="tickets-sidebar__list-top flex shrink-0 flex-col [.hami-selecting_&]:pointer-events-none">
         <ShareTargetBanner />
         {!isListLayout ? null : (
           <>
@@ -1097,7 +1097,7 @@ export default function TicketsSidebar({
             </div>
             <button
               type="button"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 active:bg-black/[0.06]"
+              className="relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 before:absolute before:-inset-0.5 active:bg-black/[0.06]"
               onClick={(e) => {
                 e.stopPropagation();
                 try {
@@ -1204,7 +1204,7 @@ export default function TicketsSidebar({
         )}
         dir="rtl"
         role={mode === "overlay" ? "dialog" : "region"}
-        aria-label="لیست گفتگوها"
+        aria-label="لیست گفت‌وگوها"
         style={{
           "--tickets-sidebar-header-height": `${topOverlayHeight}px`,
         }}
@@ -1218,7 +1218,8 @@ export default function TicketsSidebar({
           ref={topOverlayRef}
         >
           <div
-            className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:!hidden"
+            // invisible, not hidden: it keeps its height, so the list's top padding and the rows stay put
+            className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:invisible"
             ref={headerIslandRef}
           >
             <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen && !archiveView ? "px-3 pb-0" : "h-14 items-center px-2.5")}>
@@ -1246,13 +1247,15 @@ export default function TicketsSidebar({
                 >
                   <BackIcon className="h-6 w-6" />
                 </button>
-                <h2 className="m-0 min-w-0 flex-1 text-start text-base font-medium text-slate-900">بایگانی‌شده‌ها</h2>
+                <h2 className="m-0 min-w-0 flex-1 text-start text-base font-medium text-slate-900">
+                  {connectionLine ? <ConnectionStatusLine line={connectionLine} /> : "بایگانی‌شده‌ها"}
+                </h2>
               </>
             ) : isListLayout ? (
               <div className="flex w-full min-w-0 flex-col">
                 {/* title on the start side, the search button on the end side, the folder chips under them */}
                 <div className="flex h-14 items-center justify-between gap-2">
-                  <h2 className="tickets-sidebar__beta-title m-0 min-w-0 truncate text-start text-[20px] font-semibold text-slate-900">
+                  <h2 className={cn("tickets-sidebar__beta-title m-0 min-w-0 truncate text-start text-[20px] font-semibold text-slate-900", connectionLine && "!overflow-visible")}>
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} />
                     ) : (
@@ -1271,7 +1274,7 @@ export default function TicketsSidebar({
                 </div>
                 <PillTabs
                   className="mb-2 mt-0.5"
-                  label="فیلتر گفتگوها"
+                  label="فیلتر گفت‌وگوها"
                   value={betaListFilter === "unread" ? "unread" : "all"}
                   onChange={switchListFilter}
                   items={[
@@ -1285,7 +1288,7 @@ export default function TicketsSidebar({
                 <div className="flex min-w-0 flex-1 items-center gap-2.5 [&>div]:min-w-0 [&>div]:overflow-hidden">
                   <div>
                     <h2 className="m-0 min-w-0 truncate text-xl font-bold leading-[1.3] text-slate-900">پیام‌ها</h2>
-                    <span className="block text-xs text-slate-500">لیست گفتگوهای شما</span>
+                    <span className="block text-xs text-slate-500">لیست گفت‌وگوهای شما</span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -1320,7 +1323,10 @@ export default function TicketsSidebar({
               ref={searchBoxRef}
               initialQuery={searchResult?.query}
               initialScope={searchResult?.scope || "all"}
-              onSearchStart={() => setSearchLoading(true)}
+              onSearchStart={() => {
+                setSearchLoading(true);
+                setSearchLoadMoreFailed(false);
+              }}
               onSearchResult={(data) => {
                 setSearchLoading(false);
                 setSearchLoadingMore(false);
@@ -1333,20 +1339,19 @@ export default function TicketsSidebar({
                     payload.per_page || 10
                   )
                 );
-                saveSearchToStorage(payload.sections, payload.query, payload.scope, payload.page);
               }}
               onSearchClear={() => {
                 setSearchLoading(false);
                 setSearchLoadingMore(false);
+                setSearchLoadMoreFailed(false);
                 setSearchResult(null);
                 setSearchNoMore(false);
-                saveSearchToStorage([], "", "all", 1);
               }}
             />
             <div className={cn("tickets-sidebar__search-results scrollbar-auto-hide motion-content-enter", LIST_SCROLL)} ref={listRef}>
-              {searchLoading && !searchResult ? (
-                <div className="search-results__loading">
-                  <GlassLoadIndicator label="در حال جستجو" />
+              {searchLoading && (!searchResult || searchResult.error) ? (
+                <div className="flex justify-center pt-16">
+                  <Loading title="در حال جستجو" />
                 </div>
               ) : (
                 <SearchResults
@@ -1355,13 +1360,17 @@ export default function TicketsSidebar({
                   activeScope={searchResult?.scope || "all"}
                   currentUserRemoteId={currentUserRemoteId}
                   currentTicketId={currentTicketId}
+                  error={!!searchResult?.error}
+                  onRetry={() => searchBoxRef.current?.retry()}
                   canLoadMore={!searchNoMore}
                   loadingMore={searchLoadingMore}
+                  loadMoreFailed={searchLoadMoreFailed}
                   onLoadMore={async () => {
                     if (!searchResult?.query || searchLoadingMore || searchNoMore) return;
                     const nextPage = (searchResult?.page || 1) + 1;
                     try {
                       setSearchLoadingMore(true);
+                      setSearchLoadMoreFailed(false);
                       const params = new URLSearchParams();
                       params.set("q", searchResult.query);
                       params.set("hostname", window.location.hostname || "");
@@ -1374,13 +1383,13 @@ export default function TicketsSidebar({
                         headers: { "Cache-Control": "no-cache" },
                       });
                       if (!res.ok) {
-                        setSearchNoMore(true);
+                        setSearchLoadMoreFailed(true);
                         return;
                       }
                       const data = await res.json().catch(() => null);
                       const payload = data?.status === "OK" && data?.data ? data.data : null;
                       if (!payload || !Array.isArray(payload.sections)) {
-                        setSearchNoMore(true);
+                        setSearchLoadMoreFailed(true);
                         return;
                       }
                       const newSections = payload.sections;
@@ -1433,7 +1442,6 @@ export default function TicketsSidebar({
                         sections: mergedSections,
                         page: nextPage,
                       });
-                      saveSearchToStorage(mergedSections, searchResult.query, searchResult.scope, nextPage);
                       if (!anyNew) {
                         setSearchNoMore(true);
                       } else {
@@ -1446,7 +1454,7 @@ export default function TicketsSidebar({
                         );
                       }
                     } catch {
-                      setSearchNoMore(true);
+                      setSearchLoadMoreFailed(true);
                     } finally {
                       setSearchLoadingMore(false);
                     }
@@ -1463,18 +1471,14 @@ export default function TicketsSidebar({
         )}
         {!isSearchOpen && ptr.showIndicator && (
           <div
-            className="flex flex-none items-center justify-center overflow-hidden"
+            // the gap this opens is under the absolute header, so its loader is drawn that much lower
+            className="relative top-[var(--tickets-sidebar-header-height,64px)] z-10 flex flex-none items-center justify-center overflow-hidden"
             style={{ height: ptr.pullDistance, transition: ptr.isDragging ? "none" : "height 0.22s ease" }}
             aria-hidden
           >
-            {ptrBusy ? (
+            <span className="inline-flex" style={{ opacity: ptrBusy ? 1 : 0.35 + ptr.progress * 0.65 }}>
               <Loading />
-            ) : (
-              <span
-                className="size-[22px] rounded-full border-[2.2px] border-primary border-t-transparent"
-                style={{ transform: `rotate(${Math.round(ptr.progress * 300)}deg)`, opacity: 0.35 + ptr.progress * 0.65 }}
-              />
-            )}
+            </span>
           </div>
         )}
         {!isSearchOpen && (
@@ -1482,6 +1486,17 @@ export default function TicketsSidebar({
             tickets={displayTickets}
             loading={loading && tickets.length === 0}
             loadingMore={loadingMore}
+            loadMoreError={loadMoreFailed}
+            onRetryMore={retryNextPage}
+            // the unread tab filters what is loaded: with nothing to show yet, the next pages decide
+            moreRowsPending={betaListFilter !== "all" && hasMore && !loadMoreFailed}
+            emptyText={
+              archiveView
+                ? "گفت‌وگوی بایگانی‌شده‌ای ندارید."
+                : betaListFilter !== "all"
+                  ? "خوانده‌نشده‌ای ندارید."
+                  : undefined
+            }
             error={error}
             currentTicketId={currentTicketId}
             onSelectTicket={handleSelectTicket}

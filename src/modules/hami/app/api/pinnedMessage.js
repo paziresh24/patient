@@ -1,7 +1,7 @@
 import { getApiUrl } from "./client";
 import { toUserMessage } from "../utils/userMessage";
 
-/** سنجاق یا برداشتن سنجاق یک پیام بالای گفتگو. messageId=null یعنی برداشتن. */
+/** سنجاق یا برداشتن سنجاق یک پیام بالای گفت‌وگو. messageId=null یعنی برداشتن. */
 export async function setTicketPinnedMessage(ticketId, messageId) {
   const res = await fetch(getApiUrl(`/tickets/${ticketId}/pinned-message`), {
     method: "PUT",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import ImageGallery from "../ImageGallery";
+import { useBrowserBackToClose } from "../../hooks/useBrowserBackToClose";
 
 export function toGalleryImages(items) {
   return items
@@ -11,6 +12,7 @@ export function toGalleryImages(items) {
 
 export function useHealthRecordGallery() {
   const [state, setState] = useState(null); // { images, index }
+  useBrowserBackToClose(!!state, () => setState(null), "hr-gallery");
   const open = (items, index = 0) => {
     const images = toGalleryImages(items);
     if (images.length) setState({ images, index: Math.max(0, Math.min(index, images.length - 1)) });

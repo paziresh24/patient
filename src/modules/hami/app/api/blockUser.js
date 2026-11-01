@@ -4,7 +4,7 @@ import { openConfirmModal, showAlert, modals } from "../utils/modals";
 import { toUserMessage } from "../utils/userMessage";
 
 export const UNBLOCK_CONFIRM_MESSAGE =
-  "با لغو مسدود کردن، تمام گفتگوهای مشترک شما دوباره فعال می‌شوند. آیا ادامه می‌دهید؟";
+  "با لغو مسدود کردن، تمام گفت‌وگوهای مشترک شما دوباره فعال می‌شوند. آیا ادامه می‌دهید؟";
 
 export function confirmUnblockUser({ ticketId, blockedRemoteId, onSuccess, onStart, onSettled }) {
   openConfirmModal({

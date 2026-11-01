@@ -394,6 +394,15 @@ export default function MessageAttachments({
   const imageCachePromiseRef = useRef(new Map());
   const localCacheScheduledRef = useRef(new Set());
   const outboundPreviewRef = useRef({});
+  // no size known when a photo first appeared: its box stays for as long as it is on screen, the photo
+  // fits inside it, and its real shape (remembered on load) is used the next time the chat opens
+  const boxedAtFirstRenderRef = useRef({});
+  const holdsImageBox = (att, key, preview) => {
+    if (boxedAtFirstRenderRef.current[key] === undefined) {
+      boxedAtFirstRenderRef.current[key] = !getImageLayoutDimensions(att, preview);
+    }
+    return boxedAtFirstRenderRef.current[key];
+  };
   const isMountedRef = useRef(true);
   const clearError = useCallback((attachmentKey) => {
     setErrors((prev) => {
@@ -1022,15 +1031,14 @@ export default function MessageAttachments({
   const galleryCount = visibleImageAttachments.length;
   // Telegram: a single photo with a caption spans the whole bubble width (height from its ratio, capped)
   const captionFill = galleryCount === 1 && messageHasContent;
+  const singleImage = galleryCount === 1 ? visibleImageAttachments[0] : null;
+  const singleImageKey = singleImage ? getImageCacheId(singleImage) || String(singleImage.id ?? 0) : null;
+  const singleImagePreview = singleImage
+    ? outboundPreviewRef.current[singleImageKey] || resolveOutboundImagePreview(ticketId, singleImage, outboundSendId)
+    : null;
   const singleGalleryStyle =
-    galleryCount === 1 && !captionFill
-      ? getSingleImageGalleryStyle(
-          visibleImageAttachments[0],
-          1,
-          outboundPreviewRef.current[
-            getImageCacheId(visibleImageAttachments[0]) || String(visibleImageAttachments[0].id ?? 0)
-          ] || resolveOutboundImagePreview(ticketId, visibleImageAttachments[0], outboundSendId)
-        )
+    singleImage && !captionFill && !holdsImageBox(singleImage, singleImageKey, singleImagePreview)
+      ? getSingleImageGalleryStyle(singleImage, 1, singleImagePreview)
       : undefined;
   const gallerySized = !!singleGalleryStyle;
 
@@ -1123,13 +1131,16 @@ export default function MessageAttachments({
               totalImageCount > maxVisibleImages &&
               index === visibleImageAttachments.length - 1;
             const remainingCount = totalImageCount - maxVisibleImages;
+            const holdBox = holdsImageBox(att, attachmentKey, outboundPreview);
             const slotStyle = captionFill
-              ? getCaptionFillSlotStyle(att, outboundPreview)
-              : getImageSlotStyle(
-                  att,
-                  visibleImageAttachments.length,
-                  outboundPreview
-                );
+              ? getCaptionFillSlotStyle(holdBox ? null : att, holdBox ? null : outboundPreview)
+              : holdBox
+                ? undefined
+                : getImageSlotStyle(
+                    att,
+                    visibleImageAttachments.length,
+                    outboundPreview
+                  );
             const thumbLoading = !!displayImageUrl && !hasError && !thumbLoaded;
             const skipEnterAnimation = hasInstantPreview;
             const isLockedCell = !hasError && !canOpenImage;
@@ -1246,7 +1257,7 @@ export default function MessageAttachments({
                 ) : displayImageUrl ? (
                   <>
                   {/* Telegram: a photo narrower than the bubble sits in its middle, the sides filled with its own blur */}
-                  {captionFill && (
+                  {(captionFill || (holdBox && galleryCount === 1)) && (
                     <img
                       src={displayImageUrl}
                       alt=""
@@ -1263,7 +1274,7 @@ export default function MessageAttachments({
                     alt={fixMojibake(att.name || att.filename || "") || "تصویر"}
                     className={classNames(
                       "gallery-image-thumb pointer-events-none block h-full w-full object-cover",
-                      captionFill && "relative z-[1] !object-contain",
+                      (captionFill || (holdBox && galleryCount === 1)) && "relative z-[1] !object-contain",
                       isLockedCell &&
                         !isThumbOnlyLocked &&
                         "scale-[1.06] blur-[8px] transition-[filter,transform] duration-[350ms]",

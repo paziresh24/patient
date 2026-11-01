@@ -18,7 +18,12 @@ import {
   publishLocalMessagesRead,
 } from "../api/wsShared";
 import { isBrowserOffline } from "../utils/offline";
-import { loadTicketFromNetwork, waitForTicketPeek, waitForTicketPrefetch } from "../utils/prefetchTicket";
+import {
+  isTicketJustLoaded,
+  loadTicketFromNetwork,
+  waitForTicketPeek,
+  waitForTicketPrefetch,
+} from "../utils/prefetchTicket";
 import { readTicketCache, readTicketCacheSync, saveTicketCache } from "../utils/ticketCache";
 import { deriveCanChangeFeedback } from "../utils/messageFeedback";
 import { deriveBlockStatusFromEvent } from "../utils/blockStatus";
@@ -42,9 +47,20 @@ function loadingFromCache(cached) {
   return isPartialTicketCache(cached);
 }
 
+/** A refetch brings only the latest page: what was paged in above it stays (null = just use the page). */
+function mergeLatestPage(current, latest) {
+  if (!current?.length || !latest?.length) return null;
+  const latestIds = new Set(latest.map((m) => m?.id));
+  // no overlap: there would be a hole between the two
+  if (!current.some((m) => latestIds.has(m?.id))) return null;
+  const oldestLatest = Number(latest[0]?.id);
+  const older = current.filter((m) => Number(m?.id) < oldestLatest);
+  return older.length ? [...older, ...latest] : null;
+}
+
 function getInitialTicketState(ticketId) {
   if (!ticketId) {
-    return { ticket: null, messages: [], hasOlder: false, loading: false };
+    return { ticket: null, messages: [], hasOlder: false, loading: false, blockStatus: null };
   }
   // کپی ذخیره‌شده (حتی قدیمی) فوراً نشان داده می‌شود و دریافت از سرور پشتش تازه‌اش می‌کند
   const cached = readTicketCacheSync(ticketId, { includeStale: true });
@@ -54,9 +70,10 @@ function getInitialTicketState(ticketId) {
       messages: cached.contents || [],
       hasOlder: Boolean(cached.contents_has_older),
       loading: loadingFromCache(cached),
+      blockStatus: cached._blockStatus ?? null,
     };
   }
-  return { ticket: null, messages: [], hasOlder: false, loading: true };
+  return { ticket: null, messages: [], hasOlder: false, loading: true, blockStatus: null };
 }
 
 export function useTicket(ticketId) {
@@ -68,11 +85,19 @@ export function useTicket(ticketId) {
   const [hasOlder, setHasOlder] = useState(initial.hasOlder);
   const messagesLengthRef = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [blockStatus, setBlockStatus] = useState(null);
+  // the last answer on the device first: the block banner is there before the composer can be typed in
+  const [blockStatus, setBlockStatus] = useState(initial.blockStatus);
+  // the server has answered for this chat (or failed): until then the device's copy may be behind
+  const [settledTicketId, setSettledTicketId] = useState(() => (isTicketJustLoaded(ticketId) ? ticketId : null));
+  const ticketSettled = settledTicketId === ticketId;
+  const ticketSettledRef = useRef(ticketSettled);
+  ticketSettledRef.current = ticketSettled;
   const isFetchingRef = useRef(false);
   const fetchingForRef = useRef(null);
   const ticketRef = useRef(null);
   const messagesRef = useRef([]);
+  const hasOlderRef = useRef(hasOlder);
+  hasOlderRef.current = hasOlder;
 
   useEffect(() => {
     ticketRef.current = ticket;
@@ -88,7 +113,7 @@ export function useTicket(ticketId) {
       const status = await fetchBlockStatus(ticketId);
       setBlockStatus(status);
     } catch {
-      setBlockStatus(null);
+      // keep the last known answer
     }
   }, [ticketId]);
 
@@ -157,10 +182,11 @@ export function useTicket(ticketId) {
       contents: messages,
       contents_has_older: hasOlder,
     };
+    if (blockStatus) toCache._blockStatus = blockStatus;
     if (isPartialTicketCache(toCache)) return;
     delete toCache._listStub;
     void saveTicketCache(ticketId, toCache);
-  }, [ticketId, ticket, messages, hasOlder]);
+  }, [ticketId, ticket, messages, hasOlder, blockStatus]);
 
   // When ticketId changes: reset fetch lock and show cached data immediately
   useEffect(() => {
@@ -180,11 +206,13 @@ export function useTicket(ticketId) {
       setMessages(cached.contents || []);
       setHasOlder(Boolean(cached.contents_has_older));
       setLoading(loadingFromCache(cached));
+      setBlockStatus(cached._blockStatus ?? null);
     } else {
       setTicket(null);
       setMessages([]);
       setHasOlder(false);
       setLoading(true);
+      setBlockStatus(null);
       let cancelled = false;
       readTicketCache(ticketId, { includeStale: true }).then((fromIdb) => {
         if (cancelled || !fromIdb) return;
@@ -192,6 +220,7 @@ export function useTicket(ticketId) {
         setMessages(fromIdb.contents || []);
         setHasOlder(Boolean(fromIdb.contents_has_older));
         setLoading(loadingFromCache(fromIdb));
+        setBlockStatus(fromIdb._blockStatus ?? null);
       });
       return () => {
         cancelled = true;
@@ -248,7 +277,8 @@ export function useTicket(ticketId) {
         } else {
           setLoading(true);
         }
-      } else {
+      } else if (!messagesRef.current.length) {
+        // a refetch of a chat on screen is silent
         setLoading(true);
       }
 
@@ -296,9 +326,10 @@ export function useTicket(ticketId) {
           setHasOlder(Boolean(offlineCached.contents_has_older));
           setError(null);
         } else {
-          setError({ message: "اتصال اینترنت برقرار نیست و این گفتگو ذخیره نشده است." });
+          setError({ message: "اتصال اینترنت برقرار نیست و این گفت‌وگو ذخیره نشده است." });
         }
         setLoading(false);
+        setSettledTicketId(ticketId);
         isFetchingRef.current = false;
         fetchingForRef.current = null;
         return;
@@ -308,7 +339,7 @@ export function useTicket(ticketId) {
         const result = await loadTicketFromNetwork(ticketId, forceRefetch ? { maxAgeMs: 0 } : undefined);
 
         if (!result) {
-          setError({ message: "خطا در دریافت گفتگو." });
+          setError({ message: "خطا در دریافت گفت‌وگو." });
           return;
         }
 
@@ -331,12 +362,15 @@ export function useTicket(ticketId) {
             _hydrated: true,
           };
           delete ticketData._listStub;
-          setTicket(ticketData);
-          const initialMessages = ticketData.contents || [];
-          setMessages(initialMessages);
-          setHasOlder(Boolean(ticketData.contents_has_older));
+          const latest = ticketData.contents || [];
+          const sameChat = String(ticketRef.current?.id) === String(ticketData.id);
+          const merged = sameChat ? mergeLatestPage(messagesRef.current, latest) : null;
+          setTicket(merged ? { ...ticketData, contents: merged } : ticketData);
+          setMessages(merged || latest);
+          setHasOlder(merged ? hasOlderRef.current : Boolean(ticketData.contents_has_older));
+          if (ticketData.block_status !== undefined) setBlockStatus(ticketData.block_status);
         } else {
-          setError({ message: "خطا در دریافت گفتگو." });
+          setError({ message: "خطا در دریافت گفت‌وگو." });
         }
       } catch (err) {
         const hint = ENV.DEV
@@ -361,6 +395,7 @@ export function useTicket(ticketId) {
       } finally {
         setLoading(false);
         if (fetchingForRef.current === ticketId) {
+          setSettledTicketId(ticketId);
           isFetchingRef.current = false;
           fetchingForRef.current = null;
         }
@@ -550,7 +585,7 @@ export function useTicket(ticketId) {
     if (!ticketId) return undefined;
 
     const handleVisibilityOrFocus = () => {
-      ackVisibleMessagesAsRead(true);
+      if (ticketSettledRef.current) ackVisibleMessagesAsRead(true);
     };
 
     if (typeof document !== "undefined") {
@@ -559,8 +594,6 @@ export function useTicket(ticketId) {
     if (typeof window !== "undefined") {
       window.addEventListener("focus", handleVisibilityOrFocus);
     }
-
-    ackVisibleMessagesAsRead(true);
 
     return () => {
       if (markReadDebounceRef.current) {
@@ -578,14 +611,17 @@ export function useTicket(ticketId) {
   }, [ticketId, ackVisibleMessagesAsRead, flushMarkRead]);
 
   // After ticket/messages load or change, mark visible messages as read (GET no longer sets read_at).
+  // Only after the server's answer: marked earlier, the same GET came back with read_at already set
+  // and the chat lost its unread divider.
   useEffect(() => {
-    if (!ticketId || loading) return;
+    if (!ticketId || loading || !ticketSettled) return;
     if (!ticket?.viewer_remote_id) return;
     ackVisibleMessagesAsRead(false);
   }, [
     ticketId,
     ticket?.viewer_remote_id,
     loading,
+    ticketSettled,
     messages.length,
     lastIncomingMessageId,
     ackVisibleMessagesAsRead,
@@ -594,7 +630,7 @@ export function useTicket(ticketId) {
   // Retry after WS reconnect — mark_read ممکن است قبل از identify رد شده باشد.
   useEffect(() => {
     const retryAck = () => {
-      if (!ticketId || loading) return;
+      if (!ticketId || loading || !ticketSettledRef.current) return;
       if (!ticketRef.current?.viewer_remote_id) return;
       ackVisibleMessagesAsRead(true);
     };
@@ -611,10 +647,10 @@ export function useTicket(ticketId) {
   }, [ticketId, loading, ackVisibleMessagesAsRead]);
 
   const loadOlderMessages = useCallback(async () => {
-    if (!ticketId || !messages.length || !hasOlder || loadingOlder) return;
+    if (!ticketId || !messages.length || !hasOlder || loadingOlder) return false;
 
     const oldestMessageId = messages[0]?.id;
-    if (!oldestMessageId) return;
+    if (!oldestMessageId) return false;
 
     try {
       setLoadingOlder(true);
@@ -628,16 +664,19 @@ export function useTicket(ticketId) {
       const data = await res.json();
 
       if (!res.ok || data.status !== "OK" || !data.data) {
-        return;
+        return false;
       }
 
       const older = data.data.messages || [];
       if (!older.length) {
         setHasOlder(Boolean(data.data.has_older));
-        return;
+        return false;
       }
 
-      setMessages((prev) => [...older, ...prev]);
+      setMessages((prev) => {
+        const known = new Set(prev.map((m) => m.id));
+        return [...older.filter((m) => !known.has(m.id)), ...prev];
+      });
       setHasOlder(Boolean(data.data.has_older));
 
       setTicket((prev) => {
@@ -648,8 +687,10 @@ export function useTicket(ticketId) {
         const dedupOlder = older.filter((m) => !currentIds.has(m.id));
         return { ...prev, contents: [...dedupOlder, ...current] };
       });
+      return true;
     } catch (_err) {
       // در صورت خطا فقط ساکت می‌مانیم؛ UI خراب نمی‌شود
+      return false;
     } finally {
       setLoadingOlder(false);
     }
@@ -658,6 +699,7 @@ export function useTicket(ticketId) {
   return {
     ticket,
     loading,
+    ticketSettled,
     error,
     messages,
     hasOlder,

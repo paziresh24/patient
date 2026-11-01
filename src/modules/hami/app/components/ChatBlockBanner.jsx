@@ -61,10 +61,10 @@ function buildBannerMessage(blockStatus, otherPersonName) {
     const isPermanent = !!blockStatus.is_permanent;
     const expiresLabel = formatExpiresAt(blockStatus.expires_at);
     const primary = isPermanent
-      ? `تمام گفتگوهای شما با ${name} به‌صورت دائمی مسدود است.`
+      ? `تمام گفت‌وگوهای شما با ${name} به‌صورت دائمی مسدود است.`
       : expiresLabel
-        ? `تمام گفتگوهای شما با ${name} تا ${expiresLabel} مسدود است.`
-        : `تمام گفتگوهای شما با ${name} مسدود است.`;
+        ? `تمام گفت‌وگوهای شما با ${name} تا ${expiresLabel} مسدود است.`
+        : `تمام گفت‌وگوهای شما با ${name} مسدود است.`;
 
     return {
       primary,
@@ -76,7 +76,7 @@ function buildBannerMessage(blockStatus, otherPersonName) {
   }
 
   return {
-    primary: "این گفتگو مسدود است و امکان ارسال پیام وجود ندارد.",
+    primary: "این گفت‌وگو مسدود است و امکان ارسال پیام وجود ندارد.",
     secondary: null,
     detail: null,
   };

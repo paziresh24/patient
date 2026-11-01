@@ -1,6 +1,6 @@
 /**
- * اطلاع‌رسانی پذیرش۲۴: یک کانالِ تلگرامی که خودِ صفحه‌ی گفتگوست، نه تقلیدی از آن.
- * اطلاعیه‌ها به شکلِ پیام‌های دریافتیِ «پذیرش۲۴» به همان MessageList گفتگو داده می‌شوند (حباب، دم،
+ * اطلاع‌رسانی پذیرش۲۴: یک کانالِ تلگرامی که خودِ صفحه‌ی گفت‌وگوست، نه تقلیدی از آن.
+ * اطلاعیه‌ها به شکلِ پیام‌های دریافتیِ «پذیرش۲۴» به همان MessageList گفت‌وگو داده می‌شوند (حباب، دم،
  * تاریخِ بین پیام‌ها، متن و لینک و ایموجیِ اپل، عکس و گالریِ داخلِ برنامه، منوی لمس/کلیک راست با نوار
  * ری‌اکشن). فرقِ کانال: کادر نوشتن ندارد، ری‌اکشن‌ها با شمارش و تعداد بازدید در حباب، و مدیرها
  * نوشتن/ویرایش/حذف دارند.
@@ -25,6 +25,7 @@ import {
   reactToAnnouncement,
 } from "../api/announcements";
 import { subscribeToAnnouncements } from "../api/wsShared";
+import { usePageBack } from "../utils/modals";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import { clearChatScroll, findTopVisibleMessage, readChatScroll, saveChatScroll } from "../utils/chatScrollMemory";
 import { APP_BASE_TITLE, formatChatPageTitle, setDocumentTitle } from "../utils/pageTitle";
@@ -36,7 +37,7 @@ import ImageGallery from "./ImageGallery";
 import MessagesSkeleton from "./MessagesSkeleton";
 
 const CHANNEL_TITLE = "اطلاع‌رسانی پذیرش۲۴";
-/** کلیدِ جای خواندنِ کانال در همان حافظه‌ی جای خواندنِ گفتگوها */
+/** کلیدِ جای خواندنِ کانال در همان حافظه‌ی جای خواندنِ گفت‌وگوها */
 const SCROLL_MEMORY_KEY = "announcements";
 /** فرستنده‌ی همه‌ی پست‌ها؛ شناسه‌ی صفر یعنی آواتاری گرفته نمی‌شود و همه یک دسته‌اند. */
 const CHANNEL_SENDER = { remote_id: 0, full_name: "پذیرش۲۴", name: "پذیرش۲۴", hide_avatar: true };
@@ -121,7 +122,7 @@ async function shareAnnouncement(item) {
     showSuccessToast("متن اطلاعیه کپی شد.");
     return;
   } catch {
-    // مرورگرهای قدیمی یا صفحه‌ی غیر https: راهِ قدیمیِ کپی، مثل اشتراکِ گفتگو در ChatHeader
+    // مرورگرهای قدیمی یا صفحه‌ی غیر https: راهِ قدیمیِ کپی، مثل اشتراکِ گفت‌وگو در ChatHeader
   }
   const ta = document.createElement("textarea");
   ta.value = text;
@@ -141,6 +142,7 @@ async function shareAnnouncement(item) {
 
 export default function AnnouncementsPage() {
   const navigate = useNavigate();
+  const goBack = usePageBack();
   const [items, setItems] = useState([]);
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -190,7 +192,7 @@ export default function AnnouncementsPage() {
         setItems(list);
         setError(null);
         if (first) {
-          // مثل گفتگو: «N پیام خوانده‌نشده» بالای اولین خبرِ ندیده
+          // مثل گفت‌وگو: «N پیام خوانده‌نشده» بالای اولین خبرِ ندیده
           const unseen = list
             .filter((a) => a.seen_by_viewer === false)
             .sort((a, b) => new Date(itemDate(a) || 0).getTime() - new Date(itemDate(b) || 0).getTime());
@@ -300,7 +302,7 @@ export default function AnnouncementsPage() {
     }
   };
 
-  // ── گالریِ عکس: همان گالریِ داخلِ برنامه‌ی گفتگو، با همه‌ی عکس‌های کانال ──
+  // ── گالریِ عکس: همان گالریِ داخلِ برنامه‌ی گفت‌وگو، با همه‌ی عکس‌های کانال ──
   const [galleryImages, setGalleryImages] = useState([]);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
@@ -382,7 +384,7 @@ export default function AnnouncementsPage() {
     [handleReact, findItem, canManage, navigate]
   );
 
-  // ── اسکرول، مثل گفتگو: باز شدن روی اولین خبرِ ندیده یا جای خواندنِ قبلی یا آخرین خبر ──
+  // ── اسکرول، مثل گفت‌وگو: باز شدن روی اولین خبرِ ندیده یا جای خواندنِ قبلی یا آخرین خبر ──
   const scrollToBottom = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
@@ -450,7 +452,7 @@ export default function AnnouncementsPage() {
     }, 1200);
     const { scrollTop, scrollHeight, clientHeight } = el;
     stickToBottomRef.current = scrollTop + clientHeight >= scrollHeight - 2;
-    // همان قاعده‌ی گفتگو: دکمه‌ی «برو به پایین» بیرون از ۱۰٪ پایین
+    // همان قاعده‌ی گفت‌وگو: دکمه‌ی «برو به پایین» بیرون از ۱۰٪ پایین
     const nextShow = scrollTop + clientHeight < scrollHeight * 0.9;
     if (showScrollToBottomRef.current !== nextShow) {
       showScrollToBottomRef.current = nextShow;
@@ -493,7 +495,7 @@ export default function AnnouncementsPage() {
       style={{ "--top-overlay-height": `${topOverlayHeight}px`, "--compose-height": `${composeHeight}px` }}
     >
       <div className={TOP_OVERLAY_CLASS} ref={topOverlayRef}>
-        <AnnouncementsHeader subtitle={subtitle} menuItems={headerMenu} onBack={() => navigate("/chats")} showUnreadElsewhere />
+        <AnnouncementsHeader subtitle={subtitle} menuItems={headerMenu} onBack={goBack} showUnreadElsewhere />
       </div>
       <div className="chat-page__body absolute inset-0 z-[1] overflow-hidden">
         {showScrollToBottom && (

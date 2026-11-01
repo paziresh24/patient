@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import Button from "@/common/components/atom/button";
 import { getOnlineVisitPayInfo } from "../api/onlineVisitChat";
 
-/** وضعیت «منتظر پرداخت» در ویزیت آنلاین چت‌اول. تا پرداخت، نوشتن بسته است و پزشک گفتگو را نمی‌بیند. */
+/** وضعیت «منتظر پرداخت» در ویزیت آنلاین چت‌اول. تا پرداخت، نوشتن بسته است و پزشک گفت‌وگو را نمی‌بیند. */
 export const OV_AWAITING_PAYMENT_STATUS = 7;
 
-/** به‌جای کادر نوشتن، وقتی گفتگو منتظر پرداخت است. */
+/** به‌جای کادر نوشتن، وقتی گفت‌وگو منتظر پرداخت است. */
 export default function OvPayCard({ ticketId }) {
   const [info, setInfo] = useState(null);
   const [error, setError] = useState("");
@@ -30,7 +30,7 @@ export default function OvPayCard({ ticketId }) {
       dir="rtl"
     >
       <p className="m-0 mb-2.5 text-[13px] leading-[1.9] text-slate-700">
-        پرداخت که انجام شود، گفتگو برای پزشک باز می‌شود. بیمار را هم بعد از پرداخت انتخاب می‌کنید.
+        پرداخت که انجام شود، گفت‌وگو برای پزشک باز می‌شود. بیمار را هم بعد از پرداخت انتخاب می‌کنید.
       </p>
       {error && <p className="m-0 mb-2 text-[12px] text-red-700">{error}</p>}
       <Button

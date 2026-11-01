@@ -1,5 +1,5 @@
 /**
- * ChatsList – لیست گفتگوها (آیتم‌های تیکت) برای نمایش در سایدبار یا هر جای دیگر.
+ * ChatsList – لیست گفت‌وگوها (آیتم‌های تیکت) برای نمایش در سایدبار یا هر جای دیگر.
  * فقط نمایش و تعامل با لیست؛ داده از طریق props می‌آید.
  * مطابق فرانت قدیمی: کلیک کنید، mention و لینک‌ها با استایل mention-symbol نمایش داده می‌شوند.
  * اگر کاربر owner باشد: آواتار و نام assignee بعد از عنوان. اگر assignee باشد: آواتار و نام owner. اگر هیچ‌کدام نباشد: آواتار و نام هر دو.
@@ -7,7 +7,8 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "../router";
+import { useLocation, useNavigate } from "../router";
+import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import ChatPeek from "./ChatPeek";
 import ErrorState from "./ErrorState";
 import ChatsListBootContent from "./ChatsListBootContent";
@@ -27,10 +28,10 @@ import { peekTicketMessages, seedTicketStubFromListItem } from "../utils/prefetc
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
 import {
   shareTicketLink,
-  openTicketInNewTab,
   confirmCloseTicket,
   confirmDeleteTicket,
   refreshTicketsList,
+  listToastOptions,
 } from "../utils/ticketChatActions";
 import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList, getPreview } from "../utils/chatListPreview.js";
@@ -70,7 +71,7 @@ function isMobileChatListInteraction() {
   return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }
 
-/** آیا کلیک/لمس روی این هدف نباید منوی اکشن گفتگو را باز کند؟ */
+/** آیا کلیک/لمس روی این هدف نباید منوی اکشن گفت‌وگو را باز کند؟ */
 function shouldSkipTicketActionsMenuForEventTarget(target) {
   if (!target?.closest) return false;
   if (
@@ -101,6 +102,8 @@ const ROW_BASE =
 
 const SELECT_ACTION_BTN =
   "flex flex-1 cursor-pointer flex-col items-center gap-1 border-0 bg-transparent px-1 pb-3 pt-2.5 text-[13px] font-semibold text-primary [font-family:inherit] disabled:cursor-progress disabled:opacity-50";
+// 40px target on the time's side only, so a tap on the title still opens the chat
+const INDICATOR_HIT = "relative before:absolute before:-inset-y-3.5 before:-end-7 before:start-0";
 const INDICATOR =
   "ms-1 inline-flex shrink-0 items-center gap-[3px] rounded-none border-0 bg-transparent p-0 align-middle shadow-none transition-[opacity,transform] duration-100 hover:opacity-[0.72] active:scale-[0.98] [font-family:inherit]";
 const STATUS_ICONS = "ms-auto inline-flex shrink-0 items-center gap-[5px]";
@@ -122,12 +125,26 @@ function getTicketDisplayName(ticket) {
   const assignee = ticket.assignee?.full_name || ticket.assignee?.name;
   if (owner) return owner;
   if (assignee) return assignee;
-  return `گفتگو #${ticket.id}`;
+  return `گفت‌وگو #${toPersianDigits(ticket.id)}`;
 }
 
 /** نام نمایشی برای عنوان تیکت (همیشه عنوان تیکت یا fallback) */
 function getTicketTitle(ticket) {
-  return ticket.title || `گفتگو #${ticket.id}`;
+  return ticket.title || `گفت‌وگو #${toPersianDigits(ticket.id)}`;
+}
+
+/** متن نتیجهٔ جستجو با کلمهٔ پیداشده پررنگ؛ در ردیف یک‌خطی، خودِ کلمه باید دیده شود */
+function HighlightedText({ text, query }) {
+  const q = String(query || "").trim();
+  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (at < 0) return text;
+  return (
+    <>
+      {at > 20 ? `…${text.slice(at - 12, at)}` : text.slice(0, at)}
+      <mark className="bg-transparent font-medium text-primary">{text.slice(at, at + q.length)}</mark>
+      {text.slice(at + q.length)}
+    </>
+  );
 }
 
 /** نام کاربر از owner/assignee */
@@ -142,7 +159,7 @@ function getOwnerPeopleNames(ticket) {
 }
 
 /**
- * ردیف عنوان لیست: خط اول عنوان گفتگو؛ خط دوم نام افراد (متن ساده).
+ * ردیف عنوان لیست: خط اول عنوان گفت‌وگو؛ خط دوم نام افراد (متن ساده).
  */
 function getTicketListRowParts(ticket, currentUserRemoteId) {
   const conversationTitle = getTicketTitle(ticket);
@@ -171,12 +188,12 @@ function getTicketListRowParts(ticket, currentUserRemoteId) {
     people.push(...getOwnerPeopleNames(ticket));
   }
 
-  // فهرست تازه (beta): گفتگوی دونفره با اسم طرف مقابل نشان داده می‌شود و موضوع می‌رود خط دوم
-  // فقط وقتی گفتگو واقعاً دونفره است (من یک طرفم و طرف دیگر مشخص است)، نه گروه
+  // فهرست تازه (beta): گفت‌وگوی دونفره با اسم طرف مقابل نشان داده می‌شود و موضوع می‌رود خط دوم
+  // فقط وقتی گفت‌وگو واقعاً دونفره است (من یک طرفم و طرف دیگر مشخص است)، نه گروه
   const isOneToOne = (isOwner && !!ticket.assignee) || (isAssignee && !!ticket.owner);
   if (isOneToOne && people.length === 1) {
-    // عنوان خودکار «گفتگوی فلانی با فلانی» تکرار اسم است، فقط موضوع واقعی نشان داده می‌شود
-    const isAutoTitle = !ticket.title || /^گفتگوی\s/.test(ticket.title);
+    // عنوان خودکار «گفت‌وگوی فلانی با فلانی» تکرار اسم است، فقط موضوع واقعی نشان داده می‌شود
+    const isAutoTitle = !ticket.title || /^(گفتگوی|گفت‌وگوی)\s/.test(ticket.title);
     return {
       conversationTitle: people[0].name,
       people: isAutoTitle ? [] : [{ name: conversationTitle, kind: "topic" }],
@@ -429,12 +446,6 @@ function TicketListActionsMenu({
   const hasPinAction = !!onPinToggle;
   const closeMenu = () => onOpenedChange?.(false);
 
-  const handleOpenInNewTab = (e) => {
-    e.stopPropagation();
-    closeMenu();
-    openTicketInNewTab(ticket.id);
-  };
-
   const handleShare = async (e) => {
     e.stopPropagation();
     closeMenu();
@@ -473,7 +484,7 @@ function TicketListActionsMenu({
     setDeleting(true);
     confirmDeleteTicket(ticket.id, {
       onSuccess: () => {
-        refreshTicketsList();
+        refreshTicketsList({ removedId: ticket.id });
         if (String(currentTicketId) === String(ticket.id)) onNavigateAway?.();
       },
       onFinally: () => setDeleting(false),
@@ -486,7 +497,7 @@ function TicketListActionsMenu({
     {
       key: "open",
       icon: <IconOpenInNewTab />,
-      label: "باز کردن گفتگو",
+      label: "باز کردن گفت‌وگو",
       onClick: (e) => {
         e.stopPropagation();
         closeMenu();
@@ -526,19 +537,18 @@ function TicketListActionsMenu({
       label: archiveView ? "برگرداندن از بایگانی" : "بایگانی",
       onClick: handleArchive,
     },
-    { key: "tab", icon: <IconOpenInNewTab />, label: "باز کردن در صفحه جدید", onClick: handleOpenInNewTab },
     { key: "share", icon: <IconShare />, label: "اشتراک‌گذاری لینک", onClick: handleShare },
     isOwner && !isClosed && {
       key: "close",
       icon: <IconCloseTicket />,
-      label: closing ? "در حال بستن..." : "بستن گفتگو",
+      label: closing ? "در حال بستن..." : "بستن گفت‌وگو",
       onClick: handleClose,
       disabled: closing,
     },
     isOwner && {
       key: "delete",
       icon: <IconDelete />,
-      label: deleting ? "در حال حذف..." : "حذف گفتگو",
+      label: deleting ? "در حال حذف..." : "حذف گفت‌وگو",
       onClick: handleDelete,
       disabled: deleting,
       danger: true,
@@ -730,6 +740,11 @@ function ChatsListContent({
   tickets = [],
   loading = false,
   loadingMore = false,
+  loadMoreError = false,
+  onRetryMore = null,
+  // nothing to show yet, but the next pages may have some: a loader, not the empty text
+  moreRowsPending = false,
+  emptyText = "گفت‌وگویی یافت نشد.",
   error = null,
   currentTicketId,
   onSelectTicket,
@@ -743,6 +758,9 @@ function ChatsListContent({
   hideNames = false,
   // search results carry no reliable status: no «waiting for reply» dot there
   showWaitingDot = true,
+  // search rows are partial (no unread state, a made-up owner): only actions they can back up
+  partialData = false,
+  highlightQuery = "",
   onPinToggle = null,
   pinningTicketId = null,
   onArchiveToggle = null,
@@ -751,6 +769,7 @@ function ChatsListContent({
   topContent = null,
   externalAvatarImages = null,
   navigate = null,
+  routePath = null,
 }) {
   const canNavigate = typeof navigate === "function";
   const presence = usePresence();
@@ -780,11 +799,14 @@ function ChatsListContent({
   );
   const { storyAvatarStates } = useStories();
   const [openMenuTicketId, setOpenMenuTicketId] = useState(null);
-  // حالتِ انتخابِ چند گفتگو، مثل تلگرام
+  // حالتِ انتخابِ چند گفت‌وگو، مثل تلگرام
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [selectionBusy, setSelectionBusy] = useState(false);
   const selectionMode = selectedIds.size > 0;
   const exitSelection = useCallback(() => setSelectedIds(new Set()), []);
+  // ردیف اطلاع‌رسانی گفت‌وگو نیست: در انتخاب، شمارش و کارهای گروهی حساب نمی‌شود
+  const selectableTickets = useMemo(() => tickets.filter((t) => !t.__isAnnouncement), [tickets]);
+  const allSelected = selectedIds.size === selectableTickets.length;
   const toggleSelected = useCallback((ticketId) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -812,36 +834,32 @@ function ChatsListContent({
     return () => root.classList.remove("hami-selecting");
   }, [selectionMode]);
 
-  const setTicketsSeen = useCallback(async (ids, seen, { withUndo = true } = {}) => {
+  const setTicketsSeen = useCallback(async (ids, seen) => {
     const list = [...ids];
     if (!list.length) return;
     try {
       await bulkSetTicketsSeen(list, seen);
+      // مثل تلگرام: خوانده شدن پیامی ندارد و خودِ ردیف نشانش می‌دهد
+      if (seen) return;
       const n = list.length.toLocaleString("fa-IR");
-      const text = seen
-        ? (list.length > 1 ? `${n} گفتگو خوانده شد` : "خوانده شد")
-        : (list.length > 1 ? `${n} گفتگو خوانده‌نشده شد` : "خوانده‌نشده شد");
-      // برگرداندن فقط برای «خوانده‌نشده»؛ تیکِ خوانده‌شدن را نمی‌شود از طرفِ مقابل پس گرفت
+      const text = list.length > 1 ? `${n} گفت‌وگو خوانده‌نشده شد` : "خوانده‌نشده شد";
       toast.success(
-        (t) =>
-          !seen && withUndo ? (
-            <span className="flex w-full items-center gap-3">
-              <span>{text}</span>
-              <button
-                type="button"
-                className="ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary [font-family:inherit]"
-                onClick={() => {
-                  toast.dismiss(t.id);
-                  setTicketsSeen(list, true, { withUndo: false });
-                }}
-              >
-                برگرداندن
-              </button>
-            </span>
-          ) : (
-            text
-          ),
-        { duration: 4000 }
+        (t) => (
+          <span className="flex w-full items-center gap-3">
+            <span>{text}</span>
+            <button
+              type="button"
+              className="relative ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary [font-family:inherit] before:absolute before:-inset-x-2 before:-inset-y-3"
+              onClick={() => {
+                toast.dismiss(t.id);
+                setTicketsSeen(list, true);
+              }}
+            >
+              برگرداندن
+            </button>
+          </span>
+        ),
+        { ...listToastOptions(), duration: 4000 }
       );
     } catch (err) {
       showErrorToast(toUserMessage(err?.message, "انجام نشد. دوباره تلاش کنید."));
@@ -867,18 +885,15 @@ function ChatsListContent({
     const onKey = (e) => {
       if (e.key === "Escape") exitSelection();
     };
-    window.history.pushState({ hamiSelection: true }, "");
-    const onPop = () => exitSelection();
     window.addEventListener("keydown", onKey);
-    window.addEventListener("popstate", onPop);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("popstate", onPop);
-      if (window.history.state?.hamiSelection) window.history.back();
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [selectionMode, exitSelection]);
+  // the site's history binding: Back closes selection, and an entry left under a new page is skipped
+  useBrowserBackToClose(selectionMode, exitSelection, "selection");
+  // leaving the list ends selection, or its toolbar (portalled to body) stays over the next page
+  useEffect(() => () => exitSelection(), [routePath, exitSelection]);
 
-  // گفتگویی که از فهرست بیرون رفت (فیلتر، بایگانی) از انتخاب هم بیرون برود
+  // گفت‌وگویی که از فهرست بیرون رفت (فیلتر، بایگانی) از انتخاب هم بیرون برود
   useEffect(() => {
     if (!selectionMode) return;
     const visible = new Set(tickets.map((t) => t.id));
@@ -887,6 +902,12 @@ function ChatsListContent({
       return next.size === prev.size ? prev : next;
     });
   }, [tickets, selectionMode]);
+
+  // ردیفی که پیش‌نمایشش باز است از فهرست رفت: پیش‌نمایش با ردیف رفته، پرده‌ی نامرئی نماند
+  useEffect(() => {
+    if (openMenuTicketId == null) return;
+    if (error || !tickets.some((t) => t.id === openMenuTicketId)) setOpenMenuTicketId(null);
+  }, [tickets, error, openMenuTicketId]);
 
   const runSelectionAction = useCallback(
     async (kind) => {
@@ -1035,7 +1056,7 @@ function ChatsListContent({
       state.timer = window.setTimeout(() => {
         state.timer = null;
         state.fired = true;
-        // مثل تلگرام: نگه داشتن روی هر جای ردیف، پیش‌نمایش و منوی گفتگو؛ «انتخاب» در همان منوست
+        // مثل تلگرام: نگه داشتن روی هر جای ردیف، پیش‌نمایش و منوی گفت‌وگو؛ «انتخاب» در همان منوست
         openTicketActionsMenu(ticketId);
         if (typeof navigator !== "undefined" && navigator.vibrate) {
           navigator.vibrate(10);
@@ -1084,7 +1105,8 @@ function ChatsListContent({
   return (
     <div
       className={cn(
-        "chats-list bg-white pb-1 [contain:layout_style]",
+        // no layout containment: it would hold the fixed selection bar inside the scrolling list
+        "chats-list bg-white pb-1 [contain:style]",
         LIST_ROOT_VARS,
         // an error state fills the list instead of stacking under the stories strip
         "has-[>.error-state--embedded]:flex has-[>.error-state--embedded]:min-h-0 has-[>.error-state--embedded]:flex-col",
@@ -1112,9 +1134,10 @@ function ChatsListContent({
         )}
       {selectionMode && (
         <div
-          className="sticky top-0 z-20 flex h-14 min-h-14 items-center gap-1 bg-white px-1 text-slate-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] [@media(max-width:768px)]:fixed [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:h-auto [@media(max-width:768px)]:min-h-[calc(56px+env(safe-area-inset-top,0px))] [@media(max-width:768px)]:pt-[env(safe-area-inset-top,0px)]"
+          // above 768px it sits on the header's place and these margins cancel its height, so no row moves
+          className="sticky top-0 z-20 mb-[calc(var(--tickets-sidebar-header-height,64px)_-_56px)] mt-[calc(-1_*_var(--tickets-sidebar-header-height,64px))] flex h-14 min-h-14 items-center gap-1 bg-white px-1 text-slate-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] [@media(max-width:768px)]:fixed [@media(max-width:768px)]:m-0 [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:h-auto [@media(max-width:768px)]:min-h-[calc(56px+env(safe-area-inset-top,0px))] [@media(max-width:768px)]:pt-[env(safe-area-inset-top,0px)]"
           role="toolbar"
-          aria-label="گفتگوهای انتخاب‌شده"
+          aria-label="گفت‌وگوهای انتخاب‌شده"
         >
           <button type="button" className="inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-700 active:bg-black/[0.06]" onClick={exitSelection} aria-label="لغو انتخاب">
             <CloseIcon className="h-5 w-5" aria-hidden />
@@ -1124,14 +1147,10 @@ function ChatsListContent({
           </span>
           <button
             type="button"
-            className="me-4 ms-auto cursor-pointer border-0 bg-transparent text-sm font-medium text-primary [font-family:inherit]"
-            onClick={() =>
-              setSelectedIds((prev) =>
-                prev.size === tickets.length ? new Set() : new Set(tickets.map((t) => t.id))
-              )
-            }
+            className="me-2 ms-auto h-10 cursor-pointer border-0 bg-transparent px-2 text-sm font-medium text-primary [font-family:inherit]"
+            onClick={() => setSelectedIds(allSelected ? new Set() : new Set(selectableTickets.map((t) => t.id)))}
           >
-            {selectedIds.size === tickets.length ? "برداشتن همه" : "انتخاب همه"}
+            {allSelected ? "برداشتن همه" : "انتخاب همه"}
           </button>
         </div>
       )}
@@ -1162,7 +1181,11 @@ function ChatsListContent({
           document.body
         )}
       {showInitialSkeleton ? (
-        <ChatsListBootContent showStories={!!topContent} animate={false} />
+        <>
+          {/* the archive row and banners are known from the device: skeleton rows start where the real ones will */}
+          {topContent}
+          <ChatsListBootContent showStories={false} listCount={8} animate={false} />
+        </>
       ) : (
         <>
       {!error && topContent}
@@ -1174,21 +1197,30 @@ function ChatsListContent({
           showRetry={!!onRetry}
           embedded
           showBack={false}
+          title={isBrowserOffline() ? "اتصال برقرار نیست" : undefined}
         />
       )}
-      {!loading && !error && tickets.length === 0 && (
+      {!loading && !error && tickets.length === 0 && !moreRowsPending && !loadMoreError && (
         <div className="shrink-0 px-4 py-6 text-center text-sm text-slate-500 [@media(max-width:420px)]:px-3 [@media(max-width:420px)]:py-4 [@media(max-width:420px)]:text-[13px]">
-          گفتگویی یافت نشد.
+          {emptyText}
         </div>
       )}
       {!error && tickets.length > 0 &&
         tickets.map((ticket) => {
           if (ticket.__isAnnouncement) {
-            return <AnnouncementTicketRow key="announcement" ticket={ticket} rowClassName={ROW_BASE} previewClassName={PREVIEW_TEXT} />;
+            return (
+              <AnnouncementTicketRow
+                key="announcement"
+                ticket={ticket}
+                rowClassName={ROW_BASE}
+                previewClassName={PREVIEW_TEXT}
+                disabled={selectionMode}
+              />
+            );
           }
           const isReopenPending = isAssigneeReopenPending(ticket, currentUserRemoteId);
           const isSelected = currentTicketId && Number(currentTicketId) === ticket.id;
-          // مثل تلگرام: زیر اسم، آخرین پیام (قبلاً اولین پیام گفتگو نشان داده می‌شد)
+          // مثل تلگرام: زیر اسم، آخرین پیام (قبلاً اولین پیام گفت‌وگو نشان داده می‌شد)
           const rawPreview = ticket.last_message_content ||
               (ticket.last_message_attachment ? "" : ticket.first_message_content) ||
               "";
@@ -1264,7 +1296,7 @@ function ChatsListContent({
                 onSelectTicket?.(ticket.id);
               }}
               onClickCapture={(e) => {
-                // بعد از نگه داشتن انگشت، کلیکِ رها کردن نباید گفتگو یا پروفایل را باز کند و نه
+                // بعد از نگه داشتن انگشت، کلیکِ رها کردن نباید گفت‌وگو یا پروفایل را باز کند و نه
                 // پیش‌نمایشی که همان لحظه زیر انگشت باز شده را (آن هم در کد زیر همین ردیف است)
                 if (shouldSuppressTicketOpenAfterLongPress(ticket.id)) {
                   e.preventDefault();
@@ -1282,7 +1314,7 @@ function ChatsListContent({
               }}
               onContextMenu={(e) => {
                 // روی گوشی، نوار «کپی/ترجمه» سیستم نیاید؛ نگه داشتن انگشت را لمس خودمان می‌گیرد.
-                // راست‌کلیک (ماوس، حتی در نمای موبایل) منوی گفتگو را باز می‌کند
+                // راست‌کلیک (ماوس، حتی در نمای موبایل) منوی گفت‌وگو را باز می‌کند
                 if (selectionMode) {
                   e.preventDefault();
                   return;
@@ -1311,7 +1343,7 @@ function ChatsListContent({
                 <TicketListActionsMenu
                   ticket={ticket}
                   isPinned={isPinned}
-                  isOwner={isCurrentUserOwner}
+                  isOwner={!partialData && isCurrentUserOwner}
                   isClosed={isClosed}
                   isPinning={isPinning}
                   isVisible
@@ -1335,8 +1367,8 @@ function ChatsListContent({
                   }
                   currentUserRemoteId={currentUserRemoteId}
                   onOpenTicket={() => onSelectTicket?.(ticket.id)}
-                  onStartSelection={startSelection}
-                  onSetSeen={(ids, seen) => setTicketsSeen(ids, seen)}
+                  onStartSelection={partialData ? null : startSelection}
+                  onSetSeen={partialData ? null : (ids, seen) => setTicketsSeen(ids, seen)}
                   isUnread={displayUnreadCount > 0 || isMarkedUnread}
                 />
               )}
@@ -1369,7 +1401,7 @@ function ChatsListContent({
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-[var(--chat-list-content-gap,2px)]">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
-                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden text-[14px] leading-5">
+                    <h3 className="m-0 flex min-w-0 flex-1 flex-nowrap items-center gap-1 text-[14px] leading-5">
                       <span
                         className={cn(
                           "min-w-0 truncate",
@@ -1377,12 +1409,12 @@ function ChatsListContent({
                         )}
                         title={rowParts.conversationTitle}
                       >
-                        {rowParts.conversationTitle}
+                        <HighlightedText text={rowParts.conversationTitle} query={highlightQuery} />
                       </span>
                       {isReopenPending && (
                         <span
                           className={cn(INDICATOR, "cursor-default text-amber-700")}
-                          title="درخواست بازگشایی گفتگو"
+                          title="درخواست بازگشایی گفت‌وگو"
                         >
                           <span className="whitespace-nowrap text-[10px] font-semibold leading-[1.2] tracking-[-0.01em]">درخواست بازگشایی</span>
                         </span>
@@ -1390,7 +1422,7 @@ function ChatsListContent({
                       {isMarhamTicket(ticket) && (
                         <button
                           type="button"
-                          className={cn(INDICATOR, "cursor-pointer text-green-700")}
+                          className={cn(INDICATOR, INDICATOR_HIT, "cursor-pointer text-green-700")}
                           title="مَرهَم — نمایش اطلاعات"
                           aria-label="مَرهَم — نمایش اطلاعات"
                           onClick={(e) => {
@@ -1410,7 +1442,7 @@ function ChatsListContent({
                       {!isMarhamTicket(ticket) && isQuickChatTicket(ticket) && (
                         <button
                           type="button"
-                          className={cn(INDICATOR, "cursor-pointer leading-[0] text-primary")}
+                          className={cn(INDICATOR, INDICATOR_HIT, "cursor-pointer leading-[0] text-primary")}
                           title="گفت‌وگوی سریع — نمایش اطلاعات"
                           aria-label="گفت‌وگوی سریع — نمایش اطلاعات"
                           onClick={(e) => {
@@ -1509,7 +1541,11 @@ function ChatsListContent({
                             <AttachmentIcon attachment={ticket.last_message_attachment} />
                           )}
                           {(formattedPreview.html || getPreview(rawPreview)) ? (
-                            formattedPreview.html ? (
+                            highlightQuery ? (
+                              <span className={PREVIEW_TEXT}>
+                                <HighlightedText text={getPreview(rawPreview, 180)} query={highlightQuery} />
+                              </span>
+                            ) : formattedPreview.html ? (
                               <span
                                 className={PREVIEW_TEXT}
                                 dangerouslySetInnerHTML={{ __html: formattedPreview.html }}
@@ -1548,7 +1584,7 @@ function ChatsListContent({
                             className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold leading-none text-white [font-feature-settings:'ss02']"
                             aria-label={`${displayUnreadCount} پیام خوانده‌نشده`}
                           >
-                            {displayUnreadCount > 99 ? "99+" : displayUnreadCount}
+                            {displayUnreadCount > 99 ? "۹۹+" : displayUnreadCount.toLocaleString("fa-IR")}
                           </span>
                         </span>
                       )}
@@ -1559,12 +1595,25 @@ function ChatsListContent({
             </div>
           );
         })}
-      {!error && tickets.length > 0 && loadingMore && (
+      {!error && !loadMoreError && (tickets.length > 0 ? loadingMore : moreRowsPending) && (
         <div className="flex w-full shrink-0 items-center justify-center pb-3 pt-2">
-          <GlassLoadIndicator label="در حال بارگذاری گفتگوها" />
+          <GlassLoadIndicator label="در حال بارگذاری گفت‌وگوها" />
         </div>
       )}
-      {!error && tickets.length > 0 && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}
+      {!error && loadMoreError && (
+        <div className="flex w-full shrink-0 items-center justify-center gap-3 px-4 pb-3 pt-2 text-[13px] text-slate-500">
+          <span>ادامه‌ی فهرست بارگذاری نشد.</span>
+          <button
+            type="button"
+            className="relative cursor-pointer border-0 bg-transparent font-medium text-primary [font-family:inherit] before:absolute before:-inset-x-2 before:-inset-y-3"
+            onClick={onRetryMore}
+          >
+            تلاش دوباره
+          </button>
+        </div>
+      )}
+      {/* even with no row to show: the unread tab keeps paging until it finds some or the list ends */}
+      {!error && sentinelRef && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}
       <QuickChatInfoModal
         open={!!quickChatInfoTicket}
         onClose={() => setQuickChatInfoTicket(null)}
@@ -1582,7 +1631,8 @@ function ChatsListContent({
 
 export default function ChatsList(props) {
   const navigate = useNavigate();
-  return <ChatsListContent {...props} navigate={navigate} />;
+  const { pathname, search } = useLocation();
+  return <ChatsListContent {...props} navigate={navigate} routePath={`${pathname}${search}`} />;
 }
 
 /** For portals/modals outside React Router (e.g. forward destination picker). */

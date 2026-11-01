@@ -25,11 +25,11 @@ const FORWARD_SEARCH_SCOPE_META = {
     placeholder: "جستجو بر اساس نام کاربر",
     emptyTitle: "کاربری یافت نشد",
     sectionType: "user",
-    toggleLabel: "جستجو بر اساس عنوان گفتگو",
+    toggleLabel: "جستجو بر اساس عنوان گفت‌وگو",
   },
   [SEARCH_SCOPE_TITLES]: {
-    placeholder: "جستجو بر اساس عنوان گفتگو",
-    emptyTitle: "گفتگویی یافت نشد",
+    placeholder: "جستجو بر اساس عنوان گفت‌وگو",
+    emptyTitle: "گفت‌وگویی یافت نشد",
     sectionType: "title",
     toggleLabel: "جستجو بر اساس نام کاربر",
   },
@@ -42,6 +42,21 @@ function filterSearchSections(sections, scope) {
       ? FORWARD_SEARCH_SCOPE_META[SEARCH_SCOPE_TITLES].sectionType
       : FORWARD_SEARCH_SCOPE_META[SEARCH_SCOPE_USERS].sectionType;
   return sections.filter((section) => section.type === sectionType && section.items?.length);
+}
+
+/** صفحه‌ی بعدی جستجو: موردهای تازه به ته همان بخش اضافه می‌شوند، بی‌تکرار. */
+function mergeSearchSections(current, incoming) {
+  const merged = (current || []).map((section) => ({ ...section, items: [...section.items] }));
+  incoming.forEach((section) => {
+    const target = merged.find((s) => s.type === section.type);
+    if (!target) {
+      merged.push(section);
+      return;
+    }
+    const seen = new Set(target.items.map((item) => item.id));
+    target.items.push(...section.items.filter((item) => item.id == null || !seen.has(item.id)));
+  });
+  return merged;
 }
 
 function searchResultsHasMore(sections, scope, perPage = 10) {
@@ -147,7 +162,7 @@ export default function ForwardDestinationSheet({
 
     if (isBrowserOffline()) {
       if (!cached?.tickets?.length) {
-        setRecentError("اتصال اینترنت برقرار نیست و لیست گفتگو ذخیره نشده است.");
+        setRecentError("اتصال اینترنت برقرار نیست و لیست گفت‌وگو ذخیره نشده است.");
       }
       setRecentLoading(false);
       return;
@@ -169,7 +184,7 @@ export default function ForwardDestinationSheet({
       const text = await res.text();
       if (!res.ok) {
         setRecentTickets((prev) => {
-          if (!prev.length) setRecentError("بارگذاری گفتگوها ناموفق بود.");
+          if (!prev.length) setRecentError("بارگذاری گفت‌وگوها ناموفق بود.");
           return prev;
         });
         return;
@@ -184,7 +199,7 @@ export default function ForwardDestinationSheet({
       setRecentError(null);
     } catch {
       setRecentTickets((prev) => {
-        if (!prev.length) setRecentError("بارگذاری گفتگوها ناموفق بود.");
+        if (!prev.length) setRecentError("بارگذاری گفت‌وگوها ناموفق بود.");
         return prev;
       });
     } finally {
@@ -294,7 +309,7 @@ export default function ForwardDestinationSheet({
       setSearchResult((prev) => ({
         ...prev,
         page: nextPage,
-        sections: filterSearchSections(payload.sections, searchResult.scope || searchScope),
+        sections: mergeSearchSections(prev?.sections, filterSearchSections(payload.sections, searchResult.scope || searchScope)),
         scope: searchResult.scope || searchScope,
       }));
       setSearchNoMore(
@@ -310,12 +325,12 @@ export default function ForwardDestinationSheet({
       <div className="forward-destination-sheet__header flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-5 pb-3 pt-1">
         <div className="forward-destination-sheet__header-text min-w-0">
           <h2 className="forward-destination-sheet__title m-0 text-[17px] font-semibold leading-8 text-slate-900">
-            {forwardCount > 1 ? `بازارسال ${forwardCount} پیام` : "بازارسال به گفتگو"}
+            {forwardCount > 1 ? `بازارسال ${forwardCount} پیام` : "بازارسال به گفت‌وگو"}
           </h2>
         </div>
         <button
           type="button"
-          className="forward-destination-sheet__close inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-600 enabled:active:bg-slate-100"
+          className="forward-destination-sheet__close relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-600 before:absolute before:-inset-1.5 before:content-[''] enabled:active:bg-slate-100"
           onClick={onClose}
           aria-label="بستن"
           disabled={forwardingTicketId != null}
@@ -408,7 +423,7 @@ export default function ForwardDestinationSheet({
           )
         ) : (
           <>
-            <p className="forward-destination-sheet__section-label m-0 shrink-0 bg-slate-50 px-4 py-1.5 text-[14px] font-medium text-slate-500">آخرین گفتگوها</p>
+            <p className="forward-destination-sheet__section-label m-0 shrink-0 bg-slate-50 px-4 py-1.5 text-[14px] font-medium text-slate-500">آخرین گفت‌وگوها</p>
             <ChatsListWithoutRouter
               tickets={recentTickets}
               loading={recentLoading && recentTickets.length === 0}

@@ -41,17 +41,17 @@ export default function QuickChatRecentChoiceModal({
     >
       <div dir="rtl" role="dialog" aria-modal="true" aria-labelledby="quick-chat-choice-title">
         <p className="m-0 text-[15px] leading-7 text-[#222]">
-          شما گفتگوی قبلی با عنوان «
+          شما گفت‌وگوی قبلی با عنوان «
           <strong className="font-medium">{ticketTitle}</strong>
-          » دارید. مایلید همان گفتگو را ادامه دهید یا گفتگوی جدید بسازید؟
+          » دارید. مایلید همان گفت‌وگو را ادامه دهید یا گفت‌وگوی جدید بسازید؟
         </p>
 
         <div className="mt-4 flex flex-col gap-1">
           <SettingsButton onClick={() => onContinue?.(recentTicket.id)} disabled={creating}>
-            ادامه همان گفتگو
+            ادامه همان گفت‌وگو
           </SettingsButton>
           <SettingsButton variant="plain" onClick={onCreateNew} loading={creating}>
-            گفتگوی جدید
+            گفت‌وگوی جدید
           </SettingsButton>
         </div>
       </div>

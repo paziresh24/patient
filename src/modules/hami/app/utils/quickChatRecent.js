@@ -9,7 +9,7 @@ export function parseTicketUpdatedAt(updatedAt) {
 }
 
 export function getQuickChatTicketTitle(ticket) {
-  return ticket?.title?.trim() || `گفتگو #${ticket?.id ?? ""}`;
+  return ticket?.title?.trim() || `گفت‌وگو #${ticket?.id ?? ""}`;
 }
 
 /**

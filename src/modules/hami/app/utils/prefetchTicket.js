@@ -33,7 +33,7 @@ function parseTicketResponse(data) {
   return ticketData;
 }
 
-function buildTicketLoadError(res, data, fallbackMessage = "خطا در دریافت گفتگو.") {
+function buildTicketLoadError(res, data, fallbackMessage = "خطا در دریافت گفت‌وگو.") {
   return {
     status: res?.ok ? undefined : res?.status,
     message: data?.message || fallbackMessage,
@@ -112,6 +112,9 @@ export function loadTicketFromNetwork(ticketId, { maxAgeMs = 3000 } = {}) {
         _hydrated: true,
       };
       delete toSave._listStub;
+      // the block status has its own request: the copy on the device keeps the last answer
+      const blockStatus = ticketData.block_status ?? readTicketCacheSync(id, { includeStale: true })?._blockStatus;
+      if (blockStatus) toSave._blockStatus = blockStatus;
       // Persist in background: the in-memory cache layer is updated synchronously
       // inside saveTicketCache, so readers see the data immediately. Awaiting the
       // IndexedDB write here would gate first render on disk latency.
@@ -136,6 +139,12 @@ export function loadTicketFromNetwork(ticketId, { maxAgeMs = 3000 } = {}) {
   return promise;
 }
 
+/** The full load finished a moment ago: what is on the device is the server's answer. */
+export function isTicketJustLoaded(ticketId, maxAgeMs = 3000) {
+  const last = ticketId != null ? lastLoaded.get(String(ticketId)) : null;
+  return !!last && Date.now() - last.at < maxAgeMs;
+}
+
 /** Wait for an in-flight prefetch/load before reading cache or starting another fetch. */
 export function waitForTicketPrefetch(ticketId) {
   const id = ticketId != null ? String(ticketId) : "";
@@ -151,7 +160,8 @@ export function seedTicketStubFromListItem(listTicket, viewerRemoteId = null) {
   const id = listTicket?.id;
   if (!id) return;
 
-  const existing = readTicketCacheSync(id);
+  // an expired copy counts too: its pinned message, tip and access rules are still the best guess
+  const existing = readTicketCacheSync(id, { includeStale: true });
   if (existing?.contents?.length) return;
 
   // everything the list row knows (badges, participants…) plus who is looking, so the chat's
@@ -219,6 +229,8 @@ export function peekTicketMessages(listTicket, viewerRemoteId = null) {
       if (now?.contents?.length && !now._listStub) return;
       if (messages.some(isVoiceCallSystemMessage)) void listTicketVoiceCalls(id);
       void saveTicketCache(id, {
+        // an expired copy still knows what the list row does not (pinned message, tip, access rules)
+        ...readTicketCacheSync(id, { includeStale: true }),
         ...listTicket,
         id: listTicket.id,
         viewer_remote_id: listTicket.viewer_remote_id ?? viewerRemoteId ?? undefined,

@@ -2,11 +2,10 @@
  * پرونده‌ی سلامت من — صفحه‌ی مستقل (/health-record). هم تنها باز می‌شود و هم داخل پنل پذیرش۲۴
  * (www.paziresh24.com/_/health-record) در iframe. آدرس را scripts/iframe-parent-url.js به والد خبر می‌دهد.
  * بدون قابلیت روشن (پرچم + فهرست آزمایشی در سرور) فقط پیام «در دسترس نیست» نشان می‌دهد.
- * ظاهر: همان طرح صاف حامی (فهرست گفتگوها) — ردیف‌های سفید با خط نازک، فیلترهای گرد.
+ * ظاهر: همان طرح صاف حامی (فهرست گفت‌وگوها) — ردیف‌های سفید با خط نازک، فیلترهای گرد.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "../../router";
 import { toPersianDigits } from "../../utils/persianDate";
 import { FOLDER_LABEL, HEALTH_RECORD_KINDS, KIND_LABEL, moveHealthRecordItem, normalizeScope, setHealthRecordGrantScope } from "../../api/healthRecord";
 import {
@@ -39,6 +38,8 @@ import AppSheetModal from "../AppSheetModal";
 import Button from "@/common/components/atom/button";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
+import { usePageBack } from "../../utils/modals";
+import { LoadFailed, RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import BackIcon from "@/common/components/icons/back";
 import ChevronIcon from "@/common/components/icons/chevron";
 import PlusIcon from "@/common/components/icons/plus";
@@ -66,6 +67,7 @@ const TIMELINE = {
 };
 
 const fa = (n) => toPersianDigits(String(n ?? ""));
+const isPdf = (f) => f?.mimetype === "application/pdf" || /\.pdf(\?|$)/i.test(f?.url || "");
 const inIframe = () => {
   try {
     return window.self !== window.top;
@@ -221,7 +223,7 @@ function scopeItemsOf(record) {
         ...uniqueNames([...(record.conditions?.from_chats || []), ...(record.allergies?.from_chats || [])]).map((c) => ({
           ref: itemRef.cond(c.name),
           title: c.name,
-          sub: "از گفتگو با پزشک",
+          sub: "از گفت‌وگو با پزشک",
         })),
       ],
     },
@@ -294,6 +296,7 @@ function toVisitEntry(v) {
 
 export default function HealthRecordPage() {
   const { enabled } = useHealthRecord();
+  const goBack = usePageBack();
   const [home, setHome] = useState(null);
   const [subjectId, setSubjectId] = useState(null);
   const [record, setRecord] = useState(null);
@@ -329,10 +332,11 @@ export default function HealthRecordPage() {
 
   const loadSubject = useCallback(async (id) => {
     if (!id) return;
+    setFailed(false);
     try {
       setRecord(await fetchSubjectRecord(id));
-    } catch (err) {
-      notifyError(toUserMessage(err?.message, "پرونده باز نشد."));
+    } catch {
+      setFailed(true);
     }
   }, []);
 
@@ -361,7 +365,16 @@ export default function HealthRecordPage() {
     document.querySelector("[data-hrp-tabs] [aria-pressed='true']")?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [section]);
 
-  const reload = () => loadSubject(subjectId);
+  // پرونده‌ی بازشده روی صفحه می‌ماند؛ تازه نشدنش فقط یک خبر کوتاه است
+  const reload = () =>
+    fetchSubjectRecord(subjectId)
+      .then(setRecord)
+      .catch((err) => notifyError(toUserMessage(err?.message, "پرونده تازه نشد.")));
+  const retryLoad = () => {
+    setFailed(false);
+    if (home) loadSubject(subjectId);
+    else loadHome();
+  };
   const reloadShares = () =>
     fetchShares()
       .then((list) => setShares(Array.isArray(list) ? list : []))
@@ -458,6 +471,14 @@ export default function HealthRecordPage() {
     }
   };
 
+  const confirmClaim = (c) =>
+    openConfirmModal({
+      title: "انتقال پرونده",
+      children: `پرونده‌ی ${c.subject_name || "این عضو خانواده"} به حساب ${c.claimant_name || "او"} می‌رود و دیگر در حساب شما دیده نمی‌شود.`,
+      labels: { confirm: "تأیید انتقال", cancel: "انصراف" },
+      onConfirm: () => answerClaim(c, "approve"),
+    });
+
   const answerClaim = async (c, decision) => {
     try {
       await decideClaim(c.id, decision);
@@ -478,9 +499,22 @@ export default function HealthRecordPage() {
     }
   };
 
+  /** PDF در برگه‌ی خودش باز می‌شود، چون گالری فقط عکس نشان می‌دهد. */
+  const openFile = (f) => {
+    if (isPdf(f)) {
+      window.open(f.url, "_blank", "noopener");
+      return;
+    }
+    const images = doneFiles.filter((x) => !isPdf(x));
+    gallery.open(images, images.indexOf(f));
+  };
+
   const openRx = (m) => {
     const url = absoluteApiUrl(m.data.file_url);
-    if (url) gallery.open([{ id: `rx${m.id}`, url }], 0);
+    if (!url) return;
+    const mimetype = files.find((f) => f.id === m.data.file_id)?.mimetype;
+    if (isPdf({ url, mimetype })) window.open(url, "_blank", "noopener");
+    else gallery.open([{ id: `rx${m.id}`, url }], 0);
   };
 
   const medRow = (m) => {
@@ -521,9 +555,9 @@ export default function HealthRecordPage() {
         <div className={HR.inner}>
           <div className={HR.head}>
             {!embedded && (
-              <Link to="/chats" className={HR.iconBtn} aria-label="بازگشت">
+              <button type="button" className={HR.iconBtn} onClick={goBack} aria-label="بازگشت">
                 <BackIcon className="h-6 w-6" aria-hidden />
-              </Link>
+              </button>
             )}
             <h1 className={HR.title}>پرونده‌ی سلامت</h1>
           </div>
@@ -564,8 +598,9 @@ export default function HealthRecordPage() {
       </header>
 
       <main className={HR.body}>
-        {failed && <Empty text="پرونده باز نشد. کمی بعد دوباره امتحان کنید." />}
-        {!record && !failed && <div className={HR.empty}>در حال باز کردن پرونده…</div>}
+        {failed && !record && <LoadFailed onRetry={retryLoad} />}
+        {!failed && home && !home.subjects?.length && <Empty text="هنوز پرونده‌ای برای شما ساخته نشده است." />}
+        {!record && !failed && !(home && !home.subjects?.length) && <RowsSkeleton rows={4} />}
 
         {record && section === "overview" && (
           <>
@@ -576,7 +611,7 @@ export default function HealthRecordPage() {
                 </div>
                 <div className={HR.rowMeta}>بعد از تأیید، این پرونده دیگر در حساب شما دیده نمی‌شود.</div>
                 <div className={HR.actions}>
-                  <Button size="sm" className="!text-sm" onClick={() => answerClaim(c, "approve")}>
+                  <Button size="sm" className="!text-sm" onClick={() => confirmClaim(c)}>
                     تأیید
                   </Button>
                   <Button size="sm" variant="text" className="!text-sm" onClick={() => answerClaim(c, "reject")}>
@@ -670,7 +705,7 @@ export default function HealthRecordPage() {
 
         {record && section === "visits" && (
           <>
-            {record.visits.length === 0 && <Empty text="هنوز ویزیتی نیست. نوبت‌های پذیرش۲۴ و خلاصه‌ی گفتگو با پزشک این‌جا می‌آیند." />}
+            {record.visits.length === 0 && <Empty text="هنوز ویزیتی نیست. نوبت‌های پذیرش۲۴ و خلاصه‌ی گفت‌وگو با پزشک این‌جا می‌آیند." />}
             {record.visits.length > 0 && (
               <Group>
                 {record.visits.map((v) => {
@@ -748,7 +783,7 @@ export default function HealthRecordPage() {
               <Group>
                 {shownFiles.map((f) => (
                   <li key={f.id} className={HR.row}>
-                    <button type="button" data-hit className={HR.rowHit} onClick={() => gallery.open(doneFiles, doneFiles.indexOf(f))} disabled={f.status !== "done"}>
+                    <button type="button" data-hit className={HR.rowHit} onClick={() => openFile(f)} disabled={f.status !== "done"}>
                       <span className={cn(HR.avatar, HR.avatarThumb)}>{f.status === "done" ? <RecordThumb item={f} /> : <EntryIcon kind="photo" />}</span>
                       <span className={HR.rowMain}>
                         <span className={HR.rowTitle}>

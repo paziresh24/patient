@@ -134,7 +134,7 @@ export default function ProfileHeroShell({
     >
       <div
         data-app-bar=""
-        className="sticky top-0 z-[3] flex h-14 items-center justify-between gap-2 bg-[#F2F2F2] px-1 pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-[3] box-content flex h-14 items-center justify-between gap-2 bg-[#F2F2F2] px-1 pt-[env(safe-area-inset-top)]"
       >
         <div className="flex items-center gap-1">{toolbarStart}</div>
         <div className="flex items-center gap-1">{toolbarEnd}</div>

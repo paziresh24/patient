@@ -1,12 +1,12 @@
 /**
- * تماس در گفتگو، مثل تلگرام (آزمایشی ?beta=p24sender): حبابی سمتِ کسی که زنگ زده،
+ * تماس در گفت‌وگو، مثل تلگرام (آزمایشی ?beta=p24sender): حبابی سمتِ کسی که زنگ زده،
  * با نوع تماس از دید همین کاربر، ساعت و مدت، و دکمه‌ی تماس دوباره.
  * تا اطلاعات تماس نرسیده، همان پیام سامانه‌ی معمولی (fallback) نشان داده می‌شود.
  */
 
 import { callLabel, useTicketCall } from "./useTicketCall";
 import { formatCallDuration } from "./format";
-import { readCachedVoiceCallEligibility } from "../api/voiceCall";
+import { readCachedVoiceCallEligibility, ticketVoiceCallsConfirmed } from "../api/voiceCall";
 
 function CallArrowIcon({ out, ...rest }) {
   return (
@@ -37,8 +37,9 @@ function callAgain() {
 
 export default function VoiceCallBubble({ message, ticketId, viewerRemoteId, time, fallback = null, isGrouped = false, hasNextInGroup = false }) {
   const call = useTicketCall(ticketId ?? message.ticket_id, message.id);
-  // Still loading (a call newer than the saved list): hold the bubble's height so nothing moves when it arrives
-  if (call === undefined)
+  // Still loading (a call newer than the saved list), or the request failed: hold the bubble's height
+  // so nothing moves when it arrives. The row only collapses after the server said there is no such call.
+  if (call === undefined || (call === null && !ticketVoiceCallsConfirmed(ticketId ?? message.ticket_id)))
     return <div aria-hidden="true" className={`message-item message-item--call ${isGrouped ? "mt-1.5" : "mt-2"} h-14 w-full`} data-message-id={message.id ?? message._messageKey} />;
   if (!call || viewerRemoteId == null) return fallback;
 

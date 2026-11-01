@@ -1,6 +1,6 @@
 /**
  * زیر پیام سیستمیِ تماس (system === "VOICE_CALL"): مدت تماس و پخش ضبط.
- * تماسِ مربوط از فهرست تماس‌های گفتگو، با system_message_id پیدا می‌شود.
+ * تماسِ مربوط از فهرست تماس‌های گفت‌وگو، با system_message_id پیدا می‌شود.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -14,7 +14,7 @@ import { SHARE_RESULT, shareOrDownloadBlob } from "../utils/fileShare";
 import { toUserMessage } from "../utils/userMessage";
 
 /**
- * پخش ضبط تماس با همان پخش‌کننده‌ی پیام‌های صوتیِ گفتگو (موج صدا، سرعت، نوار پخش بالای صفحه).
+ * پخش ضبط تماس با همان پخش‌کننده‌ی پیام‌های صوتیِ گفت‌وگو (موج صدا، سرعت، نوار پخش بالای صفحه).
  * فایل با کوکی ورود گرفته می‌شود و نشانی blob به پخش‌کننده می‌رسد، چون پخش‌کننده کوکی نمی‌فرستد.
  */
 function RecordingPlayer({ call, ticketId, messageId }) {
@@ -130,7 +130,7 @@ export default function VoiceCallMessage({ ticketId, messageId }) {
   return (
     <div className="vc-message order-2 mt-1.5 flex w-full basis-full flex-col items-center gap-1.5 empty:hidden">
       {call.durationSec > 0 && <span>مدت تماس: {formatCallDuration(call.durationSec)}</span>}
-      {/* ضبط تماس در گفتگو پخش نمی‌شود؛ فقط پشتیبانی به آن دسترسی دارد */}
+      {/* ضبط تماس در گفت‌وگو پخش نمی‌شود؛ فقط پشتیبانی به آن دسترسی دارد */}
     </div>
   );
 }

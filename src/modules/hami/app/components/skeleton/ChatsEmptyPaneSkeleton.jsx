@@ -2,7 +2,7 @@ import cn from "@/common/utils/classNames";
 
 const SKEL = "skeleton-shimmer bg-slate-200";
 
-/** اسکلتون پنل خالی گفتگو — دسکتاپ split */
+/** اسکلتون پنل خالی گفت‌وگو — دسکتاپ split */
 export default function ChatsEmptyPaneSkeleton({ animate = false }) {
   return (
     <div

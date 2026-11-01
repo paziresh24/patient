@@ -17,7 +17,7 @@ export default function ChatsListSkeleton({ count = DEFAULT_COUNT, animate = tru
       dir="rtl"
       role="status"
       aria-busy="true"
-      aria-label="در حال بارگذاری گفتگوها"
+      aria-label="در حال بارگذاری گفت‌وگوها"
     >
       {Array.from({ length: count }, (_, i) => (
         <div

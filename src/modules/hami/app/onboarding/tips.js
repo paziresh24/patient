@@ -8,7 +8,7 @@
  *  addedAt   تاریخ افزوده شدن
  *  legacyKey اگر این کلید قدیمی در حافظه بود، راهنما دیده‌شده حساب می‌شود
  *  release   اگر true باشد، حتی با خاموش بودن حالت آزمایشی «تازه‌ها» برای همه نشان داده می‌شود
- * متن بی‌نقش (حامی پیام‌رسان است): «طرف گفتگو» یا اسم خود آدم.
+ * متن بی‌نقش (حامی پیام‌رسان است): «طرف گفت‌وگو» یا اسم خود آدم.
  */
 export const LEGACY_CHAT_INFO_KEY = "hami_onboard_chat_info_v1";
 
@@ -51,7 +51,7 @@ export const TIPS = [
   {
     id: "appointment-line",
     selector: ".chat-header__appt-line",
-    text: "زمان نوبت، زیر نام طرف گفتگو",
+    text: "زمان نوبت، زیر نام طرف گفت‌وگو",
     page: "chat",
     audience: () => true,
     addedAt: "2026-10-14",
@@ -59,7 +59,7 @@ export const TIPS = [
   {
     id: "national-code-in-sheet",
     selector: ".chat-header__btn--more",
-    text: "کد ملی طرف گفتگو هم در اطلاعات نوبت هست",
+    text: "کد ملی طرف گفت‌وگو هم در اطلاعات نوبت هست",
     page: "chat",
     // همان شرط سرور برای فرستادن کد ملی: گیرنده‌ی نوبتِ ویزیت آنلاین
     audience: (ctx) => !!ctx.isBookingReceiver,

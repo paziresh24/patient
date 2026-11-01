@@ -1,7 +1,7 @@
 import Loading from "@/common/components/atom/loading";
 import { toBrowserPath } from "../utils/hamiPaths";
 /**
- * ChatHeader – هدر گفتگو با نام و آواتار شخص مقابل، دکمه برگشت و اشتراک‌گذاری
+ * ChatHeader – هدر گفت‌وگو با نام و آواتار شخص مقابل، دکمه برگشت و اشتراک‌گذاری
  * مطابق فرانت قدیمی (ticketDataSidebarHeader)
  */
 
@@ -13,6 +13,8 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "../router";
 import { leaveChat } from "../utils/chatReturn";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
+import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
+import { CACHE_KEYS, getCacheSync, setCache } from "../utils/appDataCache";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
@@ -85,6 +87,8 @@ function toPersianDigits(n) {
   return String(n ?? "").replace(/\d/g, (d) => PERSIAN_DIGITS[parseInt(d, 10)]);
 }
 
+const otherChatsKey = (ticketId) => CACHE_KEYS.ticketData(`other-chats:${ticketId}`);
+
 function ConversationTitleRow({ title, solo = false, titleIndicators = null }) {
   const TitleTag = solo ? "h1" : "p";
   const titleClassName = solo
@@ -141,7 +145,7 @@ function ChangeTitleForm({ initialTitle, ticketId, onDone, onClose }) {
     e.preventDefault();
     const trimmed = value.trim();
     if (!trimmed) {
-      setError("عنوان گفتگو نمی‌تواند خالی باشد.");
+      setError("عنوان گفت‌وگو نمی‌تواند خالی باشد.");
       return;
     }
     if (trimmed.length > 255) {
@@ -179,7 +183,7 @@ function ChangeTitleForm({ initialTitle, ticketId, onDone, onClose }) {
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <div className="rounded-[14px] bg-[#F2F2F2]">
         <SettingsInput
-          aria-label="عنوان گفتگو"
+          aria-label="عنوان گفت‌وگو"
           value={value}
           onValueChange={(next) => {
             setValue(next);
@@ -226,6 +230,8 @@ export default function ChatHeader({
   const typing = useTyping();
   const isOnline = presence?.isOnline ?? (() => false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  // the phone's Back closes the menu, not the chat
+  useBrowserBackToClose(moreMenuOpen, () => setMoreMenuOpen(false), "chat-more-menu");
   const [confirmKind, setConfirmKind] = useState(null); // "delete" | "close"
   const [changeTitleOpen, setChangeTitleOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -282,7 +288,7 @@ export default function ChatHeader({
     return inferredCurrentUserId ?? (signedInRemoteId != null ? Number(signedInRemoteId) : null);
   }, [ticket, inferredCurrentUserId, signedInRemoteId]);
 
-  // شخص مقابل گفتگو بر اساس نقش کاربر فعلی
+  // شخص مقابل گفت‌وگو بر اساس نقش کاربر فعلی
   const otherPerson = useMemo(() => {
     if (!ticket || effectiveUserRemoteId == null) return null;
     const viewerId = Number(effectiveUserRemoteId);
@@ -299,7 +305,7 @@ export default function ChatHeader({
     if (isOwner) return ticket.assignee || null;
     if (isAssignee) return ticket.owner || null;
     // اگر نه owner و نه assignee باشد (مثلاً viewer یا participant)،
-    // مشابه TicketDataSidebar شخص مقابل را نشان نده؛ فقط عنوان گفتگو نمایش داده می‌شود.
+    // مشابه TicketDataSidebar شخص مقابل را نشان نده؛ فقط عنوان گفت‌وگو نمایش داده می‌شود.
     return null;
   }, [ticket, effectiveUserRemoteId]);
 
@@ -348,7 +354,11 @@ export default function ChatHeader({
     }
     const currentTicketId = String(ticketId);
     const currentOtherPersonId = String(otherPerson.remote_id);
-    setOtherChatsCountState({ ticketId: currentTicketId, otherPersonId: currentOtherPersonId, count: 0 });
+    setOtherChatsCountState({
+      ticketId: currentTicketId,
+      otherPersonId: currentOtherPersonId,
+      count: Number(getCacheSync(otherChatsKey(currentTicketId), { allowStale: true })?.data) || 0,
+    });
     if (otherChatsFetchedRef.current) return;
     otherChatsFetchedRef.current = true;
     const currentId = Number(ticketId);
@@ -357,6 +367,7 @@ export default function ChatHeader({
     const byId = new Map();
     let pending = 2;
     const setCountOnDone = (count) => {
+      setCache(otherChatsKey(currentTicketId), count).catch(() => {});
       setOtherChatsCountState((s) =>
         s.ticketId === currentTicketId && s.otherPersonId === currentOtherPersonId
           ? { ...s, count }
@@ -402,16 +413,21 @@ export default function ChatHeader({
     };
   }, [otherPerson?.remote_id, ticketId]);
 
+  // the device's last count until the request (held back above) answers, so the badge is there with the avatar
+  const savedOtherChatsCount = useMemo(
+    () => (ticketId ? Number(getCacheSync(otherChatsKey(ticketId), { allowStale: true })?.data) || 0 : 0),
+    [ticketId]
+  );
   const otherChatsCount =
     otherChatsCountState?.ticketId === String(ticketId) &&
     otherChatsCountState?.otherPersonId === String(otherPerson?.remote_id ?? "")
       ? otherChatsCountState.count
-      : 0;
+      : savedOtherChatsCount;
 
   const showOtherChatsMenuItem = Boolean(otherPerson && otherChatsCount > 0);
   const otherChatsCountLabel =
     otherChatsCount > 99 ? `${toPersianDigits(99)}+` : toPersianDigits(otherChatsCount);
-  const otherChatsTitle = `${otherChatsCountLabel} گفتگوی دیگر با این شخص`;
+  const otherChatsTitle = `${otherChatsCountLabel} گفت‌وگوی دیگر با این شخص`;
 
   useEffect(() => {
     if (!showOtherChatsMenuItem) {
@@ -484,7 +500,7 @@ export default function ChatHeader({
   const lastSeenText =
     !otherIsOnline && rawLastSeen ? formatLastSeenCompact(rawLastSeen) : null;
 
-  const conversationTitle = ticket?.title || (ticketId ? `گفتگو #${ticketId}` : "");
+  const conversationTitle = ticket?.title || (ticketId ? `گفت‌وگو #${ticketId}` : "");
 
   useEffect(() => {
     const onProfile = () => openPeerProfileRef.current?.();
@@ -578,12 +594,12 @@ export default function ChatHeader({
         setConfirmKind(null);
         setMoreMenuOpen(false);
         showSuccessToast(
-          normalizeApiUserMessage(data?.message) || "گفتگو با موفقیت حذف شد."
+          normalizeApiUserMessage(data?.message) || "گفت‌وگو با موفقیت حذف شد."
         );
         navigate("/");
       } else {
         const errMsg =
-          normalizeApiUserMessage(data?.message) || "حذف گفتگو انجام نشد. لطفاً دوباره تلاش کنید.";
+          normalizeApiUserMessage(data?.message) || "حذف گفت‌وگو انجام نشد. لطفاً دوباره تلاش کنید.";
         showErrorToast(errMsg);
       }
     } catch (err) {
@@ -613,12 +629,12 @@ export default function ChatHeader({
         setConfirmKind(null);
         setMoreMenuOpen(false);
         showSuccessToast(
-          normalizeApiUserMessage(data?.message) || "گفتگو با موفقیت بسته شد."
+          normalizeApiUserMessage(data?.message) || "گفت‌وگو با موفقیت بسته شد."
         );
         onTicketUpdated?.();
       } else {
         const errMsg =
-          normalizeApiUserMessage(data?.message) || "بستن گفتگو انجام نشد. لطفاً دوباره تلاش کنید.";
+          normalizeApiUserMessage(data?.message) || "بستن گفت‌وگو انجام نشد. لطفاً دوباره تلاش کنید.";
         showErrorToast(errMsg);
       }
     } catch (err) {
@@ -675,7 +691,7 @@ export default function ChatHeader({
 
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showSuccessToast("لینک گفتگو در کلیپ‌بورد کپی شد.");
+      showSuccessToast("لینک گفت‌وگو در کلیپ‌بورد کپی شد.");
     } catch {
       const ta = document.createElement("textarea");
       ta.value = shareUrl;
@@ -685,7 +701,7 @@ export default function ChatHeader({
       ta.select();
       try {
         document.execCommand("copy");
-        showSuccessToast("لینک گفتگو در کلیپ‌بورد کپی شد.");
+        showSuccessToast("لینک گفت‌وگو در کلیپ‌بورد کپی شد.");
       } finally {
         document.body.removeChild(ta);
       }
@@ -709,14 +725,14 @@ export default function ChatHeader({
   const confirmCopy =
     confirmKind === "delete"
       ? {
-          title: "حذف گفتگو",
-          body: "این گفتگو به طور کامل حذف می‌شود و امکان بازیابی آن یا ساخت مجدد گفتگو وجود ندارد. آیا مطمئن هستید؟",
+          title: "حذف گفت‌وگو",
+          body: "این گفت‌وگو به طور کامل حذف می‌شود و امکان بازیابی آن یا ساخت مجدد گفت‌وگو وجود ندارد. آیا مطمئن هستید؟",
           confirm: "حذف",
         }
       : {
-          title: "بستن گفتگو",
-          body: "پس از بستن، این گفتگو برای شما بسته می‌شود و کاربر دیگر نمی‌تواند از طریق این گفتگو ادامه دهد. مطمئن هستید؟",
-          confirm: "بستن گفتگو",
+          title: "بستن گفت‌وگو",
+          body: "پس از بستن، این گفت‌وگو برای شما بسته می‌شود و کاربر دیگر نمی‌تواند از طریق این گفت‌وگو ادامه دهد. مطمئن هستید؟",
+          confirm: "بستن گفت‌وگو",
         };
 
   const headerAvatar = otherPerson ? (
@@ -741,17 +757,20 @@ export default function ChatHeader({
             alt={otherName || ""}
           />
         </button>
-        {/* other chats with this person: «N گفتگو», shrinks to the count after a moment */}
+        {/* other chats with this person: «N گفت‌وگو», shrinks to the count after a moment */}
         {showOtherChatsMenuItem && (
           <button
             type="button"
-            className="chat-header__avatar-other-chats absolute -bottom-1 -start-1 z-[1] flex h-4 min-w-4 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap rounded-full border-[1.5px] border-white bg-primary px-1 text-[10px] font-semibold leading-none text-white active:opacity-80"
+            className={classNames(
+              "chat-header__avatar-other-chats absolute -bottom-1 -start-1 z-[1] flex h-4 min-w-4 cursor-pointer items-center justify-center gap-0.5 whitespace-nowrap rounded-full border-[1.5px] border-white bg-primary px-1 text-[10px] font-semibold leading-none text-white active:opacity-80",
+              !savedOtherChatsCount && "motion-fade-in"
+            )}
             onClick={handleOpenOtherPerson}
             title={otherChatsTitle}
             aria-label={`مشاهده پروفایل — ${otherChatsTitle}`}
           >
             <span>{otherChatsCountLabel}</span>
-            {!otherChatsBadgeCompact && <span>گفتگو</span>}
+            {!otherChatsBadgeCompact && <span>گفت‌وگو</span>}
           </button>
         )}
         {showAvatarOnlineDot && (
@@ -769,7 +788,7 @@ export default function ChatHeader({
       <UserAvatar
         className="chat-header__avatar size-10"
         remoteId={ticketId ?? ticket?.id}
-        fullName={ticket?.title || `گفتگو #${ticketId}`}
+        fullName={ticket?.title || `گفت‌وگو #${ticketId}`}
         avatarUrl={null}
         aria-hidden
       />
@@ -816,7 +835,7 @@ export default function ChatHeader({
     ? otherName || "کاربر"
     : typeof conversationTitle === "string"
       ? conversationTitle
-      : ticket?.title || `گفتگو #${ticketId}`;
+      : ticket?.title || `گفت‌وگو #${ticketId}`;
 
   // Telegram-style total of unread chats on the back arrow (from the list cache; this chat itself excluded)
   const unreadElsewhere = useMemo(() => {
@@ -856,7 +875,7 @@ export default function ChatHeader({
             className="chat-header__info-pill flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
             role="button"
             tabIndex={0}
-            aria-label="اطلاعات گفتگو"
+            aria-label="اطلاعات گفت‌وگو"
             onClick={() => openChatInfoSheet({ peerName: otherName || "" })}
             onKeyDown={(e) => {
               if (e.key === "Enter") openChatInfoSheet({ peerName: otherName || "" });
@@ -866,8 +885,9 @@ export default function ChatHeader({
             <span className="truncate text-[16px] font-semibold leading-[21px] text-slate-900" data-drm-header="">
               {headerTitle}
             </span>
+            {/* the line is always there with its height: «last seen» arriving later must not move the name */}
             {headerSubtitle || hasHeaderBadges || showConversationTitle ? (
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-h-[17px] min-w-0 items-center gap-1.5">
                 {showConversationTitle || headerSubtitle ? (
                   <div className="flex min-w-0 items-center text-[13px] leading-[17px] text-slate-500">
                     {showConversationTitle ? (
@@ -981,7 +1001,7 @@ export default function ChatHeader({
                       type="button"
                       className={MENU_ITEM}
                       onClick={handleShare}
-                      aria-label="اشتراک‌گذاری لینک گفتگو"
+                      aria-label="اشتراک‌گذاری لینک گفت‌وگو"
                     >
                       <ShareIcon />
                       <span>اشتراک‌گذاری</span>
@@ -990,7 +1010,7 @@ export default function ChatHeader({
                       type="button"
                       className={MENU_ITEM}
                       onClick={handleChangeTitle}
-                      aria-label="تغییر عنوان گفتگو"
+                      aria-label="تغییر عنوان گفت‌وگو"
                     >
                       <EditIcon />
                       <span>تغییر عنوان</span>
@@ -1003,7 +1023,7 @@ export default function ChatHeader({
                           setMoreMenuOpen(false);
                           setTransferOpen(true);
                         }}
-                        aria-label="انتقال گفتگو به شخص دیگر"
+                        aria-label="انتقال گفت‌وگو به شخص دیگر"
                       >
                         <TransferIcon />
                         <span>انتقال به شخص دیگر</span>
@@ -1051,14 +1071,14 @@ export default function ChatHeader({
                         className={MENU_ITEM}
                         onClick={handleCloseTicket}
                         disabled={closing}
-                        aria-label="بستن گفتگو"
+                        aria-label="بستن گفت‌وگو"
                       >
                         {closing ? (
                           <Loading width={20} height={20} />
                         ) : (
                           <LockIcon />
                         )}
-                        <span>{closing ? "در حال بستن..." : "بستن گفتگو"}</span>
+                        <span>{closing ? "در حال بستن..." : "بستن گفت‌وگو"}</span>
                       </button>
                     )}
                     {isOwner && (
@@ -1067,14 +1087,14 @@ export default function ChatHeader({
                         className={MENU_ITEM_DANGER}
                         onClick={handleDeleteTicket}
                         disabled={deleting}
-                        aria-label="حذف گفتگو"
+                        aria-label="حذف گفت‌وگو"
                       >
                         {deleting ? (
                           <Loading width={20} height={20} />
                         ) : (
                           <TrashIcon />
                         )}
-                        <span>{deleting ? "در حال حذف..." : "حذف گفتگو"}</span>
+                        <span>{deleting ? "در حال حذف..." : "حذف گفت‌وگو"}</span>
                       </button>
                     )}
                   </div>,
@@ -1109,7 +1129,7 @@ export default function ChatHeader({
       <Modal
         isOpen={changeTitleOpen}
         onClose={() => setChangeTitleOpen(false)}
-        title="تغییر عنوان گفتگو"
+        title="تغییر عنوان گفت‌وگو"
         name="change-ticket-title"
       >
         <ChangeTitleForm
@@ -1117,7 +1137,7 @@ export default function ChatHeader({
           ticketId={ticketId}
           onDone={(newTitle) => {
             setChangeTitleOpen(false);
-            showSuccessToast("عنوان گفتگو با موفقیت تغییر کرد.");
+            showSuccessToast("عنوان گفت‌وگو با موفقیت تغییر کرد.");
             window.dispatchEvent(
               new CustomEvent("hami_ticket_title_updated", {
                 detail: { ticketId: Number(ticketId), title: newTitle },
@@ -1140,7 +1160,7 @@ export default function ChatHeader({
         ticketId={ticketId}
         onDone={() => {
           setTransferOpen(false);
-          showSuccessToast("گفتگو منتقل شد.");
+          showSuccessToast("گفت‌وگو منتقل شد.");
           navigate("/");
         }}
       />

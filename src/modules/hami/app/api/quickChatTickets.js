@@ -12,10 +12,10 @@ export async function fetchQuickChatTickets(targetRemoteId) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(toUserMessage(data?.message, "خطا در دریافت گفتگوها"));
+    throw new Error(toUserMessage(data?.message, "خطا در دریافت گفت‌وگوها"));
   }
   if (data?.status !== "OK" || !Array.isArray(data?.data)) {
-    throw new Error(toUserMessage(data?.message, "خطا در دریافت گفتگوها"));
+    throw new Error(toUserMessage(data?.message, "خطا در دریافت گفت‌وگوها"));
   }
   return data.data;
 }

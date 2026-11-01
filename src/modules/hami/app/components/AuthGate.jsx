@@ -127,7 +127,7 @@ function SiteLogin() {
   return (
     <div className="fixed inset-x-0 bottom-0 z-[5] flex justify-center p-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
       <Button className="w-full max-w-sm" onClick={open}>
-        ورود برای دیدن گفتگوها
+        ورود برای دیدن گفت‌وگوها
       </Button>
     </div>
   );

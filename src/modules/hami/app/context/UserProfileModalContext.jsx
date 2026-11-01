@@ -1,6 +1,6 @@
 /**
  * UserProfileModalContext – باز کردن پروفایل کاربر از هر جای اپ: در موبایل یک صفحهٔ کامل روی همان
- * صفحه (گفتگوی زیرش بازنشانی نمی‌شود، برگشت گوشی می‌بندد)، در دسکتاپ مودال.
+ * صفحه (گفت‌وگوی زیرش بازنشانی نمی‌شود، برگشت گوشی می‌بندد)، در دسکتاپ مودال.
  */
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";

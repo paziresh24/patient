@@ -52,7 +52,7 @@ export const CLOSED_CHAT_MODE_OPTIONS = [
   {
     value: "DIRECT_REPLY",
     label: "می تواند مستقیم پیام بفرستد",
-    description: "با همان پیام، گفتگو دوباره باز می‌شود.",
+    description: "با همان پیام، گفت‌وگو دوباره باز می‌شود.",
   },
   {
     value: "REQUEST_ONLY",

@@ -1,5 +1,5 @@
 /**
- * اطلاعات گفتگوی باز (نوبت امروز) برای خط نوبت زیر سرصفحه.
+ * اطلاعات گفت‌وگوی باز (نوبت امروز) برای خط نوبت زیر سرصفحه.
  * TicketDataTags می‌نویسد، ChatPage می‌خواند.
  */
 import { useSyncExternalStore } from "react";
@@ -49,7 +49,7 @@ function todayJalali() {
   return [get("year"), get("month"), get("day")];
 }
 
-/** از برچسب‌های گفتگو، اگر نوبتی برای امروز هست، ساعتش را برمی‌گرداند */
+/** از برچسب‌های گفت‌وگو، اگر نوبتی برای امروز هست، ساعتش را برمی‌گرداند */
 export function findTodayAppointment(tags) {
   const [y, m, d] = todayJalali();
   for (const t of tags || []) {

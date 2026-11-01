@@ -1,10 +1,12 @@
 /**
- * انتقال گفتگو به شخص دیگر — شماره موبایل گیرنده را می‌گیرد و بعد از تأیید، گفتگو را منتقل می‌کند.
+ * انتقال گفت‌وگو به شخص دیگر — شماره موبایل گیرنده را می‌گیرد و بعد از تأیید، گفت‌وگو را منتقل می‌کند.
  */
 
 import { useState } from "react";
 import { SettingsInput, SettingsSection } from "@/common/components/settings/settingsList";
 import { requestTransferCode, transferTicket } from "../api/ticketTransfer";
+import { openConfirmModal } from "../utils/modals";
+import { toPersianDigits } from "../utils/persianDate";
 import AppSheetModal from "./AppSheetModal";
 import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationModalActions from "./ViolationModalActions";
@@ -37,6 +39,30 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
     onClose?.();
   };
 
+  // بدون کد پیامکی هیچ مرحله‌ی دیگری نیست: پیش از انتقالِ برگشت‌ناپذیر، گیرنده را نام می‌بریم.
+  const confirmDirectTransfer = (clean) => {
+    const who = toBookedPatient ? `بیمار با شماره‌ی ${toPersianDigits(bookedPatientMobile)}` : `شماره‌ی ${toPersianDigits(clean)}`;
+    openConfirmModal({
+      title: "انتقال گفت‌وگو",
+      children: `این گفت‌وگو به ${who} منتقل می‌شود. بعد از انتقال دیگر به آن دسترسی ندارید و این کار برگشت ندارد.`,
+      labels: { confirm: "انتقال گفت‌وگو", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: async () => {
+        setSaving(true);
+        setError("");
+        try {
+          await transferTicket(ticketId, { mobile: clean, toBookedPatient });
+          setMobile("");
+          onDone?.();
+        } catch (err) {
+          setError(err?.message || "انتقال گفت‌وگو انجام نشد.");
+        } finally {
+          setSaving(false);
+        }
+      },
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const clean = normalizeMobile(mobile);
@@ -50,9 +76,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
       if (!challenge) {
         const r = await requestTransferCode(ticketId, clean, { toBookedPatient });
         if (r?.otp_required === false) {
-          await transferTicket(ticketId, { mobile: clean, toBookedPatient });
-          setMobile("");
-          onDone?.();
+          confirmDirectTransfer(clean);
         } else {
           setChallenge(r?.challenge || null);
         }
@@ -64,7 +88,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
       setChallenge(null);
       onDone?.();
     } catch (err) {
-      setError(err?.message || "انتقال گفتگو انجام نشد.");
+      setError(err?.message || "انتقال گفت‌وگو انجام نشد.");
     } finally {
       setSaving(false);
     }
@@ -78,14 +102,14 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
       header={
         <ViolationModalHeader
           tone="block"
-          title={toBookedPatient ? "انتقال گفتگو به بیمار" : "انتقال گفتگو به شخص دیگر"}
+          title={toBookedPatient ? "انتقال گفت‌وگو به بیمار" : "انتقال گفت‌وگو به شخص دیگر"}
           subtitle={challenge ? "کد پیامکی را وارد کنید" : "با تأیید پیامکی"}
           onClose={handleClose}
         />
       }
       footer={
         <ViolationModalActions
-          submitLabel={challenge ? "انتقال گفتگو" : "ارسال کد تأیید"}
+          submitLabel={challenge ? "انتقال گفت‌وگو" : "ارسال کد تأیید"}
           submitting={saving}
           submitType="submit"
           formId="transfer-chat-form"
@@ -96,7 +120,7 @@ export default function TransferChatForm({ open, onClose, ticketId, onDone, book
       <form id="transfer-chat-form" className="flex flex-col gap-3" onSubmit={handleSubmit}>
         <SettingsSection
           title={toBookedPatient ? "شماره موبایل بیمار" : "شماره موبایل گیرنده"}
-          footer={`همه پیام‌ها و فایل‌های این گفتگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند. بعد از انتقال، شما دیگر به این گفتگو دسترسی ندارید. انتقال فقط یک بار ممکن است و برگشت ندارد.`}
+          footer={`همه پیام‌ها و فایل‌های این گفت‌وگو به گیرنده می‌رسد و نام گوینده‌ی هر پیام می‌ماند. بعد از انتقال، شما دیگر به این گفت‌وگو دسترسی ندارید. انتقال فقط یک بار ممکن است و برگشت ندارد.`}
         >
           <SettingsInput
             placeholder="۰۹۱۲۳۴۵۶۷۸۹"

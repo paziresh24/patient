@@ -258,7 +258,7 @@ export default function SmartIntakePlaygroundPage() {
           className="mx-3 mb-2.5 rounded-xl bg-primary/5 px-3 py-2 text-[12.5px] leading-5 text-primary"
           role="status"
         >
-          این محیط شبیه گفتگوی واقعی است؛ پیام‌ها روی تیکت واقعی ذخیره نمی‌شوند.
+          این محیط شبیه گفت‌وگوی واقعی است؛ پیام‌ها روی تیکت واقعی ذخیره نمی‌شوند.
         </div>
         {error && (
           <div className="mx-3 mb-2.5 rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-600" role="alert">
@@ -304,7 +304,7 @@ export default function SmartIntakePlaygroundPage() {
           </div>
         ) : status === "completed" ? (
           <div className="flex items-center justify-between gap-3 rounded-[14px] bg-white px-3.5 py-3 text-[14px] text-[#767c86] shadow-card">
-            <span>گفتگو با دستیار تمام شد.</span>
+            <span>گفت‌وگو با دستیار تمام شد.</span>
             <button
               type="button"
               className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-3.5 text-[13.5px] font-semibold text-white active:opacity-85 disabled:cursor-wait disabled:opacity-85"

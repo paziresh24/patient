@@ -185,11 +185,11 @@ async function compressImages(files, enabled = true) {
 const BETA_BTN =
   "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50";
 const CLEAR_BTN =
-  "absolute end-0 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 transition active:bg-black/[0.06]";
+  "absolute end-0 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-400 transition active:bg-black/[0.06] before:absolute before:-inset-1 before:content-['']";
 const ICON_SWAP =
   "absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.34,1.35,0.64,1)]";
 const QR_CHIP =
-  "h-8 max-w-40 flex-none cursor-pointer select-none truncate rounded-full border-0 bg-white px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)] active:bg-slate-100 [-webkit-touch-callout:none]";
+  "relative h-8 max-w-40 flex-none cursor-pointer select-none rounded-full border-0 bg-white px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)] active:bg-slate-100 [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']";
 const QR_MENU_ITEM =
   "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-1 py-3.5 text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 active:bg-slate-50";
 const DOCK_ROW =
@@ -554,6 +554,8 @@ export default function ReplyForm({
   const [quickReplies, setQuickReplies] = useState([]);
   const [quickReplySearch, setQuickReplySearch] = useState("");
   const [quickReplyLoading, setQuickReplyLoading] = useState(false);
+  const [quickReplyFailed, setQuickReplyFailed] = useState(false);
+  const [quickReplyRetry, setQuickReplyRetry] = useState(0);
   const [selectedQuickReplyIndex, setSelectedQuickReplyIndex] = useState(-1);
   const quickReplyPanelRef = useRef(null);
 
@@ -699,6 +701,7 @@ export default function ReplyForm({
   // of appearing a moment later and pushing the messages up; refreshed in the background
   const [allQuickReplies, setAllQuickReplies] = useState(() => readSavedQuickReplies()?.list ?? []);
   const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(() => readSavedQuickReplies() != null);
+  const [quickRepliesUnavailable, setQuickRepliesUnavailable] = useState(false);
   const [starterToast, setStarterToast] = useState(null);
   useEffect(() => {
     if (!betaQuickReplyEnabled || !canQuickReply) return undefined;
@@ -719,6 +722,7 @@ export default function ReplyForm({
         }
       } catch {
         // بدون پاسخ سریع هم خانه‌ی پیام کار می‌کند
+        if (!cancelled) setQuickRepliesUnavailable(true);
       }
     };
     load();
@@ -946,6 +950,7 @@ export default function ReplyForm({
 
   const loadQuickReplies = useCallback(async () => {
     setQuickReplyLoading(true);
+    setQuickReplyFailed(false);
     try {
       const cacheKey = "quick-replies-all";
       const cacheTimeKey = `${cacheKey}-time`;
@@ -964,6 +969,7 @@ export default function ReplyForm({
     } catch (err) {
       console.error("Failed to fetch quick replies:", err);
       setQuickReplies([]);
+      setQuickReplyFailed(true);
     } finally {
       setQuickReplyLoading(false);
     }
@@ -972,7 +978,7 @@ export default function ReplyForm({
   useEffect(() => {
     if (!quickReplyOpen || effectiveQuickReplySearch.trim()) return;
     loadQuickReplies();
-  }, [quickReplyOpen, effectiveQuickReplySearch, loadQuickReplies]);
+  }, [quickReplyOpen, effectiveQuickReplySearch, loadQuickReplies, quickReplyRetry]);
 
   useEffect(() => {
     setSelectedQuickReplyIndex(slashQuery !== null ? 0 : -1);
@@ -981,6 +987,7 @@ export default function ReplyForm({
   useEffect(() => {
     if (!quickReplyOpen || !effectiveQuickReplySearch.trim()) return;
     setQuickReplyLoading(true);
+    setQuickReplyFailed(false);
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
@@ -992,16 +999,18 @@ export default function ReplyForm({
           setQuickReplies(data?.data || []);
         } else {
           setQuickReplies([]);
+          setQuickReplyFailed(true);
         }
       } catch (err) {
         console.error("Failed to search quick replies:", err);
         setQuickReplies([]);
+        setQuickReplyFailed(true);
       } finally {
         setQuickReplyLoading(false);
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [effectiveQuickReplySearch, quickReplyOpen]);
+  }, [effectiveQuickReplySearch, quickReplyOpen, quickReplyRetry]);
 
   useEffect(() => {
     const handler = () => {
@@ -2381,7 +2390,7 @@ export default function ReplyForm({
           >
             ذخیره
           </button>
-          <button type="button" className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]" aria-label="بستن" onClick={() => setLearnOffer(null)}>
+          <button type="button" className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06] before:absolute before:-inset-1 before:content-['']" aria-label="بستن" onClick={() => setLearnOffer(null)}>
             <CloseIcon className="h-4 w-4" aria-hidden />
           </button>
         </div>
@@ -2402,10 +2411,11 @@ export default function ReplyForm({
           </div>
         ) : !typedPrefix && uploadedFiles.length === 0 ? (
           <>
-          {starterChips.length > 0 && (
-            <div className="mx-3 mb-0.5 text-[11.5px] text-slate-500">پاسخ‌های پیشنهادی — با یک لمس مال شما می‌شوند</div>
+          {/* its line is kept while the list is on the way: on a first load the starters are the likely answer */}
+          {(starterChips.length > 0 || (!quickRepliesLoaded && !quickRepliesUnavailable)) && (
+            <div className={cn("mx-3 mb-0.5 text-[11.5px] text-slate-500", starterChips.length === 0 && "invisible")}>پاسخ‌های پیشنهادی — با یک لمس مال شما می‌شوند</div>
           )}
-          <div className="scrollbar-auto-hide mx-1 mb-1 flex gap-1.5 overflow-x-auto py-0.5" role="list" aria-label="پاسخ‌های سریع پرکاربرد">
+          <div className="scrollbar-auto-hide mx-1 -mt-0.5 mb-0.5 flex gap-1.5 overflow-x-auto py-1" role="list" aria-label="پاسخ‌های سریع پرکاربرد">
             {hasComposeIndicators ? (
               <ChatPageComposeIndicators
                 placement="chip"
@@ -2438,7 +2448,7 @@ export default function ReplyForm({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertAiSuggestion(o)}
               >
-                <SparkleIcon className="me-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />{o.short}
+                <span className="block truncate"><SparkleIcon className="me-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden />{o.short}</span>
               </button>
             ))}
             {starterChips.map((st) => (
@@ -2451,7 +2461,7 @@ export default function ReplyForm({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => adoptStarter(st)}
               >
-                {st.shortcut}
+                <span className="block truncate">{st.shortcut}</span>
               </button>
             ))}
             {topQuickReplies.map((qr) => (
@@ -2479,7 +2489,7 @@ export default function ReplyForm({
                   insertQuickReplyReplacing(qr);
                 }}
               >
-                {qr.shortcut}
+                <span className="block truncate">{qr.shortcut}</span>
               </button>
             ))}
           </div>
@@ -2533,6 +2543,18 @@ export default function ReplyForm({
                     <span className="min-w-0 flex-1 truncate text-[13px] text-slate-500">{qr.content}</span>
                   </button>
                 ))
+            ) : quickReplyFailed ? (
+              <div className="flex items-center justify-center gap-2 p-2 text-[13px] text-slate-500">
+                <span>پاسخ‌های سریع دریافت نشد</span>
+                <button
+                  type="button"
+                  className="min-h-10 cursor-pointer border-0 bg-transparent px-2 font-[inherit] text-[13px] font-semibold text-primary"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setQuickReplyRetry((n) => n + 1)}
+                >
+                  تلاش دوباره
+                </button>
+              </div>
             ) : (
               <div className="p-3.5 text-center text-[13px] text-slate-500">پاسخ سریعی پیدا نشد</div>
             )}
@@ -2568,7 +2590,7 @@ export default function ReplyForm({
           </div>
           <button
             type="button"
-            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
+            className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06] before:absolute before:-inset-1 before:content-['']"
             onClick={onClearEditing}
             aria-label="لغو ویرایش"
             title="لغو ویرایش"
@@ -2578,6 +2600,20 @@ export default function ReplyForm({
         </div>
       )}
       <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
+        {/* on the pill, not in the text area: that one clips anything above it */}
+        {!isAudioMode && text.length >= MESSAGE_COUNTER_FROM ? (
+          <span
+            className={cn(
+              "pointer-events-none absolute -top-6 end-3 z-[2] rounded-md bg-white px-1.5 text-[11px] leading-5",
+              text.length >= MAX_MESSAGE_LENGTH ? "text-red-600" : "text-slate-500"
+            )}
+            aria-live="polite"
+          >
+            {text.length >= MAX_MESSAGE_LENGTH
+              ? "به سقف ۴۰۹۶ حرف رسیدید"
+              : `${(MAX_MESSAGE_LENGTH - text.length).toLocaleString("fa-IR")} حرف مانده`}
+          </span>
+        ) : null}
         {!isAudioMode && tagsIslandCollapsed &&
           (!betaMobile ||
             composeIndicators?.showPaid ||
@@ -2656,7 +2692,8 @@ export default function ReplyForm({
                 <button
                   type="button"
                   className={cn(
-                    "absolute end-[3px] top-[3px] h-[18px] w-[18px] cursor-pointer rounded-full border-0 bg-black/55 p-0 text-white flex items-center justify-center",
+                    // 40px to tap, inside the thumbnail (which clips anything past its edge)
+                    "absolute end-[3px] top-[3px] h-[18px] w-[18px] cursor-pointer rounded-full border-0 bg-black/55 p-0 text-white flex items-center justify-center before:absolute before:-end-[3px] before:-top-[3px] before:-bottom-[22px] before:-start-[22px] before:content-['']",
                     inChip && "end-1.5 top-1/2 -translate-y-1/2 bg-black/35"
                   )}
                   onClick={(e) => {
@@ -2769,7 +2806,7 @@ export default function ReplyForm({
                   <kbd className="pointer-events-none absolute bottom-1.5 end-1 z-[2] hidden rounded-md border border-slate-300 bg-white px-1.5 py-px font-[inherit] text-[10px] font-semibold leading-4 tracking-wide text-slate-500 [@media(min-width:769px)_and_(hover:hover)_and_(pointer:fine)]:inline-flex">Tab</kbd>
                   <button
                     type="button"
-                    className="absolute bottom-1 end-0.5 z-[3] h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary [-webkit-tap-highlight-color:transparent] active:scale-95 hidden [@media(max-width:768px)]:flex [@media(pointer:coarse)]:flex"
+                    className="absolute bottom-1 end-0.5 z-[3] h-6 w-6 cursor-pointer items-center justify-center rounded-full border border-primary/30 bg-white p-0 text-primary [-webkit-tap-highlight-color:transparent] active:scale-95 hidden [@media(max-width:768px)]:flex [@media(pointer:coarse)]:flex before:absolute before:-bottom-1 before:-end-0.5 before:-start-4 before:-top-4 before:content-['']"
                     onMouseDown={(e) => e.preventDefault()}
                     onPointerDown={preventControlFocusSteal}
                     onClick={acceptCopilotDraft}
@@ -2881,17 +2918,6 @@ export default function ReplyForm({
                 rows={1}
                 aria-keyshortcuts={showCopilotGhost ? "Tab" : undefined}
               />
-              {text.length >= MESSAGE_COUNTER_FROM ? (
-                <span
-                  className={cn(
-                    "pointer-events-none absolute -top-6 end-1 rounded-md bg-white px-1 text-[11px]",
-                    text.length >= MAX_MESSAGE_LENGTH ? "text-red-600" : "text-slate-500"
-                  )}
-                  aria-live="polite"
-                >
-                  {(MAX_MESSAGE_LENGTH - text.length).toLocaleString("fa-IR")} حرف مانده
-                </span>
-              ) : null}
               {betaDotsVisible && (
                 <button
                   type="button"

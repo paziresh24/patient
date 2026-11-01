@@ -4,13 +4,16 @@
  *   openConfirmModal({ title, children, labels, confirmProps, closeOnConfirm, onConfirm, onCancel })
  *   modals.open({ title, children }), modals.closeAll(), showAlert({ title, message })
  */
+import { useCallback, useState } from "react";
 import { createRoot } from "react-dom/client";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import { showErrorToast } from "./notifications";
+import { useNavigate, useNavigationType } from "../router";
 
 const open = new Map();
 let seq = 0;
+const DIALOG_SHEET = "hami-dialog";
 
 function render(id) {
   const entry = open.get(id);
@@ -43,7 +46,7 @@ function mount(view) {
 export const modals = {
   open({ title, children, withCloseButton = true }) {
     return mount((onClose) => (
-      <Modal isOpen onClose={onClose} title={title} noHeader={!withCloseButton && !title} bindHistory={false}>
+      <Modal isOpen onClose={onClose} title={title} noHeader={!withCloseButton && !title} name={DIALOG_SHEET}>
         <div dir="rtl">{children}</div>
       </Modal>
     ));
@@ -52,12 +55,28 @@ export const modals = {
   closeAll: () => [...open.keys()].forEach(close),
 };
 
+/** Runs once the dialog's own history entry is gone: a Back taken before that would only pop the dialog. */
+function afterDialogHistory(run) {
+  const stack = new URLSearchParams(window.location.search).get("sheets") ?? "";
+  if (!stack.split(",").some((token) => token.startsWith(DIALOG_SHEET))) return run();
+  let timer = null;
+  const go = () => {
+    window.removeEventListener("popstate", go);
+    window.clearTimeout(timer);
+    run();
+  };
+  window.addEventListener("popstate", go);
+  timer = window.setTimeout(go, 400);
+}
+
+/** `leaving`: onConfirm leaves the page, so the dialog closes first and it runs after that. */
 export function openConfirmModal({
   title,
   children,
   labels = { confirm: "تأیید", cancel: "انصراف" },
   confirmProps,
   closeOnConfirm = true,
+  leaving = false,
   onConfirm,
   onCancel,
 }) {
@@ -66,7 +85,7 @@ export function openConfirmModal({
     <Modal
       isOpen
       title={title}
-      bindHistory={false}
+      name={DIALOG_SHEET}
       onClose={() => {
         onCancel?.();
         onClose();
@@ -79,6 +98,11 @@ export function openConfirmModal({
             block
             theme={danger ? "error" : "simple"}
             onClick={async () => {
+              if (leaving) {
+                onClose();
+                afterDialogHistory(() => onConfirm?.());
+                return;
+              }
               await onConfirm?.();
               if (closeOnConfirm) onClose();
             }}
@@ -105,4 +129,25 @@ export function openConfirmModal({
 export function showAlert({ title = "توجه", message }) {
   if (title === "خطا" && typeof message === "string") return showErrorToast(message);
   return modals.open({ title, children: message });
+}
+
+const pushedPages = new Set();
+
+/**
+ * A page's back arrow: a real back when the app pushed this page (or Back returned to one it pushed), so
+ * the page under it comes back as it was and the phone's Back does not return here. A page opened from a
+ * link or a reload has nothing of ours behind it: the arrow then replaces it with `fallback`.
+ */
+export function usePageBack(fallback = "/chats") {
+  const navigate = useNavigate();
+  const type = useNavigationType();
+  const [pushed] = useState(() => {
+    const page = typeof window === "undefined" ? "" : window.location.pathname;
+    if (type === "PUSH") pushedPages.add(page);
+    return type === "PUSH" || (type === "POP" && pushedPages.has(page));
+  });
+  return useCallback(() => {
+    if (pushed) navigate(-1);
+    else navigate(fallback, { replace: true });
+  }, [navigate, pushed, fallback]);
 }

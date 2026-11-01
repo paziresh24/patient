@@ -1,10 +1,13 @@
 /**
- * چیپ «پرونده» در ابزارهای گفتگوی پزشک، و پنجره‌ی دیدن پرونده.
+ * چیپ «پرونده» در ابزارهای گفت‌وگوی پزشک، و پنجره‌ی دیدن پرونده.
  * بدون قابلیت روشن یا با هر خطای سرور، هیچ چیزی نمی‌سازد.
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
+import useResponsive from "@/common/hooks/useResponsive";
+import useSheetHistory from "@/common/hooks/useSheetHistory";
 import { toPersianDigits } from "../../utils/persianDate";
 import {
   HEALTH_RECORD_KINDS,
@@ -19,6 +22,8 @@ import MeasurementTrend from "./MeasurementTrend";
 import { useHealthRecordGallery } from "./HealthRecordGallery";
 import { editVisitSummary, MEASUREMENT, restoreVisitSummary } from "../../api/healthRecordStandalone";
 import { toUserMessage } from "../../utils/userMessage";
+import { openConfirmModal } from "../../utils/modals";
+import { useBrowserBackToClose } from "../../hooks/useBrowserBackToClose";
 import Button from "@/common/components/atom/button";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import BackIcon from "@/common/components/icons/back";
@@ -31,8 +36,8 @@ import LockGlyph from "../../icons/LockIcon";
 const D = {
   sheet: "flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-white",
   root: "flex h-full flex-col bg-white text-sm leading-[1.8] text-slate-900",
-  scroll: "min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-1",
-  head: "flex items-center gap-3 border-b border-slate-100 px-3 pb-2 pt-2",
+  scroll: "min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-1",
+  head: "flex items-center gap-3 border-b border-slate-100 px-3 pb-2 pt-[calc(8px+env(safe-area-inset-top,0px))]",
   avatar: "flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-50 text-base font-bold text-slate-500",
   headMain: "min-w-0 flex-1",
   headName: "truncate text-[15px] font-bold text-slate-800",
@@ -100,7 +105,7 @@ const toList = (t) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
-/** پزشکِ همین گفتگو خلاصه‌ی ویزیت خودش را اصلاح می‌کند. متن اصلی در سرور می‌ماند. */
+/** پزشکِ همین گفت‌وگو خلاصه‌ی ویزیت خودش را اصلاح می‌کند. متن اصلی در سرور می‌ماند. */
 function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
   const s = entry.summary || {};
   const plan = s.plan || {};
@@ -127,6 +132,14 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
       setBusy(false);
     }
   };
+  const askRestore = () =>
+    openConfirmModal({
+      title: "برگشت به متن اصلی",
+      children: "اصلاحی که روی این خلاصه کرده‌اید برداشته می‌شود و متن اصلی برمی‌گردد.",
+      labels: { confirm: "برگشت به متن اصلی", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: () => run(() => restoreVisitSummary(ticketId), "متن اصلی برگشت."),
+    });
   if (!open) {
     return (
       <div className={D.editLinks}>
@@ -134,7 +147,7 @@ function DoctorSummaryEditor({ ticketId, entry, onSaved }) {
           اصلاح خلاصه
         </button>
         {entry.editedByDoctor && (
-          <button type="button" className={cn(D.link, D.linkQuiet)} disabled={busy} onClick={() => run(() => restoreVisitSummary(ticketId), "متن اصلی برگشت.")}>
+          <button type="button" className={cn(D.link, D.linkQuiet)} disabled={busy} onClick={askRestore}>
             برگشت به متن اصلی
           </button>
         )}
@@ -213,10 +226,10 @@ function sinceText(value) {
 function medSource(source) {
   if (!source || source.type === "self") return "خود بیمار گفته";
   if (source.type === "doctor_rx") return source.doctor_name ? `نسخه‌ی دکتر ${source.doctor_name}` : "نسخه‌ی پزشک";
-  return "از گفتگو";
+  return "از گفت‌وگو";
 }
 
-/** متن جست‌وجو: حروف عربی و ارقام فارسی یکی می‌شوند، نیم‌فاصله و فاصله نادیده. */
+/** متن جستجو: حروف عربی و ارقام فارسی یکی می‌شوند، نیم‌فاصله و فاصله نادیده. */
 function norm(t) {
   return String(t || "")
     .toLowerCase()
@@ -226,7 +239,7 @@ function norm(t) {
     .replace(/[‌\s]+/g, "");
 }
 
-/** همه‌ی متن‌های یک خلاصه، برای جست‌وجو. */
+/** همه‌ی متن‌های یک خلاصه، برای جستجو. */
 function deepText(v) {
   if (v == null) return "";
   if (typeof v === "string" || typeof v === "number") return String(v);
@@ -270,7 +283,7 @@ function useRecord(view) {
     const homework = sessions.length ? list(sessions[0].summary?.homework) : [];
     const pastHomework = fromSessions((s) => s.homework).filter((h) => !homework.includes(h));
     const prescribed = (view.prescriptions || []).filter((p) => !meds.some((m) => m.data?.name && String(p.drug).includes(m.data.name)));
-    // نوبت‌های پذیرش۲۴: نوبتِ آنلاینی که به همین گفتگوها وصل است جدا نشان داده نمی‌شود.
+    // نوبت‌های پذیرش۲۴: نوبتِ آنلاینی که به همین گفت‌وگوها وصل است جدا نشان داده نمی‌شود.
     const chatTickets = new Set(visits.map((v) => Number(v.ticketId)));
     const bookings = entries.filter((e) => e.kind === "visit" && !(e.data?.ticket_id != null && chatTickets.has(Number(e.data.ticket_id))));
     const eRx = entries.filter((e) => e.kind === "prescription" && !e.data?.draft);
@@ -546,7 +559,7 @@ function FilesTab({ view, rec, onOpenFile }) {
   ));
 }
 
-/** فهرست جست‌وجو: ویزیت، دارو، شاخص، بیماری و فایل. */
+/** فهرست جستجو: ویزیت، دارو، شاخص، بیماری و فایل. */
 function searchIndex(view, rec) {
   const out = [];
   for (const s of rec.visits) {
@@ -699,6 +712,8 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
     const v = view.summaries.find((s) => String(s.id) === String(openVisitId));
     return v ? { visit: v } : null;
   });
+  // Back در یک ویزیت یا شاخص به فهرست پرونده برمی‌گردد، نه بیرون از آن
+  useBrowserBackToClose(!!screen, () => setScreen(null), "hr-doctor-screen");
   const index = useMemo(() => searchIndex(view, rec), [view, rec]);
   const q = norm(query);
   const results = q ? index.filter((x) => x.n.includes(q)) : null;
@@ -799,7 +814,7 @@ export function DoctorHealthRecordPanel({ view, onClose, ticketId = null, onChan
             )}
             <label className={D.search}>
               <SearchIcon className="h-5 w-5" aria-hidden />
-              <input className={D.searchInput} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={psych ? "جست‌وجو در پرونده: «اضطراب»، «خواب»، «تمرین تنفس»…" : "جست‌وجو در پرونده: «TSH»، «سونو»، «متفورمین»…"} aria-label="جست‌وجو در پرونده" />
+              <input className={D.searchInput} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={psych ? "جستجو در پرونده: «اضطراب»، «خواب»، «تمرین تنفس»…" : "جستجو در پرونده: «TSH»، «سونو»، «متفورمین»…"} aria-label="جستجو در پرونده" />
             </label>
             {results ? (
               results.length ? (
@@ -873,8 +888,49 @@ export function DoctorHealthRecordChipFace({ status, itemCount = 0, busy = false
   );
 }
 
+/**
+ * On the phone the record is a page, not a sheet: its nested screens need the whole height. Same as the
+ * profile's ProfilePage (context/UserProfileModalContext): slides in from the back arrow's side, under the site's sheets.
+ */
+function RecordPage({ open, onClose, children }) {
+  const [present, setPresent] = useState(open);
+  const [shown, setShown] = useState(false);
+  useSheetHistory(open, onClose, "doctor-health-record");
+
+  useEffect(() => {
+    if (!open) {
+      setShown(false);
+      const timer = setTimeout(() => setPresent(false), 240);
+      return () => clearTimeout(timer);
+    }
+    setPresent(true);
+    let inner;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setShown(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [open]);
+
+  if (!present) return null;
+  return createPortal(
+    <div
+      className={cn(
+        "fixed inset-0 z-[950] flex flex-col overflow-hidden bg-white transition-transform duration-[240ms] ease-out",
+        shown ? "translate-x-0" : "-translate-x-full"
+      )}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+}
+
 export default function DoctorHealthRecordChip({ ticketId }) {
   const { enabled } = useHealthRecord();
+  const { isMobile } = useResponsive();
   const [view, setView] = useState(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -911,24 +967,32 @@ export default function DoctorHealthRecordChip({ ticketId }) {
     }
   };
 
+  const panel = view.status === "granted" && (
+    <div className={D.sheet} aria-label="پرونده‌ی سلامت">
+      <DoctorHealthRecordPanel view={view} onClose={() => setOpen(false)} ticketId={ticketId} onChanged={load} />
+    </div>
+  );
+
   return (
     <>
       <DoctorHealthRecordChipFace status={view.status} itemCount={view.itemCount} busy={busy} onAsk={ask} onOpen={() => setOpen(true)} />
-      <Modal
-        isOpen={open && view.status === "granted"}
-        onClose={() => setOpen(false)}
-        name="doctor-health-record"
-        noHeader
-        noLine
-        fullScreen
-        bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
-      >
-        {view.status === "granted" && (
-          <div className={D.sheet} aria-label="پرونده‌ی سلامت">
-            <DoctorHealthRecordPanel view={view} onClose={() => setOpen(false)} ticketId={ticketId} onChanged={load} />
-          </div>
-        )}
-      </Modal>
+      {isMobile ? (
+        <RecordPage open={open && view.status === "granted"} onClose={() => setOpen(false)}>
+          {panel}
+        </RecordPage>
+      ) : (
+        <Modal
+          isOpen={open && view.status === "granted"}
+          onClose={() => setOpen(false)}
+          name="doctor-health-record"
+          noHeader
+          noLine
+          fullScreen
+          bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
+        >
+          {panel}
+        </Modal>
+      )}
     </>
   );
 }

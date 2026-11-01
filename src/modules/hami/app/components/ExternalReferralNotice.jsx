@@ -4,7 +4,7 @@ import { getExternalReferralStatus } from "../api/externalReferral";
 /**
  * نوار هشدار بالای صفحه‌ی پاسخ اتوماتیک. فقط وقتی سرور پیامی داشته باشد دیده می‌شود.
  * موضوع پیام‌های داخل خودِ چت دیگر اینجا نیست: آن‌ها از این به بعد یک پیام واقعی
- * و خصوصی در همان گفتگو هستند، نه یک نوار جدا.
+ * و خصوصی در همان گفت‌وگو هستند، نه یک نوار جدا.
  */
 export default function ExternalReferralNotice({ refreshKey = 0 }) {
   const [status, setStatus] = useState(null);

@@ -12,6 +12,11 @@
     contain: layout style;
   }
 
+  /* while the chat is being placed every row has its real height, not this estimate */
+  .chat-page__list--pre-reveal .message-item {
+    content-visibility: visible;
+  }
+
   .chats-list__item.modern-ticket-item,
   .chats-list-skeleton__item {
     content-visibility: auto;
@@ -20,9 +25,13 @@
   }
 }
 
-.message-list,
-.chats-list {
+.message-list {
   contain: layout style;
+}
+
+/* No layout containment here: it would make the list the containing block of the fixed selection bar. */
+.chats-list {
+  contain: style;
 }
 
 .chat-page__list {

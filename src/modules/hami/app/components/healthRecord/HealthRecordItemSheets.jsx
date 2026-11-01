@@ -1,13 +1,15 @@
 /**
  * کارهای یک مورد پرونده: «فرستادن برای پزشک»، و پشت «بیشتر…» پنهان کردن، پس گرفتن، جابه‌جا و حذف.
  * item = { ref, title, sub } — ref همان نشانی کوتاه سرور است (api/healthRecordShare.js).
- * سرور خودش مورد و گفتگو را می‌سنجد. این‌جا فقط انتخاب ساخته می‌شود.
+ * سرور خودش مورد و گفت‌وگو را می‌سنجد. این‌جا فقط انتخاب ساخته می‌شود.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import AppSheetModal from "../AppSheetModal";
 import { fetchShareTargets, setItemVisibility, shareItem } from "../../api/healthRecordShare";
-import Button from "@/common/components/atom/button";
+import ViolationModalHeader from "../ViolationModalHeader";
+import { SettingsButton, SettingsInput, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { LoadFailed, RowsSkeleton, RowSwitch } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
 import { toUserMessage } from "../../utils/userMessage";
 import { getAvatarColorForUser, getAvatarInitials } from "../UserAvatar";
@@ -84,9 +86,23 @@ export function ItemActionsSheet({ open, item, shares = [], onClose, onSend, onH
   );
 }
 
-/** «برای چه کسی بفرستم؟» — پزشک‌هایی که با آن‌ها گفتگو دارید، تازه‌ترین اول. */
+/** آواتار پزشک در جای آیکون ردیف. */
+const doctorAvatar = (t) =>
+  function DoctorAvatar() {
+    return (
+      <span className={cn(HR.miniAvatar, HR.hrsAvatar)} style={{ background: getAvatarColorForUser(t.provider_remote_id) }} aria-hidden>
+        {getAvatarInitials(t.name || "پ")}
+      </span>
+    );
+  };
+
+const SheetActions = ({ children }) => <div className="flex shrink-0 flex-col gap-2 pb-[max(14px,env(safe-area-inset-bottom,0px))] pt-3">{children}</div>;
+
+/** «برای چه کسی بفرستم؟» — پزشک‌هایی که با آن‌ها گفت‌وگو دارید، تازه‌ترین اول. */
 export function SendToDoctorSheet({ open, item, onClose, onSent }) {
   const [targets, setTargets] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -94,13 +110,14 @@ export function SendToDoctorSheet({ open, item, onClose, onSent }) {
   useEffect(() => {
     if (!open) return undefined;
     let alive = true;
+    setFailed(false);
     fetchShareTargets()
       .then((list) => alive && setTargets(Array.isArray(list) ? list : []))
-      .catch(() => alive && setTargets([]));
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, attempt]);
 
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
@@ -135,44 +152,48 @@ export function SendToDoctorSheet({ open, item, onClose, onSent }) {
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className={HR.sheet}
-      header={<SheetHead title="برای چه کسی بفرستم؟" onClose={onClose} />}
+      grouped
+      header={<ViolationModalHeader title="برای چه کسی بفرستم؟" subtitle={item?.title} onClose={onClose} />}
       footer={
-        <div className={HR.sheetFoot}>
-          <Button block disabled={!picked || busy} onClick={send}>
-            {busy ? "در حال فرستادن…" : "فرستادن"}
-          </Button>
-        </div>
+        <SheetActions>
+          <SettingsButton disabled={!picked} loading={busy} onClick={send}>
+            فرستادن
+          </SettingsButton>
+        </SheetActions>
       }
     >
-      <div className={HR.hrs} dir="rtl">
-        {item?.title && <p className={cn(HR.hrsNote, HR.hrsNoteTop)}>{item.title}</p>}
-        {(targets?.length || 0) > 6 && <input className={cn(HR.input, HR.hrsSearch)} type="search" placeholder="جست‌وجوی نام پزشک" value={q} onChange={(e) => setQ(e.target.value)} />}
-        {targets == null && <p className={HR.hrsNote}>در حال باز کردن…</p>}
-        {targets != null && targets.length === 0 && <p className={HR.hrsNote}>هنوز با پزشکی گفتگو نکرده‌اید.</p>}
-        <ul className={HR.hrsVisits} role="radiogroup">
-          {shown.map((t) => (
-            <li key={t.provider_remote_id}>
-              <label className={HR.hrsVisit}>
-                <input className={HR.hrsCheck} type="radio" name="hr-send-target" checked={picked?.provider_remote_id === t.provider_remote_id} onChange={() => setPicked(t)} />
-                <span
-                  className={cn(HR.miniAvatar, HR.hrsAvatar)}
-                  style={{
-                    background: getAvatarColorForUser(t.provider_remote_id),
-                  }}
-                  aria-hidden
-                >
-                  {getAvatarInitials(t.name || "پ")}
-                </span>
-                <span className={HR.hrsVisitMain}>
-                  <span className={HR.hrsVisitTitle}>{doctorLabel(t.name)}</span>
-                  {t.last_at && <span className={HR.hrsSub}>آخرین گفتگو {formatRecordDate(t.last_at)}</span>}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p className={HR.hrsNote}>پیامی در گفتگو با همین پزشک فرستاده می‌شود و فقط همین مورد را می‌بیند.</p>
+      <div className="flex flex-col gap-3 pb-1">
+        {failed ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+        ) : targets == null ? (
+          <RowsSkeleton rows={3} />
+        ) : targets.length === 0 ? (
+          <SettingsSection>
+            <p className="m-0 px-[18px] py-4 text-center text-[14px] leading-6 text-[#767c86]">هنوز با پزشکی گفت‌وگو نکرده‌اید.</p>
+          </SettingsSection>
+        ) : (
+          <>
+            {targets.length > 6 && (
+              <SettingsSection>
+                <SettingsInput type="search" aria-label="جستجوی نام پزشک" placeholder="جستجوی نام پزشک" value={q} onValueChange={setQ} />
+              </SettingsSection>
+            )}
+            <SettingsSection dividers={false} footer="پیامی در گفت‌وگو با همین پزشک فرستاده می‌شود و فقط همین مورد را می‌بیند.">
+              <div role="radiogroup" aria-label="پزشک">
+                {shown.map((t) => (
+                  <SettingsRow
+                    key={t.provider_remote_id}
+                    icon={doctorAvatar(t)}
+                    title={doctorLabel(t.name)}
+                    subtitle={t.last_at ? `آخرین گفت‌وگو ${formatRecordDate(t.last_at)}` : undefined}
+                    onClick={() => setPicked(t)}
+                    end={<SettingsRadio checked={picked?.provider_remote_id === t.provider_remote_id} />}
+                  />
+                ))}
+              </div>
+            </SettingsSection>
+          </>
+        )}
       </div>
     </AppSheetModal>
   );
@@ -218,59 +239,42 @@ export function HideFromDoctorsSheet({ open, item, grants = [], current, onClose
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className={HR.sheet}
-      header={<SheetHead title="پنهان از پزشک‌ها" onClose={onClose} />}
+      grouped
+      header={<ViolationModalHeader title="پنهان از پزشک‌ها" subtitle={item?.title} onClose={onClose} />}
       footer={
-        <div className={cn(HR.sheetFoot, HR.hrsFoot)}>
-          <Button block disabled={!canSave || busy} onClick={() => save(mode === "all" ? "all" : ids)}>
+        <SheetActions>
+          <SettingsButton disabled={!canSave} loading={busy} onClick={() => save(mode === "all" ? "all" : ids)}>
             پنهان کن
-          </Button>
+          </SettingsButton>
           {hiddenNow && (
-            <Button block variant="secondary" disabled={busy} onClick={() => save("none")}>
+            <SettingsButton variant="plain" disabled={busy} onClick={() => save("none")}>
               دوباره نشان بده
-            </Button>
+            </SettingsButton>
           )}
-        </div>
+        </SheetActions>
       }
     >
-      <div className={HR.hrs} dir="rtl">
-        {item?.title && <p className={cn(HR.hrsNote, HR.hrsNoteTop)}>{item.title}</p>}
-        <ul className={HR.hrsVisits} role="radiogroup">
-          <li>
-            <label className={HR.hrsVisit}>
-              <input className={HR.hrsCheck} type="radio" name="hr-hide-mode" checked={mode === "all"} onChange={() => setMode("all")} />
-              <span className={HR.hrsVisitMain}>
-                <span className={HR.hrsVisitTitle}>همه‌ی پزشک‌ها</span>
-                <span className={HR.hrsSub}>پزشک‌هایی که بعداً اجازه بگیرند هم نمی‌بینند</span>
-              </span>
-            </label>
-          </li>
-          {grants.length > 0 && (
-            <li>
-              <label className={HR.hrsVisit}>
-                <input className={HR.hrsCheck} type="radio" name="hr-hide-mode" checked={mode === "some"} onChange={() => setMode("some")} />
-                <span className={HR.hrsVisitMain}>
-                  <span className={HR.hrsVisitTitle}>فقط پزشک‌های مشخص</span>
-                </span>
-              </label>
-            </li>
-          )}
-        </ul>
+      <div className="flex flex-col gap-3 pb-1">
+        <SettingsSection dividers={false} footer="پزشک‌هایی که بعداً اجازه بگیرند هم نمی‌بینند. در پرونده‌ی خودتان سر جایش می‌ماند.">
+          <div role="radiogroup" aria-label="پنهان از چه کسی">
+            <SettingsRow title="همه‌ی پزشک‌ها" onClick={() => setMode("all")} end={<SettingsRadio checked={mode === "all"} />} />
+            {grants.length > 0 && (
+              <SettingsRow title="فقط پزشک‌های مشخص" onClick={() => setMode("some")} end={<SettingsRadio checked={mode === "some"} />} />
+            )}
+          </div>
+        </SettingsSection>
         {mode === "some" && (
-          <ul className={cn(HR.hrsVisits, HR.hrsVisitsNested)}>
+          <SettingsSection title="پزشک‌ها">
             {grants.map((g) => (
-              <li key={g.id}>
-                <label className={HR.hrsVisit}>
-                  <input className={HR.hrsCheck} type="checkbox" checked={ids.includes(g.id)} onChange={() => toggle(g.id)} />
-                  <span className={HR.hrsVisitMain}>
-                    <span className={HR.hrsVisitTitle}>{doctorLabel(g.grantee_name)}</span>
-                  </span>
-                </label>
-              </li>
+              <SettingsRow
+                key={g.id}
+                title={doctorLabel(g.grantee_name)}
+                onClick={() => toggle(g.id)}
+                end={<RowSwitch checked={ids.includes(g.id)} label={doctorLabel(g.grantee_name)} onChange={() => toggle(g.id)} />}
+              />
             ))}
-          </ul>
+          </SettingsSection>
         )}
-        <p className={HR.hrsNote}>در پرونده‌ی خودتان سر جایش می‌ماند.</p>
       </div>
     </AppSheetModal>
   );

@@ -5,7 +5,10 @@ import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
-import { Link } from "../router";
+import Switch from "@/common/components/atom/switch";
+import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { Link, useNavigate } from "../router";
+import { openConfirmModal } from "../utils/modals";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import ExpandIcon from "../icons/ExpandIcon";
@@ -61,7 +64,7 @@ const HR_CHIP_BASE =
 
 // چیپ‌ها (ticket-data-tags__chip برای closest() و DoctorHealthRecordChip می‌ماند)
 const CHIP =
-  "ticket-data-tags__chip inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-[9px] py-1 text-[10px] font-medium transition-colors duration-200 active:scale-[0.98] md:px-[11px] md:py-[5px] md:text-[11px] [font-feature-settings:'ss02']";
+  "ticket-data-tags__chip relative inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-full border border-transparent px-[9px] py-1 text-[10px] font-medium transition-colors duration-200 active:scale-[0.98] before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] md:px-[11px] md:py-[5px] md:text-[11px] [font-feature-settings:'ss02']";
 const CHIP_SOFT = "border-primary/10 bg-white text-slate-600 hover:border-primary/20 hover:text-slate-800";
 const CHIP_ACTION = "border-primary/20 bg-primary/10 font-semibold text-primary hover:border-primary/30 hover:bg-primary/15";
 const CHIP_LINK = "border-primary/20 bg-white text-primary hover:border-primary/30 hover:bg-primary/5";
@@ -234,6 +237,7 @@ function normalizeTicketData(raw) {
       if (field.buttonText && field.url) {
         buttons.push({
           key: `btn-${section.title}-${buttons.length}`,
+          type: "button",
           buttonText: field.buttonText,
           url: field.url,
           style: field.style || "secondary",
@@ -437,6 +441,17 @@ function getPlainTextContent(value) {
     .trim();
 }
 
+/** Value of a row in the info sheet: allowed HTML drawn like the popover draws it, never as raw tags. */
+function InfoRowValue({ value, onImageClick }) {
+  const html = parseAllowedHtmlContent(value, onImageClick);
+  if (!html) return getPlainTextContent(value);
+  return (
+    <span className="flex flex-col gap-1" onClick={html.images.length ? (e) => e.stopPropagation() : undefined}>
+      {html.nodes}
+    </span>
+  );
+}
+
 export default function TicketDataTags({
   ticketId,
   ticket,
@@ -496,6 +511,8 @@ export default function TicketDataTags({
   const [confirmBusy, setConfirmBusy] = useState(false);
   const scrollRef = useRef(null);
   const lastMatchedEditorTextRef = useRef("");
+  const cancelBookingBusyRef = useRef(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     let cancelled = false;
@@ -545,7 +562,7 @@ export default function TicketDataTags({
       return normalizedData;
     } catch (err) {
       console.error("Failed to fetch ticket data:", err);
-      setInfoError("اطلاعات گفتگو در دسترس نیست");
+      setInfoError("اطلاعات گفت‌وگو در دسترس نیست");
       return null;
     } finally {
       if (showGlobalLoading) {
@@ -877,22 +894,25 @@ export default function TicketDataTags({
   }, []);
 
   const handleCancelBooking = useCallback(async () => {
-    if (!ticketId) return;
+    // the dialog stays open until this ends: a second tap must not send it twice
+    if (!ticketId || cancelBookingBusyRef.current) return;
+    cancelBookingBusyRef.current = true;
     setCancellingBooking(true);
     try {
       const res = await cancelTicketBooking(ticketId);
       showSuccessToast(res?.message || "نوبت لغو شد.");
       setBookingCancelled(true);
-      // کش ۲۴ساعته‌ی اطلاعات گفتگو هنوز «لغو نشده» می‌گوید؛ با دوباره‌خواندن، حالت لغو ماندگار می‌شود
+      // کش ۲۴ساعته‌ی اطلاعات گفت‌وگو هنوز «لغو نشده» می‌گوید؛ با دوباره‌خواندن، حالت لغو ماندگار می‌شود
       fetchTicketData({ skipCache: true, clearExisting: false, showGlobalLoading: false });
     } catch (err) {
       showErrorToast(err instanceof Error ? err.message : "لغو نوبت انجام نشد.");
     } finally {
+      cancelBookingBusyRef.current = false;
       setCancellingBooking(false);
     }
   }, [ticketId, fetchTicketData]);
 
-  // صفحه‌ی اطلاعات گفتگو (لمس عنوان گفتگو)، به‌جای نوار اطلاعات پایین صفحه
+  // صفحه‌ی اطلاعات گفت‌وگو (لمس عنوان گفت‌وگو)، به‌جای نوار اطلاعات پایین صفحه
   const [infoSheet, setInfoSheet] = useState(null);
   useEffect(() => {
     const open = (ev) => {
@@ -953,7 +973,7 @@ export default function TicketDataTags({
     setChatInfo({ ticketId: ticketId != null ? String(ticketId) : null, todayAppointment: findTodayAppointment(infoTags) });
   }, [ticketId, infoTags]);
 
-  // تماس صوتی: دکمه‌ی هدر باید بداند تماس امن برای این گفتگو هست یا نه
+  // تماس صوتی: دکمه‌ی هدر باید بداند تماس امن برای این گفت‌وگو هست یا نه
   useEffect(() => {
     setSafeCallAvailable(
       ticketId,
@@ -969,7 +989,7 @@ export default function TicketDataTags({
         (b) => (b.type === "bookSafeCall" || b.type === "marhamSafeCall") && b.uuid
       );
       if (btn) handleTagClick({ type: btn.type, uuid: btn.uuid });
-      else showWarningToast("تماس امن برای این گفتگو فعال نیست.");
+      else showWarningToast("تماس امن برای این گفت‌وگو فعال نیست.");
     };
   });
   useEffect(() => {
@@ -1055,7 +1075,6 @@ export default function TicketDataTags({
         children: "این نوبت لغو و وجه آن به بیمار بازمی‌گردد. این کار برگشت‌پذیر نیست.",
         labels: { confirm: "لغو نوبت", cancel: "انصراف" },
         confirmProps: { color: "red" },
-        zIndex: 100000,
         onConfirm: handleCancelBooking,
       });
     }
@@ -1247,6 +1266,12 @@ export default function TicketDataTags({
     !hasQr &&
     !qrLoading &&
     !showIntakeSummary;
+  const bookingGone = bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled);
+  const openChatSetting = (path) => {
+    setInfoSheet(null);
+    closeProfile();
+    navigate(path);
+  };
   const popoverAllowedHtml =
     popover && !editingQr
       ? parseAllowedHtmlContent(
@@ -1261,13 +1286,13 @@ export default function TicketDataTags({
         className={classNames(
           "ticket-data-tags__wrapper relative flex w-full min-w-0 shrink-0 flex-col items-end gap-1 md:gap-1.5",
           !isOpen && "!hidden")}
-        aria-label="ابزارهای گفتگو"
+        aria-label="ابزارهای گفت‌وگو"
       >
         {pageRefreshing && (
           <div
             className="pointer-events-none absolute start-2 top-2 z-[2] inline-flex size-6 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm md:start-2.5 md:top-2.5 md:size-7"
             aria-live="polite"
-            aria-label="در حال به‌روزرسانی اطلاعات گفتگو"
+            aria-label="در حال به‌روزرسانی اطلاعات گفت‌وگو"
           >
             <Spinner />
           </div>
@@ -1535,11 +1560,11 @@ export default function TicketDataTags({
               <Link
                 to="/chats/settings/chat-lifecycle"
                 className={classNames(CHIP, CHIP_ACTION, "gap-1 no-underline md:gap-1.5")}
-                title="تنظیمات بستن گفتگو"
-                aria-label="تنظیمات بستن گفتگو"
+                title="تنظیمات بستن گفت‌وگو"
+                aria-label="تنظیمات بستن گفت‌وگو"
               >
                 <LockIcon className="size-4" aria-hidden />
-                <span>تنظیمات بستن گفتگو</span>
+                <span>تنظیمات بستن گفت‌وگو</span>
               </Link>
             )}
             {onClose && (
@@ -1716,10 +1741,10 @@ export default function TicketDataTags({
         const body = infoSheet && (
             <div
               className={classNames("text-[#222]", profileUserId != null ? "overflow-hidden rounded-[14px] bg-white pb-1" : "pb-[max(14px,env(safe-area-inset-bottom))] pt-2")}
-              aria-label="اطلاعات گفتگو"
+              aria-label="اطلاعات گفت‌وگو"
               dir="rtl"
             >
-              <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">اطلاعات نوبت</div>
+              <SettingsSection title="اطلاعات نوبت">
               {tagsLoading ? (
                 <div className="px-4 py-2.5 text-[12.5px] text-slate-500">در حال بارگیری...</div>
               ) : infoError ? (
@@ -1727,7 +1752,7 @@ export default function TicketDataTags({
                   بارگیری نشد. دوباره تلاش کنید
                 </button>
               ) : infoTags.length === 0 ? (
-                <div className="px-4 py-2.5 text-[12.5px] text-slate-500">اطلاعاتی برای این گفتگو نیست.</div>
+                <div className="px-4 py-2.5 text-[12.5px] text-slate-500">اطلاعاتی برای این گفت‌وگو نیست.</div>
               ) : (
                 infoTags.map((tg) => {
                   const copyState = sheetCopy.key === tg.key ? sheetCopy.state : null;
@@ -1752,7 +1777,7 @@ export default function TicketDataTags({
                       <span className="min-w-0 [overflow-wrap:anywhere]" data-clarity-mask="True">
                         {tg.label === "کد ملی"
                           ? String(tg.value ?? "").replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d])
-                          : tg.value}
+                          : <InfoRowValue value={tg.value} onImageClick={onOpenImageGallery} />}
                       </span>
                       <span
                         className={classNames(
@@ -1804,43 +1829,72 @@ export default function TicketDataTags({
                   </div>
                 ))}
               {infoButtons.some((b) => b.type === "cancelBooking") && (
-                <button
-                  type="button"
-                  className="mx-[18px] my-2.5 flex h-11 w-[calc(100%-36px)] cursor-pointer items-center justify-center rounded-[12px] border-0 bg-[#F2F2F2] text-[15px] font-medium text-red-500 disabled:cursor-default disabled:text-[#8a8a8a]"
-                  disabled={cancellingBooking || bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled)}
-                  onClick={() => handleTagClick({ type: "cancelBooking" })}
-                >
-                  {bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled) ? "این نوبت لغو شده" : cancellingBooking ? "در حال لغو..." : "لغو این نوبت"}
-                </button>
+                <SettingsRow
+                  title={bookingGone ? "این نوبت لغو شده" : cancellingBooking ? "در حال لغو..." : "لغو این نوبت"}
+                  tone={bookingGone ? "default" : "danger"}
+                  onClick={bookingGone || cancellingBooking ? undefined : () => handleTagClick({ type: "cancelBooking" })}
+                />
               )}
+              </SettingsSection>
               {infoButtons.some((b) => b.type === "button" && b.url) && (
-                <>
-                  <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">پیوندها</div>
+                <SettingsSection title="پیوندها">
                   {infoButtons
                     .filter((b) => b.type === "button" && b.url)
                     .map((b, i) => (
-                      <a key={`l-${i}`} className={INFO_ROW + " cursor-pointer text-primary"} href={b.url} target="_blank" rel="noopener noreferrer">
-                        {b.label || b.title || "باز کردن"}
-                      </a>
+                      <SettingsRow
+                        key={`l-${i}`}
+                        title={b.buttonText || "باز کردن"}
+                        tone="accent"
+                        onClick={() => handleTagClick({ type: "button", url: b.url })}
+                      />
                     ))}
-                </>
+                </SettingsSection>
               )}
               {showIntakeSummary && (
-                <>
-                  <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">پذیرش هوشمند</div>
-                  <button
-                    type="button"
-                    className={INFO_ROW + " cursor-pointer text-primary"}
+                <SettingsSection title="پذیرش هوشمند">
+                  <SettingsRow
+                    title="مشاهده‌ی خلاصه‌ی دستیار"
+                    tone="accent"
                     onClick={() => {
                       setInfoSheet(null);
                       closeProfile();
                       setIntakeSummaryOpen(true);
                     }}
-                  >
-                    مشاهده‌ی خلاصه‌ی دستیار
-                  </button>
-                </>
+                  />
+                </SettingsSection>
               )}
+              {(typeof sendOnEnter === "boolean" && onToggleSendOnEnter) || showCopilotToggle || canAccessAssigneeSettings ? (
+                <SettingsSection title="تنظیمات گفت‌وگو">
+                  {typeof sendOnEnter === "boolean" && onToggleSendOnEnter && (
+                    <SettingsRow
+                      title="ارسال با Enter"
+                      end={<Switch role="switch" aria-label="ارسال با Enter" checked={sendOnEnter} onChange={onToggleSendOnEnter} />}
+                    />
+                  )}
+                  {showCopilotToggle && (
+                    <SettingsRow
+                      title="پیشنهاد پاسخ"
+                      subtitle={!clinicalCopilotEnabled && clinicalCopilotAutoDisabled ? "به‌خاطر عدم استفاده خاموش شد" : undefined}
+                      end={
+                        <Switch
+                          role="switch"
+                          aria-label="پیشنهاد پاسخ"
+                          checked={clinicalCopilotEnabled}
+                          disabled={copilotToggleSaving}
+                          onChange={onToggleClinicalCopilot}
+                        />
+                      }
+                    />
+                  )}
+                  {canAccessAssigneeSettings && (
+                    <>
+                      <SettingsRow title="تنظیمات پاسخ اتوماتیک" onClick={() => openChatSetting("/chats/settings/auto-reply")} />
+                      <SettingsRow title="تنظیمات دستیار هوشمند" onClick={() => openChatSetting("/chats/settings/smart-assistant")} />
+                      <SettingsRow title="تنظیمات بستن گفت‌وگو" onClick={() => openChatSetting("/chats/settings/chat-lifecycle")} />
+                    </>
+                  )}
+                </SettingsSection>
+              ) : null}
               <div className={classNames("px-3 pt-1.5", HR_CHIP_BASE)}>
                 <DoctorHealthRecordChip ticketId={ticketId} />
               </div>
@@ -1854,62 +1908,54 @@ export default function TicketDataTags({
         );
       })()}
       {/* افزودن پاسخ سریع — شیت سایت؛ نوار بالا (انصراف/ذخیره) خودش سربرگ است */}
-      <Modal name="quick-reply-edit" isOpen={!!showAddQrModal} onClose={() => setShowAddQrModal(false)} noHeader bodyClassName="!p-0">
+      <Modal
+        name="quick-reply-edit"
+        isOpen={!!showAddQrModal}
+        onClose={() => setShowAddQrModal(false)}
+        title={addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}
+      >
         {showAddQrModal && (
-            <div
-              className="pb-[max(14px,env(safe-area-inset-bottom))] text-slate-900"
-              aria-label={addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}
+            <form
+              className="flex flex-col gap-3"
               dir="rtl"
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCreateQuickReply();
+              }}
             >
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <button type="button" className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-[15px] text-primary" onClick={() => setShowAddQrModal(false)}>
-                  انصراف
-                </button>
-                <span className="text-[17px] font-semibold">{addQrForm.id ? "ویرایش پاسخ سریع" : "پاسخ سریع تازه"}</span>
-                <button
-                  type="button"
-                  className="cursor-pointer border-0 bg-transparent px-0.5 py-1 text-[15px] font-semibold text-primary disabled:cursor-default disabled:text-slate-300"
-                  onClick={handleCreateQuickReply}
-                  disabled={addQrSaving || !addQrForm.shortcut?.trim() || !addQrForm.content?.trim()}
-                >
-                  {addQrSaving ? "…" : "ذخیره"}
-                </button>
-              </div>
-              <label className="block px-4 pt-3.5">
-                <span className="mb-1 block text-[13px] font-medium text-primary">میانبر</span>
-                <span className="flex items-center border-b border-slate-200 pb-1 focus-within:border-b-2 focus-within:border-primary">
-                  <span className="me-0.5 text-[17px] font-bold text-primary" aria-hidden>/</span>
-                  <input
-                    className="min-w-0 flex-1 border-0 bg-transparent py-0.5 text-base text-inherit outline-none focus-visible:outline-none"
-                    type="text"
-                    value={addQrForm.shortcut}
-                    onChange={(e) =>
-                      setAddQrForm((p) => ({ ...p, shortcut: e.target.value.replace(/^\/+/, "") }))
-                    }
-                    placeholder="مثلاً پیگیری"
-                    maxLength={40}
-                    autoFocus={!addQrForm.shortcut}
-                  />
-                </span>
-              </label>
-              <label className="block px-4 pt-3.5">
-                <span className="mb-1 block text-[13px] font-medium text-primary">متن پیام</span>
-                <textarea
-                  className="box-border block w-full resize-none rounded-none border-0 border-b border-slate-200 bg-transparent px-0 py-1.5 text-[15px] leading-[1.7] text-inherit outline-none focus:border-b-2 focus:border-primary focus-visible:outline-none"
-                  value={addQrForm.content}
-                  onChange={(e) => setAddQrForm((p) => ({ ...p, content: e.target.value }))}
-                  placeholder="متنی که با این میانبر داخل خانه‌ی پیام می‌نشیند"
-                  rows={4}
+              <div className="overflow-hidden rounded-[14px] bg-[#F2F2F2]">
+                <SettingsInput
+                  aria-label="میانبر"
+                  value={addQrForm.shortcut}
+                  onValueChange={(next) => setAddQrForm((p) => ({ ...p, shortcut: next.replace(/^\/+/, "") }))}
+                  placeholder="میانبر، مثلاً پیگیری"
+                  maxLength={40}
+                  autoFocus={!addQrForm.shortcut}
+                  disabled={addQrSaving}
                 />
-              </label>
+                <label className="flex min-h-[48px] px-4 py-3">
+                  <textarea
+                    className="min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-[1.7] text-[#222] outline-none placeholder:text-[#a3a3a3] focus:outline-none focus-visible:outline-none"
+                    aria-label="متن پیام"
+                    value={addQrForm.content}
+                    onChange={(e) => setAddQrForm((p) => ({ ...p, content: e.target.value }))}
+                    placeholder="متن پیام"
+                    rows={4}
+                    disabled={addQrSaving}
+                  />
+                </label>
+              </div>
               {addQrError ? (
-                <p className="m-0 px-4 pt-2.5 text-xs leading-[1.8] text-red-600">{addQrError}</p>
+                <p className="m-0 px-1 text-[13px] leading-5 text-red-500">{addQrError}</p>
               ) : (
-                <p className="m-0 px-4 pt-2.5 text-xs leading-[1.8] text-slate-500 [&_b]:text-primary">
-                  در هر گفتگو با نوشتن <b>/{addQrForm.shortcut?.trim() || "میانبر"}</b> همین متن داخل خانه‌ی پیام می‌نشیند.
+                <p className="m-0 px-1 text-[12px] leading-[18px] text-[#8a8a8a]">
+                  در هر گفت‌وگو با نوشتن /{addQrForm.shortcut?.trim() || "میانبر"} همین متن داخل خانه‌ی پیام می‌نشیند.
                 </p>
               )}
-            </div>
+              <SettingsButton type="submit" loading={addQrSaving} disabled={!addQrForm.shortcut?.trim() || !addQrForm.content?.trim()}>
+                ذخیره
+              </SettingsButton>
+            </form>
         )}
       </Modal>
 
@@ -1917,25 +1963,14 @@ export default function TicketDataTags({
       <Modal name="confirm" isOpen={!!confirmDialog} onClose={() => setConfirmDialog(null)} title={confirmDialog?.title}>
         {confirmDialog && (
             <div role="alertdialog" aria-label={confirmDialog.title} dir="rtl">
-              <div className="text-sm leading-[1.7] text-slate-600">{confirmDialog.message}</div>
-              <div className="mt-5 flex justify-end gap-2">
-                <button
-                  type="button"
-                  className="h-10 cursor-pointer rounded-lg border-0 bg-transparent px-4 text-sm font-medium text-slate-600 hover:bg-slate-100"
-                  onClick={() => setConfirmDialog(null)}
-                >
-                  {confirmDialog.cancelLabel}
-                </button>
-                <button
-                  type="button"
-                  className={classNames(
-                    "h-10 cursor-pointer rounded-lg border-0 px-4 text-sm font-semibold text-white disabled:opacity-60",
-                    confirmDialog.danger ? "bg-red-600 hover:bg-red-700" : "bg-primary hover:bg-[#2f55e6]")}
-                  onClick={runConfirm}
-                  disabled={confirmBusy}
-                >
+              <p className="m-0 text-[15px] leading-7 text-[#222]">{confirmDialog.message}</p>
+              <div className="mt-4 flex flex-col gap-1">
+                <SettingsButton className={confirmDialog.danger ? "!bg-red-500" : undefined} loading={confirmBusy} onClick={runConfirm}>
                   {confirmDialog.confirmLabel}
-                </button>
+                </SettingsButton>
+                <SettingsButton variant="plain" onClick={() => setConfirmDialog(null)} disabled={confirmBusy}>
+                  {confirmDialog.cancelLabel}
+                </SettingsButton>
               </div>
             </div>
         )}

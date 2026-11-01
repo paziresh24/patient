@@ -201,8 +201,9 @@ export default function VideoModal({
   const handleKeyDown = useCallback(
     (e) => {
       if (e.key === "Escape") requestClose();
-      else if (e.key === "ArrowRight") onNext();
-      else if (e.key === "ArrowLeft") onPrev();
+      // در راست‌به‌چپ، بعدی سمت چپ است
+      else if (e.key === "ArrowLeft") onNext();
+      else if (e.key === "ArrowRight") onPrev();
       else if (e.key === " " || e.key === "k") {
         e.preventDefault();
         const el = videoRef.current;
@@ -428,7 +429,7 @@ export default function VideoModal({
         <>
           <button
             type="button"
-            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
+            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
             onClick={(e) => {
               e.stopPropagation();
               onPrev();
@@ -436,11 +437,11 @@ export default function VideoModal({
             disabled={currentIndex <= 0}
             aria-label="ویدیوی قبلی"
           >
-            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden />
+            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden />
           </button>
           <button
             type="button"
-            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
+            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
             onClick={(e) => {
               e.stopPropagation();
               onNext();
@@ -448,7 +449,7 @@ export default function VideoModal({
             disabled={currentIndex >= videos.length - 1}
             aria-label="ویدیوی بعدی"
           >
-            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden />
+            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden />
           </button>
         </>
       )}

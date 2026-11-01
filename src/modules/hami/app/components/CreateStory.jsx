@@ -4,14 +4,15 @@
 
 import Loading from "@/common/components/atom/loading";
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useNavigate } from "../router";
 import { createStory, fetchStoryPostCapability } from "../api/stories";
 import { fetchAuthMe, getUserRemoteId } from "../api/authMe";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
-import { SettingsButton, SettingsInput } from "@/common/components/settings/settingsList";
+import { SettingsActionRow, SettingsButton, SettingsInput, SettingsSection } from "@/common/components/settings/settingsList";
 import { SettingsTextArea } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
+import { RefreshCw } from "lucide-react";
+import { openConfirmModal, usePageBack } from "../utils/modals";
 import StoryPhotoRulesModal from "./StoryPhotoRulesModal";
 import {
   STORY_PHOTO_RULES,
@@ -125,7 +126,7 @@ const ROOT_CLS =
   "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-[#e8e8e8] h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-slate-900";
 const ROOT_LIGHT_CLS =
   "flex flex-col max-w-full min-h-0 overflow-x-hidden overflow-y-auto box-border text-slate-900 h-[var(--viewport-height,100dvh)] max-h-[var(--viewport-height,100dvh)] bg-slate-100";
-const HEADER_CLS = "flex items-center justify-between gap-3 pb-3 pt-[calc(12px+env(safe-area-inset-top,0px))] ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 min-w-0 h-14";
+const HEADER_CLS = "box-content flex items-center justify-between gap-1 pt-[env(safe-area-inset-top,0px)] ps-[calc(4px+env(safe-area-inset-left,0px))] pe-[calc(4px+env(safe-area-inset-right,0px))] shrink-0 min-w-0 h-14";
 const HEADER_TITLE_CLS = "flex-1 min-w-0 text-center text-base font-medium truncate";
 const ICON_BTN_CLS =
   "inline-flex items-center justify-center shrink-0 w-12 h-12 rounded-full border-0 bg-transparent cursor-pointer text-white active:bg-white/10 transition-colors";
@@ -133,7 +134,6 @@ const SEND_BTN_CLS =
   "inline-flex items-center justify-center shrink-0 rounded-full border-0 bg-primary text-white cursor-pointer active:opacity-90 transition-opacity duration-200 disabled:cursor-default";
 const MODAL_ICON_BTN_CLS =
   "inline-flex items-center justify-center shrink-0 w-10 h-10 rounded-full border-0 cursor-pointer transition-colors";
-const SPINNER_CLS = "inline-block w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin";
 
 const CANVAS_BG = [
   "bg-[rgba(20,25,45,0.9)]",
@@ -172,7 +172,7 @@ function StoryHeader({ title, onBack, children, light = false }) {
         {Icons.back}
       </button>
       <span className={HEADER_TITLE_CLS}>{title}</span>
-      <div className="flex items-center gap-1.5 shrink-0" aria-hidden={children ? undefined : true}>
+      <div className="flex items-center shrink-0" aria-hidden={children ? undefined : true}>
         {children}
       </div>
     </header>
@@ -189,7 +189,7 @@ function SendButton({ submitting, onClick, className }) {
       aria-busy={submitting || undefined}
       className={classNames(SEND_BTN_CLS, className)}
     >
-      {submitting ? <span className={SPINNER_CLS} aria-hidden /> : Icons.send}
+      {submitting ? <Loading width={20} height={20} /> : Icons.send}
     </button>
   );
 }
@@ -235,10 +235,22 @@ function CreateStoryAccessLoading() {
   );
 }
 
+/** The check could not say yes: the server didn't answer, or this account may not post. */
+function CreateStoryNotAllowedView({ onRetry }) {
+  return (
+    <div className="px-3 pt-3">
+      <SettingsSection footer="اجازه‌ی ساخت استوری برای این حساب تأیید نشد. اگر اینترنت قطع بوده، دوباره تلاش کنید.">
+        <SettingsActionRow icon={RefreshCw} title="تلاش دوباره" onClick={onRetry} />
+      </SettingsSection>
+    </div>
+  );
+}
+
 export default function CreateStory() {
-  const navigate = useNavigate();
+  const pageBack = usePageBack();
   const fileInputRef = useRef(null);
 
+  const [accessAttempt, setAccessAttempt] = useState(0);
   const [access, setAccess] = useState({
     loading: true,
     canPost: false,
@@ -249,6 +261,7 @@ export default function CreateStory() {
 
   useEffect(() => {
     let cancelled = false;
+    setAccess((a) => (a.loading ? a : { ...a, loading: true }));
     fetchStoryPostCapability()
       .then((cap) => {
         if (!cancelled) {
@@ -275,12 +288,7 @@ export default function CreateStory() {
     return () => {
       cancelled = true;
     };
-  }, []);
-
-  useEffect(() => {
-    if (access.loading) return;
-    if (!access.canPost) navigate("/chats", { replace: true });
-  }, [access.loading, access.canPost, navigate]);
+  }, [accessAttempt]);
 
   const isStoryCreationBlocked =
     !access.loading && access.canPost && (access.blocked || !access.canCreate);
@@ -288,6 +296,7 @@ export default function CreateStory() {
   const [textBlocks, setTextBlocks] = useState([]);
   const [image, setImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [compressing, setCompressing] = useState(false);
   const [buttonLabel, setButtonLabel] = useState("");
   const [buttonUrl, setButtonUrl] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -324,17 +333,21 @@ export default function CreateStory() {
 
   const applyImageFile = useCallback(async (file) => {
     if (!file || !file.type.startsWith("image/")) return;
+    setCompressing(true);
+    const showImage = (picked) => {
+      setImage(picked);
+      const reader = new FileReader();
+      reader.onload = () => {
+        setImagePreview(reader.result);
+        setCompressing(false);
+      };
+      reader.onerror = () => setCompressing(false);
+      reader.readAsDataURL(picked);
+    };
     try {
-      const compressed = await compressImageFile(file);
-      setImage(compressed);
-      const reader = new FileReader();
-      reader.onload = () => setImagePreview(reader.result);
-      reader.readAsDataURL(compressed);
+      showImage(await compressImageFile(file));
     } catch {
-      setImage(file);
-      const reader = new FileReader();
-      reader.onload = () => setImagePreview(reader.result);
-      reader.readAsDataURL(file);
+      showImage(file);
     }
   }, []);
 
@@ -366,13 +379,13 @@ export default function CreateStory() {
         background: backgroundIndex,
       });
       toast.success("استوری منتشر شد");
-      navigate("/chats");
+      pageBack();
     } catch (err) {
       toast.error(toUserMessage(err?.message, "خطا در انتشار"));
     } finally {
       setSubmitting(false);
     }
-  }, [buttonLabel, buttonUrl, textBlocks, image, backgroundIndex, navigate, isStoryCreationBlocked]);
+  }, [buttonLabel, buttonUrl, textBlocks, image, backgroundIndex, pageBack, isStoryCreationBlocked]);
 
   const acceptPhotoRuleStep = useCallback(() => {
     const next = rulesStep + 1;
@@ -414,7 +427,24 @@ export default function CreateStory() {
   const buttonUrlTrimmed = buttonUrl.trim();
   const linkError = null;
   /** دکمه انتشار فقط وقتی نمایش داده شود که یا دکمه‌ای نباشد، یا دکمه آدرس داشته باشد */
-  const canPublish = hasContent && !(buttonLabel.trim() && !buttonUrl.trim());
+  const buttonNeedsUrl = !!buttonLabel.trim() && !buttonUrl.trim();
+  const canPublish = hasContent && !buttonNeedsUrl && !compressing;
+  const hasDraft = hasContent || !!buttonLabel.trim() || compressing;
+
+  const leaveEditor = () => {
+    if (!hasDraft) {
+      pageBack();
+      return;
+    }
+    openConfirmModal({
+      title: "پیش‌نویس ذخیره نمی‌شود",
+      children: "از این صفحه بیرون بروید؟ چیزی که برای استوری آماده کرده‌اید از بین می‌رود.",
+      labels: { confirm: "خروج", cancel: "ادامه‌ی ساخت" },
+      confirmProps: { color: "red" },
+      leaving: true,
+      onConfirm: pageBack,
+    });
+  };
 
   const addTextBlock = useCallback(() => {
     setEditingTextIndex(textBlocks.length);
@@ -493,7 +523,7 @@ export default function CreateStory() {
   if (access.loading) {
     return (
       <div className={ROOT_LIGHT_CLS} dir="rtl">
-        <StoryHeader light title="افزودن استوری" onBack={() => navigate(-1)} />
+        <StoryHeader light title="افزودن استوری" onBack={pageBack} />
         <CreateStoryAccessLoading />
       </div>
     );
@@ -502,20 +532,27 @@ export default function CreateStory() {
   if (isStoryCreationBlocked) {
     return (
       <div className={ROOT_LIGHT_CLS} dir="rtl">
-        <StoryHeader light title="افزودن استوری" onBack={() => navigate(-1)} />
-        <CreateStoryBlockedView block={access.block} onBack={() => navigate(-1)} />
+        <StoryHeader light title="افزودن استوری" onBack={pageBack} />
+        <CreateStoryBlockedView block={access.block} onBack={pageBack} />
       </div>
     );
   }
 
-  if (!access.canPost) return null;
+  if (!access.canPost) {
+    return (
+      <div className={ROOT_LIGHT_CLS} dir="rtl">
+        <StoryHeader light title="افزودن استوری" onBack={pageBack} />
+        <CreateStoryNotAllowedView onRetry={() => setAccessAttempt((n) => n + 1)} />
+      </div>
+    );
+  }
 
   const hasButton = !!(buttonLabel.trim() || buttonUrl.trim());
   const isEditingExisting = editingTextIndex !== null && editingTextIndex < textBlocks.length;
 
   return (
     <div className={ROOT_CLS} dir="rtl">
-      <StoryHeader title="استوری جدید" onBack={() => navigate(-1)}>
+      <StoryHeader title="استوری جدید" onBack={leaveEditor}>
         <button type="button" className={ICON_BTN_CLS} onClick={addTextBlock} aria-label="متن">
           {Icons.text}
         </button>
@@ -559,6 +596,12 @@ export default function CreateStory() {
                 {Icons.close}
               </button>
             </>
+          )}
+          {compressing && (
+            <div className="absolute inset-0 z-[3] flex flex-col items-center justify-center gap-2 bg-black/55 text-sm text-white" role="status">
+              <Loading />
+              <span>در حال آماده کردن عکس…</span>
+            </div>
           )}
           <div className="relative z-[1] flex flex-col justify-center flex-1 gap-3 p-5">
             {textBlocks.map((block, i) => {
@@ -626,6 +669,12 @@ export default function CreateStory() {
         </div>
       </div>
 
+      {hasContent && buttonNeedsUrl && (
+        <button type="button" className="shrink-0 min-h-10 px-4 text-[13px] text-amber-300" onClick={openButtonEditor}>
+          برای انتشار، لینک دکمه را هم بنویسید
+        </button>
+      )}
+
       <footer className="flex flex-row items-center justify-center w-full gap-3 pt-2.5 pb-[calc(16px+env(safe-area-inset-bottom,0px))] md:pb-6 ps-[calc(16px+env(safe-area-inset-left,0px))] pe-[calc(16px+env(safe-area-inset-right,0px))] shrink-0 box-border">
         <div className="flex flex-col items-center" aria-label="انتخاب پس‌زمینه">
           <div className="flex flex-wrap items-center justify-center gap-2.5">
@@ -634,7 +683,7 @@ export default function CreateStory() {
                 key={idx}
                 type="button"
                 className={classNames(
-                  "w-8 h-8 p-0 rounded-full border-2 cursor-pointer transition-[transform,border-color,box-shadow] duration-150 hover:scale-110",
+                  "relative w-8 h-8 p-0 rounded-full border-2 cursor-pointer transition-[transform,border-color,box-shadow] duration-150 before:absolute before:-inset-1 before:content-[''] hover:scale-110",
                   SWATCH_BG[idx],
                   backgroundIndex === idx
                     ? "border-[rgba(59,130,246,0.9)] shadow-[0_0_0_2px_rgba(59,130,246,0.4)]"
@@ -749,7 +798,11 @@ export default function CreateStory() {
               error={!!linkError}
             />
           </div>
-          {(!buttonLabel.trim() || buttonUrl.trim()) && <SettingsButton onClick={saveButton}>تأیید</SettingsButton>}
+          {buttonNeedsUrl ? (
+            <p className="m-0 px-1 text-[13px] leading-5 text-red-500">برای انتشار، لینک دکمه را هم بنویسید یا متن دکمه را پاک کنید.</p>
+          ) : (
+            <SettingsButton onClick={saveButton}>تأیید</SettingsButton>
+          )}
         </div>
       </Modal>
 

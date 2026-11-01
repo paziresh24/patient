@@ -11,7 +11,7 @@ import ChatsEmptyPane from "./ChatsEmptyPane";
 import cn from "@/common/utils/classNames";
 // shared wallpaper tokens (.chats-shell__wallpaper, .chat-page--list); move to the shared css registry, then drop this line
 
-// صفحه‌های تنظیمات که در پنل گفتگوی دسکتاپ پر می‌شوند (فرزند مستقیم main)
+// صفحه‌های تنظیمات که در پنل گفت‌وگوی دسکتاپ پر می‌شوند (فرزند مستقیم main)
 const SETTINGS_PAGES = ".cl-settings,.auto-reply-page,.si-playground,.si-sim,.two-fa-page,.notif-settings-page,.quick-chat-page";
 const SETTINGS_SCROLL = ".cl-settings__scroll,.auto-reply-page__content,.two-fa-page__content,.notif-settings-page__content,.quick-chat-page__content";
 
@@ -98,12 +98,12 @@ export default function ChatsShell({ children }) {
       dir="rtl"
       style={{ "--chats-list-pane-width": `${listWidth}px` }}
     >
-      <aside className={LIST_CLASS} aria-label="لیست گفتگوها">
+      <aside className={LIST_CLASS} aria-label="لیست گفت‌وگوها">
         <div
           className={cn(RESIZE_HANDLE_CLASS, isResizing && "before:w-0.5 before:bg-primary/[0.55]")}
           role="separator"
           aria-orientation="vertical"
-          aria-label="تغییر عرض لیست گفتگوها"
+          aria-label="تغییر عرض لیست گفت‌وگوها"
           aria-valuemin={listWidthMin}
           aria-valuemax={listWidthMax}
           aria-valuenow={Math.round(listWidth)}
@@ -123,7 +123,7 @@ export default function ChatsShell({ children }) {
       </aside>
       <main
         className={cn(DETAIL_CLASS, !!settingsMatch && "bg-slate-100 rounded-[var(--chats-shell-inner-radius,14px)]")}
-        aria-label={announcementsMatch ? "اطلاع‌رسانی" : isSettingsPane ? "تنظیمات" : "گفتگو"}>
+        aria-label={announcementsMatch ? "اطلاع‌رسانی" : isSettingsPane ? "تنظیمات" : "گفت‌وگو"}>
         {showDetailOutlet ? children : <ChatsEmptyPane />}
       </main>
     </div>

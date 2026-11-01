@@ -117,7 +117,7 @@ export default function ChatPageComposeIndicators({
   // "chip": first items of the quick-reply chip row in the composer bar
   if (placement === "chip") {
     return (
-      <div className="flex shrink-0 items-center gap-1.5" aria-label="نشان‌های گفتگو">
+      <div className="flex shrink-0 items-center gap-1.5" aria-label="نشان‌های گفت‌وگو">
         {showPaid && (
           <div className={classNames("flex", EASYBOOK_COMPOSE, CHIP_ICON)}>
             <EasybookPaidBadge onClick={handleBadgeClick("paid", onPaidClick)} variant="compose" iconOnly />
@@ -153,7 +153,7 @@ export default function ChatPageComposeIndicators({
   };
 
   return (
-    <div className={rootClass} aria-label="نشان‌های گفتگو">
+    <div className={rootClass} aria-label="نشان‌های گفت‌وگو">
       {showPaid && (
         <div className={itemClass("paid")}>
           <EasybookPaidBadge

@@ -44,7 +44,7 @@
 }
 .coach-bubble__ok { align-self: flex-end; border: none; background: transparent; color: var(--color-primary, #3390ec); font: inherit; font-weight: 700; cursor: pointer; }
 
-/* صفحه‌ی اطلاعات گفتگو */
+/* صفحه‌ی اطلاعات گفت‌وگو */
 .chat-info-overlay { position: fixed; inset: 0; z-index: 10045; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.35); }
 .chat-info-sheet {
   width: 100%;

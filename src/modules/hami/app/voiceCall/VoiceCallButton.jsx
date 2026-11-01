@@ -1,5 +1,5 @@
 /**
- * دکمه‌ی تماس در هدر گفتگو.
+ * دکمه‌ی تماس در هدر گفت‌وگو.
  * اگر تماس اینترنتی هست، اول انتخاب‌گر باز می‌شود (صوتی، تصویری و اگر بود تماس امن).
  * دکمه وقتی دیده می‌شود که دست‌کم یکی از دو راه (تماس اینترنتی یا تماس امن) باشد.
  */
@@ -19,15 +19,19 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
   const voiceCall = useVoiceCall();
   const safeCall = useSafeCallAvailable(ticketId);
   // the device's last answer first (no button popping in a moment later), then the server's
-  const [result, setResult] = useState(() => ({ ticketId, eligibility: readCachedVoiceCallEligibility(ticketId) ?? null }));
+  const readResult = () => {
+    const cached = readCachedVoiceCallEligibility(ticketId);
+    return { ticketId, eligibility: cached ?? null, known: cached !== undefined };
+  };
+  const [result, setResult] = useState(readResult);
   const [chooserOpen, setChooserOpen] = useState(false);
 
   useEffect(() => {
     if (!ticketId || !voiceCall) return undefined;
     let cancelled = false;
-    setResult((prev) => (prev.ticketId === ticketId ? prev : { ticketId, eligibility: readCachedVoiceCallEligibility(ticketId) ?? null }));
+    setResult((prev) => (prev.ticketId === ticketId ? prev : readResult()));
     getVoiceCallEligibility(ticketId).then((eligibility) => {
-      if (!cancelled) setResult({ ticketId, eligibility });
+      if (!cancelled) setResult({ ticketId, eligibility, known: true });
     });
     return () => {
       cancelled = true;
@@ -35,7 +39,7 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
     // بعد از هر تماس دوباره بپرس، چون ممکن است مجاز بودن عوض شده باشد
   }, [ticketId, voiceCall, voiceCall?.busy]);
 
-  // اعلان «تماس از دست رفته» دکمهٔ «تماس برگردان» دارد: گفتگو با ?callback=1 باز می‌شود و همین‌جا تماس می‌گیرد
+  // اعلان «تماس از دست رفته» دکمهٔ «تماس برگردان» دارد: گفت‌وگو با ?callback=1 باز می‌شود و همین‌جا تماس می‌گیرد
   const callbackDone = useRef(false);
   useEffect(() => {
     if (callbackDone.current || !voiceCall || result.ticketId !== ticketId || !result.eligibility) return;
@@ -58,9 +62,13 @@ export default function VoiceCallButton({ ticketId, peerName, viewerIsPatient, i
     });
   }, [result, ticketId, voiceCall, isClosed, peerName, viewerIsPatient]);
 
-  // null یعنی تماس اینترنتی برای این گفتگو نیست
+  // null یعنی تماس اینترنتی برای این گفت‌وگو نیست
   const eligibility = voiceCall && result.ticketId === ticketId ? result.eligibility : null;
-  if (!eligibility && !safeCall) return null;
+  if (!eligibility && !safeCall) {
+    // not asked yet on this device: its place is kept, so the actions pill doesn't grow under the name
+    const pending = !!voiceCall && !(result.ticketId === ticketId && result.known);
+    return pending ? <span className="size-10 shrink-0" aria-hidden="true" /> : null;
+  }
 
   const blocked = !!isClosed || SAFE_CALL_BLOCKING_REASONS.has(eligibility?.reason);
   const blockedText = blocked ? eligibility?.reasonText || voiceCallReasonText("ticket_closed") : "";

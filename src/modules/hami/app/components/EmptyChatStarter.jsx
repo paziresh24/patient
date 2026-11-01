@@ -19,7 +19,7 @@ export default function EmptyChatStarter({
         <span className="empty-chat-starter__icon inline-flex h-12 w-12 items-center justify-center rounded-full bg-white text-primary" aria-hidden="true">
           <CommentIcon className="h-7 w-7" />
         </span>
-        <p className="m-0 text-[13px] font-medium leading-[1.45] text-slate-500">هنوز پیامی در این گفتگو نیست</p>
+        <p className="m-0 text-[13px] font-medium leading-[1.45] text-slate-500">هنوز پیامی در این گفت‌وگو نیست</p>
       </div>
 
       {error ? (
@@ -45,7 +45,7 @@ export default function EmptyChatStarter({
           className="empty-chat-starter__send-btn inline-flex min-h-10 cursor-pointer items-center justify-center gap-[7px] self-center rounded-xl border-0 bg-primary px-[18px] text-[13px] font-medium text-white transition-colors active:enabled:bg-primary/90 disabled:cursor-default disabled:opacity-[0.72]"
           onClick={onSend}
           disabled={isDisabled}
-          aria-label="ارسال پیام پیشنهادی برای شروع گفتگو"
+          aria-label="ارسال پیام پیشنهادی برای شروع گفت‌وگو"
         >
           {sending ? (
             <>

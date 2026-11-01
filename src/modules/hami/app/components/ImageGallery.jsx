@@ -284,9 +284,10 @@ export default function ImageGallery({
   const handleKeyDown = (e) => {
     if (e.key === "Escape") {
       requestClose();
-    } else if (e.key === "ArrowRight") {
-      onNext();
     } else if (e.key === "ArrowLeft") {
+      // در راست‌به‌چپ، بعدی سمت چپ است
+      onNext();
+    } else if (e.key === "ArrowRight") {
       onPrev();
     }
   };
@@ -463,13 +464,10 @@ export default function ImageGallery({
     ) {
       const endX = lastTouchXRef.current ?? swipeStartXRef.current;
       const deltaX = endX - swipeStartXRef.current;
-      if (deltaX > SWIPE_THRESHOLD_PX && currentIndex > 0) {
-        onPrev();
-      } else if (
-        deltaX < -SWIPE_THRESHOLD_PX &&
-        currentIndex < images.length - 1
-      ) {
+      if (deltaX > SWIPE_THRESHOLD_PX && currentIndex < images.length - 1) {
         onNext();
+      } else if (deltaX < -SWIPE_THRESHOLD_PX && currentIndex > 0) {
+        onPrev();
       }
       isSwipeGestureRef.current = false;
       swipeStartXRef.current = null;
@@ -517,7 +515,11 @@ export default function ImageGallery({
       cleanName = decodeURIComponent(url.pathname.split("/").pop());
     } catch (e) {}
   } else {
-    cleanName = decodeURIComponent(cleanName);
+    try {
+      cleanName = decodeURIComponent(cleanName);
+    } catch {
+      // keep original
+    }
   }
   cleanName = fixMojibake(cleanName);
 
@@ -535,6 +537,7 @@ export default function ImageGallery({
       <button
         className={classNames(
           "gallery-close-button motion-interactive fixed h-9 w-9 md:h-10 md:w-10",
+          "before:absolute before:-inset-1 before:content-['']",
           ROUND_BTN,
           "left-[calc(10px+env(safe-area-inset-left,0px))] top-[calc(10px+env(safe-area-inset-top,0px))] md:left-[calc(12px+env(safe-area-inset-left,0px))] md:top-[calc(12px+env(safe-area-inset-top,0px))]",
           "[html.app-native-shell_&]:top-[calc(10px+env(safe-area-inset-top,0px)+36px)] md:[html.app-native-shell_&]:top-[calc(18px+env(safe-area-inset-top,0px)+36px)]"
@@ -571,7 +574,7 @@ export default function ImageGallery({
       <FileShareButton
         variant="overlay"
         iconSize={20}
-        className="gallery-share-button motion-interactive fixed z-[10002] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] right-[calc(56px+env(safe-area-inset-right,0px))] [@media(max-width:768px)]:!h-9 [@media(max-width:768px)]:!w-9 md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:right-[calc(64px+env(safe-area-inset-right,0px))]"
+        className="gallery-share-button motion-interactive fixed z-[10002] before:absolute before:-inset-1 before:content-[''] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] right-[calc(56px+env(safe-area-inset-right,0px))] [@media(max-width:768px)]:!h-9 [@media(max-width:768px)]:!w-9 md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:right-[calc(64px+env(safe-area-inset-right,0px))]"
         disabled={isLoading || imageLoadFailed}
         onShare={handleShare}
       />
@@ -579,6 +582,7 @@ export default function ImageGallery({
       <button
         className={classNames(
           "gallery-download-button motion-interactive fixed h-9 w-9 md:h-10 md:w-10",
+          "before:absolute before:-inset-1 before:content-['']",
           ROUND_BTN,
           "bottom-[calc(12px+env(safe-area-inset-bottom,0px))] right-[calc(12px+env(safe-area-inset-right,0px))] md:bottom-[calc(16px+env(safe-area-inset-bottom,0px))] md:right-[calc(16px+env(safe-area-inset-right,0px))]"
         )}
@@ -602,7 +606,7 @@ export default function ImageGallery({
         <>
           <button
             type="button"
-            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
+            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
             onClick={(e) => {
               e.stopPropagation();
               onPrev();
@@ -610,11 +614,11 @@ export default function ImageGallery({
             disabled={currentIndex <= 0}
             aria-label="تصویر قبلی"
           >
-            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden="true" />
+            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden="true" />
           </button>
           <button
             type="button"
-            className={classNames(NAV_BTN, "start-2.5 md:start-5")}
+            className={classNames(NAV_BTN, "end-2.5 md:end-5")}
             onClick={(e) => {
               e.stopPropagation();
               onNext();
@@ -622,7 +626,7 @@ export default function ImageGallery({
             disabled={currentIndex >= images.length - 1}
             aria-label="تصویر بعدی"
           >
-            <ChevronIcon dir="right" className="h-4 w-3" aria-hidden="true" />
+            <ChevronIcon dir="left" className="h-4 w-3" aria-hidden="true" />
           </button>
         </>
       )}

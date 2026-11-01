@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useSheetHistory } from "@/common/hooks/useSheetHistory";
+import { useBrowserBackToClose } from "../../hooks/useBrowserBackToClose";
 import ToolSession from "./ToolSession";
 import { heicToJpeg } from "../../utils/heicToJpeg";
 import VideoSession from "./VideoSession";
@@ -182,6 +183,8 @@ export default function MediaEditor({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useSheetHistory(true, () => onCloseRef.current?.(), "media-editor");
+  // Back در برش، کشیدن و بقیه‌ی ابزارها فقط از ابزار بیرون می‌آید، نه از ویرایشگر
+  useBrowserBackToClose(!!tool, () => setTool(null), "media-tool");
 
   const go = useCallback(
     (delta) => {

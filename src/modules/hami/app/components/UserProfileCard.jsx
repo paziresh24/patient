@@ -20,8 +20,9 @@ import UserProfileChatsList from "./UserProfileChatsList";
 import HealthRecordProfileSection from "./healthRecord/HealthRecordProfileSection";
 import { toUserMessage } from "../utils/userMessage";
 import { toPersianDigits } from "../utils/persianDate";
+import { usePageBack } from "../utils/modals";
 import classNames from "@/common/utils/classNames";
-import { RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
+import { LoadFailed, RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 
 export default function UserProfileCard({
   userId,
@@ -40,7 +41,9 @@ export default function UserProfileCard({
   const [longExpanded, setLongExpanded] = useState(false);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [sharedTickets, setSharedTickets] = useState([]);
-  const [tab, setTab] = useState("info");
+  const [attempt, setAttempt] = useState(0);
+  // null until the profile is in; a part that fills later adds its tab but never moves the person off this one
+  const [tab, setTab] = useState(null);
   // the opener's part (the chat's appointment) arrives through a portal into this box
   const [extraBox, setExtraBox] = useState(null);
   const [extraFilled, setExtraFilled] = useState(false);
@@ -70,6 +73,7 @@ export default function UserProfileCard({
     handleContinueRecentChat,
   } = useQuickChatUserOpener({ onAfterNavigate: onClose });
 
+  const goBack = usePageBack();
   const presence = usePresence();
   const isOnline = presence?.isOnline ?? (() => false);
   const isCurrentUser =
@@ -84,6 +88,7 @@ export default function UserProfileCard({
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setTab(null);
     getUserProfile(userId)
       .then((data) => {
         if (!cancelled) setProfile(data);
@@ -97,7 +102,7 @@ export default function UserProfileCard({
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, attempt]);
 
   const resolvedAvatarUrl = useMemo(() => {
     if (avatarUrlProp) return avatarUrlProp;
@@ -139,12 +144,16 @@ export default function UserProfileCard({
     : shortText || (isOnline(userId) ? "آنلاین" : "کاربر");
 
   const heroActions = [];
+  // holds the quick-chat tile's place, so the share tile does not resize when the profile arrives
+  if (loading && !isCurrentUser) {
+    heroActions.push(<div key="quick-chat" className="h-[62px] min-w-0 flex-1 basis-0 rounded-xl bg-white" aria-hidden />);
+  }
   if (!loading && !isCurrentUser && quickChatEnabled && !messagingBlocked) {
     heroActions.push(
       <ProfileHeroAction
         key="quick-chat"
         variant="primary"
-        label={isQuickChatLoading ? "بررسی..." : "گفتگوی سریع"}
+        label={isQuickChatLoading ? "بررسی..." : "گفت‌وگوی سریع"}
         disabled={isQuickChatLoading || quickChatCreating}
         onClick={() => handleOpenQuickChatUser(quickChatUser, { tickets: sharedTickets })}
         icon={
@@ -208,7 +217,11 @@ export default function UserProfileCard({
       ? [{ id: "chats", label: "گفت‌وگوها", badge: sharedTickets.length ? toPersianDigits(sharedTickets.length) : null }]
       : []),
   ];
+  if (!loading && tab === null) setTab(hasInfo ? "info" : "chats");
   const activeTab = tabs.some((item) => item.id === tab) ? tab : tabs[0]?.id;
+  // the opener's part can still add a tab: its row keeps its height, so nothing under it jumps
+  const showTabs = !loading && tabs.length > 1;
+  const reserveTabs = !showTabs && !isCurrentUser && !error && (loading || !!extraRef);
 
   return (
     <div
@@ -233,9 +246,9 @@ export default function UserProfileCard({
         subtitle={heroSubtitle}
         toolbarStart={
           layout === "page" ? (
-            <Link to="/chats" className={classNames(GLASS_BASE, GLASS_ROUND)} aria-label="بازگشت به لیست گفتگوها">
+            <ProfileHeroGlassButton className={GLASS_ROUND} onClick={goBack} aria-label="بازگشت">
               <BackIcon className="h-6 w-6" aria-hidden />
-            </Link>
+            </ProfileHeroGlassButton>
           ) : onClose ? (
             <ProfileHeroGlassButton className={GLASS_ROUND} onClick={onClose} aria-label="بازگشت">
               <BackIcon className="h-6 w-6" aria-hidden />
@@ -252,21 +265,20 @@ export default function UserProfileCard({
         actions={heroActions.length > 0 ? heroActions : null}
       />
 
-      {loading && (
-        <div className="user-profile-card__body relative z-[1] flex flex-1 flex-col gap-3 bg-[#F2F2F2] px-3 pt-3">
-          <RowsSkeleton rows={4} />
-        </div>
-      )}
-
-      {!loading && (
-        <div className="user-profile-card__body relative flex flex-1 flex-col gap-3 bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
-          {tabs.length > 1 && (
-            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[2] -mx-3 -mt-1 bg-[#F2F2F2] px-3 py-2">
+      {/* mounted while loading too: the opener's part and the chats settle before the first tab is chosen */}
+      <div className="user-profile-card__body relative flex flex-1 flex-col gap-3 bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
+        {(showTabs || reserveTabs) && (
+          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[2] -mx-3 -mt-1 bg-[#F2F2F2] px-3 py-2">
+            {showTabs ? (
               <PillTabs className="!bg-[#E4E4E9]" label="بخش‌های پروفایل" value={activeTab} onChange={setTab} items={tabs} />
-            </div>
-          )}
-          <div className={classNames("flex flex-col gap-3", activeTab !== "info" && "hidden")}>
-          {error && <p className="user-profile-card__error m-0 px-4 py-3 text-center text-[13px] text-[#767c86]">{error}</p>}
+            ) : (
+              <div className="h-[35px]" aria-hidden />
+            )}
+          </div>
+        )}
+        {loading && <RowsSkeleton rows={4} />}
+          <div className={classNames("flex flex-col gap-3", (loading || activeTab !== "info") && "hidden")}>
+          {error && <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />}
           {bodyTags}
 
           {hasBio && (
@@ -301,7 +313,7 @@ export default function UserProfileCard({
           </div>
 
           {!isCurrentUser && !error && (
-            <div className={classNames(activeTab !== "chats" && "hidden")}>
+            <div className={classNames((loading || activeTab !== "chats") && "hidden")}>
               <UserProfileChatsList
                 personRemoteId={userId}
                 currentTicketId={currentTicketId}
@@ -310,8 +322,7 @@ export default function UserProfileCard({
               />
             </div>
           )}
-        </div>
-      )}
+      </div>
 
       <QuickChatRecentChoiceModal
         isOpen={!!quickChatChoice}

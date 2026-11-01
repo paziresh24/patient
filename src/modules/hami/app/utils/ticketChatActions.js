@@ -2,6 +2,22 @@ import { toBrowserPath } from "./hamiPaths";
 import { getApiUrl, isApiSuccessResponse, normalizeApiUserMessage } from "../api/client";
 import { openConfirmModal, showAlert, modals } from "./modals";
 import { showSuccessToast } from "./notifications";
+import { getFloatingNavInset } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
+
+/** Toasts of the chats list: the site's default corner covers its tabs, so bottom-center above the nav. */
+export function listToastOptions() {
+  return {
+    position: "bottom-center",
+    style: {
+      direction: "rtl",
+      fontSize: "0.8125rem",
+      fontWeight: 600,
+      lineHeight: 1.45,
+      borderRadius: 16,
+      marginBottom: getFloatingNavInset(),
+    },
+  };
+}
 
 export function getTicketChatUrl(ticketId) {
   if (!ticketId || typeof window === "undefined") return "";
@@ -21,8 +37,8 @@ export async function shareTicketLink(ticketId, title) {
   if (navigator.share) {
     try {
       await navigator.share({
-        title: title || "درخواست پشتیبانی",
-        text: title || "درخواست پشتیبانی",
+        title: title || "گفت‌وگو",
+        text: title || "گفت‌وگو",
         url: shareUrl,
       });
       return;
@@ -51,12 +67,14 @@ export async function shareTicketLink(ticketId, title) {
 export function confirmCloseTicket(ticketId, { onSuccess, onError, onFinally } = {}) {
   if (!ticketId) return;
   openConfirmModal({
-    title: "بستن گفتگو",
+    title: "بستن گفت‌وگو",
     children:
-      "پس از بستن، این گفتگو برای شما بسته می‌شود و کاربر دیگر نمی‌تواند از طریق این گفتگو ادامه دهد. مطمئن هستید؟",
-    labels: { confirm: "بستن گفتگو", cancel: "انصراف" },
+      "پس از بستن، این گفت‌وگو برای شما بسته می‌شود و کاربر دیگر نمی‌تواند از طریق این گفت‌وگو ادامه دهد. مطمئن هستید؟",
+    labels: { confirm: "بستن گفت‌وگو", cancel: "انصراف" },
     confirmProps: { color: "red" },
     closeOnConfirm: false,
+    // نپذیرفتن هم پایان کار است، وگرنه منو روی «در حال بستن…» می‌ماند
+    onCancel: () => onFinally?.(),
     onConfirm: async () => {
       try {
         const res = await fetch(getApiUrl(`/tickets/${ticketId}`), {
@@ -69,12 +87,13 @@ export function confirmCloseTicket(ticketId, { onSuccess, onError, onFinally } =
         if (isApiSuccessResponse(res, data)) {
           modals.closeAll();
           showSuccessToast(
-            normalizeApiUserMessage(data?.message) || "گفتگو با موفقیت بسته شد."
+            normalizeApiUserMessage(data?.message) || "گفت‌وگو با موفقیت بسته شد."
           );
-          onSuccess?.();
+          // the dialog takes its history entry back first, or leaving the chat races with it
+          window.setTimeout(() => onSuccess?.(), 80);
         } else {
           const errMsg =
-            normalizeApiUserMessage(data?.message) || "بستن گفتگو انجام نشد. لطفاً دوباره تلاش کنید.";
+            normalizeApiUserMessage(data?.message) || "بستن گفت‌وگو انجام نشد. لطفاً دوباره تلاش کنید.";
           onError?.(errMsg);
           showAlert({ title: "خطا", message: errMsg });
         }
@@ -91,12 +110,13 @@ export function confirmCloseTicket(ticketId, { onSuccess, onError, onFinally } =
 export function confirmDeleteTicket(ticketId, { onSuccess, onError, onFinally } = {}) {
   if (!ticketId) return;
   openConfirmModal({
-    title: "حذف گفتگو",
+    title: "حذف گفت‌وگو",
     children:
-      "این گفتگو به طور کامل حذف می‌شود و امکان بازیابی آن یا ساخت مجدد گفتگو وجود ندارد. آیا مطمئن هستید؟",
+      "این گفت‌وگو به طور کامل حذف می‌شود و امکان بازیابی آن یا ساخت مجدد گفت‌وگو وجود ندارد. آیا مطمئن هستید؟",
     labels: { confirm: "حذف", cancel: "انصراف" },
     confirmProps: { color: "red" },
     closeOnConfirm: false,
+    onCancel: () => onFinally?.(),
     onConfirm: async () => {
       try {
         const res = await fetch(getApiUrl(`/tickets/${ticketId}`), {
@@ -107,12 +127,13 @@ export function confirmDeleteTicket(ticketId, { onSuccess, onError, onFinally } 
         if (isApiSuccessResponse(res, data)) {
           modals.closeAll();
           showSuccessToast(
-            normalizeApiUserMessage(data?.message) || "گفتگو با موفقیت حذف شد."
+            normalizeApiUserMessage(data?.message) || "گفت‌وگو با موفقیت حذف شد."
           );
-          onSuccess?.();
+          // the dialog takes its history entry back first, or leaving the chat races with it
+          window.setTimeout(() => onSuccess?.(), 80);
         } else {
           const errMsg =
-            normalizeApiUserMessage(data?.message) || "حذف گفتگو انجام نشد. لطفاً دوباره تلاش کنید.";
+            normalizeApiUserMessage(data?.message) || "حذف گفت‌وگو انجام نشد. لطفاً دوباره تلاش کنید.";
           onError?.(errMsg);
           showAlert({ title: "خطا", message: errMsg });
         }
@@ -126,6 +147,6 @@ export function confirmDeleteTicket(ticketId, { onSuccess, onError, onFinally } 
   });
 }
 
-export function refreshTicketsList() {
-  window.dispatchEvent(new CustomEvent("ticketsListRefresh"));
+export function refreshTicketsList(detail) {
+  window.dispatchEvent(new CustomEvent("ticketsListRefresh", { detail }));
 }

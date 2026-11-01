@@ -8,15 +8,15 @@ const WAIT_MS = 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * /chats/ov/finish?ref=<کلید گفتگو>&book=<شناسهٔ نوبت> — سایت بعد از ثبت نوبت بیمار را اینجا می‌آورد.
- * سرور نوبت را می‌سنجد و گفتگو را برای پزشک باز می‌کند. اگر پرداخت هنوز تأیید نشده چند بار دوباره می‌پرسد.
- * اگر نوبت درست نبود، گفتگو با پیام خطا و دکمهٔ تلاش مجدد بسته می‌شود.
+ * /chats/ov/finish?ref=<کلید گفت‌وگو>&book=<شناسهٔ نوبت> — سایت بعد از ثبت نوبت بیمار را اینجا می‌آورد.
+ * سرور نوبت را می‌سنجد و گفت‌وگو را برای پزشک باز می‌کند. اگر پرداخت هنوز تأیید نشده چند بار دوباره می‌پرسد.
+ * اگر نوبت درست نبود، گفت‌وگو با پیام خطا و دکمهٔ تلاش مجدد بسته می‌شود.
  */
 export default function OvFinishPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const linkOk = Boolean(params.get("ref") && params.get("book"));
-  const [message, setMessage] = useState(linkOk ? "در حال باز کردن گفتگو…" : "لینک ناقص است.");
+  const [message, setMessage] = useState(linkOk ? "در حال باز کردن گفت‌وگو…" : "لینک ناقص است.");
   const [failed, setFailed] = useState(!linkOk);
   const started = useRef(false);
 
@@ -36,11 +36,11 @@ export default function OvFinishPage() {
       setMessage("هنوز پرداخت تأیید نشده. چند لحظه بعد دوباره تلاش کنید.");
       return;
     }
-    // نوبت درست نیست: گفتگو با پیام خطا بسته می‌شود و همان‌جا تلاش مجدد دارد
+    // نوبت درست نیست: گفت‌وگو با پیام خطا بسته می‌شود و همان‌جا تلاش مجدد دارد
     const f = await failOnlineVisitChat(ref, "");
     if (f.ok) return navigate(`/chats/${f.data.ticketId ?? f.data.ticket_id}`, { replace: true });
     setFailed(true);
-    setMessage(last?.message || "باز کردن گفتگو انجام نشد.");
+    setMessage(last?.message || "باز کردن گفت‌وگو انجام نشد.");
   };
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export default function OvFinishPage() {
         failed
           ? () => {
               setFailed(false);
-              setMessage("در حال باز کردن گفتگو…");
+              setMessage("در حال باز کردن گفت‌وگو…");
               run();
             }
           : null

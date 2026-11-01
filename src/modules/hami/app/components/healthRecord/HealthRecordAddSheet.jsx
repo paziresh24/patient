@@ -8,6 +8,7 @@ import { FOLDER_LABEL, HEALTH_RECORD_KINDS } from "../../api/healthRecord";
 import { EntryIcon } from "./HealthRecordIcons";
 import JalaliDateInput from "./JalaliDateInput";
 import { toUserMessage } from "../../utils/userMessage";
+import { useBrowserBackToClose } from "../../hooks/useBrowserBackToClose";
 import Button from "@/common/components/atom/button";
 import Switch from "@/common/components/atom/switch";
 import { cn, HR, notifyError, notifySuccess } from "./hrUi";
@@ -44,6 +45,8 @@ export default function HealthRecordAddSheet({ open, subject, onClose, onAdded }
   const [form, setForm] = useState({});
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Back در یک فرم به فهرست کارها برمی‌گردد، نه بیرون از پنجره
+  useBrowserBackToClose(open && !!kind, () => setKind(null), "hr-add-form");
 
   useEffect(() => {
     if (!open) {

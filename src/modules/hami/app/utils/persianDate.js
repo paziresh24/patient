@@ -100,7 +100,7 @@ const PERSIAN_WEEKDAYS = [
 ];
 
 /**
- * زمان نمایشی لیست گفتگوها: امروز → ساعت، دیروز → «دیروز»، هفتهٔ اخیر → نام روز، قدیمی‌تر → تاریخ.
+ * زمان نمایشی لیست گفت‌وگوها: امروز → ساعت، دیروز → «دیروز»، هفتهٔ اخیر → نام روز، قدیمی‌تر → تاریخ.
  */
 export function formatChatListTime(dateInput, now = new Date()) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);

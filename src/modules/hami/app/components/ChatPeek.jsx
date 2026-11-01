@@ -1,5 +1,6 @@
 import Loading from "@/common/components/atom/loading";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SETTINGS_PAGE_BG } from "@/common/components/settings/settingsList";
 import { POPUP_MENU, POPUP_MENU_ITEM, POPUP_MENU_ITEM_DANGER } from "../styles/popupMenu.js";
 import { createPortal } from "react-dom";
 import { readTicketCacheSync } from "../utils/ticketCache";
@@ -41,14 +42,14 @@ function formatTime(value) {
 }
 
 /**
- * پیش‌نمایش گفتگو مثل تلگرام: با نگه داشتن انگشت (یا کلیک راست) روی یک گفتگو،
+ * پیش‌نمایش گفت‌وگو مثل تلگرام: با نگه داشتن انگشت (یا کلیک راست) روی یک گفت‌وگو،
  * چند پیام آخر بدون باز کردن آن دیده می‌شود و منوی کارها زیرش می‌آید.
  * فقط می‌خواند، پس پیام‌ها «دیده‌شده» نمی‌شوند.
  */
 export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUserRemoteId, items, onOpen, onClose }) {
   // دکمه‌ی برگشت گوشی فقط پیش‌نمایش را می‌بندد، نه کل برنامه را.
   // یک قدم در تاریخچه می‌گذاریم؛ هر بستنی (برگشت، لمس بیرون، Esc، یا یک کار از منو)
-  // اول همان قدم را برمی‌دارد و بعد کارش را انجام می‌دهد، تا رفتن به گفتگو یا
+  // اول همان قدم را برمی‌دارد و بعد کارش را انجام می‌دهد، تا رفتن به گفت‌وگو یا
   // حالت انتخاب با برگشتِ دیرتر خراب نشود.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -101,12 +102,21 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
   // Chrome on Android gives no click for the first tap after a long press (the one that opened
   // this peek): the finger's release counts too, or that tap only highlights the item
   const onTouchRelease = (e, act) => {
-    if (e.pointerType === "touch") act();
+    if (e.pointerType !== "touch") return;
+    // the peek is gone before a late click lands: it must not reach the row underneath
+    const swallow = (ev) => {
+      ev.stopPropagation();
+      ev.preventDefault();
+    };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    window.setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 500);
+    act();
   };
   const [messages, setMessages] = useState(() => {
     const cached = readTicketCacheSync(ticketId, { includeStale: true });
     return Array.isArray(cached?.contents) && cached.contents.length ? cached.contents : null;
   });
+  const [loadFailed, setLoadFailed] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -114,7 +124,10 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
     fetchLatestTicketMessages(ticketId).then((res) => {
       if (!alive) return;
       if (res) setMessages(res.messages);
-      else setMessages((prev) => prev || []);
+      else {
+        setLoadFailed(true);
+        setMessages((prev) => prev || []);
+      }
     });
     return () => {
       alive = false;
@@ -132,7 +145,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
 
   const last = (messages || []).filter((m) => m && !m.deleted_at).slice(-PEEK_MESSAGES);
   const msgsRef = useRef(null);
-  // مثل خود گفتگو: از پایین شروع کن، کاربر رو به بالا اسکرول می‌کند
+  // مثل خود گفت‌وگو: از پایین شروع کن، کاربر رو به بالا اسکرول می‌کند
   useLayoutEffect(() => {
     const el = msgsRef.current;
     if (el) el.scrollTop = el.scrollHeight;
@@ -144,7 +157,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
       className="fixed inset-0 z-[10060] flex items-start justify-center overflow-y-auto overscroll-contain touch-pan-y bg-black/35 px-3.5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] animate-doctor-backdrop-in motion-reduce:animate-none [direction:rtl]"
       role="dialog"
       aria-modal="true"
-      aria-label={`پیش‌نمایش ${title || "گفتگو"}`}
+      aria-label={`پیش‌نمایش ${title || "گفت‌وگو"}`}
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       onTouchEnd={(e) => e.stopPropagation()}
@@ -165,19 +178,22 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
           if (e.target === e.currentTarget) dismiss();
         }}
       >
-        <div className="flex min-h-[120px] w-full flex-[0_1_auto] flex-col overflow-hidden rounded-2xl bg-slate-100 text-start text-slate-900">
-          <button type="button" className="flex w-full flex-none cursor-pointer items-center gap-2.5 px-3 py-2.5 text-start text-inherit bg-white" onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }} aria-label="باز کردن گفتگو">
+        <div className={classNames("flex min-h-[120px] w-full flex-[0_1_auto] flex-col overflow-hidden rounded-2xl text-start text-slate-900", SETTINGS_PAGE_BG)}>
+          <button type="button" className="flex w-full flex-none cursor-pointer items-center gap-2.5 px-3 py-2.5 text-start text-inherit bg-white" onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }} aria-label="باز کردن گفت‌وگو">
             {avatar}
             <span className="flex min-w-0 flex-col">
-              <span className="truncate text-[15px] font-semibold">{title || "گفتگو"}</span>
+              <span className="truncate text-[15px] font-semibold">{title || "گفت‌وگو"}</span>
               {subtitle ? <span className="truncate text-xs text-slate-500">{subtitle}</span> : null}
             </span>
           </button>
-          <div className="flex max-h-[46vh] min-h-0 flex-auto cursor-pointer touch-pan-y flex-col gap-1.5 overflow-y-auto overscroll-contain p-2.5 [&>:first-child]:mt-auto" ref={msgsRef} onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }}>
+          {/* a fixed height: messages arriving must not grow the card and move the menu under the finger */}
+          <div className="flex h-[46vh] min-h-0 flex-auto cursor-pointer touch-pan-y flex-col gap-1.5 overflow-y-auto overscroll-contain p-2.5 [&>:first-child]:mt-auto" ref={msgsRef} onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }}>
             {messages == null ? (
-              <Loading className="self-center" />
+              <Loading className="mb-auto self-center" />
             ) : last.length === 0 ? (
-              <span className="self-center text-[13px] text-slate-500">هنوز پیامی نیست</span>
+              <span className="mb-auto self-center text-[13px] text-slate-500">
+                {loadFailed ? "پیام‌ها بارگذاری نشد" : "هنوز پیامی نیست"}
+              </span>
             ) : (
               last.map((m, i) => {
                 const text =

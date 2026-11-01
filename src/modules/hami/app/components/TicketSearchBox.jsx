@@ -15,7 +15,7 @@ const DEBOUNCE_MS = 300;
 
 const SEARCH_SCOPES = [
   { id: "all", label: "همه" },
-  { id: "titles", label: "گفتگوها" },
+  { id: "titles", label: "گفت‌وگوها" },
   { id: "users", label: "افراد" },
   { id: "messages", label: "پیام‌ها" },
 ];
@@ -30,7 +30,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
     onSearchStart,
     onSearchResult,
     onSearchClear,
-    placeholder = "جستجو در گفتگوها، کاربران و پیام‌ها",
+    placeholder = "جستجو در گفت‌وگوها، کاربران و پیام‌ها",
   },
   ref
 ) {
@@ -38,6 +38,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
   const [value, setValue] = useState(initialQuery || "");
   const [scope, setScope] = useState(lockedScope || initialScope || "all");
   const [isSearching, setIsSearching] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const compact = variant === "compact";
   const inputRef = useRef(null);
   const debounceRef = useRef(null);
@@ -53,7 +54,11 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
       if (!input) return;
       input.focus({ preventScroll: true });
     },
+    retry: () => setRetryTick((n) => n + 1),
   }), []);
+
+  // a search that answers after the box closed must not fill the next, clean search
+  useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   const onSearchStartRef = useRef(onSearchStart);
   const onSearchResultRef = useRef(onSearchResult);
@@ -115,13 +120,13 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           if (data?.status === "OK" && data?.data) {
             onSearchResultRef.current?.({ ...data.data, query });
           } else {
-            onSearchResultRef.current?.({ sections: [], query, scope, page: 1 });
+            onSearchResultRef.current?.({ sections: [], query, scope, page: 1, error: true });
           }
         })
         .catch((err) => {
           if (err.name === "AbortError") return;
           console.error("Ticket search error:", err);
-          onSearchResultRef.current?.({ sections: [], query, scope, page: 1 });
+          onSearchResultRef.current?.({ sections: [], query, scope, page: 1, error: true });
         })
         .finally(() => {
           if (!signal.aborted) setIsSearching(false);
@@ -130,7 +135,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [value, scope, lockedScope]);
+  }, [value, scope, lockedScope, retryTick]);
 
   return (
     <div
@@ -165,7 +170,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
           {value && !isSearching && (
             <button
               type="button"
-              className="absolute end-1.5 top-1/2 -mt-[12px] flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-slate-400 p-0 text-white transition-colors duration-150 active:bg-slate-500"
+              className="absolute end-1.5 top-1/2 -mt-[12px] flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-slate-400 p-0 text-white transition-colors duration-150 before:absolute before:-inset-2 active:bg-slate-500"
               onClick={clearSearch}
               aria-label="پاک کردن جستجو"
               title="پاک کردن"

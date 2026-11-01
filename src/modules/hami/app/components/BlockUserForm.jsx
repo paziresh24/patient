@@ -177,7 +177,7 @@ export default function BlockUserForm({
           remoteId={blockedRemoteId}
           fullName={name}
           title="مسدود کردن"
-          subtitle="در همه گفتگوهای مشترک"
+          subtitle="در همه گفت‌وگوهای مشترک"
           onClose={onClose}
         />
       }

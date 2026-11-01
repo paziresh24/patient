@@ -33,7 +33,7 @@ const AUTO_RETRY_INITIAL_MS = 5000;
 const AUTO_RETRY_MAX_MS = 60000;
 const RETRY_CONNECT_TIMEOUT_MS = 5000;
 
-// وضعیت اتصال برای «خط وضعیت» به سبک تلگرام (سرِ گفتگو و بالای فهرست)، به‌جای نوار قرمز
+// وضعیت اتصال برای «خط وضعیت» به سبک تلگرام (سرِ گفت‌وگو و بالای فهرست)، به‌جای نوار قرمز
 let sharedConnection = { view: null, retry: null, retrying: false };
 const connectionListeners = new Set();
 function publishConnection(next) {

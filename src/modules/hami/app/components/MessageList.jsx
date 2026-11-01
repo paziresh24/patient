@@ -452,7 +452,7 @@ function formatDateLabel(dateInput) {
 }
 
 /**
- * استایل محتوای HTML ساخته‌شده توسط formatMessageBody (نقل‌قول گفتگو، منشن، دکمهٔ لینک).
+ * استایل محتوای HTML ساخته‌شده توسط formatMessageBody (نقل‌قول گفت‌وگو، منشن، دکمهٔ لینک).
  * این کلاس‌ها از utils/formatMessageBody.js می‌آیند، پس با variant روی والد (متن پیام) استایل می‌شوند.
  */
 const RICH_TEXT = [
@@ -509,7 +509,7 @@ const BUBBLE_TONE = {
   p24: "border-none bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
 };
 
-/** Telegram service chip (date, «گفتگو بسته شد»): translucent dark on the chat background, white medium text, no border */
+/** Telegram service chip (date, «گفت‌وگو بسته شد»): translucent dark on the chat background, white medium text, no border */
 const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
 
 function DateSeparator({ date }) {
@@ -1052,11 +1052,11 @@ async function executeReturnVisitChoice(part) {
 async function executeQuickChatAction(part) {
   if (!part?.actionSlug || !part?.payload) return;
   if (String(part.actionSlug).toLowerCase() === OV_RETRY_SLUG) {
-    // ویزیت آنلاین چت‌اول: بعد از خطای ثبت نوبت، گفتگو دوباره منتظر پرداخت می‌شود
+    // ویزیت آنلاین چت‌اول: بعد از خطای ثبت نوبت، گفت‌وگو دوباره منتظر پرداخت می‌شود
     const r = await retryOnlineVisitChat(part.payload.ref);
     if (!r.ok) throw new Error(r.message);
     window.location.reload();
-    return "گفتگو دوباره آماده پرداخت شد.";
+    return "گفت‌وگو دوباره آماده پرداخت شد.";
   }
   if (String(part.actionSlug).toLowerCase() === RETURN_VISIT_CHOICE_SLUG) {
     return executeReturnVisitChoice(part);
@@ -1104,7 +1104,7 @@ async function postCloseQuickChatTicket(ticketId) {
     return {
       ok: false,
       status: 0,
-      message: "شناسه گفتگو نامعتبر است.",
+      message: "شناسه گفت‌وگو نامعتبر است.",
     };
   }
   const url = `${CLOSE_QUICK_CHAT_URL_BASE}/${encodeURIComponent(id)}`;
@@ -1127,7 +1127,7 @@ async function postCloseQuickChatTicket(ticketId) {
       ? data.message || data.msg || data.data?.message || data.data?.msg
       : null) ||
     (typeof data === "string" ? data : null) ||
-    (res.ok ? "گفتگو بسته شد." : "بستن گفتگو انجام نشد.");
+    (res.ok ? "گفت‌وگو بسته شد." : "بستن گفت‌وگو انجام نشد.");
   return { ok: res.ok, status: res.status, message: String(message) };
 }
 
@@ -1259,11 +1259,11 @@ function EasybookPaymentBanner({
               data-close-blocked-by-status={closeChatDisabledByStatus ? "true" : undefined}
               title={
                 closeChatDisabledByStatus
-                  ? "این گفتگو در وضعیت بسته است و امکان بستن مجدد وجود ندارد."
+                  ? "این گفت‌وگو در وضعیت بسته است و امکان بستن مجدد وجود ندارد."
                   : undefined
               }
             >
-              {closeChatSubmitting ? "در حال ارسال..." : "بستن گفتگو"}
+              {closeChatSubmitting ? "در حال ارسال..." : "بستن گفت‌وگو"}
             </button>
           </div>
         ) : (
@@ -1281,7 +1281,7 @@ function EasybookPaymentBanner({
             data-easybook-submitting={isSubmitting ? "true" : undefined}
             title={
               !isSubmitting
-                ? "فقط مالک این گفتگو می‌تواند به درگاه پرداخت برود."
+                ? "فقط مالک این گفت‌وگو می‌تواند به درگاه پرداخت برود."
                 : undefined
             }
           >
@@ -1303,7 +1303,7 @@ function messageSenderId(message) {
   return id == null ? null : Number(id);
 }
 
-/** فرستنده‌ی پیام سیستمی انتقال، همان صاحب قبلی گفتگوست */
+/** فرستنده‌ی پیام سیستمی انتقال، همان صاحب قبلی گفت‌وگوست */
 function collectFormerOwnerIds(messages) {
   const ids = new Set();
   for (const m of messages || []) {
@@ -1314,7 +1314,7 @@ function collectFormerOwnerIds(messages) {
   return ids;
 }
 
-/** پیام یکی از صاحبان قبلی گفتگو (نه صاحب فعلی و نه طرف مقابل) */
+/** پیام یکی از صاحبان قبلی گفت‌وگو (نه صاحب فعلی و نه طرف مقابل) */
 function isFormerOwnerSender(message, ticket, formerOwnerIds) {
   if (!formerOwnerIds?.size || message?.system) return false;
   const senderId = messageSenderId(message);
@@ -1388,7 +1388,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const botStylePending = isAutoReply && smartIntakeState === null;
   const isSmartIntake = smartIntakeState === true;
   const showBotReplyStyle = isAutoReply && !botStylePending;
-  // پیام سامانه به اسم پذیرش۲۴، پاسخ خودکارِ خودِ طرف گفتگو با برچسب «خودکار»
+  // پیام سامانه به اسم پذیرش۲۴، پاسخ خودکارِ خودِ طرف گفت‌وگو با برچسب «خودکار»
   const isP24System =
     betaP24SenderEnabled && isAutoReply
       ? isPaziresh24SystemMessage(message, { smartIntake: smartIntakeState }) === true
@@ -1412,11 +1412,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   // در پیام‌های پاسخ اتوماتیک / دستیار هوشمند، برای آواتار و پروفایل از نام اساینی استفاده کن
   const senderName = isAutoReply && assigneeName ? assigneeName : rawSenderName;
   const smartIntakeBadgeLabel = isSmartIntake ? getSmartIntakeBadgeLabel(ticket) : null;
-  // بعد از انتقال گفتگو، پیام‌های صاحب قبلی با برچسب «فرستنده قبلی» می‌آید
+  // بعد از انتقال گفت‌وگو، پیام‌های صاحب قبلی با برچسب «فرستنده قبلی» می‌آید
   const isFormerOwnerMessage = isFormerOwnerSender(message, ticket, formerOwnerIds);
   const isPrivate = !!message.private;
   const avatarUserId = message.user?.remote_id;
-  // برای پیام‌های پاسخ اتوماتیک، آواتار اساینی گفتگو را نشان بده
+  // برای پیام‌های پاسخ اتوماتیک، آواتار اساینی گفت‌وگو را نشان بده
   const assigneeAvatarId =
     isAutoReply && ticket?.assignee?.remote_id != null
       ? Number(ticket.assignee.remote_id)
@@ -1531,7 +1531,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
 
   const handleChatRecoverySagaLinkClick = useChatRecoverySagaLink();
 
-  // فایل ضبط تماس امن داخل گفتگو نشان داده نمی‌شود (فقط پیش پشتیبانی می‌ماند)
+  // فایل ضبط تماس امن داخل گفت‌وگو نشان داده نمی‌شود (فقط پیش پشتیبانی می‌ماند)
   const allAttachments = (Array.isArray(message.attachments) ? message.attachments : []).filter(
     (a) => !/^secure-call-/i.test(String(a?.filename || a?.name || ""))
   );
@@ -2273,7 +2273,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                 data-quickchat-submitting={isSubmitting ? "true" : undefined}
                 title={
                   easybookBlocked
-                    ? "فقط مالک این گفتگو می‌تواند به درگاه پرداخت برود."
+                    ? "فقط مالک این گفت‌وگو می‌تواند به درگاه پرداخت برود."
                     : undefined
                 }
               >
@@ -2921,7 +2921,7 @@ const MessageList = forwardRef(function MessageList({
   preferSmartIntakeForUntaggedBot = null,
   intakeSessionCreatedAt = null,
   // کانال (اطلاع‌رسانی پذیرش۲۴): { onReact(message, emojiKey), menuItems(message) => [{ key, label, icon, danger, onClick }] }.
-  // بی‌آن (همه‌ی گفتگوها) هیچ چیزی عوض نمی‌شود.
+  // بی‌آن (همه‌ی گفت‌وگوها) هیچ چیزی عوض نمی‌شود.
   channel = null,
 }, ref) {
   const selectedIdSet = useMemo(() => {
@@ -3365,7 +3365,11 @@ const MessageList = forwardRef(function MessageList({
     const intervalId = window.setInterval(() => {
       if (tryHighlight()) window.clearInterval(intervalId);
     }, 200);
-    const timeoutId = window.setTimeout(() => window.clearInterval(intervalId), 10000);
+    // the message never came: drop the param so nothing keeps waiting for it
+    const timeoutId = window.setTimeout(() => {
+      window.clearInterval(intervalId);
+      clearHighlightParam();
+    }, 10000);
 
     return () => {
       window.clearInterval(intervalId);
@@ -3490,7 +3494,7 @@ const MessageList = forwardRef(function MessageList({
   const sortedMessages = useMemo(() => {
     const list = messages || [];
     if (!betaP24SenderEnabled) return list;
-    // فرم پیش‌پذیرشی که خودِ صاحب گفتگو پر کرده، پیام خودِ اوست
+    // فرم پیش‌پذیرشی که خودِ صاحب گفت‌وگو پر کرده، پیام خودِ اوست
     return attributePatientIntakeToOwner(list, ticket);
   }, [messages, ticket]);
   const formerOwnerIds = useMemo(() => collectFormerOwnerIds(messages), [messages]);
@@ -3758,7 +3762,7 @@ const MessageList = forwardRef(function MessageList({
     }
     if (loadError) {
       return (
-        <div className="message-list flex min-h-full w-full flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
+        <div className="message-list flex min-h-full w-full flex-1 flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
           <ErrorState
             embedded
             showBack={false}
@@ -3771,7 +3775,7 @@ const MessageList = forwardRef(function MessageList({
       );
     }
     return (
-      <div className="message-list flex min-h-full w-full flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
+      <div className="message-list flex min-h-full w-full flex-1 flex-col items-center justify-center gap-2.5 text-[0.95rem] text-slate-500 md:gap-4" dir="rtl">
         {starterMessageEnabled && onSendStarterMessage ? (
           <EmptyChatStarter
             displayName={currentUserDisplayName}
@@ -3780,7 +3784,7 @@ const MessageList = forwardRef(function MessageList({
             error={starterError}
           />
         ) : (
-          <p>{starterError || "هنوز پیامی در این گفتگو نیست."}</p>
+          <p>{starterError || "هنوز پیامی در این گفت‌وگو نیست."}</p>
         )}
       </div>
     );
@@ -3820,6 +3824,7 @@ const MessageList = forwardRef(function MessageList({
               <div
                 className="mb-0 mt-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
                 role="separator"
+                data-unread-divider=""
               >
                 <span>{unreadAnchor.count.toLocaleString("fa-IR")} پیام خوانده‌نشده</span>
               </div>
@@ -4153,7 +4158,7 @@ const MessageList = forwardRef(function MessageList({
               >
                 <PinIcon className="h-4 w-4" aria-hidden />
                 <span>
-                  {Number(pinnedMessageId) === Number(actionsMenuMsg.id) ? "برداشتن سنجاق" : "سنجاق در گفتگو"}
+                  {Number(pinnedMessageId) === Number(actionsMenuMsg.id) ? "برداشتن سنجاق" : "سنجاق در گفت‌وگو"}
                 </span>
               </button>
             ) : null}

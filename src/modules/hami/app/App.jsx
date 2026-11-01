@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Modal from "@/common/components/atom/modal";
 import { useLocation, useNavigate } from "./router";
 import { notifyBootShellReady } from "./utils/bootShell";
+import { leaveChat } from "./utils/chatReturn";
 import AuthGate from "./components/AuthGate";
 import { CurrentUserProvider, useCurrentUser } from "./context/CurrentUserContext";
 import { PresenceProvider } from "./context/PresenceContext";
@@ -73,7 +74,7 @@ function NativeTelegramBackBehavior() {
             window.history.back();
             return;
           }
-          navigate("/chats");
+          leaveChat(navigate);
         })
       )
       .then((listener) => {

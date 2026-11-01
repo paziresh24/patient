@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
 import { formatCallDuration } from "./format";
+import { fromBrowserPath } from "../utils/hamiPaths";
 import { toPersianDigits } from "../utils/persianDate";
 import CallScreenShell, { vcBtn } from "./CallScreenShell";
 import { ringsNatively } from "./nativeRing";
@@ -103,11 +104,15 @@ function Countdown({ expiresAt }) {
   return <p className="m-0 text-[0.8rem] opacity-60">{toPersianDigits(left)} ثانیه</p>;
 }
 
-function RoundButton({ icon, label, onClick, variant = "", pressed }) {
+/** `compact`: four buttons (a video call) share a phone's width, so the circle shrinks and the label may wrap. */
+function RoundButton({ icon, label, onClick, variant = "", pressed, compact = false }) {
   return (
     <button
       type="button"
-      className="group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90"
+      className={cn(
+        "group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90",
+        compact && "min-w-0 flex-1 gap-1.5 text-xs leading-4"
+      )}
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
@@ -115,6 +120,7 @@ function RoundButton({ icon, label, onClick, variant = "", pressed }) {
       <span
         className={cn(
           "flex size-[72px] items-center justify-center rounded-full bg-white/15 group-aria-pressed:bg-white group-aria-pressed:text-[#0b1220]",
+          compact && "!size-[60px] shrink-0",
           variant === "danger" && "bg-[#e5383b]",
           variant === "success" && "bg-[#22c35e]"
         )}
@@ -129,21 +135,29 @@ function RoundButton({ icon, label, onClick, variant = "", pressed }) {
 /** نوار کوچکِ تماس: نام، زمان، ضبط، قطع صدا و پایان. با زدن روی آن صفحه‌ی تماس باز می‌شود */
 function CallBar({ state, name, statusText, onExpand, onToggleMute, onHangUp }) {
   const active = state.phase === "active";
+  // تماسی که در زبانه‌ی دیگری است صفحه‌ای این‌جا ندارد: نوار فقط خبر می‌دهد
+  const Summary = onExpand ? "button" : "div";
   return (
     <div
       className="pointer-events-auto fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+68px)] mx-auto flex w-[min(420px,calc(100vw-24px))] animate-doctor-fade-up items-center gap-1.5 rounded-full bg-[#16233b] p-1.5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.25)] motion-reduce:animate-none [@media(min-width:769px)]:inset-x-auto [@media(min-width:769px)]:bottom-6 [@media(min-width:769px)]:right-6 [@media(min-width:769px)]:top-auto [@media(min-width:769px)]:mx-0 [@media(min-width:769px)]:w-[min(360px,calc(100vw-48px))]"
       role="region" aria-label="تماس در جریان">
-      <button type="button" className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-full border-0 bg-transparent px-2.5 py-1.5 text-start font-[inherit] text-inherit" onClick={onExpand} aria-label="باز کردن صفحه‌ی تماس">
+      <Summary
+        {...(onExpand ? { type: "button", onClick: onExpand, "aria-label": "باز کردن صفحه‌ی تماس" } : {})}
+        className={cn(
+          "flex min-w-0 flex-1 items-center gap-2 rounded-full border-0 bg-transparent px-2.5 py-1.5 text-start font-[inherit] text-inherit",
+          onExpand && "cursor-pointer"
+        )}
+      >
         <span className="size-2 rounded-full bg-[#e53935] motion-safe:animate-pulse" aria-hidden title="در حال ضبط" />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap text-[0.9rem] font-bold">{name}</span>
         <span className="flex-none text-[0.85rem] tabular-nums opacity-80" aria-live="polite">
           {statusText ?? <Timer startedAt={state.startedAt} />}
         </span>
-      </button>
+      </Summary>
       {active && (
         <button
           type="button"
-          className="inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white aria-pressed:bg-white aria-pressed:text-[#0b1220] [&_svg]:size-[18px]"
+          className="relative inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white before:absolute before:-inset-0.5 before:content-[''] aria-pressed:bg-white aria-pressed:text-[#0b1220] [&_svg]:size-[18px]"
           onClick={onToggleMute}
           aria-label={state.muted ? "وصل صدا" : "قطع صدا"}
           aria-pressed={!!state.muted}
@@ -152,7 +166,7 @@ function CallBar({ state, name, statusText, onExpand, onToggleMute, onHangUp }) 
         </button>
       )}
       {state.phase !== "ended" && (
-        <button type="button" className="inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-[#e53935] text-white [&_svg]:size-[18px]" onClick={onHangUp} aria-label="پایان تماس">
+        <button type="button" className="relative inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-[#e53935] text-white before:absolute before:-inset-0.5 before:content-[''] [&_svg]:size-[18px]" onClick={onHangUp} aria-label="پایان تماس">
           <Icon name="hangup" />
         </button>
       )}
@@ -181,7 +195,7 @@ export default function VoiceCallOverlay({
   // اپ اندروید زنگ را خودش نشان می‌دهد؛ صفحهٔ بازمانده از تماس قبلی نباید زنگ دوم بسازد
   if (state.phase === "incoming" && ringsNatively(state.call)) return null;
   // صفحهٔ اتاق (دکمهٔ «پاسخ» اپ) خودش «در حال اتصال» را زیر این لایه می‌کشد؛ لایهٔ زنگ نباید لحظه‌ای جلوی آن پدیدار شود
-  if (state.phase === "incoming" && /^\/calls\/room\/?$/.test(window.location.pathname)) return null;
+  if (state.phase === "incoming" && /^\/calls\/room\/?$/.test(fromBrowserPath(window.location.pathname))) return null;
   const roleText = state.peerRole || (state.viewerIsPatient ? "پزشک" : "بیمار");
   const name = state.peerName || (state.direction === "in" ? `تماس از ${roleText}` : roleText);
   const video = (state.call?.kind || state.kind) === "video";
@@ -198,7 +212,7 @@ export default function VoiceCallOverlay({
           state={state}
           name={name}
           statusText="تماس در زبانه‌ی دیگری است"
-          onExpand={() => {}}
+          onExpand={null}
           onToggleMute={onToggleMute}
           onHangUp={onHangUp}
         />
@@ -295,6 +309,7 @@ export default function VoiceCallOverlay({
     );
   } else {
     const active = state.phase === "active";
+    const compactControls = active && video;
     const statusText =
       state.phase === "outgoing"
         ? "در حال زنگ خوردن…"
@@ -338,7 +353,7 @@ export default function VoiceCallOverlay({
               <VideoView track={state.remoteVideo} className="absolute inset-0 z-0 size-full" />
             )}
             {video && active && state.localVideo && state.camOn && (
-              <VideoView track={state.localVideo} className="absolute bottom-[calc(120px+env(safe-area-inset-bottom))] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:h-[120px] md:w-40 end-4" mirror />
+              <VideoView track={state.localVideo} className="absolute bottom-[calc(190px+env(safe-area-inset-bottom))] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:h-[120px] md:w-40 end-4" mirror />
             )}
             {state.phase !== "ended" && onMinimize && (
               <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
@@ -368,9 +383,10 @@ export default function VoiceCallOverlay({
           </>
         }
       >
-        <div className="relative z-[2] mb-6 flex w-full max-w-[360px] justify-center gap-7">
+        <div className={cn("relative z-[2] mb-6 flex w-full max-w-[360px] justify-center", compactControls ? "gap-2" : "gap-7")}>
           {active && (
             <RoundButton
+              compact={compactControls}
               icon={state.muted ? "mic-off" : "mic"}
               label={state.muted ? "وصل صدا" : "قطع صدا"}
               pressed={!!state.muted}
@@ -379,6 +395,7 @@ export default function VoiceCallOverlay({
           )}
           {active && video && (
             <RoundButton
+              compact={compactControls}
               icon={state.camOn ? "cam" : "cam-off"}
               label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
               pressed={!state.camOn}
@@ -386,10 +403,11 @@ export default function VoiceCallOverlay({
             />
           )}
           {state.phase !== "ended" && (
-            <RoundButton icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />
+            <RoundButton compact={compactControls} icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />
           )}
           {active && state.speakerSupported && (
             <RoundButton
+              compact={compactControls}
               icon="speaker"
               label="بلندگو"
               pressed={!!state.speaker}

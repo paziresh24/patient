@@ -1,5 +1,5 @@
 /**
- * محتوای اسکلتون لیست گفتگو — استوری + آیتم‌ها
+ * محتوای اسکلتون لیست گفت‌وگو — استوری + آیتم‌ها
  * در boot اولیه، AuthGate و ChatsList مشترک از این استفاده می‌کنند.
  */
 import StoriesStripSkeleton from "./skeleton/StoriesStripSkeleton";

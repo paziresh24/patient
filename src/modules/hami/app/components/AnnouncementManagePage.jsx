@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
-import { useNavigate } from "../router";
+import { LoadFailed, RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import {
   fetchPendingAnnouncements,
   approveAnnouncement,
@@ -14,6 +14,7 @@ import {
   removeAnnouncementAuthor,
   fetchCanWriteAnnouncement,
 } from "../api/announcements";
+import { openConfirmModal, usePageBack } from "../utils/modals";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import { toPersianDigits } from "../utils/persianDate";
 import { AnnouncementsSubpage, SUBPAGE_DENIED_CLASS } from "./AnnouncementsHeader";
@@ -31,26 +32,26 @@ function formatPendingDate(iso) {
 }
 
 export default function AnnouncementManagePage() {
-  const navigate = useNavigate();
+  const goBack = usePageBack("/chats/announcements");
   const [permission, setPermission] = useState(null); // { can_write, is_admin, needs_approval }
   const isAdmin = !!permission?.is_admin;
-  const [pending, setPending] = useState([]);
-  const [authors, setAuthors] = useState([]);
+  // null = still loading, false = the request failed
+  const [pending, setPending] = useState(null);
+  const [authors, setAuthors] = useState(null);
   const [mobileInput, setMobileInput] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [addingAuthor, setAddingAuthor] = useState(false);
-  const goBack = () => navigate("/chats/announcements");
 
   function reloadPending() {
     fetchPendingAnnouncements()
       .then(setPending)
-      .catch(() => {});
+      .catch(() => setPending((list) => (list?.length ? list : false)));
   }
 
   function reloadAuthors() {
     fetchAnnouncementAuthors()
       .then(setAuthors)
-      .catch(() => {});
+      .catch(() => setAuthors((list) => (list?.length ? list : false)));
   }
 
   useEffect(() => {
@@ -75,14 +76,14 @@ export default function AnnouncementManagePage() {
 
   if (permission === null) {
     return (
-      <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" subtitle="در حال بارگذاری..." onBack={goBack}>
-        {null}
+      <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" onBack={goBack}>
+        <RowsSkeleton rows={4} />
       </AnnouncementsSubpage>
     );
   }
   if (!isAdmin) {
     return (
-      <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" subtitle="اطلاع‌رسانی پذیرش۲۴" onBack={goBack}>
+      <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" onBack={goBack}>
         <p className={SUBPAGE_DENIED_CLASS}>این صفحه فقط برای ادمین است.</p>
       </AnnouncementsSubpage>
     );
@@ -101,8 +102,17 @@ export default function AnnouncementManagePage() {
     }
   }
 
-  async function handleReject(id) {
-    if (!window.confirm("این اطلاعیه رد شود؟ منتشر نمی‌شود.")) return;
+  function handleReject(id) {
+    openConfirmModal({
+      title: "رد اطلاعیه",
+      children: "این اطلاعیه رد شود؟ منتشر نمی‌شود.",
+      labels: { confirm: "رد", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: () => rejectPending(id),
+    });
+  }
+
+  async function rejectPending(id) {
     setBusyId(id);
     try {
       await rejectAnnouncement(id);
@@ -136,10 +146,18 @@ export default function AnnouncementManagePage() {
     }
   }
 
-  async function handleRemoveAuthor(author) {
-    const remoteId = author.remote_id;
+  function handleRemoveAuthor(author) {
     const name = author.full_name || "این نفر";
-    if (!window.confirm(`اجازه‌ی نوشتن اطلاعیه از ${name} گرفته شود؟`)) return;
+    openConfirmModal({
+      title: "گرفتن اجازه‌ی نوشتن",
+      children: `اجازه‌ی نوشتن اطلاعیه از ${name} گرفته شود؟`,
+      labels: { confirm: "گرفتن اجازه", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: () => removeAuthor(author.remote_id),
+    });
+  }
+
+  async function removeAuthor(remoteId) {
     setBusyId(`author-${remoteId}`);
     try {
       await removeAnnouncementAuthor(remoteId);
@@ -152,8 +170,22 @@ export default function AnnouncementManagePage() {
     }
   }
 
+  const retryPending = () => {
+    setPending(null);
+    reloadPending();
+  };
+  const retryAuthors = () => {
+    setAuthors(null);
+    reloadAuthors();
+  };
+
   return (
-    <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" subtitle="صف تأیید و نویسنده‌ها" onBack={goBack}>
+    <AnnouncementsSubpage title="مدیریت اطلاع‌رسانی" onBack={goBack}>
+      {pending === false ? (
+        <LoadFailed onRetry={retryPending} />
+      ) : pending === null ? (
+        <RowsSkeleton rows={2} />
+      ) : (
       <SettingsSection
         title={pending.length > 0 ? `صف تأیید (${pending.length.toLocaleString("fa-IR")})` : "صف تأیید"}
       >
@@ -184,7 +216,13 @@ export default function AnnouncementManagePage() {
           </div>
         ))}
       </SettingsSection>
+      )}
 
+      {authors === false ? (
+        <LoadFailed onRetry={retryAuthors} />
+      ) : authors === null ? (
+        <RowsSkeleton rows={2} />
+      ) : (
       <SettingsSection title="نویسنده‌های تیم" footer="نوشته‌ی این افراد بعد از تأیید شما منتشر می‌شود.">
         <form
           onSubmit={(e) => {
@@ -220,6 +258,7 @@ export default function AnnouncementManagePage() {
           />
         ))}
       </SettingsSection>
+      )}
     </AnnouncementsSubpage>
   );
 }

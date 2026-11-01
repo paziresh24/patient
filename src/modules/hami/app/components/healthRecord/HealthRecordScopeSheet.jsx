@@ -3,7 +3,7 @@
  * هم از کارت اجازه باز می‌شود (پیش از اجازه دادن) و هم از صفحه‌ی پرونده (بعداً، برای تغییر).
  * فیلتر واقعی در سرور است. این‌جا فقط انتخاب ساخته می‌شود.
  *
- * «موارد مشخص را پنهان کن»: فهرست دسته‌بندی‌شده با تیک و جست‌وجو. ویزیت‌ها در hidden_visit_ids
+ * «موارد مشخص را پنهان کن»: فهرست دسته‌بندی‌شده با تیک و جستجو. ویزیت‌ها در hidden_visit_ids
  * می‌روند (با نسخه‌ی قبلی سرور هم کار می‌کند)، بقیه در hidden_item_ids.
  */
 
@@ -12,10 +12,10 @@ import AppSheetModal from "../AppSheetModal";
 import { DEFAULT_SCOPE, normalizeScope } from "../../api/healthRecord";
 import { formatRecordDate } from "./formatRecordDate";
 import { toPersianDigits } from "../../utils/persianDate";
-import Button from "@/common/components/atom/button";
-import SiteSwitch from "@/common/components/atom/switch";
-import { cn, HR } from "./hrUi";
-import CloseIcon from "@/common/components/icons/close";
+import { SettingsInput, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { RowSwitch } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
+import ViolationModalActions from "../ViolationModalActions";
+import ViolationModalHeader from "../ViolationModalHeader";
 const TOGGLES = [
   ["visits", "ویزیت‌ها", null],
   ["meds", "داروها", null],
@@ -24,16 +24,8 @@ const TOGGLES = [
   ["therapy", "جلسه‌های روان‌درمانی", "فقط اگر خودتان بخواهید"],
 ];
 
-function Switch({ label, sub, checked, onChange }) {
-  return (
-    <div className={HR.switchRow}>
-      <span className={cn(HR.hrsSwitchText, "cursor-pointer")} onClick={() => onChange(!checked)}>
-        <span>{label}</span>
-        {sub && <span className={HR.hrsSub}>{sub}</span>}
-      </span>
-      <SiteSwitch role="switch" aria-label={label} checked={checked} onChange={(e) => onChange(e.target.checked)} />
-    </div>
-  );
+function Toggle({ label, sub, checked, onChange }) {
+  return <SettingsRow title={label} subtitle={sub} onClick={() => onChange(!checked)} end={<RowSwitch checked={checked} label={label} onChange={onChange} />} />;
 }
 
 const visitRef = (ticketId) => `visit:${ticketId}`;
@@ -59,7 +51,7 @@ function withHidden(draft, set) {
  * @param {{
  *   open, doctorName, scope, confirmLabel, busy, onConfirm(scope), onClose,
  *   items?: Array<{ key, label, items: Array<{ ref, title, sub?, child? }> }>,
- *   visits?: Array<{ticketId, title, date, doctorName}>  فقط وقتی items نیست (کارت اجازه در گفتگو)
+ *   visits?: Array<{ticketId, title, date, doctorName}>  فقط وقتی items نیست (کارت اجازه در گفت‌وگو)
  * }} props
  */
 export default function HealthRecordScopeSheet({
@@ -126,33 +118,20 @@ export default function HealthRecordScopeSheet({
     <AppSheetModal
       open={open}
       onClose={onClose}
-      className={HR.sheet}
-      header={
-        <div className={HR.sheetHead}>
-          <div className={HR.sheetTitle}>{who} چه ببیند؟</div>
-          <button type="button" className={HR.iconBtn} onClick={onClose} aria-label="بستن">
-            <CloseIcon className="h-5 w-5" aria-hidden />
-          </button>
-        </div>
-      }
-      footer={
-        <div className={HR.sheetFoot}>
-          <Button block disabled={busy} onClick={() => onConfirm?.(draft)}>
-            {confirmLabel}
-          </Button>
-        </div>
-      }
+      grouped
+      header={<ViolationModalHeader title={`${who} چه ببیند؟`} onClose={onClose} />}
+      footer={<ViolationModalActions danger={false} submitLabel={confirmLabel} submitting={busy} onSubmit={() => onConfirm?.(draft)} />}
     >
-      <div className={HR.hrs} dir="rtl">
-        <div className={HR.hrsGroup}>
+      <div className="flex flex-col gap-3 pb-1" dir="rtl">
+        <SettingsSection footer={total > 0 ? undefined : "هر وقت خواستید از صفحه‌ی پرونده عوضش کنید."}>
           {TOGGLES.map(([k, label, sub]) => (
-            <Switch key={k} label={label} sub={sub} checked={Boolean(draft[k])} onChange={set(k)} />
+            <Toggle key={k} label={label} sub={sub} checked={Boolean(draft[k])} onChange={set(k)} />
           ))}
-        </div>
+        </SettingsSection>
 
         {total > 0 && (
-          <div className={HR.hrsGroup}>
-            <Switch
+          <SettingsSection footer="هر وقت خواستید از صفحه‌ی پرونده عوضش کنید.">
+            <Toggle
               label="موارد مشخص را پنهان کن"
               sub={hidden.size ? `${toPersianDigits(String(hidden.size))} مورد پنهان` : null}
               checked={pick}
@@ -161,35 +140,32 @@ export default function HealthRecordScopeSheet({
                 if (!v) setDraft((d) => ({ ...d, hidden_visit_ids: [], hidden_item_ids: [] }));
               }}
             />
-            {pick && (
-              <>
-                {total > 8 && (
-                  <input className={cn(HR.input, HR.hrsSearch)} type="search" placeholder="جست‌وجو در پرونده" value={q} onChange={(e) => setQ(e.target.value)} />
-                )}
-                {shownGroups.length === 0 && <p className={HR.hrsNote}>چیزی پیدا نشد.</p>}
-                {shownGroups.map((g) => (
-                  <div key={g.key}>
-                    <div className={HR.hrsCatTitle}>{g.label}</div>
-                    <ul className={HR.hrsVisits}>
-                      {g.items.map((i) => (
-                        <li key={i.ref}>
-                          <label className={cn(HR.hrsVisit, i.child && HR.hrsVisitChild)}>
-                            <input className={HR.hrsCheck} type="checkbox" checked={hidden.has(i.ref)} onChange={() => toggle(i.ref)} />
-                            <span className={HR.hrsVisitMain}>
-                              <span className={HR.hrsVisitTitle}>{i.title}</span>
-                              {i.sub && <span className={HR.hrsSub}>{i.sub}</span>}
-                            </span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </>
+            {pick && total > 8 && (
+              <SettingsInput type="search" aria-label="جستجو در پرونده" placeholder="جستجو در پرونده" value={q} onValueChange={setQ} />
             )}
-          </div>
+          </SettingsSection>
         )}
-        <p className={HR.hrsNote}>هر وقت خواستید از صفحه‌ی پرونده عوضش کنید.</p>
+
+        {total > 0 && pick && shownGroups.length === 0 && (
+          <SettingsSection>
+            <p className="m-0 px-[18px] py-4 text-center text-[14px] leading-6 text-[#767c86]">چیزی پیدا نشد.</p>
+          </SettingsSection>
+        )}
+        {total > 0 &&
+          pick &&
+          shownGroups.map((g) => (
+            <SettingsSection key={g.key} title={g.label}>
+              {g.items.map((i) => (
+                <SettingsRow
+                  key={i.ref}
+                  title={i.child ? <span className="ps-4">{i.title}</span> : i.title}
+                  subtitle={i.sub}
+                  onClick={() => toggle(i.ref)}
+                  end={<RowSwitch checked={hidden.has(i.ref)} label={i.title} onChange={() => toggle(i.ref)} />}
+                />
+              ))}
+            </SettingsSection>
+          ))}
       </div>
     </AppSheetModal>
   );

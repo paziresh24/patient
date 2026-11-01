@@ -5,7 +5,8 @@ import { toUserMessage } from "./userMessage";
 // once in the site's provider) instead of Mantine's.
 const BASE = {
   position: "bottom-center",
-  style: { direction: "rtl", fontSize: "0.8125rem", fontWeight: 600, lineHeight: 1.45, borderRadius: 16 },
+  // above the bottom nav and the composer
+  style: { direction: "rtl", fontSize: "0.8125rem", fontWeight: 600, lineHeight: 1.45, borderRadius: 16, marginBottom: "4.5rem" },
 };
 
 /** @param {string} message */

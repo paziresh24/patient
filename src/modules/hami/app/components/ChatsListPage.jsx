@@ -10,7 +10,7 @@ const CHAT_PAGE_LIST_CLASS = cn(
   "chat-page chat-page--list relative h-[var(--viewport-height,100dvh)] overflow-hidden !bg-none !bg-slate-100 text-slate-900 [--chat-glass-radius:22px] [font-family:inherit]"
 );
 
-// صفحه تمام‌صفحه‌ی لیست گفتگوها برای مسیرهای / و /chats
+// صفحه تمام‌صفحه‌ی لیست گفت‌وگوها برای مسیرهای / و /chats
 export default function ChatsListPage() {
   const { setHasAssigneeTicket } = useDoctorProfile();
 

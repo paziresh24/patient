@@ -53,7 +53,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
     }
   }, [nowPlaying?.ticketId, location.pathname, navigate]);
 
-  // زدن اسم، به خود همان پیام صوتی در گفتگویش می‌برد (پخش قطع نمی‌شود)
+  // زدن اسم، به خود همان پیام صوتی در گفت‌وگویش می‌برد (پخش قطع نمی‌شود)
   const handleOpenMessage = useCallback(() => {
     if (!nowPlaying?.ticketId) return;
     const base = `/chats/${nowPlaying.ticketId}`;
@@ -62,7 +62,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
       return;
     }
     navigate(`${base}?m=${encodeURIComponent(nowPlaying.messageId)}`);
-    // صفحه‌ی گفتگو بعد از باز شدن، جای اسکرول ذخیره‌شده را برمی‌گرداند. چند لحظه پیام را وسط نگه می‌داریم.
+    // صفحه‌ی گفت‌وگو بعد از باز شدن، جای اسکرول ذخیره‌شده را برمی‌گرداند. چند لحظه پیام را وسط نگه می‌داریم.
     const mid = String(nowPlaying.messageId);
     let tries = 0;
     const keep = () => {
@@ -263,7 +263,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         type="button"
         className="global-audio-player-bar__identity flex min-w-0 max-w-[min(52vw,168px)] flex-[0_1_auto] cursor-pointer items-center gap-[10px] p-0 text-start text-inherit disabled:cursor-default [@media(min-width:421px)]:max-w-[min(46vw,200px)]"
         onClick={handleOpenChat}
-        title={nowPlaying.ticketId ? "رفتن به گفتگو" : undefined}
+        title={nowPlaying.ticketId ? "رفتن به گفت‌وگو" : undefined}
         disabled={!nowPlaying.ticketId}
       >
         <span className="relative shrink-0">

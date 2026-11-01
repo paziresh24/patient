@@ -68,7 +68,7 @@ export function pazireshProfileAvatarUrl(remoteId) {
 }
 
 /**
- * URL استاندارد آواتار کاربر با thumb (بدون بررسی نقش owner گفتگو).
+ * URL استاندارد آواتار کاربر با thumb (بدون بررسی نقش owner گفت‌وگو).
  * @param {string|number} remoteId
  */
 export function pazireshUserAvatarUrl(remoteId) {
@@ -79,7 +79,7 @@ export function pazireshUserAvatarUrl(remoteId) {
 }
 
 /**
- * URL آواتار کاربر در UI گفتگو (با thumb).
+ * URL آواتار کاربر در UI گفت‌وگو (با thumb).
  * @param {string|number|null|undefined} remoteId
  * @returns {string|null}
  */

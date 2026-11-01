@@ -6,11 +6,14 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { fetchHealthRecord, fetchHealthRecordFeature, HEALTH_RECORD_KINDS } from "../../api/healthRecord";
+import { CACHE_KEYS, getCacheSync, setCache } from "../../utils/appDataCache";
 
 let snapshot = { enabled: false, record: null, byAttachment: new Map() };
 let featurePromise = null;
 let recordPromise = null;
 const listeners = new Set();
+const DEVICE_KEY = CACHE_KEYS.ticketData("health-record");
+let seeded = false;
 
 function emit(next) {
   snapshot = { ...snapshot, ...next };
@@ -28,10 +31,27 @@ function indexByAttachment(record) {
   return map;
 }
 
+/** The last answer on the device, in the first render: the rows under messages are there with them. */
+function seedFromDevice() {
+  if (seeded || snapshot.enabled) return;
+  const saved = getCacheSync(DEVICE_KEY, { allowStale: true })?.data;
+  if (!saved) return;
+  seeded = true;
+  snapshot = { enabled: !!saved.enabled, record: saved.record ?? null, byAttachment: indexByAttachment(saved.record) };
+}
+
+function saveToDevice() {
+  setCache(DEVICE_KEY, { enabled: snapshot.enabled, record: snapshot.record }).catch(() => {});
+}
+
 export function ensureHealthRecordFeature() {
   if (!featurePromise) {
     featurePromise = fetchHealthRecordFeature().then((on) => {
-      if (on) emit({ enabled: true });
+      // false also means «the request failed»: offline the device's answer stands
+      if (on || typeof navigator === "undefined" || navigator.onLine) {
+        emit({ enabled: !!on });
+        saveToDevice();
+      }
       return on;
     });
   }
@@ -44,6 +64,7 @@ export function refreshHealthRecord() {
     try {
       const record = await fetchHealthRecord();
       emit({ record, byAttachment: indexByAttachment(record) });
+      saveToDevice();
       return record;
     } catch {
       return null;
@@ -59,6 +80,7 @@ function subscribe(fn) {
 
 /** @param {{loadRecord?: boolean}} opts */
 export function useHealthRecord({ loadRecord = false } = {}) {
+  seedFromDevice();
   const state = useSyncExternalStore(subscribe, () => snapshot);
   useEffect(() => {
     ensureHealthRecordFeature();

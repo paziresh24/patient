@@ -1,5 +1,5 @@
 /**
- * پرونده‌ی سلامتِ مستقل (آزمایشی): صفحه‌ی /health-record، جدا از گفتگوها.
+ * پرونده‌ی سلامتِ مستقل (آزمایشی): صفحه‌ی /health-record، جدا از گفت‌وگوها.
  * بک‌اند وقتی قابلیت برای کاربر خاموش است ۴۰۴ می‌دهد.
  */
 
@@ -104,7 +104,7 @@ export function sourceBadge(source) {
   if (source.type === "doctor_rx") return source.doctor_name ? `نسخه‌ی دکتر ${source.doctor_name}` : "نسخه‌ی پزشک";
   if (source.type === "e_rx") return null; // عنوان ردیف خودش «نسخه‌ی الکترونیک دکتر …» است
   if (source.type === "booking") return "نوبت پذیرش۲۴";
-  return "از گفتگو با پزشک";
+  return "از گفت‌وگو با پزشک";
 }
 
 export function fetchGrants() {

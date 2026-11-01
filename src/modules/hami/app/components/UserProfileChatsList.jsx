@@ -1,16 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "../router";
 import { fetchTicketsWithPerson } from "../utils/fetchTicketsWithPerson";
-import { formatChatListTime } from "../utils/persianDate";
+import { formatChatListTime, toPersianDigits } from "../utils/persianDate";
 import { getChatListPreviewPlainText } from "../utils/chatListPreview";
-import cn from "@/common/utils/classNames";
-import ChatIcon from "@/common/components/icons/chat";
-
-const CARD_CLASS =
-  "overflow-hidden rounded-2xl border border-slate-200 bg-white";
+import { SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { LoadFailed, RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 
 function getTicketTitle(ticket) {
-  return ticket?.title?.trim() || `گفتگو #${ticket.id}`;
+  return ticket?.title?.trim() || `گفت‌وگو #${toPersianDigits(ticket.id)}`;
 }
 
 function getTicketPreview(ticket) {
@@ -30,6 +27,8 @@ export default function UserProfileChatsList({
   const navigate = useNavigate();
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (personRemoteId == null) {
@@ -41,6 +40,7 @@ export default function UserProfileChatsList({
 
     let cancelled = false;
     setLoading(true);
+    setFailed(false);
     fetchTicketsWithPerson(personRemoteId)
       .then((list) => {
         if (!cancelled) {
@@ -52,6 +52,7 @@ export default function UserProfileChatsList({
       .catch(() => {
         if (!cancelled) {
           setTickets([]);
+          setFailed(true);
           onTicketsLoaded?.([]);
         }
       })
@@ -62,7 +63,7 @@ export default function UserProfileChatsList({
     return () => {
       cancelled = true;
     };
-  }, [personRemoteId, onTicketsLoaded]);
+  }, [personRemoteId, onTicketsLoaded, attempt]);
 
   const handleSelect = (ticketId) => {
     navigate(`/chats/${ticketId}`);
@@ -72,46 +73,32 @@ export default function UserProfileChatsList({
   const hasTickets = tickets.length > 0;
 
   return (
-    <section className="flex flex-col gap-2" aria-label="گفتگوهای مشترک">
-      {loading ? (
-        <div className={cn(CARD_CLASS, "flex items-center justify-center gap-2.5 px-4 py-[22px] text-[0.85rem] text-slate-400")}>
-          <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />
-          <span>در حال بارگذاری گفتگوهای مشترک...</span>
-        </div>
+    <section className="flex flex-col gap-2" aria-label="گفت‌وگوهای مشترک">
+      {failed ? (
+        <LoadFailed onRetry={() => setAttempt((n) => n + 1)} />
+      ) : loading ? (
+        <RowsSkeleton rows={3} />
       ) : !hasTickets ? (
-        <div className={cn(CARD_CLASS, "flex flex-col items-center justify-center gap-1.5 px-[22px] pb-[26px] pt-7 text-center")}>
-          <div className="mb-1 flex size-[54px] items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
-            <ChatIcon className="h-7 w-7" />
-          </div>
-          <p className="m-0 text-[15px] font-medium text-slate-900">گفتگوی مشترکی ندارید</p>
-        </div>
+        <SettingsSection>
+          <p className="m-0 px-[18px] py-4 text-center text-[14px] leading-6 text-[#767c86]">گفت‌وگوی مشترکی ندارید</p>
+        </SettingsSection>
       ) : (
-        <div className="flex flex-col divide-y divide-slate-100 overflow-hidden rounded-xl bg-white">
+        <SettingsSection>
           {tickets.map((ticket) => {
             const isActive =
               currentTicketId != null && Number(currentTicketId) === Number(ticket.id);
             const timeLabel = formatChatListTime(ticket.updated_at || ticket.created_at);
             return (
-              <button
+              <SettingsRow
                 key={ticket.id}
-                type="button"
-                className={cn(
-                  "flex w-full cursor-pointer items-start gap-2.5 border-0 px-4 py-3 text-start transition-colors duration-150 [font-family:inherit] active:bg-slate-50",
-                  isActive ? "bg-primary/[0.06]" : "bg-white"
-                )}
+                title={getTicketTitle(ticket)}
+                subtitle={getTicketPreview(ticket)}
+                value={isActive ? "همین گفت‌وگو" : timeLabel || undefined}
                 onClick={() => handleSelect(ticket.id)}
-              >
-                <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                  <span className="truncate text-[15px] font-medium text-slate-900">{getTicketTitle(ticket)}</span>
-                  <span className="truncate text-[14px] leading-5 text-slate-500">{getTicketPreview(ticket)}</span>
-                </div>
-                {timeLabel ? (
-                  <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-slate-400">{timeLabel}</span>
-                ) : null}
-              </button>
+              />
             );
           })}
-        </div>
+        </SettingsSection>
       )}
     </section>
   );

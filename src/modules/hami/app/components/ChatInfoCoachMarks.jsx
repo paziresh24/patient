@@ -51,7 +51,7 @@ export default function ChatInfoCoachMarks({ ready, otherName = "" }) {
       }
       const r = document.querySelector(STEPS[i].selector).getBoundingClientRect();
       setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
-      // همین که راهنما جلوی چشم آمد دیده‌شده حساب می‌شود؛ وگرنه کسی که پیش از «فهمیدم» از گفتگو بیرون برود (دکمه‌ی برگشت، اعلان) دفعه‌ی بعد دوباره می‌بیندش
+      // همین که راهنما جلوی چشم آمد دیده‌شده حساب می‌شود؛ وگرنه کسی که پیش از «فهمیدم» از گفت‌وگو بیرون برود (دکمه‌ی برگشت، اعلان) دفعه‌ی بعد دوباره می‌بیندش
       markSeen();
     };
     timer = setTimeout(find, 600);

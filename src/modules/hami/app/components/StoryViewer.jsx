@@ -11,10 +11,14 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 import { resolveStoryPlaylist, buildStoryViewerNavQuery } from "../utils/storyPlaylist";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
+import Loading from "@/common/components/atom/loading";
 import Modal from "@/common/components/atom/modal";
+import { SETTINGS_PAGE_BG, SettingsButton, SettingsRadio, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
+import { Note, RowsSkeleton, RowSwitch, SettingsTextArea } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 import UserAvatar from "./UserAvatar";
 import { storyRingWrapClass } from "../utils/storyRingClass";
 import { toUserMessage } from "../utils/userMessage";
+import { openConfirmModal } from "../utils/modals";
 import CloseIcon from "@/common/components/icons/close";
 import ChevronIcon from "@/common/components/icons/chevron";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
@@ -24,7 +28,6 @@ import CheckIcon from "@/common/components/icons/check";
 import { UsersIcon } from "@/common/components/icons/users";
 import WifiIcon from "@/common/components/icons/wifi";
 import FrownIcon from "@/common/components/icons/frown";
-import BlockIcon from "../icons/BlockIcon";
 import PauseIcon from "../icons/PauseIcon";
 import GlobeIcon from "../icons/GlobeIcon";
 
@@ -35,7 +38,6 @@ const STORY_POST_BLOCK_DURATION_OPTIONS = [
   { value: "permanent", label: "دائم", hint: "بدون پایان" },
 ];
 
-const IconBlockBan = () => <BlockIcon className="h-[22px] w-[22px]" />;
 const IconDotsVertical = () => <ThreeDotsIcon className="h-[18px] w-[5px]" />;
 const IconPause = () => <PauseIcon className="h-12 w-12" />;
 const IconEye = () => <EyeIcon className="h-4 w-4" aria-hidden />;
@@ -100,7 +102,7 @@ const stopStoryBubble = (e) => e.stopPropagation();
  * رویدادهای پورتال در درخت React به بیننده می‌رسند؛
  * اینجا جلویشان گرفته می‌شود تا لمسِ شیت، استوری را جلو/عقب نبرد یا مکث نکند.
  */
-function StoryDialog({ open, onClose, title, name, bare = false, className, children }) {
+function StoryDialog({ open, onClose, title, name, className, children }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -123,12 +125,10 @@ function StoryDialog({ open, onClose, title, name, bare = false, className, chil
         isOpen={!!open}
         onClose={onClose}
         name={name}
-        title={bare ? undefined : title}
-        noHeader={bare}
-        className={classNames(bare && "!bg-slate-900", className)}
-        bodyClassName={bare ? "!p-0" : undefined}
+        title={title}
+        className={className}
       >
-        <div dir="rtl" className={bare ? undefined : "text-slate-900"}>
+        <div dir="rtl" className="text-slate-900">
           {children}
         </div>
       </Modal>
@@ -192,12 +192,6 @@ function PopMenuItem({ onClick, className, rightSection, children }) {
 const SLIDE_LAYER_BASE_CLS = "absolute inset-0 w-full h-full will-change-[transform,opacity]";
 const NAV_BTN_CLS =
   "story-viewer__nav absolute top-0 bottom-0 z-[5] hidden [@media(min-width:769px)]:flex items-center justify-center w-20 p-0 border-0 bg-transparent text-white/70 cursor-pointer transition-colors enabled:hover:text-white enabled:hover:bg-black/15 disabled:cursor-default disabled:opacity-35";
-const SBM_CLS =
-  "text-slate-100 rounded-2xl border border-white/10 px-5 pt-5 pb-[18px] [@media(max-width:420px)]:px-3.5 [@media(max-width:420px)]:pt-4 [@media(max-width:420px)]:pb-3.5 bg-slate-900";
-const SBM_BTN_CLS =
-  "px-[18px] py-[11px] border-0 rounded-[13px] font-[inherit] font-bold cursor-pointer transition-[transform,opacity,background-color] duration-100 disabled:opacity-65 disabled:cursor-wait enabled:active:scale-[0.98]";
-const SBM_BTN_GHOST_CLS =
-  "bg-white/[0.06] text-[rgba(243,245,248,0.88)] !border !border-solid !border-white/[0.08] enabled:hover:bg-white/10";
 
 const STORY_DURATION_MS = 15000;
 const STORY_SLIDE_MS = 400;
@@ -467,6 +461,8 @@ export default function StoryViewer() {
   const [isVisibilityInfoOpen, setIsVisibilityInfoOpen] = useState(false);
   const [isLikersModalOpen, setIsLikersModalOpen] = useState(false);
   const [isStoryPostBlockModalOpen, setIsStoryPostBlockModalOpen] = useState(false);
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const overlayOpen = isLikersModalOpen || isStoryPostBlockModalOpen || isVisibilityInfoOpen || isConfirmOpen;
   const [storyPostBlockLoading, setStoryPostBlockLoading] = useState(false);
   const [storyPostBlockSaving, setStoryPostBlockSaving] = useState(false);
   const [authorStoryPostBlocked, setAuthorStoryPostBlocked] = useState(false);
@@ -705,6 +701,18 @@ export default function StoryViewer() {
     setPaused(false);
   }, [id]);
 
+  // هر پنجره‌ای روی استوری زمانش را نگه می‌دارد؛ با بستنش اگر کاربر خودش مکث نکرده بود، ادامه می‌یابد.
+  useEffect(() => {
+    if (!overlayOpen) return undefined;
+    const wasPaused = paused;
+    stopStoryTimer();
+    setPaused(true);
+    return () => {
+      if (!wasPaused) setPaused(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overlayOpen]);
+
   useEffect(() => {
     if (profileUserId != null) setPaused(true);
     else setPaused(false);
@@ -785,17 +793,20 @@ export default function StoryViewer() {
     });
   }, [story, prevStoryIdForPrefetch, playlistActive, onlyThisAuthor, storyListFromStrip]);
 
+  const stopStoryTimer = () => {
+    if (!intervalRef.current) return;
+    clearInterval(intervalRef.current);
+    intervalRef.current = null;
+    const elapsed = Date.now() - startTimeRef.current;
+    remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
+  };
+
   const togglePause = () => {
     if (paused) {
       setPaused(false);
       return;
     }
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    const elapsed = Date.now() - startTimeRef.current;
-    remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
+    stopStoryTimer();
     setPaused(true);
   };
 
@@ -904,28 +915,37 @@ export default function StoryViewer() {
 
   const handleDelete = () => {
     if (!story?.id || (!isAuthor && !isAdmin)) return;
-    if (!window.confirm("آیا از حذف این استوری اطمینان دارید؟")) return;
-    deleteStory(story.id)
-      .then(() => {
-        toast.success("استوری حذف شد");
-        if (playlistActive && nextStoryIdFromPlaylist != null) {
-          navigateWithSlide(nextStoryIdFromPlaylist, "next");
-        } else if (hasNextInAuthor) {
-          navigateWithSlide(authorStories[currentIndexInAuthor + 1].id, "next");
-        } else if (nextAuthorEntryStoryId != null) {
-          navigateWithSlide(nextAuthorEntryStoryId, "next");
-        } else {
-          navigate(-1);
-        }
-      })
-      .catch(() => toast.error("خطا در حذف استوری"));
+    setIsConfirmOpen(true);
+    openConfirmModal({
+      title: "حذف استوری",
+      children: "این استوری حذف می‌شود و برگشت ندارد.",
+      labels: { confirm: "حذف", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      leaving: true,
+      onCancel: () => setIsConfirmOpen(false),
+      onConfirm: () =>
+        deleteStory(story.id)
+          .then(() => {
+            toast.success("استوری حذف شد");
+            if (playlistActive && nextStoryIdFromPlaylist != null) {
+              navigateWithSlide(nextStoryIdFromPlaylist, "next");
+            } else if (hasNextInAuthor) {
+              navigateWithSlide(authorStories[currentIndexInAuthor + 1].id, "next");
+            } else if (nextAuthorEntryStoryId != null) {
+              navigateWithSlide(nextAuthorEntryStoryId, "next");
+            } else {
+              navigate(-1);
+            }
+          })
+          .catch(() => toast.error("خطا در حذف استوری"))
+          .finally(() => setIsConfirmOpen(false)),
+    });
   };
 
   const openStoryPostBlockModal = () => {
     const authorId = Number(story?.author_remote_id);
     if (!isAdmin || !Number.isFinite(authorId)) return;
     setIsStoryPostBlockModalOpen(true);
-    setPaused(true);
     setStoryPostBlockLoading(true);
     setBlockReasonDraft("");
     setBlockDurationDraft("week");
@@ -945,10 +965,7 @@ export default function StoryViewer() {
       .finally(() => setStoryPostBlockLoading(false));
   };
 
-  const closeStoryPostBlockModal = () => {
-    setIsStoryPostBlockModalOpen(false);
-    setPaused(false);
-  };
+  const closeStoryPostBlockModal = () => setIsStoryPostBlockModalOpen(false);
 
   const handleSaveStoryPostBlock = async () => {
     const authorId = Number(story?.author_remote_id);
@@ -997,10 +1014,19 @@ export default function StoryViewer() {
     }
   };
 
-  const handleRemoveStoryPostBlock = async () => {
+  const handleRemoveStoryPostBlock = () => {
     const authorId = Number(story?.author_remote_id);
     if (!isAdmin || !Number.isFinite(authorId)) return;
-    if (!window.confirm("بلاک انتشار استوری این کاربر برداشته شود؟")) return;
+    openConfirmModal({
+      title: "برداشتن بلاک",
+      children: "بلاک انتشار استوری این کاربر برداشته شود؟",
+      labels: { confirm: "برداشتن بلاک", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: () => removeAuthorPostBlock(authorId),
+    });
+  };
+
+  const removeAuthorPostBlock = async (authorId) => {
     setStoryPostBlockSaving(true);
     try {
       await removeStoryPostBlock(authorId);
@@ -1380,7 +1406,9 @@ export default function StoryViewer() {
         <div className={CLOSE_BTN_CLS} role="button" onClick={() => navigate(-1)} tabIndex={0} aria-label="بستن">
           <CloseIcon className="h-5 w-5" aria-hidden />
         </div>
-        <div className="w-10 h-10 rounded-full border-[3px] border-white/20 border-t-white animate-spin" aria-label="در حال بارگذاری" />
+        <div className="text-white">
+          <Loading />
+        </div>
       </div>
     );
   }
@@ -1403,7 +1431,7 @@ export default function StoryViewer() {
             {isConnectionError ? <WifiIcon className="h-7 w-7" /> : <FrownIcon className="h-7 w-7" />}
           </span>
           <h2 className="m-0 mb-3 text-xl font-bold text-slate-900">
-            {isConnectionError ? "قطع شدیم" : "نشد بارگذاری"}
+            {isConnectionError ? "قطع شدیم" : "بارگذاری نشد"}
           </h2>
           <p className="m-0 mb-6 text-sm leading-[1.8] text-slate-500">
             {isConnectionError
@@ -1499,12 +1527,12 @@ export default function StoryViewer() {
             ? "این استوری برای همهٔ کاربران پلتفرم قابل مشاهده است."
             : currentVisibilityMode === "doctors"
               ? "این استوری فقط برای کاربرانی نمایش داده می‌شود که امکان گذاشتن استوری دارند (پزشکان)."
-              : "این استوری تنها به کاربرانی نمایش داده می‌شود که گفتگوی مشترکی با شما داشته‌اند. استوری‌های دارای محتوای آموزشی و جذاب برای همگان شانس بیشتری برای نمایش به همه کاربران دارند."}
+              : "این استوری تنها به کاربرانی نمایش داده می‌شود که گفت‌وگوی مشترکی با شما داشته‌اند. استوری‌های دارای محتوای آموزشی و جذاب برای همگان شانس بیشتری برای نمایش به همه کاربران دارند."}
         </p>
       </StoryDialog>
       <StoryDialog open={isLikersModalOpen} onClose={() => setIsLikersModalOpen(false)} title="لایک‌کنندگان" name="story-likers">
         {likersLoading ? (
-          <p className="m-0 text-slate-500">در حال بارگذاری…</p>
+          <RowsSkeleton rows={3} />
         ) : likers.length === 0 ? (
           <p className="m-0 text-slate-500">هنوز کسی لایک نکرده است.</p>
         ) : (
@@ -1547,142 +1575,71 @@ export default function StoryViewer() {
           </ul>
         )}
       </StoryDialog>
-      <StoryDialog open={isStoryPostBlockModalOpen} onClose={closeStoryPostBlockModal} bare name="story-post-block">
-        <div className={SBM_CLS}>
+      <StoryDialog
+        open={isStoryPostBlockModalOpen}
+        onClose={closeStoryPostBlockModal}
+        title="بلاک انتشار استوری"
+        name="story-post-block"
+        className={SETTINGS_PAGE_BG}
+      >
         {storyPostBlockLoading ? (
-          <div className="px-4 py-9 text-center text-[rgba(243,245,248,0.58)]">در حال بارگذاری…</div>
+          <RowsSkeleton rows={4} />
         ) : (
-          <>
-            <header className="flex items-start justify-between gap-3 mb-4">
-              <div className="flex items-center min-w-0 gap-3">
-                <span
-                  className="grid shrink-0 place-items-center w-11 h-11 rounded-xl text-red-400 bg-red-500/15"
-                  aria-hidden
-                >
-                  <IconBlockBan />
-                </span>
-                <div className="min-w-0">
-                  <h2 className="m-0 text-[1.08rem] font-extrabold tracking-[-0.01em] text-[#f3f5f8]">بلاک انتشار استوری</h2>
-                  <p className="m-0 mt-1 text-[0.82rem] leading-normal text-[rgba(243,245,248,0.58)] truncate">
-                    {story?.author_full_name
-                      ? `محدود کردن ${story.author_full_name}`
-                      : "محدود کردن انتشار استوری این کاربر"}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="shrink-0 w-[34px] h-[34px] border-0 rounded-[11px] bg-white/[0.06] text-white/70 cursor-pointer inline-flex items-center justify-center transition-colors hover:bg-white/[0.12] hover:text-white"
-                onClick={closeStoryPostBlockModal}
-                aria-label="بستن"
-              >
-                <CloseIcon className="h-5 w-5" aria-hidden />
-              </button>
-            </header>
+          <div className="flex flex-col gap-3">
+            <Note>
+              {story?.author_full_name ? `محدود کردن ${story.author_full_name}` : "محدود کردن انتشار استوری این کاربر"}
+            </Note>
 
             {authorStoryPostBlocked && authorStoryPostBlock?.reason && (
-              <div className="mb-3.5 px-3.5 py-3 rounded-[14px] border border-[rgba(232,93,76,0.28)] bg-[rgba(232,93,76,0.16)]">
-                <span className="inline-block mb-1 text-[0.72rem] font-extrabold tracking-[0.02em] text-[#ff9b8f]">بلاک فعال</span>
-                <p className="m-0 text-[0.9rem] leading-[1.65] text-[#ffe3df] whitespace-pre-wrap">{authorStoryPostBlock.reason}</p>
-              </div>
+              <SettingsSection title="بلاک فعال">
+                <p className="m-0 whitespace-pre-wrap px-[18px] pb-3 pt-1 text-[14px] leading-6 text-[#222]">{authorStoryPostBlock.reason}</p>
+              </SettingsSection>
             )}
 
-            <label className="flex flex-col gap-1.5 mb-4">
-              <span className="text-[0.86rem] font-bold text-[rgba(243,245,248,0.92)]">توضیح برای کاربر</span>
-              <span className="mb-0.5 text-[0.76rem] leading-normal text-[rgba(243,245,248,0.58)]">
-                این متن هنگام افزودن استوری به کاربر نمایش داده می‌شود
-              </span>
-              <textarea
-                className="w-full box-border resize-y min-h-24 m-0 px-3.5 py-3 rounded-[14px] border border-white/10 bg-black/[0.28] text-[#f3f5f8] font-[inherit] leading-[1.7] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[rgba(243,245,248,0.35)] focus:border-[rgba(232,93,76,0.55)] focus:shadow-[0_0_0_3px_rgba(232,93,76,0.18)] focus:bg-black/[0.36]"
+            <SettingsSection title="توضیح برای کاربر" footer="این متن هنگام افزودن استوری به کاربر نمایش داده می‌شود.">
+              <SettingsTextArea
+                aria-label="توضیح برای کاربر"
                 value={blockReasonDraft}
                 onChange={(e) => setBlockReasonDraft(e.currentTarget.value)}
-                rows={4}
                 maxLength={1000}
                 placeholder="مثلاً: به‌خاطر نقض قوانین تصاویر…"
               />
-            </label>
+            </SettingsSection>
 
-            <div className="flex flex-col gap-1.5 mb-4">
-              <span className="text-[0.86rem] font-bold text-[rgba(243,245,248,0.92)]">مدت بلاک</span>
-              <div className="grid grid-cols-2 gap-2 mt-1 [@media(max-width:420px)]:gap-[7px]" role="radiogroup" aria-label="مدت بلاک">
-                {STORY_POST_BLOCK_DURATION_OPTIONS.map((opt) => {
-                  const selected = blockDurationDraft === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={selected}
-                      className={classNames(
-                        "flex flex-col items-start gap-0.5 px-3.5 py-3 rounded-xl border text-inherit font-[inherit] text-start cursor-pointer transition-[border-color,background,transform,box-shadow] duration-150",
-                        selected
-                          ? "bg-red-500/15"
-                          : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/[0.18]",
-                        selected && (opt.value === "permanent" ? "border-[rgba(255,120,90,0.75)]" : "border-[rgba(232,93,76,0.65)]"),
-                      )}
-                      onClick={() => setBlockDurationDraft(opt.value)}
-                    >
-                      <span className="text-[0.92rem] font-bold">{opt.label}</span>
-                      <span className={classNames("text-[0.72rem]", selected ? "text-[rgba(255,210,200,0.8)]" : "text-[rgba(243,245,248,0.58)]")}>{opt.hint}</span>
-                    </button>
-                  );
-                })}
+            <SettingsSection title="مدت بلاک" dividers={false}>
+              <div role="radiogroup" aria-label="مدت بلاک">
+                {STORY_POST_BLOCK_DURATION_OPTIONS.map((opt) => (
+                  <SettingsRow
+                    key={opt.value}
+                    title={opt.label}
+                    value={opt.hint}
+                    onClick={() => setBlockDurationDraft(opt.value)}
+                    end={<SettingsRadio checked={blockDurationDraft === opt.value} />}
+                  />
+                ))}
               </div>
-            </div>
+            </SettingsSection>
 
-            <label className="flex items-start gap-3 mb-1 px-3.5 py-3 rounded-[14px] border border-white/10 bg-white/[0.03] cursor-pointer transition-[border-color,background-color] duration-150 hover:bg-white/[0.06] hover:border-white/[0.16]">
-              <input
-                type="checkbox"
-                className="peer absolute w-0 h-0 opacity-0 pointer-events-none"
-                checked={blockDeleteStoriesDraft}
-                onChange={(e) => setBlockDeleteStoriesDraft(e.currentTarget.checked)}
+            <SettingsSection footer="استوری‌های در حال نمایش این کاربر همزمان با بلاک پاک می‌شوند.">
+              <SettingsRow
+                title="حذف همه استوری‌های فعال"
+                onClick={() => setBlockDeleteStoriesDraft((on) => !on)}
+                end={<RowSwitch checked={blockDeleteStoriesDraft} label="حذف همه استوری‌های فعال" onChange={setBlockDeleteStoriesDraft} />}
               />
-              <span
-                className="relative shrink-0 w-5 h-5 mt-0.5 rounded-md border-2 border-white/[0.28] bg-black/20 transition-[border-color,background-color] duration-150 peer-checked:border-[rgba(232,93,76,0.8)] peer-checked:bg-[rgba(232,93,76,0.35)] peer-checked:after:content-[''] peer-checked:after:absolute peer-checked:after:left-[5px] peer-checked:after:top-px peer-checked:after:w-[5px] peer-checked:after:h-2.5 peer-checked:after:border-solid peer-checked:after:border-white peer-checked:after:border-0 peer-checked:after:border-r-2 peer-checked:after:border-b-2 peer-checked:after:rotate-45 peer-focus-visible:shadow-[0_0_0_3px_rgba(232,93,76,0.25)]"
-                aria-hidden
-              />
-              <span className="flex flex-col min-w-0 gap-[3px] text-start">
-                <span className="text-[0.88rem] font-bold text-[rgba(243,245,248,0.95)]">حذف همه استوری‌های فعال</span>
-                <span className="text-[0.76rem] leading-[1.55] text-[rgba(243,245,248,0.58)]">
-                  استوری‌های در حال نمایش این کاربر همزمان با بلاک پاک می‌شوند
-                </span>
-              </span>
-            </label>
+            </SettingsSection>
 
-            <footer className="flex items-center justify-between gap-2.5 pt-1 mt-1 [@media(max-width:420px)]:flex-wrap">
-              {authorStoryPostBlocked ? (
-                <button
-                  type="button"
-                  className={classNames(SBM_BTN_CLS, SBM_BTN_GHOST_CLS)}
-                  disabled={storyPostBlockSaving}
-                  onClick={handleRemoveStoryPostBlock}
-                >
+            <div className="flex flex-col gap-2">
+              <SettingsButton className="!bg-red-500" loading={storyPostBlockSaving} onClick={handleSaveStoryPostBlock}>
+                {authorStoryPostBlocked ? "به‌روزرسانی بلاک" : "بلاک کردن"}
+              </SettingsButton>
+              {authorStoryPostBlocked && (
+                <SettingsButton variant="plain" className="!text-red-500" disabled={storyPostBlockSaving} onClick={handleRemoveStoryPostBlock}>
                   برداشتن بلاک
-                </button>
-              ) : (
-                <button type="button" className={classNames(SBM_BTN_CLS, SBM_BTN_GHOST_CLS)} onClick={closeStoryPostBlockModal}>
-                  انصراف
-                </button>
+                </SettingsButton>
               )}
-              <button
-                type="button"
-                className={classNames(
-                  SBM_BTN_CLS,
-                  "ms-auto text-white bg-red-600 enabled:hover:brightness-105 [@media(max-width:420px)]:w-full [@media(max-width:420px)]:ms-0",
-                )}
-                disabled={storyPostBlockSaving}
-                onClick={handleSaveStoryPostBlock}
-              >
-                {storyPostBlockSaving
-                  ? "در حال ذخیره…"
-                  : authorStoryPostBlocked
-                    ? "به‌روزرسانی بلاک"
-                    : "بلاک کردن"}
-              </button>
-            </footer>
-          </>
+            </div>
+          </div>
         )}
-        </div>
       </StoryDialog>
       <div className="absolute z-10 flex items-center justify-between flex-nowrap gap-3 pointer-events-none [&>*]:pointer-events-auto bottom-[calc(38px+env(safe-area-inset-bottom,0px))] left-[calc(16px+env(safe-area-inset-left,0px))] right-[calc(16px+env(safe-area-inset-right,0px))]">
         {(isAuthor || isAdmin) && (
@@ -1729,7 +1686,7 @@ export default function StoryViewer() {
                     type="button"
                     onClick={toggle}
                     className={classNames(
-                      "inline-flex items-center justify-center shrink-0 h-[30px] px-3 text-[11px] font-semibold rounded-[10px] border cursor-pointer hover:brightness-105",
+                      "relative inline-flex items-center justify-center shrink-0 h-[30px] px-3 text-[11px] font-semibold rounded-[10px] border cursor-pointer before:absolute before:inset-x-0 before:-inset-y-[5px] before:content-[''] hover:brightness-105",
                       VISIBILITY_MENU_BTN_CLS[currentVisibilityMode],
                     )}
                   >
@@ -1764,7 +1721,7 @@ export default function StoryViewer() {
                   type="button"
                   onClick={toggle}
                   aria-label="منوی استوری"
-                  className="flex items-center justify-center w-[34px] h-[34px] rounded-lg border-0 bg-black/45 text-white cursor-pointer hover:bg-black/60"
+                  className="relative flex items-center justify-center w-[34px] h-[34px] rounded-lg border-0 bg-black/45 text-white cursor-pointer before:absolute before:-inset-[3px] before:content-[''] hover:bg-black/60"
                 >
                   <IconDotsVertical />
                 </button>

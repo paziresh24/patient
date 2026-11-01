@@ -1,50 +1,33 @@
 /**
  * انتخاب نوع تماس: تماس اینترنتی، تماس تصویری (هر دو داخل پذیرش۲۴) یا تماس امن (تلفنی).
- * تماس امن فقط وقتی هست که برای این گفتگو فعال باشد.
+ * تماس امن فقط وقتی هست که برای این گفت‌وگو فعال باشد.
  */
 
 import { useEffect } from "react";
+import { ShieldCheck, Video, Wifi } from "lucide-react";
 import Modal from "@/common/components/atom/modal";
-import cn from "@/common/utils/classNames";
-import { vcBtn } from "./CallScreenShell";
-import WifiIcon from "@/common/components/icons/wifi";
-import SecuritySafeIcon from "@/common/components/icons/securitySafe";
-import VideoIcon from "../icons/VideoIcon";
+import { SETTINGS_PAGE_BG, SettingsButton, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
 
-function Option({ title, subtitle, note, suggested, disabled, onClick, icon }) {
+/** A way of calling; one that isn't available now stays visible, greyed, with its reason under the list. */
+function Option({ title, subtitle, suggested, disabled, onClick, icon, iconColor }) {
   return (
-    <button
-      type="button"
-      className={cn(
-        "flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-slate-200 bg-transparent p-3.5 text-start font-[inherit] text-inherit disabled:cursor-not-allowed disabled:opacity-55",
-        suggested && "border-primary bg-primary/5"
-      )}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <span className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="inline-flex items-center gap-2 font-bold">
-          {title}
-          {suggested && <span className="rounded-full bg-primary px-2 py-px text-[0.72rem] font-semibold text-white">پیشنهادی</span>}
-        </span>
-        <span className="text-[0.85rem] leading-[1.7] opacity-75">{subtitle}</span>
-        {note && <span className="text-[0.8rem] text-[#c77700]">{note}</span>}
-      </span>
-    </button>
+    <div className={disabled ? "opacity-55" : undefined}>
+      <SettingsRow
+        icon={icon}
+        iconColor={iconColor}
+        title={title}
+        subtitle={subtitle}
+        value={suggested ? "پیشنهادی" : undefined}
+        onClick={disabled ? undefined : onClick}
+      />
+    </div>
   );
 }
 
-const WIFI = <WifiIcon className="h-6 w-6" />;
-const CAMERA = <VideoIcon className="h-6 w-6" />;
-const SHIELD = <SecuritySafeIcon className="h-6 w-6" />;
-
 /**
  * @param {{ inApp: null | { allowed: boolean, reasonText: string }, onInApp: (kind: "voice" | "video") => void, safe: null | { allowed: boolean, reasonText: string }, onSafe: () => void, onClose: () => void }} props
- * inApp=null یعنی تماس اینترنتی برای این گفتگو اصلاً نیست. safe=null یعنی تماس امن اصلاً نیست؛
- * safe.allowed=false یعنی تماس امن هست ولی الان نمی‌شود گرفت (مثلاً گفتگو بسته شده)
+ * inApp=null یعنی تماس اینترنتی برای این گفت‌وگو اصلاً نیست. safe=null یعنی تماس امن اصلاً نیست؛
+ * safe.allowed=false یعنی تماس امن هست ولی الان نمی‌شود گرفت (مثلاً گفت‌وگو بسته شده)
  */
 export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose }) {
   useEffect(() => {
@@ -55,17 +38,18 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
 
   const inAppAllowed = !!inApp?.allowed;
   const safeAllowed = !!safe?.allowed;
+  const notes = [inApp && !inAppAllowed ? inApp.reasonText : null, safe && !safeAllowed ? safe.reasonText : null].filter(Boolean);
 
   return (
-    <Modal isOpen onClose={onClose} name="voice-call-chooser" title="چطور تماس بگیرید؟">
-      <div className="text-slate-900" dir="rtl">
-        <div className="mb-3 mt-1.5 flex flex-col gap-2.5">
+    <Modal isOpen onClose={onClose} name="voice-call-chooser" title="چطور تماس بگیرید؟" className={SETTINGS_PAGE_BG}>
+      <div className="flex flex-col gap-3" dir="rtl">
+        <SettingsSection dividers={false} footer={notes.length ? [...new Set(notes)].join(" ") : undefined}>
           {inApp && (
             <Option
-              icon={WIFI}
+              icon={Wifi}
+              iconColor="bg-blue-500"
               title="تماس اینترنتی"
-              subtitle="داخل پذیرش۲۴، با اینترنت. تماس ضبط می‌شود."
-              note={inAppAllowed ? "" : inApp.reasonText}
+              subtitle="با اینترنت. تماس ضبط می‌شود."
               suggested={inAppAllowed}
               disabled={!inAppAllowed}
               onClick={() => onInApp("voice")}
@@ -73,29 +57,29 @@ export default function VoiceCallChooser({ inApp, onInApp, safe, onSafe, onClose
           )}
           {inApp && (
             <Option
-              icon={CAMERA}
+              icon={Video}
+              iconColor="bg-violet-500"
               title="تماس تصویری"
-              subtitle="داخل پذیرش۲۴، با تصویر. تصویر و صدا ضبط می‌شود."
-              note={inAppAllowed ? "" : inApp.reasonText}
+              subtitle="با تصویر. تصویر و صدا ضبط می‌شود."
               disabled={!inAppAllowed}
               onClick={() => onInApp("video")}
             />
           )}
           {safe && (
             <Option
-              icon={SHIELD}
+              icon={ShieldCheck}
+              iconColor="bg-emerald-500"
               title="تماس امن"
-              subtitle="تماس تلفنی. شماره‌ی هیچ‌کس دیده نمی‌شود."
-              note={safeAllowed ? "" : safe.reasonText}
+              subtitle="تلفنی. شماره‌ی هیچ‌کس دیده نمی‌شود."
               suggested={safeAllowed && !inAppAllowed}
               disabled={!safeAllowed}
               onClick={onSafe}
             />
           )}
-        </div>
-        <button type="button" className={vcBtn({ className: "w-full flex-none" })} onClick={onClose}>
+        </SettingsSection>
+        <SettingsButton variant="plain" onClick={onClose}>
           انصراف
-        </button>
+        </SettingsButton>
       </div>
     </Modal>
   );

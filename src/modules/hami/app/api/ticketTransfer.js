@@ -20,7 +20,7 @@ async function get(path) {
   return data?.data ?? null;
 }
 
-/** آیا به صاحب گفتگو پیشنهاد انتقال به بیمار بدهیم؟ { suggest, masked_mobile } */
+/** آیا به صاحب گفت‌وگو پیشنهاد انتقال به بیمار بدهیم؟ { suggest, masked_mobile } */
 export function getTransferSuggestion(ticketId) {
   return get(`/tickets/${ticketId}/transfer/suggestion`);
 }
@@ -31,8 +31,8 @@ export function requestTransferCode(ticketId, mobile, { toBookedPatient = false 
   return post(`/tickets/${ticketId}/transfer/code`, body, "ارسال کد تأیید انجام نشد.");
 }
 
-/** مرحله‌ی دوم: انتقال گفتگو. فقط صاحب گفتگو، فقط یک بار. */
+/** مرحله‌ی دوم: انتقال گفت‌وگو. فقط صاحب گفت‌وگو، فقط یک بار. */
 export function transferTicket(ticketId, { mobile, code, challenge, toBookedPatient = false }) {
   const body = toBookedPatient ? { to_booked_patient: true, code, challenge } : { mobile, code, challenge };
-  return post(`/tickets/${ticketId}/transfer`, body, "انتقال گفتگو انجام نشد.");
+  return post(`/tickets/${ticketId}/transfer`, body, "انتقال گفت‌وگو انجام نشد.");
 }

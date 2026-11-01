@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "../router";
 import { startOnlineVisitChat } from "../api/onlineVisitChat";
 import OvStatusScreen from "./OvStatusScreen";
 
-/** /chats/ov/start?slug=<slug پروفایل پزشک> — از دکمهٔ «ویزیت آنلاین» سایت می‌آید و بیمار را وارد گفتگوی منتظر پرداخت می‌کند. */
+/** /chats/ov/start?slug=<slug پروفایل پزشک> — از دکمهٔ «ویزیت آنلاین» سایت می‌آید و بیمار را وارد گفت‌وگوی منتظر پرداخت می‌کند. */
 export default function OvStartPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -35,6 +35,6 @@ export default function OvStartPage() {
       }}
     />
   ) : (
-    <OvStatusScreen message="در حال باز کردن گفتگو…" />
+    <OvStatusScreen message="در حال باز کردن گفت‌وگو…" />
   );
 }

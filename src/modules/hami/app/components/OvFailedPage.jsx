@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from "../router";
 import { failOnlineVisitChat } from "../api/onlineVisitChat";
 import OvStatusScreen from "./OvStatusScreen";
 
-/** /chats/ov/failed?ref=<کلید گفتگو> — سایت وقتی ثبت نوبت بعد از پرداخت نشد بیمار را اینجا می‌آورد: پیام خطا و دکمهٔ تلاش مجدد در گفتگو. */
+/** /chats/ov/failed?ref=<کلید گفت‌وگو> — سایت وقتی ثبت نوبت بعد از پرداخت نشد بیمار را اینجا می‌آورد: پیام خطا و دکمهٔ تلاش مجدد در گفت‌وگو. */
 export default function OvFailedPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const [message, setMessage] = useState(params.get("ref") ? "در حال بازگشت به گفتگو…" : "لینک ناقص است.");
+  const [message, setMessage] = useState(params.get("ref") ? "در حال بازگشت به گفت‌وگو…" : "لینک ناقص است.");
   const started = useRef(false);
 
   useEffect(() => {

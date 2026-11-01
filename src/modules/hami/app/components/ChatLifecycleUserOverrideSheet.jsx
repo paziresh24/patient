@@ -8,6 +8,7 @@ import {
   getChatLifecycleUserOverride,
   updateChatLifecycleUserOverride,
 } from "../api/chatLifecycleSettings";
+import { openConfirmModal } from "../utils/modals";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 import AppSheetModal from "./AppSheetModal";
@@ -88,6 +89,15 @@ export default function ChatLifecycleUserOverrideSheet({ open, onClose, userRemo
     }
   };
 
+  const askClear = () =>
+    openConfirmModal({
+      title: "حذف تنظیم اختصاصی",
+      children: "تنظیمات اختصاصی این کاربر حذف می‌شود و دوباره از تنظیمات کلی پیروی می‌کند.",
+      labels: { confirm: "حذف", cancel: "انصراف" },
+      confirmProps: { color: "red" },
+      onConfirm: clear,
+    });
+
   const clear = async () => {
     setClearing(true);
     try {
@@ -119,7 +129,7 @@ export default function ChatLifecycleUserOverrideSheet({ open, onClose, userRemo
       header={
         <ViolationModalHeader
           remoteId={userRemoteId}
-          fullName={userDisplayName || `کاربر ${userRemoteId}`}
+          fullName={userDisplayName || "کاربر"}
           title="بستن گفت‌وگو"
           subtitle="فقط برای همین کاربر"
           onClose={onClose}
@@ -219,7 +229,7 @@ export default function ChatLifecycleUserOverrideSheet({ open, onClose, userRemo
 
             {hasOverride && (
               <SettingsSection footer="با این کار، این کاربر دوباره از تنظیمات کلی پیروی می‌کند.">
-                <SettingsActionRow icon={Trash2} title="حذف تنظیم اختصاصی" loading={clearing} onClick={clear} />
+                <SettingsActionRow icon={Trash2} title="حذف تنظیم اختصاصی" loading={clearing} onClick={askClear} />
               </SettingsSection>
             )}
           </>

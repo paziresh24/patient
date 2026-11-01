@@ -5,7 +5,7 @@
 
 import { ensureNativeMicrophonePermission, isNativeCapacitorPlatform } from "../utils/nativeMediaPermissions";
 
-/** تنظیمِ صدا برای گفتگو: حذف پژواک، حذف نویز و تنظیم خودکار بلندی */
+/** تنظیمِ صدا برای گفت‌وگو: حذف پژواک، حذف نویز و تنظیم خودکار بلندی */
 export const VOICE_AUDIO_CONSTRAINTS = {
   echoCancellation: true,
   noiseSuppression: true,

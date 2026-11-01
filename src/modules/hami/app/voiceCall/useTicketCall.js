@@ -1,4 +1,4 @@
-/** تماسِ مربوط به یک پیام سامانه، از فهرست تماس‌های گفتگو (با system_message_id) */
+/** تماسِ مربوط به یک پیام سامانه، از فهرست تماس‌های گفت‌وگو (با system_message_id) */
 
 import { useEffect, useState } from "react";
 import { getTicketVoiceCallsSync, listTicketVoiceCalls, subscribeToTicketVoiceCallsInvalidation } from "../api/voiceCall";

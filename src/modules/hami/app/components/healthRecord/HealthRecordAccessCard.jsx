@@ -1,6 +1,6 @@
 /**
- * کارت اجازه‌ی دیدن پرونده، داخل پیام سیستمی گفتگو (برای بیمار).
- * شناسه‌ی اجازه یا در خود پیام است، یا از فهرست اجازه‌های پرونده با همین گفتگو پیدا می‌شود.
+ * کارت اجازه‌ی دیدن پرونده، داخل پیام سیستمی گفت‌وگو (برای بیمار).
+ * شناسه‌ی اجازه یا در خود پیام است، یا از فهرست اجازه‌های پرونده با همین گفت‌وگو پیدا می‌شود.
  */
 
 import { useState } from "react";
@@ -52,7 +52,7 @@ export default function HealthRecordAccessCard({ message, ticketId, initialSheet
       <div className={HR.accessTitle}>
         {name ? `دکتر ${name}` : "پزشک شما"} می‌خواهد پرونده‌ی شما را ببیند
       </div>
-      <div className={HR.accessSub}>آزمایش‌ها، نسخه‌ها، تصویربرداری و گفتگوهای قبلی</div>
+      <div className={HR.accessSub}>آزمایش‌ها، نسخه‌ها، تصویربرداری و گفت‌وگوهای قبلی</div>
       {status === "requested" ? (
         <div className={HR.accessActions}>
           <Button size="sm" disabled={busy || grantId == null} onClick={() => decide("grant")}>

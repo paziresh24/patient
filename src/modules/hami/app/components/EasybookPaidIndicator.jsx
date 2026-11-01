@@ -77,7 +77,7 @@ export function EasybookPaidInfoModal({ open, onClose }) {
     >
       <div dir="rtl" role="dialog" aria-modal="true" aria-labelledby="easybook-paid-modal-title">
         <p className="m-0 text-start text-sm leading-[1.65] text-slate-800">
-          این گفتگو در قالب ویزیت آنلاین پذیرش ۲۴ انجام می‌شود و هزینه آن پرداخت شده است. برای این گفتگو نیاز به
+          این گفت‌وگو در قالب ویزیت آنلاین پذیرش ۲۴ انجام می‌شود و هزینه آن پرداخت شده است. برای این گفت‌وگو نیاز به
           پرداخت هیچ مبلغی خارج از پذیرش ۲۴ نیست.
         </p>
         <button

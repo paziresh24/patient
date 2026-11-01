@@ -1119,7 +1119,7 @@ export default function VoiceCallProvider({ children }) {
   /** کوچک کردن صفحه‌ی تماس به یک نوار. تماس و صدا همان‌طور ادامه دارد */
   const minimize = useCallback(() => {
     update({ minimized: true });
-    // صفحهٔ اتاق (دکمهٔ «پاسخ» اپ): کوچک کردن یعنی برو به گفتگو و تماس همان‌جا نوار باشد
+    // صفحهٔ اتاق (دکمهٔ «پاسخ» اپ): کوچک کردن یعنی برو به گفت‌وگو و تماس همان‌جا نوار باشد
     if (/^\/calls\/room\/?$/.test(window.location.pathname)) {
       const cur = stateRef.current;
       const ticket = cur.call?.ticketId ?? cur.ticketId ?? new URLSearchParams(window.location.search).get("ticket");

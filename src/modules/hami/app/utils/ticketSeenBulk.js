@@ -1,7 +1,7 @@
 import { getApiUrl } from "../api/client";
 import { clearTicketLocallyRead, markTicketLocallyRead } from "./locallyReadTickets";
 
-/** رویدادِ داخلیِ صفحه: چند گفتگو خوانده یا خوانده‌نشده شدند (از همین دستگاه یا دستگاهِ دیگرِ همین کاربر) */
+/** رویدادِ داخلیِ صفحه: چند گفت‌وگو خوانده یا خوانده‌نشده شدند (از همین دستگاه یا دستگاهِ دیگرِ همین کاربر) */
 export const TICKETS_SEEN_EVENT = "hamiTicketsSeenChanged";
 
 export function applyTicketsSeenLocally(ticketIds, seen) {
@@ -15,7 +15,7 @@ export function applyTicketsSeenLocally(ticketIds, seen) {
   }
 }
 
-/** گفتگوها را با هم خوانده (seen=true) یا خوانده‌نشده (seen=false) می‌کند. */
+/** گفت‌وگوها را با هم خوانده (seen=true) یا خوانده‌نشده (seen=false) می‌کند. */
 export async function bulkSetTicketsSeen(ticketIds, seen) {
   const ids = [...new Set((ticketIds || []).map(Number).filter((n) => n > 0))];
   if (!ids.length) return [];

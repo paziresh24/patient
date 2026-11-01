@@ -1,6 +1,6 @@
 /**
- * وضعیت تایپ و ضبط صوت در هر گفتگو (از WebSocket).
- * برای نمایش «در حال تایپ» / «در حال ضبط صوت» کنار نام کاربر و در لیست گفتگوها.
+ * وضعیت تایپ و ضبط صوت در هر گفت‌وگو (از WebSocket).
+ * برای نمایش «در حال تایپ» / «در حال ضبط صوت» کنار نام کاربر و در لیست گفت‌وگوها.
  */
 
 import { createContext, useContext, useState, useEffect, useMemo } from "react";
@@ -14,7 +14,7 @@ export function useTyping() {
 }
 
 /**
- * وضعیت تایپ/ضبط برای یک گفتگو: Map<remoteId, "typing"|"recording">
+ * وضعیت تایپ/ضبط برای یک گفت‌وگو: Map<remoteId, "typing"|"recording">
  */
 export function TypingProvider({ children }) {
   const [byTicket, setByTicket] = useState(() => new Map());

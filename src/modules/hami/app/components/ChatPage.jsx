@@ -10,6 +10,7 @@ import { LEGACY_CHAT_INFO_KEY } from "../onboarding/tips";
 import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { useChatInfo, openChatInfoSheet } from "../utils/chatInfoStore";
 import { useRef, useCallback, useEffect, useLayoutEffect, useState, useMemo } from "react";
+import { CACHE_KEYS, getCacheSync, setCache } from "../utils/appDataCache";
 import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload } from "../api/attachments";
 import { playNewMessageBeep } from "../utils/playNewMessageBeep";
@@ -484,23 +485,23 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
       : access?.mode === "LOCKED"
         ? "درخواست بازگشایی رد شده است"
         : access?.mode === "READ_ONLY"
-          ? "این گفتگو بسته شده است"
+          ? "این گفت‌وگو بسته شده است"
           : hasAssignee
-            ? "این گفتگو بسته شده است"
-            : "گفتگوی قدیمی";
+            ? "این گفت‌وگو بسته شده است"
+            : "گفت‌وگوی قدیمی";
 
   const blockedText =
     access?.mode === "EXPIRED"
-      ? "این گفتگو قدیمی است و امکان بازگشایی ندارد. لطفا درخواست جدیدی ثبت کنید."
+      ? "این گفت‌وگو قدیمی است و امکان بازگشایی ندارد. لطفا درخواست جدیدی ثبت کنید."
       : access?.mode === "LOCKED"
         ? "درخواست بازگشایی قبلاً رد شده و امکان ارسال مجدد وجود ندارد."
         : access?.mode === "READ_ONLY"
-          ? "امکان ارسال پیام یا درخواست بازگشایی برای این گفتگو وجود ندارد."
+          ? "امکان ارسال پیام یا درخواست بازگشایی برای این گفت‌وگو وجود ندارد."
           : reopenRequested
             ? "پس از تایید ایشان، می‌توانید پیام جدید ارسال کنید."
             : hasAssignee
-              ? "امکان ارسال پیام جدید برای شما وجود ندارد. می‌توانید درخواست باز کردن گفتگو را ارسال کنید تا در صورت تایید، گفتگو باز شود."
-              : "این گفتگو قدیمی است و امکان بازگشایی ندارد.";
+              ? "امکان ارسال پیام جدید برای شما وجود ندارد. می‌توانید درخواست باز کردن گفت‌وگو را ارسال کنید تا در صورت تایید، گفت‌وگو باز شود."
+              : "این گفت‌وگو قدیمی است و امکان بازگشایی ندارد.";
 
   const stateKind = reopenRequested ? "pending" : hasAssignee && allowReopen ? "closed" : "legacy";
   const stateClass = `chat-page__cannot-reopen--${stateKind}`;
@@ -541,7 +542,7 @@ function CannotReopenSection({ ticket, ticketId, onReopenSuccess }) {
             onClick={handleRequestReopen}
             disabled={loading}
           >
-            {loading ? "در حال ارسال..." : "درخواست باز کردن گفتگو"}
+            {loading ? "در حال ارسال..." : "درخواست باز کردن گفت‌وگو"}
           </button>
         )}
         {showReasonInput && (
@@ -634,7 +635,7 @@ function ApproveReopenSection({ ticket, ticketId, onApproveSuccess }) {
 
   return (
     <div className="chat-page__approve-reopen flex w-full flex-col items-center gap-2.5 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-center">
-      <p className="m-0 text-[13px] text-slate-800">آغاز کننده گفتگو می‌خواهد برای شما پیامی بفرستد.</p>
+      <p className="m-0 text-[13px] text-slate-800">آغاز کننده گفت‌وگو می‌خواهد برای شما پیامی بفرستد.</p>
       {reason && (
         <p className="m-0 mb-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[13px] leading-normal text-slate-800">
           <strong>دلیل:</strong> {reason}
@@ -698,15 +699,76 @@ function isVideoAttachment(att) {
 
 /** تعداد پیام‌هایی که در باز شدن چت رندر می‌شوند؛ بقیه با اسکرول به بالا اضافه می‌شوند */
 const MESSAGES_RENDER_CHUNK = 60;
+/** How long a chat whose copy on the device is behind waits for the server before showing that copy. */
+const OPEN_HOLD_MS = 1200;
+
+const extRefKey = (assigneeId) => CACHE_KEYS.ticketData(`ext-ref:${assigneeId}`);
+const intakeKey = (ticketId) => CACHE_KEYS.ticketData(`intake:${ticketId}`);
+const SMS_BANNER_ELIGIBLE_KEY = "hami_sms_banner_eligible";
+
+function rememberSmsBannerEligible(eligible) {
+  try {
+    localStorage.setItem(SMS_BANNER_ELIGIBLE_KEY, eligible ? "1" : "0");
+  } catch {
+    // ignore
+  }
+}
+
+/** Last answers kept on the device: what they decide is in the first frame, the server corrects it after. */
+function readDeviceAnswer(key) {
+  return getCacheSync(key, { allowStale: true })?.data;
+}
+
+/** The chat's row in the saved list, read before this chat is marked read. */
+function readListRow(ticketId) {
+  if (ticketId == null) return null;
+  const rows = loadTicketsSidebarCacheFromStorage({ allowStale: true })?.tickets;
+  return rows?.find((t) => Number(t.id) === Number(ticketId)) ?? null;
+}
+
+function newestMessageTime(list) {
+  for (let i = (list?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const t = new Date(list[i]?.created_at ?? list[i]?.createdAt ?? 0).getTime();
+    if (t) return t;
+  }
+  return 0;
+}
+
+/** The row agrees with what is on the device: nothing newer is waiting on the server. */
+function listRowMatches(row, ticket, list) {
+  if (!row) return false;
+  const rowLast = new Date(row.last_message_created_at ?? 0).getTime();
+  if (rowLast) return newestMessageTime(list) >= rowLast;
+  return !isPartialTicketCache(ticket) && !(Number(row.unread_count) > 0);
+}
+
+/** Where «unread» starts: the server's count when there is one (read_at on the device can be old). */
+function findFirstUnreadIndex(all, currentUserRemoteId, serverUnread) {
+  let firstIdx = -1;
+  let counted = 0;
+  for (let i = all.length - 1; i >= 0; i -= 1) {
+    const m = all[i];
+    if (isMessageFromCurrentUser(m, currentUserRemoteId)) break;
+    if (serverUnread == null) {
+      if (!m.system && !m.read_at) firstIdx = i;
+    } else if (!m.system) {
+      if (counted >= serverUnread) break;
+      counted += 1;
+      firstIdx = i;
+    }
+  }
+  return firstIdx;
+}
 
 export default function ChatPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const online = useOnlineStatus();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const {
     ticket,
     loading,
+    ticketSettled,
     error,
     messages,
     hasOlder,
@@ -718,7 +780,7 @@ export default function ChatPage() {
     refreshBlockStatus,
   } = useTicket(id);
 
-  // کادر تازه (beta): سنجاق یک پیام بالای گفتگو — هر دو طرف
+  // کادر تازه (beta): سنجاق یک پیام بالای گفت‌وگو — هر دو طرف
   const viewerIsParticipant =
     ticket?.viewer_remote_id != null &&
     (Number(ticket?.owner?.remote_id) === Number(ticket.viewer_remote_id) ||
@@ -727,7 +789,7 @@ export default function ChatPage() {
     try {
       const pinned = await setTicketPinnedMessage(ticket?.id ?? id, messageId);
       setPinnedMessageLocal(pinned);
-      showSuccessToast(messageId == null ? "سنجاق برداشته شد." : "پیام بالای گفتگو سنجاق شد.");
+      showSuccessToast(messageId == null ? "سنجاق برداشته شد." : "پیام بالای گفت‌وگو سنجاق شد.");
     } catch (err) {
       showErrorToast(toUserMessage(err?.message, "سنجاق پیام انجام نشد."));
     }
@@ -737,7 +799,7 @@ export default function ChatPage() {
     const el = listRef.current;
     const target = key != null && el ? el.querySelector(`[data-message-id="${key}"]`) : null;
     if (!target) {
-      showWarningToast("این پیام قدیمی است. برای دیدنش در گفتگو بالا بروید.");
+      showWarningToast("این پیام قدیمی است. برای دیدنش در گفت‌وگو بالا بروید.");
       return;
     }
     const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
@@ -840,9 +902,9 @@ export default function ChatPage() {
   // When this ticket has/had a smart-intake session, untagged bot messages should
   // render as «دستیار هوشمند» (DB may omit auto_reply_kind while WS includes it).
   // null prefer = session not resolved yet (avoids auto→smart flash).
-  const [intakeSession, setIntakeSession] = useState(null);
-  const [intakeSessionReady, setIntakeSessionReady] = useState(false);
-  const intakeSessionTicketIdRef = useRef(null);
+  const [intakeSession, setIntakeSession] = useState(() => (id != null ? readDeviceAnswer(intakeKey(id)) ?? null : null));
+  const [intakeSessionReady, setIntakeSessionReady] = useState(() => id != null && readDeviceAnswer(intakeKey(id)) !== undefined);
+  const intakeSessionTicketIdRef = useRef(id ?? null);
   const preferSmartIntakeForUntaggedBot = intakeSessionReady
     ? !!intakeSession
     : null;
@@ -918,7 +980,7 @@ export default function ChatPage() {
   const NOTIFICATIONS_BANNER_STORAGE_KEY = "hami_notifications_banner_dismissed_at";
   const SMS_BANNER_STORAGE_KEY = "hami_sms_notifications_banner_dismissed_at";
   // نوار برچسب‌ها (کد پیگیری، ارسال با Enter و ...) همیشه بسته شروع می‌شود — بعد از
-  // تازه کردن صفحه و در هر گفتگوی تازه — و فقط با دکمه‌ی سه‌نقطه باز می‌شود.
+  // تازه کردن صفحه و در هر گفت‌وگوی تازه — و فقط با دکمه‌ی سه‌نقطه باز می‌شود.
   const [tagsIslandOpen, setTagsIslandOpen] = useState(false);
   const setTagsIslandCollapsed = useCallback((collapsed) => setTagsIslandOpen(!collapsed), []);
 
@@ -950,7 +1012,14 @@ export default function ChatPage() {
       return false;
     }
   });
-  const [showSmsNotificationsBanner, setShowSmsNotificationsBanner] = useState(false);
+  const [showSmsNotificationsBanner, setShowSmsNotificationsBanner] = useState(() => {
+    if (smsBannerDismissed) return false;
+    try {
+      return localStorage.getItem(SMS_BANNER_ELIGIBLE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [smsDisabling, setSmsDisabling] = useState(false);
   const [smsBannerCheckToken, setSmsBannerCheckToken] = useState(0);
 
@@ -1004,23 +1073,37 @@ export default function ChatPage() {
   const hasScrolledToEndRef = useRef(false);
   const preserveScrollUntilRef = useRef(0);
   const pinBottomUntilRef = useRef(0);
+  /** The finger or wheel moved the list since this chat opened: nothing moves it back any more. */
+  const userMovedListRef = useRef(false);
+  /** Re-places the list on the unread divider while what is above it still grows. */
+  const placeAtDividerRef = useRef(null);
+  /** The first placement used the device's copy: the last message it knew, to compare with the server's. */
+  const placedBeforeServerRef = useRef(null);
+  const listContentRef = useRef(null);
+  const [openHoldExpired, setOpenHoldExpired] = useState(false);
   const [messagesRevealed, setMessagesRevealed] = useState(false);
   const [extRefReportOpen, setExtRefReportOpen] = useState(false);
-  const [extRefPatientReport, setExtRefPatientReport] = useState(false);
+  const [extRefPatientReport, setExtRefPatientReport] = useState(null);
   const extRefAssigneeId = ticket?.assignee?.remote_id ?? null;
   const extRefIsOwner = Number(ticket?.owner?.remote_id) === Number(ticket?.viewer_remote_id);
   useEffect(() => {
-    if (extRefAssigneeId == null || !extRefIsOwner) {
-      setExtRefPatientReport(false);
-      return undefined;
-    }
+    if (extRefAssigneeId == null || !extRefIsOwner) return undefined;
     let alive = true;
     getExternalReferralStatus({ assigneeId: extRefAssigneeId })
-      .then((d) => alive && setExtRefPatientReport(!!d?.patient_report_enabled))
+      .then((d) => {
+        const enabled = !!d?.patient_report_enabled;
+        setCache(extRefKey(extRefAssigneeId), enabled).catch(() => {});
+        if (alive) setExtRefPatientReport({ assigneeId: extRefAssigneeId, enabled });
+      })
       .catch(() => {});
     return () => { alive = false; };
   }, [extRefAssigneeId, extRefIsOwner]);
-  const extRefPatientEnabled = extRefPatientReport && extRefIsOwner;
+  const extRefPatientEnabled =
+    extRefIsOwner &&
+    extRefAssigneeId != null &&
+    !!(extRefPatientReport?.assigneeId === extRefAssigneeId
+      ? extRefPatientReport.enabled
+      : readDeviceAnswer(extRefKey(extRefAssigneeId)));
 
   const handleAudioToTextSuccess = useCallback(() => {
     preserveScrollUntilRef.current = Date.now() + 2000;
@@ -1362,7 +1445,7 @@ export default function ChatPage() {
     return [...enhance(real), ...unmatched];
   }, [messages, stagedMessages]);
 
-  // فایل‌های اخیر این گفتگو برای برگه‌ی پیوست (بدون عکس، ویدیو و ویس)
+  // فایل‌های اخیر این گفت‌وگو برای برگه‌ی پیوست (بدون عکس، ویدیو و ویس)
   const recentFiles = useMemo(() => {
     const out = [];
     const list = messages || [];
@@ -1557,8 +1640,9 @@ export default function ChatPage() {
     // inherit the wrong style while the new fetch is in flight.
     if (intakeSessionTicketIdRef.current !== id) {
       intakeSessionTicketIdRef.current = id;
-      setIntakeSession(null);
-      setIntakeSessionReady(false);
+      const saved = readDeviceAnswer(intakeKey(id));
+      setIntakeSession(saved ?? null);
+      setIntakeSessionReady(saved !== undefined);
     }
 
     const lastIsOwnerWaiting = isTicketOwnerViewer && lastMessageIsFromOwner;
@@ -1566,11 +1650,13 @@ export default function ChatPage() {
     const fetchSession = async () => {
       try {
         const data = await getTicketIntakeSession(id);
+        const session = data?.session || null;
+        setCache(intakeKey(id), session && { status: session.status, created_at: session.created_at }).catch(() => {});
         if (!cancelled) {
-          setIntakeSession(data?.session || null);
+          setIntakeSession(session);
           setIntakeSessionReady(true);
         }
-        return data?.session || null;
+        return session;
       } catch {
         if (!cancelled) {
           setIntakeSession(null);
@@ -1855,6 +1941,7 @@ export default function ChatPage() {
         ? maybeEl
         : listRef.current;
     if (!el) return;
+    placeAtDividerRef.current = null;
     const applyScroll = () => {
       el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight);
     };
@@ -1951,6 +2038,7 @@ export default function ChatPage() {
     try {
       await updateNotificationSettings({ smsNotificationsEnabled: false });
       invalidateSmsOffBannerEligibility();
+      rememberSmsBannerEligible(false);
       setShowSmsNotificationsBanner(false);
       dismissSmsNotificationsBanner();
       showSuccessToast("اطلاع‌رسانی پیامکی خاموش شد.");
@@ -1970,6 +2058,7 @@ export default function ChatPage() {
     let cancelled = false;
     resolveSmsOffBannerEligibility()
       .then((eligible) => {
+        rememberSmsBannerEligible(eligible);
         if (!cancelled) setShowSmsNotificationsBanner(eligible);
       })
       .catch(() => {
@@ -2092,7 +2181,7 @@ export default function ChatPage() {
     );
   }, [messages, currentUserRemoteId, id, ticket, navigate]);
 
-  // ریست وضعیت اسکرول/نمایش هنگام تغییر گفتگو — باید layout effect باشد و «قبل از»
+  // ریست وضعیت اسکرول/نمایش هنگام تغییر گفت‌وگو — باید layout effect باشد و «قبل از»
   // افکت اسکرول/reveal تعریف شود؛ وگرنه وقتی پیام‌ها از کش در همان رندر اول موجودند،
   // این ریست بعد از reveal اجرا می‌شود و messagesRevealed را false می‌کند و چون
   // mergedMessages دیگر تغییر نمی‌کند، لیست برای همیشه با opacity:0 مخفی می‌ماند.
@@ -2107,12 +2196,37 @@ export default function ChatPage() {
       wasAtBottomRef.current = true;
       preserveScrollUntilRef.current = 0;
       pinBottomUntilRef.current = Date.now() + 1000;
+      userMovedListRef.current = false;
+      placeAtDividerRef.current = null;
+      placedBeforeServerRef.current = null;
+      setOpenHoldExpired(false);
       setMessagesRevealed(false);
       setVisibleCount(MESSAGES_RENDER_CHUNK);
       setBetaUnreadAnchor(null);
       setBetaNewBelow({ count: 0, firstKey: null });
     }
   }, [id]);
+
+  // the chat's row as the list last saw it, read in the render that opens the chat: marking it read
+  // zeroes the count, and the divider still needs it
+  const openListRow = useMemo(() => readListRow(routeTicketId), [routeTicketId]);
+
+  useEffect(() => {
+    if (!id) return undefined;
+    const timer = setTimeout(() => setOpenHoldExpired(true), OPEN_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [id]);
+
+  const clearDeepLinkParam = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("m");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
 
   // اسکرول فوری با useLayoutEffect (قبل از paint)
   // وقتی: اولین بار لود، یا پیام از کاربر فعلی، یا (پیام از دیگران + کاربر در انتها بود)
@@ -2126,7 +2240,57 @@ export default function ChatPage() {
     if (loadingOlderFromScrollRef.current) return;
     if (Date.now() < preserveScrollUntilRef.current) return;
 
+    const lastKnown = messages?.[messages.length - 1]?.id ?? null;
+    // the first placement could not wait for the server, and the server brought new messages:
+    // while nobody has touched the list, place it again with the real data
+    if (ticketSettled && placedBeforeServerRef.current) {
+      const placedOn = placedBeforeServerRef.current.lastKnown;
+      placedBeforeServerRef.current = null;
+      if (lastKnown !== placedOn && !userMovedListRef.current) hasScrolledToEndRef.current = false;
+    }
+
     const isFirstLoad = !hasScrolledToEndRef.current;
+
+    // ?m=: the message itself is the first placement, not the end of the list or the divider
+    if (isFirstLoad && deepLinkMessageId) {
+      const all = mergedMessages || [];
+      const deepIdx = all.findIndex((m) => String(m.id) === String(deepLinkMessageId));
+      if (deepIdx >= 0 && len - deepIdx > visibleCount) {
+        setVisibleCount(len - deepIdx + 10);
+        return;
+      }
+      const el = listRef.current;
+      const target = deepIdx >= 0 && el ? el.querySelector(`[data-message-id="${deepLinkMessageId}"]`) : null;
+      if (target) {
+        hasScrolledToEndRef.current = true;
+        pinBottomUntilRef.current = 0;
+        wasAtBottomRef.current = false;
+        prevMessageCountRef.current = len;
+        const box = target.getBoundingClientRect();
+        const top = box.top - el.getBoundingClientRect().top + el.scrollTop;
+        el.scrollTop = Math.max(0, top - (el.clientHeight - box.height) / 2);
+        setMessagesRevealed(true);
+        return;
+      }
+      if (!ticketSettled) return;
+      // not in this chat's latest messages: open it the normal way instead of waiting on nothing
+      clearDeepLinkParam();
+      return;
+    }
+
+    // the copy on the device may be behind the list row: wait for the server (or the short limit)
+    // and decide on real data, so the chat never opens on old messages and jumps
+    if (
+      isFirstLoad &&
+      len > 0 &&
+      !ticketSettled &&
+      !openHoldExpired &&
+      (currentUserRemoteId == null || !listRowMatches(openListRow, ticket, mergedMessages))
+    ) {
+      return;
+    }
+    if (isFirstLoad && len > 0 && !ticketSettled) placedBeforeServerRef.current = { lastKnown };
+
     const hasNewMessages = len > prevLen;
     const newMessages = hasNewMessages ? (mergedMessages || []).slice(prevLen) : [];
     const newFromCurrentUser = newMessages.some((m) => isMessageFromCurrentUser(m, currentUserRemoteId));
@@ -2159,62 +2323,44 @@ export default function ChatPage() {
     }
 
     // کادر تازه (beta): بار اول، اگر پیام خوانده‌نشده هست، صفحه از اولینش باز می‌شود
-    let unreadAtBottom = false;
-    if (isFirstLoad && len > 0 && !deepLinkMessageId && listRef.current) {
+    // (on a copy that is behind the server there is no telling; it is placed again when the server answers)
+    if (
+      isFirstLoad &&
+      len > 0 &&
+      !deepLinkMessageId &&
+      listRef.current &&
+      (ticketSettled || listRowMatches(openListRow, ticket, mergedMessages))
+    ) {
       const all = mergedMessages || [];
-      let firstIdx = -1;
-      for (let i = all.length - 1; i >= 0; i -= 1) {
-        const m = all[i];
-        if (isMessageFromCurrentUser(m, currentUserRemoteId)) break;
-        if (!m.system && !m.read_at) firstIdx = i;
-      }
-      // read_at پیام‌های قدیمی خالی مانده و گاهی کل گفتگو «خوانده‌نشده» دیده می‌شود.
+      // the row is out of date when a newer message is already here: its count says nothing then
+      const rowLast = new Date(openListRow?.last_message_created_at ?? 0).getTime();
+      const rowOutdated = !!rowLast && newestMessageTime(all) > rowLast;
+      const unreadSource = !openListRow ? ticket : rowOutdated ? null : openListRow;
+      const rawUnread = unreadSource?.unread_count;
+      const serverUnread = rawUnread != null && Number.isFinite(Number(rawUnread)) ? Math.max(0, Number(rawUnread)) : null;
+      const firstIdx = findFirstUnreadIndex(all, currentUserRemoteId, serverUnread);
+      // read_at پیام‌های قدیمی خالی مانده و گاهی کل گفت‌وگو «خوانده‌نشده» دیده می‌شود.
       // آن‌وقت لنگر بالای پیام‌های نمایش‌داده می‌افتد، بارگذاری پیام‌های قدیمی‌تر را
       // پشت‌سرهم راه می‌اندازد و صفحه هنگ می‌کند. فقط وقتی لنگر می‌گیریم که چند پیام
       // تازه‌ی آخر باشد، وگرنه مثل قبل به پایین می‌رویم.
       const unreadTail = firstIdx >= 0 ? all.length - firstIdx : 0;
-      const anchorUsable = unreadTail > 0 && unreadTail <= 20 && unreadTail < all.length;
+      const anchorUsable = unreadTail > 0 && unreadTail <= (serverUnread != null ? 50 : 20) && unreadTail < all.length;
       const anchorMsg = anchorUsable ? all[firstIdx] : null;
       const anchorKey = anchorMsg ? (anchorMsg.id ?? anchorMsg._messageKey) : null;
       const anchorEl = anchorKey != null
         ? listRef.current.querySelector(`[data-message-id="${anchorKey}"]`)
         : null;
-      // مثل تلگرام: اگر اولین پیام خوانده‌نشده در پایینِ گفتگو هم دیده می‌شود، همان پایین باز کن.
-      // لنگر گرفتن روی آن و بعد چسبیدنِ دوباره به پایین، صفحه را جلوی چشم بالا-پایین می‌برد
-      const listEl = listRef.current;
-      const anchorFitsAtBottom =
-        !!anchorEl &&
-        anchorEl.getBoundingClientRect().top - listEl.getBoundingClientRect().top + listEl.scrollTop - 56 >=
-          listEl.scrollHeight - listEl.clientHeight;
-      if (anchorEl && anchorFitsAtBottom) {
+      if (anchorEl) {
+        // the divider goes in with this state; the list is placed right after that commit, still hidden
         const count = all.slice(firstIdx).filter((m) => !m.system && !isMessageFromCurrentUser(m, currentUserRemoteId)).length;
-        setBetaUnreadAnchor({ ticketId: routeTicketId, key: anchorKey, count });
-        unreadAtBottom = true;
-      } else if (anchorEl) {
-        const count = all.slice(firstIdx).filter((m) => !m.system && !isMessageFromCurrentUser(m, currentUserRemoteId)).length;
-        setBetaUnreadAnchor({ ticketId: routeTicketId, key: anchorKey, count });
         hasScrolledToEndRef.current = true;
-        pinBottomUntilRef.current = 0;
-        const el = listRef.current;
-        const place = () => {
-          const target = el.querySelector(`[data-message-id="${anchorKey}"]`);
-          if (!target) return;
-          const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-          el.scrollTop = Math.max(0, top - 56);
-        };
-        place();
-        requestAnimationFrame(() => {
-          place();
-          requestAnimationFrame(place);
-        });
-        wasAtBottomRef.current = false;
-        setMessagesRevealed(true);
+        setBetaUnreadAnchor({ ticketId: routeTicketId, key: anchorKey, count });
         return;
       }
     }
 
     // جای خواندنِ دفعه‌ی قبل (اگر پیام تازه‌ی خوانده‌نشده نبود)
-    if (isFirstLoad && !unreadAtBottom && len > 0 && !deepLinkMessageId && listRef.current) {
+    if (isFirstLoad && len > 0 && !deepLinkMessageId && listRef.current) {
       const saved = readChatScroll(routeTicketId);
       const el = listRef.current;
       const target = saved ? el.querySelector(`[data-message-id="${CSS.escape(saved.key)}"]`) : null;
@@ -2259,17 +2405,70 @@ export default function ChatPage() {
     ticket?.id,
     deepLinkMessageId,
     visibleMessages.length,
+    visibleCount,
     loading,
     scrollListToEnd,
+    ticketSettled,
+    openHoldExpired,
+    openListRow,
+    ticket,
+    clearDeepLinkParam,
   ]);
 
-  // هنگام باز شدن گفتگو، تا چند ثانیه با تغییر ارتفاع (تصویر، compose) پایین لیست ثابت بماند
+  // the divider is in the page now: place it under the top bar, measured, then show the list. Telegram
+  // opens right here, so anything growing above it (a photo, a call row) puts it back until the user scrolls
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el || !betaUnreadAnchor || betaUnreadAnchor.ticketId !== routeTicketId) return undefined;
+    const overlayHeight = () => (topOverlayRef.current?.getBoundingClientRect().height ?? 72) + 4;
+    const place = () => {
+      if (placeAtDividerRef.current !== place || userMovedListRef.current) return;
+      if (loadingOlderFromScrollRef.current) return;
+      const target = el.querySelector("[data-unread-divider]");
+      if (!target) return;
+      const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+      const wanted = top - overlayHeight();
+      const end = el.scrollHeight - el.clientHeight;
+      // مثل تلگرام: اگر اولین پیام خوانده‌نشده در پایینِ گفت‌وگو هم دیده می‌شود، همان پایین باز کن
+      el.scrollTop = Math.max(0, Math.min(wanted, end));
+      wasAtBottomRef.current = wanted >= end;
+    };
+    placeAtDividerRef.current = place;
+    pinBottomUntilRef.current = 0;
+    place();
+    setMessagesRevealed(true);
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    if (listContentRef.current) ro.observe(listContentRef.current);
+    if (topOverlayRef.current) ro.observe(topOverlayRef.current);
+    return () => ro.disconnect();
+  }, [betaUnreadAnchor, routeTicketId]);
+
+  // scrolling by hand ends everything that keeps the list in place by itself
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return undefined;
+    const onUserMove = () => {
+      userMovedListRef.current = true;
+      pinBottomUntilRef.current = 0;
+      placeAtDividerRef.current = null;
+    };
+    el.addEventListener("touchmove", onUserMove, { passive: true });
+    el.addEventListener("wheel", onUserMove, { passive: true });
+    return () => {
+      el.removeEventListener("touchmove", onUserMove);
+      el.removeEventListener("wheel", onUserMove);
+    };
+  }, [id, !ticket]);
+
+  // هنگام باز شدن گفت‌وگو، تا چند ثانیه با تغییر ارتفاع (تصویر، compose) پایین لیست ثابت بماند
   useLayoutEffect(() => {
     if (!routeTicketId || deepLinkMessageId) return;
     const el = listRef.current;
     if (!el) return;
 
     const pinIfNeeded = () => {
+      if (placeAtDividerRef.current) return;
       // مثل تلگرام: تا وقتی کاربر خودش بالا نرفته، با دیر رسیدنِ عکس و پیش‌نمایش لینک و ردیف
       // پاسخ‌های سریع هم پایین بمان — نه فقط یک ثانیه‌ی اولِ باز شدن.
       const stillPinned = Date.now() <= pinBottomUntilRef.current;
@@ -2283,13 +2482,13 @@ export default function ChatPage() {
 
     pinIfNeeded();
 
-    const content = el.querySelector(".message-list");
+    // the whole content, not only .message-list: the tip, the referral link and the typing row grow it too
     const ro = new ResizeObserver(() => pinIfNeeded());
-    if (content) ro.observe(content);
+    if (listContentRef.current) ro.observe(listContentRef.current);
     ro.observe(el);
 
     return () => ro.disconnect();
-  }, [routeTicketId, deepLinkMessageId, id, visibleMessages.length, mergedMessages.length]);
+  }, [routeTicketId, deepLinkMessageId, id, visibleMessages.length, mergedMessages.length, !ticket]);
 
   useEffect(() => {
     setQuotedMessage(null);
@@ -2552,7 +2751,11 @@ export default function ChatPage() {
           loadingOlderFromScrollRef.current = true;
           prevScrollHeightRef.current = el.scrollHeight;
           prevScrollTopRef.current = el.scrollTop;
-          loadOlderMessages();
+          // nothing came (failed or the end): no new messages will release this, and it blocks the
+          // reveal, the pin and the next load. When messages came, the layout effect above releases it.
+          Promise.resolve(loadOlderMessages()).then((added) => {
+            if (!added) loadingOlderFromScrollRef.current = false;
+          });
         }
       }
     },
@@ -2732,6 +2935,9 @@ export default function ChatPage() {
     return () => ro.disconnect();
   }, [
     id,
+    // the first frame of a chat not on the device is the skeleton: the composer only exists after it,
+    // and without this it was never measured and the list kept the default 120px under a taller composer
+    !ticket,
     ticket?.can_open,
     ticket?.reopen_request_pending,
     online,
@@ -2925,10 +3131,10 @@ export default function ChatPage() {
     return () => ro.disconnect();
   }, [id, deleteError, notificationsBannerDismissed, ticket?.id, loading]);
 
-  // تنظیم عنوان صفحه براساس عنوان گفتگو
+  // تنظیم عنوان صفحه براساس عنوان گفت‌وگو
   useEffect(() => {
     const title = ticket
-      ? formatChatPageTitle(ticket.title || `گفتگو #${id}`)
+      ? formatChatPageTitle(ticket.title || `گفت‌وگو #${id}`)
       : APP_BASE_TITLE;
     setDocumentTitle(title);
     return () => setDocumentTitle(APP_BASE_TITLE);
@@ -2952,10 +3158,11 @@ export default function ChatPage() {
   const showFullSkeleton = loading && !ticket;
   const showMessagesSkeleton = Boolean(ticket) && loading && mergedMessages.length === 0;
   const ticketAwaitingHydration = Boolean(ticket && isPartialTicketCache(ticket));
+  const composerOnHold = ticketAwaitingHydration && loading;
   const inlineLoadError =
     error ||
     (ticketAwaitingHydration && !loading
-      ? { message: "خطا در بارگذاری گفتگو." }
+      ? { message: "خطا در بارگذاری گفت‌وگو." }
       : null);
   const showInlineLoadError =
     Boolean(inlineLoadError) &&
@@ -2988,7 +3195,7 @@ export default function ChatPage() {
       <div className="chat-page" dir="rtl">
         <ErrorState
           status={404}
-          message="گفتگو یافت نشد."
+          message="گفت‌وگو یافت نشد."
           showRetry={false}
         />
       </div>
@@ -3237,6 +3444,15 @@ export default function ChatPage() {
         <ExternalPushPreviewAnchor variant="chat" />
         </div>
         <div className="chat-page__body absolute inset-0 z-[1] overflow-hidden">
+          {/* held for the server (the list is hidden until it is placed): pale bubbles, only if it takes a moment */}
+          {!messagesRevealed && mergedMessages.length > 0 && <MessagesSkeleton />}
+          {/* over the list, not in it: appearing must not move the messages */}
+          {loadingOlder && (
+            <GlassLoadIndicator
+              className="chat-page__older-loader pointer-events-none absolute inset-x-0 top-[calc(var(--top-overlay-height,72px)_+_8px)] z-10 mx-auto flex justify-center"
+              label="در حال بارگذاری پیام‌های قبلی"
+            />
+          )}
           {showScrollToBottom && (
             <button
               type="button"
@@ -3269,13 +3485,14 @@ export default function ChatPage() {
           )}
           <div
             className={classNames(
-              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto] [&>.message-list]:mt-auto",
+              "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto]",
               { "scrollbar-auto-hide--active": isListScrolling },
-              { "chat-page__list--pre-reveal opacity-0": !messagesRevealed && mergedMessages.length > 0 }
+              { "chat-page__list--pre-reveal invisible opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}
             ref={listRef}
             onScroll={handleScroll}
           >
+            <div ref={listContentRef} className="flex min-h-full w-full shrink-0 flex-col [&>.message-list]:mt-auto">
             {extRefPatientEnabled && (
               <button type="button" className="mx-3 mt-1.5 min-h-11 cursor-pointer border-0 bg-transparent px-0 py-1.5 text-start text-[13px] text-primary underline [font-family:inherit]" onClick={() => setExtRefReportOpen(true)}>
                 پیام پزشک مرا به بیرون از پذیرش۲۴ می‌برد
@@ -3286,7 +3503,7 @@ export default function ChatPage() {
             )}
             {shouldShowTipBanner &&
               !(
-                // اگر همین پیام خوش‌آمد در گفتگو هست، یک بار کافی است (کارت را شامل نمی‌شود:
+                // اگر همین پیام خوش‌آمد در گفت‌وگو هست، یک بار کافی است (کارت را شامل نمی‌شود:
                 // کارت پیام نیست و همیشه باید کامل دیده شود)
                 !tipCard &&
                 betaCompactTopEnabled &&
@@ -3303,12 +3520,6 @@ export default function ChatPage() {
                 hideClose={betaCompactTopEnabled}
               />
             )}
-            {loadingOlder && (
-            <GlassLoadIndicator
-              className="chat-page__older-loader mx-auto mb-2.5 flex justify-center"
-              label="در حال بارگذاری پیام‌های قبلی"
-            />
-          )}
           {/* a chat not on the device yet: pale bubbles, only if it takes a moment */}
           {showMessagesSkeleton ? (
             <MessagesSkeleton />
@@ -3360,6 +3571,7 @@ export default function ChatPage() {
             />
           )}
           {showSmartIntakeTyping && <SmartIntakeTypingIndicator />}
+            </div>
           </div>
           <div
           className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:z-0 before:bg-[linear-gradient(to_top,rgba(239,239,244,0.85),rgba(239,239,244,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
@@ -3457,6 +3669,9 @@ export default function ChatPage() {
             ) : ticket?.ticket_status === OV_AWAITING_PAYMENT_STATUS ? (
             <OvPayCard ticketId={id} />
             ) : online ? (
+            // a list stub says nothing about reopen rules, restrictions or payment yet: the composer
+            // holds its place but can't be typed in, so text can't be lost when the real data replaces it
+            <div className={classNames("w-full", composerOnHold && "!pointer-events-none")} {...(composerOnHold ? { inert: "" } : {})}>
             <ReplyForm
               key={id}
               ticketId={id}
@@ -3500,6 +3715,7 @@ export default function ChatPage() {
                 onMarhamClick: handleMarhamBadgeClick,
               }}
             />
+            </div>
             ) : (
             null
             )}

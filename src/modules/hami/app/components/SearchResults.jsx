@@ -1,6 +1,6 @@
 /**
  * SearchResults – نمایش نتایج یکپارچه جستجو
- * بخش کاربران: گفتگوهای هر شخص به‌صورت کارت‌های لیست تیکت (بدون هدر نام کاربر)
+ * بخش کاربران: گفت‌وگوهای هر شخص به‌صورت کارت‌های لیست تیکت (بدون هدر نام کاربر)
  */
 
 import Loading from "@/common/components/atom/loading";
@@ -9,6 +9,7 @@ import { useNavigate } from "../router";
 import UserAvatar from "./UserAvatar";
 import QuickChatIcon from "./QuickChatIcon";
 import ChatsList, { ChatsListWithoutRouter } from "./ChatsList";
+import ErrorState from "./ErrorState";
 import GlassLoadIndicator from "./GlassLoadIndicator";
 import { isBrowserOffline } from "../utils/offline";
 import { getPazireshAvatarUrl } from "../utils/pazireshAvatarUrl";
@@ -32,7 +33,8 @@ function SearchSectionHeader({ type, label, count }) {
 }
 
 function getTicketTitle(ticket) {
-  return ticket?.title || `گفتگو #${ticket?.id ?? ""}`;
+  const id = String(ticket?.id ?? "").replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+  return ticket?.title || `گفت‌وگو #${id}`;
 }
 
 function getUserDisplayName(user) {
@@ -184,7 +186,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
           }
         }}
         aria-disabled={loading || undefined}
-        aria-label={`گفتگوی سریع با ${name}`}
+        aria-label={`گفت‌وگوی سریع با ${name}`}
       >
         <div className="shrink-0">
           <SearchListUserAvatar
@@ -195,7 +197,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
         <div className="flex min-w-0 flex-1 flex-col gap-px">
           <div className="flex items-center justify-between gap-2">
             <h3 className="m-0 min-w-0 flex-1 truncate text-[15px] font-medium leading-[1.3] text-slate-900">
-              گفتگوی سریع
+              گفت‌وگوی سریع
             </h3>
             <span
               className="pointer-events-none inline-flex shrink-0 items-center gap-[3px] whitespace-nowrap rounded-full bg-primary px-3 py-1 text-xs font-medium text-white group-aria-disabled:opacity-85"
@@ -206,7 +208,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
               ) : (
                 <QuickChatIcon size={14} />
               )}
-              <span className="leading-none">{loading ? "بررسی..." : "گفتگوی سریع"}</span>
+              <span className="leading-none">{loading ? "بررسی..." : "گفت‌وگوی سریع"}</span>
             </span>
           </div>
           <div className="flex min-h-[1.2em] items-center gap-1 text-[13px] text-slate-500">
@@ -217,7 +219,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
               </span>
             </span>
             <div className="min-w-0 flex-1 overflow-hidden">
-              <span className="block truncate">شروع گفتگوی سریع با این شخص</span>
+              <span className="block truncate">شروع گفت‌وگوی سریع با این شخص</span>
             </div>
           </div>
         </div>
@@ -246,6 +248,9 @@ function SearchResultsContent({
   onLoadMore,
   canLoadMore,
   loadingMore = false,
+  loadMoreFailed = false,
+  error = false,
+  onRetry,
   currentUserRemoteId = null,
   currentTicketId = null,
   navigate = null,
@@ -321,6 +326,10 @@ function SearchResultsContent({
     });
   }, [sectionsWithSorted]);
 
+  if (error) {
+    return <ErrorState message="جستجو انجام نشد." onRetry={onRetry} showRetry={!!onRetry} embedded showBack={false} />;
+  }
+
   if (allItemCount === 0) {
     const trimmedQuery = String(searchQuery || "").trim();
     const isIdle = trimmedQuery.length < 3;
@@ -332,11 +341,11 @@ function SearchResultsContent({
             <SearchIcon className="h-12 w-12" />
           </div>
           <p className="m-0 text-center text-[15px] font-medium leading-[1.45] text-slate-900">
-            {isIdle ? "جستجو در گفتگوها" : "نتیجه‌ای یافت نشد"}
+            {isIdle ? "جستجو در گفت‌وگوها" : "نتیجه‌ای یافت نشد"}
           </p>
           <p className="m-0 max-w-[260px] text-center text-[13px] leading-normal text-slate-500">
             {isIdle
-              ? "نام کاربر، عنوان گفتگو یا متن پیام را وارد کنید (حداقل ۳ حرف)"
+              ? "نام کاربر، عنوان گفت‌وگو یا متن پیام را وارد کنید (حداقل ۳ حرف)"
               : "عبارت دیگری امتحان کنید یا محدوده جستجو را تغییر دهید"}
           </p>
         </div>
@@ -403,6 +412,7 @@ function SearchResultsContent({
                           externalAvatarImages={avatarImages}
                           className={RESULTS_CHATS_LIST_CLASS}
                           showWaitingDot={false}
+                          partialData
                         />
                       )}
                     </div>
@@ -434,20 +444,25 @@ function SearchResultsContent({
               externalAvatarImages={avatarImages}
               className={RESULTS_CHATS_LIST_CLASS}
               showWaitingDot={false}
+              partialData
+              highlightQuery={searchQuery}
             />
           </div>
         );
       })}
 
       {onLoadMore && (loadingMore || canLoadMore) && (
-        <div className="flex justify-center px-3 pb-3 pt-1.5">
+        <div className="flex flex-col items-center gap-2 px-3 pb-3 pt-1.5">
           {loadingMore ? (
             <GlassLoadIndicator label="در حال بارگذاری نتایج" />
           ) : (
-            <button type="button" className="inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-primary transition-colors active:bg-slate-50 [font-family:inherit]" onClick={onLoadMore}>
-              <ChevronIcon dir="bottom" className="h-2.5 w-1.5" aria-hidden />
-              نمایش بیشتر
-            </button>
+            <>
+              {loadMoreFailed && <p className="m-0 text-[13px] text-slate-500">ادامه‌ی نتایج بارگذاری نشد.</p>}
+              <button type="button" className="inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-primary transition-colors active:bg-slate-50 [font-family:inherit]" onClick={onLoadMore}>
+                {loadMoreFailed ? null : <ChevronIcon dir="bottom" className="h-2.5 w-1.5" aria-hidden />}
+                {loadMoreFailed ? "تلاش دوباره" : "نمایش بیشتر"}
+              </button>
+            </>
           )}
         </div>
       )}

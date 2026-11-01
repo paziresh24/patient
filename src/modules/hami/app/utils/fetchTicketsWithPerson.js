@@ -28,7 +28,7 @@ async function fetchTicketList(queryParam, remoteId) {
 }
 
 /**
- * گفتگوهایی که این شخص owner یا assignee آن‌هاست.
+ * گفت‌وگوهایی که این شخص owner یا assignee آن‌هاست.
  * @param {string|number} remoteId
  * @param {{ excludeTicketId?: string|number|null }} [options]
  */

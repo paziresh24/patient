@@ -76,12 +76,15 @@ export default function CallRoomPage() {
   const params = new URLSearchParams(location.search);
   const name = voice?.state?.peerName || params.get("name") || "تماس پذیرش۲۴";
   const photo = voice?.state?.peerAvatar || params.get("avatar") || "";
+  // the kind is only known once the call has been read; until then the line stays neutral
+  const callKind = voice?.state?.call?.kind || voice?.state?.kind;
+  const kindLine = callKind === "video" ? "تماس تصویری پذیرش۲۴" : callKind ? "تماس صوتی پذیرش۲۴" : "تماس پذیرش۲۴";
 
   return (
     <div dir="rtl">
       <CallScreenShell
         label="تماس"
-        kind="تماس صوتی پذیرش۲۴"
+        kind={kindLine}
         name={name}
         status={over === "ended" ? "تماس پایان یافت" : over === "unavailable" ? "این تماس دیگر در دسترس نیست" : "در حال اتصال…"}
         photo={photo}
@@ -89,7 +92,7 @@ export default function CallRoomPage() {
         {over && (
           <div className="relative z-[2] mb-6 flex w-full max-w-[360px] flex-col gap-2.5">
             <button type="button" className={vcBtn({ primary: true, onScreen: true })} onClick={() => navigate(chatPathAfterCall(ticketRef.current), { replace: true })}>
-              رفتن به گفتگو
+              رفتن به گفت‌وگو
             </button>
             <button type="button" className={vcBtn({ onScreen: true })} onClick={closeRoom}>
               بستن

@@ -42,7 +42,7 @@ export default function ShareTargetBanner() {
         </p>
         <button
           type="button"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/[0.08] text-[18px] leading-none text-slate-600 active:bg-black/[0.14]"
+          className="relative flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-black/[0.08] text-[18px] leading-none text-slate-600 before:absolute before:-inset-1.5 active:bg-black/[0.14]"
           onClick={handleDismiss}
           aria-label="لغو اشتراک‌گذاری"
         >

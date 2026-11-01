@@ -105,7 +105,7 @@ let state = {
       ticket_id: 480,
       date: day(41),
       doctor_name: "علی رضایی",
-      summary: { chief_complaint: "نسخه‌ی قدیمی همین گفتگو", is_clinical: true },
+      summary: { chief_complaint: "نسخه‌ی قدیمی همین گفت‌وگو", is_clinical: true },
     },
     {
       id: 14,
@@ -140,7 +140,7 @@ const patientEntries = [
   ...[[90, 74], [40, 72.5], [4, 71]].map(([n, v], i) => entry(60 + i, "measurement", n, { type: "weight", value: v })),
 ];
 
-// جلسه‌های روان‌درمانی (طرح تازه‌ی خلاصه برای گفتگو با روانشناس).
+// جلسه‌های روان‌درمانی (طرح تازه‌ی خلاصه برای گفت‌وگو با روانشناس).
 const therapySession = (id, ticket, n, name, extra) => ({
   id,
   ticket_id: ticket,

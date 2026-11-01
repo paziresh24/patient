@@ -61,7 +61,7 @@ const DesktopModal = (props: ModalProps) => {
           {!noHeader && (
             <div className="flex items-center justify-between p-4 border-b border-slate-100">
               <span className="font-bold line-clamp-1">{title}</span>
-              <CloseIcon onClick={props.dismissible === false ? undefined : onClose} className="cursor-pointer" />
+              {props.dismissible !== false && <CloseIcon onClick={onClose} className="cursor-pointer" />}
             </div>
           )}
           <div className={classNames('p-5 flex-grow overflow-auto no-scroll', bodyClassName, { 'overflow-visible': noScroll })}>
@@ -103,14 +103,16 @@ const MobileModal = (props: ModalProps) => {
           <Drawer.Title asChild>
             <div className="font-bold leading-8 line-clamp-1">{title}</div>
           </Drawer.Title>
-          <button
-            type="button"
-            onClick={props.dismissible === false ? undefined : onClose}
-            aria-label="بستن"
-            className="-ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 active:bg-slate-100"
-          >
-            <CloseIcon className="h-5 w-5" />
-          </button>
+          {props.dismissible !== false && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="بستن"
+              className="relative -ml-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-600 before:absolute before:-inset-1.5 before:content-[''] active:bg-slate-100"
+            >
+              <CloseIcon className="h-5 w-5" />
+            </button>
+          )}
         </div>
       )}
       <div

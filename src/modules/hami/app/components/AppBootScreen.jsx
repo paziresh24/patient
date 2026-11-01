@@ -1,7 +1,7 @@
 /**
- * Shell بارگذاری اولیه — چیدمان لیست گفتگوها با اسکلتون،
+ * Shell بارگذاری اولیه — چیدمان لیست گفت‌وگوها با اسکلتون،
  * برای انتقال نرم از HTML boot-loader به اپ.
- * دسکتاپ: split-pane (لیست + پنل خالی گفتگو).
+ * دسکتاپ: split-pane (لیست + پنل خالی گفت‌وگو).
  */
 import { useMemo } from "react";
 import ChatsListBootContent from "./ChatsListBootContent";
@@ -46,7 +46,7 @@ export default function AppBootScreen({ label = "در حال آماده‌ساز
                 "[@media(min-width:1081px)]:before:pointer-events-none [@media(min-width:1081px)]:before:absolute [@media(min-width:1081px)]:before:inset-0 [@media(min-width:1081px)]:before:z-0 [@media(min-width:1081px)]:before:bg-slate-100 [@media(min-width:1081px)]:before:content-[''] [@media(min-width:1081px)]:before:[border-end-end-radius:inherit] [@media(min-width:1081px)]:before:[border-start-end-radius:inherit]",
                 "[@media(min-width:1081px)]:after:pointer-events-none [@media(min-width:1081px)]:after:absolute [@media(min-width:1081px)]:after:inset-0 [@media(min-width:1081px)]:after:z-[5] [@media(min-width:1081px)]:after:border-e [@media(min-width:1081px)]:after:border-slate-200 [@media(min-width:1081px)]:after:content-[''] [@media(min-width:1081px)]:after:[border-end-end-radius:inherit] [@media(min-width:1081px)]:after:[border-start-end-radius:inherit]"
               )}
-              aria-label="لیست گفتگوها"
+              aria-label="لیست گفت‌وگوها"
             >
               <header
                 className={cn(
@@ -55,7 +55,6 @@ export default function AppBootScreen({ label = "در حال آماده‌ساز
                 )}
               >
                 <div className="inline-flex min-w-0 flex-[1_1_auto] items-center gap-[5px] overflow-hidden">
-                  <img src="/hami-logo.svg" alt="" className="h-6 w-6 shrink-0 rounded-md object-contain" width={24} height={24} />
                   <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-xl font-bold leading-none text-brand">پذیرش۲۴</span>
                   <span className="ms-1 shrink-0 whitespace-nowrap rounded bg-brand px-1.5 py-0.5 text-[10px] font-medium leading-[1.2] text-white">پذیرش ۲۴</span>
                 </div>

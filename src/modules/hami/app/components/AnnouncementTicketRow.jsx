@@ -1,9 +1,9 @@
 /**
- * ردیفِ «اطلاع‌رسانی پذیرش۲۴» وقتی داخل خودِ لیستِ گفتگو (نه بالای آن) رندر می‌شود — یک
+ * ردیفِ «اطلاع‌رسانی پذیرش۲۴» وقتی داخل خودِ لیستِ گفت‌وگو (نه بالای آن) رندر می‌شود — یک
  * ردیفِ ساده و امن، بدون منوی سه‌نقطه/سنجاق/آرشیو/انتخاب که برای این ردیف معنی ندارند.
  * رتبه‌اش در لیست را TicketsSidebar با merge کردن در آرایه‌ی مرتب‌شده تعیین می‌کند — با
- * رسیدن پیام تازه در یک گفتگوی دیگر، همین‌جا به‌طور طبیعی پایین می‌رود.
- * همان قالب ردیف‌های گفتگو (rowClassName و previewClassName از ChatsList می‌آید).
+ * رسیدن پیام تازه در یک گفت‌وگوی دیگر، همین‌جا به‌طور طبیعی پایین می‌رود.
+ * همان قالب ردیف‌های گفت‌وگو (rowClassName و previewClassName از ChatsList می‌آید).
  */
 import cn from "@/common/utils/classNames";
 import { useMatch, useNavigate } from "../router";
@@ -11,9 +11,9 @@ import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList } from "../utils/chatListPreview.js";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
 
-export default function AnnouncementTicketRow({ ticket, rowClassName, previewClassName }) {
+export default function AnnouncementTicketRow({ ticket, rowClassName, previewClassName, disabled = false }) {
   const navigate = useNavigate();
-  // مثل گفتگوهای دیگر: وقتی همین صفحه باز است، ردیف در لیست انتخاب‌شده دیده شود.
+  // مثل گفت‌وگوهای دیگر: وقتی همین صفحه باز است، ردیف در لیست انتخاب‌شده دیده شود.
   const isSelected = !!useMatch("/chats/announcements/*");
   const time = formatChatListTime(ticket.updated_at);
   const preview = formatPreviewForList(ticket.last_message_content || "");
@@ -25,10 +25,16 @@ export default function AnnouncementTicketRow({ ticket, rowClassName, previewCla
       role="button"
       tabIndex={0}
       data-chat-row
-      className={cn(rowClassName, isSelected ? "bg-primary/[0.06]" : "bg-white [@media(hover:hover)]:hover:bg-slate-50")}
+      aria-disabled={disabled || undefined}
+      className={cn(
+        rowClassName,
+        isSelected ? "bg-primary/[0.06]" : "bg-white [@media(hover:hover)]:hover:bg-slate-50",
+        // در حالت انتخاب این ردیف انتخاب‌شدنی نیست و نباید از فهرست بیرون ببرد
+        disabled && "pointer-events-none"
+      )}
       onClick={open}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
+        if (!disabled && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           open();
         }

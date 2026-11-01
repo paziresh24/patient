@@ -141,7 +141,7 @@ export function isClinicalSummary(entry) {
   return true;
 }
 
-/** یک کارت برای هر گفتگو: فقط تازه‌ترین خلاصه‌ی بالینیِ همان گفتگو. */
+/** یک کارت برای هر گفت‌وگو: فقط تازه‌ترین خلاصه‌ی بالینیِ همان گفت‌وگو. */
 export function normalizeSummaries(list) {
   const sorted = (Array.isArray(list) ? list : [])
     .map(normalizeSummary)
@@ -267,7 +267,7 @@ export async function setHealthRecordGrantScope(grantId, scope) {
 /* ---------- پزشک ---------- */
 
 /**
- * وضعیت پرونده برای پزشکِ این گفتگو.
+ * وضعیت پرونده برای پزشکِ این گفت‌وگو.
  * @returns {Promise<null | {status, itemCount, summaries, folders}>} null یعنی هیچ چیزی نشان نده.
  */
 export async function fetchDoctorHealthRecord(ticketId) {

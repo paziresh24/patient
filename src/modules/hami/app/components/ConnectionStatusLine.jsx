@@ -58,7 +58,7 @@ export default function ConnectionStatusLine({ line, className = "" }) {
       {line.onRetry && (
         <button
           type="button"
-          className="ms-1 cursor-pointer rounded-full border-none bg-transparent px-1.5 py-0.5 font-[inherit] font-medium text-primary disabled:cursor-progress disabled:opacity-60"
+          className="relative ms-1 cursor-pointer rounded-full border-none bg-transparent px-1.5 py-0.5 font-[inherit] font-medium text-primary before:absolute before:-inset-x-1 before:-inset-y-2.5 disabled:cursor-progress disabled:opacity-60"
           onClick={(e) => {
             e.stopPropagation();
             line.onRetry();

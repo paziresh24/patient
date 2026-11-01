@@ -47,7 +47,7 @@ export function ChatPageIndicatorsFloat({ children }) {
   );
 }
 
-// کلاس‌های chat-page-indicator--* فقط برای قاعده‌های سراسری beta-flat و لیست گفتگو نگه داشته شده‌اند
+// کلاس‌های chat-page-indicator--* فقط برای قاعده‌های سراسری beta-flat و لیست گفت‌وگو نگه داشته شده‌اند
 export function QuickChatIndicatorBadge({ onClick, variant = "pill", iconOnly = false }) {
   return (
     <button
@@ -61,7 +61,7 @@ export function QuickChatIndicatorBadge({ onClick, variant = "pill", iconOnly = 
       <QuickChatIcon className="shrink-0 leading-[0]" size={variant === "compose" ? 15 : 12} />
       {!iconOnly && (
         <span data-indicator-text className={textClass(variant)}>
-          گفتگوی سریع
+          گفت‌وگوی سریع
         </span>
       )}
     </button>

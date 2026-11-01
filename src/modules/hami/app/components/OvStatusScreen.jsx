@@ -2,7 +2,7 @@ import { SettingsButton } from "@/common/components/settings/settingsList";
 
 /**
  * قاب صفحه‌های گذرای ویزیت آنلاین چت‌اول (/chats/ov/start، finish، failed): یک خط وضعیت وسط صفحه
- * و در صورت نیاز دکمهٔ «تلاش دوباره». این صفحه‌ها بیمار را بلافاصله به گفتگو می‌برند.
+ * و در صورت نیاز دکمهٔ «تلاش دوباره». این صفحه‌ها بیمار را بلافاصله به گفت‌وگو می‌برند.
  */
 export default function OvStatusScreen({ message, onRetry = null }) {
   return (

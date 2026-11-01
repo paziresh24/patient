@@ -1,5 +1,5 @@
 /**
- * لینک‌های اکشن بازیابی گفتگو (luthuli): فراخوانی fire-and-forget هستند، نه صفحه
+ * لینک‌های اکشن بازیابی گفت‌وگو (luthuli): فراخوانی fire-and-forget هستند، نه صفحه
  * برای باز کردن. اینجا تشخیص URL و فراخوانی fetch آن‌ها است.
  */
 
@@ -13,7 +13,7 @@ function matchesSagaDomain(hostname) {
   return SAGA_DOMAINS.some((domain) => h === domain || h.endsWith(`.${domain}`));
 }
 
-/** آیا این لینک یکی از اکشن‌های saga بازیابی گفتگوست؟ */
+/** آیا این لینک یکی از اکشن‌های saga بازیابی گفت‌وگوست؟ */
 export function isChatRecoverySagaUrl(href) {
   if (!href || typeof window === "undefined") return false;
   let url;

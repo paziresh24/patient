@@ -234,7 +234,7 @@ export function useActionsStackSize(open, menuRef, barRef) {
 export function useActionsMenuDismiss({ open, openedAtRef, bubbleRef, menuRef, barRef, onClose, setMenuState }) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  // دکمهٔ برگشت منو را می‌بندد، نه گفتگو را
+  // دکمهٔ برگشت منو را می‌بندد، نه گفت‌وگو را
   useSheetHistory(!!open, () => onCloseRef.current?.(), "message-menu");
   useEffect(() => {
     if (!open) return undefined;

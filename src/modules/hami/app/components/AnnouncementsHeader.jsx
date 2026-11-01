@@ -1,15 +1,15 @@
 /**
  * سرصفحه‌ی صفحه‌های اطلاع‌رسانی، با همان چیدمانِ ChatHeader: دکمه‌ی گردِ بازگشت، قرصِ آواتار و
- * عنوان و زیرعنوان، و قرصِ دکمه‌ها (سه‌نقطه). دکمه‌ی بازگشت مثل گفتگوها در دسکتاپ پنهان است،
- * چون لیست همیشه کنار صفحه است (صفحه‌های فرعی آن را همیشه دارند).
+ * عنوان و زیرعنوان، و قرصِ دکمه‌ها (سه‌نقطه). دکمه‌ی بازگشت مثل گفت‌وگوها در دسکتاپ پنهان است،
+ * چون لیست همیشه کنار صفحه است. صفحه‌های فرعی ظاهر تنظیمات را دارند (AnnouncementsSubpage).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import classNames from "@/common/utils/classNames";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
-import { SETTINGS_PAGE_BG } from "@/common/components/settings/settingsList";
+import AppBar from "@/common/components/layouts/appBar";
+import { SETTINGS_PAGE_BG, SettingsBarActionHost } from "@/common/components/settings/settingsList";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
-import { useTopOverlayHeight } from "../hooks/useTopOverlayHeight";
 import Paziresh24Logo from "./icons/Paziresh24Logo";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocalCache";
@@ -29,28 +29,42 @@ const MENU_ITEM_DANGER =
 export const TOP_OVERLAY_CLASS =
   "pointer-events-none absolute inset-x-0 top-0 z-20 before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-6 before:top-0 before:z-0 before:bg-[linear-gradient(to_bottom,rgba(239,239,244,0.85),rgba(239,239,244,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]";
 
-/** پوسته‌ی همه‌ی صفحه‌های اطلاع‌رسانی: همان زمینه‌ی گفتگو. */
+/** پوسته‌ی همه‌ی صفحه‌های اطلاع‌رسانی: همان زمینه‌ی گفت‌وگو. */
 export const ANNOUNCEMENTS_PAGE_CLASS = "relative h-full w-full overflow-hidden bg-[#efeff4] text-slate-900";
 
 /** متنِ وسط‌چینِ «اجازه ندارید / پیدا نشد» */
 export const SUBPAGE_DENIED_CLASS = "mt-6 self-center text-center text-[13px] text-slate-500";
 
 /**
- * پوسته‌ی صفحه‌های فرعی (نوشتن، مدیریت): همان زمینه‌ی گفتگو و سرصفحه‌ی شناور،
- * و یک ستونِ اسکرول‌شونده‌ی وسط‌چین برای فرم.
+ * پوسته‌ی صفحه‌های فرعی (نوشتن، مدیریت): مثل صفحه‌های تنظیمات، با همان نوار SettingsSubScreen و ذخیره از
+ * نوار بالا (SettingsDone). داخل ستون خودش می‌ماند تا در دسکتاپ روی لیست گفت‌وگوها نیاید.
  */
-export function AnnouncementsSubpage({ className = "", title, subtitle, onBack, children }) {
-  const [overlayRef, overlayHeight] = useTopOverlayHeight();
+export function AnnouncementsSubpage({ title, onBack, children }) {
+  const [scrolled, setScrolled] = useState(false);
   return (
-    <div className={classNames(ANNOUNCEMENTS_PAGE_CLASS, SETTINGS_PAGE_BG, className)} dir="rtl" style={{ "--top-overlay-height": `${overlayHeight}px` }}>
-      <div className={TOP_OVERLAY_CLASS} ref={overlayRef}>
-        <AnnouncementsHeader title={title} subtitle={subtitle} onBack={onBack} alwaysShowBack />
-      </div>
-      <div className="absolute inset-0 z-[1] overflow-hidden">
-        <div className="absolute inset-0 box-border overflow-y-auto overscroll-contain px-2.5 pb-[calc(24px+env(safe-area-inset-bottom,0px))] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="mx-auto flex w-full max-w-[560px] flex-col gap-3">{children}</div>
-        </div>
-      </div>
+    <div
+      className={classNames("flex h-full w-full flex-col overflow-y-auto overscroll-contain text-slate-900", SETTINGS_PAGE_BG)}
+      dir="rtl"
+      onScroll={(event) => setScrolled(event.currentTarget.scrollTop > 2)}
+    >
+      <SettingsBarActionHost
+        renderBar={(done) => (
+          <AppBar
+            title={title}
+            backButton
+            onBackClick={onBack}
+            notification={false}
+            largeTitle
+            className={classNames(
+              "!box-content shrink-0 pt-[env(safe-area-inset-top,0px)] !shadow-none transition-colors duration-150",
+              scrolled ? "!bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]" : "!bg-[#F2F2F2]"
+            )}
+            actionButton={done}
+          />
+        )}
+      >
+        <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-3 pb-[calc(24px+env(safe-area-inset-bottom,0px))] pt-1">{children}</div>
+      </SettingsBarActionHost>
     </div>
   );
 }
@@ -172,12 +186,11 @@ export default function AnnouncementsHeader({
   subtitle,
   menuItems,
   onBack,
-  alwaysShowBack = false,
   showUnreadElsewhere = false,
 }) {
   const isDesktopSplit = useDesktopSplitLayout();
-  const showBack = alwaysShowBack || !isDesktopSplit;
-  // مثل ChatHeader: «در حال اتصال…» جای زیرعنوان، و شمارِ گفتگوهای خوانده‌نشده روی دکمه‌ی بازگشت
+  const showBack = !isDesktopSplit;
+  // مثل ChatHeader: «در حال اتصال…» جای زیرعنوان، و شمارِ گفت‌وگوهای خوانده‌نشده روی دکمه‌ی بازگشت
   const connectionLine = useConnectionLine();
   const unreadElsewhere = useMemo(() => {
     if (!showUnreadElsewhere) return 0;

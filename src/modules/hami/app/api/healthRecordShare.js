@@ -57,7 +57,7 @@ export function setItemVisibility(ref, hiddenFrom) {
   return request("/health-record/item-visibility", json("PUT", { item_ref: ref, hidden_from: hiddenFrom }));
 }
 
-/** پزشک: همان یک موردی که در این گفتگو برایش فرستاده شده. */
+/** پزشک: همان یک موردی که در این گفت‌وگو برایش فرستاده شده. */
 export function fetchSharedItem(ticketId, shareId) {
   return request(`/tickets/${ticketId}/health-record/shares/${shareId}`);
 }
@@ -72,7 +72,7 @@ async function sendNormalMessage(ticketId, content) {
 }
 
 /**
- * سه قدم: ساختن (سرور مورد و گفتگو را می‌سنجد و متن کارت را می‌دهد)، فرستادن پیام عادی، وصل کردن.
+ * سه قدم: ساختن (سرور مورد و گفت‌وگو را می‌سنجد و متن کارت را می‌دهد)، فرستادن پیام عادی، وصل کردن.
  * تا قدم سوم انجام نشود پزشک هیچ چیزی نمی‌بیند.
  */
 export async function shareItem(ref, ticketId) {
