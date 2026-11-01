@@ -49,7 +49,7 @@ export const ChatAssistantPanel = ({
       <div
         data-vardast-panel-scroll
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-6 pt-4 no-scroll [-webkit-overflow-scrolling:touch] [touch-action:pan-y]"
-        onTouchStart={event => event.stopPropagation()}
+        data-vaul-no-drag
       >
         {showContent && <ChatAssistantIntro visible={showContent} isLoading={showInitialLoading} />}
 
