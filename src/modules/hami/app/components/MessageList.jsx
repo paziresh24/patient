@@ -2579,9 +2579,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             ) : null}
           </span>
         )}
-        {showBotReplyStyle && !isP24System && (
+        {/* its row is there from the first frame (hidden until the kind is known), so nothing moves */}
+        {isAutoReply && !isP24System && (
           <div
             className={classNames(
+              botStylePending && "invisible",
               "mb-0.5 flex w-fit max-w-full items-center gap-1 text-[12.5px] font-semibold leading-[18px]",
               isSmartIntake
                 ? "message-item__auto-reply-badge--smart-intake text-primary [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
@@ -2630,10 +2632,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         {healthRecordGallery.node}
         {!message.system && isItemShareMessage(message) ? (
           <HealthRecordShareCard message={message} isMine={isMine} ticketId={ticketId ?? message.ticket_id} />
-        ) : betaCompactTopEnabled && narrowScreen && isP24System && p24IsLong ? (
-          <P24Collapsible>{messageBodyEl}</P24Collapsible>
         ) : replacementOffer ? (
           <DoctorReplacementCard offer={replacementOffer} onActionClick={handleChatRecoverySagaLinkClick} />
+        ) : betaCompactTopEnabled && narrowScreen && isP24System && p24IsLong ? (
+          <P24Collapsible>{messageBodyEl}</P24Collapsible>
         ) : (
           messageBodyEl
         )}
@@ -2841,7 +2843,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           <SiteReplyIcon className="h-[18px] w-[18px]" />
         </div>
       )}
-      {!channel && !isMine && showSenderInfo && !isP24System && !hideSenderInfo && (() => {
+      {!channel && !isMine && showSenderInfo && !isP24System && !hideSenderInfo && !isAutoReply && (() => {
         const colorId =
           assigneeAvatarId != null ? assigneeAvatarId : senderId;
         const avatarEl = (
@@ -2874,7 +2876,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           </div>
         );
       })()}
-      {!channel && !isMine && !showSenderInfo && !isP24System && !hideSenderInfo && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
+      {!channel && !isMine && !showSenderInfo && !isP24System && !hideSenderInfo && !isAutoReply && <div className="h-px w-7 shrink-0 [@media(min-width:481px)_and_(max-width:999px)]:w-8 [@media(min-width:1000px)]:w-9" />}
     </div>
   );
 });
