@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v2.1';
+export const LANDING_CONFIG_VERSION = 'dr56-v2.2';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -42,7 +42,9 @@ export const RECOMMENDED_BADGE_TEXT = 'منتخب';
  * online landing with its symptom and specialty lists (owner, 2026-10-30: «تمرکز کاربر از بین نرود»).
  */
 export const presenceQuickActions: QuickAction[] = [
-  { id: 'online_visit', label: 'ویزیت آنلاین', icon: 'phone', path: '', params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' } },
+  // The online landing (owner, 2026-11-01), not the soonest-slot list (v1.6): that list leads with few-review profiles
+  // (9, 45, 15 reviews in Tehran); the landing's first row is the popular doctors, and its lists are one-row strips now.
+  { id: 'online_visit', label: 'ویزیت آنلاین', icon: 'phone', path: '', params: { turn_type: 'consult' } },
   { id: 'psychology', label: 'مشاوره روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
   { id: 'today', label: 'نوبت امروز', icon: 'calender', path: '', params: { sortBy: 'clinic_first_freeturn' } },
   // No `text` with this result_type: the gateway would send it to the old engine.
