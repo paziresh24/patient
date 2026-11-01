@@ -482,13 +482,14 @@ export const presenceShelves: DoctorShelf[] = [
 
 export const consultShelves: DoctorShelf[] = [
   {
-    // The site's own popularity order. «زودترین ویزیت آنلاین» (soonest free slot) led with a midwife, a nutrition
-    // student and 1–3-review profiles: 148 visitors saw it, 3 opened a doctor, none booked (2026-10-29..31). Without a
-    // sort the API sends the specialty-group grid, not doctors. The soonest slots stay one tap away (quick action).
+    // The site's own «محبوب‌ترین» order (`clinic_doctor_popular`, one of the sorts the search response lists).
+    // «زودترین ویزیت آنلاین» (soonest free slot) led with 1–3-review profiles: 148 visitors saw it, 3 opened a doctor,
+    // none booked (2026-10-29..31). The soonest slots stay one tap away (quick action). Not `most_popular`: the API
+    // ignores unknown sorts, and the default order is the same top 20 as the «محبوب» filter row below (review 11-01).
     id: 'online_top',
     title: 'پرطرفدارترین پزشکان آنلاین',
     path: '',
-    params: { turn_type: 'consult', sortBy: 'most_popular' },
+    params: { turn_type: 'consult', sortBy: 'clinic_doctor_popular' },
     diverse: true,
   },
   {
@@ -498,7 +499,9 @@ export const consultShelves: DoctorShelf[] = [
     params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' },
     only: 'psychologist',
   },
-  { id: 'online_gp', title: 'پزشکان عمومی آنلاین', path: '', params: { text: GP_TEXT, turn_type: 'consult' }, only: 'gp' },
+  // The general-practitioner group page, not the text «پزشک عمومی»: with the landing's ref the online text search
+  // returns general surgeons («جراحی عمومی», 793 in Tehran, 2026-11-01), and the GP filter then left the row empty.
+  { id: 'online_gp', title: 'پزشکان عمومی آنلاین', path: 'general-practitioner', params: { turn_type: 'consult' }, only: 'gp' },
 ];
 
 /**
