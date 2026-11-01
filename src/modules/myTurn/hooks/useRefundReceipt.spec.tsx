@@ -55,9 +55,14 @@ describe('toRefundReceipt', () => {
       hint: null,
       reference: '778899',
       rrn: '225223421977',
+      snappId: null,
       final: true,
     });
     expect(r?.label).not.toMatch(/چند ساعت آینده/);
+  });
+
+  it('Snapp payment: carries the Snapp Pay id', () => {
+    expect(toRefundReceipt(invoice({ snapp_payment_id: '15617061' }))?.snappId).toBe('15617061');
   });
 
   it('older Katibe without receipt texts: no card (the SMS sentence is not reused)', () => {
