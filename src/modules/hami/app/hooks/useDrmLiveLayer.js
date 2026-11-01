@@ -5,7 +5,7 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  * TRIAL (dev server only): screenshot-proof identity bits in the chat.
  *
  * The identifying bits — span.hami-drm in messages (utils/sensitiveText.js: the patient's name,
- * national code, long numbers) and the header's name ([data-drm-header]) — are drawn by ONE
+ * national code, long numbers), the header's name ([data-drm-header]) and photo — are drawn by ONE
  * Widevine-protected video that this hook makes live in the browser: canvas → WebCodecs H.264 →
  * CENC (AES-CTR) → fragmented MP4 → MSE. Android shows protected video on a secure layer, so the
  * bits read normally on screen and come out black in a screenshot. Chrome on Android shows only
@@ -30,14 +30,18 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
 const FPS = 30;
 const BITRATE = 40_000_000; // one picture stays on screen for long: it must read as sharp as the page
 const LICENSE = "https://cwip-shaka-proxy.appspot.com/no_auth";
-const BITS = ".message-item__bubble span.hami-drm, [data-drm-header]";
+const AVATAR = ".chat-header__avatar";
+const BITS = `.message-item__bubble span.hami-drm, [data-drm-header], ${AVATAR}`;
 const PAD = 4;
 // heights the video can have (device pixels): few, because changing one costs a moment of plain text
-const TIERS = [128, 1024, 2048, 4096];
+const TIERS = [192, 1024, 2048, 4096];
 const SHRINK_AFTER_MS = 5000;
 
 const toFa = (t) => t.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
-const ring = (x, y, w, h) => `M${x.toFixed(2)} ${y.toFixed(2)}H${(x + w).toFixed(2)}V${(y + h).toFixed(2)}H${x.toFixed(2)}Z`;
+const ring = (x, y, w, h, round) =>
+  round
+    ? `M${x.toFixed(2)} ${(y + h / 2).toFixed(2)}a${(w / 2).toFixed(2)} ${(h / 2).toFixed(2)} 0 1 0 ${w.toFixed(2)} 0a${(w / 2).toFixed(2)} ${(h / 2).toFixed(2)} 0 1 0 ${(-w).toFixed(2)} 0Z`
+    : `M${x.toFixed(2)} ${y.toFixed(2)}H${(x + w).toFixed(2)}V${(y + h).toFixed(2)}H${x.toFixed(2)}Z`;
 const clipOf = (w, h, list) => `path(evenodd, "${ring(0, 0, w, h)} ${list.map((r) => ring(...r)).join(" ")}")`;
 const patch = (it, top) => [it.x - PAD, it.y - top - PAD, it.w + 2 * PAD, it.h + 2 * PAD];
 const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
@@ -47,6 +51,29 @@ const painted = (c) => c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c);
 let keyData = null;
 let keysReady = null; // { keys, licensed }
 let detaching = Promise.resolve();
+const photos = new Map(); // the page's photo address → its picture, once loaded (null: cannot be drawn)
+
+const photoSrcOf = (el) => el.querySelector("img")?.currentSrc || el.querySelector("img")?.src || "";
+// a photo the canvas may read: pic.paziresh24.com sends no CORS header, so through our own origin
+const readableSrc = (src) => {
+  if (src.startsWith("blob:")) return src;
+  const m = /^https:\/\/pic\.paziresh24\.com\/api\/image\/([\w-]+)/.exec(src);
+  return m ? `/api/hami-trial/avatar/?id=${m[1]}` : null;
+};
+const loadPhoto = (src, onReady) => {
+  if (photos.has(src)) return;
+  photos.set(src, null);
+  const url = readableSrc(src);
+  if (!url) return;
+  fetch(url)
+    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`photo ${r.status}`))))
+    .then((b) => window.createImageBitmap(b))
+    .then((bmp) => {
+      photos.set(src, bmp);
+      onReady();
+    })
+    .catch(() => {}); // stays the plain photo
+};
 
 const loadKey = () => {
   keyData ??= fetch("/api/hami-trial/drm-key/")
@@ -275,6 +302,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const r = list.getBoundingClientRect();
         return { left: r.left + list.clientLeft - list.scrollLeft, top: r.top + list.clientTop - list.scrollTop };
       };
+      const isHeaderBit = (el) => el.hasAttribute("data-drm-header") || el.matches(AVATAR);
+      const drawable = (el) => !el.matches(AVATAR) || !!photos.get(photoSrcOf(el)); // a photo not ready stays plain
       const plan = ({ top: winTop, H }) => {
         const winH = H / dpr;
         const mr = origin();
@@ -284,18 +313,20 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           if (rects.length !== 1) continue; // wrapped over two lines: stays plain (blurs on hide)
           const r = rects[0];
           if (!r.width || !r.height) continue;
-          const inHeader = el.hasAttribute("data-drm-header");
+          if (!drawable(el)) continue;
+          const inHeader = isHeaderBit(el);
+          const round = el.matches(AVATAR);
           const y = r.top - mr.top;
           if (!inHeader && (y + r.height < winTop || y > winTop + winH)) continue;
           const holder = holderOf(el);
           if (!holder) continue;
           if (el.dataset.drmLive !== "on") colorOf.set(el, getComputedStyle(el).color);
           const cs = getComputedStyle(el);
-          items.push({ el, inHeader, holder, x: r.left - mr.left, y, w: r.width, h: r.height, font: `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, text: el.textContent });
+          items.push({ el, inHeader, round, holder, x: r.left - mr.left, y, w: r.width, h: r.height, font: `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`, text: round ? photoSrcOf(el) : el.textContent });
         }
         const key = items.map((i) => `${i.text}@${i.x.toFixed(1)},${i.y.toFixed(1)},${i.w.toFixed(1)}`).join("|");
-        const head = items.find((i) => i.inHeader);
-        const headerIn = !!head && head.y >= winTop && head.y + head.h <= winTop + winH;
+        const heads = items.filter((i) => i.inHeader);
+        const headerIn = heads.length > 0 && heads.every((i) => i.y >= winTop && i.y + i.h <= winTop + winH);
         return { winTop, H, winH, items, key, scrollTop: list.scrollTop, headerIn };
       };
       // the rest is measured only for a frame that will be drawn
@@ -304,10 +335,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         for (const it of L.items) {
           const rec = prepareHolder(it.holder);
           const hr = it.holder.getBoundingClientRect();
-          it.rel = [it.x + mr.left - hr.left, it.y + mr.top - hr.top, it.w, it.h];
+          it.rel = [it.x + mr.left - hr.left, it.y + mr.top - hr.top, it.w, it.h, it.round];
           it.bgColor = rec.color;
           it.fg = colorOf.get(it.el) || "#171717";
-          it.base = baselineOf(it.el) - mr.top;
+          if (!it.round) it.base = baselineOf(it.el) - mr.top;
         }
         // rows (bubbles, date chips…) that slide under the header's name at this scroll position:
         // cut through them there, or their own text would show through the header's hole
@@ -349,6 +380,17 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             ctx.save();
             ctx.fillStyle = it.bgColor;
             ctx.fillRect(it.x - PAD, it.y - PAD, it.w + 2 * PAD, it.h + 2 * PAD);
+            if (it.round) {
+              const bmp = photos.get(it.text);
+              const side = Math.min(bmp.width, bmp.height); // object-fit: cover
+              ctx.beginPath();
+              ctx.arc(it.x + it.w / 2, it.y + it.h / 2, it.w / 2, 0, 2 * Math.PI);
+              ctx.clip();
+              ctx.imageSmoothingQuality = "high";
+              ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, it.x, it.y, it.w, it.h);
+              ctx.restore();
+              continue;
+            }
             ctx.beginPath();
             ctx.rect(it.x, it.y - PAD, it.w, it.h + 2 * PAD); // a truncated header name stays in its box
             ctx.clip();
@@ -382,7 +424,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         }
         const gh = fitWrap();
         ground.style.height = `${gh}px`;
-        const groundHoles = L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => [i.x, i.y, i.w, i.h]);
+        const groundHoles = L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => [i.x, i.y, i.w, i.h, i.round]);
         ground.style.clipPath = groundHoles.length ? clipOf(list.clientWidth, gh, groundHoles) : "";
         // the fade under the header (a ::before gradient) is painted above the video too
         const fade = root.querySelector(".chat-page__top-overlay");
@@ -390,7 +432,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
           const fr = fade.getBoundingClientRect();
           const o = origin();
           const heads = headerOn ? L.items.filter((i) => i.inHeader && !i.hidden) : [];
-          if (heads.length) fade.style.setProperty("--hami-drm-holes", clipOf(fr.width, fr.height, heads.map((i) => [i.x + o.left - fr.left, i.y + o.top - fr.top, i.w, i.h])));
+          if (heads.length) fade.style.setProperty("--hami-drm-holes", clipOf(fr.width, fr.height, heads.map((i) => [i.x + o.left - fr.left, i.y + o.top - fr.top, i.w, i.h, i.round])));
           else fade.style.removeProperty("--hami-drm-holes");
         }
         for (const row of cutRows) if (!headerOn || !L.under?.has(row)) row.style.clipPath = "";
@@ -505,7 +547,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         for (const el of root.querySelectorAll(BITS)) {
           const rects = el.getClientRects();
           if (rects.length !== 1 || !rects[0].width) continue;
-          const inHeader = el.hasAttribute("data-drm-header");
+          if (!drawable(el)) continue;
+          const inHeader = isHeaderBit(el);
           if (inHeader && !withHeader) continue;
           const y = rects[0].top - mr.top;
           if (!inHeader && (y + rects[0].height < from || y > to)) continue;
@@ -516,7 +559,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       };
       const bitOnScreen = () => {
         const r = list.getBoundingClientRect();
-        for (const el of root.querySelectorAll('[data-drm-live="on"]:not([data-drm-header])')) {
+        for (const el of root.querySelectorAll(`[data-drm-live="on"]:not([data-drm-header]):not(${AVATAR})`)) {
           const b = el.getBoundingClientRect();
           if (b.bottom > r.top && b.top < r.bottom) return true;
         }
@@ -582,6 +625,11 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         tickNo++;
         try {
           if (dirty && tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
+          if (tickNo % 15 === 0) {
+            const a = root.querySelector(AVATAR);
+            const src = a ? photoSrcOf(a) : "";
+            if (src) loadPhoto(src, markDirty); // the header's photo comes after the page does
+          }
           const still = performance.now() - lastScrollAt > 120 && !touching;
           if (still) velocity = 0; // or the box leans away from a list that has stopped
           let want = null;
@@ -639,7 +687,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       list.addEventListener("scroll", onScroll, { passive: true });
       cleanups.push(() => list.removeEventListener("scroll", onScroll));
       // a finger scrolls off the main thread: the list moves before any scroll event, with the
-      // header's hole still open on it. So the name turns plain as soon as a finger is down
+      // header's holes still open on it. So they shut as soon as a finger is down, and the listeners
+      // are not passive: the browser waits for them before it starts the scroll
       const onTouchStart = () => {
         touching = true;
         if (placedL && !resizing && headerShown) applyHoles(placedL, false);
@@ -647,13 +696,19 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       const onTouchEnd = (e) => {
         touching = e.touches.length > 0;
       };
-      list.addEventListener("touchstart", onTouchStart, { passive: true });
-      list.addEventListener("touchend", onTouchEnd, { passive: true });
-      list.addEventListener("touchcancel", onTouchEnd, { passive: true });
+      const onTouchMove = () => {};
+      // (capture: a message's own touch handlers must not hide it from us)
+      const opts = { passive: true, capture: true };
+      const blocking = { passive: false, capture: true };
+      list.addEventListener("touchstart", onTouchStart, blocking);
+      list.addEventListener("touchmove", onTouchMove, blocking);
+      window.addEventListener("touchend", onTouchEnd, opts);
+      window.addEventListener("touchcancel", onTouchEnd, opts);
       cleanups.push(() => {
-        list.removeEventListener("touchstart", onTouchStart);
-        list.removeEventListener("touchend", onTouchEnd);
-        list.removeEventListener("touchcancel", onTouchEnd);
+        list.removeEventListener("touchstart", onTouchStart, blocking);
+        list.removeEventListener("touchmove", onTouchMove, blocking);
+        window.removeEventListener("touchend", onTouchEnd, opts);
+        window.removeEventListener("touchcancel", onTouchEnd, opts);
       });
       cleanups.push(() => {
         try {

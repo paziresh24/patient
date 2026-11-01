@@ -98,6 +98,13 @@
   filter: none !important;
   transition: color 180ms linear;
 }
+.chat-page .chat-header__avatar[data-drm-live="on"] {
+  background: transparent !important;
+}
+.chat-page .chat-header__avatar[data-drm-live="on"] > * {
+  opacity: 0 !important;
+  transition: opacity 180ms linear !important;
+}
 .chat-page .hami-drm-wrap {
   position: absolute;
   left: 0;
