@@ -132,11 +132,25 @@ def cancel_task(task_id: str) -> None:
         pass
 
 
+def send_when_free(args: dict) -> dict:
+    """griffin_send, waiting for a free slot: a peer may have only 2 open requests per agent (two MR
+    pipelines at once fill them). Not a failure of the reviewer: wait up to ~2 min before giving up."""
+    for attempt in range(8):
+        try:
+            return mcp_call("griffin_send", args)
+        except Unavailable as exc:
+            if "too many open requests" not in str(exc) or attempt == 7:
+                raise
+            log(f"agent is busy with other reviews ({attempt + 1}/8); waiting")
+            time.sleep(15)
+    raise Unavailable("agent stayed busy", retryable=True)
+
+
 def ask_agent(message: str, message_id: str) -> str:
     args = {"message": message, "fresh": True, "background": True, "messageId": message_id, "waitSec": 12}
     if AGENT:
         args["agent"] = AGENT
-    res = mcp_call("griffin_send", args)
+    res = send_when_free(args)
     task_id = str(res.get("taskId") or "")
     RUNNING_TASK["id"] = task_id
     log(f"agent task {task_id[:8]} started")
@@ -218,8 +232,16 @@ def tell_owner(mr_url: str, reason: str, title: str = "", review: str = "") -> N
     if AGENT:
         args["agent"] = AGENT
     try:
-        mcp_call("griffin_send", args)
-        log("owner told (question sent)")
+        res = send_when_free(args)
+        task_id = str(res.get("taskId") or "")
+        # The question reaches the owner as soon as ask_owner runs; the task then waits for his tap and would
+        # keep one of the peer's 2 open slots (a third review would be refused). Cancel it once the question is out.
+        for _ in range(6):
+            if res.get("state") in ("auth-required", "input-required", "completed", "failed", "canceled"):
+                break
+            res = mcp_call("griffin_wait", {"taskId": task_id, "afterSeq": res.get("seq") or 0, "waitSec": 5})
+        cancel_task(task_id)
+        log(f"owner told (question sent, state {res.get('state')})")
     except Unavailable as exc:
         log(f"could not tell the owner: {exc}")
 
