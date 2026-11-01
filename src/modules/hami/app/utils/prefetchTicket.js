@@ -5,6 +5,7 @@
 import { getApiUrl } from "../api/client";
 import { isVoiceCallSystemMessage, listTicketVoiceCalls } from "../api/voiceCall";
 import { readTicketCacheSync, saveTicketCache } from "./ticketCache";
+import { noteTicketLoading } from "./ticketLoadGate";
 import { toUserMessage } from "./userMessage";
 
 /** @type {Map<string, Promise<import("./prefetchTicket").TicketFetchResult | null>>} */
@@ -131,6 +132,7 @@ export function loadTicketFromNetwork(ticketId, { maxAgeMs = 3000 } = {}) {
     });
 
   inflight.set(id, promise);
+  noteTicketLoading(id, promise);
   return promise;
 }
 

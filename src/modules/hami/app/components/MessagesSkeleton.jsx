@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 const CHAT_BUBBLES = [
   ["self-start", "w-[62%]", "h-14"],
   ["self-start", "w-[44%]", "h-9"],
@@ -26,17 +24,11 @@ export const SkeletonBubbles = ({ channel = false }) => (
   </>
 );
 
-/** Shown only if loading the messages takes longer than a blink, so fast opens never flash it. */
+/** From the first frame; it fades in, so a chat that loads at once only passes through it. */
 export default function MessagesSkeleton({ channel = false }) {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
   return (
     <div
-      className="pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 overflow-hidden px-2.5 pb-[84px]"
+      className="motion-fade-in pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 overflow-hidden px-2.5 pb-[84px]"
       role="status"
       aria-label="در حال بارگذاری پیام‌ها"
     >

@@ -1,3 +1,4 @@
+import { afterTicketLoad } from "../utils/ticketLoadGate";
 import { getApiUrl, isApiSuccessResponse, normalizeApiUserMessage } from "./client";
 import { openConfirmModal, showAlert, modals } from "../utils/modals";
 import { toUserMessage } from "../utils/userMessage";
@@ -31,6 +32,7 @@ export function confirmUnblockUser({ ticketId, blockedRemoteId, onSuccess, onSta
 }
 
 export async function fetchBlockStatus(ticketId) {
+  await afterTicketLoad(ticketId);
   const res = await fetch(getApiUrl(`/tickets/${ticketId}/block-status`), {
     credentials: "include",
   });

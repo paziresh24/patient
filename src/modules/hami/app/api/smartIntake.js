@@ -2,6 +2,7 @@
  * Smart Intake API helpers (preview, playground, suggestions, ticket session).
  */
 
+import { afterTicketLoad } from "../utils/ticketLoadGate";
 import { apiFetch } from "./client";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -98,6 +99,7 @@ export async function sendPlaygroundMessage(sessionId, message) {
  * @param {number|string} ticketId
  */
 export async function getTicketIntakeSession(ticketId) {
+  await afterTicketLoad(ticketId);
   const res = await apiFetch(`/tickets/${ticketId}/intake-session`);
   const data = await parseJson(res);
   if (!res.ok) throwApiError(data, res, "خطا در دریافت جلسه راهنما");

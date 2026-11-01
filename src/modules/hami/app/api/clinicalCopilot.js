@@ -2,6 +2,7 @@
  * Clinical AI Copilot API helpers.
  */
 
+import { afterTicketLoad } from "../utils/ticketLoadGate";
 import { apiFetch } from "./client";
 import { toUserMessage } from "../utils/userMessage";
 
@@ -14,6 +15,7 @@ async function parseJson(res) {
  * @param {number|string} ticketId
  */
 export async function getCopilotSuggestions(ticketId) {
+  await afterTicketLoad(ticketId);
   const res = await apiFetch(`/tickets/${ticketId}/copilot-suggestions`);
   const data = await parseJson(res);
   if (!res.ok) {

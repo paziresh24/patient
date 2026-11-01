@@ -921,15 +921,16 @@ function ChatsListContent({
   // messages at once instead of an empty chat for the server round trip
   useEffect(() => {
     if (loading || !tickets.length) return undefined;
-    const top = tickets.filter((t) => !t.__isAnnouncement).slice(0, 10);
+    const top = tickets.filter((t) => !t.__isAnnouncement).slice(0, 15);
     let cancelled = false;
     const run = async () => {
       for (let i = 0; i < top.length && !cancelled; i += 2) {
-        if (document.visibilityState === "hidden") return;
+        // an open chat's own requests come first
+        if (document.visibilityState === "hidden" || /\/chats\/\d/.test(window.location.pathname)) return;
         await Promise.all(top.slice(i, i + 2).map((t) => peekTicketMessages(t, currentUserRemoteId)));
       }
     };
-    const timer = setTimeout(run, 1200);
+    const timer = setTimeout(run, 400);
     return () => {
       cancelled = true;
       clearTimeout(timer);

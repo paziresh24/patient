@@ -3,6 +3,7 @@
  * پاسخ موفق: {status:'OK', data} — خطا: {status:'ERROR', code, message, reason?, nextAvailableAt?}
  */
 
+import { afterTicketLoad } from "../utils/ticketLoadGate";
 import { apiFetch, getApiUrl } from "./client";
 import { toPersianDigits } from "../utils/persianDate";
 import { getCacheSync, setCache } from "../utils/appDataCache";
@@ -115,6 +116,7 @@ export function readCachedVoiceCallEligibility(ticketId) {
 
 export async function getVoiceCallEligibility(ticketId) {
   try {
+    await afterTicketLoad(ticketId);
     const data = await request(`/tickets/${ticketId}/voice-call/eligibility`);
     let result = null;
     if (typeof data?.allowed === "boolean" && !(!data.allowed && HIDDEN_REASONS.has(data.reason))) {
