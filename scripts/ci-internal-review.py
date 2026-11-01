@@ -40,6 +40,11 @@ MAX_NOTE_CHARS = 30000
 VERDICTS = ("READY", "NEEDS_WORK", "BLOCKING")
 T0 = time.time()
 RUNNING_TASK = {"id": ""}
+READING = (
+    "اگر دیف کل MR در یک فراخوانی خیلی بزرگ بود یا خطای اندازهٔ خروجی گرفتی، همان‌جا نایست: فایل‌ها را یکی‌یکی با path از gitlab_mr_changes بخوان، "
+    "از پرخطرترین‌ها (احراز هویت، مسیرهای api، سکرت و کانفیگ، وابستگی‌ها) شروع کن و جلو برو. "
+    "بدون خواندن واقعی حکم نده؛ اگر واقعاً نشد، فقط نام فایل‌هایی که نخواندی را بگو."
+)
 STYLE = (
     "سبک نوشتهٔ بازبینی: مثل یک همکار دلسوز و باتجربه که قرار است مرجها را بازبینی کند و رودررو بازخورد می‌دهد بنویس، نه مثل گزارش قالبی. "
     "خط اول فقط حکم (READY یا NEEDS_WORK یا BLOCKING) و یک عبارت کوتاه. بعد با فارسی ساده و روان بگو MR چه می‌کند (۱ تا ۲ جمله)؛ "
@@ -179,11 +184,32 @@ def ask_agent(message: str, message_id: str) -> str:
         RUNNING_TASK["id"] = ""
 
 
-def build_prompt(mr: dict) -> str:
+def changed_files(project: str, iid: str, token: str) -> str:
+    """One line per changed file (path, new/deleted, +added/-removed): the LIST only, never the code. The agent
+    reads the code itself; with the list it can go file by file when the whole diff is too big for one call
+    (MR !659: 156 files, the all-in-one call returned 81k chars and the agent gave up)."""
+    try:
+        diffs = gitlab_all(f"/projects/{project}/merge_requests/{iid}/diffs", token)
+    except Unavailable as exc:
+        log(f"could not list the changed files ({exc}); asking without the list")
+        return ""
+    lines = []
+    for d in diffs:
+        body = str(d.get("diff") or "").splitlines()
+        added = sum(1 for l in body if l.startswith("+") and not l.startswith("+++"))
+        removed = sum(1 for l in body if l.startswith("-") and not l.startswith("---"))
+        mark = " (new)" if d.get("new_file") else " (deleted)" if d.get("deleted_file") else ""
+        lines.append(f"{d.get('new_path')}{mark} +{added}/-{removed}")
+    text = "\n".join(lines)
+    return f"{len(lines)} files:\n{text[:9000]}" + ("\n..." if len(text) > 9000 else "")
+
+
+def build_prompt(mr: dict, files: str = "") -> str:
     # How to review (verdict line, risk rules, repo conventions) lives in the review agent's own knowledge,
-    # not in this repo: CI says which MR and which commit, plus how the note should read (a human tone).
-    # Drop STYLE once the agent's own knowledge says the same.
-    return f"Review this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n\n{STYLE}\n"
+    # not in this repo: CI says which MR and which commit, how the note should read (a human tone) and how
+    # to read a big one. Drop STYLE / READING once the agent's own knowledge says the same.
+    listing = f"\n\nفهرست فایل‌های تغییرکرده (مسیر و تعداد خط):\n{files}" if files else ""
+    return f"Review this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n\n{STYLE}\n\n{READING}{listing}\n"
 
 
 def verdict_of(answer: str) -> str:
@@ -202,11 +228,11 @@ def verdict_of(answer: str) -> str:
     raise Unavailable("the answer does not open with exactly one of READY / NEEDS_WORK / BLOCKING", retryable=True)
 
 
-def review_with_retries(mr: dict, iid: str) -> tuple[str, str]:
+def review_with_retries(mr: dict, iid: str, files: str = "") -> tuple[str, str]:
     base_id = f"patient-mr{iid}-{mr['sha'][:12]}-j{os.environ.get('CI_JOB_ID', '0')}"
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            answer = ask_agent(build_prompt(mr), base_id if attempt == 1 else f"{base_id}-a{attempt}")
+            answer = ask_agent(build_prompt(mr, files), base_id if attempt == 1 else f"{base_id}-a{attempt}")
             return verdict_of(answer), answer
         except Unavailable as exc:
             if not exc.retryable or attempt == ATTEMPTS:
@@ -270,7 +296,7 @@ def main() -> int:
         if any(marker in str(n.get("body") or "") for n in notes):
             log(f"head {mr['sha'][:8]} already reviewed; nothing to do")
             return 0
-        verdict_line, answer = review_with_retries(mr, iid)
+        verdict_line, answer = review_with_retries(mr, iid, changed_files(project, iid, gl_token))
         body = f"#ai-review-summary\n\n{verdict_line}\n\n{answer[:MAX_NOTE_CHARS]}\n\n{marker}"
         gitlab(f"/projects/{project}/merge_requests/{iid}/notes", gl_token, "POST", {"body": body})
     except Unavailable as exc:
