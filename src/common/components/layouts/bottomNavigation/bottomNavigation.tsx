@@ -1,3 +1,4 @@
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import haptic from '@/common/utils/haptics';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
@@ -237,7 +238,9 @@ export const BottomNavigation = () => {
   // a secretary keeps only home, her appointments (when her access has them) and profile — no search, no doctor chat
   const actingDoctor = useActingDoctor();
   const actingScopes = useActingScopes();
-  const secretaryMenu = doctorMenu.filter(item => item.name === 'خانه' || item.name === 'پروفایل' || (item.name === 'مراجعین من' && actingScopes.includes('appointments')));
+  // the doctor settings page (profile tab) is shown to secretaries only for users the GrowthBook flag targets
+  const secretarySettingsOn = useFeatureIsOn('secretary-doctor-settings');
+  const secretaryMenu = doctorMenu.filter(item => item.name === 'خانه' || (item.name === 'پروفایل' && secretarySettingsOn) || (item.name === 'مراجعین من' && actingScopes.includes('appointments')));
   const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
