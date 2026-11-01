@@ -341,8 +341,11 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
     queries: (general ? [] : qualityShelves).map(q => ({
       // per user: a no-text search is sent with the visitor's cookies and may be personal (DR-02), and a shared
       // device must never show the last visitor's doctors
-      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT) }, isLogin ? userId : ''],
-      queryFn: () => search({ route: citySlug, query: { ...consult, [q.param]: 'true', limit: String(ROW_LIMIT), ref: LANDING_REF } }),
+      // 40, not 20: most of a filter's top 20 are already in the rows above (one doctor, one place), which left «محبوب»
+      // with 2 cards on every online landing (review 2026-11-01)
+      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT) }, isLogin ? userId : ''],
+      queryFn: () =>
+        search({ route: citySlug, query: { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT), ref: LANDING_REF } }),
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,

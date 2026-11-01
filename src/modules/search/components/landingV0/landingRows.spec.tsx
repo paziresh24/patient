@@ -256,7 +256,9 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(rowNames('quality_popular')).toEqual(['دکتر q2']));
     expect(screen.queryByTestId('landing-row-quality_least_wait')).toBeNull();
     expect(
-      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param => calls.some(c => c.query[param] === 'true')),
+      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param =>
+        calls.some(c => c.query[param] === 'true' && c.query.limit === '40'),
+      ),
     ).toBe(true);
     expect(screen.getByText('دکتر q1').getAttribute('data-badges')).toBe('');
   });
@@ -543,6 +545,12 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(bookmarkCalls).not.toHaveBeenCalled();
   });
 
+  it('online: asks the GPs by the general-practitioner page, not the text «پزشک عمومی» (which returns surgeons)', async () => {
+    renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
+    await waitFor(() => expect(calls.some(c => c.route === 'tehran/general-practitioner' && c.query.turn_type === 'consult')).toBe(true));
+    expect(calls.some(c => c.query.turn_type === 'consult' && c.query.text === 'پزشک عمومی')).toBe(false);
+  });
+
   it('asks the specialty rows by text (the semantic route), not by the specialty path', async () => {
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
@@ -728,7 +736,7 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
   it('is no longer drawn at the bottom of the rows (one claim, once)', async () => {
     responder = (route, q) => (route === 'ir' ? { search: { result: [], total: 15080 } } : defaultResponder(route, q));
     renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
-    await screen.findByTestId('landing-row-online_now').catch(() => undefined);
+    await screen.findByTestId('landing-row-online_top').catch(() => undefined);
     await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByTestId('landing-trust')).toBeNull();
   });
@@ -760,7 +768,7 @@ describe('DR-56 rows on the online landing', () => {
       return page([doc(key, 'پزشک عمومی'), doc(`${key}-2`, 'کارشناس ارشد روانشناسی')]);
     };
     renderRows({ isConsult: true, ctx: { ...ctx, template: 'consult_city' } });
-    await screen.findByTestId('landing-row-online_now');
+    await screen.findByTestId('landing-row-online_top');
     expect(calls.length).toBeGreaterThan(3);
     expect(calls.every(c => c.query.turn_type === 'consult')).toBe(true);
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
@@ -782,10 +790,10 @@ describe('DR-56 rows on the nationwide landings (v1.9)', () => {
     user = { isLogin: false, info: {} };
     responder = perRequest;
     renderRows({ ...national, ctx: { ...ctx, template: 'general_ir', city: 'ir' } });
-    await screen.findByTestId('landing-row-online_now');
+    await screen.findByTestId('landing-row-online_top');
     await screen.findByTestId('landing-row-online_psychologist');
     expect(calls.length).toBeGreaterThan(2);
-    expect(calls.every(c => c.route === 'ir')).toBe(true);
+    expect(calls.every(c => c.route === 'ir' || c.route === 'ir/general-practitioner')).toBe(true);
     expect(calls.every(c => c.query.turn_type === 'consult')).toBe(true);
     expect(calls.some(c => c.query.result_type || c.query.good_behave_doctor || c.query.popular_doctor)).toBe(false);
     ['hospitals', 'areas', 'areas-pending', 'categories', 'quality_good_behave', 'recommended_gp'].forEach(id =>
@@ -795,12 +803,14 @@ describe('DR-56 rows on the nationwide landings (v1.9)', () => {
     const text = screen.getByTestId('landing-rows').textContent ?? '';
     expect(text).not.toContain('تهران');
     expect(text).not.toMatch(/\sدر\s*$/m);
-    expect(screen.getByTestId('landing-row-online_now').textContent).toContain('زودترین ویزیت آنلاین');
+    expect(screen.getByTestId('landing-row-online_top').textContent).toContain('پرطرفدارترین پزشکان آنلاین');
     // «مشاهده همه» goes to the all-Iran list (/s/), online
-    const all = within(screen.getByTestId('landing-row-online_now')).getByText('مشاهده همه').closest('a')!;
+    const all = within(screen.getByTestId('landing-row-online_top')).getByText('مشاهده همه').closest('a')!;
     const href = new URL(all.getAttribute('href')!, 'https://x');
     expect(href.pathname).toBe('/s/');
     expect(href.searchParams.get('turn_type')).toBe('consult');
+    // the first online row is the site's popularity order, not the soonest free slot (DR-56 v2.1)
+    expect(href.searchParams.get('sortBy')).toBe('clinic_doctor_popular');
   });
 
   it('general: the visitor’s own doctors come from the all-Iran personal list (no turn_type), asked once', async () => {
@@ -835,9 +845,9 @@ describe('DR-56 rows on the nationwide landings (v1.9)', () => {
     user = { isLogin: false, info: {} };
     responder = perRequest;
     renderRows({ ...national, isConsult: true, ctx: { ...ctx, template: 'consult_ir', city: 'ir' } });
-    await screen.findByTestId('landing-row-online_now');
+    await screen.findByTestId('landing-row-online_top');
     await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
-    expect(calls.every(c => c.route === 'ir' && c.query.turn_type === 'consult')).toBe(true);
+    expect(calls.every(c => (c.route === 'ir' || c.route === 'ir/general-practitioner') && c.query.turn_type === 'consult')).toBe(true);
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
     const all = new URL(
