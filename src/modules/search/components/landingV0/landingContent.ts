@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v2.0';
+export const LANDING_CONFIG_VERSION = 'dr56-v2.1';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -482,10 +482,13 @@ export const presenceShelves: DoctorShelf[] = [
 
 export const consultShelves: DoctorShelf[] = [
   {
-    id: 'online_now',
-    title: 'زودترین ویزیت آنلاین',
+    // The site's own popularity order. «زودترین ویزیت آنلاین» (soonest free slot) led with a midwife, a nutrition
+    // student and 1–3-review profiles: 148 visitors saw it, 3 opened a doctor, none booked (2026-10-29..31). Without a
+    // sort the API sends the specialty-group grid, not doctors. The soonest slots stay one tap away (quick action).
+    id: 'online_top',
+    title: 'پرطرفدارترین پزشکان آنلاین',
     path: '',
-    params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' },
+    params: { turn_type: 'consult', sortBy: 'most_popular' },
     diverse: true,
   },
   {
@@ -589,7 +592,7 @@ export const landingBlocks = (isConsult: boolean, national = false) =>
         'symptom',
         'specialties',
         'your_doctors',
-        'online_now',
+        'online_top',
         'online_psychologist',
         'online_gp',
         'random_specialty',
@@ -605,7 +608,7 @@ export const landingBlocks = (isConsult: boolean, national = false) =>
         // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
         'specialties',
         'your_doctors',
-        ...(isConsult ? ['online_now', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
+        ...(isConsult ? ['online_top', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
         ...qualityShelves.map(q => q.id),
         ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
         'random_specialty',

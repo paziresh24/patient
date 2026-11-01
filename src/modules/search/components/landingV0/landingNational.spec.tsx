@@ -154,7 +154,7 @@ describe('DR-56 nationwide: which address is which landing', () => {
     ['quality_good_behave', 'quality_popular', 'quality_least_wait'].forEach(id => expect(blocks).not.toContain(id));
     expect(blocks.slice(0, 5)).toEqual(['quick_actions', 'trust', 'cities', 'symptom', 'specialties']);
     expect(blocks).toEqual(
-      expect.arrayContaining(['online_now', 'online_psychologist', 'online_gp', 'random_specialty', 'bookmarks', 'doctor_signup']),
+      expect.arrayContaining(['online_top', 'online_psychologist', 'online_gp', 'random_specialty', 'bookmarks', 'doctor_signup']),
     );
     expect(blockPosition(false, 'cities', true)).toBe(3);
     // all Iran online offers what a city's online landing offers
