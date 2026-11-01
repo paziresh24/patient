@@ -36,6 +36,7 @@ TOKEN = os.environ.get("GRIFFIN_REVIEW_TOKEN", "")
 AGENT = os.environ.get("GRIFFIN_REVIEW_AGENT", "")
 DEADLINE_SEC = int(os.environ.get("GRIFFIN_REVIEW_TIMEOUT_SEC", "600"))
 ATTEMPTS = max(1, int(os.environ.get("GRIFFIN_REVIEW_ATTEMPTS", "2")))
+CHUNK_FILES = max(5, int(os.environ.get("GRIFFIN_REVIEW_CHUNK_FILES", "25")))  # a bigger MR is read in parts
 MAX_NOTE_CHARS = 30000
 VERDICTS = ("READY", "NEEDS_WORK", "BLOCKING")
 T0 = time.time()
@@ -184,7 +185,7 @@ def ask_agent(message: str, message_id: str) -> str:
         RUNNING_TASK["id"] = ""
 
 
-def changed_files(project: str, iid: str, token: str) -> str:
+def changed_files(project: str, iid: str, token: str) -> list:
     """One line per changed file (path, new/deleted, +added/-removed): the LIST only, never the code. The agent
     reads the code itself; with the list it can go file by file when the whole diff is too big for one call
     (MR !659: 156 files, the all-in-one call returned 81k chars and the agent gave up)."""
@@ -192,7 +193,7 @@ def changed_files(project: str, iid: str, token: str) -> str:
         diffs = gitlab_all(f"/projects/{project}/merge_requests/{iid}/diffs", token)
     except Unavailable as exc:
         log(f"could not list the changed files ({exc}); asking without the list")
-        return ""
+        return []
     lines = []
     for d in diffs:
         body = str(d.get("diff") or "").splitlines()
@@ -200,6 +201,10 @@ def changed_files(project: str, iid: str, token: str) -> str:
         removed = sum(1 for l in body if l.startswith("-") and not l.startswith("---"))
         mark = " (new)" if d.get("new_file") else " (deleted)" if d.get("deleted_file") else ""
         lines.append(f"{d.get('new_path')}{mark} +{added}/-{removed}")
+    return lines
+
+
+def format_files(lines: list) -> str:
     text = "\n".join(lines)
     return f"{len(lines)} files:\n{text[:9000]}" + ("\n..." if len(text) > 9000 else "")
 
@@ -228,17 +233,56 @@ def verdict_of(answer: str) -> str:
     raise Unavailable("the answer does not open with exactly one of READY / NEEDS_WORK / BLOCKING", retryable=True)
 
 
-def review_with_retries(mr: dict, iid: str, files: str = "") -> tuple[str, str]:
-    base_id = f"patient-mr{iid}-{mr['sha'][:12]}-j{os.environ.get('CI_JOB_ID', '0')}"
+def ask_with_retries(prompt: str, base_id: str, need_verdict: bool) -> tuple[str, str]:
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            answer = ask_agent(build_prompt(mr, files), base_id if attempt == 1 else f"{base_id}-a{attempt}")
-            return verdict_of(answer), answer
+            answer = ask_agent(prompt, base_id if attempt == 1 else f"{base_id}-a{attempt}")
+            return (verdict_of(answer) if need_verdict else ""), answer
         except Unavailable as exc:
             if not exc.retryable or attempt == ATTEMPTS:
                 raise
-            log(f"attempt {attempt}/{ATTEMPTS} gave no verdict ({exc}); trying once more")
+            log(f"attempt {attempt}/{ATTEMPTS} gave no usable answer ({exc}); trying once more")
     raise Unavailable("no attempt left")
+
+
+PART = (
+    "هر فایل این بخش را کامل بخوان (دیف هر فایل را با path از gitlab_mr_changes) و هیچ‌کدام را جا نینداز. "
+    "فقط مشکل‌های واقعی را بنویس: فایل، محل، چه چیزی می‌شکند، پیشنهاد؛ حداکثر ۸ خط و بدون حکم. "
+    "اگر مشکلی نبود فقط بنویس «در این بخش مشکلی ندیدم». اگر فایلی را نتوانستی بخوانی، نامش را با عبارت «نخواندم:» بنویس."
+)
+
+
+def review_in_parts(mr: dict, iid: str, files: list) -> tuple[str, str]:
+    """A big MR is read completely, part by part (CHUNK_FILES files each, one agent run per part), then a last
+    run turns the findings into the verdict. One run cannot read 150 files (MR !659); a partial read never
+    becomes a verdict."""
+    base_id = f"patient-mr{iid}-{mr['sha'][:12]}-j{os.environ.get('CI_JOB_ID', '0')}"
+    parts = [files[i:i + CHUNK_FILES] for i in range(0, len(files), CHUNK_FILES)]
+    findings = []
+    for n, part in enumerate(parts, 1):
+        log(f"reading part {n}/{len(parts)} ({len(part)} files)")
+        prompt = (
+            f"Review part {n} of {len(parts)} of this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n\n"
+            f"{PART}\n\nفایل‌های این بخش:\n" + "\n".join(part) + "\n"
+        )
+        _, answer = ask_with_retries(prompt, f"{base_id}-p{n}", need_verdict=False)
+        findings.append(f"بخش {n} از {len(parts)}:\n{answer.strip()[:2000]}")
+    joined = "\n\n".join(findings)
+    if "نخواندم:" in joined:
+        raise Unavailable("some files could not be read completely; no verdict on a partial read")
+    final = (
+        f"Review this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n\n{STYLE}\n\n"
+        f"این MR کامل و در {len(parts)} بخش خوانده شد ({len(files)} فایل). یافته‌های هر بخش پایین است؛ حکم را بر پایهٔ آن‌ها بده "
+        "و فقط برای تأیید یک یافته دوباره سراغ کد برو.\n\n" + joined[:15000] + "\n"
+    )
+    return ask_with_retries(final, f"{base_id}-final", need_verdict=True)
+
+
+def review_with_retries(mr: dict, iid: str, files: list) -> tuple[str, str]:
+    if len(files) > CHUNK_FILES:
+        return review_in_parts(mr, iid, files)
+    base_id = f"patient-mr{iid}-{mr['sha'][:12]}-j{os.environ.get('CI_JOB_ID', '0')}"
+    return ask_with_retries(build_prompt(mr, format_files(files)), base_id, need_verdict=True)
 
 
 def rtl(text: str) -> str:
