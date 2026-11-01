@@ -69,6 +69,21 @@ export async function saveTicketsSidebarCache(tickets, hasMore, currentPage) {
   });
 }
 
+/** the archive's own list: the main list's cache never holds it, and switching between them is instant */
+export function loadTicketsArchiveCache() {
+  const hit = getCacheSync(CACHE_KEYS.ticketsArchive, { ttlMs: TTL.ticketsSidebar, allowStale: true });
+  return hit?.data ? parseSidebarPayload(hit.data) : null;
+}
+
+export async function saveTicketsArchiveCache(tickets, hasMore, currentPage) {
+  await setCache(CACHE_KEYS.ticketsArchive, {
+    tickets,
+    hasMore,
+    currentPage,
+    timestamp: Date.now(),
+  });
+}
+
 export function shouldInstantBootFromLocalTicketCache() {
   const list = loadTicketsSidebarCacheFromStorage({ allowStale: true });
   if (list?.tickets?.length) return true;

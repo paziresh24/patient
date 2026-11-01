@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { buildStarterMessageContent } from "../utils/starterMessage";
 import CommentIcon from "@/common/components/icons/comment";
 import SendIcon from "../icons/SendIcon";
@@ -48,7 +49,7 @@ export default function EmptyChatStarter({
         >
           {sending ? (
             <>
-              <span className="h-[13px] w-[13px] animate-spin rounded-full border-2 border-white/35 border-t-white" aria-hidden="true" />
+              <Loading width={20} height={20} className="text-white" />
               در حال ارسال...
             </>
           ) : (

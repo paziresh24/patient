@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { toBrowserPath } from "../utils/hamiPaths";
 /**
  * ChatHeader – هدر گفتگو با نام و آواتار شخص مقابل، دکمه برگشت و اشتراک‌گذاری
@@ -74,8 +75,6 @@ const MENU_ITEM =
   "chat-header__more-item flex h-12 w-full min-w-0 cursor-pointer items-center gap-4 whitespace-nowrap border-0 bg-transparent px-4 text-start text-[15px] font-normal text-slate-900 transition-colors [direction:rtl] enabled:hover:bg-slate-100 enabled:active:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:shrink-0 [&_svg]:text-slate-500";
 const MENU_ITEM_DANGER =
   "chat-header__more-item chat-header__more-item--danger flex h-12 w-full min-w-0 cursor-pointer items-center gap-4 whitespace-nowrap border-0 bg-transparent px-4 text-start text-[15px] font-normal text-red-600 transition-colors [direction:rtl] enabled:hover:bg-red-50 enabled:active:bg-red-50 disabled:cursor-not-allowed disabled:opacity-70 [&_svg]:h-[22px] [&_svg]:w-[22px] [&_svg]:shrink-0 [&_svg]:text-red-600";
-const MENU_SPINNER =
-  "inline-block h-5 w-5 rounded-full border-2 border-red-600/30 border-t-red-600 animate-spin";
 const PERSON_META_SEP =
   "hidden";
 const PRESENCE =
@@ -510,7 +509,7 @@ export default function ChatHeader({
       navigate(`/stories/${otherPersonStoryId}?only=1`);
       return;
     }
-    openChatInfoSheet({ peerName: otherName || "" });
+    openChatInfoSheet({ peerName: otherName || "", inProfile: true });
   }, [otherPersonStoryId, navigate, otherName]);
 
   const updateMenuPosition = useCallback(() => {
@@ -852,7 +851,7 @@ export default function ChatHeader({
         )}
         <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-[3px] shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
-          {/* tapping the name opens the person's page, appointment details included, as in Telegram */}
+          {/* the name and last seen open the appointment sheet; the avatar opens the person's page */}
           <div
             className="chat-header__info-pill flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
             role="button"
@@ -1055,7 +1054,7 @@ export default function ChatHeader({
                         aria-label="بستن گفتگو"
                       >
                         {closing ? (
-                          <span className={MENU_SPINNER} aria-hidden />
+                          <Loading width={22} height={22} className="text-red-600" />
                         ) : (
                           <LockIcon />
                         )}
@@ -1071,7 +1070,7 @@ export default function ChatHeader({
                         aria-label="حذف گفتگو"
                       >
                         {deleting ? (
-                          <span className={MENU_SPINNER} aria-hidden />
+                          <Loading width={22} height={22} className="text-red-600" />
                         ) : (
                           <TrashIcon />
                         )}

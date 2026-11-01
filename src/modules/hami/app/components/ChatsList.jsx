@@ -1097,6 +1097,7 @@ function ChatsListContent({
         typeof document !== "undefined" &&
         createPortal(
           <div
+            data-hide-bottom-nav=""
             className="fixed inset-0 z-[10040] touch-none bg-slate-900/10 animate-[doctor-backdrop-in_0.14s_ease]"
             onPointerDown={handleBackdropPointerDown}
             onClick={(e) => {
@@ -1137,6 +1138,7 @@ function ChatsListContent({
         typeof document !== "undefined" &&
         createPortal(
           <div
+            data-hide-bottom-nav=""
             className="fixed bottom-0 end-0 start-0 z-[10040] flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] [@media(min-width:768px)]:end-auto [@media(min-width:768px)]:w-[var(--chats-list-pane-width,380px)]"
             role="toolbar"
             aria-label="کار روی انتخاب‌شده‌ها"

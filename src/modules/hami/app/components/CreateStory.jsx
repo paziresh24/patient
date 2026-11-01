@@ -2,6 +2,7 @@
  * Create story – مدرن، آیکن‌محور، بوم استوری با چیدمان المان‌ها
  */
 
+import Loading from "@/common/components/atom/loading";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useNavigate } from "../router";
 import { createStory, fetchStoryPostCapability } from "../api/stories";
@@ -228,7 +229,7 @@ function CreateStoryBlockedView({ block, onBack }) {
 function CreateStoryAccessLoading() {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-3.5 px-5 pt-7 pb-16 text-center">
-      <div className="w-9 h-9 rounded-full border-[3px] border-slate-200 border-t-primary animate-spin" aria-hidden />
+      <Loading className="text-primary" />
       <p className="m-0 text-sm text-slate-500">در حال بررسی دسترسی…</p>
     </div>
   );

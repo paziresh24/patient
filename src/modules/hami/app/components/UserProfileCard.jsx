@@ -2,6 +2,7 @@
  * UserProfileCard – نمایش پروفایل کاربر؛ هیروی تمام‌عرض + بخش‌های اطلاعات
  */
 
+import Loading from "@/common/components/atom/loading";
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "../router";
 import { usePresence } from "../context/PresenceContext";
@@ -127,7 +128,7 @@ export default function UserProfileCard({
         onClick={() => handleOpenQuickChatUser(quickChatUser, { tickets: sharedTickets })}
         icon={
           isQuickChatLoading ? (
-            <span className="inline-block size-5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden />
+            <Loading width={24} height={24} className="text-primary" />
           ) : (
             <QuickChatIcon size={24} />
           )

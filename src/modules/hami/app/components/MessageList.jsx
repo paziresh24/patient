@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { ENV } from "../env";
 import { retryOnlineVisitChat } from "../api/onlineVisitChat";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
@@ -3915,7 +3916,7 @@ const MessageList = forwardRef(function MessageList({
 
         return createPortal(
           <>
-            <div className={ACTIONS_MENU_SCRIM_CLASS} aria-hidden />
+            <div data-hide-bottom-nav="" className={ACTIONS_MENU_SCRIM_CLASS} aria-hidden />
             <MessageSpotlight bubbleEl={actionsMenuBtnRef.current} />
             <div
               ref={actionsMenuPortalRef}
@@ -4201,7 +4202,7 @@ const MessageList = forwardRef(function MessageList({
                 disabled={deletingMessageId === actionsMenuMsg.id}
               >
                 {deletingMessageId === actionsMenuMsg.id ? (
-                  <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-red-600/30 border-t-red-600" aria-hidden />
+                  <Loading width={20} height={20} className="text-red-600" />
                 ) : (
                   <TrashIcon className="h-4 w-4" aria-hidden />
                 )}

@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { POPUP_MENU, POPUP_MENU_ITEM, POPUP_MENU_ITEM_DANGER } from "../styles/popupMenu.js";
 import { createPortal } from "react-dom";
@@ -131,6 +132,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
 
   const node = (
     <div
+      data-hide-bottom-nav=""
       className="fixed inset-0 z-[10060] flex items-start justify-center overflow-y-auto overscroll-contain touch-pan-y bg-black/35 px-3.5 pt-[max(16px,env(safe-area-inset-top))] pb-[max(16px,env(safe-area-inset-bottom))] animate-doctor-backdrop-in motion-reduce:animate-none [direction:rtl]"
       role="dialog"
       aria-modal="true"
@@ -162,7 +164,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
           </button>
           <div className="flex max-h-[46vh] min-h-0 flex-auto cursor-pointer touch-pan-y flex-col gap-1.5 overflow-y-auto overscroll-contain p-2.5 [&>:first-child]:mt-auto" ref={msgsRef} onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }}>
             {messages == null ? (
-              <span className="h-[22px] w-[22px] self-center rounded-full border-2 border-[color:var(--color-text-secondary,#9aa3ad)] border-t-transparent animate-spin" aria-hidden />
+              <Loading className="self-center text-primary" />
             ) : last.length === 0 ? (
               <span className="self-center text-[13px] text-slate-500">هنوز پیامی نیست</span>
             ) : (

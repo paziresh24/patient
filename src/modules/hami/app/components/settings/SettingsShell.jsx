@@ -3,6 +3,7 @@
  * Telegram-style settings primitives (common/components/settings/settingsList) so these screens look
  * the same as the profile settings of the rest of the site. Presentation only: no behaviour here.
  */
+import Loading from "@/common/components/atom/loading";
 import { forwardRef, useState } from "react";
 import AppBar from "@/common/components/layouts/appBar";
 import classNames from "@/common/utils/classNames";
@@ -16,13 +17,9 @@ import {
 
 export { SETTINGS_PAGE_BG, SettingsSection, SettingsRow, SettingsButton };
 
-/** Round spinner (replaces Mantine Loader and the old css dots). */
+/** The site's loader. */
 export const Spinner = ({ className, ...rest }) => (
-  <span
-    aria-hidden
-    className={classNames("inline-block h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-primary border-t-transparent", className)}
-    {...rest}
-  />
+  <Loading width={24} height={24} className={classNames("shrink-0 text-primary", className)} {...rest} />
 );
 
 /** Centered "loading" line used while a page fetches its settings. */

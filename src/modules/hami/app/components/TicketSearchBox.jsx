@@ -3,6 +3,7 @@
  * جستجو در عنوان تیکت، نام کاربران و متن پیام‌ها
  */
 
+import Loading from "@/common/components/atom/loading";
 import { useState, useEffect, useCallback, useRef, forwardRef, useImperativeHandle } from "react";
 import { getApiUrl } from "../api/client";
 import cn from "@/common/utils/classNames";
@@ -173,10 +174,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
             </button>
           )}
           {isSearching && (
-            <span
-              className="absolute end-3 top-1/2 -mt-[7px] size-3.5 animate-spin rounded-full border-2 border-primary/15 border-t-primary [animation-duration:0.6s]"
-              aria-hidden
-            />
+            <Loading width={24} height={24} className="absolute end-2.5 top-1/2 -mt-3 text-primary" />
           )}
         </div>
         {!hideScopes && (

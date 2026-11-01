@@ -12,6 +12,7 @@ const MIGRATION_FLAG = "hami_idb_migrated_v1";
 
 export const CACHE_KEYS = {
   ticketsSidebar: "tickets_sidebar",
+  ticketsArchive: "tickets_archive",
   ticket: (id) => `ticket:${id}`,
   ticketData: (id) => `ticket_data:${id}`,
   storiesList: "stories_list",

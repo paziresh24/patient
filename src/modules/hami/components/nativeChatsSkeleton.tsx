@@ -1,3 +1,4 @@
+import { SkeletonBubbles } from '../app/components/MessagesSkeleton';
 import { useRouter } from 'next/router';
 import PillTabs from '../app/components/PillTabs';
 
@@ -25,7 +26,9 @@ export const NativeChatsSkeleton = ({ chatDetail = false }: { chatDetail?: boole
         </span>
         <span className="block h-[46px] w-[88px] shrink-0 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
       </div>
-      <div className="flex-1" />
+      <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-hidden px-2.5 pb-4">
+        <SkeletonBubbles />
+      </div>
       {/* the composer's own box: white 50px pill with the blue mic at its end */}
       <div className="px-2 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))] pt-1">
         <span className="flex h-[50px] items-center justify-end rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]">

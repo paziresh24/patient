@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Modal from "@/common/components/atom/modal";
 import { SettingsButton } from "@/common/components/settings/settingsList";
@@ -141,10 +142,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
             </div>
             <div className="inline-flex items-center gap-2">
               {quickChatStatusSaving && (
-                <span
-                  className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary"
-                  aria-label="در حال به‌روزرسانی"
-                />
+                <Loading title="در حال به‌روزرسانی" width={22} height={22} className="text-primary" />
               )}
               <RowSwitch
                 checked={!!quickChatStatus}

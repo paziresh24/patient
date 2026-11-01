@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import { Fragment, useEffect, useState, useRef, useCallback } from "react";
 import { fetchQuickRepliesList } from "../api/quickReplies";
 import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
@@ -76,13 +77,7 @@ const EDIT_FIELD =
 
 function Spinner({ className }) {
   return (
-    <span
-      aria-hidden="true"
-      className={classNames(
-        "inline-block shrink-0 animate-spin rounded-full border-2 border-primary/25 border-t-primary",
-        className
-      )}
-    />
+    <Loading className={classNames("shrink-0 text-primary", className)} />
   );
 }
 
@@ -902,7 +897,7 @@ export default function TicketDataTags({
   useEffect(() => {
     const open = (ev) => {
       setInfoSheet({ peerName: ev?.detail?.peerName || "" });
-      window.dispatchEvent(new Event("openOtherPersonProfile"));
+      if (ev?.detail?.inProfile) window.dispatchEvent(new Event("openOtherPersonProfile"));
     };
     window.addEventListener("openChatInfoSheet", open);
     return () => window.removeEventListener("openChatInfoSheet", open);

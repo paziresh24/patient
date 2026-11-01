@@ -1062,6 +1062,8 @@ export default function MessageAttachments({
             "[[class~=hb-attachments-no-header]:not([class~=hb-image-only])_&]:rounded-t-[18px]",
             "[[class~=hb-image-only]_&]:rounded-[inherit]",
             galleryCount === 1 && "min-w-0 grid-cols-1",
+            // the blur (absolute, below) fills this whole box: a caption wider than the photo centers it
+            captionFill && "justify-items-center",
             galleryCount === 1 &&
               "[[class~=hb-attachment-only]_&]:w-full [[class~=hb-attachment-only]_&]:min-w-[260px] [[class~=hb-attachment-only]_&]:max-w-[420px]",
             // a narrow (portrait) photo makes a narrow bubble, as in Telegram — no grey band beside it
@@ -1151,6 +1153,7 @@ export default function MessageAttachments({
                   thumbLoaded && "is-thumb-loaded",
                   slotStyle && "image-gallery-item--has-layout",
                   galleryCount === 1 && "w-full",
+                  captionFill && "!static !overflow-visible !bg-transparent ![transform:none]",
                   galleryCount === 1 && !gallerySized && !slotStyle && "aspect-[4/3] max-h-[440px]",
                   galleryCount === 1 && !gallerySized && slotStyle && "aspect-[4/3]",
                   galleryCount > 1 && "aspect-square",
@@ -1242,7 +1245,7 @@ export default function MessageAttachments({
                   </div>
                 ) : displayImageUrl ? (
                   <>
-                  {/* Telegram: a photo narrower than the bubble is shown whole, the sides filled with its own blur */}
+                  {/* Telegram: a photo narrower than the bubble sits in its middle, the sides filled with its own blur */}
                   {captionFill && (
                     <img
                       src={displayImageUrl}

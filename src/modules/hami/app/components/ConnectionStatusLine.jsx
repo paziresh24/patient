@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { subscribeConnectionView } from "./ConnectionStatusBar";
+import Loading from "@/common/components/atom/loading";
 import cn from "@/common/utils/classNames";
 
 /** بعد از این مدت قطعی، «در حال اتصال…» جایش را به «منتظر اتصال…» و «تلاش دوباره» می‌دهد */
@@ -44,24 +45,16 @@ export function useConnectionLine() {
 
 export default function ConnectionStatusLine({ line, className = "" }) {
   if (!line) return null;
+  const connecting = line.kind === "connecting";
   return (
     <span
-      className={cn(
-        "connection-line inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap font-normal text-slate-500",
-        // `connection-line--title`: بالای فهرست گفتگوها، جای عنوان «پیام‌ها» (TicketsSidebar)
-        "[&.connection-line--title]:text-base [&.connection-line--title]:font-medium [&.connection-line--title_.connection-line__spinner]:h-[13px] [&.connection-line--title_.connection-line__spinner]:w-[13px]",
-        className
-      )}
+      className={cn("connection-line inline-flex min-w-0 items-center gap-1 whitespace-nowrap", className)}
       role="status"
       aria-live="polite"
     >
-      {line.kind === "connecting" && (
-        <span
-          className="connection-line__spinner h-2.5 w-2.5 flex-none rounded-full border-[1.6px] border-current border-t-transparent animate-[spin_0.9s_linear_infinite] motion-reduce:animate-[spin_2.4s_linear_infinite]"
-          aria-hidden="true"
-        />
-      )}
-      <span>{line.text}</span>
+            {/* the site's dots after the words: they stand for the «…» */}
+      <span>{connecting ? line.text.replace("…", "") : line.text}</span>
+      {connecting && <Loading width="1.5em" height="1.5em" className="-my-1 opacity-60" />}
       {line.onRetry && (
         <button
           type="button"

@@ -1,3 +1,4 @@
+import Loading from "@/common/components/atom/loading";
 import EmojiInputMirror from "./EmojiInputMirror";
 import { useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo } from "react";
 import { fetchQuickRepliesList } from "../api/quickReplies";
@@ -3003,7 +3004,7 @@ export default function ReplyForm({
           title={primaryActionLabel}
         >
           {sending ? (
-            <div className="box-border block h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white md:h-[18px] md:w-[18px]" />
+            <Loading width={24} height={24} className="shrink-0 text-white" />
           ) : (
             <>
               <span

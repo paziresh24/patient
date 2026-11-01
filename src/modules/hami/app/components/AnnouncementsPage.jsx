@@ -33,7 +33,7 @@ import { useTopOverlayHeight } from "../hooks/useTopOverlayHeight";
 import AnnouncementsHeader, { ANNOUNCEMENTS_PAGE_CLASS, TOP_OVERLAY_CLASS } from "./AnnouncementsHeader";
 import MessageList from "./MessageList";
 import ImageGallery from "./ImageGallery";
-import GlassLoadIndicator from "./GlassLoadIndicator";
+import MessagesSkeleton from "./MessagesSkeleton";
 
 const CHANNEL_TITLE = "اطلاع‌رسانی پذیرش۲۴";
 /** کلیدِ جای خواندنِ کانال در همان حافظه‌ی جای خواندنِ گفتگوها */
@@ -518,9 +518,7 @@ export default function AnnouncementsPage() {
           onScroll={handleScroll}
         >
           {loading && !items.length ? (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
-              <GlassLoadIndicator size="sm" label="در حال بارگذاری اطلاعیه‌ها" />
-            </div>
+            <MessagesSkeleton channel />
           ) : (
             <MessageList
               ref={messageListRef}

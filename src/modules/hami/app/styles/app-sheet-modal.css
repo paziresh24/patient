@@ -27,7 +27,3 @@
   padding-bottom: 10px;
 }
 
-/* The archive is a page of its own: no bottom navigation, docked or floating. */
-html:has(.tickets-sidebar--archive) [data-bottom-nav] {
-  display: none;
-}

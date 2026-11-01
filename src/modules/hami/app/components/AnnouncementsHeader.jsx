@@ -215,7 +215,7 @@ export default function AnnouncementsHeader({
         <div className="flex min-w-0 flex-1 flex-col justify-center self-stretch">
           <h1 className="m-0 truncate text-[16px] font-semibold leading-[21px] text-slate-900">{title}</h1>
           {connectionLine ? (
-            <ConnectionStatusLine line={connectionLine} className="text-[13px] leading-[17px]" />
+            <ConnectionStatusLine line={connectionLine} className="text-[13px] leading-[17px] text-slate-500" />
           ) : subtitle ? (
             <span className="truncate text-[13px] leading-[17px] text-slate-500">{subtitle}</span>
           ) : null}

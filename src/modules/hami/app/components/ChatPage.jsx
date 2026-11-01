@@ -299,6 +299,7 @@ import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { usePrivacyBlur } from "../hooks/usePrivacyBlur";
 import { useDrmLiveLayer } from "../hooks/useDrmLiveLayer";
+import MessagesSkeleton from "./MessagesSkeleton";
 import ChatHeader from "./ChatHeader";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import ChatBlockBanner from "./ChatBlockBanner";
@@ -3311,7 +3312,7 @@ export default function ChatPage() {
           )}
           {/* a chat not on the device yet: pale bubbles, only if it takes a moment */}
           {showMessagesSkeleton ? (
-            <DelayedMessagesLoader />
+            <MessagesSkeleton />
           ) : (
             <MessageList
               ref={messageListRef}
@@ -3598,36 +3599,5 @@ export default function ChatPage() {
           </>
         )}
       </div>
-  );
-}
-
-const SKELETON_BUBBLES = [
-  ["self-start", "w-[62%]", "h-14"],
-  ["self-start", "w-[44%]", "h-9"],
-  ["self-end", "w-[52%]", "h-9"],
-  ["self-start", "w-[70%]", "h-[76px]"],
-  ["self-end", "w-[40%]", "h-9"],
-  ["self-end", "w-[58%]", "h-14"],
-  ["self-start", "w-[48%]", "h-9"],
-];
-
-/** Shown only if loading the messages takes longer than a blink, so fast opens never flash it. */
-function DelayedMessagesLoader() {
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 300);
-    return () => clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 overflow-hidden px-2.5 pb-[84px]"
-      role="status"
-      aria-label="در حال بارگذاری پیام‌ها"
-    >
-      {SKELETON_BUBBLES.map(([side, width, height], i) => (
-        <span key={i} className={`${side} ${width} ${height} block animate-pulse rounded-2xl bg-white/80`} />
-      ))}
-    </div>
   );
 }

@@ -55,6 +55,7 @@ export const DropDown: React.FC<DropDownProps> = props => {
             </div>
           </div>
           <div
+            data-hide-bottom-nav=""
             className="fixed inset-0 opacity-30 z-10 !m-0"
             onClick={e => {
               e.stopPropagation();

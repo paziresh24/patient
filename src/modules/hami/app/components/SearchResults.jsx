@@ -3,6 +3,7 @@
  * بخش کاربران: گفتگوهای هر شخص به‌صورت کارت‌های لیست تیکت (بدون هدر نام کاربر)
  */
 
+import Loading from "@/common/components/atom/loading";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "../router";
 import UserAvatar from "./UserAvatar";
@@ -201,7 +202,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
               aria-hidden="true"
             >
               {loading ? (
-                <span className="size-3.5 animate-spin rounded-full border-2 border-white/35 border-t-white [animation-duration:0.7s]" />
+                <Loading width={20} height={20} className="text-white" />
               ) : (
                 <QuickChatIcon size={14} />
               )}
