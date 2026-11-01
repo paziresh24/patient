@@ -30,6 +30,8 @@ export interface BookingRefundInvoice {
     final: boolean;
     destination_label: string | null;
     refund_reference_id: string | null;
+    /** Snapp Pay transaction id (what the Snapp app shows); only for a Snapp payment. */
+    snapp_payment_id?: string | null;
     refunded_at?: string | null;
     /** Receipt texts (not the SMS): a fact after the money went back, the SMS sentence while in progress. */
     receipt_label?: string | null;
@@ -56,6 +58,8 @@ export interface RefundReceipt {
   reference: string | null;
   /** شماره مرجع of the original card payment (RRN); only for a card refund. */
   rrn: string | null;
+  /** شناسهٔ پرداخت اسنپ‌پی; replaces شماره مرجع for a Snapp payment. */
+  snappId: string | null;
   final: boolean;
 }
 
@@ -72,6 +76,7 @@ export const toRefundReceipt = (invoice: BookingRefundInvoice | null | undefined
     hint: refund.receipt_hint || null,
     reference: refund.refund_reference_id || null,
     rrn: refund.state.startsWith('original_rail') ? invoice!.payment?.rrn || null : null,
+    snappId: refund.snapp_payment_id || null,
     final: refund.final,
   };
 };

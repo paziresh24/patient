@@ -42,10 +42,14 @@ const IdRow = ({ title, value, small }: { title: string; value: string; small: b
   </div>
 );
 
-/** شناسهٔ پیگیری استرداد (the refund) and شماره مرجع (the original card payment), when known. */
+/** شناسهٔ پیگیری استرداد (the refund) and شماره مرجع (the original card payment) or the Snapp Pay id, when known. */
 const RefundIds = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => (
   <>
     {receipt.reference && <IdRow title="شناسهٔ پیگیری استرداد" value={receipt.reference} small={small} />}
-    {receipt.rrn && <IdRow title="شماره مرجع" value={receipt.rrn} small={small} />}
+    {receipt.snappId ? (
+      <IdRow title="شناسهٔ پرداخت اسنپ‌پی" value={receipt.snappId} small={small} />
+    ) : (
+      receipt.rrn && <IdRow title="شماره مرجع" value={receipt.rrn} small={small} />
+    )}
   </>
 );
