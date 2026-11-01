@@ -256,7 +256,9 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(rowNames('quality_popular')).toEqual(['دکتر q2']));
     expect(screen.queryByTestId('landing-row-quality_least_wait')).toBeNull();
     expect(
-      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param => calls.some(c => c.query[param] === 'true')),
+      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param =>
+        calls.some(c => c.query[param] === 'true' && c.query.limit === '40'),
+      ),
     ).toBe(true);
     expect(screen.getByText('دکتر q1').getAttribute('data-badges')).toBe('');
   });
