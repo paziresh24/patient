@@ -1,3 +1,4 @@
+import { useRouter } from 'next/router';
 import Skeleton from '@/common/components/atom/skeleton';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -26,7 +27,9 @@ import {
 } from '../designSystem';
 import { DoctorHomeFeedItem, DoctorHomeFeedReview } from '../types/feed';
 import { sendDoctorHomeEvent } from '../utils/analytics';
-import { buildDoctorPanelUrl } from '../utils/iframeUrl';
+import { buildDoctorPanelUrl, toJalaliPanelDate } from '../utils/iframeUrl';
+import { nativePanelHref } from '@/modules/doctorPanel/constants';
+import { useNativeDoctorPanel } from '@/modules/doctorPanel/hooks';
 import { dsFocusRing } from '../utils/a11y';
 import { getAppointmentTimelineStatuses } from '../utils/timelineStatus';
 import { FeedActionsSection } from './feedActionsSection';
@@ -97,6 +100,8 @@ export const AppointmentsFeedItem = ({
   const [patientsCenterId, setPatientsCenterId] = useState<string | undefined>(undefined);
   const appointmentsSwapKey = `${selectedDate}-${patientsCenterId ?? selectedCenterId ?? 'all'}-${data.todayCount ?? 'x'}`;
   const schedulePanelId = 'appointments-schedule-panel';
+  const nativePanel = useNativeDoctorPanel();
+  const router = useRouter();
   const myPatientsUrl = useMemo(
     () =>
       buildDoctorPanelUrl(DOCTOR_PANEL_URLS.myPatients, {
@@ -116,6 +121,17 @@ export const AppointmentsFeedItem = ({
     setSelectedBookId(options?.bookId ?? null);
     setPatientsCenterId(options?.centerId);
     sendDoctorHomeEvent(userId, 'appointments_see_all');
+    if (nativePanel) {
+      // latest app: the native page replaces the providers iframe
+      router.push(
+        nativePanelHref('appointments', {
+          date: toJalaliPanelDate(selectedDate),
+          center_id: options?.centerId ?? selectedCenterId ?? undefined,
+          book_id: options?.bookId,
+        }),
+      );
+      return;
+    }
     allSheet.openSheet();
   };
 

@@ -10,6 +10,10 @@ import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
 import { buildDashboardEmbedSrc, getKnownDrappEmbedSrc } from '@/modules/dashboard/constants/knownEmbedSrc';
 import { SideBar } from '@/modules/dashboard/layouts/sidebar';
+import { PanelShell } from '@/modules/doctorPanel/components/panelShell';
+import { SecretaryGate } from '@/modules/doctorPanel/components/secretaryGate';
+import { useNativeDoctorPanel } from '@/modules/doctorPanel/hooks';
+import MyPatientsPage from '@/modules/doctorPanel/pages/myPatients';
 import { Report } from '@/modules/hamdast/components/report';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -25,6 +29,7 @@ export const Dashboard = (props: any) => {
   const sessionStartTime = useRef<any>(null);
   const { isMobile } = useResponsive();
   const isNewApp = useIsNewAppShell();
+  const nativePanel = useNativeDoctorPanel();
 
   useEffect(() => {
     sessionStartTime.current = Date.now();
@@ -74,6 +79,16 @@ export const Dashboard = (props: any) => {
       setIsAppLoading(false);
     }, 6000);
   }, []);
+
+  if (nativePanel) {
+    return (
+      <PanelShell title="مراجعین من" config={props.config}>
+        <SecretaryGate menuKey="appointments">
+          <MyPatientsPage />
+        </SecretaryGate>
+      </PanelShell>
+    );
+  }
 
   return (
     <LayoutWithHeaderAndFooter

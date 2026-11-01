@@ -15,6 +15,7 @@ import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
@@ -44,6 +45,7 @@ import {
   Star,
   Trash2,
   UserRound,
+  UserRoundCog,
   UserRoundPlus,
   Users,
   Wallet,
@@ -100,6 +102,10 @@ const SCREENS = {
   security: {
     title: 'حریم خصوصی و امنیت',
     Component: dynamic(() => import('./profileSettings/SecurityPanel')) as ComponentType<ScreenProps>,
+  },
+  secretaries: {
+    title: 'منشی‌ها',
+    Component: dynamic(() => import('./profileSettings/SecretariesPanel')) as ComponentType<ScreenProps>,
   },
   twoFactor: {
     title: 'تأیید دومرحله‌ای گفت‌وگو',
@@ -378,6 +384,7 @@ const StorageScreen = ({ appVersion }: { appVersion: string | null }) => {
 
 export const DoctorProfileSettings = () => {
   const router = useRouter();
+  const acting = useActingDoctor();
   const user = useUserInfoStore(state => state.info);
   const logout = useUserInfoStore(state => state.logout);
   const isLogin = useUserInfoStore(state => state.isLogin);
@@ -679,6 +686,9 @@ export const DoctorProfileSettings = () => {
             </button>
           </div>
 
+          {/* a secretary's profile has none of the doctor's own settings: account, payment, chat tools, patient menu */}
+          {!acting && (
+            <>
           <SettingsSection dividers={false}>
             <SettingsRow
               icon={UserRound}
@@ -700,6 +710,13 @@ export const DoctorProfileSettings = () => {
               title="حریم خصوصی و امنیت"
               subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
               onClick={() => openScreen('security')}
+            />
+            <SettingsRow
+              icon={UserRoundCog}
+              iconColor="bg-teal-500"
+              title="منشی‌ها"
+              subtitle="ورود منشی با شمارهٔ خودش، بدون دسترسی به امور مالی"
+              onClick={() => openScreen('secretaries')}
             />
             {isApp && (
               <SettingsRow
@@ -771,6 +788,8 @@ export const DoctorProfileSettings = () => {
               onClick={() => router.push('/patient/reviews?referrer=profile')}
             />
           </SettingsSection>
+            </>
+          )}
 
           <SettingsSection title="راهنمایی" dividers={false}>
             {customize.showSupport && (
@@ -782,7 +801,7 @@ export const DoctorProfileSettings = () => {
               />
             )}
             <SettingsRow icon={HelpCircle} iconColor="bg-sky-500" title="پرسش‌های متداول" onClick={() => router.push('/faq')} />
-            <SettingsRow icon={FileText} iconColor="bg-slate-500" title="قوانین پذیرش۲۴ برای پزشکان" onClick={() => openScreen('rules')} />
+            {!acting && <SettingsRow icon={FileText} iconColor="bg-slate-500" title="قوانین پذیرش۲۴ برای پزشکان" onClick={() => openScreen('rules')} />}
             <SettingsRow
               icon={ShieldCheck}
               iconColor="bg-green-500"
@@ -791,7 +810,7 @@ export const DoctorProfileSettings = () => {
             />
           </SettingsSection>
 
-          {isApp && (customize.showShareApp || !!getRatingAppLink) && (
+          {!acting && isApp && (customize.showShareApp || !!getRatingAppLink) && (
             <SettingsSection dividers={false}>
               {customize.showShareApp && (
                 <SettingsRow

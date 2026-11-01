@@ -4,6 +4,7 @@ import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCoun
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
+import { useActingDoctor, useActingScopes } from '@/modules/doctorPanel/secretary/gateway';
 import useApplication from '@/common/hooks/useApplication';
 import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
@@ -233,7 +234,11 @@ export const BottomNavigation = () => {
     router.push(link);
   };
 
-  const navItems = isDoctorShell ? doctorMenu : menus;
+  // a secretary keeps only home, her appointments (when her access has them) and profile — no search, no doctor chat
+  const actingDoctor = useActingDoctor();
+  const actingScopes = useActingScopes();
+  const secretaryMenu = doctorMenu.filter(item => item.name === 'خانه' || item.name === 'پروفایل' || (item.name === 'مراجعین من' && actingScopes.includes('appointments')));
+  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
     exact

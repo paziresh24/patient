@@ -8,6 +8,7 @@ import { clearDoctorHomeViewSelection } from '@/modules/doctorHome/store/clearDo
 import { clearDoctorHomePersistedCache } from '@/modules/doctorHome/utils/doctorHomeQueryPersist';
 import { clearPersistedLauncherFlag } from '@/modules/doctorHome/utils/doctorHomeLauncherFlag';
 import { clearDoctorHomeShell } from '@/modules/doctorHome/utils/doctorHomeShell';
+import { clearSecretaryContext } from '@/modules/doctorPanel/secretary/session';
 
 interface UseUserInfoStore {
   isLogin: boolean;
@@ -154,6 +155,7 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
     }));
   },
   logout: () => {
+    clearSecretaryContext(get().info?.id);
     clearDoctorDeviceCache();
     clearDoctorHomePersistedCache();
     clearDoctorHomeShell();

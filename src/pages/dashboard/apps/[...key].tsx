@@ -27,9 +27,11 @@ export const Dashboard = (props: any) => {
   const sessionStartTime = useRef<any>(null);
   const appsData = useApps();
   const {
-    query: { key: keys },
+    query: { key: routeKeys },
     isReady,
   } = useRouter();
+  // dedicated route files (drapp/vacation, …) render this page with their own keys
+  const keys = props.forcedKeys ?? routeKeys;
   const { isMobile } = useResponsive();
 
   const appKey = (keys as string[])[0];

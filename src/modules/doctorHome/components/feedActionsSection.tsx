@@ -1,3 +1,4 @@
+import { useRouter } from 'next/router';
 import classNames from '@/common/utils/classNames';
 import Switch from '@/common/components/atom/switch';
 import Modal from '@/common/components/atom/modal';
@@ -29,6 +30,8 @@ import { useOvBookingGuardEnabled } from '../utils/ovBookingGuardFlag';
 import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { formatDoctorCenterAddressHint, formatDoctorCenterName, getType1ClinicCenters, hasOnlineVisitCenter, isType1Center, ONLINE_VISIT_CENTER_ID, shouldShowClinicSection, shouldShowOnlineVisitSection, getOnlineVisitCenter } from '../utils/centers';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
+import { useNativeDoctorPanel } from '@/modules/doctorPanel/hooks';
+import { nativePanelHref, NativePanelKey } from '@/modules/doctorPanel/constants';
 import { dsFocusRing } from '../utils/a11y';
 import {
   BellIcon,
@@ -125,6 +128,13 @@ const ActionIcon = ({
     {children}
   </span>
 );
+
+const NATIVE_PANEL_KEY_BY_ACTION: Record<string, NativePanelKey | undefined> = {
+  workhours: 'workhours',
+  vacation: 'vacation',
+  tariff: 'service',
+  bookingSettings: 'setting',
+};
 
 const PanelIframeDrawer = ({
   open,
@@ -505,10 +515,18 @@ export const FeedActionsSection = ({
   } as const;
   const actionIds = Object.keys(sheets) as ActionId[];
 
+  const nativePanel = useNativeDoctorPanel();
+  const router = useRouter();
   const openAction = (id: ActionId, centerId?: string | null) => {
     const action = SUB_ACTIONS.find(item => item.id === id);
     if (!action) return;
     sendDoctorHomeEvent(userId, action.analyticsFeature);
+    const nativeKey = NATIVE_PANEL_KEY_BY_ACTION[id];
+    if (nativePanel && nativeKey) {
+      // latest app: the native page replaces the providers iframe
+      router.push(nativePanelHref(nativeKey, { center_id: centerId ?? selectedCenterId ?? undefined }));
+      return;
+    }
     setPanelCenterId(centerId ?? selectedCenterId);
     // منوی والد در استک می‌ماند؛ بک / بستن iframe به منو برمی‌گردد
     sheets[id].openSheetOver(actionIds.filter(actionId => actionId !== id));
