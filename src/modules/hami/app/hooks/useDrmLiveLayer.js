@@ -19,9 +19,14 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  * moment the video moves never shows a wrong or empty hole. The header's name is drawn for one
  * scroll position: while the list moves it is plain text, and the video takes it back when it stops.
  *
- * Anything missing (no hardware DRM, no WebCodecs, a failure) leaves the plain text as it was.
+ * Until the first picture is up the bits are only pale boxes (data-drm-pending), so no screenshot
+ * catches them plain. The key, the DRM access and the license outlive a chat: only the first chat
+ * of a page pays for them. Anything missing (no hardware DRM, no WebCodecs, a failure) shows the
+ * plain text.
  */
 const FPS = 30;
+const BITRATE = 10_000_000;
+const PENDING_CAP_MS = 8000;
 const LICENSE = "https://cwip-shaka-proxy.appspot.com/no_auth";
 const BITS = ".message-item__bubble span.hami-drm, [data-drm-header]";
 const PAD = 4;
@@ -32,6 +37,34 @@ const clipOf = (w, h, list) => `path(evenodd, "${ring(0, 0, w, h)} ${list.map((r
 const patch = (it, top) => [it.x - PAD, it.y - top - PAD, it.w + 2 * PAD, it.h + 2 * PAD];
 const hit = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 const painted = (c) => c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c);
+
+// kept across chats: a new chat only encodes its own picture
+let keyData = null;
+let keysReady = null; // { keys, licensed }
+let detaching = Promise.resolve();
+
+const loadKey = () => {
+  keyData ??= fetch("/api/hami-trial/drm-key/")
+    .then((r) => r.json())
+    .catch((e) => {
+      keyData = null;
+      throw e;
+    });
+  return keyData;
+};
+const loadKeys = (codec, robustness) => {
+  keysReady ??= navigator
+    .requestMediaKeySystemAccess("com.widevine.alpha", [
+      { initDataTypes: ["cenc"], videoCapabilities: [{ contentType: `video/mp4; codecs="${codec}"`, robustness }] },
+    ])
+    .then((access) => access.createMediaKeys())
+    .then((keys) => ({ keys, session: null }))
+    .catch((e) => {
+      keysReady = null;
+      throw e;
+    });
+  return keysReady;
+};
 
 function baselineOf(el) {
   const probe = document.createElement("span");
@@ -52,6 +85,11 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
     let alive = true;
     const cleanups = [];
+    const showPlain = () => {
+      delete root.dataset.drmPending;
+    };
+    root.dataset.drmPending = "";
+    const pendingTimer = window.setTimeout(showPlain, PENDING_CAP_MS);
     const holders = new Map(); // painted layer above the video → { bg: inserted div, restore }
     const colorOf = new WeakMap(); // a bit's colour, read before its text turned transparent
     const cutRows = new Set(); // message rows cut under the header's name
@@ -119,7 +157,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       if (!list) throw new Error("no message list");
       await document.fonts?.ready;
 
-      const k = await (await fetch("/api/hami-trial/drm-key/")).json();
+      const k = await loadKey();
       const keyId = hex(k.keyId);
       const pssh = Uint8Array.from(atob(k.pssh), (c) => c.charCodeAt(0));
       const cryptoKey = await crypto.subtle.importKey("raw", hex(k.key), "AES-CTR", false, ["encrypt"]);
@@ -132,16 +170,14 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
       let CODEC = null;
       for (const c of ["avc1.640034", "avc1.640033", "avc1.4d0033"]) {
-        const ok = await window.VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: 10_000_000, avc: { format: "avc" } }).catch(() => ({}));
+        const ok = await window.VideoEncoder.isConfigSupported({ codec: c, width: W, height: H, bitrate: BITRATE, avc: { format: "avc" } }).catch(() => ({}));
         if (ok.supported && window.MediaSource.isTypeSupported(`video/mp4; codecs="${c}"`)) {
           CODEC = c;
           break;
         }
       }
       if (!CODEC) throw new Error(`no H.264 encoder for ${W}x${H}`);
-      const access = await navigator.requestMediaKeySystemAccess("com.widevine.alpha", [
-        { initDataTypes: ["cenc"], videoCapabilities: [{ contentType: `video/mp4; codecs="${CODEC}"`, robustness: SW ? "SW_SECURE_CRYPTO" : "HW_SECURE_ALL" }] },
-      ]);
+      const shared = await loadKeys(CODEC, SW ? "SW_SECURE_CRYPTO" : "HW_SECURE_ALL");
       if (!live()) return;
 
       // the video: inside the scroller (it scrolls with the bubbles), under all of its content
@@ -181,10 +217,12 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         Object.assign(list.style, mlPrev);
       });
 
-      const keys = await access.createMediaKeys();
-      await video.setMediaKeys(keys);
+      await detaching; // the last chat's video must let go of the keys first
+      await video.setMediaKeys(shared.keys);
       const onEncrypted = async (e) => {
-        const session = keys.createSession();
+        if (shared.session) return; // licensed by an earlier chat
+        const session = shared.keys.createSession();
+        shared.session = session;
         session.addEventListener("message", async (m) => {
           const res = await fetch(LICENSE, { method: "POST", body: m.message });
           await session.update(await res.arrayBuffer());
@@ -220,7 +258,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         },
         error: (e) => console.warn("[hami drm live] encoder", e.message),
       });
-      encoder.configure({ codec: CODEC, width: W, height: H, bitrate: 10_000_000, framerate: FPS, avc: { format: "avc" }, latencyMode: "realtime" });
+      encoder.configure({ codec: CODEC, width: W, height: H, bitrate: BITRATE, framerate: FPS, avc: { format: "avc" }, latencyMode: "realtime" });
       cleanups.push(() => {
         try {
           encoder.close();
@@ -322,7 +360,9 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       };
 
       // ---- holes for the frame on screen; the header's only at the frame's scroll position ----
+      let headerShown = false;
       const applyHoles = (L, headerOn) => {
+        headerShown = headerOn;
         const own = new Map();
         for (const it of L.items) {
           if ((it.inHeader && !headerOn) || it.hidden) continue;
@@ -354,6 +394,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             cutRows.add(row);
           }
         }
+        window.clearTimeout(pendingTimer);
+        showPlain();
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
         // a bit the video does not draw right now (not ready yet, outside the window, the header's
         // name while the list moves) is just plain text: the switch either way is invisible
@@ -373,6 +415,21 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       let lastScrollTop = list.scrollTop;
       let velocity = 0;
       let tickNo = 0;
+      // the layout is read only after something could have moved it: reading it on a timer forced
+      // a reflow of every message several times a second
+      let dirty = true;
+      const markDirty = () => {
+        dirty = true;
+      };
+      const contentObserver = new MutationObserver(markDirty);
+      contentObserver.observe(list, { childList: true, subtree: true, characterData: true });
+      const sizeObserver = new ResizeObserver(markDirty);
+      sizeObserver.observe(list);
+      if (list.firstElementChild) sizeObserver.observe(list.firstElementChild);
+      cleanups.push(() => {
+        contentObserver.disconnect();
+        sizeObserver.disconnect();
+      });
 
       const encodeLayout = async (L) => {
         const a = performance.now();
@@ -448,15 +505,20 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         busy = true;
         tickNo++;
         try {
-          if (tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
+          if (dirty && tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
           const still = performance.now() - lastScrollAt > 120;
           let want = null;
           if (!shownL && !pendingL) want = targetWindow();
-          else if (!pendingL && !placing && (!still || tickNo % 3 === 0)) {
+          else if (!pendingL && !placing && (!still || (dirty && tickNo % 3 === 0))) {
             const L = shownL;
             if (nearEdge(L)) want = targetWindow();
-            else if (still && (plan(L.winTop).key !== L.key || Math.abs(list.scrollTop - L.scrollTop) >= 0.5)) want = targetWindow();
+            else if (still) {
+              dirty = false;
+              if (plan(L.winTop).key !== L.key || Math.abs(list.scrollTop - L.scrollTop) >= 0.5) want = targetWindow();
+            }
           }
+          // the frame came up while the list was still moving: nothing else would give the header back
+          if (want === null && still && !headerShown && !pendingL && !placing && placedL === shownL && placedL && Math.abs(list.scrollTop - placedL.scrollTop) < 0.5) applyHoles(placedL, true);
           if (want !== null) await encodeLayout(plan(want));
           else if (lastSample && nextTime / 90000 - video.currentTime < 0.25) {
             // keep the stream going with copies of the last picture (below ~0.2s queued it stalls)
@@ -482,6 +544,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         velocity = dt > 0 && dt < 200 ? 0.7 * velocity + 0.3 * ((st - lastScrollTop) / dt) : 0;
         lastScrollAt = now;
         lastScrollTop = st;
+        dirty = true;
         if (!placedL) return;
         // the header's name was drawn for one scroll position: plain text the moment the list moves
         if (Math.abs(st - placedL.scrollTop) >= 0.5 && placedL.items.some((i) => i.inHeader && i.el.dataset.drmLive === "on")) {
@@ -501,7 +564,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         video.pause();
         video.removeAttribute("src");
         video.load();
-        video.setMediaKeys(null).catch(() => {});
+        detaching = video.setMediaKeys(null).catch(() => {});
       });
     };
 
@@ -514,11 +577,14 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       sessionNo++; // the failed session's pending steps stop
       cleanups.splice(0).reverse().forEach((fn) => fn());
       if (alive && ++attempts <= 2) retryTimer = window.setTimeout(() => start().catch(fail), 1500 * attempts);
+      else showPlain();
     };
     start().catch(fail);
     return () => {
       alive = false;
       window.clearTimeout(retryTimer);
+      window.clearTimeout(pendingTimer);
+      showPlain();
       cleanups.splice(0).reverse().forEach((fn) => fn());
     };
   }, [rootRef, enabled]);

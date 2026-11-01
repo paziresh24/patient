@@ -88,6 +88,16 @@
 
 /* آزمایشی: کد ملی با ویدیوی محافظت‌شده (useDrmTextSpans). روی صفحه عدد دیده می‌شود، در اسکرین‌شات مستطیل سیاه */
 /* trial: the live protected video draws these (hooks/useDrmLiveLayer) */
+/* one line each: a bit broken over two lines cannot be drawn by the video */
+.chat-page .hami-drm {
+  white-space: nowrap;
+}
+/* until the first picture is up: a pale box. text-fill, not color: the hook reads the real colour */
+.chat-page[data-drm-pending] :is(.hami-drm, [data-drm-header]) {
+  -webkit-text-fill-color: transparent;
+  background: rgba(100, 116, 139, 0.14);
+  border-radius: 4px;
+}
 .chat-page [data-drm-live="on"] {
   color: transparent !important;
   filter: none !important;
