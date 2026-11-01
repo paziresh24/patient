@@ -1,16 +1,12 @@
 import Loading from "@/common/components/atom/loading";
 import cn from "@/common/utils/classNames";
 
-const SIZE = { sm: 34, md: 40 };
-
 /** The site's loader, centered in its box. */
 export default function GlassLoadIndicator({
   className = "",
-  size = "sm",
   block = false,
   label = "در حال بارگذاری",
 }) {
-  const px = SIZE[size] || SIZE.sm;
   return (
     <div
       className={cn(
@@ -19,7 +15,7 @@ export default function GlassLoadIndicator({
         className
       )}
     >
-      <Loading title={label} width={px} height={px} className="text-primary" />
+      <Loading title={label} />
     </div>
   );
 }

@@ -3306,7 +3306,6 @@ export default function ChatPage() {
             {loadingOlder && (
             <GlassLoadIndicator
               className="chat-page__older-loader mx-auto mb-2.5 flex justify-center"
-              size="sm"
               label="در حال بارگذاری پیام‌های قبلی"
             />
           )}

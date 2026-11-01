@@ -49,7 +49,7 @@ export default function EmptyChatStarter({
         >
           {sending ? (
             <>
-              <Loading width={20} height={20} className="text-white" />
+              <Loading width={20} height={20} />
               در حال ارسال...
             </>
           ) : (

@@ -229,7 +229,7 @@ function CreateStoryBlockedView({ block, onBack }) {
 function CreateStoryAccessLoading() {
   return (
     <div className="flex flex-col items-center justify-center flex-1 gap-3.5 px-5 pt-7 pb-16 text-center">
-      <Loading className="text-primary" />
+      <Loading />
       <p className="m-0 text-sm text-slate-500">در حال بررسی دسترسی…</p>
     </div>
   );

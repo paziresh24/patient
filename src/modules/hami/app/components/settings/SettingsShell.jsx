@@ -19,7 +19,7 @@ export { SETTINGS_PAGE_BG, SettingsSection, SettingsRow, SettingsButton };
 
 /** The site's loader. */
 export const Spinner = ({ className, ...rest }) => (
-  <Loading width={24} height={24} className={classNames("shrink-0 text-primary", className)} {...rest} />
+  <Loading className={classNames("shrink-0", className)} {...rest} />
 );
 
 /** Centered "loading" line used while a page fetches its settings. */

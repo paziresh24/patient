@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "../router";
 import { fetchTicketsWithPerson } from "../utils/fetchTicketsWithPerson";
 import { formatChatListTime } from "../utils/persianDate";
-import { toPersianDigits } from "../utils/persianDate";
 import { getChatListPreviewPlainText } from "../utils/chatListPreview";
 import cn from "@/common/utils/classNames";
 import ChatIcon from "@/common/components/icons/chat";
@@ -74,20 +73,6 @@ export default function UserProfileChatsList({
 
   return (
     <section className="flex flex-col gap-2" aria-label="گفتگوهای مشترک">
-      <header className="flex items-center justify-between gap-2 px-1 pb-0 pt-0.5">
-        <span className="text-[14px] font-semibold text-primary">گفتگوهای مشترک</span>
-        {!loading && (
-          <span
-            className={cn(
-              "inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full px-[7px] text-[0.72rem] font-bold",
-              hasTickets ? "bg-primary/10 text-primary" : "bg-slate-400/15 text-slate-400"
-            )}
-          >
-            {toPersianDigits(tickets.length)}
-          </span>
-        )}
-      </header>
-
       {loading ? (
         <div className={cn(CARD_CLASS, "flex items-center justify-center gap-2.5 px-4 py-[22px] text-[0.85rem] text-slate-400")}>
           <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden />

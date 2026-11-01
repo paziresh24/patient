@@ -174,7 +174,7 @@ const TicketSearchBox = forwardRef(function TicketSearchBox(
             </button>
           )}
           {isSearching && (
-            <Loading width={24} height={24} className="absolute end-2.5 top-1/2 -mt-3 text-primary" />
+            <Loading width={20} height={20} className="absolute end-3 top-1/2 -mt-2.5" />
           )}
         </div>
         {!hideScopes && (

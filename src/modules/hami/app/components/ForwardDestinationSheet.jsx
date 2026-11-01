@@ -385,7 +385,7 @@ export default function ForwardDestinationSheet({
       <div className="forward-destination-sheet__list flex min-h-0 flex-1 basis-0 flex-col overflow-hidden pb-3 pt-1 [&_.search-results]:min-h-0 [&_.search-results]:flex-1 [&_.search-results]:basis-0 [&_.search-results]:overflow-y-auto [&_.search-results]:px-1" ref={listRef}>
         {searchLoading && isSearchActive ? (
           <div className="forward-destination-sheet__loading flex items-center justify-center px-4 py-8">
-            <Loading className="h-8 w-8 text-primary" title="در حال جستجو" />
+            <Loading title="در حال جستجو" />
           </div>
         ) : isSearchActive ? (
           !hasResults ? (
@@ -427,7 +427,7 @@ export default function ForwardDestinationSheet({
 
       {forwardingTicketId != null && (
         <div className="forward-destination-sheet__busy absolute inset-0 z-[2] flex items-center justify-center bg-white/90" aria-live="polite">
-          <Loading className="h-8 w-8 text-primary" title="در حال بازارسال…" />
+          <Loading title="در حال بازارسال…" />
         </div>
       )}
     </div>

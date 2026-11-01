@@ -142,7 +142,7 @@ export default function QuickChatInfoModal({ open, onClose, ticket = null, curre
             </div>
             <div className="inline-flex items-center gap-2">
               {quickChatStatusSaving && (
-                <Loading title="در حال به‌روزرسانی" width={22} height={22} className="text-primary" />
+                <Loading title="در حال به‌روزرسانی" width={20} height={20} />
               )}
               <RowSwitch
                 checked={!!quickChatStatus}

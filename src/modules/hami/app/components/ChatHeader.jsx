@@ -1054,7 +1054,7 @@ export default function ChatHeader({
                         aria-label="بستن گفتگو"
                       >
                         {closing ? (
-                          <Loading width={22} height={22} className="text-red-600" />
+                          <Loading width={20} height={20} />
                         ) : (
                           <LockIcon />
                         )}
@@ -1070,7 +1070,7 @@ export default function ChatHeader({
                         aria-label="حذف گفتگو"
                       >
                         {deleting ? (
-                          <Loading width={22} height={22} className="text-red-600" />
+                          <Loading width={20} height={20} />
                         ) : (
                           <TrashIcon />
                         )}

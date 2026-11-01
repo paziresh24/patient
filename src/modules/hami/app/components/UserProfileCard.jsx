@@ -3,7 +3,7 @@
  */
 
 import Loading from "@/common/components/atom/loading";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link } from "../router";
 import { usePresence } from "../context/PresenceContext";
 import { getUserProfile } from "../api/profile";
@@ -15,9 +15,11 @@ import ProfileHeroShell, { GLASS_BASE, GLASS_ROUND, ProfileHeroAction, ProfileHe
 import ProfileShareButton from "./ProfileShareButton";
 import QuickChatIcon from "./QuickChatIcon";
 import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
+import PillTabs from "./PillTabs";
 import UserProfileChatsList from "./UserProfileChatsList";
 import HealthRecordProfileSection from "./healthRecord/HealthRecordProfileSection";
 import { toUserMessage } from "../utils/userMessage";
+import { toPersianDigits } from "../utils/persianDate";
 import classNames from "@/common/utils/classNames";
 import { RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 
@@ -38,6 +40,25 @@ export default function UserProfileCard({
   const [longExpanded, setLongExpanded] = useState(false);
   const [tagsExpanded, setTagsExpanded] = useState(false);
   const [sharedTickets, setSharedTickets] = useState([]);
+  const [tab, setTab] = useState("info");
+  // the opener's part (the chat's appointment) arrives through a portal into this box
+  const [extraBox, setExtraBox] = useState(null);
+  const [extraFilled, setExtraFilled] = useState(false);
+  const setExtraRef = useCallback(
+    (node) => {
+      extraRef?.(node);
+      setExtraBox(node);
+    },
+    [extraRef]
+  );
+  useEffect(() => {
+    if (!extraBox) return undefined;
+    const check = () => setExtraFilled(extraBox.childElementCount > 0);
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(extraBox, { childList: true });
+    return () => observer.disconnect();
+  }, [extraBox]);
 
   const {
     quickChatChoice,
@@ -128,7 +149,7 @@ export default function UserProfileCard({
         onClick={() => handleOpenQuickChatUser(quickChatUser, { tickets: sharedTickets })}
         icon={
           isQuickChatLoading ? (
-            <Loading width={24} height={24} className="text-primary" />
+            <Loading width={20} height={20} />
           ) : (
             <QuickChatIcon size={24} />
           )
@@ -179,6 +200,16 @@ export default function UserProfileCard({
       </div>
     ) : null;
 
+  // a tab only for a part that has something in it
+  const hasInfo = Boolean(error || bodyTags || hasBio || extraFilled || isCurrentUser);
+  const tabs = [
+    ...(hasInfo ? [{ id: "info", label: "اطلاعات" }] : []),
+    ...(!isCurrentUser && !error
+      ? [{ id: "chats", label: "گفت‌وگوها", badge: sharedTickets.length ? toPersianDigits(sharedTickets.length) : null }]
+      : []),
+  ];
+  const activeTab = tabs.some((item) => item.id === tab) ? tab : tabs[0]?.id;
+
   return (
     <div
       className={classNames(
@@ -186,13 +217,15 @@ export default function UserProfileCard({
         `user-profile-card--${layout}`,
         layout === "page"
           ? "min-h-[var(--viewport-height,100dvh)]"
-          : "min-h-0 w-full min-w-0 max-w-none overflow-hidden"
+          : "min-h-0 w-full min-w-0 max-w-none overflow-y-auto overscroll-contain"
       )}
       role={layout === "page" ? undefined : "dialog"}
       aria-label="پروفایل کاربر"
       dir="rtl"
     >
+      {/* contents: its sticky toolbar stays through the whole page's scroll, not only the hero's */}
       <ProfileHeroShell
+        className="!contents"
         remoteId={userId}
         fullName={userDisplayName}
         avatarUrl={resolvedAvatarUrl}
@@ -226,7 +259,13 @@ export default function UserProfileCard({
       )}
 
       {!loading && (
-        <div className="user-profile-card__body relative z-[1] flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
+        <div className="user-profile-card__body relative flex flex-1 flex-col gap-3 bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
+          {tabs.length > 1 && (
+            <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-[2] -mx-3 -mt-1 bg-[#F2F2F2] px-3 py-2">
+              <PillTabs className="!bg-[#E4E4E9]" label="بخش‌های پروفایل" value={activeTab} onChange={setTab} items={tabs} />
+            </div>
+          )}
+          <div className={classNames("flex flex-col gap-3", activeTab !== "info" && "hidden")}>
           {error && <p className="user-profile-card__error m-0 px-4 py-3 text-center text-[13px] text-[#767c86]">{error}</p>}
           {bodyTags}
 
@@ -256,17 +295,20 @@ export default function UserProfileCard({
             </section>
           )}
 
-          {extraRef && <div ref={extraRef} className="empty:hidden" />}
+          {extraRef && <div ref={setExtraRef} className="empty:hidden" />}
 
           {isCurrentUser && <HealthRecordProfileSection />}
+          </div>
 
           {!isCurrentUser && !error && (
-            <UserProfileChatsList
-              personRemoteId={userId}
-              currentTicketId={currentTicketId}
-              onClose={onClose}
-              onTicketsLoaded={setSharedTickets}
-            />
+            <div className={classNames(activeTab !== "chats" && "hidden")}>
+              <UserProfileChatsList
+                personRemoteId={userId}
+                currentTicketId={currentTicketId}
+                onClose={onClose}
+                onTicketsLoaded={setSharedTickets}
+              />
+            </div>
           )}
         </div>
       )}

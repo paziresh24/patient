@@ -253,6 +253,12 @@ export default function TicketsSidebar({
   const [profileBannerDismissed, setProfileBannerDismissed] = useState(false);
   // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفتگوهای بارگذاری‌شده
   const [betaListFilter, setBetaListFilter] = useState("all");
+  // Telegram: a chat opened from the unread tab stays there until the tab is left
+  const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
+  const switchListFilter = useCallback((next) => {
+    setBetaListFilter(next);
+    setReadInUnreadTab(new Set());
+  }, []);
   // const [smartIntakeBannerDismissed, setSmartIntakeBannerDismissed] = useState(false);
   // /** null = هنوز چک نشده؛ true/false = وضعیت دستیار هوشمند */
   // const [smartIntakeEnabled, setSmartIntakeEnabled] = useState(null);
@@ -342,13 +348,13 @@ export default function TicketsSidebar({
   const displayTickets = useMemo(() => {
     const base =
       betaListFilter !== "all"
-        ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true)
+        ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true || readInUnreadTab.has(t.id))
         : tickets;
     // while the list itself loads, the skeleton shows instead of this lone row
     if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return base;
     if (betaListFilter !== "all" && announcementUnread === 0) return base;
     return sortTickets([...base, announcementTicket]);
-  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading]);
+  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading, readInUnreadTab]);
 
   // هر فهرست حافظه‌ی خودش را دارد؛ جابه‌جایی بین اصلی و بایگانی فوری است
   const saveList = useCallback((list, more, pageNum) => {
@@ -933,6 +939,7 @@ export default function TicketsSidebar({
 
   const handleSelectTicket = (ticketId) => {
     noteChatOpenedFromList();
+    if (betaListFilter === "unread") setReadInUnreadTab((prev) => new Set(prev).add(ticketId));
     navigate(`/chats/${ticketId}`);
     if (mode === "overlay" && onClose) onClose();
   };
@@ -1257,7 +1264,7 @@ export default function TicketsSidebar({
                   className="mb-2 mt-0.5"
                   label="فیلتر گفتگوها"
                   value={betaListFilter === "unread" ? "unread" : "all"}
-                  onChange={setBetaListFilter}
+                  onChange={switchListFilter}
                   items={[
                     { id: "all", label: "همه" },
                     { id: "unread", label: "خوانده‌نشده", badge: formatUnreadBadge(tickets, announcementUnread) },
@@ -1330,7 +1337,7 @@ export default function TicketsSidebar({
             <div className={cn("tickets-sidebar__search-results scrollbar-auto-hide motion-content-enter", LIST_SCROLL)} ref={listRef}>
               {searchLoading && !searchResult ? (
                 <div className="search-results__loading">
-                  <GlassLoadIndicator size="md" label="در حال جستجو" />
+                  <GlassLoadIndicator label="در حال جستجو" />
                 </div>
               ) : (
                 <SearchResults
@@ -1452,7 +1459,7 @@ export default function TicketsSidebar({
             aria-hidden
           >
             {ptrBusy ? (
-              <Loading className="text-primary" />
+              <Loading />
             ) : (
               <span
                 className="size-[22px] rounded-full border-[2.2px] border-primary border-t-transparent"

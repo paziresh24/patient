@@ -3004,7 +3004,7 @@ export default function ReplyForm({
           title={primaryActionLabel}
         >
           {sending ? (
-            <Loading width={24} height={24} className="shrink-0 text-white" />
+            <Loading width={20} height={20} className="shrink-0" />
           ) : (
             <>
               <span

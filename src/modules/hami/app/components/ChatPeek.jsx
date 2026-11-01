@@ -85,7 +85,10 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
       }
     };
   }, []);
+  const closingRef = useRef(false);
   const dismiss = (after) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
     if (pushedRef.current) {
       afterCloseRef.current = after || null;
       window.history.back();
@@ -95,6 +98,11 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
     after?.();
   };
   const fakeEvent = { stopPropagation() {}, preventDefault() {} };
+  // Chrome on Android gives no click for the first tap after a long press (the one that opened
+  // this peek): the finger's release counts too, or that tap only highlights the item
+  const onTouchRelease = (e, act) => {
+    if (e.pointerType === "touch") act();
+  };
   const [messages, setMessages] = useState(() => {
     const cached = readTicketCacheSync(ticketId, { includeStale: true });
     return Array.isArray(cached?.contents) && cached.contents.length ? cached.contents : null;
@@ -145,6 +153,9 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
         dismiss();
       }}
       onContextMenu={(e) => e.preventDefault()}
+      onPointerUp={(e) => {
+        if (e.target === e.currentTarget) onTouchRelease(e, () => dismiss());
+      }}
     >
       <div
         className="my-auto flex max-h-full w-full max-w-[420px] flex-col gap-2.5 animate-doctor-scale-in motion-reduce:animate-none"
@@ -164,7 +175,7 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
           </button>
           <div className="flex max-h-[46vh] min-h-0 flex-auto cursor-pointer touch-pan-y flex-col gap-1.5 overflow-y-auto overscroll-contain p-2.5 [&>:first-child]:mt-auto" ref={msgsRef} onClick={(e) => { e.stopPropagation(); dismiss(() => onOpen?.(fakeEvent)); }}>
             {messages == null ? (
-              <Loading className="self-center text-primary" />
+              <Loading className="self-center" />
             ) : last.length === 0 ? (
               <span className="self-center text-[13px] text-slate-500">هنوز پیامی نیست</span>
             ) : (
@@ -205,6 +216,9 @@ export default function ChatPeek({ ticketId, title, subtitle, avatar, currentUse
                 e.stopPropagation();
                 if (it.disabled) return;
                 dismiss(() => it.onClick?.(fakeEvent));
+              }}
+              onPointerUp={(e) => {
+                if (!it.disabled) onTouchRelease(e, () => dismiss(() => it.onClick?.(fakeEvent)));
               }}
               disabled={it.disabled}
             >

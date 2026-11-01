@@ -54,7 +54,7 @@ export default function ConnectionStatusLine({ line, className = "" }) {
     >
             {/* the site's dots after the words: they stand for the «…» */}
       <span>{connecting ? line.text.replace("…", "") : line.text}</span>
-      {connecting && <Loading width="1.5em" height="1.5em" className="-my-1 opacity-60" />}
+      {connecting && <Loading width={20} height={20} className="-my-1" />}
       {line.onRetry && (
         <button
           type="button"

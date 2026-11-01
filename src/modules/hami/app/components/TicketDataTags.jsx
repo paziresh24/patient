@@ -75,9 +75,9 @@ const INFO_ROW =
 const EDIT_FIELD =
   "rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 md:text-[13px]";
 
-function Spinner({ className }) {
+function Spinner() {
   return (
-    <Loading className={classNames("shrink-0 text-primary", className)} />
+    <Loading width={20} height={20} className="shrink-0" />
   );
 }
 
@@ -1269,7 +1269,7 @@ export default function TicketDataTags({
             aria-live="polite"
             aria-label="در حال به‌روزرسانی اطلاعات گفتگو"
           >
-            <Spinner className="size-4" />
+            <Spinner />
           </div>
         )}
         <div className="ticket-data-tags flex w-full min-w-0 shrink-0 flex-row items-center rounded-2xl border border-slate-200 bg-white px-1.5 py-[5px] text-[9px] text-slate-500 [font-feature-settings:'ss02'] md:rounded-[18px] md:px-2 md:py-1.5 md:text-[10px]">
@@ -1363,7 +1363,7 @@ export default function TicketDataTags({
                     >
                       {bookSafeCallLoading === btn.uuid ? (
                         <>
-                          <Spinner className="size-3" />
+                          <Spinner />
                           <span>در حال ارسال...</span>
                         </>
                       ) : (

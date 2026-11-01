@@ -202,7 +202,7 @@ function QuickChatNewTicketCard({ user, tickets, loading, onOpen, avatarImages }
               aria-hidden="true"
             >
               {loading ? (
-                <Loading width={20} height={20} className="text-white" />
+                <Loading width={20} height={20} />
               ) : (
                 <QuickChatIcon size={14} />
               )}
@@ -442,7 +442,7 @@ function SearchResultsContent({
       {onLoadMore && (loadingMore || canLoadMore) && (
         <div className="flex justify-center px-3 pb-3 pt-1.5">
           {loadingMore ? (
-            <GlassLoadIndicator size="sm" label="در حال بارگذاری نتایج" />
+            <GlassLoadIndicator label="در حال بارگذاری نتایج" />
           ) : (
             <button type="button" className="inline-flex h-10 cursor-pointer items-center justify-center gap-1 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-primary transition-colors active:bg-slate-50 [font-family:inherit]" onClick={onLoadMore}>
               <ChevronIcon dir="bottom" className="h-2.5 w-1.5" aria-hidden />

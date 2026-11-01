@@ -4202,7 +4202,7 @@ const MessageList = forwardRef(function MessageList({
                 disabled={deletingMessageId === actionsMenuMsg.id}
               >
                 {deletingMessageId === actionsMenuMsg.id ? (
-                  <Loading width={20} height={20} className="text-red-600" />
+                  <Loading width={20} height={20} />
                 ) : (
                   <TrashIcon className="h-4 w-4" aria-hidden />
                 )}

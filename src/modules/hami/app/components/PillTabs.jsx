@@ -64,10 +64,7 @@ export default function PillTabs({ items, value, onChange, label, className = ""
             {item.label}
             {item.badge ? (
               <span
-                className={cn(
-                  "min-w-[18px] rounded-full px-1 text-center text-[12px] font-semibold leading-[18px] text-white transition-colors duration-200",
-                  on ? "bg-primary" : "bg-[#b4b9bf]"
-                )}
+                className="min-w-[18px] rounded-full bg-primary px-1 text-center text-[12px] font-semibold leading-[18px] text-white"
               >
                 {item.badge}
               </span>
