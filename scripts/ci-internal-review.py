@@ -46,11 +46,11 @@ READING = (
     "بدون خواندن واقعی حکم نده؛ اگر واقعاً نشد، فقط نام فایل‌هایی که نخواندی را بگو."
 )
 STYLE = (
-    "سبک نوشتهٔ بازبینی: مثل یک همکار دلسوز و باتجربه که قرار است مرجها را بازبینی کند و رودررو بازخورد می‌دهد بنویس، نه مثل گزارش قالبی. "
-    "خط اول فقط حکم (READY یا NEEDS_WORK یا BLOCKING) و یک عبارت کوتاه. بعد با فارسی ساده و روان بگو MR چه می‌کند (۱ تا ۲ جمله)؛ "
-    "هر مشکل را جداگانه با نام فایل و محل (خط یا تابع)، اینکه دقیقاً چه چیزی می‌شکند یا چه خطری دارد و یک پیشنهاد مشخص برای اصلاح بده؛ "
-    "بعد نکته‌های کم‌اهمیت‌تر و آخر جمع‌بندی که مرج شود یا نه. بدون عنوان‌های قالبی و بدون ایموجی ردیفی. "
-    "اگر مشکلی نبود، صریح و کوتاه بگو چه چیزی را بررسی کردی و چرا مطمئنی."
+    "سبک نوشتهٔ بازبینی: کوتاه و خوانا، مثل یک همکار دلسوز و باتجربه که رودررو بازخورد می‌دهد، نه گزارش قالبی. حداکثر ۱۲ خط در کل. "
+    "خط اول فقط این شکل: «حکم: <READY یا NEEDS_WORK یا BLOCKING> — دلیل اصلی در یک جملهٔ کوتاه» (خط را با کلمهٔ «حکم:» شروع کن). "
+    "بعد حداکثر ۴ مورد مهم، هر کدام یک تا دو جمله: نام فایل داخل بک‌تیک، اینکه چه چیزی می‌شکند یا چه خطری دارد، و پیشنهاد اصلاح. جمله‌ها فارسی باشند و با نام فایل یا کد شروع نشوند. "
+    "اگر موارد جزئی هست فقط یک جمله بگو «موارد جزئی دیگر هم هست». آخرش یک جمله: مرج شود یا نه، و اگر انسان باید ببیند دقیقاً چه چیزی را. "
+    "بدون عنوان‌های قالبی، بدون جدول و بدون ایموجی. اگر مشکلی نبود، دو سه خط بگو چه چیزی را بررسی کردی و چرا مطمئنی."
 )
 
 
@@ -241,6 +241,22 @@ def review_with_retries(mr: dict, iid: str, files: str = "") -> tuple[str, str]:
     raise Unavailable("no attempt left")
 
 
+def rtl(text: str) -> str:
+    """Put an invisible right-to-left mark before every line (outside code blocks) whose first letter is Latin,
+    so a Persian sentence that happens to start with a file name or a verdict word keeps its direction."""
+    out, in_code = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            in_code = not in_code
+            out.append(line)
+            continue
+        m = re.match(r"^(\s*(?:[-*+]|\d+[.)])\s+|\s*#{1,6}\s+|\s*>\s*)?(.*)$", line)
+        head, rest = (m.group(1) or ""), m.group(2)
+        first = next((c for c in rest if c.isalpha()), "")
+        out.append(f"{head}‏{rest}" if not in_code and first and first.isascii() else line)
+    return "\n".join(out)
+
+
 def tell_owner(mr_url: str, reason: str, title: str = "", review: str = "") -> None:
     """Fire and forget: a fresh conversation with the review agent puts a question in front of the owner now
     (ask_owner is the only instant channel a CI peer has: notify_owner/telegram/network are closed to
@@ -297,7 +313,10 @@ def main() -> int:
             log(f"head {mr['sha'][:8]} already reviewed; nothing to do")
             return 0
         verdict_line, answer = review_with_retries(mr, iid, changed_files(project, iid, gl_token))
-        body = f"#ai-review-summary\n\n{verdict_line}\n\n{answer[:MAX_NOTE_CHARS]}\n\n{marker}"
+        text = answer[:MAX_NOTE_CHARS]
+        opening = next((l.strip() for l in text.splitlines() if l.strip()), "")
+        head = "" if opening == verdict_line else f"{verdict_line}\n\n"
+        body = f"#ai-review-summary\n\n{rtl(head + text)}\n\n{marker}"
         gitlab(f"/projects/{project}/merge_requests/{iid}/notes", gl_token, "POST", {"body": body})
     except Unavailable as exc:
         log(f"WARNING: AI review unavailable - {exc}. No verdict; the pipeline goes on and merge needs a human.")
