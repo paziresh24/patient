@@ -10,6 +10,7 @@ import { betaCompactTopEnabled } from "../utils/betaCompactTop";
 import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { createPortal } from "react-dom";
 import { useNavigate } from "../router";
+import { leaveChat } from "../utils/chatReturn";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import toast from "react-hot-toast";
 import classNames from "@/common/utils/classNames";
@@ -836,7 +837,7 @@ export default function ChatHeader({
           <button
             type="button"
             className="relative flex size-[46px] shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.12)] active:bg-slate-100"
-            onClick={() => navigate("/chats")}
+            onClick={() => leaveChat(navigate)}
             aria-label="بازگشت"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

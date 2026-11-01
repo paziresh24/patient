@@ -8,6 +8,7 @@ import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
 import { useNavigate, useLocation } from "../router";
+import { noteChatOpenedFromList } from "../utils/chatReturn";
 import { getApiUrl } from "../api/client";
 import { getMyProfile } from "../api/profile";
 import { useQuickChatUserOpener } from "../hooks/useQuickChatUserOpener";
@@ -339,12 +340,14 @@ export default function TicketsSidebar({
       betaListFilter !== "all"
         ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true)
         : tickets;
-    if (archiveView || !announcementTicket) return base;
+    // while the list itself loads, the skeleton shows instead of this lone row
+    if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return base;
     if (betaListFilter !== "all" && announcementUnread === 0) return base;
     return sortTickets([...base, announcementTicket]);
-  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets]);
+  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading]);
 
   const persistTickets = useCallback((nextTickets) => {
+    if (archiveViewRef.current) return;
     saveTicketsToStorage(nextTickets, hasMoreRef.current, pageRef.current);
   }, []);
 
@@ -377,12 +380,15 @@ export default function TicketsSidebar({
 
   const fetchTickets = useCallback(async (pageNum) => {
     const isFirstPage = pageNum === 1;
+    // حافظه‌ی دستگاه فقط فهرست اصلی را دارد؛ بایگانی از آن پر نمی‌شود
+    const loadFallback = () =>
+      archiveViewRef.current ? null : loadTicketsSidebarCacheFromStorage({ allowStale: true });
 
     if (isBrowserOffline()) {
       if (isFirstPage) {
         const fallback =
-          loadTicketsSidebarCacheFromStorage({ allowStale: true }) ??
-          (await loadTicketsSidebarCache({ allowStale: true }));
+          loadFallback() ??
+          (archiveViewRef.current ? null : await loadTicketsSidebarCache({ allowStale: true }));
         if (fallback?.tickets?.length) {
           setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
           setHasMore(fallback.hasMore);
@@ -423,7 +429,7 @@ export default function TicketsSidebar({
       const text = await res.text();
       if (!res.ok) {
         if (isFirstPage) {
-          const fallback = loadTicketsSidebarCacheFromStorage({ allowStale: true });
+          const fallback = loadFallback();
           if (fallback?.tickets?.length) {
             setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
             setError(null);
@@ -468,7 +474,7 @@ export default function TicketsSidebar({
     } catch (err) {
       console.error("TicketsSidebar fetch error:", err);
       if (isFirstPage) {
-        const fallback = loadTicketsSidebarCacheFromStorage({ allowStale: true });
+        const fallback = loadFallback();
         if (fallback?.tickets?.length) {
           setTickets(sortTicketsRef.current(applyLocalReadToTickets(fallback.tickets)));
           setError(null);
@@ -515,7 +521,7 @@ export default function TicketsSidebar({
             t.id === ticket.id ? { ...t, is_pinned: nextPinned, pinned_at: data?.data?.pinned_at ?? t.pinned_at } : t
           );
           const sorted = sortTickets(updated);
-          saveTicketsToStorage(sorted, hasMoreRef.current, pageRef.current);
+          if (!archiveViewRef.current) saveTicketsToStorage(sorted, hasMoreRef.current, pageRef.current);
           return sorted;
         });
       }
@@ -658,8 +664,27 @@ export default function TicketsSidebar({
     cachedTicketsShownRef.current = false;
     fetchTickets(1);
   }, [fetchTickets]);
-  // دکمهٔ برگشت گوشی/مرورگر از بایگانی به فهرست اصلی برمی‌گردد
-  useBrowserBackToClose(archiveView, () => openArchiveView(false), "archive");
+  // در موبایل بایگانی آدرس خودش را دارد (/chats?archive=1)، پس برگشت از گفتگو دوباره به همان‌جا می‌رسد
+  const archiveRouted = mode === "fullpage";
+  const archivePushedRef = useRef(false);
+  useEffect(() => {
+    if (!archiveRouted || !betaArchiveEnabled || location.pathname !== "/chats") return;
+    const want = new URLSearchParams(location.search).get("archive") === "1";
+    if (want !== archiveViewRef.current) openArchiveView(want);
+  }, [archiveRouted, location.pathname, location.search, openArchiveView]);
+  const enterArchive = () => {
+    if (!archiveRouted) return openArchiveView(true);
+    archivePushedRef.current = true;
+    navigate("/chats?archive=1");
+  };
+  const leaveArchive = () => {
+    if (!archiveRouted) return openArchiveView(false);
+    if (archivePushedRef.current) navigate(-1);
+    else navigate("/chats", { replace: true });
+    archivePushedRef.current = false;
+  };
+  // دسکتاپ: دکمهٔ برگشت مرورگر از بایگانی به فهرست اصلی برمی‌گردد
+  useBrowserBackToClose(!archiveRouted && archiveView, () => openArchiveView(false), "archive");
 
   useEffect(() => {
     const handler = () => {
@@ -707,7 +732,7 @@ export default function TicketsSidebar({
         });
         if (changed) {
           const sorted = sortTickets(next);
-          saveTicketsToStorage(sorted, hasMoreRef.current, pageRef.current);
+          if (!archiveViewRef.current) saveTicketsToStorage(sorted, hasMoreRef.current, pageRef.current);
           return sorted;
         }
         return prev;
@@ -877,6 +902,7 @@ export default function TicketsSidebar({
   }, [isOpen, hasMore, loading, loadingMore, tickets.length, fetchTickets]);
 
   const handleSelectTicket = (ticketId) => {
+    noteChatOpenedFromList();
     navigate(`/chats/${ticketId}`);
     if (mode === "overlay" && onClose) onClose();
   };
@@ -1083,7 +1109,7 @@ export default function TicketsSidebar({
           </div>
         )} */}
         {betaArchiveEnabled && !isSearchOpen && !archiveView && archivedCount > 0 && (
-          <button type="button" className={ARCHIVE_ROW} onClick={() => openArchiveView(true)}>
+          <button type="button" className={ARCHIVE_ROW} onClick={enterArchive}>
             <span className="flex size-12 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500" aria-hidden>
               <ArchiveIcon className="h-6 w-6" />
             </span>
@@ -1167,7 +1193,7 @@ export default function TicketsSidebar({
                 <button
                   type="button"
                   className={cn("tickets-sidebar__btn -ms-2.5 h-12 w-12", ICON_BTN)}
-                  onClick={() => openArchiveView(false)}
+                  onClick={leaveArchive}
                   aria-label="بازگشت"
                   title="بازگشت"
                 >
