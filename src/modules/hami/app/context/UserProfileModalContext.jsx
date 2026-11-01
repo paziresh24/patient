@@ -1,9 +1,14 @@
 /**
- * UserProfileModalContext – باز کردن پروفایل کاربر در یک مودال از هر جای اپ
+ * UserProfileModalContext – باز کردن پروفایل کاربر از هر جای اپ: در موبایل یک صفحهٔ کامل روی همان
+ * صفحه (گفتگوی زیرش بازنشانی نمی‌شود، برگشت گوشی می‌بندد)، در دسکتاپ مودال.
  */
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
+import useResponsive from "@/common/hooks/useResponsive";
+import useSheetHistory from "@/common/hooks/useSheetHistory";
+import cn from "@/common/utils/classNames";
 import UserProfileCard from "../components/UserProfileCard";
 
 /** پس از بستن، محتوا تا پایان انیمیشن بسته‌شدن شیت سایت نگه داشته می‌شود */
@@ -15,16 +20,53 @@ const fallbackUserProfileModal = {
   openProfile: () => {},
   closeProfile: () => {},
   profileUserId: null,
+  extraSlot: null,
 };
 
 export function useUserProfileModal() {
   return useContext(UserProfileModalContext) ?? fallbackUserProfileModal;
 }
 
+/** Pushed like a Telegram page: slides in from the back arrow's side, under the site's sheets. */
+function ProfilePage({ open, onClose, children }) {
+  const [shown, setShown] = useState(false);
+  useSheetHistory(open, onClose, "user-profile");
+
+  useEffect(() => {
+    if (!open) {
+      setShown(false);
+      return undefined;
+    }
+    let inner;
+    const outer = requestAnimationFrame(() => {
+      inner = requestAnimationFrame(() => setShown(true));
+    });
+    return () => {
+      cancelAnimationFrame(outer);
+      cancelAnimationFrame(inner);
+    };
+  }, [open]);
+
+  return createPortal(
+    <div
+      className={cn(
+        "fixed inset-0 z-[950] flex flex-col overflow-hidden bg-[#F2F2F2] transition-transform duration-[240ms] ease-out",
+        shown ? "translate-x-0" : "-translate-x-full"
+      )}
+    >
+      {children}
+    </div>,
+    document.body
+  );
+}
+
 export function UserProfileModalProvider({ children }) {
+  const { isMobile } = useResponsive();
   const [profileUserId, setProfileUserId] = useState(null);
   const [profileOptions, setProfileOptions] = useState(null);
   const [phase, setPhase] = useState("closed");
+  // A place inside the open profile for what its opener adds (the chat fills in the appointment).
+  const [extraSlot, setExtraSlot] = useState(null);
   const closeTimerRef = useRef(null);
 
   const openProfile = useCallback((userId, options = null) => {
@@ -81,35 +123,46 @@ export function UserProfileModalProvider({ children }) {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [profileUserId, phase, closeProfile]);
 
-  const value = { openProfile, closeProfile, profileUserId };
+  const value = { openProfile, closeProfile, profileUserId, extraSlot };
 
   const isOpen = profileUserId != null && phase === "open";
+
+  const card = profileUserId != null && (
+    <div className="flex h-full min-h-0 flex-1 flex-col [&>.user-profile-card]:flex-1" dir="rtl">
+      <UserProfileCard
+        userId={profileUserId}
+        onClose={closeProfile}
+        userDisplayName={profileOptions?.userDisplayName}
+        avatarUrl={profileOptions?.avatarUrl}
+        currentUserRemoteId={profileOptions?.currentUserRemoteId}
+        currentTicketId={profileOptions?.currentTicketId ?? null}
+        extraRef={setExtraSlot}
+      />
+    </div>
+  );
 
   return (
     <UserProfileModalContext.Provider value={value}>
       {children}
-      <Modal
-        isOpen={isOpen}
-        onClose={closeProfile}
-        name="user-profile"
-        noHeader
-        noLine
-        fullScreen
-        bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
-      >
-        {profileUserId != null && (
-          <div className="flex h-full min-h-0 flex-1 flex-col [&>.user-profile-card]:flex-1" dir="rtl">
-            <UserProfileCard
-              userId={profileUserId}
-              onClose={closeProfile}
-              userDisplayName={profileOptions?.userDisplayName}
-              avatarUrl={profileOptions?.avatarUrl}
-              currentUserRemoteId={profileOptions?.currentUserRemoteId}
-              currentTicketId={profileOptions?.currentTicketId ?? null}
-            />
-          </div>
-        )}
-      </Modal>
+      {isMobile ? (
+        profileUserId != null && (
+          <ProfilePage open={isOpen} onClose={closeProfile}>
+            {card}
+          </ProfilePage>
+        )
+      ) : (
+        <Modal
+          isOpen={isOpen}
+          onClose={closeProfile}
+          name="user-profile"
+          noHeader
+          noLine
+          fullScreen
+          bodyClassName="!p-0 flex min-h-0 flex-col overflow-hidden"
+        >
+          {card}
+        </Modal>
+      )}
     </UserProfileModalContext.Provider>
   );
 }

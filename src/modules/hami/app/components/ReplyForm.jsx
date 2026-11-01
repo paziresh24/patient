@@ -2432,7 +2432,7 @@ export default function ReplyForm({
                 type="button"
                 key={`ai-${i}`}
                 role="listitem"
-                className={cn(QR_CHIP, "max-w-[150px] bg-primary/10 text-primary")}
+                className={cn(QR_CHIP, "max-w-[150px] !bg-[#ebefff] text-primary")}
                 title={o.body}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => insertAiSuggestion(o)}
@@ -2458,7 +2458,7 @@ export default function ReplyForm({
                 type="button"
                 key={qr.id}
                 role="listitem"
-                className={cn(QR_CHIP, relevantQuickReplyIds.has(qr.id) && "bg-primary/10 text-primary")}
+                className={cn(QR_CHIP, relevantQuickReplyIds.has(qr.id) && "!bg-[#ebefff] text-primary")}
                 title={qr.content}
                 onMouseDown={(e) => e.preventDefault()}
                 onPointerDown={() => startQrPress(qr)}

@@ -487,16 +487,12 @@ export default function ChatHeader({
   const conversationTitle = ticket?.title || (ticketId ? `گفتگو #${ticketId}` : "");
 
   useEffect(() => {
-    const onProfile = () => handleOpenOtherPersonRef.current?.();
+    const onProfile = () => openPeerProfileRef.current?.();
     window.addEventListener("openOtherPersonProfile", onProfile);
     return () => window.removeEventListener("openOtherPersonProfile", onProfile);
   }, []);
-  const handleOpenOtherPersonRef = useRef(null);
-  const handleOpenOtherPerson = useCallback(() => {
-    if (otherPersonStoryId) {
-      navigate(`/stories/${otherPersonStoryId}?only=1`);
-      return;
-    }
+  const openPeerProfileRef = useRef(null);
+  const openPeerProfile = useCallback(() => {
     if (otherPerson?.remote_id == null) return;
     openProfile(otherPerson.remote_id, {
       userDisplayName: otherName || undefined,
@@ -504,17 +500,17 @@ export default function ChatHeader({
       currentUserRemoteId: effectiveUserRemoteId ?? undefined,
       currentTicketId: ticketId ?? undefined,
     });
-  }, [
-    otherPersonStoryId,
-    otherPerson?.remote_id,
-    navigate,
-    openProfile,
-    otherName,
-    otherPersonAvatarUrl,
-    effectiveUserRemoteId,
-    ticketId,
-  ]);
-  handleOpenOtherPersonRef.current = handleOpenOtherPerson;
+  }, [otherPerson?.remote_id, openProfile, otherName, otherPersonAvatarUrl, effectiveUserRemoteId, ticketId]);
+  openPeerProfileRef.current = openPeerProfile;
+
+  // The profile page holds the appointment too: TicketDataTags opens it from this event.
+  const handleOpenOtherPerson = useCallback(() => {
+    if (otherPersonStoryId) {
+      navigate(`/stories/${otherPersonStoryId}?only=1`);
+      return;
+    }
+    openChatInfoSheet({ peerName: otherName || "" });
+  }, [otherPersonStoryId, navigate, otherName]);
 
   const updateMenuPosition = useCallback(() => {
     const btn = moreBtnRef.current;
@@ -855,7 +851,7 @@ export default function ChatHeader({
         )}
         <div className="flex h-[46px] min-w-0 flex-1 items-center gap-[8.5px] rounded-full bg-white pe-5 ps-[3px] shadow-[0_1px_3px_rgba(0,0,0,0.12)]">
           {headerAvatar}
-          {/* tapping the name opens the chat's info sheet (appointment details), as on hami.paziresh24.com */}
+          {/* tapping the name opens the person's page, appointment details included, as in Telegram */}
           <div
             className="chat-header__info-pill flex min-w-0 flex-1 cursor-pointer flex-col self-stretch justify-center active:opacity-70"
             role="button"

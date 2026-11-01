@@ -27,7 +27,7 @@ export default function PwaUpdateBanner() {
           <Download size={16} strokeWidth={2} />
         </span>
         <p className="min-w-0 flex-1 text-start text-[12px] font-semibold leading-[1.35]">
-          نسخه جدید حامی آماده است — برای دیدن تغییرات به‌روزرسانی کنید.
+          نسخه جدید پذیرش۲۴ آماده است — برای دیدن تغییرات به‌روزرسانی کنید.
         </p>
         <button
           type="button"

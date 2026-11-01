@@ -5,7 +5,7 @@ import BlockUserIcon from "./icons/BlockUserIcon";
 
 const COPY = {
   report: {
-    title: "گزارش تخلف به تیم حامی",
+    title: "گزارش تخلف به تیم پشتیبانی",
     description:
       "پیام مرتبط به‌صورت محرمانه برای بررسی ثبت می‌شود. طرف مقابل از گزارش مطلع نمی‌شود.",
     previewLabel: "پیام ثبت‌شده در گزارش",

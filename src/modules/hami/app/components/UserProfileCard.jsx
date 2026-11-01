@@ -8,7 +8,7 @@ import { usePresence } from "../context/PresenceContext";
 import { getUserProfile } from "../api/profile";
 import { pazireshProfileAvatarUrl } from "../utils/pazireshAvatarUrl";
 import { useQuickChatUserOpener } from "../hooks/useQuickChatUserOpener";
-import { Link2, X, ChevronDown } from "lucide-react";
+import { Link2, ChevronDown } from "lucide-react";
 import BackIcon from "@/common/components/icons/back";
 import ProfileHeroShell, { GLASS_BASE, GLASS_ROUND, ProfileHeroAction, ProfileHeroActionLink, ProfileHeroGlassButton } from "./ProfileHeroShell";
 import ProfileShareButton from "./ProfileShareButton";
@@ -18,6 +18,7 @@ import UserProfileChatsList from "./UserProfileChatsList";
 import HealthRecordProfileSection from "./healthRecord/HealthRecordProfileSection";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
+import { RowsSkeleton } from "@/modules/doctorHome/components/profileSettings/chatSettingsUi";
 
 export default function UserProfileCard({
   userId,
@@ -27,6 +28,7 @@ export default function UserProfileCard({
   currentUserRemoteId,
   currentTicketId = null,
   layout = "modal",
+  extraRef = null,
 }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -201,8 +203,8 @@ export default function UserProfileCard({
               <BackIcon className="h-6 w-6" aria-hidden />
             </Link>
           ) : onClose ? (
-            <ProfileHeroGlassButton className={GLASS_ROUND} onClick={onClose} aria-label="بستن">
-              <X size={22} strokeWidth={1.8} aria-hidden />
+            <ProfileHeroGlassButton className={GLASS_ROUND} onClick={onClose} aria-label="بازگشت">
+              <BackIcon className="h-6 w-6" aria-hidden />
             </ProfileHeroGlassButton>
           ) : null
         }
@@ -217,22 +219,14 @@ export default function UserProfileCard({
       />
 
       {loading && (
-        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
-          <div className="flex items-center justify-center gap-2.5 py-6 text-center text-sm text-slate-400">
-            <span className="size-2 animate-pulse rounded-full bg-primary" />
-            <span>در حال بارگذاری...</span>
-          </div>
+        <div className="user-profile-card__body relative z-[1] flex flex-1 flex-col gap-3 bg-[#F2F2F2] px-3 pt-3">
+          <RowsSkeleton rows={4} />
         </div>
       )}
 
-      {error && (
-        <div className="user-profile-card__body user-profile-card__body--loading relative z-[1] flex min-h-[180px] flex-1 items-center justify-center bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3">
-          <div className="user-profile-card__error flex w-full items-center justify-center text-center">{error}</div>
-        </div>
-      )}
-
-      {!loading && !error && (
+      {!loading && (
         <div className="user-profile-card__body relative z-[1] flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto bg-[#F2F2F2] px-3 pb-[calc(20px+env(safe-area-inset-bottom))] pt-1">
+          {error && <p className="user-profile-card__error m-0 px-4 py-3 text-center text-[13px] text-[#767c86]">{error}</p>}
           {bodyTags}
 
           {hasBio && (
@@ -261,9 +255,11 @@ export default function UserProfileCard({
             </section>
           )}
 
+          {extraRef && <div ref={extraRef} className="empty:hidden" />}
+
           {isCurrentUser && <HealthRecordProfileSection />}
 
-          {!isCurrentUser && (
+          {!isCurrentUser && !error && (
             <UserProfileChatsList
               personRemoteId={userId}
               currentTicketId={currentTicketId}

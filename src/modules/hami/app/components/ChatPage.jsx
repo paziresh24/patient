@@ -3277,7 +3277,7 @@ export default function ChatPage() {
           >
             {extRefPatientEnabled && (
               <button type="button" className="mx-3 mt-1.5 min-h-11 cursor-pointer border-0 bg-transparent px-0 py-1.5 text-start text-[13px] text-primary underline [font-family:inherit]" onClick={() => setExtRefReportOpen(true)}>
-                پیام پزشک مرا به بیرون از حامی می‌برد
+                پیام پزشک مرا به بیرون از پذیرش۲۴ می‌برد
               </button>
             )}
             {extRefReportOpen && (
@@ -3309,8 +3309,7 @@ export default function ChatPage() {
               label="در حال بارگذاری پیام‌های قبلی"
             />
           )}
-          {/* Telegram: no grey bubbles that turn into others while the messages load — only, if it takes
-              a moment (a chat not on the device yet), a small spinner in the middle */}
+          {/* a chat not on the device yet: pale bubbles, only if it takes a moment */}
           {showMessagesSkeleton ? (
             <DelayedMessagesLoader />
           ) : (
@@ -3602,6 +3601,16 @@ export default function ChatPage() {
   );
 }
 
+const SKELETON_BUBBLES = [
+  ["self-start", "w-[62%]", "h-14"],
+  ["self-start", "w-[44%]", "h-9"],
+  ["self-end", "w-[52%]", "h-9"],
+  ["self-start", "w-[70%]", "h-[76px]"],
+  ["self-end", "w-[40%]", "h-9"],
+  ["self-end", "w-[58%]", "h-14"],
+  ["self-start", "w-[48%]", "h-9"],
+];
+
 /** Shown only if loading the messages takes longer than a blink, so fast opens never flash it. */
 function DelayedMessagesLoader() {
   const [visible, setVisible] = useState(false);
@@ -3611,8 +3620,14 @@ function DelayedMessagesLoader() {
   }, []);
   if (!visible) return null;
   return (
-    <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
-      <GlassLoadIndicator size="sm" label="در حال بارگذاری پیام‌ها" />
+    <div
+      className="pointer-events-none absolute inset-0 flex flex-col justify-end gap-2 overflow-hidden px-2.5 pb-[84px]"
+      role="status"
+      aria-label="در حال بارگذاری پیام‌ها"
+    >
+      {SKELETON_BUBBLES.map(([side, width, height], i) => (
+        <span key={i} className={`${side} ${width} ${height} block animate-pulse rounded-2xl bg-white/80`} />
+      ))}
     </div>
   );
 }

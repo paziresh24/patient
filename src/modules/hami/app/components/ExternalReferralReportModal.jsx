@@ -9,7 +9,7 @@ import ViolationModalHeader from "./ViolationModalHeader";
 import ViolationReasonList from "./ViolationReasonList";
 
 const REASONS = [
-  { id: "payment", label: "درخواست پرداخت بیرون از حامی" },
+  { id: "payment", label: "درخواست پرداخت بیرون از پذیرش۲۴" },
   { id: "contact", label: "درخواست تماس یا پیام‌رسان بیرونی" },
   { id: "other", label: "دلیل دیگر" },
 ];
@@ -57,7 +57,7 @@ export default function ExternalReferralReportModal({ ticket, messages, onClose 
     >
       <div className="flex flex-col gap-3" aria-label="گزارش پیام">
         <p className="m-0 px-4 text-[13px] leading-[1.9] text-[#767c86]">
-          پرداخت و تماس بیرون از حامی، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.
+          پرداخت و تماس بیرون از پذیرش۲۴، از پیگیری و پشتیبانی ما خارج است. اگر پزشک شما را به این کار دعوت کرده، به ما بگویید.
         </p>
         {candidates.length === 0 ? (
           <SettingsSection>

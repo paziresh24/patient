@@ -1,4 +1,4 @@
-export const APP_BASE_TITLE = "حامی";
+export const APP_BASE_TITLE = "پذیرش۲۴";
 export const CHATS_LIST_PAGE_TITLE = `${APP_BASE_TITLE} | پیام‌ها`;
 
 export function setDocumentTitle(title) {

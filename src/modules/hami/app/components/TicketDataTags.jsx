@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, useRef, useCallback } from "react";
 import { fetchQuickRepliesList } from "../api/quickReplies";
 import { setChatInfo, findTodayAppointment } from "../utils/chatInfoStore";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
+import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
 import { Link } from "../router";
 import toast from "react-hot-toast";
@@ -22,6 +23,7 @@ import IntakeSummaryCard from "./IntakeSummaryCard";
 import DoctorHealthRecordChip from "./healthRecord/DoctorHealthRecordChip";
 import { OPEN_SAFE_CALL_EVENT, setSafeCallAvailable } from "../voiceCall/voiceCallContext";
 import { toUserMessage } from "../utils/userMessage";
+import { useUserProfileModal } from "../context/UserProfileModalContext";
 import { cancelTicketBooking } from "../api/cancelBooking";
 import { fetchPatientInsurance } from "../api/patientInsurance";
 
@@ -68,7 +70,7 @@ const CHIP_STATIC = "cursor-default bg-transparent text-slate-500 active:scale-1
 const SHEET_ROW =
   "flex min-h-12 w-full items-center justify-start gap-4 border-0 bg-transparent px-5 text-[15px] font-normal text-slate-900 hover:bg-slate-500/10 disabled:text-primary disabled:hover:bg-transparent";
 const INFO_ROW =
-  "flex w-full items-center gap-2.5 border-0 bg-transparent px-4 py-2.5 text-start text-[13.5px]";
+  "flex min-h-[46px] w-full items-center gap-2.5 border-0 bg-transparent px-[18px] py-2 text-start text-[15px]";
 const EDIT_FIELD =
   "rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 md:text-[13px]";
 
@@ -898,10 +900,23 @@ export default function TicketDataTags({
   // صفحه‌ی اطلاعات گفتگو (لمس عنوان گفتگو)، به‌جای نوار اطلاعات پایین صفحه
   const [infoSheet, setInfoSheet] = useState(null);
   useEffect(() => {
-    const open = (ev) => setInfoSheet({ peerName: ev?.detail?.peerName || "" });
+    const open = (ev) => {
+      setInfoSheet({ peerName: ev?.detail?.peerName || "" });
+      window.dispatchEvent(new Event("openOtherPersonProfile"));
+    };
     window.addEventListener("openChatInfoSheet", open);
     return () => window.removeEventListener("openChatInfoSheet", open);
   }, []);
+  // اطلاعات نوبت داخل صفحه‌ی پروفایل نشان داده می‌شود و با آن بسته می‌شود؛ بدون طرف مقابل، در شیت.
+  const { profileUserId, extraSlot, closeProfile } = useUserProfileModal();
+  const infoInProfile = useRef(false);
+  useEffect(() => {
+    if (profileUserId != null) infoInProfile.current = true;
+    else if (infoInProfile.current) {
+      infoInProfile.current = false;
+      setInfoSheet(null);
+    }
+  }, [profileUserId]);
   // بیمه‌ی بیمار: استعلام کند است، پس فقط وقتی پنجره باز می‌شود صدا زده می‌شود (نه با باز شدن چت)
   const [patientInsurance, setPatientInsurance] = useState({ status: "idle" });
   const hasInsuranceRows = infoButtons.some((b) => b.type === "patientInsurance");
@@ -1702,26 +1717,14 @@ export default function TicketDataTags({
         )}
       </Modal>
 
-      <Modal name="chat-info" isOpen={!!infoSheet} onClose={() => setInfoSheet(null)} noHeader bodyClassName="!p-0">
-        {infoSheet && (
+      {(() => {
+        const body = infoSheet && (
             <div
-              className="pb-[max(14px,env(safe-area-inset-bottom))] pt-2 text-slate-900"
+              className={classNames("text-[#222]", profileUserId != null ? "overflow-hidden rounded-[14px] bg-white pb-1" : "pb-[max(14px,env(safe-area-inset-bottom))] pt-2")}
               aria-label="اطلاعات گفتگو"
               dir="rtl"
             >
-              {infoSheet.peerName ? (
-                <button
-                  type="button"
-                  className={INFO_ROW + " cursor-pointer text-primary"}
-                  onClick={() => {
-                    setInfoSheet(null);
-                    window.dispatchEvent(new Event("openOtherPersonProfile"));
-                  }}
-                >
-                  مشاهده‌ی پروفایل {infoSheet.peerName}
-                </button>
-              ) : null}
-              <div className="px-4 pb-1 pt-3 text-xs text-slate-500">اطلاعات نوبت</div>
+              <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">اطلاعات نوبت</div>
               {tagsLoading ? (
                 <div className="px-4 py-2.5 text-[12.5px] text-slate-500">در حال بارگیری...</div>
               ) : infoError ? (
@@ -1749,7 +1752,7 @@ export default function TicketDataTags({
                         }
                       }}
                     >
-                      <span className="w-24 flex-none text-xs text-slate-500">{tg.label}</span>
+                      <span className="w-24 flex-none text-[12.5px] text-[#767c86]">{tg.label}</span>
                       {/* اطلاعات شخصی نوبت (مثل کد ملی) در ضبط Clarity پوشانده می‌شود */}
                       <span className="min-w-0 [overflow-wrap:anywhere]" data-clarity-mask="True">
                         {tg.label === "کد ملی"
@@ -1786,7 +1789,7 @@ export default function TicketDataTags({
                   ["بیمه‌ی تکمیلی", "supplementary"],
                 ].map(([label, field]) => (
                   <div key={field} className={INFO_ROW}>
-                    <span className="w-24 flex-none text-xs text-slate-500">{label}</span>
+                    <span className="w-24 flex-none text-[12.5px] text-[#767c86]">{label}</span>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" data-clarity-mask="True">
                       {patientInsurance.status === "idle" || patientInsurance.status === "loading" ? (
                         <span className="inline-block h-3.5 w-28 animate-pulse rounded bg-slate-200 align-middle" />
@@ -1808,7 +1811,7 @@ export default function TicketDataTags({
               {infoButtons.some((b) => b.type === "cancelBooking") && (
                 <button
                   type="button"
-                  className="mx-4 my-2.5 w-fit cursor-pointer rounded-[10px] border-0 bg-[#e53935] px-5 py-[9px] text-[13.5px] font-bold text-white hover:enabled:bg-[#c62828] disabled:cursor-default disabled:bg-[#e1e4e8] disabled:text-[#707579]"
+                  className="mx-[18px] my-2.5 flex h-11 w-[calc(100%-36px)] cursor-pointer items-center justify-center rounded-[12px] border-0 bg-[#F2F2F2] text-[15px] font-medium text-red-500 disabled:cursor-default disabled:text-[#8a8a8a]"
                   disabled={cancellingBooking || bookingCancelled || infoButtons.some((b) => b.type === "cancelBooking" && b.cancelled)}
                   onClick={() => handleTagClick({ type: "cancelBooking" })}
                 >
@@ -1817,7 +1820,7 @@ export default function TicketDataTags({
               )}
               {infoButtons.some((b) => b.type === "button" && b.url) && (
                 <>
-                  <div className="px-4 pb-1 pt-3 text-xs text-slate-500">پیوندها</div>
+                  <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">پیوندها</div>
                   {infoButtons
                     .filter((b) => b.type === "button" && b.url)
                     .map((b, i) => (
@@ -1829,12 +1832,13 @@ export default function TicketDataTags({
               )}
               {showIntakeSummary && (
                 <>
-                  <div className="px-4 pb-1 pt-3 text-xs text-slate-500">پذیرش هوشمند</div>
+                  <div className="px-[18px] pb-1 pt-3.5 text-[13px] font-semibold leading-5 text-primary">پذیرش هوشمند</div>
                   <button
                     type="button"
                     className={INFO_ROW + " cursor-pointer text-primary"}
                     onClick={() => {
                       setInfoSheet(null);
+                      closeProfile();
                       setIntakeSummaryOpen(true);
                     }}
                   >
@@ -1846,8 +1850,14 @@ export default function TicketDataTags({
                 <DoctorHealthRecordChip ticketId={ticketId} />
               </div>
             </div>
-        )}
-      </Modal>
+        );
+        if (profileUserId != null) return body && extraSlot ? createPortal(body, extraSlot) : null;
+        return (
+          <Modal name="chat-info" isOpen={!!infoSheet} onClose={() => setInfoSheet(null)} noHeader bodyClassName="!p-0">
+            {body}
+          </Modal>
+        );
+      })()}
       {/* افزودن پاسخ سریع — شیت سایت؛ نوار بالا (انصراف/ذخیره) خودش سربرگ است */}
       <Modal name="quick-reply-edit" isOpen={!!showAddQrModal} onClose={() => setShowAddQrModal(false)} noHeader bodyClassName="!p-0">
         {showAddQrModal && (

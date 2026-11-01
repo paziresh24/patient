@@ -44,7 +44,6 @@ import { usePullToRefresh } from "../hooks/usePullToRefresh";
 import SearchIcon from "@/common/components/icons/search";
 import CloseIcon from "@/common/components/icons/close";
 import BackIcon from "@/common/components/icons/back";
-import ChevronIcon from "@/common/components/icons/chevron";
 import ChatIcon from "@/common/components/icons/chat";
 import ArchiveIcon from "../icons/ArchiveIcon";
 import { toUserMessage } from "../utils/userMessage";
@@ -655,6 +654,7 @@ export default function TicketsSidebar({
     archiveViewRef.current = open;
     setArchiveView(open);
     setTickets([]);
+    setLoading(true); // the list's skeleton until the other list arrives, never «گفتگویی یافت نشد»
     cachedTicketsShownRef.current = false;
     fetchTickets(1);
   }, [fetchTickets]);
@@ -1082,12 +1082,7 @@ export default function TicketsSidebar({
             </div>
           </div>
         )} */}
-        {betaArchiveEnabled && !isSearchOpen && (archiveView ? (
-          <button type="button" className={cn(ARCHIVE_ROW, "text-primary")} onClick={() => openArchiveView(false)}>
-            <ChevronIcon dir="right" className="h-3 w-2" aria-hidden />
-            <span className="flex-1 font-medium">بایگانی‌شده‌ها</span>
-          </button>
-        ) : archivedCount > 0 ? (
+        {betaArchiveEnabled && !isSearchOpen && !archiveView && archivedCount > 0 && (
           <button type="button" className={ARCHIVE_ROW} onClick={() => openArchiveView(true)}>
             <span className="flex size-12 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500" aria-hidden>
               <ArchiveIcon className="h-6 w-6" />
@@ -1097,7 +1092,7 @@ export default function TicketsSidebar({
               <span className="min-w-[22px] rounded-full bg-slate-100 px-[7px] text-center text-xs leading-[22px] text-slate-600">{archivedUnreadCount.toLocaleString("fa-IR")}</span>
             ) : null}
           </button>
-        ) : null)}
+        )}
         {!archiveView && <StoriesStrip />}
           </>
         )}
@@ -1122,7 +1117,9 @@ export default function TicketsSidebar({
           isListLayout
             ? [
                 `tickets-sidebar--${mode}`,
-                "relative flex h-full w-full max-w-none flex-auto flex-col overflow-hidden bg-white shadow-none",
+                "flex h-full w-full max-w-none flex-auto flex-col overflow-hidden bg-white shadow-none",
+                // the archive is a page of its own: over the bottom navigation too
+                archiveView && mode === "fullpage" ? "tickets-sidebar--archive fixed inset-0 z-[60]" : "relative",
                 "[&_.stories-strip]:pb-1.5 [&_.chats-list-skeleton]:bg-transparent",
               ]
             : [
@@ -1151,7 +1148,7 @@ export default function TicketsSidebar({
             className="tickets-sidebar__header-island pointer-events-auto box-border min-w-0 max-w-full overflow-visible [.hami-selecting_&]:!hidden"
             ref={headerIslandRef}
           >
-            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen ? "px-3 pb-0" : "h-14 items-center px-2.5")}>
+            <div className={cn("box-border flex min-w-0 max-w-full shrink-0 justify-between gap-2 overflow-visible", isListLayout && !isSearchOpen && !archiveView ? "px-3 pb-0" : "h-14 items-center px-2.5")}>
             {isSearchOpen ? (
               <>
                 <button
@@ -1164,6 +1161,19 @@ export default function TicketsSidebar({
                   <BackIcon className="h-6 w-6" />
                 </button>
                 <h2 className="m-0 min-w-0 flex-1 text-start text-base font-medium text-slate-900">جستجو</h2>
+              </>
+            ) : archiveView ? (
+              <>
+                <button
+                  type="button"
+                  className={cn("tickets-sidebar__btn -ms-2.5 h-12 w-12", ICON_BTN)}
+                  onClick={() => openArchiveView(false)}
+                  aria-label="بازگشت"
+                  title="بازگشت"
+                >
+                  <BackIcon className="h-6 w-6" />
+                </button>
+                <h2 className="m-0 min-w-0 flex-1 text-start text-base font-medium text-slate-900">بایگانی‌شده‌ها</h2>
               </>
             ) : isListLayout ? (
               <div className="flex w-full min-w-0 flex-col">

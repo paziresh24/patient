@@ -82,7 +82,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
 
     navigator.mediaSession.metadata = new MediaMetadata({
       title: senderName,
-      artist: sentAtLabel || "حامی",
+      artist: sentAtLabel || "پذیرش۲۴",
     });
 
     const onPlay = () => togglePlayPause?.();

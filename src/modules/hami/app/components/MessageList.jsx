@@ -4295,7 +4295,7 @@ const MessageList = forwardRef(function MessageList({
               ""
             }
             title="گزارش تخلف"
-            subtitle="محرمانه برای تیم حامی"
+            subtitle="محرمانه برای تیم پشتیبانی"
             onClose={closeReportModal}
           />
         }

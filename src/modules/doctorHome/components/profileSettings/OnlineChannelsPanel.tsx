@@ -130,7 +130,7 @@ export const OnlineChannelsPanel = ({ sectionTitle }: Props) => {
     if (!current) return;
     if (platform.key_name === 'eitaa' && checked) setHasTriedEnableEitaa(true);
     if (checked && ((platform.key_name === 'hami' && isActive('eitaa')) || (platform.key_name === 'eitaa' && isActive('hami')))) {
-      toast.error('امکان فعال‌سازی همزمان حامی و ایتا وجود ندارد.');
+      toast.error('امکان فعال‌سازی همزمان پیام‌رسان پذیرش۲۴ و ایتا وجود ندارد.');
       return;
     }
     setChannel(platform.Id, { ...current, is_active: checked });
@@ -150,11 +150,11 @@ export const OnlineChannelsPanel = ({ sectionTitle }: Props) => {
     const hamiActive = isActive('hami');
     const eitaaActive = isActive('eitaa');
     if (!hamiActive && !eitaaActive) {
-      toast.error('حداقل یکی از پیام‌رسان‌های حامی یا ایتا باید فعال باشد.');
+      toast.error('حداقل یکی از پیام‌رسان‌های پذیرش۲۴ یا ایتا باید فعال باشد.');
       return false;
     }
     if (hamiActive && eitaaActive) {
-      toast.error('فعال‌سازی همزمان حامی و ایتا مجاز نیست.');
+      toast.error('فعال‌سازی همزمان پیام‌رسان پذیرش۲۴ و ایتا مجاز نیست.');
       return false;
     }
     for (const platform of ordered) {
@@ -257,7 +257,7 @@ export const OnlineChannelsPanel = ({ sectionTitle }: Props) => {
               {showEitaaHint && (
                 <span className="block">
                   <strong className="font-medium text-[#555]">نکته مهم:</strong> امکان استفاده از ایتا حداکثر تا پایان مرداد ۱۴۰۵ فعال است و
-                  پس از آن، ویزیت‌های آنلاین فقط از طریق پیام‌رسان حامی انجام می‌شود.
+                  پس از آن، ویزیت‌های آنلاین فقط از طریق پیام‌رسان پذیرش۲۴ انجام می‌شود.
                 </span>
               )}
               {error && (
