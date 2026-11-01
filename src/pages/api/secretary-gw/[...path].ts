@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
+import { allow, clientIp, INVITE_LIMIT, IP_LIMIT, USER_LIMIT } from '@/modules/doctorPanel/secretary/server/rateLimit';
 import { decide, pickFields } from '@/modules/doctorPanel/secretary/server/allowlist';
 import { SecretaryConfigError } from '@/modules/doctorPanel/secretary/server/errors';
 import { resolveCaller } from '@/modules/doctorPanel/secretary/server/identity';
@@ -33,8 +34,10 @@ const readBody = async (req: NextApiRequest): Promise<Buffer | undefined> => {
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
 
+  if (!allow(`ip:${clientIp(req)}`, IP_LIMIT)) return res.status(429).json({ message: 'too_many_requests' });
   const caller = await resolveCaller(req);
   if (!caller) return res.status(401).json({ message: 'unauthorized' });
+  if (!allow(`user:${caller.userId}:[...path].ts`, USER_LIMIT)) return res.status(429).json({ message: 'too_many_requests' });
 
   const doctorId = String(req.headers[SECRETARY_DOCTOR_HEADER] ?? '');
   if (!/^\d+$/.test(doctorId)) return res.status(400).json({ message: 'doctor_required' });
