@@ -98,7 +98,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
     // ---- the painted layers above the video get their background on a holed child div ----
     const holderOf = (el) => {
-      for (let n = el; n && n !== root; n = n.parentElement) {
+      // from the parent: the waiting pale box is the bit's own background, not a layer to cut through
+      for (let n = el.parentElement; n && n !== root; n = n.parentElement) {
         if (n.classList.contains("message-item__bubble") || n.dataset.drmBg) return n; // (ours is transparent now)
         if (painted(getComputedStyle(n).backgroundColor)) return n;
       }
