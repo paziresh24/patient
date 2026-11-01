@@ -40,6 +40,13 @@ MAX_NOTE_CHARS = 30000
 VERDICTS = ("READY", "NEEDS_WORK", "BLOCKING")
 T0 = time.time()
 RUNNING_TASK = {"id": ""}
+STYLE = (
+    "سبک نوشتهٔ بازبینی: مثل یک همکار دلسوز و باتجربه که قرار است مرجها را بازبینی کند و رودررو بازخورد می‌دهد بنویس، نه مثل گزارش قالبی. "
+    "خط اول فقط حکم (READY یا NEEDS_WORK یا BLOCKING) و یک عبارت کوتاه. بعد با فارسی ساده و روان بگو MR چه می‌کند (۱ تا ۲ جمله)؛ "
+    "هر مشکل را جداگانه با نام فایل و محل (خط یا تابع)، اینکه دقیقاً چه چیزی می‌شکند یا چه خطری دارد و یک پیشنهاد مشخص برای اصلاح بده؛ "
+    "بعد نکته‌های کم‌اهمیت‌تر و آخر جمع‌بندی که مرج شود یا نه. بدون عنوان‌های قالبی و بدون ایموجی ردیفی. "
+    "اگر مشکلی نبود، صریح و کوتاه بگو چه چیزی را بررسی کردی و چرا مطمئنی."
+)
 
 
 class Unavailable(Exception):
@@ -159,9 +166,10 @@ def ask_agent(message: str, message_id: str) -> str:
 
 
 def build_prompt(mr: dict) -> str:
-    # How to review (format, verdict line, risk rules, repo conventions) lives in the review agent's own
-    # knowledge, not in this repo: CI only says which MR and which commit.
-    return f"Review this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n"
+    # How to review (verdict line, risk rules, repo conventions) lives in the review agent's own knowledge,
+    # not in this repo: CI says which MR and which commit, plus how the note should read (a human tone).
+    # Drop STYLE once the agent's own knowledge says the same.
+    return f"Review this merge request (patient CI): {mr['web_url']}\nHead commit: {mr['sha']}\n\n{STYLE}\n"
 
 
 def verdict_of(answer: str) -> str:
