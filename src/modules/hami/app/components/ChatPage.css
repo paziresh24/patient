@@ -92,15 +92,11 @@
 .chat-page .hami-drm {
   white-space: nowrap;
 }
-/* until the first picture is up: a pale box. text-fill, not color: the hook reads the real colour */
-.chat-page[data-drm-pending] :is(.hami-drm, [data-drm-header]) {
-  -webkit-text-fill-color: transparent;
-  background: rgba(100, 116, 139, 0.14);
-  border-radius: 4px;
-}
+/* the video's text is already under the plain text when this turns on: a cross-fade, no jump */
 .chat-page [data-drm-live="on"] {
   color: transparent !important;
   filter: none !important;
+  transition: color 180ms linear;
 }
 .chat-page .hami-drm-wrap {
   position: absolute;

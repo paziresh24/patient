@@ -13,28 +13,28 @@ import { encryptSample, hex, initSegment, mediaSegment } from "../utils/drmLive/
  *
  * The video lies under the message list (inside it, so it scrolls with the bubbles — no lag) and
  * is only as tall as the bits near the screen need: a strip for the header's name alone, taller
- * when a message with bits comes near, a strip again a moment after it has gone. The painted layers
- * above it (each bubble's background, the header pill) get holes exactly where the bits are; the
- * bits' own text turns transparent. A new frame is made only when the layout changes or a bit nears
- * the video's edge; each frame also keeps the bits' picture for the video's previous place, so the
- * moment the video moves never shows a wrong or empty hole. A change of size cannot keep that: the
- * bits are pale boxes for that moment. The header's name is drawn for one scroll position: while
- * the list moves it is plain text, and the video takes it back when it stops.
+ * when a message with bits comes near. The painted layers above it (each bubble's background, the
+ * header pill) get holes exactly where the bits are; the bits' own text turns transparent. A new
+ * frame is made only when the layout changes or a bit nears the video's edge; each frame also keeps
+ * the bits' picture for the video's previous place, so the moment the video moves never shows a
+ * wrong or empty hole. A change of size cannot keep that: the bits are plain text for that moment,
+ * so a smaller size waits until the list is moving with no bit on screen, when nobody can see it.
+ * The header's name is drawn for one scroll position: while the list moves it is plain text, and
+ * the video takes it back when it stops.
  *
- * Until the first picture is up the bits are only pale boxes (data-drm-pending), so no screenshot
- * catches them plain. The key, the DRM access and the license outlive a chat: only the first chat
- * of a page pays for them. Anything missing (no hardware DRM, no WebCodecs, a failure) shows the
- * plain text.
+ * Reading comes first: every bit is plain text from the first frame, and the video takes it over
+ * (a short cross-fade, ChatPage.css) when its picture is up. So until then a screenshot does catch
+ * it. The key, the DRM access and the license outlive a chat: only the first chat of a page pays
+ * for them. Anything missing (no hardware DRM, no WebCodecs, a failure) stays plain text.
  */
 const FPS = 30;
-const BITRATE = 10_000_000;
-const PENDING_CAP_MS = 8000;
+const BITRATE = 40_000_000; // one picture stays on screen for long: it must read as sharp as the page
 const LICENSE = "https://cwip-shaka-proxy.appspot.com/no_auth";
 const BITS = ".message-item__bubble span.hami-drm, [data-drm-header]";
 const PAD = 4;
-// heights the video can have (device pixels): few, because changing one is visible
-const TIERS = [128, 256, 512, 1024, 2048, 4096];
-const SHRINK_AFTER_MS = 1500;
+// heights the video can have (device pixels): few, because changing one costs a moment of plain text
+const TIERS = [128, 1024, 2048, 4096];
+const SHRINK_AFTER_MS = 5000;
 
 const toFa = (t) => t.replace(/[0-9]/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const ring = (x, y, w, h) => `M${x.toFixed(2)} ${y.toFixed(2)}H${(x + w).toFixed(2)}V${(y + h).toFixed(2)}H${x.toFixed(2)}Z`;
@@ -90,11 +90,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
     let alive = true;
     const cleanups = [];
-    const showPlain = () => {
-      delete root.dataset.drmPending;
-    };
-    root.dataset.drmPending = "";
-    const pendingTimer = window.setTimeout(showPlain, PENDING_CAP_MS);
     const holders = new Map(); // painted layer above the video → { bg: inserted div, restore }
     const colorOf = new WeakMap(); // a bit's colour, read before its text turned transparent
     const cutRows = new Set(); // message rows cut under the header's name
@@ -103,7 +98,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
 
     // ---- the painted layers above the video get their background on a holed child div ----
     const holderOf = (el) => {
-      // from the parent: the waiting pale box is the bit's own background, not a layer to cut through
       for (let n = el.parentElement; n && n !== root; n = n.parentElement) {
         if (n.classList.contains("message-item__bubble") || n.dataset.drmBg) return n; // (ours is transparent now)
         if (painted(getComputedStyle(n).backgroundColor)) return n;
@@ -227,8 +221,14 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const session = shared.keys.createSession();
         shared.session = session;
         session.addEventListener("message", async (m) => {
-          const res = await fetch(LICENSE, { method: "POST", body: m.message });
-          await session.update(await res.arrayBuffer());
+          try {
+            const res = await fetch(LICENSE, { method: "POST", body: m.message });
+            await session.update(await res.arrayBuffer());
+          } catch (err) {
+            // no license: the bits stay plain and the next try starts clean
+            keysReady = null;
+            fail(err);
+          }
         });
         await session.generateRequest(e.initDataType, e.initData);
       };
@@ -358,7 +358,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             ctx.direction = rtl ? "rtl" : "ltr";
             ctx.textAlign = rtl ? "right" : "left";
             ctx.textBaseline = "alphabetic";
-            ctx.fillText(toFa(it.text), rtl ? it.x + it.w : it.x, it.base);
+            // on a whole device pixel, where the page's own text sits: else the switch to video shows
+            ctx.fillText(toFa(it.text), rtl ? it.x + it.w : it.x, Math.round((it.base - top) * dpr) / dpr + top);
             ctx.restore();
           }
         }
@@ -400,8 +401,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
             cutRows.add(row);
           }
         }
-        window.clearTimeout(pendingTimer);
-        showPlain();
         const on = new Set(L.items.filter((i) => (headerOn || !i.inHeader) && !i.hidden).map((i) => i.el));
         // a bit the video does not draw right now (not ready yet, outside the window, the header's
         // name while the list moves) is just plain text: the switch either way is invisible
@@ -416,7 +415,6 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         for (const row of cutRows) row.style.clipPath = "";
         cutRows.clear();
         headerShown = false;
-        root.dataset.drmPending = "";
         root.querySelectorAll("[data-drm-live]").forEach((el) => setState(el, null));
       };
 
@@ -431,7 +429,9 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       let initDone = false;
       let frameH = 0;
       let resizing = false;
+      let lastResizeAt = 0;
       let lastScrollAt = 0;
+      let touching = false;
       let lastScrollTop = list.scrollTop;
       let velocity = 0;
       let tickNo = 0;
@@ -455,9 +455,10 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const a = performance.now();
         if (L.H !== frameH) {
           resizing = true;
+          lastResizeAt = a;
           closeHoles();
           if (encoder.state === "configured") await encoder.flush();
-          encoder.configure({ codec: CODEC, width: W, height: L.H, bitrate: BITRATE, framerate: FPS, avc: { format: "avc" }, latencyMode: "realtime" });
+          encoder.configure({ codec: CODEC, width: W, height: L.H, bitrate: BITRATE, framerate: FPS, avc: { format: "avc" }, latencyMode: "realtime", contentHint: "text" });
           canvas.height = L.H;
           frameH = L.H;
           avcC = null;
@@ -491,11 +492,12 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       };
 
       // what must be inside the video: the bits on screen and half a screen around it (more on the
-      // side it is moving to). The header's name only when the list is still: it is plain otherwise
+      // side it is moving to). The header's name only when the list is still: it is plain otherwise.
+      // Still, nothing above the screen: a video that starts above it reads softer than the page's text
       const needed = (withHeader) => {
         const vh = list.clientHeight;
         const ahead = velocity * 400;
-        const from = list.scrollTop - vh / 2 + Math.min(0, ahead);
+        const from = list.scrollTop - (withHeader ? 0 : vh / 2) + Math.min(0, ahead);
         const to = list.scrollTop + vh * 1.5 + Math.max(0, ahead);
         const mr = origin();
         let top = Infinity;
@@ -512,17 +514,27 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         }
         return bottom > top ? { top, bottom } : null;
       };
+      const bitOnScreen = () => {
+        const r = list.getBoundingClientRect();
+        for (const el of root.querySelectorAll('[data-drm-live="on"]:not([data-drm-header])')) {
+          const b = el.getBoundingClientRect();
+          if (b.bottom > r.top && b.top < r.bottom) return true;
+        }
+        return false;
+      };
       const tierOf = (n) => TIERS.find((t) => t >= (n.bottom - n.top) * dpr) ?? TIERS.at(-1);
-      const fits = (n, L) => !n || (n.top >= L.winTop && n.bottom <= L.winTop + L.winH);
+      // (a box of the largest size cannot do better than it did)
+      const fits = (n, L) => !n || (L.H === TIERS.at(-1) && (n.bottom - n.top) * dpr >= L.H) || (Math.max(0, n.top) >= L.winTop - 0.5 && n.bottom <= L.winTop + L.winH + 0.5);
       // the box for what is needed; a box already bigger keeps its size until it is shrunk on purpose
       const targetBox = (n, keepH) => {
         const H = Math.max(n ? tierOf(n) : TIERS[0], keepH || 0);
         const winH = H / dpr;
         const n2 = n || { top: list.scrollTop, bottom: list.scrollTop };
         const slack = winH - (n2.bottom - n2.top);
-        const lean = Math.max(-slack / 2, Math.min(slack / 2, velocity * 400));
+        const lean = velocity ? Math.max(-slack / 2, Math.min(slack / 2, velocity * 400)) : slack / 2;
         const maxTop = Math.max(0, fitWrap() - winH);
-        return { top: Math.max(0, Math.min(maxTop, Math.round(n2.top - slack / 2 + lean))), H };
+        // on a whole device pixel: else the picture is resampled and reads softer than the page's text
+        return { top: Math.floor(Math.max(0, Math.min(maxTop, n2.top - slack / 2 + lean)) * dpr) / dpr, H };
       };
 
       // only a frame the video reports as PRESENTED counts: going by currentTime alone opened the
@@ -533,18 +545,26 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         pendingL = null;
         shownL = L;
         placing = true;
-        // move the video and open the new holes well after the frame is up: until then the
-        // frame's copies keep every open hole right at the old place
+        // move the video well after the frame is up: until then the frame's copies keep every open
+        // hole right at the old place. Then the new holes, well after the move: the secure layer
+        // follows the page a few frames late, and a hole opened with the move shows the wrong part
         window.setTimeout(() => {
-          placing = false;
-          if (!live() || shownL !== L) return;
+          if (!live() || shownL !== L) {
+            placing = false;
+            return;
+          }
+          if (placedL?.H === L.H && placedL.winTop !== L.winTop) applyHoles(placedL, false); // (the header's has no copy)
           video.style.height = `${L.winH}px`;
           video.style.transform = `translateY(${L.winTop}px)`;
-          placedL = L;
-          resizing = false;
-          const still = performance.now() - lastScrollAt > 120;
-          applyHoles(L, still && Math.abs(list.scrollTop - L.scrollTop) < 0.5);
-          stats.reveals.push(Math.round(performance.now() - L.madeAt));
+          window.setTimeout(() => {
+            placing = false;
+            if (!live() || shownL !== L) return;
+            placedL = L;
+            resizing = false;
+            const still = performance.now() - lastScrollAt > 120 && !touching;
+            applyHoles(L, still && Math.abs(list.scrollTop - L.scrollTop) < 0.5);
+            stats.reveals.push(Math.round(performance.now() - L.madeAt));
+          }, 100);
         }, 120);
       };
       if (video.requestVideoFrameCallback) {
@@ -562,21 +582,23 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         tickNo++;
         try {
           if (dirty && tickNo % 6 === 0) fitWrap(); // new messages, images that loaded
-          const still = performance.now() - lastScrollAt > 120;
+          const still = performance.now() - lastScrollAt > 120 && !touching;
+          if (still) velocity = 0; // or the box leans away from a list that has stopped
           let want = null;
           if (!shownL && !pendingL) want = targetBox(needed(true));
           else if (!pendingL && !placing) {
             const L = shownL;
             if (!still) {
-              const n = tickNo % 3 === 0 ? needed(false) : null;
-              if (!fits(n, L)) want = targetBox(n, L.H);
-            } else if (dirty && tickNo % 3 === 0) {
+              if (tickNo % 3 === 0) {
+                const n = needed(false);
+                // sized for the header's name too: it comes back when the list stops, and that must not resize
+                if (!fits(n, L)) want = targetBox(n, Math.max(L.H, tierOf(needed(true))));
+                else if ((n ? tierOf(n) < L.H : L.H > TIERS[0]) && performance.now() - lastResizeAt > SHRINK_AFTER_MS && !bitOnScreen()) want = targetBox(n);
+              }
+            } else if ((dirty || (!headerShown && L.headerIn)) && tickNo % 3 === 0) {
               dirty = false;
               const n = needed(true);
               if (!fits(n, L) || plan({ top: L.winTop, H: L.H }).key !== L.key || Math.abs(list.scrollTop - L.scrollTop) >= 0.5) want = targetBox(n, L.H);
-            } else if (tickNo % 30 === 0 && performance.now() - lastScrollAt > SHRINK_AFTER_MS) {
-              const n = needed(true);
-              if (n ? tierOf(n) < L.H : L.H > TIERS[0]) want = targetBox(n);
             }
           }
           // the frame came up while the list was still moving: nothing else would give the header back
@@ -616,6 +638,23 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       };
       list.addEventListener("scroll", onScroll, { passive: true });
       cleanups.push(() => list.removeEventListener("scroll", onScroll));
+      // a finger scrolls off the main thread: the list moves before any scroll event, with the
+      // header's hole still open on it. So the name turns plain as soon as a finger is down
+      const onTouchStart = () => {
+        touching = true;
+        if (placedL && !resizing && headerShown) applyHoles(placedL, false);
+      };
+      const onTouchEnd = (e) => {
+        touching = e.touches.length > 0;
+      };
+      list.addEventListener("touchstart", onTouchStart, { passive: true });
+      list.addEventListener("touchend", onTouchEnd, { passive: true });
+      list.addEventListener("touchcancel", onTouchEnd, { passive: true });
+      cleanups.push(() => {
+        list.removeEventListener("touchstart", onTouchStart);
+        list.removeEventListener("touchend", onTouchEnd);
+        list.removeEventListener("touchcancel", onTouchEnd);
+      });
       cleanups.push(() => {
         try {
           if (ms.readyState === "open") ms.endOfStream();
@@ -640,14 +679,11 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       sessionNo++; // the failed session's pending steps stop
       cleanups.splice(0).reverse().forEach((fn) => fn());
       if (alive && ++attempts <= 2) retryTimer = window.setTimeout(() => start().catch(fail), 1500 * attempts);
-      else showPlain();
     };
     start().catch(fail);
     return () => {
       alive = false;
       window.clearTimeout(retryTimer);
-      window.clearTimeout(pendingTimer);
-      showPlain();
       cleanups.splice(0).reverse().forEach((fn) => fn());
     };
   }, [rootRef, enabled]);
