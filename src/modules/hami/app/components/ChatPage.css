@@ -66,26 +66,6 @@
 }
 
 
-/* آزمایشی (حریم خصوصی): وقتی صفحه از دید خارج می‌شود (فوکوس رفت یا پشت صفحه رفت) فقط
-   هویت بیمار تار می‌شود: عکس و نام و مشخصات در هدر، عکس کنار پیام‌ها، تکه‌های هویتی متن پیام
-   (نام بیمار، عدد ۵ رقم به بالا، ایمیل؛ utils/sensitiveText.js) و عکس و ویدیوی داخل پیام.
-   خود پیام‌ها خوانا می‌مانند. بدون انیمیشن تا تصویر «برنامه‌های اخیر» هم تار ثبت شود. */
-.chat-page[data-privacy-blur] :is(
-  .chat-header__avatar-wrap,
-  .chat-header__info-pill,
-  .message-item__avatar,
-  .message-item__attachments img,
-  .message-item__attachments video,
-  .video-thumbnail-poster
-) {
-  filter: blur(9px);
-  transition: none;
-}
-.chat-page[data-privacy-blur] .hami-sensitive {
-  filter: blur(5px);
-  transition: none;
-}
-
 /* آزمایشی: کد ملی با ویدیوی محافظت‌شده (useDrmTextSpans). روی صفحه عدد دیده می‌شود، در اسکرین‌شات مستطیل سیاه */
 /* trial: the live protected video draws these (hooks/useDrmLiveLayer) */
 /* one line each: a bit broken over two lines cannot be drawn by the video */
@@ -95,7 +75,6 @@
 /* the video's text is already under the plain text when this turns on: a cross-fade, no jump */
 .chat-page [data-drm-live="on"] {
   color: transparent !important;
-  filter: none !important;
   transition: color 180ms linear;
 }
 .chat-page .chat-header__avatar[data-drm-live="on"] {

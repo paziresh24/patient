@@ -1467,8 +1467,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     () => extractResolvedMarker(rawBodyText),
     [rawBodyText]
   );
-  // تکه‌های هویتی متن (نام بیمار، عدد ۵ رقم به بالا، ایمیل) علامت می‌خورند تا وقتی صفحه از دید
-  // خارج شد فقط همان‌ها تار شوند (usePrivacyBlur، ChatPage.css)
+  // تکه‌های هویتی متن (نام بیمار، عدد ۵ رقم به بالا) را لایهٔ DRM می‌کشد (useDrmLiveLayer)
   const sensitiveWords = useMemo(
     () => sensitiveNameWords([ticket?.owner?.full_name, ticket?.owner?.name, ticket?.owner?.first_name, ticket?.owner?.last_name]),
     [ticket?.owner?.full_name, ticket?.owner?.name, ticket?.owner?.first_name, ticket?.owner?.last_name]

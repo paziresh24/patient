@@ -310,7 +310,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         const items = [];
         for (const el of root.querySelectorAll(BITS)) {
           const rects = el.getClientRects();
-          if (rects.length !== 1) continue; // wrapped over two lines: stays plain (blurs on hide)
+          if (rects.length !== 1) continue; // wrapped over two lines: stays plain
           const r = rects[0];
           if (!r.width || !r.height) continue;
           if (!drawable(el)) continue;
