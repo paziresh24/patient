@@ -38,6 +38,7 @@ import { installAudioUnlock, startRingtone, stopRingtone, unlockAudio } from "./
 import { TAB_ID, openTabSync } from "./tabSync";
 import { CALL_RING_TIMEOUT_MS, VoiceCallContext, openSafeCall as openSafeCallEvent } from "./voiceCallContext";
 import VoiceCallOverlay from "./VoiceCallOverlay";
+import { isNewAppShell } from "@/common/utils/newAppShell";
 import { toUserMessage } from "../utils/userMessage";
 
 const IDLE = { phase: "idle", autoAnswer: false, peerAvatar: "" };
@@ -148,6 +149,27 @@ function routeNativeAudio(to) {
     leavingForApp = true;
     window.setTimeout(() => { leavingForApp = false; }, 3000);
     window.location.href = `p24push://call/route?tag=${encodeURIComponent(tag)}&to=${encodeURIComponent(to)}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
+/**
+ * تماس‌گیرنده اعلانی نگرفته و تگ p24call ندارد؛ پس اپ تماس او را نمی‌شناخت و بلندگو/قطع از اپ کار نمی‌کرد.
+ * وقتی تماس او وصل شد از اپ می‌خواهیم برایش همان تماس نیتیو را بسازد و همان تگ را نگه می‌داریم.
+ * (اپ‌های قدیمی لینک را نادیده می‌گیرند و دکمهٔ بلندگو مثل قبل پنهان می‌ماند)
+ */
+function startNativeCallForCaller(callId, name) {
+  if (callId == null || nativeCallTag()) return false;
+  try {
+    if (!isNewAppShell()) return false;
+    const tag = `out-${callId}`;
+    window.sessionStorage.setItem(NATIVE_TAG_KEY, tag);
+    leavingForApp = true;
+    window.setTimeout(() => { leavingForApp = false; }, 3000);
+    window.location.href = `p24push://call/start?tag=${encodeURIComponent(tag)}&name=${encodeURIComponent(name || "")}`;
     return true;
   } catch {
     return false;
@@ -1102,6 +1124,17 @@ export default function VoiceCallProvider({ children }) {
       // ignore
     }
   }, [update]);
+
+
+  // تماس‌گیرنده: وقتی وصل شد، تماس نیتیو اپ را بسازیم تا بلندگو/مسیر صدا/قطع برای او هم کار کند
+  const callerNativeStartedRef = useRef(null);
+  useEffect(() => {
+    if (state.phase !== "active" || state.direction !== "out") return;
+    const id = state.call?.id;
+    if (id == null || callerNativeStartedRef.current === id) return;
+    callerNativeStartedRef.current = id;
+    if (startNativeCallForCaller(id, state.peerName)) update({ speakerSupported: true });
+  }, [state.phase, state.direction, state.call?.id, state.peerName, update]);
 
   const resumeAudio = useCallback(() => {
     unlockAudio();

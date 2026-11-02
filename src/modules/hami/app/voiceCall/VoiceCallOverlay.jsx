@@ -111,7 +111,7 @@ function RoundButton({ icon, label, onClick, variant = "", pressed, compact = fa
       type="button"
       className={cn(
         "group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90",
-        compact && "min-w-0 flex-1 gap-1.5 text-xs leading-4"
+        compact && "w-[84px] min-w-0 gap-1.5 text-xs leading-4"
       )}
       onClick={onClick}
       aria-label={label}
@@ -120,7 +120,7 @@ function RoundButton({ icon, label, onClick, variant = "", pressed, compact = fa
       <span
         className={cn(
           "flex size-[72px] items-center justify-center rounded-full bg-white/15 group-aria-pressed:bg-white group-aria-pressed:text-[#0b1220]",
-          compact && "!size-[60px] shrink-0",
+          compact && "!size-16 shrink-0",
           variant === "danger" && "bg-[#e5383b]",
           variant === "success" && "bg-[#22c35e]"
         )}
@@ -309,7 +309,6 @@ export default function VoiceCallOverlay({
     );
   } else {
     const active = state.phase === "active";
-    const compactControls = active && video;
     const statusText =
       state.phase === "outgoing"
         ? "در حال زنگ خوردن…"
@@ -383,37 +382,31 @@ export default function VoiceCallOverlay({
           </>
         }
       >
-        <div className={cn("relative z-[2] mb-6 flex w-full max-w-[360px] justify-center", compactControls ? "gap-2" : "gap-7")}>
+        <div className="relative z-[2] mb-6 flex w-full max-w-[360px] flex-col items-center gap-8">
           {active && (
-            <RoundButton
-              compact={compactControls}
-              icon={state.muted ? "mic-off" : "mic"}
-              label={state.muted ? "وصل صدا" : "قطع صدا"}
-              pressed={!!state.muted}
-              onClick={onToggleMute}
-            />
+            <div className="flex w-full justify-center gap-6">
+              <RoundButton
+                compact
+                icon={state.muted ? "mic-off" : "mic"}
+                label={state.muted ? "وصل صدا" : "قطع صدا"}
+                pressed={!!state.muted}
+                onClick={onToggleMute}
+              />
+              {state.speakerSupported && (
+                <RoundButton compact icon="speaker" label="بلندگو" pressed={!!state.speaker} onClick={onToggleSpeaker} />
+              )}
+              {video && (
+                <RoundButton
+                  compact
+                  icon={state.camOn ? "cam" : "cam-off"}
+                  label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
+                  pressed={!state.camOn}
+                  onClick={onToggleCamera}
+                />
+              )}
+            </div>
           )}
-          {active && video && (
-            <RoundButton
-              compact={compactControls}
-              icon={state.camOn ? "cam" : "cam-off"}
-              label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
-              pressed={!state.camOn}
-              onClick={onToggleCamera}
-            />
-          )}
-          {state.phase !== "ended" && (
-            <RoundButton compact={compactControls} icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />
-          )}
-          {active && state.speakerSupported && (
-            <RoundButton
-              compact={compactControls}
-              icon="speaker"
-              label="بلندگو"
-              pressed={!!state.speaker}
-              onClick={onToggleSpeaker}
-            />
-          )}
+          {state.phase !== "ended" && <RoundButton icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />}
         </div>
       </CallScreenShell>
     );
