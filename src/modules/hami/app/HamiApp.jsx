@@ -23,6 +23,7 @@ import { warmPazireshAvatarCache } from "./utils/pazireshAvatarLoader";
 import { bootstrapPendingSendQueue } from "./utils/pendingSendQueue";
 import { applySplitListPaneWidthCssVar } from "./utils/splitListPaneWidth";
 import { startAutoEnter } from "./utils/autoEnter";
+import { startMicroFx } from "./utils/microFx";
 
 /** The messenger's shared shell; children is the current screen (a Next page). */
 export default function HamiApp({ children }) {
@@ -48,7 +49,13 @@ export default function HamiApp({ children }) {
   // the safety net of motion: whatever appears without an entrance of its own gets one
   useEffect(() => {
     if (!ready) return undefined;
-    return startAutoEnter(document.querySelector(".hami-root"));
+    const root = document.querySelector(".hami-root");
+    const stopEnter = startAutoEnter(root);
+    const stopFx = startMicroFx(root);
+    return () => {
+      stopEnter();
+      stopFx();
+    };
   }, [ready]);
 
   // keep the page's first frame up while saved chats are read (it used to be a blank white page)

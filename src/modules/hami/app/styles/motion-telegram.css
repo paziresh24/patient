@@ -185,6 +185,67 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 }
 .tg-tick-in { animation: tg-tick 420ms var(--tg-spring) both; transform-origin: 50% 60%; }
 
+/* ══ round 3 ══ */
+
+/* a number or badge that must keep its own transform (it is centred with translate): pops with the separate `scale` property */
+@keyframes tg-pop-s {
+  0% { opacity: 0; scale: 0.3; }
+  60% { opacity: 1; scale: 1.25; }
+  100% { opacity: 1; scale: 1; }
+}
+.tg-pop-s { animation: tg-pop-s 360ms var(--tg-spring) both; }
+
+/* the paper-clip turns into a cross under the finger, like Telegram's attach button */
+.hami-root [aria-label="پیوست فایل"], .hami-root [aria-label="افزودن پیوست"] { transition: rotate 220ms var(--tg-spring), scale 130ms var(--tg-smooth), background-color 160ms; }
+.hami-root [aria-label="پیوست فایل"]:active { rotate: 45deg; }
+
+/* the writing field lights up softly while you type */
+.hami-root form .order-1.min-w-0.flex-1 { transition: box-shadow 260ms var(--tg-smooth), background-color 200ms; }
+.hami-root form:has(textarea:focus) .order-1.min-w-0.flex-1 { box-shadow: 0 0 0 2px rgba(59, 99, 255, 0.16), 0 6px 18px rgba(59, 99, 255, 0.12); }
+
+/* the recording dot beats, the mic button breathes while a voice is being recorded */
+@keyframes tg-beat {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: 0.55; }
+}
+.tg-rise .animate-pulse.rounded-full.bg-red-500 { animation: tg-beat 1s ease-in-out infinite; }
+
+/* the header avatar and the name give under the finger */
+.chat-header__user-avatar-btn { transition: scale 160ms var(--tg-spring); }
+.chat-header__user-avatar-btn:active { scale: 0.9; }
+.chat-header__info-pill { transition: scale 160ms var(--tg-smooth), background-color 160ms; }
+.chat-header__info-pill:active { scale: 0.97; }
+
+/* chat rows: the avatar leans in when the row is pressed */
+.hami-root [data-chat-row] [data-chat-avatar] { transition: scale 200ms var(--tg-spring); }
+.hami-root [data-chat-row]:active [data-chat-avatar] { scale: 1.08; }
+
+/* the unread badge breathes softly so a chat waiting for you catches the eye */
+@keyframes tg-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 99, 255, 0.35); }
+  50% { box-shadow: 0 0 0 5px rgba(59, 99, 255, 0); }
+}
+.hami-root [data-chat-row] [aria-label$="پیام خوانده‌نشده"] { animation: tg-pop 360ms var(--tg-spring) both, tg-breathe 2.8s ease-in-out 1s infinite; }
+
+/* the tabs' sliding pill is a little springier */
+.hami-root [role="tablist"] span.absolute { transition-timing-function: var(--tg-spring) !important; transition-duration: 320ms !important; }
+
+/* links and mentions inside a bubble light up when touched */
+.message-item__bubble a { transition: opacity 140ms; }
+.message-item__bubble a:active { opacity: 0.6; }
+
+/* a long menu list: its rows slide in one after another */
+@keyframes tg-menu-row {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.hami-root [role="menu"] > *, [role="menu"].animate-doctor-pop > * { animation: tg-menu-row 260ms var(--tg-smooth) backwards; }
+.hami-root [role="menu"] > *:nth-child(2) { animation-delay: 25ms; }
+.hami-root [role="menu"] > *:nth-child(3) { animation-delay: 50ms; }
+.hami-root [role="menu"] > *:nth-child(4) { animation-delay: 75ms; }
+.hami-root [role="menu"] > *:nth-child(5) { animation-delay: 100ms; }
+.hami-root [role="menu"] > *:nth-child(n + 6) { animation-delay: 125ms; }
+
 /* the text field breathes when focused */
 .hami-root textarea { transition: box-shadow 200ms, background-color 200ms; }
 
@@ -194,6 +255,7 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 @media (prefers-reduced-motion: reduce) {
   .message-item--appearing, .message-item--arriving, .tg-pop, .tg-rise, .tg-bar-in-down, .tg-bar-in-up,
   .tg-send-ready, .tg-chip, .tg-story-in, .chat-header__user-avatar-btn,
+  .tg-pop-s, .tg-rise .animate-pulse, .hami-root [role="menu"] > *, .hami-root [data-chat-row] [aria-label$="پیام خوانده‌نشده"],
   .tg-tick-in, .tg-sheet-stagger section, .hami-root section,
   .hami-root [role="menu"], .chat-settings__card, .chat-settings__title, .profile-hero > *, .chat-header__info-pill,
   .hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg,

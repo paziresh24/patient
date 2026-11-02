@@ -3510,7 +3510,7 @@ export default function ChatPage() {
                 <path d="M5 9l7 7 7-7" />
               </svg>
               {betaNewBelow.count > 0 ? (
-                <span className="absolute -top-2.5 left-1/2 min-w-[20px] -translate-x-1/2 rounded-full bg-primary px-1.5 text-center text-[12px] font-medium leading-5 text-white">
+                <span key={betaNewBelow.count} className="tg-pop-s absolute -top-2.5 left-1/2 min-w-[20px] -translate-x-1/2 rounded-full bg-primary px-1.5 text-center text-[12px] font-medium leading-5 text-white">
                   {betaNewBelow.count > 99 ? "99+" : betaNewBelow.count.toLocaleString("fa-IR")}
                 </span>
               ) : null}
