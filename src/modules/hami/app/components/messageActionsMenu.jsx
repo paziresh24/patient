@@ -8,7 +8,6 @@ import { useSheetHistory } from "@/common/hooks/useSheetHistory";
 
 export function isMobileMessageInteraction() {
   if (typeof window === "undefined") return false;
-  if (window.Capacitor?.isNativePlatform?.()) return true;
   // a touch screen, not a narrow window: with a mouse, right-click opens the menu at any width
   return window.matchMedia("(hover: none) and (pointer: coarse)").matches;
 }

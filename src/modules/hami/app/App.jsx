@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import Modal from "@/common/components/atom/modal";
-import { useLocation, useNavigate } from "./router";
+import { useLocation } from "./router";
 import { notifyBootShellReady } from "./utils/bootShell";
-import { leaveChat } from "./utils/chatReturn";
 import AuthGate from "./components/AuthGate";
 import { CurrentUserProvider, useCurrentUser } from "./context/CurrentUserContext";
 import { PresenceProvider } from "./context/PresenceContext";
@@ -15,7 +14,6 @@ import { NEED_TWO_FA_EVENT } from "./api/client";
 import GlobalExternalAlerts, { ExternalPushPreviewAnchor } from "./components/GlobalExternalAlerts";
 import ConnectionStatusBar from "./components/ConnectionStatusBar";
 import PushSubscriptionSync from "./components/PushSubscriptionSync";
-import NativePushRegistration from "./components/NativePushRegistration";
 import ShareTargetListener from "./components/ShareTargetListener";
 import PageTransition from "./components/motion/PageTransition";
 import VoiceCallProvider from "./voiceCall/VoiceCallProvider";
@@ -55,48 +53,6 @@ function ClarityIdentify() {
   return null;
 }
 
-function NativeTelegramBackBehavior() {
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!window.Capacitor?.isNativePlatform?.()) return;
-    const inChatRoute = /^\/chats\/[^/]+/.test(location.pathname);
-    if (!inChatRoute) return;
-
-    let removeListener = null;
-    let disposed = false;
-
-    import("@capacitor/app")
-      .then(({ App: CapacitorApp }) =>
-        CapacitorApp.addListener("backButton", () => {
-          if (window.history.state?.hamiOverlay) {
-            window.history.back();
-            return;
-          }
-          leaveChat(navigate);
-        })
-      )
-      .then((listener) => {
-        if (disposed) {
-          listener?.remove?.();
-          return;
-        }
-        removeListener = () => listener?.remove?.();
-      })
-      .catch(() => {
-        // Fail silently to avoid impacting navigation if plugin import fails.
-      });
-
-    return () => {
-      disposed = true;
-      removeListener?.();
-    };
-  }, [location.pathname, navigate]);
-
-  return null;
-}
-
 /**
  * Everything the messenger's screens share (auth, user, presence, calls, …). The screens themselves
  * are Next pages (pages/_/chats, pages/_/chats/[id], …) rendered as children; this stays mounted
@@ -104,23 +60,6 @@ function NativeTelegramBackBehavior() {
  */
 export default function App({ children }) {
   const [showTwoFaModal, setShowTwoFaModal] = useState(false);
-
-  useEffect(() => {
-    const isCapacitor = !!(window.Capacitor?.isNativePlatform());
-    if (isCapacitor) {
-      document.documentElement.classList.add("app-native-shell");
-      document.body.classList.add("app-native-shell");
-      import("./notifications/nativeNotifications").then(
-        ({ requestNativeNotificationPermission }) => {
-          requestNativeNotificationPermission();
-        }
-      );
-    }
-    return () => {
-      document.documentElement.classList.remove("app-native-shell");
-      document.body.classList.remove("app-native-shell");
-    };
-  }, []);
 
   useEffect(() => {
     const handler = () => setShowTwoFaModal(true);
@@ -133,11 +72,9 @@ export default function App({ children }) {
       <CurrentUserProvider>
       <ClarityIdentify />
       <PushSubscriptionSync />
-      <NativePushRegistration />
       <ShareTargetListener />
       <NotificationNavigation />
       <BootShellFallback />
-      <NativeTelegramBackBehavior />
       <GlobalExternalAlerts>
       <VoiceCallProvider>
       <PresenceProvider>

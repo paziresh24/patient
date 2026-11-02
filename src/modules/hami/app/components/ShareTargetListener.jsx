@@ -5,7 +5,6 @@ import {
   clearPendingShare,
   dispatchShareTargetApply,
   getPendingShare,
-  initNativeShareTargetListener,
   initPwaShareTargetListener,
 } from "../utils/shareTarget";
 
@@ -29,7 +28,6 @@ export default function ShareTargetListener() {
   const location = useLocation();
 
   useEffect(() => {
-    let nativeListener = null;
     let removePwaListener = null;
     let disposed = false;
 
@@ -37,23 +35,10 @@ export default function ShareTargetListener() {
       routeIncomingShare(navigate, payload);
     };
 
-    initNativeShareTargetListener(onReceived)
-      .then((handle) => {
-        if (disposed) {
-          handle?.remove?.();
-          return;
-        }
-        nativeListener = handle;
-      })
-      .catch((err) => {
-        console.error("Native share target listener failed:", err);
-      });
-
     removePwaListener = initPwaShareTargetListener(onReceived);
 
     return () => {
       disposed = true;
-      nativeListener?.remove?.();
       removePwaListener?.();
     };
   }, [navigate]);

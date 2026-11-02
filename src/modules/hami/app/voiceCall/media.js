@@ -3,8 +3,6 @@
  * اجازه‌ی میکروفون همین‌جا گرفته می‌شود تا اگر بسته است، تماسی زنگ نخورد و پیام روشن نشان داده شود.
  */
 
-import { ensureNativeMicrophonePermission, isNativeCapacitorPlatform } from "../utils/nativeMediaPermissions";
-
 /** تنظیمِ صدا برای گفت‌وگو: حذف پژواک، حذف نویز و تنظیم خودکار بلندی */
 export const VOICE_AUDIO_CONSTRAINTS = {
   echoCancellation: true,
@@ -55,12 +53,6 @@ export function cameraErrorText(err) {
  * خطا: MicError با متن فارسی.
  */
 export async function preflightMicrophone() {
-  if (isNativeCapacitorPlatform()) {
-    if (!(await ensureNativeMicrophonePermission())) {
-      throw new MicError("NotAllowedError", micErrorText({ name: "NotAllowedError" }));
-    }
-    return;
-  }
   if (typeof window !== "undefined" && window.isSecureContext === false) {
     throw new MicError("insecure", micErrorText({ name: "insecure" }));
   }

@@ -18,11 +18,7 @@ import {
   enqueueVoiceSend,
   retryPendingSend,
 } from "../utils/pendingSendQueue";
-import {
-  ensureNativeMicrophonePermission,
-  isMobileWebOrNative,
-  isNativeCapacitorPlatform,
-} from "../utils/nativeMediaPermissions";
+import { isMobileWebOrNative } from "../utils/mobileWeb";
 import ChatPageComposeIndicators from "./ChatPageComposeIndicators";
 import ClinicalCopilotSuggestions from "./ClinicalCopilotSuggestions";
 import VoiceRecordingPanel from "./VoiceRecordingPanel";
@@ -411,34 +407,6 @@ function createOptimisticMessage(
     _uploadProgress: 0,
     _clientSendId: clientSendId,
   };
-}
-
-function isNativeUserCancelled(err) {
-  const message = String(err?.message || "").toLowerCase();
-  const code = String(err?.code || "");
-  return (
-    message.includes("cancel") ||
-    message.includes("لغو") ||
-    code.includes("Cancelled") ||
-    code.includes("0006") ||
-    code.includes("0020")
-  );
-}
-
-async function nativePhotoToFile(photo) {
-  const source = photo?.webPath || photo?.path || photo?.uri;
-  if (!source) return null;
-  const response = await fetch(source);
-  const blob = await response.blob();
-  const extFromFormat = photo.format ? `.${String(photo.format).toLowerCase()}` : "";
-  const inferredExt = blob.type?.split("/")?.[1] ? `.${blob.type.split("/")[1]}` : "";
-  const filename =
-    photo.path?.split("/").pop() ||
-    `image-${Date.now()}${extFromFormat || inferredExt || ".jpg"}`;
-  return new File([blob], filename, {
-    type: blob.type || "image/jpeg",
-    lastModified: Date.now(),
-  });
 }
 
 const QUICK_REPLIES_KEY = "hami:quick-replies";
@@ -1160,70 +1128,6 @@ export default function ReplyForm({
     };
   }, [onFileSelected, editingMessage?.id]);
 
-  const openNativeGalleryPicker = useCallback(async () => {
-    if (editingMessage?.id) return;
-    try {
-      const { Camera } = await import("@capacitor/camera");
-      const remainingSlots = Math.max(0, MAX_FILES - uploadedFiles.length);
-      if (remainingSlots <= 0) {
-        showErrorToast("حداکثر تعداد فایل‌ها " + MAX_FILES + " است.");
-        return;
-      }
-
-      await Camera.requestPermissions({ permissions: ["photos"] });
-      const result = await Camera.pickImages({
-        quality: 90,
-        limit: remainingSlots,
-      });
-
-      const pickedFiles = [];
-      for (const photo of result?.photos || []) {
-        const file = await nativePhotoToFile(photo);
-        if (file && file.size <= MAX_FILE_SIZE) {
-          pickedFiles.push(file);
-        }
-      }
-
-      if (pickedFiles.length > 0) {
-        setUploadedFiles((prev) => [...prev, ...pickedFiles].slice(0, MAX_FILES));
-      }
-    } catch (err) {
-      if (isNativeUserCancelled(err)) return;
-      console.error("Native gallery picker failed:", err);
-      showErrorToast("باز کردن گالری ممکن نبود.");
-    }
-  }, [editingMessage?.id, uploadedFiles.length]);
-
-  const openNativeCamera = useCallback(async () => {
-    if (editingMessage?.id) return;
-    try {
-      const { Camera } = await import("@capacitor/camera");
-      const remainingSlots = Math.max(0, MAX_FILES - uploadedFiles.length);
-      if (remainingSlots <= 0) {
-        showErrorToast("حداکثر تعداد فایل‌ها " + MAX_FILES + " است.");
-        return;
-      }
-
-      await Camera.requestPermissions({ permissions: ["camera"] });
-      const result = await Camera.takePhoto({
-        quality: 90,
-        correctOrientation: true,
-      });
-
-      const file = await nativePhotoToFile(result);
-      if (!file) return;
-      if (file.size > MAX_FILE_SIZE) {
-        showErrorToast(fileTooLargeMessage(file));
-        return;
-      }
-      setUploadedFiles((prev) => [...prev, file].slice(0, MAX_FILES));
-    } catch (err) {
-      if (isNativeUserCancelled(err)) return;
-      console.error("Native camera failed:", err);
-      showErrorToast("باز کردن دوربین ممکن نبود.");
-    }
-  }, [editingMessage?.id, uploadedFiles.length]);
-
   // پیام ویدیویی از منوی پیوست شروع می‌شود، نه از دکمه‌ی میکروفون (پایین تعریف می‌شود)
   const startLockedVideoNoteRef = useRef(null);
 
@@ -1260,15 +1164,6 @@ export default function ReplyForm({
   const startRecording = useCallback(async () => {
     try {
       recordingChunksRef.current = [];
-      if (isNativeCapacitorPlatform()) {
-        const granted = await ensureNativeMicrophonePermission();
-        if (!granted) {
-          showErrorToast(
-            "دسترسی به میکروفون مجاز نیست. لطفاً در تنظیمات اپ دسترسی را فعال کنید."
-          );
-          return;
-        }
-      }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioStreamRef.current = stream;
       setRecordingStream(stream);
@@ -1354,9 +1249,7 @@ export default function ReplyForm({
         err.name === "PermissionDeniedError"
       ) {
         showErrorToast(
-          isNativeCapacitorPlatform()
-            ? "دسترسی به میکروفون مجاز نیست. لطفاً در تنظیمات اپ دسترسی را فعال کنید."
-            : "دسترسی به میکروفون مجاز نیست. لطفاً در تنظیمات مرورگر دسترسی را فعال کنید."
+          "دسترسی به میکروفون مجاز نیست. لطفاً در تنظیمات مرورگر دسترسی را فعال کنید."
         );
       } else if (
         err.name === "NotFoundError" ||
@@ -3156,13 +3049,9 @@ export default function ReplyForm({
                 keepOriginalPickRef.current = true;
                 galleryInputRef.current?.click();
               }}
-              onCamera={async () => {
+              onCamera={() => {
                 setAttachSheetOpen(false);
-                if (isNativeCapacitorPlatform()) {
-                  await openNativeCamera();
-                } else {
-                  cameraInputRef.current?.click();
-                }
+                cameraInputRef.current?.click();
               }}
               onVideoCamera={() => {
                 setAttachSheetOpen(false);

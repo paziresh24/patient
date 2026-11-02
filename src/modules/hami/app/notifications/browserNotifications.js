@@ -23,14 +23,10 @@ export async function ensureNotificationPermission() {
 }
 
 /**
- * فعال‌سازی Push (native یا Web Push) — در native از Capacitor، در web از service worker.
+ * فعال‌سازی Web Push (service worker).
  * @returns {Promise<"granted"|"denied"|"unsupported"|"unavailable"|"failed"|string>}
  */
 export async function enablePushNotifications() {
-  const { isNativeNotificationSupported, requestNativeNotificationPermission } = await import("./nativeNotifications");
-  if (isNativeNotificationSupported()) {
-    return requestNativeNotificationPermission();
-  }
   const { enableWebPushNotifications } = await import("../push/webPush");
   return enableWebPushNotifications();
 }
@@ -46,21 +42,9 @@ export async function showBrowserNotification({
   ticketId,
   onClick,
 }) {
-  const { isNativeNotificationSupported, showNativeNotification } = await import("./nativeNotifications");
   const plainTitle = stripHtml(title || ticketTitle) || "پیام جدید";
   const plainBody = stripHtml(body);
   const plainSenderName = senderName ? stripHtml(senderName) : null;
-
-  if (isNativeNotificationSupported()) {
-    const { formatMergedNotificationBody } = await import("../utils/pushNotificationContent");
-    const nativeBody = formatMergedNotificationBody({
-      senderName: plainSenderName,
-      preview: plainBody,
-      unreadCount: 1,
-    });
-    await showNativeNotification({ title: plainTitle, body: nativeBody });
-    return;
-  }
 
   if (!isNotificationSupported()) return;
   if (!userEnabled) return;

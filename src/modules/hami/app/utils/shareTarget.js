@@ -38,60 +38,6 @@ export function setPendingShare(payload) {
   notifyShareTargetChanged();
 }
 
-function sanitizeFilename(name, mimeType) {
-  const trimmed = String(name || "").trim();
-  if (trimmed && trimmed !== "shared_file") return trimmed;
-  const ext = mimeType?.split("/")?.[1]?.split("+")?.[0];
-  return ext ? `shared-${Date.now()}.${ext}` : `shared-${Date.now()}`;
-}
-
-async function sharedFileToFile(sharedFile) {
-  const uri = sharedFile?.uri;
-  if (!uri) return null;
-
-  const fetchUrl =
-    window.Capacitor?.convertFileSrc?.(uri) || uri;
-
-  const response = await fetch(fetchUrl);
-  if (!response.ok) {
-    throw new Error("fetch failed");
-  }
-
-  const blob = await response.blob();
-  const mimeType = sharedFile.mimeType || blob.type || "application/octet-stream";
-  const filename = sanitizeFilename(sharedFile.name, mimeType);
-  return new File([blob], filename, {
-    type: mimeType,
-    lastModified: Date.now(),
-  });
-}
-
-function buildShareText(event) {
-  const parts = [];
-  if (event?.title?.trim()) parts.push(event.title.trim());
-  for (const text of event?.texts || []) {
-    const value = String(text || "").trim();
-    if (value && !parts.includes(value)) parts.push(value);
-  }
-  return parts.join("\n").trim();
-}
-
-export async function parseShareReceivedEvent(event) {
-  const text = buildShareText(event);
-  const files = [];
-
-  for (const sharedFile of event?.files || []) {
-    try {
-      const file = await sharedFileToFile(sharedFile);
-      if (file) files.push(file);
-    } catch (err) {
-      console.error("Failed to read shared file:", sharedFile?.name, err);
-    }
-  }
-
-  return { text, files };
-}
-
 function isFilenameBlocked(filename) {
   const blocked = [
     "exe", "dll", "bat", "cmd", "com", "scr", "msi", "ps1", "vbs", "js", "sh", "apk",
@@ -146,20 +92,6 @@ export function dispatchShareTargetApply(ticketId, payload) {
   );
 }
 
-export async function handleShareReceivedEvent(event) {
-  const parsed = await parseShareReceivedEvent(event);
-  const files = validateSharedFiles(parsed.files);
-  const payload = { text: parsed.text, files };
-
-  if (!payload.text && files.length === 0) {
-    showErrorToast("محتوای اشتراک‌گذاری‌شده قابل استفاده نبود.");
-    return null;
-  }
-
-  setPendingShare(payload);
-  return payload;
-}
-
 function buildShareTextFromPwaPayload(payload) {
   const parts = [];
   if (payload?.title?.trim()) parts.push(payload.title.trim());
@@ -192,10 +124,6 @@ export function initPwaShareTargetListener(onReceived) {
   if (!ENV.PROD || !("serviceWorker" in navigator)) {
     return () => {};
   }
-  if (window.Capacitor?.isNativePlatform?.()) {
-    return () => {};
-  }
-
   const handleMessage = async (event) => {
     if (event.data?.type !== "share") return;
     const payload = await handlePwaSharePayload(event.data.payload);
@@ -214,16 +142,4 @@ export function initPwaShareTargetListener(onReceived) {
     navigator.serviceWorker.removeEventListener("controllerchange", notifyReady);
     window.removeEventListener("focus", notifyReady);
   };
-}
-
-export async function initNativeShareTargetListener(onReceived) {
-  if (!window.Capacitor?.isNativePlatform?.()) {
-    return null;
-  }
-
-  const { CapacitorShareTarget } = await import("@capgo/capacitor-share-target");
-  return CapacitorShareTarget.addListener("shareReceived", async (event) => {
-    const payload = await handleShareReceivedEvent(event);
-    if (payload) onReceived?.(payload);
-  });
 }
