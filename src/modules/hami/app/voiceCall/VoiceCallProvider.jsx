@@ -157,19 +157,15 @@ function routeNativeAudio(to) {
 
 
 /**
- * تماس‌گیرنده اعلانی نگرفته و تگ p24call ندارد؛ پس اپ تماس او را نمی‌شناخت و بلندگو/قطع از اپ کار نمی‌کرد.
- * وقتی تماس او وصل شد از اپ می‌خواهیم برایش همان تماس نیتیو را بسازد و همان تگ را نگه می‌داریم.
- * (اپ‌های قدیمی لینک را نادیده می‌گیرند و دکمهٔ بلندگو مثل قبل پنهان می‌ماند)
+ * تماس‌گیرنده اعلان زنگ نمی‌گیرد و تگ p24call ندارد؛ پس بلندگو/مسیر صدا/قطع از اپ برایش کار نمی‌کرد.
+ * حالا سرور بعد از پاسخ، اعلان «در حال تماس» را برای او هم می‌فرستد و اپ تماس نیتیو را می‌سازد؛
+ * تگ آن اعلان همین است (باید با nativeCallTagFor در hami-backend یکی بماند).
  */
-function startNativeCallForCaller(callId, name) {
+function adoptNativeTagForCaller(callId) {
   if (callId == null || nativeCallTag()) return false;
   try {
     if (!isNewAppShell()) return false;
-    const tag = `out-${callId}`;
-    window.sessionStorage.setItem(NATIVE_TAG_KEY, tag);
-    leavingForApp = true;
-    window.setTimeout(() => { leavingForApp = false; }, 3000);
-    window.location.href = `p24push://call/start?tag=${encodeURIComponent(tag)}&name=${encodeURIComponent(name || "")}`;
+    window.sessionStorage.setItem(NATIVE_TAG_KEY, `call:hami-${Number(callId)}`);
     return true;
   } catch {
     return false;
@@ -1126,15 +1122,15 @@ export default function VoiceCallProvider({ children }) {
   }, [update]);
 
 
-  // تماس‌گیرنده: وقتی وصل شد، تماس نیتیو اپ را بسازیم تا بلندگو/مسیر صدا/قطع برای او هم کار کند
+  // تماس‌گیرنده: وقتی وصل شد، تگ تماس نیتیو اپ را برداریم تا بلندگو/مسیر صدا/قطع برای او هم کار کند
   const callerNativeStartedRef = useRef(null);
   useEffect(() => {
     if (state.phase !== "active" || state.direction !== "out") return;
     const id = state.call?.id;
     if (id == null || callerNativeStartedRef.current === id) return;
     callerNativeStartedRef.current = id;
-    if (startNativeCallForCaller(id, state.peerName)) update({ speakerSupported: true });
-  }, [state.phase, state.direction, state.call?.id, state.peerName, update]);
+    if (adoptNativeTagForCaller(id)) update({ speakerSupported: true });
+  }, [state.phase, state.direction, state.call?.id, update]);
 
   const resumeAudio = useCallback(() => {
     unlockAudio();
