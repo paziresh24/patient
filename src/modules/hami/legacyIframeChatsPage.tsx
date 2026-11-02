@@ -29,6 +29,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /** The old way: the standalone Hami site in an iframe. Kept as a fallback behind ?legacy=1. */
 export const LegacyIframeChatsPage = (props: any) => {
   const router = useRouter();
+  // The route is now pages/_/chats/[[...slug]] (it was [[...hami]]); the old name stays readable for old links.
+  const hamiRoute = router.query.slug ?? router.query.hami;
   const [isAppLoading, setIsAppLoading] = useState(true);
   const [showBottomNavigation, setShowBottomNavigation] = useState(true);
   const [isChatDetail, setIsChatDetail] = useState(false);
@@ -91,11 +93,11 @@ export const LegacyIframeChatsPage = (props: any) => {
   useEffect(() => {
     if (!router.isReady) return;
 
-    const hamiPath = withCallParam(toHamiPathFromAppRoute(router.query.hami), getCallIdFromQuery(router.query.call));
-    const inChatDetail = isHamiChatDetailFromAppRoute(router.query.hami);
+    const hamiPath = withCallParam(toHamiPathFromAppRoute(hamiRoute), getCallIdFromQuery(router.query.call));
+    const inChatDetail = isHamiChatDetailFromAppRoute(hamiRoute);
     setShowBottomNavigation(isHamiMainChatsUrl(hamiPath));
     setIsChatDetail(inChatDetail);
-    setIframeChatId(inChatDetail ? getHamiChatIdFromAppRoute(router.query.hami) : null);
+    setIframeChatId(inChatDetail ? getHamiChatIdFromAppRoute(hamiRoute) : null);
 
     if (syncFromIframeRef.current) {
       syncFromIframeRef.current = false;
@@ -164,7 +166,7 @@ export const LegacyIframeChatsPage = (props: any) => {
     lastSyncedRouteRef.current = router.asPath.split('?')[0];
   }, [router.isReady, router.asPath]);
 
-  const routeChatId = router.isReady ? getHamiChatIdFromAppRoute(router.query.hami) : null;
+  const routeChatId = router.isReady ? getHamiChatIdFromAppRoute(hamiRoute) : null;
   const chatId = routeChatId ?? iframeChatId;
   const isVardastActive = isChatDetail && !isAppLoading;
 
