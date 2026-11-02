@@ -39,7 +39,7 @@ describe('RaviReviewOptions edit', () => {
     openMenu();
     fireEvent.click(screen.getByRole('button', { name: 'ویرایش' }));
 
-    expect(mockPush).toHaveBeenCalledWith(MY_REVIEWS_EDIT_PATH);
+    expect(mockPush).toHaveBeenCalledWith(`${MY_REVIEWS_EDIT_PATH}?feedback=1`);
     expect(MY_REVIEWS_EDIT_PATH).toBe('/dashboard/my-reviews/');
     expect(screen.queryByText('ثبت ویرایش')).not.toBeInTheDocument();
   });

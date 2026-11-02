@@ -5,7 +5,7 @@ import {
   raviMyReviewsHandoffCacheHeaders,
   readRequestSessionToken,
 } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
-import { buildRaviMyReviewsUrl } from '@/modules/patient/utils/buildRaviMyReviewsUrl';
+import { buildRaviMyReviewsUrl, parseFeedbackId } from '@/modules/patient/utils/buildRaviMyReviewsUrl';
 import { GetServerSidePropsContext } from 'next/types';
 import { ReactElement } from 'react';
 
@@ -26,17 +26,19 @@ export const getServerSideProps = withCSR(
       context.res.setHeader(key, value);
     });
     const token = readRequestSessionToken(context.req.cookies);
+    const feedbackId = parseFeedbackId(context.query.feedback);
     if (!token) {
+      const back = feedbackId ? `/dashboard/my-reviews/?feedback=${feedbackId}` : '/dashboard/my-reviews/';
       return {
         redirect: {
-          destination: `/login?redirect_url=${encodeURIComponent('/dashboard/my-reviews/')}`,
+          destination: `/login?redirect_url=${encodeURIComponent(back)}`,
           permanent: false,
         },
       };
     }
     return {
       redirect: {
-        destination: buildRaviMyReviewsUrl(token),
+        destination: buildRaviMyReviewsUrl(token, feedbackId),
         permanent: false,
       },
     };
