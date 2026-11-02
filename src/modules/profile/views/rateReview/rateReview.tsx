@@ -434,11 +434,16 @@ export const RateReview = (props: RateReviewProps) => {
       });
     });
 
-    await reportFeedback.mutateAsync({
-      feedback_id: feedbackDetails.id,
-    });
-
-    toast.success('نظر شما ثبت گردید و پس از تایید، نمایش خواهد داده شد.');
+    try {
+      const result = await reportFeedback.mutateAsync({
+        feedback_id: feedbackDetails.id,
+        report_text: text,
+      });
+      if (result?.status === 'rejected') toast.error(result.message);
+      else toast.success(result?.message || 'گزارش شما ثبت شد و برای بررسی به پشتیبانی ارسال شد.');
+    } catch {
+      return toast.error('ثبت گزارش ناموفق بود. لطفاً دوباره تلاش کنید.');
+    }
     handleCloseReportModal();
   };
 
