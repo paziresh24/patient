@@ -431,6 +431,16 @@ const nextConfig = {
         ],
       },
       {
+        // ایموجی‌های اپل: نام فایل = کدپوینت و هیچ‌وقت عوض نمی‌شود؛ کش بلند تا هر بار دوباره پرسیده نشود
+        source: '/emoji/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
+          },
+        ],
+      },
+      {
         source: '/logos/:file*',
         headers: [
           {

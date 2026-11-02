@@ -42,3 +42,11 @@ if (typeof document !== "undefined" && !window.__appleEmojiFallback) {
     true
   );
 }
+
+// the emoji people use most are fetched once the browser is idle, so the first one in a chat is not a late pop-in
+const COMMON = ["😂", "❤️", "🙏", "👍", "😊", "🌹", "😍", "🤲", "👌", "🙂", "😁", "😅", "🤝", "💐", "😢", "🥰", "🤗", "😉", "🌸", "✅", "🙏🏻", "👍🏻", "👈🏼", "😭", "🤒", "💊", "🩺", "😷", "🤕", "🫡"];
+if (typeof window !== "undefined" && !window.__appleEmojiWarm) {
+  window.__appleEmojiWarm = true;
+  const warm = () => COMMON.forEach((e) => { const i = new Image(); i.decoding = "async"; i.src = appleEmojiSrc(e); });
+  (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(warm);
+}
