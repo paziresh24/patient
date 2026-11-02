@@ -355,6 +355,7 @@ import CommentIcon from "@/common/components/icons/comment";
 import ClockIcon from "../icons/ClockIcon";
 import LockIcon from "../icons/LockIcon";
 import ForwardIcon from "../icons/ForwardIcon";
+import { EmojiText } from "./AppleEmoji";
 
 // react-hot-toast replacements for the old Mantine notification helpers
 function showErrorToast(message) {
@@ -792,19 +793,6 @@ export default function ChatPage() {
     } catch (err) {
       showErrorToast(toUserMessage(err?.message, "سنجاق پیام انجام نشد."));
     }
-  };
-  const jumpToPinnedMessage = () => {
-    const key = ticket?.pinned_message?.id;
-    const el = listRef.current;
-    const target = key != null && el ? el.querySelector(`[data-message-id="${key}"]`) : null;
-    if (!target) {
-      showWarningToast("این پیام قدیمی است. برای دیدنش در گفت‌وگو بالا بروید.");
-      return;
-    }
-    const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-    el.scrollTo({ top: Math.max(0, top - 56), behavior: "smooth" });
-    target.classList.add("message-flash");
-    setTimeout(() => target.classList.remove("message-flash"), 1600);
   };
   const tipText = useMemo(() => {
     if (ticket?.tip && typeof ticket.tip === "string" && ticket.tip.trim()) {
@@ -1911,6 +1899,52 @@ export default function ChatPage() {
   const prevSeenMessageIdsRef = useRef(new Set());
   const prevNewestTimestampRef = useRef(0);
   const wasAtBottomRef = useRef(true);
+
+  // پیام سنجاق‌شده ممکن است بیرون از پنجرهٔ رندر باشد (فقط آخرین پیام‌ها رندر می‌شوند) یا با بارگذاری عکس‌ها جابه‌جا شود؛
+  // پس اول پنجره را بزرگ می‌کنیم و بعد از ایستادن اسکرول، جای واقعی پیام را دوباره می‌سنجیم و اصلاح می‌کنیم.
+  const [pinJumpKey, setPinJumpKey] = useState(null);
+  const centerOnMessage = (key, smooth) => {
+    const el = listRef.current;
+    const target = el?.querySelector(`[data-message-id="${CSS.escape(String(key))}"]`);
+    if (!el || !target) return null;
+    const box = target.getBoundingClientRect();
+    const overlay = parseFloat(getComputedStyle(el).paddingTop) || 72;
+    const usable = el.clientHeight - overlay - parseFloat(getComputedStyle(el).paddingBottom || "0");
+    const top = box.top - el.getBoundingClientRect().top + el.scrollTop - overlay - Math.max(0, (usable - box.height) / 2);
+    const to = Math.max(0, top);
+    if (smooth) el.scrollTo({ top: to, behavior: "smooth" });
+    else el.scrollTop = to;
+    return { target, off: Math.abs(el.scrollTop - to) };
+  };
+  const jumpToPinnedMessage = () => {
+    const key = ticket?.pinned_message?.id;
+    if (key == null) return;
+    const idx = mergedMessages.findIndex((m) => String(m.id) === String(key));
+    if (idx < 0) {
+      showWarningToast("این پیام قدیمی است. برای دیدنش در گفت‌وگو بالا بروید.");
+      return;
+    }
+    if (mergedMessages.length - idx > visibleCount) setVisibleCount(mergedMessages.length - idx + 10);
+    setPinJumpKey(key);
+  };
+  useEffect(() => {
+    if (pinJumpKey == null) return undefined;
+    const el = listRef.current;
+    if (!el || !el.querySelector(`[data-message-id="${CSS.escape(String(pinJumpKey))}"]`)) return undefined;
+    const key = pinJumpKey;
+    setPinJumpKey(null);
+    wasAtBottomRef.current = false;
+    pinBottomUntilRef.current = 0;
+    const found = centerOnMessage(key, true);
+    if (!found) return undefined;
+    found.target.classList.add("message-flash");
+    const fix = setTimeout(() => centerOnMessage(key, false), 600);
+    const off = setTimeout(() => found.target.classList.remove("message-flash"), 1600);
+    return () => {
+      clearTimeout(fix);
+      clearTimeout(off);
+    };
+  }, [pinJumpKey, visibleCount, mergedMessages]);
   const lastBeepTimeRef = useRef(0);
   const BEEP_THROTTLE_MS = 1200;
   const { displayName: currentUserDisplayName } = useCurrentUser();
@@ -3346,8 +3380,9 @@ export default function ChatPage() {
               <span className="flex min-w-0 flex-col">
                 <b className="text-[13px] font-semibold leading-[18px] text-primary">پیام سنجاق‌شده</b>
                 <span className="truncate text-[14px] leading-5 text-slate-700">
-                  {ticket.pinned_message.body ||
-                    (ticket.pinned_message.has_attachments ? "پیوست" : "پیام")}
+                  <EmojiText
+                    text={ticket.pinned_message.body || (ticket.pinned_message.has_attachments ? "پیوست" : "پیام")}
+                  />
                 </span>
               </span>
             </button>
