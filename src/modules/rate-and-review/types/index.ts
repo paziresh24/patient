@@ -32,6 +32,8 @@ export interface RaviReviewQuery {
   filter: RaviFeedbackFilter;
   userId?: string;
   centerId?: string;
+  /** Server-side text search over review descriptions (scoped to the doctor slug). */
+  search?: string;
 }
 
 export interface RaviReviewPageInfo {

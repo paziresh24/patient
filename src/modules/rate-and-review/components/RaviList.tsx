@@ -2,7 +2,6 @@ import Button from '@/common/components/atom/button/button';
 import { useMemo } from 'react';
 import { useRaviReviews } from '../composables/useRaviReviews';
 import { RaviCenter } from '../types';
-import { filterReviewsBySearch } from '../utils/filterReviews';
 import { mapRawReviewToRaviReview } from '../utils/mapReview';
 import { RaviCard } from './RaviCard';
 import { RaviFilters } from './RaviFilters';
@@ -35,12 +34,10 @@ export const RaviList = ({ doctorSlug, doctorUserId, userId, centers = [] }: Rav
   } = useRaviReviews(doctorSlug, userId);
 
   const reviews = useMemo(() => list.map(mapRawReviewToRaviReview), [list]);
-  const filteredReviews = useMemo(
-    () => filterReviewsBySearch(reviews, debouncedSearch),
-    [debouncedSearch, reviews],
-  );
+  // Search runs on the server (scoped to this doctor); no client-side re-filtering.
+  const filteredReviews = reviews;
   const showInitialLoading = isLoading && !reviews.length;
-  const showSearchLoading = isSearchPending && !reviews.length;
+  const showSearchLoading = (isSearchPending || (isLoading && !!debouncedSearch)) && !reviews.length;
 
   const selectedFilter = (() => {
     if (filter.type === 'center_id') return filter.value ?? 'all';
@@ -82,22 +79,16 @@ export const RaviList = ({ doctorSlug, doctorUserId, userId, centers = [] }: Rav
         </div>
       ) : null}
 
-      {debouncedSearch && hasMore ? (
-        <p className="px-4 pb-2 text-xs text-slate-500">جستجو فقط در نظرات بارگذاری‌شده انجام می‌شود.</p>
-      ) : null}
-
       {showInitialLoading || showSearchLoading ? (
         <p className="px-4 pb-4 text-sm text-slate-500">
           {showSearchLoading ? 'در حال جستجو...' : 'در حال بارگذاری نظرات...'}
         </p>
       ) : null}
 
-      {!error && !showInitialLoading && !reviews.length ? (
-        <p className="px-4 pb-4 text-sm text-slate-500">نظری ثبت نشده است.</p>
-      ) : null}
-
-      {!showInitialLoading && reviews.length > 0 && !filteredReviews.length ? (
-        <p className="px-4 pb-4 text-sm text-slate-500">نتیجه‌ای برای جستجوی شما یافت نشد.</p>
+      {!error && !isLoading && !isSearchPending && !reviews.length ? (
+        <p className="px-4 pb-4 text-sm text-slate-500">
+          {debouncedSearch ? 'نتیجه‌ای برای جستجوی شما یافت نشد.' : 'نظری ثبت نشده است.'}
+        </p>
       ) : null}
       <div>
         {filteredReviews.map(review => (

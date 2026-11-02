@@ -29,6 +29,9 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchRef = useRef('');
+  const appliedSearchRef = useRef('');
+  const requestSeqRef = useRef(0);
   const lastRequestRef = useRef<{
     page: number;
     sort: RaviSort;
@@ -43,6 +46,10 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
         limit: PAGE_SIZE,
         filter: resolveFeedbackApiFilter(nextSort, nextFilter),
       };
+
+      if (searchRef.current) {
+        query.search = searchRef.current;
+      }
 
       if (nextFilter.type === 'my_feedbacks' && (nextFilter.value ?? userId)) {
         query.userId = nextFilter.value ?? userId;
@@ -60,11 +67,15 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
       if (!doctorSlug) return;
 
       lastRequestRef.current = { page: nextPage, sort: nextSort, filter: nextFilter, append };
+      const requestSeq = ++requestSeqRef.current;
+      const searchTerm = searchRef.current;
       setIsLoading(true);
       setError(null);
       const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
       try {
         const pageData = await fetchReviewPage(doctorSlug, toQuery(nextPage, nextSort, nextFilter));
+        // A newer request (e.g. the user kept typing) superseded this one.
+        if (requestSeq !== requestSeqRef.current) return;
         const previousList = append ? (stateBySlugRef.current[doctorSlug]?.list ?? []) : [];
         const nextList = append ? [...previousList, ...pageData.list] : pageData.list;
         const durationMs = Math.round(
@@ -78,14 +89,17 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
         setSort(nextSort);
         setFilter(nextFilter);
 
-        stateBySlugRef.current[doctorSlug] = {
-          list: nextList,
-          hasMore: pageData.hasMore,
-          pageInfo: pageData.pageInfo,
-          sort: nextSort,
-          filter: nextFilter,
-          page: nextPage,
-        };
+        // Search results are not cached: the cache holds the doctor's unfiltered list.
+        if (!searchTerm) {
+          stateBySlugRef.current[doctorSlug] = {
+            list: nextList,
+            hasMore: pageData.hasMore,
+            pageInfo: pageData.pageInfo,
+            sort: nextSort,
+            filter: nextFilter,
+            page: nextPage,
+          };
+        }
 
         void trackRaviReviewEvent({
           event_type: 'review_list_load',
@@ -98,6 +112,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
           ok: true,
         });
       } catch {
+        if (requestSeq !== requestSeqRef.current) return;
         const durationMs = Math.round(
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt,
         );
@@ -113,7 +128,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
           error_code: 'REVIEW_LIST_ERROR',
         });
       } finally {
-        setIsLoading(false);
+        if (requestSeq === requestSeqRef.current) setIsLoading(false);
       }
     },
     [doctorSlug, toQuery],
@@ -146,6 +161,8 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
     setSearch('');
     setDebouncedSearch('');
     setIsSearchPending(false);
+    searchRef.current = '';
+    appliedSearchRef.current = '';
 
     const cached = stateBySlugRef.current[doctorSlug];
     if (cached) {
@@ -160,6 +177,16 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
 
     run(1, 'default_order', INITIAL_FILTER, false);
   }, [doctorSlug, run, applyDebouncedSearch]);
+
+  // Re-query the server when the (debounced) search term changes.
+  useEffect(() => {
+    if (!doctorSlug || debouncedSearch === appliedSearchRef.current) return;
+    appliedSearchRef.current = debouncedSearch;
+    searchRef.current = debouncedSearch.trim();
+    run(1, sort, filter, false);
+    // sort/filter are read at call time on purpose: only a new term should trigger a fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
 
   const loadMore = useCallback(() => {
     if (!hasMore || isLoading) return;
