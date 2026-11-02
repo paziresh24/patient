@@ -87,7 +87,7 @@ export const RaviReviewOptions = ({
       feedback_id: feedbackId,
       ok: true,
     });
-    void router.push(MY_REVIEWS_EDIT_PATH);
+    void router.push(`${MY_REVIEWS_EDIT_PATH}?feedback=${encodeURIComponent(feedbackId)}`);
   };
 
   const openDelete = () => {

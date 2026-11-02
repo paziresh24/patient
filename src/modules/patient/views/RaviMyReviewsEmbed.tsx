@@ -1,12 +1,16 @@
 import Loading from '@/common/components/atom/loading';
 import classNames from '@/common/utils/classNames';
 import { buildRaviMyReviewsHandoffSrc } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
+import { parseFeedbackId } from '@/modules/patient/utils/buildRaviMyReviewsUrl';
+import { useRouter } from 'next/router';
 import { useState } from 'react';
 
 /** Embed ravi-front my-reviews inside dashboard chrome (keeps SideBar), like نظرات پروفایل من. */
 export const RaviMyReviewsEmbed = ({ className }: { className?: string }) => {
   const [isLoading, setIsLoading] = useState(true);
-  const src = buildRaviMyReviewsHandoffSrc();
+  const router = useRouter();
+  // ?feedback=<id> (from the doctor profile «ویرایش») → ravi-front scrolls to that review.
+  const src = buildRaviMyReviewsHandoffSrc(parseFeedbackId(router.query.feedback));
 
   return (
     <div
