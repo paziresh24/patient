@@ -8,7 +8,7 @@ import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatAssistantDrawer } from '@/modules/hami/components/chatAssistantDrawer';
 import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel';
 import { RouteChatsSkeleton } from '@/modules/hami/components/nativeChatsSkeleton';
-import { decideHamiFront, parseForce } from '@/modules/hami/hamiFront';
+import { decideHamiFront, parseForce, willUseNativeFront } from '@/modules/hami/hamiFront';
 import { getHamiChatIdFromRoute, isHamiMainChatsRoute } from '@/modules/hami/hamiRoutes';
 import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
 import dynamic from 'next/dynamic';
@@ -21,7 +21,9 @@ import { ReactElement, ReactNode, useState } from 'react';
 const loadHamiApp = () => import('@/modules/hami/app/HamiApp');
 // In the browser, the moment this page's code runs: download the shell and start its start-up
 // work (session check, saved chats) at once, side by side with the screen's own chunk.
-if (typeof window !== 'undefined') {
+// Only where the native messenger will be shown (the new app, or forced for QA): the website and older
+// app builds keep the old Hami iframe and must not pay for a messenger they never open.
+if (typeof window !== 'undefined' && willUseNativeFront()) {
   loadHamiApp();
   import('@/modules/hami/app/boot').then(boot => boot.startHamiBoot());
 }

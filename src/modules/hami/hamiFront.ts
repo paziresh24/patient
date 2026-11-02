@@ -24,3 +24,16 @@ export const parseForce = (query: unknown, buildSwitch: string | undefined): boo
   if (raw === '0') return false;
   return buildSwitch === '1' ? true : null;
 };
+
+/**
+ * Browser only, before React: will this page show the native messenger? Same answer as `decideHamiFront`, from the
+ * <html> flag the new app's head script has already set and from ?native= / ?legacy= / the build switch.
+ */
+export const willUseNativeFront = (): boolean => {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return false;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('legacy') === '1') return false;
+  const force = parseForce(params.get('native') ?? undefined, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
+  if (force !== null) return force;
+  return document.documentElement.hasAttribute('data-floating-bottom-nav');
+};
