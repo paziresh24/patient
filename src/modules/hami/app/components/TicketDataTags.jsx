@@ -1863,38 +1863,6 @@ export default function TicketDataTags({
                   />
                 </SettingsSection>
               )}
-              {(typeof sendOnEnter === "boolean" && onToggleSendOnEnter) || showCopilotToggle || canAccessAssigneeSettings ? (
-                <SettingsSection title="تنظیمات گفت‌وگو">
-                  {typeof sendOnEnter === "boolean" && onToggleSendOnEnter && (
-                    <SettingsRow
-                      title="ارسال با Enter"
-                      end={<Switch role="switch" aria-label="ارسال با Enter" checked={sendOnEnter} onChange={onToggleSendOnEnter} />}
-                    />
-                  )}
-                  {showCopilotToggle && (
-                    <SettingsRow
-                      title="پیشنهاد پاسخ"
-                      subtitle={!clinicalCopilotEnabled && clinicalCopilotAutoDisabled ? "به‌خاطر عدم استفاده خاموش شد" : undefined}
-                      end={
-                        <Switch
-                          role="switch"
-                          aria-label="پیشنهاد پاسخ"
-                          checked={clinicalCopilotEnabled}
-                          disabled={copilotToggleSaving}
-                          onChange={onToggleClinicalCopilot}
-                        />
-                      }
-                    />
-                  )}
-                  {canAccessAssigneeSettings && (
-                    <>
-                      <SettingsRow title="تنظیمات پاسخ اتوماتیک" onClick={() => openChatSetting("/chats/settings/auto-reply")} />
-                      <SettingsRow title="تنظیمات دستیار هوشمند" onClick={() => openChatSetting("/chats/settings/smart-assistant")} />
-                      <SettingsRow title="تنظیمات بستن گفت‌وگو" onClick={() => openChatSetting("/chats/settings/chat-lifecycle")} />
-                    </>
-                  )}
-                </SettingsSection>
-              ) : null}
               <div className={classNames("px-3 pt-1.5", HR_CHIP_BASE)}>
                 <DoctorHealthRecordChip ticketId={ticketId} />
               </div>
