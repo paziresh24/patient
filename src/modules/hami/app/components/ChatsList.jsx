@@ -5,7 +5,7 @@
  * اگر کاربر owner باشد: آواتار و نام assignee بعد از عنوان. اگر assignee باشد: آواتار و نام owner. اگر هیچ‌کدام نباشد: آواتار و نام هر دو.
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "../router";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
@@ -835,6 +835,31 @@ function ChatsListContent({
   }, [selectionMode]);
 
   // the first appearance of the list staggers in; later visits (back from a chat) do not replay it
+  // a chat that moves up or down the list glides to its new place (FLIP); a new one fades in. offsetTop is
+  // relative to the list, so scrolling never counts as a move
+  const rowTopsRef = useRef(new Map());
+  useLayoutEffect(() => {
+    if (typeof document === "undefined") return;
+    const rows = [...document.querySelectorAll("[data-chat-row][data-ticket-id]")];
+    const prev = rowTopsRef.current;
+    const next = new Map();
+    const calm = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && rows.length <= 120;
+    const animated = document.documentElement.hasAttribute("data-rows-animated");
+    rows.forEach((r) => {
+      const id = r.dataset.ticketId;
+      const top = r.offsetTop;
+      next.set(id, top);
+      if (!calm || !r.animate) return;
+      const was = prev.get(id);
+      if (was != null && Math.abs(was - top) > 1) {
+        r.animate([{ transform: `translateY(${was - top}px)` }, { transform: "translateY(0)" }], { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      } else if (was == null && prev.size > 0 && animated) {
+        r.animate([{ opacity: 0, transform: "translateY(-12px) scale(0.97)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.12)" });
+      }
+    });
+    rowTopsRef.current = next;
+  }, [tickets]);
+
   const hasRowsToShow = tickets.length > 0;
   useEffect(() => {
     if (!hasRowsToShow) return undefined;
@@ -1143,7 +1168,7 @@ function ChatsListContent({
       {selectionMode && (
         <div
           // above 768px it sits on the header's place and these margins cancel its height, so no row moves
-          className="sticky top-0 z-20 mb-[calc(var(--tickets-sidebar-header-height,64px)_-_56px)] mt-[calc(-1_*_var(--tickets-sidebar-header-height,64px))] flex h-14 min-h-14 items-center gap-1 bg-white px-1 text-slate-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] [@media(max-width:768px)]:fixed [@media(max-width:768px)]:m-0 [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:h-auto [@media(max-width:768px)]:min-h-[calc(56px+env(safe-area-inset-top,0px))] [@media(max-width:768px)]:pt-[env(safe-area-inset-top,0px)]"
+          className="tg-bar-in-down sticky top-0 z-20 mb-[calc(var(--tickets-sidebar-header-height,64px)_-_56px)] mt-[calc(-1_*_var(--tickets-sidebar-header-height,64px))] flex h-14 min-h-14 items-center gap-1 bg-white px-1 text-slate-900 shadow-[0_1px_0_rgba(0,0,0,0.06)] [@media(max-width:768px)]:fixed [@media(max-width:768px)]:m-0 [@media(max-width:768px)]:end-0 [@media(max-width:768px)]:start-0 [@media(max-width:768px)]:top-0 [@media(max-width:768px)]:z-[10050] [@media(max-width:768px)]:h-auto [@media(max-width:768px)]:min-h-[calc(56px+env(safe-area-inset-top,0px))] [@media(max-width:768px)]:pt-[env(safe-area-inset-top,0px)]"
           role="toolbar"
           aria-label="گفت‌وگوهای انتخاب‌شده"
         >
@@ -1167,7 +1192,7 @@ function ChatsListContent({
         createPortal(
           <div
             data-hide-bottom-nav=""
-            className="fixed bottom-0 end-0 start-0 z-[10040] flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] [@media(min-width:768px)]:end-auto [@media(min-width:768px)]:w-[var(--chats-list-pane-width,380px)]"
+            className="tg-bar-in-up fixed bottom-0 end-0 start-0 z-[10040] flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom,0px)] shadow-[0_-2px_12px_rgba(0,0,0,0.06)] [@media(min-width:768px)]:end-auto [@media(min-width:768px)]:w-[var(--chats-list-pane-width,380px)]"
             role="toolbar"
             aria-label="کار روی انتخاب‌شده‌ها"
           >
@@ -1264,6 +1289,7 @@ function ChatsListContent({
               role="button"
               tabIndex={0}
               data-chat-row
+              data-ticket-id={ticket.id}
               className={cn(
                 ROW_BASE,
                 // مثل تلگرام: ردیف انتخاب‌شده/منتظر پاسخ روشن، و روی ردیف‌های دیگر hover فقط با ماوس
@@ -1384,7 +1410,7 @@ function ChatsListContent({
                 {/* Telegram: a selected chat gets a check on its avatar; nothing in the row moves */}
                 {selectionMode && isChecked && (
                   <span
-                    className="pointer-events-none absolute -bottom-0.5 -end-0.5 z-[2] flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-primary text-white"
+                    className="tg-pop pointer-events-none absolute -bottom-0.5 -end-0.5 z-[2] flex size-[22px] items-center justify-center rounded-full border-2 border-white bg-primary text-white"
                     aria-hidden
                   >
                     <CheckIcon className="h-3 w-3" />

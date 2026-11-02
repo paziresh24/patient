@@ -204,7 +204,7 @@ export default function VoiceRecordingPanel({
   const remainingSec = Math.max(0, Math.ceil((maxMs - elapsedMs) / 1000));
   const showRemaining = maxMs > 0 && maxMs - elapsedMs <= 30000;
   return (
-    <div className="flex min-h-10 w-full min-w-0 items-center gap-2">
+    <div className="tg-rise flex min-h-10 w-full min-w-0 items-center gap-2">
       <button
         type="button"
         className={BETA_BTN}

@@ -189,7 +189,7 @@ const CLEAR_BTN =
 const ICON_SWAP =
   "absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-[260ms] ease-[cubic-bezier(0.34,1.35,0.64,1)]";
 const QR_CHIP =
-  "relative h-8 max-w-40 flex-none cursor-pointer select-none rounded-full border-0 bg-white px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)] active:bg-slate-100 [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']";
+  "tg-chip relative h-8 max-w-40 flex-none cursor-pointer select-none rounded-full border-0 bg-white px-3 font-[inherit] text-[13px] font-medium leading-8 text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.14)] active:bg-slate-100 [-webkit-touch-callout:none] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']";
 const QR_MENU_ITEM =
   "block w-full cursor-pointer border-0 border-b border-slate-100 bg-transparent px-1 py-3.5 text-start font-[inherit] text-[15px] text-slate-900 last:border-b-0 active:bg-slate-50";
 const DOCK_ROW =
@@ -2985,6 +2985,7 @@ export default function ReplyForm({
         <button
           type={hasFloatingSend && !isAudioMode ? "submit" : "button"}
           className={cn(
+            primaryActionIsSend && "tg-send-ready",
             "relative m-[3px] flex size-11 shrink-0 touch-none select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 [-webkit-touch-callout:none] enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
           )}
           onClick={(e) => {

@@ -83,8 +83,99 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .hami-root button:not(:disabled):active, .hami-root [role="tab"]:active { scale: 0.93; }
 .hami-root .chat-header__btn:active, .hami-root [aria-label="بازگشت"]:active { scale: 0.88; }
 
+/* ══ round 2 ══ */
+
+/* bars: down from the top / up from the bottom */
+.tg-bar-in-down { animation: tg-bar-down 300ms var(--tg-spring) both; }
+.tg-bar-in-up { animation: tg-bar-up 280ms var(--tg-smooth) both; }
+
+/* the send button wakes up when there is something to send: a soft ring spreads out of it */
+@keyframes tg-send-ring {
+  0% { box-shadow: 0 0 0 0 rgba(59, 99, 255, 0.45); transform: scale(0.82); }
+  55% { transform: scale(1.1); }
+  100% { box-shadow: 0 0 0 14px rgba(59, 99, 255, 0); transform: scale(1); }
+}
+.tg-send-ready { animation: tg-send-ring 520ms var(--tg-spring) both; }
+
+/* quick replies: the chips run in one after another */
+@keyframes tg-chip-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.85); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.tg-chip { animation: tg-chip-in 340ms var(--tg-spring) both; }
+.tg-chip:nth-child(1) { animation-delay: 0ms; }
+.tg-chip:nth-child(2) { animation-delay: 40ms; }
+.tg-chip:nth-child(3) { animation-delay: 80ms; }
+.tg-chip:nth-child(4) { animation-delay: 120ms; }
+.tg-chip:nth-child(5) { animation-delay: 160ms; }
+.tg-chip:nth-child(n + 6) { animation-delay: 200ms; }
+
+/* stories */
+@keyframes tg-story-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+.tg-story-in { animation: tg-story-in 380ms var(--tg-spring) both; }
+.tg-story-in:nth-child(2) { animation-delay: 50ms; }
+.tg-story-in:nth-child(3) { animation-delay: 100ms; }
+.tg-story-in:nth-child(4) { animation-delay: 150ms; }
+.tg-story-in:nth-child(n + 5) { animation-delay: 200ms; }
+
+/* chat header: the avatar pops, the name and status slide in beside it */
+@keyframes tg-head-avatar {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes tg-head-text {
+  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.chat-header__user-avatar-btn { animation: tg-head-avatar 380ms var(--tg-spring) both; }
+.chat-header__info-pill { animation: tg-head-text 360ms var(--tg-smooth) 60ms both; }
+
+/* a bubble gives under the finger like Telegram's press */
+.message-item__bubble { transition: scale 160ms var(--tg-smooth), background-color 200ms; }
+.message-item__bubble:active { scale: 0.985; }
+
+/* the message and chat menus open from where they were touched, with a little overshoot */
+@keyframes tg-menu-in {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+.hami-root [role="menu"], [role="menu"].animate-doctor-pop { animation: tg-menu-in 220ms var(--tg-spring) backwards; transform-origin: top center; }
+.hami-root [role="menuitem"], .hami-root [role="menu"] button { transition: background-color 140ms, scale 120ms var(--tg-smooth); }
+.hami-root [role="menuitem"]:active { scale: 0.97; }
+
+/* empty and error screens drift in, the icon floats a little */
+@keyframes tg-float {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -6px, 0); }
+}
+.hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg { animation: tg-float 3.6s ease-in-out infinite; }
+
+/* lists inside settings and profile screens rise one by one */
+@keyframes tg-rise-in {
+  from { opacity: 0; transform: translate3d(0, 14px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.chat-settings__card, .chat-settings__title, .profile-hero > * { animation: tg-rise-in 420ms var(--tg-smooth) both; }
+.chat-settings__card:nth-of-type(2) { animation-delay: 60ms; }
+.chat-settings__card:nth-of-type(3) { animation-delay: 120ms; }
+.chat-settings__card:nth-of-type(n + 4) { animation-delay: 180ms; }
+.profile-hero > *:nth-child(2) { animation-delay: 60ms; }
+.profile-hero > *:nth-child(n + 3) { animation-delay: 120ms; }
+
+/* the text field breathes when focused */
+.hami-root textarea { transition: box-shadow 200ms, background-color 200ms; }
+
+/* smooth, deliberate scrolling for jumps */
+.chat-page__list { scroll-behavior: auto; overscroll-behavior: contain; }
+
 @media (prefers-reduced-motion: reduce) {
-  .message-item--appearing, .message-item--arriving, .tg-pop, .tg-rise,
+  .message-item--appearing, .message-item--arriving, .tg-pop, .tg-rise, .tg-bar-in-down, .tg-bar-in-up,
+  .tg-send-ready, .tg-chip, .tg-story-in, .chat-header__user-avatar-btn,
+  .hami-root [role="menu"], .chat-settings__card, .chat-settings__title, .profile-hero > *, .chat-header__info-pill,
+  .hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg,
   .chat-page__pinned-bar, .chat-page__scroll-to-bottom,
   html:not([data-rows-animated]) .hami-root [data-chat-row] { animation: none !important; }
   .hami-root button:not(:disabled):active, .hami-root [role="tab"]:active, .hami-root [data-chat-row]:active { scale: 1; }

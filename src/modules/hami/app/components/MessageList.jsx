@@ -2527,7 +2527,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
           aria-hidden
         >
           {isSelected && (
-            <CheckIcon className="h-3 w-3" />
+            <CheckIcon className="tg-pop h-3 w-3" />
           )}
         </div>
       )}
@@ -3840,7 +3840,7 @@ const MessageList = forwardRef(function MessageList({
             {showDateSeparator && <DateSeparator date={msg.created_at} />}
             {unreadAnchor && (msg.id ?? msg._messageKey) === unreadAnchor.key ? (
               <div
-                className="mb-0 mt-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
+                className="tg-bar-in-up mb-0 mt-2 bg-white/80 py-1 text-center text-[13px] font-medium leading-[18px] text-slate-600"
                 role="separator"
                 data-unread-divider=""
               >

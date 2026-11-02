@@ -16,7 +16,7 @@ import PlusIcon from "@/common/components/icons/plus";
 import { STORIES_ENABLED } from "../constants/features";
 
 const ITEM_CLASS =
-  "flex shrink-0 min-w-16 cursor-pointer flex-col items-center gap-1 rounded-xl border border-transparent bg-transparent p-[5px] transition duration-200 [-webkit-tap-highlight-color:transparent] active:bg-black/[0.06]";
+  "tg-story-in flex shrink-0 min-w-16 cursor-pointer flex-col items-center gap-1 rounded-xl border border-transparent bg-transparent p-[5px] transition duration-200 [-webkit-tap-highlight-color:transparent] active:bg-black/[0.06]";
 const LABEL_CLASS =
   "max-w-16 truncate text-[11px] leading-tight text-slate-500";
 
