@@ -834,6 +834,14 @@ function ChatsListContent({
     return () => root.classList.remove("hami-selecting");
   }, [selectionMode]);
 
+  // the first appearance of the list staggers in; later visits (back from a chat) do not replay it
+  const hasRowsToShow = tickets.length > 0;
+  useEffect(() => {
+    if (!hasRowsToShow) return undefined;
+    const t = setTimeout(() => document.documentElement.setAttribute("data-rows-animated", ""), 1200);
+    return () => clearTimeout(t);
+  }, [hasRowsToShow]);
+
   const setTicketsSeen = useCallback(async (ids, seen) => {
     const list = [...ids];
     if (!list.length) return;
@@ -1575,13 +1583,14 @@ function ChatsListContent({
                       )}
                       {isMarkedUnread && (
                         <span className={STATUS_ICONS}>
-                          <span className="inline-block size-[22px] rounded-full bg-primary" aria-label="خوانده‌نشده" />
+                          <span className="tg-pop inline-block size-[22px] rounded-full bg-primary" aria-label="خوانده‌نشده" />
                         </span>
                       )}
                       {displayUnreadCount > 0 && (
                         <span className={STATUS_ICONS}>
                           <span
-                            className="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold leading-none text-white [font-feature-settings:'ss02']"
+                            key={displayUnreadCount}
+                            className="tg-pop inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[13px] font-semibold leading-none text-white [font-feature-settings:'ss02']"
                             aria-label={`${displayUnreadCount} پیام خوانده‌نشده`}
                           >
                             {displayUnreadCount > 99 ? "۹۹+" : displayUnreadCount.toLocaleString("fa-IR")}

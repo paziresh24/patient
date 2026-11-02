@@ -536,6 +536,8 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         if (touching || performance.now() - lastScrollAt < 150) return false;
         if (document.visibilityState !== "visible" || !document.hasFocus()) return false;
         if (root.hasAttribute("data-selecting")) return false;
+        // something is still moving (a message sliding in, a bar rising): the holes would be cut where it is not yet
+        if (root.getAnimations?.({ subtree: true }).some((an) => an.playState === "running" && an.effect?.getComputedTiming().iterations !== Infinity)) return false;
         const a = document.activeElement;
         if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT" || a.isContentEditable)) return false; // the keyboard
         if (root.querySelector('[role="menu"], [role="dialog"], [aria-modal="true"], [aria-expanded="true"]')) return false;

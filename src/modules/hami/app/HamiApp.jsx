@@ -8,6 +8,7 @@ import "./api/client"; // fetch interceptor: 401 -> NEED_LOGIN_EVENT (login moda
 import "./index.css";
 import "./App.css";
 import "./styles/motion.css";
+import "./styles/motion-telegram.css";
 import "./styles/bootShellSync.css";
 import "./components/AppBootScreen.css";
 import "./styles/story-ring.css";

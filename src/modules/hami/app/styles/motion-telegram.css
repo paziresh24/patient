@@ -1,0 +1,91 @@
+/**
+ * Telegram-like motion for the messenger: springy entrances, press feedback, pops.
+ * Only transform / opacity / scale are animated (cheap), nothing here changes layout.
+ * Everything is switched off by prefers-reduced-motion at the end of the file.
+ */
+:root {
+  --tg-spring: cubic-bezier(0.2, 0.9, 0.3, 1.12);
+  --tg-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── messages ── */
+@keyframes tg-msg-in-mine {
+  from { opacity: 0; transform: translate3d(18px, 14px, 0) scale(0.9); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes tg-msg-in-other {
+  from { opacity: 0; transform: translate3d(-18px, 12px, 0) scale(0.9); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.message-item--appearing.message-item--owner {
+  transform-origin: 100% 100%;
+  animation: tg-msg-in-mine 340ms var(--tg-spring) both;
+}
+.message-item--arriving.message-item--other {
+  transform-origin: 0 100%;
+  animation: tg-msg-in-other 340ms var(--tg-spring) both;
+}
+
+/* selection mode: the row slides over to make room for the tick */
+.message-item { transition: padding-inline-start 200ms var(--tg-smooth); }
+
+/* ── chat list ── */
+@keyframes tg-row-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+html:not([data-rows-animated]) .hami-root [data-chat-row] {
+  animation: tg-row-in 380ms var(--tg-smooth) both;
+  animation-delay: calc(var(--tg-i, 0) * 32ms);
+}
+.hami-root [data-chat-row]:nth-child(1) { --tg-i: 0; }
+.hami-root [data-chat-row]:nth-child(2) { --tg-i: 1; }
+.hami-root [data-chat-row]:nth-child(3) { --tg-i: 2; }
+.hami-root [data-chat-row]:nth-child(4) { --tg-i: 3; }
+.hami-root [data-chat-row]:nth-child(5) { --tg-i: 4; }
+.hami-root [data-chat-row]:nth-child(6) { --tg-i: 5; }
+.hami-root [data-chat-row]:nth-child(7) { --tg-i: 6; }
+.hami-root [data-chat-row]:nth-child(8) { --tg-i: 7; }
+.hami-root [data-chat-row]:nth-child(9) { --tg-i: 8; }
+.hami-root [data-chat-row]:nth-child(10) { --tg-i: 9; }
+.hami-root [data-chat-row]:nth-child(n + 11) { --tg-i: 10; }
+.hami-root [data-chat-row] { transition: scale 140ms var(--tg-smooth), background-color 200ms; }
+.hami-root [data-chat-row]:active { scale: 0.985; }
+
+/* ── unread badge and dots pop in; a changed number pops again (the element is re-keyed) ── */
+@keyframes tg-pop {
+  0% { opacity: 0; transform: scale(0.3); }
+  60% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.tg-pop { animation: tg-pop 360ms var(--tg-spring) both; }
+
+/* ── bars that appear over the chat ── */
+@keyframes tg-bar-down {
+  from { opacity: 0; transform: translate3d(0, -14px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes tg-bar-up {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.chat-page__pinned-bar { animation: tg-bar-down 320ms var(--tg-spring) both; }
+.tg-rise { animation: tg-bar-up 260ms var(--tg-smooth) both; }
+
+/* the "scroll to bottom" button */
+.chat-page__scroll-to-bottom { animation: tg-pop 300ms var(--tg-spring) both; }
+
+/* ── press feedback on every button of the messenger (the separate `scale` property: it does not
+   fight the translate / rotate a button may already carry) ── */
+.hami-root button, .hami-root [role="button"]:not([data-chat-row]), .hami-root [role="tab"] {
+  transition: scale 130ms var(--tg-smooth), background-color 160ms, opacity 160ms, color 160ms;
+}
+.hami-root button:not(:disabled):active, .hami-root [role="tab"]:active { scale: 0.93; }
+.hami-root .chat-header__btn:active, .hami-root [aria-label="بازگشت"]:active { scale: 0.88; }
+
+@media (prefers-reduced-motion: reduce) {
+  .message-item--appearing, .message-item--arriving, .tg-pop, .tg-rise,
+  .chat-page__pinned-bar, .chat-page__scroll-to-bottom,
+  html:not([data-rows-animated]) .hami-root [data-chat-row] { animation: none !important; }
+  .hami-root button:not(:disabled):active, .hami-root [role="tab"]:active, .hami-root [data-chat-row]:active { scale: 1; }
+}

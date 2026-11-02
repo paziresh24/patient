@@ -2651,7 +2651,7 @@ export default function ReplyForm({
       <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[25px]">
         {quotedMessage && (
           // Telegram: a row inside the same pill — reply arrow, «پاسخ به …» in the accent colour, the text under it, ✕
-          <div className="flex min-h-0 flex-nowrap items-center gap-3 overflow-hidden pb-0.5 pe-1.5 ps-3.5 pt-2">
+          <div className="tg-rise flex min-h-0 flex-nowrap items-center gap-3 overflow-hidden pb-0.5 pe-1.5 ps-3.5 pt-2">
             <span className="flex shrink-0 items-center justify-center text-primary" aria-hidden>
               <SiteReplyIcon className="h-[22px] w-[22px]" />
             </span>

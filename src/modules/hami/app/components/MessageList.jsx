@@ -1367,7 +1367,7 @@ function hasChannelReactionCounts(reactions) {
   return FEEDBACK_EMOJIS.some((e) => Number(reactions?.counts?.[e.key]) > 0);
 }
 
-const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, onReconnectSync, isHighlighted, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null, channel = null }) {
+const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasNextInGroup = false, showSenderInfo, avatarImages, ticketId, onAudioToTextSuccess, onImageClick, onVideoClick, onQuoteClick, onQuoteMessage, onForwardMessage, onForwardedSourceClick, onForwardedProfileClick, onDeleteMessage, onEditMessage, ticket, deletingMessageId, onRetryMessage, onCancelUpload, onFeedbackSuccess, onReconnectSync, isHighlighted, isFresh = false, onActionsMenuToggle, onCloseActionsMenu, onAvatarClick, onExternalLinkClick, onOpenReportModal, quickChatActionsEnabled = false, easybookPayAllowedForViewer = true, selectionMode = false, isSelected = false, onToggleSelection, onEnterSelectionMode, preferSmartIntakeForUntaggedBot = null, intakeSessionCreatedAt = null, viewerRemoteId = null, formerOwnerIds = null, channel = null }) {
   const isOptimisticPending =
     message.isOptimistic &&
     (message.status === "pending" || message.status === "sending");
@@ -2167,6 +2167,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isPrivate && "message-item--private",
     !isP24System && showBotReplyStyle && "message-item--auto-reply",
     isAppearing && "message-item--appearing",
+    isFresh && !isMine && "message-item--arriving",
     selectionMode && "message-item--selecting cursor-pointer !ps-10",
     // Telegram: the whole row of a selected message is tinted, the bubble stays as it is
     isSelected && "bg-primary/[0.12]"
@@ -3497,6 +3498,24 @@ const MessageList = forwardRef(function MessageList({
     return attributePatientIntakeToOwner(list, ticket);
   }, [messages, ticket]);
   const formerOwnerIds = useMemo(() => collectFormerOwnerIds(messages), [messages]);
+  // a message that arrives while the chat is open slides in; the ones loaded with the chat, or older pages, do not
+  const arrivalRef = useRef({ seen: null, armedAt: 0, fresh: new Map() });
+  {
+    const st = arrivalRef.current;
+    const keys = sortedMessages.map((m) => m.id ?? m._messageKey).filter((k) => k != null);
+    if (!st.seen) {
+      if (keys.length) {
+        st.seen = new Set(keys);
+        st.armedAt = performance.now();
+      }
+    } else {
+      const armed = performance.now() - st.armedAt > 1500;
+      keys.slice(-3).forEach((k) => {
+        if (!st.seen.has(k) && armed) st.fresh.set(k, performance.now());
+      });
+      keys.forEach((k) => st.seen.add(k));
+    }
+  }
   const callCallers = useCallCallers(ticketId, sortedMessages);
   const messageListRootRef = useRef(null);
   const easybookActionPart = useMemo(
@@ -3855,6 +3874,7 @@ const MessageList = forwardRef(function MessageList({
               onFeedbackSuccess={onFeedbackSuccess}
               onReconnectSync={onReconnectSync}
               isHighlighted={highlightedMessageId != null && (msg.id == highlightedMessageId || msg._messageKey === highlightedMessageId)}
+              isFresh={performance.now() - (arrivalRef.current.fresh.get(msg.id ?? msg._messageKey) ?? -1e9) < 3000}
               onActionsMenuToggle={selectionMode ? undefined : handleActionsMenuToggle}
               onCloseActionsMenu={closeActionsMenu}
               onAvatarClick={handleAvatarClick}
