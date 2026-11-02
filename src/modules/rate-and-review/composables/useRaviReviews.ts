@@ -29,6 +29,12 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Always mirrors the list currently shown (search results included), so "load more"
+  // appends to what the user sees rather than to the cached unfiltered list.
+  const listRef = useRef<RaviReviewPage['list']>([]);
+  const searchRef = useRef('');
+  const appliedSearchRef = useRef('');
+  const requestSeqRef = useRef(0);
   const lastRequestRef = useRef<{
     page: number;
     sort: RaviSort;
@@ -43,6 +49,10 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
         limit: PAGE_SIZE,
         filter: resolveFeedbackApiFilter(nextSort, nextFilter),
       };
+
+      if (searchRef.current) {
+        query.search = searchRef.current;
+      }
 
       if (nextFilter.type === 'my_feedbacks' && (nextFilter.value ?? userId)) {
         query.userId = nextFilter.value ?? userId;
@@ -60,17 +70,22 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
       if (!doctorSlug) return;
 
       lastRequestRef.current = { page: nextPage, sort: nextSort, filter: nextFilter, append };
+      const requestSeq = ++requestSeqRef.current;
+      const searchTerm = searchRef.current;
       setIsLoading(true);
       setError(null);
       const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
       try {
         const pageData = await fetchReviewPage(doctorSlug, toQuery(nextPage, nextSort, nextFilter));
-        const previousList = append ? (stateBySlugRef.current[doctorSlug]?.list ?? []) : [];
+        // A newer request (e.g. the user kept typing) superseded this one.
+        if (requestSeq !== requestSeqRef.current) return;
+        const previousList = append ? listRef.current : [];
         const nextList = append ? [...previousList, ...pageData.list] : pageData.list;
         const durationMs = Math.round(
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt,
         );
 
+        listRef.current = nextList;
         setList(nextList);
         setHasMore(pageData.hasMore);
         setPageInfo(pageData.pageInfo);
@@ -78,14 +93,17 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
         setSort(nextSort);
         setFilter(nextFilter);
 
-        stateBySlugRef.current[doctorSlug] = {
-          list: nextList,
-          hasMore: pageData.hasMore,
-          pageInfo: pageData.pageInfo,
-          sort: nextSort,
-          filter: nextFilter,
-          page: nextPage,
-        };
+        // Search results are not cached: the cache holds the doctor's unfiltered list.
+        if (!searchTerm) {
+          stateBySlugRef.current[doctorSlug] = {
+            list: nextList,
+            hasMore: pageData.hasMore,
+            pageInfo: pageData.pageInfo,
+            sort: nextSort,
+            filter: nextFilter,
+            page: nextPage,
+          };
+        }
 
         void trackRaviReviewEvent({
           event_type: 'review_list_load',
@@ -98,6 +116,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
           ok: true,
         });
       } catch {
+        if (requestSeq !== requestSeqRef.current) return;
         const durationMs = Math.round(
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt,
         );
@@ -113,7 +132,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
           error_code: 'REVIEW_LIST_ERROR',
         });
       } finally {
-        setIsLoading(false);
+        if (requestSeq === requestSeqRef.current) setIsLoading(false);
       }
     },
     [doctorSlug, toQuery],
@@ -146,9 +165,12 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
     setSearch('');
     setDebouncedSearch('');
     setIsSearchPending(false);
+    searchRef.current = '';
+    appliedSearchRef.current = '';
 
     const cached = stateBySlugRef.current[doctorSlug];
     if (cached) {
+      listRef.current = cached.list;
       setList(cached.list);
       setHasMore(cached.hasMore);
       setPageInfo(cached.pageInfo);
@@ -160,6 +182,16 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
 
     run(1, 'default_order', INITIAL_FILTER, false);
   }, [doctorSlug, run, applyDebouncedSearch]);
+
+  // Re-query the server when the (debounced) search term changes.
+  useEffect(() => {
+    if (!doctorSlug || debouncedSearch === appliedSearchRef.current) return;
+    appliedSearchRef.current = debouncedSearch;
+    searchRef.current = debouncedSearch.trim();
+    run(1, sort, filter, false);
+    // sort/filter are read at call time on purpose: only a new term should trigger a fetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
 
   const loadMore = useCallback(() => {
     if (!hasMore || isLoading) return;
@@ -219,6 +251,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
     ) => {
       setList(previous => {
         const nextList = typeof updater === 'function' ? updater(previous) : updater;
+        listRef.current = nextList;
         const cached = stateBySlugRef.current[doctorSlug];
         if (cached) {
           stateBySlugRef.current[doctorSlug] = { ...cached, list: nextList };

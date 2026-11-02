@@ -127,10 +127,21 @@ describe('rate-and-review api', () => {
         offset: 0,
         user_id: undefined,
         center_id: 'c1',
+        search: undefined,
       },
     });
     expect(page.list).toHaveLength(1);
     expect(page.hasMore).toBe(false);
+  });
+
+  it('fetchReviewPage forwards the search term so the server searches all reviews of the doctor', async () => {
+    mockedGet.mockResolvedValueOnce({ data: { data: [], meta: { offset: 0, total: 0, hasNext: false } } });
+
+    await fetchReviewPage('dr-test', { offset: 0, limit: 10, filter: 'default', search: 'ویزین' });
+
+    expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/doctors/dr-test', {
+      params: expect.objectContaining({ filter: 'default', search: 'ویزین' }),
+    });
   });
 
   it('submitLikeRate posts to ravi-apis feedbacks likes endpoint', async () => {

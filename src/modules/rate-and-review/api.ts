@@ -54,6 +54,7 @@ export const fetchReviewPage = async (doctorSlug: string, query: RaviReviewQuery
         offset: query.offset,
         user_id: query.userId,
         center_id: query.centerId,
+        search: query.search || undefined,
       },
     },
   );
