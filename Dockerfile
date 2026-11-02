@@ -3,7 +3,7 @@
 # either evicted the job or (historically, without sizeLimit) DiskPressure'd
 # GitLab/Gitaly. Force npmmirror in-image (lockfile often still points at
 # npm.devneeds.ir which 429s; sokan pre_build rewrite is not enough alone).
-FROM node:20-bookworm
+FROM node:22-bookworm
 
 WORKDIR /app
 
