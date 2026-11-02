@@ -1548,6 +1548,23 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isMine &&
     (message.isOptimistic === true || (message._messageKey && !message.id)) &&
     !isAttachmentOnlyMessage;
+  // the optimistic bubble is swapped for the server's one a moment later and isAppearing turns false at once; dropping the
+  // class then would cut the slide-in in half, so it stays for as long as the animation takes
+  const [appearKept, setAppearKept] = useState(false);
+  useEffect(() => {
+    if (isAppearing) setAppearKept(true);
+  }, [isAppearing]);
+  useEffect(() => {
+    if (!appearKept) return undefined;
+    const t = setTimeout(() => setAppearKept(false), 900);
+    return () => clearTimeout(t);
+  }, [appearKept]);
+  // ticks: pop when a message that was still sending is delivered, and again when it is read
+  const sawPendingRef = useRef(false);
+  const sawUnreadRef = useRef(false);
+  if (isMine && message.isOptimistic && (message.status === "pending" || message.status === "sending")) sawPendingRef.current = true;
+  if (isMine && !message.isOptimistic && !message.read_at) sawUnreadRef.current = true;
+  const tickAnimated = (sawPendingRef.current && !message.isOptimistic) || (sawUnreadRef.current && !!message.read_at);
   // Telegram private chat: no avatars or sender names on bubbles; they only help a third person (admin) tell the two sides apart
   const viewerIsParticipant =
     ticket?.viewer_remote_id != null &&
@@ -2166,7 +2183,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     isP24System ? "message-item--p24-system justify-end" : isMine ? "justify-start" : "justify-end",
     isPrivate && "message-item--private",
     !isP24System && showBotReplyStyle && "message-item--auto-reply",
-    isAppearing && "message-item--appearing",
+    (isAppearing || appearKept) && "message-item--appearing",
     isFresh && !isMine && "message-item--arriving",
     selectionMode && "message-item--selecting cursor-pointer !ps-10",
     // Telegram: the whole row of a selected message is tinted, the bubble stays as it is
@@ -2727,12 +2744,14 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               >
                 {isMine && !isOptimisticPending && !isOptimisticFailed ? (
                   message.read_at ? (
-                    <span className={classNames(TS_TICK_DOUBLE, isMediaOnlyMessage && "[&_svg:last-child]:!-ms-[7px]")} aria-hidden>
+                    <span key="read" className={classNames(TS_TICK_DOUBLE, isMediaOnlyMessage && "[&_svg:last-child]:!-ms-[7px]", tickAnimated && "tg-tick-in")} aria-hidden>
                       <TimeInfoIcon />
                       <TimeInfoIcon />
                     </span>
                   ) : (
-                    <TimeInfoIcon />
+                    <span key="sent" className={classNames("inline-flex", tickAnimated && "tg-tick-in")}>
+                      <TimeInfoIcon />
+                    </span>
                   )
                 ) : (
                   <TimeInfoIcon />
