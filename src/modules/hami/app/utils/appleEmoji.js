@@ -1,13 +1,15 @@
 /**
  * Apple emoji (Telegram's look) instead of whatever emoji font the device has.
- * All the pictures are ONE atlas (public/emoji/apple-atlas.webp, built by scripts/build-emoji-atlas.mjs) and an emoji is
- * a window onto it, so a chat full of emoji is one cached download instead of hundreds of small ones.
+ * The pictures are two atlases (built by scripts/build-emoji-atlas.mjs) and an emoji is a window onto one of them:
+ * the "hot" one holds the few hundred emoji people really send (loaded at idle, ~400 KB); the "full" one holds the
+ * rest at a smaller size and is downloaded by the browser only when a message actually shows one of them.
  * An emoji that is not in the atlas is left as the character itself.
  */
 import emojiRegex from "emoji-regex";
 import atlas from "../assets/emojiAtlas.json";
 
-export const ATLAS_URL = "/emoji/apple-atlas.webp";
+export const ATLAS_URL = "/emoji/apple-hot.webp";
+const FULL_URL = "/emoji/apple-full.webp";
 
 /** The atlas key of an emoji: its code points without U+FE0F (people type both forms). */
 const keyOf = (emoji) =>
@@ -16,23 +18,30 @@ const keyOf = (emoji) =>
     .filter((cp) => cp !== "fe0f")
     .join("-");
 
-/** [column, row] of the emoji in the atlas, or null. */
-export function appleEmojiCell(emoji) {
-  return atlas.cells[keyOf(emoji)] || null;
+/** Style variables that point an emoji at its cell: the hot atlas is the CSS default, the full one is named explicitly. */
+function cellVars(emoji) {
+  const key = keyOf(emoji);
+  const hot = atlas.hot.cells[key];
+  if (hot) return { "--ex": hot[0], "--ey": hot[1] };
+  const full = atlas.full.cells[key];
+  if (full) return { "--ex": full[0], "--ey": full[1], "--ec": atlas.full.cols, "--er": atlas.full.rows, "--eimg": `url(${FULL_URL})` };
+  return null;
 }
 
-/** Inline style that shows the emoji's cell of the atlas at 1em-based size (the .apple-emoji class sets the size). */
+/** Inline style that shows the emoji's cell of the atlas at 1em-based size (the .apple-emoji class sets the size), or null. */
 export function appleEmojiStyle(emoji) {
-  const cell = appleEmojiCell(emoji);
-  return cell ? { "--ex": cell[0], "--ey": cell[1] } : null;
+  return cellVars(emoji);
 }
 
 const escapeAttr = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 function emojiHtml(emoji) {
-  const cell = appleEmojiCell(emoji);
-  if (!cell) return emoji;
-  return `<span class="apple-emoji" role="img" aria-label="${escapeAttr(emoji)}" style="--ex:${cell[0]};--ey:${cell[1]}"></span>`;
+  const vars = cellVars(emoji);
+  if (!vars) return emoji;
+  const style = Object.entries(vars)
+    .map(([k, v]) => `${k}:${v}`)
+    .join(";");
+  return `<span class="apple-emoji" role="img" aria-label="${escapeAttr(emoji)}" style="${style}"></span>`;
 }
 
 /** Emoji in the text parts of an HTML string (never inside tags) become Apple emoji. */

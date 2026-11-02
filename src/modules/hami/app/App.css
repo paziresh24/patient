@@ -132,9 +132,10 @@
   height: 1.25em;
   margin: 0 0.05em;
   vertical-align: -0.25em;
-  /* a window onto the atlas (40 columns, 51 rows): the cell is --ex / --ey, the size follows the font */
-  background-image: url("/emoji/apple-atlas.webp");
+  /* a window onto the hot atlas (20 columns, 15 rows): the cell is --ex / --ey, the size follows the font.
+     An emoji from the full atlas sets --eimg / --ec / --er, so that file is fetched only when one is shown. */
+  background-image: var(--eimg, url("/emoji/apple-hot.webp"));
   background-repeat: no-repeat;
-  background-size: calc(40 * 1.25em) calc(51 * 1.25em);
+  background-size: calc(var(--ec, 20) * 1.25em) calc(var(--er, 15) * 1.25em);
   background-position: calc(var(--ex, 0) * -1.25em) calc(var(--ey, 0) * -1.25em);
 }
