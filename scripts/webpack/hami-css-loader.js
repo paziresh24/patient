@@ -7,26 +7,12 @@
  */
 const postcss = require('postcss');
 const postcssImport = require('postcss-import');
-const simpleVars = require('postcss-simple-vars');
-const presetMantine = require('postcss-preset-mantine');
 
 const CleanCSS = require('clean-css');
 
 module.exports = function hamiCssLoader(source) {
   const callback = this.async();
-  postcss([
-    postcssImport(),
-    presetMantine(),
-    simpleVars({
-      variables: {
-        'mantine-breakpoint-xs': '36em',
-        'mantine-breakpoint-sm': '48em',
-        'mantine-breakpoint-md': '62em',
-        'mantine-breakpoint-lg': '75em',
-        'mantine-breakpoint-xl': '88em',
-      },
-    }),
-  ])
+  postcss([postcssImport()])
     .process(source, { from: this.resourcePath, map: false })
     .then(result => {
       result.messages.filter(m => m.type === 'dependency').forEach(m => this.addDependency(m.file));
