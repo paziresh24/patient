@@ -1870,7 +1870,7 @@ export default function TicketDataTags({
         );
         if (profileUserId != null) return body && extraSlot ? createPortal(body, extraSlot) : null;
         return (
-          <Modal name="chat-info" isOpen={!!infoSheet} onClose={() => setInfoSheet(null)} noHeader bodyClassName="!p-0">
+          <Modal name="chat-info" isOpen={!!infoSheet} onClose={() => setInfoSheet(null)} noHeader bodyClassName="!p-0 tg-sheet-stagger">
             {body}
           </Modal>
         );

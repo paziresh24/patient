@@ -165,6 +165,15 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .profile-hero > *:nth-child(2) { animation-delay: 60ms; }
 .profile-hero > *:nth-child(n + 3) { animation-delay: 120ms; }
 
+/* the info sheet and the profile screens: their cards rise one after another, rows give under the finger */
+.tg-sheet-stagger section, .hami-root section { animation: tg-rise-in 400ms var(--tg-smooth) both; }
+.tg-sheet-stagger section:nth-of-type(2), .hami-root section:nth-of-type(2) { animation-delay: 60ms; }
+.tg-sheet-stagger section:nth-of-type(3), .hami-root section:nth-of-type(3) { animation-delay: 120ms; }
+.tg-sheet-stagger section:nth-of-type(4), .hami-root section:nth-of-type(4) { animation-delay: 180ms; }
+.tg-sheet-stagger section:nth-of-type(n + 5), .hami-root section:nth-of-type(n + 5) { animation-delay: 220ms; }
+.tg-sheet-stagger [role="switch"] { transition: background-color 220ms var(--tg-smooth), scale 140ms var(--tg-smooth); }
+.tg-sheet-stagger [role="switch"]:active { scale: 0.92; }
+
 /* the text field breathes when focused */
 .hami-root textarea { transition: box-shadow 200ms, background-color 200ms; }
 
@@ -174,6 +183,7 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 @media (prefers-reduced-motion: reduce) {
   .message-item--appearing, .message-item--arriving, .tg-pop, .tg-rise, .tg-bar-in-down, .tg-bar-in-up,
   .tg-send-ready, .tg-chip, .tg-story-in, .chat-header__user-avatar-btn,
+  .tg-sheet-stagger section, .hami-root section,
   .hami-root [role="menu"], .chat-settings__card, .chat-settings__title, .profile-hero > *, .chat-header__info-pill,
   .hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg,
   .chat-page__pinned-bar, .chat-page__scroll-to-bottom,
