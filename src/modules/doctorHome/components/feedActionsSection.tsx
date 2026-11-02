@@ -213,6 +213,10 @@ const ActionSheetList = ({
 
 const SETTINGS_SCENT = 'ساعات کاری، مرخصی، تعرفه';
 
+/** ۴۰۹ لوتولی روی مسیر قدیمی = پزشکِ مشمول گارد با چت بازِ بی‌پاسخ */
+const isHttpConflict = (err: unknown): boolean =>
+  typeof err === 'object' && err !== null && (err as { response?: { status?: unknown } }).response?.status === 409;
+
 /** آیکون‌های شیت گارد — عین OnlineVisitToggle نلسون‌فرانت */
 const GuardCloseIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -357,6 +361,37 @@ export const FeedActionsSection = ({
         : 'ویزیت آنلاین شما «غیرفعال» شد. در زمانی که قادر به پاسخگویی به بیماران در راس زمان نوبت بیمار هستید وضعیت ویزیت آنلاین خود را «فعال» کنید.',
     );
 
+  /**
+   * فعال‌سازی از مسیر گارد لوتولی — مشترک بین شاخهٔ فلگ‌دار و بازگشت از ۴۰۹ مسیر قدیمی.
+   * چت بازِ بی‌پاسخ ⇒ هیچ تغییری نکرده‌ایم و شیت جدول چت‌ها؛ وگرنه read-back سرور ملاک است.
+   * خطای شبکه به فراخواننده پرتاب می‌شود.
+   */
+  const runGuardedEnable = async (userCenterId: string, source?: 'legacy_409') => {
+    const res = await enableOnlineVisitGuarded(userCenterId);
+    if (res.allowed === false) {
+      const chats = res.chats ?? [];
+      const openCount = Number(res.open_count ?? chats.length ?? 0);
+      setGuardBlocked({ openCount, chats });
+      sendDoctorHomeEvent(userId, 'online_visit_guard_blocked', {
+        user_center_id: userCenterId,
+        open_count: openCount,
+        chats_count: chats.length,
+        linked_count: chats.filter(chat => Boolean(chat.book_id)).length,
+        ...(source ? { source } : {}),
+      });
+      sendDoctorHomeEvent(userId, 'online_visit_toggle', {
+        is_on: false,
+        blocked_by_guard: true,
+        open_count: openCount,
+      });
+      return;
+    }
+    const next = Number(res.can_booking ?? 1);
+    setOnlineVisitStatus(userCenterId, next);
+    showToggleToast(next === 1);
+    sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: next === 1, guarded: true });
+  };
+
   // هر دو مسیر عین نلسون‌فرانت: تا پاسخ سرویس نیامده وضعیت عوض نمی‌شود (فقط لودینگ)؛
   // read-back سرور ملاک است، نه optimistic؛ شکست = بدون تغییر + پیام خطا.
   const handleToggle = async (checked: boolean) => {
@@ -380,7 +415,18 @@ export const FeedActionsSection = ({
         showToggleToast(next === 1);
         sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: next === 1 });
         if (!checked && next !== 1 && futureCount > 0) setFutureBooks(futureCount);
-      } catch {
+      } catch (err) {
+        // ۴۰۹ هنگام فعال‌سازی = لوتولی این پزشک را مشمول قانون چت باز می‌داند (فلگ از فهرست
+        // پویای سرور خبر ندارد). بدنهٔ ۴۰۹ مسیر قدیمی جدول چت‌ها را ندارد؛ همان مسیر گارد
+        // پرسیده می‌شود تا پزشک شیت چت‌ها را ببیند، نه توست عمومی (تصمیم مالک ۲۰۲۶-۱۰-۲۵).
+        if (checked && isHttpConflict(err)) {
+          try {
+            await runGuardedEnable(userCenterId, 'legacy_409');
+          } catch {
+            toast.error('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
+          }
+          return;
+        }
         toast.error('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
       } finally {
         setGuardPending(null);
@@ -392,29 +438,7 @@ export const FeedActionsSection = ({
     setGuardPending(checked ? 'enable' : 'disable');
     try {
       if (checked) {
-        const res = await enableOnlineVisitGuarded(userCenterId);
-        if (res.allowed === false) {
-          // چت بازِ بی‌پاسخ دارد — هیچ تغییری نکرده‌ایم؛ شیت جدول چت‌ها
-          const chats = res.chats ?? [];
-          const openCount = Number(res.open_count ?? chats.length ?? 0);
-          setGuardBlocked({ openCount, chats });
-          sendDoctorHomeEvent(userId, 'online_visit_guard_blocked', {
-            user_center_id: userCenterId,
-            open_count: openCount,
-            chats_count: chats.length,
-            linked_count: chats.filter(chat => Boolean(chat.book_id)).length,
-          });
-          sendDoctorHomeEvent(userId, 'online_visit_toggle', {
-            is_on: false,
-            blocked_by_guard: true,
-            open_count: openCount,
-          });
-          return;
-        }
-        const next = Number(res.can_booking ?? 1);
-        setOnlineVisitStatus(userCenterId, next);
-        showToggleToast(next === 1);
-        sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: true, guarded: true });
+        await runGuardedEnable(userCenterId);
       } else {
         const res = await disableOnlineVisitGuarded(userCenterId);
         const next = Number(res.can_booking ?? 0);

@@ -1,0 +1,618 @@
+import Card from '@/common/components/atom/card';
+import Chips from '@/common/components/atom/chips';
+import Text from '@/common/components/atom/text';
+import CalenderIcon from '@/common/components/icons/calender';
+import ChatIcon from '@/common/components/icons/chat';
+import HospitalIcon from '@/common/components/icons/hospital';
+import LocationIcon from '@/common/components/icons/location';
+import MoneyIcon from '@/common/components/icons/money';
+import OfficeIcon from '@/common/components/icons/office';
+import PhoneIcon from '@/common/components/icons/phone';
+import SmileIcon from '@/common/components/icons/smile';
+import SparkleIcon from '@/common/components/icons/sparkle';
+import { splunkInstance } from '@/common/services/splunk';
+import { isNativeWebView } from '@/common/utils/isNativeWebView';
+import { isPWA } from '@/common/utils/isPwa';
+import { useSearch } from '@/modules/search/hooks/useSearch';
+import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
+import { getCookie } from 'cookies-next';
+import getConfig from 'next/config';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { ComponentType, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
+import {
+  CITIES_TITLE,
+  CITIES_VISIBLE,
+  generalQuickActions,
+  LANDING_CITIES,
+  nationalConsultQuickActions,
+  consultQuickActions,
+  consultSymptoms,
+  blockPosition,
+  DOCTOR_SIGNUP,
+  landingBlocks,
+  LANDING_CONFIG_VERSION,
+  presenceQuickActions,
+  presenceSymptoms,
+  NEAR_ME_DENIED,
+  NEAR_ME_FAILED,
+  NEAR_ME_WAIT,
+  QuickActionIcon,
+  consultSpecialties,
+  presenceSpecialties,
+  serviceGroups,
+  SPECIALTIES_TITLE,
+  SPECIALTIES_VISIBLE,
+  SYMPTOM_STRIP,
+  SYMPTOM_TITLE,
+} from './landingContent';
+import { LandingRows, TrustLine } from './landingRows';
+import { BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
+import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
+import { LANDING_HTML_ATTR } from './landingSlot';
+import {
+  applyPreviewParam,
+  CTA_COOKIE,
+  ctaStyle,
+  isLandingHost,
+  isLandingPreview,
+  LANDING_PREVIEW_COOKIE,
+  LandingArm,
+  landingTemplate,
+  landingUrl,
+  landingVariant,
+  parseLandingPercent,
+} from './landingVariant';
+import { useSearchStore } from '@/modules/search/store/search';
+import useCustomize from '@/common/hooks/useCustomize';
+
+const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
+
+const ICONS: Record<QuickActionIcon, ComponentType<{ className?: string }>> = {
+  phone: PhoneIcon,
+  smile: SmileIcon,
+  calender: CalenderIcon,
+  hospital: HospitalIcon,
+  sparkle: SparkleIcon,
+  chat: ChatIcon,
+  money: MoneyIcon,
+  office: OfficeIcon,
+  location: LocationIcon,
+};
+
+const useLandingContext = () => {
+  const { isLanding, isLoading, searchCity, result } = useSearch();
+  const {
+    query: { params, ...query },
+  } = useSearchRouter();
+  const isConsult = query.turn_type === 'consult';
+  // The city comes from the URL only: the store would hand /s/?turn_type=consult the visitor's saved city.
+  const urlCity = (params as string[] | undefined)?.[0];
+  const partnerKey = useCustomize(state => state.customize?.partnerKey);
+  const mainSite = typeof window !== 'undefined' && isLandingHost(window.location.hostname) && !partnerKey;
+  const storeCity = useSearchStore(state => state.city);
+  const geoLocation = useSearchStore(state => state.geoLocation);
+  // All Iran is the landing only of a visitor the page keeps there: a saved city (cookie or store, read before the
+  // search box copies the cookie into the store) or «اطراف من» sends /s/ on to that city or to the list around them.
+  const savedCity =
+    !!getCookie('new-city') || (!!storeCity?.en_slug && storeCity.en_slug !== 'ir') || !!storeCity?.is_aroundme || !!geoLocation;
+  const template = landingTemplate({ params, query, isLanding, savedCity });
+  const national = template === 'general_ir' || template === 'consult_ir';
+  const eligiblePage = mainSite && !isLoading && !!template;
+  // Every request of a nationwide landing goes to `ir` (the API's all-Iran route, the same answer as no route).
+  const citySlug = national ? 'ir' : String(urlCity ?? '');
+  const categories = ((result ?? []) as unknown as { type?: string; title?: string; url?: string; count?: number }[]).filter(
+    r => r?.type === 'group_expertise',
+  );
+  // Titles say the city («پزشکان عمومی منتخب تهران»). The city table comes from a separate request; until it
+  // arrives, the saved city of the same slug, or the name every specialty card of this landing ends with.
+  // All Iran names no city anywhere.
+  const cityName = national
+    ? ''
+    : String(
+        searchCity?.name ||
+          (storeCity?.en_slug === citySlug ? storeCity?.name : '') ||
+          commonSuffix(categories.map(c => String(c.title ?? ''))),
+      ).trim();
+  return {
+    eligiblePage,
+    isLoading,
+    isConsult,
+    national,
+    citySlug,
+    template: (template ?? (isConsult ? 'consult_city' : 'presence_city')) as string,
+    cityName,
+    categories,
+  };
+};
+
+/** «قلب و عروق تهران», «پوست و مو تهران» ⇒ «تهران» (whole words only; '' when they share none). */
+export const commonSuffix = (titles: string[]): string => {
+  const words = titles.filter(Boolean).map(t => t.trim().split(/\s+/));
+  if (words.length < 2) return '';
+  const out: string[] = [];
+  for (let i = 1; ; i++) {
+    const w = words[0][words[0].length - i];
+    if (!w || words.some(ws => ws.length <= i || ws[ws.length - i] !== w)) break;
+    out.unshift(w);
+  }
+  return out.join(' ');
+};
+
+/** The arm is decided in the browser (the CDN shares the HTML of /s/*); the hash makes it the same on every call. */
+const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | null | undefined => {
+  const [arm, setArm] = useState<LandingArm | null | undefined>(undefined);
+  useEffect(() => {
+    if (!eligiblePage) {
+      // Not a landing we serve (a partner site, all-Iran, a list): never leave the pre-paint room open.
+      if (!isLoading) document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+      return;
+    }
+    // A shared link with ?dr56=1 (or 0) turns the preview on (off) for this browser, also on a client-side visit.
+    applyPreviewParam();
+    const decided = landingVariant({
+      terminalId: getCookie('terminal_id') as string | undefined,
+      percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
+      isApp: isPWA() || isNativeWebView(),
+      preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
+    });
+    // The pre-paint script opened the slot already; this keeps it right after a client-side visit or
+    // if the two ever disagree (a hidden slot is better than empty room).
+    document.documentElement.toggleAttribute(LANDING_HTML_ATTR, decided === 'v0' || decided === 'preview');
+    setArm(decided);
+  }, [eligiblePage, isLoading]);
+  return eligiblePage ? arm : undefined;
+};
+
+/** A coarse (touch) pointer; unknown (no matchMedia) counts as yes, so nothing is hidden on a guess. */
+export const hasTouchLocation = () =>
+  typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
+
+/** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
+const currentCtaStyle = (arm?: LandingArm | null) =>
+  ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE), preview: arm === 'preview' });
+
+/** Same transition as the category cards today: next/link, shallow, scroll to top. */
+const LandingLink = ({
+  ctx,
+  href,
+  block,
+  itemType,
+  itemId,
+  position,
+  extra,
+  className,
+  children,
+}: {
+  ctx: LandingCtx;
+  href: string;
+  block: string;
+  itemType: string;
+  itemId: string;
+  position: number;
+  extra?: Record<string, unknown>;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <Link
+    href={href}
+    shallow
+    scroll
+    className={className}
+    onClick={() =>
+      track('landing_item_click', {
+        ...ctx,
+        block_id: block,
+        item_type: itemType,
+        item_id: itemId,
+        item_position: position,
+        target_url: href,
+        ...extra,
+      })
+    }
+  >
+    {children}
+  </Link>
+);
+
+export const LandingV0Top = () => {
+  const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories } = useLandingContext();
+  const arm = useLandingArm(eligiblePage, isLoading);
+  const router = useRouter();
+  // general = all Iran without turn_type: no city, so the online rows and a box that asks for the city
+  const general = national && !isConsult;
+  const [citySheet, setCitySheet] = useState(0);
+  const geoPending = useRef(false);
+  const [geoState, setGeoState] = useState<'idle' | 'wait' | 'denied' | 'failed'>('idle');
+  const setCity = useSearchStore(state => state.setCity);
+  const setGeoLocation = useSearchStore(state => state.setGeoLocation);
+  // The key goes null while the same landing reloads (isLoading) and React StrictMode runs effects
+  // twice in dev: the ref keeps it to one landing_view per landing.
+  const sent = useRef<string | null>(null);
+
+  const actions = national
+    ? isConsult
+      ? nationalConsultQuickActions
+      : generalQuickActions
+    : isConsult
+    ? consultQuickActions
+    : presenceQuickActions;
+  const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
+  const blocks = landingBlocks(isConsult, national);
+  const viewKey = arm ? `${arm}:${template}:${citySlug}` : null;
+  const cta = currentCtaStyle(arm);
+
+  useEffect(() => {
+    if (!viewKey || sent.current === viewKey) return;
+    sent.current = viewKey;
+    track('landing_view', {
+      variant: arm,
+      template,
+      city: citySlug,
+      turn_type: isConsult ? 'consult' : null,
+      blocks: arm === 'control' ? [] : blocks,
+      ...(arm === 'control' ? {} : { cta }),
+    });
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useBackReport(arm === 'v0' || arm === 'preview');
+
+  if (arm !== 'v0' && arm !== 'preview') return null;
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta };
+
+  // All Iran: links to its root go to /s/ (the server sends /s/ir/ there with a redirect); a specialty page is
+  // /s/ir/exp-<slug>/ (live 2026-10-31: «ارتوپد» 3,747 doctors in person, 143 online).
+  const base = national ? '/s/' : `/s/${citySlug}/`;
+  const pageBase = `/s/${citySlug}/`;
+  const pos = (blockId: string) => blockPosition(isConsult, blockId, national);
+  const consultParams: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
+  // The specialties people ask for most (by search volume), right under the first doctor row (owner, 2026-10-29: the
+  // first doctor right after the symptoms); who knows what they need picks it here, who does not starts above.
+  // A tap anywhere in a list box is the same click event; `via: 'all'` when it came from the «مشاهدهٔ همه» sheet.
+  const clickOf = (block: string, itemType: string) => (item: BoxItem, position: number, fromAll: boolean) =>
+    track('landing_item_click', {
+      ...ctx,
+      block_id: block,
+      item_type: itemType,
+      item_id: item.id,
+      item_position: position,
+      target_url: item.href,
+      ...(fromAll ? { via: 'all' } : {}),
+    });
+  const expandOf = (block: string) => () => track('landing_expand', { ...ctx, block_id: block });
+  const specialtyItems: BoxItem[] = (isConsult ? consultSpecialties : presenceSpecialties).map((sp, i) => ({
+    id: sp.text,
+    label: sp.label,
+    // its own page when it has one (a `?text=` search canonicalises to the city root); online keeps turn_type
+    href: sp.slug
+      ? landingUrl(`${pageBase}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
+      : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
+    icon: sp.icon,
+  }));
+  // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
+  // in a sideways strip, the whole list in «مشاهده همه».
+  const specialtiesBox = (
+    <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
+      <ItemsBox
+        title={SPECIALTIES_TITLE}
+        items={specialtyItems}
+        kind="tiles"
+        visible={SPECIALTIES_VISIBLE}
+        testId="landing-specialties"
+        onItem={clickOf('specialties', 'specialty')}
+        onOpenAll={expandOf('specialties')}
+      />
+    </Impression>
+  );
+  // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
+  // 60 chips came before the first doctor).
+  const servicesBoxes =
+    isConsult || national ? null : (
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        {serviceGroups.map(group => (
+          <Impression
+            key={group.id}
+            ctx={ctx}
+            blockId={`services_${group.id}`}
+            position={pos(`services_${group.id}`)}
+            className="h-full min-w-0"
+          >
+            <ItemsBox
+              title={group.label}
+              items={group.items.map((service, i) => ({
+                id: service,
+                label: service,
+                href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+              }))}
+              kind="chips"
+              testId={`landing-services-${group.id}`}
+              className="h-full"
+              onItem={clickOf(`services_${group.id}`, 'service')}
+              onOpenAll={expandOf(`services_${group.id}`)}
+            />
+          </Impression>
+        ))}
+      </div>
+    );
+  const symptomItems: BoxItem[] = symptoms.map((symptom, i) => ({
+    id: symptom,
+    label: symptom,
+    href: landingUrl(base, { text: symptom, ...consultParams }, 'symptom', i + 1),
+  }));
+
+  return (
+    // Keyed on the landing so the impression observers restart with the right ctx when the visitor
+    // moves between the in-person and online landings (the component itself stays mounted).
+    // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
+    // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
+    <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
+      <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
+        <div className="flex space-s-1 pb-1 md:space-s-3">
+          {actions.map((action, i) => {
+            const Icon = ICONS[action.icon];
+            // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
+            // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.
+            if (action.geo && !hasTouchLocation()) return null;
+            if (action.city) {
+              // In person needs a city: the city sheet (the same list as the city box of the general landing).
+              return (
+                <button
+                  type="button"
+                  key={action.id}
+                  aria-haspopup="dialog"
+                  data-testid="landing-city-action"
+                  onClick={() => {
+                    track('landing_item_click', {
+                      ...ctx,
+                      block_id: 'quick_actions',
+                      item_type: 'action',
+                      item_id: action.id,
+                      item_position: i + 1,
+                    });
+                    setCitySheet(n => n + 1);
+                  }}
+                  className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                >
+                  <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                    <Icon className="w-6 h-6" />
+                  </span>
+                  <Text fontSize="xs" fontWeight="semiBold">
+                    {action.label}
+                  </Text>
+                </button>
+              );
+            }
+            if (action.geo) {
+              // «اطراف من» of the city box: the browser's location as lat/lon on the city list.
+              const goNearMe = () => {
+                track('landing_item_click', {
+                  ...ctx,
+                  block_id: 'quick_actions',
+                  item_type: 'action',
+                  item_id: action.id,
+                  item_position: i + 1,
+                });
+                // One request at a time, and its outcome in its own event (not a second click).
+                const geo = (outcome: string) => track('landing_geo', { ...ctx, outcome });
+                if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                  setGeoState('failed');
+                  return geo('no_api');
+                }
+                if (geoPending.current) return;
+                geoPending.current = true;
+                setGeoState('wait');
+                const from = window.location.pathname + window.location.search;
+                navigator.geolocation.getCurrentPosition(
+                  position => {
+                    geoPending.current = false;
+                    setGeoState('idle');
+                    // The visitor may have moved on while the browser asked: never pull them back.
+                    if (window.location.pathname + window.location.search !== from) return geo('stale');
+                    geo('ok');
+                    const lat = position.coords.latitude;
+                    const lon = position.coords.longitude;
+                    // Exactly «اطراف من» of the city box (suggestion.tsx onChangeCity): the box then says «اطراف من»
+                    // and the list is the nearest doctors, not «تهران» over a list that looked unchanged (2026-10-29).
+                    setCity({ id: '-1', name: 'همه شهرها', en_slug: 'ir', province_id: '-1', is_aroundme: true });
+                    setGeoLocation({ lat, lon });
+                    const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
+                    // The click was sent before the address existed: keep it now, so a Back from the list is measured.
+                    rememberClick({
+                      ...ctx,
+                      block_id: 'quick_actions',
+                      item_type: 'action',
+                      item_id: action.id,
+                      item_position: i + 1,
+                      target_url: href,
+                    });
+                    router.push(href, undefined, { shallow: true, scroll: true });
+                  },
+                  error => {
+                    geoPending.current = false;
+                    const outcome = ({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error';
+                    setGeoState(outcome === 'denied' ? 'denied' : 'failed');
+                    geo(outcome);
+                  },
+                  { timeout: 10000, maximumAge: 5 * 60 * 1000 },
+                );
+              };
+              return (
+                <button
+                  type="button"
+                  key={action.id}
+                  onClick={goNearMe}
+                  className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                >
+                  <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                    <Icon className="w-6 h-6" />
+                  </span>
+                  <Text fontSize="xs" fontWeight="semiBold">
+                    {geoState === 'wait' ? NEAR_ME_WAIT : action.label}
+                  </Text>
+                </button>
+              );
+            }
+            return (
+              <LandingLink
+                ctx={ctx}
+                key={action.id}
+                href={landingUrl(base + action.path, action.params, 'quick_actions', i + 1)}
+                block="quick_actions"
+                itemType="action"
+                itemId={action.id}
+                position={i + 1}
+                className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+              >
+                {/* All the same weight: shortcuts, not the page's main action (owner, 2026-10-29: a filled first
+                    button competed with the search box and the cards). */}
+                <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                  <Icon className="w-6 h-6" />
+                </span>
+                <Text fontSize="xs" fontWeight="semiBold">
+                  {action.label}
+                </Text>
+              </LandingLink>
+            );
+          })}
+        </div>
+        {(geoState === 'denied' || geoState === 'failed') && (
+          <Text fontSize="xs" className="block mt-2 text-center text-slate-600" data-testid="landing-geo-message">
+            {geoState === 'denied' ? NEAR_ME_DENIED : NEAR_ME_FAILED}
+          </Text>
+        )}
+      </Impression>
+
+      {/* True claims only, right under the quick actions (owner, 2026-10-31): online the online count, in person and
+          on the general all-Iran landing the nationwide figure of who is active (landingContent TRUST_*). */}
+      <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />
+
+      {national && <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />}
+
+      <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
+        <ItemsBox
+          title={SYMPTOM_TITLE}
+          items={symptomItems}
+          kind="chips"
+          visible={SYMPTOM_STRIP}
+          testId="landing-symptoms"
+          className="!bg-primary/5 !shadow-none"
+          chipClass="!bg-white !text-slate-700"
+          onItem={clickOf('symptom', 'symptom')}
+          onOpenAll={expandOf('symptom')}
+        />
+      </Impression>
+
+      {specialtiesBox}
+
+      <LandingRows
+        national={national}
+        citySlug={citySlug}
+        cityName={cityName}
+        isConsult={isConsult}
+        categories={categories}
+        ctx={ctx}
+        services={servicesBoxes}
+      />
+    </div>
+  );
+};
+
+/**
+ * All Iran: where the visitor wants an in-person visit. General landing: a box of chips under the trust line, whose
+ * «مشاهده همه» is the sheet; online landing: the sheet only, opened by «نوبت حضوری». Capitals first (largest first),
+ * then every other city of the site's city table (the request the search page makes already) by name.
+ */
+const NationalCities = ({ ctx, box, openSignal, position }: { ctx: LandingCtx; box: boolean; openSignal: number; position: number }) => {
+  const cityTable = useGetBaseInfo({ table: ['city', 'province'] });
+  const items: BoxItem[] = useMemo(() => {
+    // a slug is a path segment («ardestān» too: the site's own, live 2026-10-31), so only a separator rules one out
+    const rest = ((cityTable.data?.data?.result?.city ?? []) as { name?: string; en_slug?: string }[])
+      .filter(c => c?.name && c?.en_slug && !/[\s/?#]/.test(c.en_slug) && !LANDING_CITIES.some(k => k.slug === c.en_slug))
+      .map(c => ({ name: String(c.name), slug: String(c.en_slug) }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'fa'));
+    return [...LANDING_CITIES, ...rest].map((c, i) => ({
+      id: c.slug,
+      label: c.name,
+      href: landingUrl(`/s/${encodeURIComponent(c.slug)}/`, {}, 'cities', i + 1),
+    }));
+  }, [cityTable.data]);
+  // Which opener the sheet last had: the box's «مشاهده همه», or «نوبت حضوری» (the only one on the online landing).
+  const opener = useRef<'all' | 'quick_actions'>(box ? 'all' : 'quick_actions');
+  const lastSignal = useRef(openSignal);
+  if (openSignal > lastSignal.current) {
+    lastSignal.current = openSignal;
+    opener.current = 'quick_actions';
+  }
+  const onItem = (item: BoxItem, i: number, fromAll: boolean) =>
+    track('landing_item_click', {
+      ...ctx,
+      block_id: 'cities',
+      item_type: 'city',
+      item_id: item.id,
+      item_position: i,
+      target_url: item.href,
+      // from the box's «مشاهده همه», or the sheet «نوبت حضوری» opened
+      ...(fromAll ? { via: opener.current } : {}),
+    });
+  if (!box)
+    return <ItemsSheet title={CITIES_TITLE} items={items} kind="chips" testId="landing-cities" openSignal={openSignal} onItem={onItem} />;
+  return (
+    <Impression ctx={ctx} blockId="cities" position={position}>
+      <ItemsBox
+        title={CITIES_TITLE}
+        items={items}
+        kind="chips"
+        visible={CITIES_VISIBLE}
+        testId="landing-cities"
+        openSignal={openSignal}
+        onItem={onItem}
+        onOpenAll={() => {
+          opener.current = 'all';
+          track('landing_expand', { ...ctx, block_id: 'cities' });
+        }}
+      />
+    </Impression>
+  );
+};
+
+/** The only banner on the page: doctor sign-up, at the very bottom. */
+export const LandingV0Bottom = () => {
+  const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
+  const arm = useLandingArm(eligiblePage, isLoading);
+  if (arm !== 'v0' && arm !== 'preview') return null;
+  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle(arm) };
+  const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
+  return (
+    <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
+      {/* Paziresh24's own palette, not a dark block (owner, 2026-10-29): a light primary tint, the brand navy for the
+          title, and a hollow primary button so it never competes with a doctor card's filled one. */}
+      <Card className="space-y-2 border !bg-primary/5 !shadow-none border-primary/15 md:mx-4" data-testid="landing-doctor-signup">
+        <Text fontWeight="bold" className="text-brand">
+          {DOCTOR_SIGNUP.title}
+        </Text>
+        <Text fontSize="sm" className="text-slate-600">
+          {DOCTOR_SIGNUP.text}
+        </Text>
+        <a
+          href={href}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex self-start px-4 py-2 text-sm font-bold bg-white border rounded-lg border-primary text-primary"
+          onClick={() =>
+            track('landing_item_click', {
+              ...ctx,
+              block_id: 'doctor_signup',
+              item_type: 'banner',
+              item_id: 'providers',
+              item_position: 1,
+              target_url: href,
+            })
+          }
+        >
+          {DOCTOR_SIGNUP.button}
+        </a>
+      </Card>
+    </Impression>
+  );
+};

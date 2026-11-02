@@ -160,16 +160,28 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
     )
       getCancellationPolicyStatus.refetch();
   }, [removeTurnProp.isOpen, serverId, isRefundChoiceOn]);
-  // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
+  // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+  // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود؛ لغو ویزیت آنلاین همیشه مسترد می‌شود
+  // (حتی بعد از زمان نوبت؛ UI امروز هم این مقدار را فقط برای server_id≠1 نشان می‌دهد). پس آنجا فقط is_paid لازم است.
   const refundChoice = useRefundDestinationChoice({
     bookId: id,
     isOpen: removeTurnProp.isOpen,
+    // notRefundable (refundable=0 فهرست نوبت‌ها) هم همان مهلت است؛ برای ویزیت آنلاین (مثلاً نوبت expired) اعمال نمی‌شود.
     eligible:
       !isRequestVisitTurn &&
-      !notRefundable &&
+      (isOnlineVisitTurn || !notRefundable) &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
-      !!cancellationPolicy?.refundable,
+      (isOnlineVisitTurn || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'appointments',
+      request_visit: isRequestVisitTurn,
+      online_visit: isOnlineVisitTurn,
+      not_refundable: !!notRefundable,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
   });
   const shouldShowRemoveTurn =
     !isDelete &&
@@ -520,7 +532,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
               <WarningIcon className="w-5" />
               <Text fontSize="sm" fontWeight="medium">
                 {getCancellationPolicyStatus.data?.data?.refundable
-                  ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                  ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                   : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
               </Text>
             </Alert>
@@ -553,7 +565,7 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>

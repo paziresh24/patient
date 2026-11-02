@@ -20,36 +20,40 @@ const tehranClock = (ms: number) => {
 };
 
 describe('applyOnlineVisitPatientDisplayBufferMs', () => {
-  it('adds 15 minutes then ceils to a 5-minute mark', () => {
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 0)))).toEqual({ hour: 20, minute: 15 });
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 14)))).toEqual({ hour: 20, minute: 30 });
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 27)))).toEqual({ hour: 20, minute: 45 });
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 55)))).toEqual({ hour: 21, minute: 10 });
+  it('ceils to the next 5-minute mark without adding any buffer', () => {
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 1)))).toEqual({ hour: 20, minute: 5 });
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 14)))).toEqual({ hour: 20, minute: 15 });
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 27)))).toEqual({ hour: 20, minute: 30 });
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 57)))).toEqual({ hour: 21, minute: 0 });
   });
 
-  it('keeps exact five-minute results after the +15 buffer', () => {
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(19, 55)))).toEqual({ hour: 20, minute: 10 });
-    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(15, 30)))).toEqual({ hour: 15, minute: 45 });
+  it('keeps a time already on a five-minute mark', () => {
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 0)))).toEqual({ hour: 20, minute: 0 });
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(15, 30)))).toEqual({ hour: 15, minute: 30 });
+  });
+
+  it('seconds past a five-minute mark go up to the next mark', () => {
+    expect(tehranClock(applyOnlineVisitPatientDisplayBufferMs(tehranMs(20, 0, 30)))).toEqual({ hour: 20, minute: 5 });
   });
 });
 
 describe('formatOnlineVisitPatientBookTime', () => {
-  it('buffers jalali date+time strings', () => {
+  it('ceils jalali date+time strings to 5 minutes', () => {
     expect(formatOnlineVisitPatientBookTime('۱۴۰۵/۰۶/۰۵ ۲۰:۰۰')).toBe(
-      'حدود 20:15 - 1405/06/05',
+      'حدود 20:00 - 1405/06/05',
     );
     expect(formatOnlineVisitPatientBookTime('1405/06/05 20:14')).toBe(
-      'حدود 20:30 - 1405/06/05',
+      'حدود 20:15 - 1405/06/05',
     );
     expect(formatOnlineVisitPatientBookTime('ساعت ۲۰:۲۷ - ۱۴۰۵/۰۶/۰۵')).toBe(
-      'حدود 20:45 - 1405/06/05',
+      'حدود 20:30 - 1405/06/05',
     );
-    expect(formatOnlineVisitPatientBookTime('حدود ۲۰:۵۵ - ۱۴۰۵/۰۶/۰۵')).toBe(
-      'حدود 21:10 - 1405/06/05',
+    expect(formatOnlineVisitPatientBookTime('حدود ۲۰:۵۷ - ۱۴۰۵/۰۶/۰۵')).toBe(
+      'حدود 21:00 - 1405/06/05',
     );
   });
 
-  it('keeps the approx prefix without buffer when the time cannot be parsed', () => {
+  it('keeps the approx prefix as is when the time cannot be parsed', () => {
     expect(formatOnlineVisitPatientBookTime('بزودی')).toBe('حدود بزودی');
   });
 

@@ -21,7 +21,7 @@ Default.args = {
   count_text: 'نظر',
   information: [
     { id: 1, title: 'رضایت پزشک', satisfaction: 40, avg_star: 4.6 },
-    { id: 2, title: 'توضیح در هنگام ویزیت', satisfaction: 50, avg_star: 3.9 },
+    { id: 2, title: 'توضیح درخصوص درمان و بیماری', satisfaction: 50, avg_star: 3.9 },
     { id: 3, title: 'رسیدگی پزشک و مشخص بودن مسیر درمان', satisfaction: 80, avg_star: 4.4 },
   ],
 };

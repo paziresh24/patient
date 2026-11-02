@@ -2,6 +2,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { GetServerSideProps, GetServerSidePropsContext } from 'next';
 import { ThemeConfig } from '@/common/hooks/useCustomize';
 import { getAggregatedProfileData } from './getAggregatedProfileData'; // ۱. وارد کردن تابع مشترک
+import { getDoctorAreaLinks } from './getDoctorAreaLinks';
 import { getSimilarDoctorsInCity } from './getSimilarDoctorsInCity';
 import axios from 'axios';
 import { sanitizeObject } from '@/common/utils/sanitizeObject';
@@ -201,7 +202,12 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
       // SEO internal links: same specialty + same city doctors, in the server HTML.
       // Named doctors only when should_recommend_other_doctors allows (no search call otherwise).
       // Bounded: per-pod cache per (city, specialty), hard 400 ms wait, null on any failure.
-      const similarDoctors = university || !props.information ? null : await getSimilarDoctorsInCity(props);
+      const skipSeoLinks = university || !props.information;
+      // DR-43: the neighbourhood listing link rides in the same block; asked in parallel, never longer than 400 ms.
+      const [similarBase, areaLinks] = skipSeoLinks
+        ? [null, []]
+        : await Promise.all([getSimilarDoctorsInCity(props), getDoctorAreaLinks(props)]);
+      const similarDoctors = similarBase && areaLinks.length ? { ...similarBase, areaLinks } : similarBase;
 
       const durationMs = Date.now() - ssrStartedAt;
       const httpStatus = context.res.statusCode || 200;

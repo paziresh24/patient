@@ -73,3 +73,24 @@ describe('buildTopSuggestedCardViewEvent', () => {
     expect(e.data.result_count).toBeUndefined();
   });
 });
+
+describe('shouldSendTopSuggestedCardView under the DR-56 landing', () => {
+  afterEach(() => {
+    document.documentElement.removeAttribute('data-dr56');
+    document.body.innerHTML = '';
+  });
+
+  it('does not fire while the new landing hides the list it sits in (not on screen = no impression)', () => {
+    document.body.innerHTML = '<div data-dr56-hide=""><div class="results"></div></div>';
+    document.documentElement.setAttribute('data-dr56', '');
+    expect(shouldSendTopSuggestedCardView(res('علیرضا مؤثر'), res('مهدی شمس'))).toBe(false);
+  });
+
+  it('fires as before in the control arm (no attribute) and on pages that are not a landing (no tagged list)', () => {
+    document.body.innerHTML = '<div data-dr56-hide=""><div class="results"></div></div>';
+    expect(shouldSendTopSuggestedCardView(res('علیرضا مؤثر'), res('مهدی شمس'))).toBe(true);
+    document.body.innerHTML = '<div class="results"></div>';
+    document.documentElement.setAttribute('data-dr56', '');
+    expect(shouldSendTopSuggestedCardView(res('علیرضا مؤثر'), res('مهدی شمس'))).toBe(true);
+  });
+});

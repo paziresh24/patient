@@ -28,7 +28,7 @@ export const ChatAssistantActionsBar = ({
           'translate-y-0 opacity-100': visible,
         },
       )}
-      onTouchStart={event => event.stopPropagation()}
+      data-vaul-no-drag
     >
       <ChatAssistantActionTags chatId={chatId} actions={actions} appointmentId={appointmentId} />
     </div>

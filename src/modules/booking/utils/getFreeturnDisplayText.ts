@@ -1,7 +1,7 @@
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import moment from 'jalali-moment';
 
-/** Invoice notice: first free online-visit slot, with the patient buffer (+15 then ceil-to-5). */
+/** Invoice notice: first free online-visit slot, ceiled to 5 minutes like every patient-facing time. */
 export const getFreeturnDisplayText = (freeturnMs: number | null): string => {
   if (freeturnMs === null) return 'در اسرع وقت';
   if (freeturnMs < Date.now()) return 'در کمتر از ۱۵ دقیقه آینده';

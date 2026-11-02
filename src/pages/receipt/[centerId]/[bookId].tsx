@@ -40,6 +40,8 @@ import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
 import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
 import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
+import { RefundReceiptCard } from '@/modules/myTurn/components/refundReceiptCard/refundReceiptCard';
+import { useRefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
 import {
@@ -778,15 +780,29 @@ const Receipt = () => {
     )
       getCancellationPolicyStatus.refetch();
   }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
+  const refundReceipt = useRefundReceipt({
+    bookId: bookId as string,
+    enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
+    page: 'receipt',
+  });
   const refundChoice = useRefundDestinationChoice({
     bookId: bookId as string,
     isOpen: removeModalProps.isOpen,
-    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
     eligible:
       !turnStatus.requestedTurn &&
       getCancellationPolicyStatus.isSuccess &&
       !!cancellationPolicy?.is_paid &&
-      !!cancellationPolicy?.refundable,
+      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'receipt',
+      request_visit: !!turnStatus.requestedTurn,
+      online_visit: centerType === CenterType.consult,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
   });
 
   /** Saves the refund destination the patient picked; `false` = do not cancel. */
@@ -1343,6 +1359,7 @@ const Receipt = () => {
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
             />
+            <RefundReceiptCard receipt={refundReceipt} />
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
@@ -1611,7 +1628,7 @@ const Receipt = () => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>
@@ -1636,7 +1653,7 @@ const Receipt = () => {
                 <WarningIcon className="w-5" />
                 <Text fontSize="sm" fontWeight="medium">
                   {getCancellationPolicyStatus.data?.data?.refundable
-                    ? 'وجه پرداختی شما تا یک ساعت بعد از لغو نوبت به شما مسترد خواهد شد.'
+                    ? 'وجه پرداختی شما پس از لغو نوبت مسترد می‌شود؛ زمان واریز به بانک شما بستگی دارد.'
                     : 'با توجه به قوانین استرداد مرکز، وجه پرداختی شما مسترد نخواهد شد.'}
                 </Text>
               </Alert>

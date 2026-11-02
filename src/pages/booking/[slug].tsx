@@ -10,6 +10,11 @@ import { CENTERS } from '@/common/types/centers';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { useBookingProfileData } from '@/modules/booking/hooks/useBookingProfileData';
 import BookingSteps from '@/modules/booking/views';
+import { BOOKING_PAGE_FOOTER_ID } from '@/modules/samanBooking/localPrivateSpecialists/BookingPageFooter';
+import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
+import { buildLocalSpecialistsEvent } from '@/modules/samanBooking/localPrivateSpecialists/events';
+import { splunkInstance } from '@/common/services/splunk';
+import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
@@ -141,7 +146,7 @@ const Booking = () => {
         bgColor: 'bg-red-50',
         borderColor: 'border-red-300',
         textColor: 'text-red-600',
-        message: 'طبق نظر بیماران، "حتما" پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، "حتما" پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
     
@@ -150,7 +155,7 @@ const Booking = () => {
         bgColor: 'bg-yellow-50',
         borderColor: 'border-yellow-300',
         textColor: 'text-black',
-        message: 'طبق نظر بیماران، حتما پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، حتما پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
     
@@ -159,7 +164,7 @@ const Booking = () => {
         bgColor: 'bg-[#F2F2F2]',
         borderColor: 'border-gray-300',
         textColor: 'text-black',
-        message: 'طبق نظر بیماران، پیش از مراجعه، از حضور پزشک در مرکز اطمینان حاصل کنید.',
+        message: 'طبق نظر مراجعین، پیش از مراجعه، از حضور درمانگر در مرکز اطمینان حاصل کنید.',
       };
     }
     
@@ -192,11 +197,31 @@ const Booking = () => {
           </Transition>
         </div>
         <div className="w-full p-3 mb-2 space-y-3 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
-          <DoctorInfo
-            className="p-4 rounded-lg bg-slate-100"
-            slug={router.query?.slug?.toString()}
-            avatar={doctorAvatarFromPic}
-          />
+          {/* config.inlineOnBookingError (Dr. Taheri): the doctor box opens the profile; looks exactly the same. */}
+          {slug && getLocalPrivateSpecialistsConfig(slug)?.inlineOnBookingError ? (
+            <Link
+              href={`/dr/${slug}/`}
+              className="block no-underline text-inherit"
+              data-testid="booking-doctor-profile-link"
+              onClick={() =>
+                splunkInstance('search').sendEvent(
+                  buildLocalSpecialistsEvent(
+                    'click-own-profile',
+                    { slug, placement: 'booking-header', config: getLocalPrivateSpecialistsConfig(slug)! },
+                    { target: `/dr/${slug}/`, ...(router.query.centerId && { center_id: router.query.centerId.toString() }) },
+                  ),
+                )
+              }
+            >
+              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} />
+            </Link>
+          ) : (
+            <DoctorInfo
+              className="p-4 rounded-lg bg-slate-100"
+              slug={router.query?.slug?.toString()}
+              avatar={doctorAvatarFromPic}
+            />
+          )}
 
           {router.query.centerId && (
             <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
@@ -233,6 +258,8 @@ const Booking = () => {
           )}
         </div>
       </div>
+      {/* Empty for everyone; BookingPageFooter portals the clinic support line here, under the booking card. */}
+      <div id={BOOKING_PAGE_FOOTER_ID} className="w-full max-w-screen-lg mx-auto" />
     </>
   );
 };

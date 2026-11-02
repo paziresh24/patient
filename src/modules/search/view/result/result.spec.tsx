@@ -1,7 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import { Result } from '.';
 
-let mockState: { isLoading: boolean; result: any[]; isLanding: boolean; isError: boolean };
+let mockState: { isLoading: boolean; result: any[]; isLanding: boolean; isError: boolean; area?: any; seoInfo?: any };
+let mockAsPath = '/s/tehran/cardiovascular/';
 let mockCodeReady = false;
 let resolveCode: () => void;
 const mockLoadResultsCode = jest.fn(
@@ -16,12 +17,13 @@ const mockLoadResultsCode = jest.fn(
 
 // Signed out: the corporate online-visit pieces (corporate/rollout.ts) stay off.
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
-jest.mock('next/router', () => ({ useRouter: () => ({ query: { params: ['tehran', 'cardiovascular'] } }) }));
+let mockQuery: Record<string, unknown> = { params: ['tehran', 'cardiovascular'] };
+jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery, asPath: mockAsPath }) }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: { CDN_BASE_URL: '' } }));
 jest.mock('@/common/hooks/useApplication', () => () => false);
 jest.mock('next/dynamic', () => () => (props: { hold?: boolean }) => <div data-testid="banner" data-hold={String(props.hold)} />);
 jest.mock('../../hooks/useSearch', () => ({
-  useSearch: () => ({ ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),
+  useSearch: () => ({ searchCity: { name: 'شهرکرد' }, ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),
 }));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
 jest.mock('../../store/search', () => ({ useSearchStore: (select: any) => select({ city: {}, geoLocation: undefined }) }));
@@ -29,7 +31,9 @@ jest.mock('../../functions/resultsCode', () => ({
   isResultsCodeReady: () => mockCodeReady,
   loadResultsCode: () => mockLoadResultsCode(),
 }));
-jest.mock('@/common/fragment', () => ({ Fragment: () => <div data-testid="list" /> }));
+jest.mock('@/common/fragment', () => ({
+  Fragment: (p: any) => <div data-testid="list">{(p.props?.searchResultResponse?.search?.result ?? []).map((r: any) => r.title).join('|')}</div>,
+}));
 jest.mock('../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider', () => ({ children }: any) => <>{children}</>);
 
 const skeleton = () => screen.queryByText('در حال آماده سازی نتایج جستجو ...');
@@ -86,5 +90,74 @@ describe('Result — first render after a client navigation (docs/performance.md
     mockState = { isLoading: false, result: [{ _id: 'a' }], isLanding: false, isError: false };
     render(<Result />);
     expect(screen.queryByTestId('banner')).toBeNull();
+  });
+});
+
+describe('Result — an area page emptied by a filter (DR-43)', () => {
+  const area = { id: 'tehran-saadat-abad', slug: 'saadat-abad', name_fa: 'سعادت آباد' };
+  const seoInfo = {
+    jsonld: [
+      { href: 'https://www.paziresh24.com/', name: 'پذیرش۲۴' },
+      { href: 'https://www.paziresh24.com/s/tehran/', name: 'تهران' },
+      { href: 'https://www.paziresh24.com/s/tehran/dermatology/', name: 'پوست و مو' },
+      { href: 'https://www.paziresh24.com/s/tehran/dermatology/saadat-abad/', name: 'سعادت آباد' },
+    ],
+  };
+
+  beforeEach(() => {
+    mockCodeReady = true;
+  });
+
+  it('shows the area empty state, not the generic «عبارات کامل‌تری» list, and offers both ways out', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/?freeturn=today';
+    mockState = { isLoading: false, result: [], isLanding: false, isError: false, area, seoInfo };
+    render(<Result />);
+    expect(list()).toBeNull();
+    expect(screen.getByTestId('area-empty').textContent).toContain('امروز در سعادت آباد نوبتی نیست');
+    expect(screen.getByText('حذف فیلتر').getAttribute('href')).toBe('/s/tehran/dermatology/saadat-abad/');
+    expect(screen.getByText('همهٔ پزشکان پوست و مو تهران').getAttribute('href')).toBe('/s/tehran/dermatology/?freeturn=today');
+  });
+
+  it('a failed request on an area page keeps the generic error/empty block (never a blank result area)', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockState = { isLoading: false, result: [], isLanding: false, isError: true, area, seoInfo };
+    render(<Result />);
+    expect(screen.queryByTestId('area-empty')).toBeNull();
+    expect(screen.getByText('تلاش مجدد')).toBeTruthy();
+  });
+
+  it('the all-doctors exit keeps the visitor\'s other filters, like the chip', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/?freeturn=today&gender=female';
+    mockState = { isLoading: false, result: [], isLanding: false, isError: false, area, seoInfo };
+    render(<Result />);
+    expect(screen.getByText('همهٔ پزشکان پوست و مو تهران').getAttribute('href')).toBe('/s/tehran/dermatology/?freeturn=today&gender=female');
+  });
+
+  it('a non-empty area page and an empty non-area page keep today\'s behaviour', () => {
+    mockAsPath = '/s/tehran/dermatology/saadat-abad/';
+    mockState = { isLoading: false, result: [{ _id: 'a' }], isLanding: false, isError: false, area, seoInfo };
+    const { unmount } = render(<Result />);
+    expect(screen.queryByTestId('area-empty')).toBeNull();
+    expect(list()).not.toBeNull();
+    unmount();
+    mockState = { isLoading: false, result: [], isLanding: false, isError: false };
+    render(<Result />);
+    expect(screen.queryByTestId('area-empty')).toBeNull();
+    expect(list()).not.toBeNull();
+  });
+});
+
+describe('Result — online landing of a city', () => {
+  it('drops the city from group titles when turn_type=consult, and only then', () => {
+    mockCodeReady = true;
+    const items = [{ type: 'group_expertise', title: 'استخوان و مفاصل شهرکرد', url: '/s/shahrekord/orthopedics/?turn_type=consult' }];
+    mockState = { isLoading: false, result: items, isLanding: true, isError: false };
+    mockQuery = { params: ['shahrekord'], turn_type: 'consult' };
+    const { unmount } = render(<Result />);
+    expect(list()?.textContent).toBe('استخوان و مفاصل');
+    unmount();
+    mockQuery = { params: ['shahrekord'] };
+    render(<Result />);
+    expect(list()?.textContent).toBe('استخوان و مفاصل شهرکرد');
   });
 });

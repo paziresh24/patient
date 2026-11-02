@@ -20,6 +20,8 @@ interface SeoProps {
   };
   host?: string;
   noIndex?: boolean;
+  /** Exact robots directive for pages that need more than index/noindex (e.g. `noindex, follow`). */
+  robots?: string;
 }
 
 const getPathFromUrl = (url: string): string => {
@@ -27,7 +29,7 @@ const getPathFromUrl = (url: string): string => {
 };
 
 export const Seo = (props: SeoProps) => {
-  const { title, description = '', jsonlds, canonicalUrl, openGraph, host = '', titleWithBrandName = true, children, noIndex } = props;
+  const { title, description = '', jsonlds, canonicalUrl, openGraph, host = '', titleWithBrandName = true, children, noIndex, robots } = props;
   const { asPath } = useRouter();
   const customize = useCustomize(state => state.customize);
 
@@ -47,7 +49,7 @@ export const Seo = (props: SeoProps) => {
         <Head>
           <title>{titleTemplate}</title>
           <link rel="canonical" href={`https://${host}/`} />
-          <meta name="robots" content={noIndex ? 'noindex' : 'index, follow'} />
+          <meta name="robots" content={robots ?? (noIndex ? 'noindex' : 'index, follow')} />
         </Head>
       </>
     );
@@ -61,7 +63,7 @@ export const Seo = (props: SeoProps) => {
       <title>{titleTemplate}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={canonicalUrl ?? pageUrl} />
-      <meta name="robots" content={noIndex ? 'noindex' : 'index, follow'} />
+      <meta name="robots" content={robots ?? (noIndex ? 'noindex' : 'index, follow')} />
       <meta property="og:title" content={titleTemplate} />
       <meta property="og:description" content={description} />
       <meta property="og:site_name" content={brandName} />

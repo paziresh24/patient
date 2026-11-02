@@ -8,25 +8,62 @@ import { useSearch } from '../../hooks/useSearch';
 import { Fragment } from '@/common/fragment';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
+import { useRouter } from 'next/router';
+import { areaRelatedLinks, hasUserQuery } from '../../functions/areaPages';
 
 export const SearchSeoBox = () => {
   const customize = useCustomize(state => state.customize);
   const { seoInfo, footers } = useSearch();
   const showPlasmicSeo = useFeatureIsOn('search_plasmic_seo');
   const isApp = useIsNewAppShell();
+  const { asPath } = useRouter();
+  const { area, areaRelated } = useSearch();
+
+  // DR-43: the neighbouring neighbourhoods / other specialties. Not a visible chip row (owner, 2026-10-30): a closed
+  // <details> under the SEO box, plain <a href> links. NOT handed to the Plasmic box as `footer` groups: Plasmic renders its
+  // footer items as clickable <div>s (router.push), so after hydration the links were gone for Google (review 2026-10-31).
+  // Only on the clean, indexable area page.
+  const relatedGroups = (() => {
+    if (!area || hasUserQuery(asPath) || !customize.showSeoBoxs) return [];
+    const related = areaRelatedLinks(areaRelated);
+    return [
+      { title: 'محله‌های هم‌جوار', links: related.nearby },
+      { title: `تخصص‌های دیگر در ${area.name_fa}`, links: related.specialties },
+    ].filter(g => g.links.length > 0);
+  })();
+  const relatedBlock = relatedGroups.length > 0 && (
+    <details data-testid="area-related-links" className="mt-3 text-sm pwa:hidden text-slate-600">
+      <summary className="py-2 cursor-pointer select-none">محله‌ها و تخصص‌های دیگر</summary>
+      {relatedGroups.map(group => (
+        <nav key={group.title} aria-label={group.title} className="mt-2">
+          <h2 className="text-sm font-bold">{group.title}</h2>
+          <ul className="mt-1 space-y-1">
+            {group.links.map(link => (
+              <li key={link.href}>
+                <a href={link.href}>{link.title}</a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ))}
+    </details>
+  );
 
   // SEO text and breadcrumbs are for search engines, not for people in the app.
   if (isApp) return null;
 
   if (showPlasmicSeo) {
     return (
-      <Fragment
-        name="SeoBox"
-        props={{
-          seoInfo: seoInfo,
-          footer: footers,
-        }}
-      />
+      <>
+        <Fragment
+          name="SeoBox"
+          props={{
+            seoInfo: seoInfo,
+            footer: footers,
+          }}
+        />
+        {relatedBlock}
+      </>
     );
   }
 
@@ -62,6 +99,7 @@ export const SearchSeoBox = () => {
           </Accordion>
         </div>
       )}
+      {relatedBlock}
     </>
   );
 };

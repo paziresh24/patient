@@ -10,6 +10,7 @@ import { Fragment2 } from '@/common/fragment/fragment2';
 import OnlineVisitPromote from '@/modules/home/components/onlineVisitPromote/onlineVisitPromote';
 import { useRecentSearch } from '@/modules/search/hooks/useRecentSearch';
 import Suggestion from '@/modules/search/view/suggestion';
+import { decideHomeHintArm } from '@/modules/search/hooks/useSearchHint';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
 import RecentSearch from '@/modules/search/view/recentSearch';
 import { useSearchStore } from '@/modules/search/store/search';
@@ -57,6 +58,8 @@ const HomePageBody = ({
       event: {
         features: {
           'health-assistants-button': showHealthAssistantsButton,
+          // Home search-hint experiment arm (null = outside it). Joins to search events on terminal_id.
+          'search-hint-arm': customize.partnerKey ? null : decideHomeHintArm(),
         },
       },
     });
@@ -101,6 +104,7 @@ const HomePageBody = ({
         )}
         <div className="flex flex-col items-center w-full gap-3">
           <Suggestion
+            searchHint="home"
             showPlasmicSuggestion={showPlasmicSuggestion}
             plasmicSearchComponent={plasmicSearchComponent}
             defaultInputValue={defaultInputValue}

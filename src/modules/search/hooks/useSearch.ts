@@ -5,16 +5,21 @@ import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
+import { AreaInfo, isAreaInfo } from '../functions/areaPages';
 
 type Filter = {
   items: {
-    count: number;
+    count?: number;
     title: string;
     value: string;
+    /** DR-43: the neighbourhood group's items are page paths (plain `<a href>`), not query values. */
+    href?: string;
   }[];
   name: string;
   title: string;
   type: 'radio' | 'switch' | 'slider_with_count';
+  /** DR-43: only on the neighbourhood group of an area page — the parent listing with the same query. */
+  reset_href?: string;
 };
 
 export type Category = {
@@ -104,7 +109,8 @@ type Footers = {
   }[];
 }[];
 
-export const useSearch = () => {
+// `enabled: false`: no client request at all (the page is showing the server-side error state).
+export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const {
     query: { params, ...query },
     asPath,
@@ -112,15 +118,18 @@ export const useSearch = () => {
   const geoLocation = useSearchStore(state => state.geoLocation);
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
-  const searchRequest = useSearchRequest({
-    route: (params as string[])?.join('/') ?? '',
-    query: {
-      ...query,
-      ...(geoLocation && {
-        ...geoLocation,
-      }),
+  const searchRequest = useSearchRequest(
+    {
+      route: (params as string[])?.join('/') ?? '',
+      query: {
+        ...query,
+        ...(geoLocation && {
+          ...geoLocation,
+        }),
+      },
     },
-  });
+    { enabled },
+  );
 
   const {
     search = { result: [], is_landing: false, pagination: { limit: 20, page: 1 }, total: 0, query_id: '' },
@@ -131,6 +140,8 @@ export const useSearch = () => {
     seo_info: seoInfo = undefined,
     footers = undefined,
     promoted_online_visit: promotedOnlineVisit = undefined,
+    area: rawArea = undefined,
+    area_related: areaRelated = undefined,
   }: {
     search: Search | undefined;
     filters: Filter[];
@@ -140,6 +151,8 @@ export const useSearch = () => {
     seo_info: SeoInfo | undefined;
     footers: Footers | undefined;
     promoted_online_visit?: PromotedOnlineVisit;
+    area?: AreaInfo;
+    area_related?: unknown;
   } = useMemo(() => {
     return searchRequest.data ?? {};
   }, [searchRequest.data]);
@@ -231,6 +244,9 @@ export const useSearch = () => {
     [baseInfo.data, selectedFilters.city],
   );
 
+  // DR-43: only a well-formed `area` makes this an area page; anything else is the page of today.
+  const area = isAreaInfo(rawArea) ? rawArea : undefined;
+
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
   const shownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
@@ -251,6 +267,8 @@ export const useSearch = () => {
     orderItems,
     footers,
     seoInfo,
+    area,
+    areaRelated,
     selectedCategory,
     selectedSubCategory,
     searchCity,

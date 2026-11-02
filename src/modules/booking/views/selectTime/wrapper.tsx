@@ -7,9 +7,10 @@ import SelectTime, { Events } from './selectTime';
 interface SelectTimeWrapperProps extends BaseInfo {
   onSubmit: (freeTurnInfo: FreeTurnInfo) => void;
   loading?: boolean;
-  onFirstFreeTimeError?: (errorText: string) => void;
+  onFirstFreeTimeError?: (errorText: string, status?: number) => void;
   events?: Events;
   showOnlyFirstFreeTime?: boolean;
+  ignoreLateErrors?: boolean;
   onChangeTimeId?: (freeTurnInfo: FreeTurnInfo) => void;
 }
 

@@ -5,11 +5,12 @@ import Text from '@/common/components/atom/text/text';
 import useCustomize from '@/common/hooks/useCustomize';
 import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
-import type { JabazEntryProps } from '@/modules/jabaz/components/jabazEntry/jabazEntry';
+import type { DabbehEntryProps } from '@/modules/dabbeh/components/dabbehEntry/dabbehEntry';
+import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
 import dynamic from 'next/dynamic';
 
-// «جاباز» box: only the rollout user ever gets `jabaz` (see modules/jabaz/rollout), so nobody else downloads it.
-const JabazEntry = dynamic(() => import('@/modules/jabaz/components/jabazEntry/jabazEntry'), { ssr: false });
+// «دبّه» box: only the rollout user ever gets `dabbeh` (see modules/dabbeh/rollout), so nobody else downloads it.
+const DabbehEntry = dynamic(() => import('@/modules/dabbeh/components/dabbehEntry/dabbehEntry'), { ssr: false });
 
 interface BulkServiceProps {
   displayName: string;
@@ -19,8 +20,12 @@ interface BulkServiceProps {
   inPersonCity?: string;
   /** Only show substitute when doctor has no bookable channel at all (online or in-person). Hidden when availableTime is set. */
   showSubstituteDoctor?: boolean;
-  /** «جاباز» box under the release time; only on the full-capacity state. */
-  jabaz?: JabazEntryProps;
+  /** «دبّه» box under the release time; only on the full-capacity state. */
+  dabbeh?: DabbehEntryProps;
+  /** Amber ⏱ line under the release time (local-specialists config.demandLine); only on the full-capacity state. */
+  demandLine?: string;
+  /** Names the center in the «ended» line (local-specialists profiles with inlineOnBookingError only). */
+  closedCenterName?: string | null;
 }
 
 export const BulkService = ({
@@ -30,7 +35,9 @@ export const BulkService = ({
   dcotorCity,
   inPersonCity,
   showSubstituteDoctor = true,
-  jabaz,
+  dabbeh,
+  demandLine,
+  closedCenterName,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
@@ -42,7 +49,11 @@ export const BulkService = ({
         <Text className="text-sm font-medium"
         >
           {
-            availableTime ? "زمان نوبت دهی پزشک به پایان رسیده است." : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`
+            availableTime
+              ? closedCenterName
+                ? `زمان نوبت دهی پزشک در ${closedCenterName} به پایان رسیده است.`
+                : "زمان نوبت دهی پزشک به پایان رسیده است."
+              : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`
           }
         </Text>
       </Alert>
@@ -54,7 +65,8 @@ export const BulkService = ({
           </Text>
         </div>
       )}
-      {availableTime && jabaz && <JabazEntry {...jabaz} />}
+      {availableTime && !dabbeh && <DemandLine text={demandLine} />}
+      {availableTime && dabbeh && <DabbehEntry {...dabbeh} />}
       {shouldShowSubstitute && !customize.partnerKey && (
         <SubstituteDoctorButton
           displayName={displayName}

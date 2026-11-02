@@ -43,4 +43,23 @@ describe('createBoundedCache', () => {
     expect(await cache.get('k', () => new Promise(() => {}), 20)).toBeNull();
     now.mockRestore();
   });
+
+  it('emptyIsAnswer: an empty refresh REPLACES the stale value; a rejected refresh keeps it', async () => {
+    const cache = createBoundedCache<string[]>({ ttlMs: 1000, failTtlMs: 100, staleMs: 24 * 3600 * 1000, emptyIsAnswer: true });
+    const now = jest.spyOn(Date, 'now');
+    now.mockReturnValue(0);
+    await cache.get('k', async () => ['good'], 50);
+    now.mockReturnValue(5000);
+    await cache.get('k', () => Promise.reject(new Error('down')), 50);
+    await sleep(0);
+    now.mockReturnValue(5200);
+    expect(await cache.get('k', () => Promise.reject(new Error('down')), 20)).toEqual(['good']);
+    await sleep(0);
+    now.mockReturnValue(9000);
+    await cache.get('k', async () => null, 50);
+    await sleep(0);
+    now.mockReturnValue(9010);
+    expect(await cache.get('k', async () => ['other'], 50)).toBeNull();
+    now.mockRestore();
+  });
 });

@@ -24,7 +24,12 @@ import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
 import Recommend from '../components/recommend';
 import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
-import { LocalPrivateSpecialistsRecommend } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
+import {
+  LocalPrivateSpecialistsList,
+  LocalPrivateSpecialistsRecommend,
+} from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
+import BookingErrorInline from '@/modules/samanBooking/localPrivateSpecialists/BookingErrorInline';
+import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
 
 // Booking Steps
 import Wrapper from '../components/wrapper';
@@ -74,6 +79,7 @@ import { defaultMessengers } from '../constants/defaultMessengers';
 import { reformattedCentersProperty } from '../functions/reformattedCentersProperty';
 import { reformattedServicesProperty } from '../functions/reformattedServicesProperty';
 import {
+  getScopedInPersonAvailability,
   isCenterBookingAvailable,
   mapSamanAvailabilityToCenters,
 } from '../functions/mapSamanAvailabilityToCenters';
@@ -101,6 +107,7 @@ import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequ
 import { useBookingAddon } from '../hooks/useBookingAddon';
 import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
+import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -213,8 +220,20 @@ const BookingSteps = (props: BookingStepsProps) => {
   const birthDateInputValue = useRef<any>(null);
   const [insuranceName, setInsuranceName] = useState('');
   const [firstFreeTimeErrorText, setFirstFreeTimeErrorText] = useState('');
+  // config.inlineOnBookingError: the getFreeTurn error shown in the page (no bottom sheet).
+  const [inlineFreeTurnError, setInlineFreeTurnError] = useState<{ message: string; status?: number } | null>(null);
+  // config.inlineOnBookingError: no in-person center bookable now → the suggestion under the closed centers too.
+  const showInlineClosedSuggestion =
+    !!localSpecialistsConfig?.inlineOnBookingError &&
+    !customize?.partnerKey &&
+    !!samanAvailability.data &&
+    !!enrichedCenters?.length &&
+    !getScopedInPersonAvailability(enrichedCenters, samanAvailability.data).bookingAvailable;
   /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
-  const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  // موقتاً برای همه پزشکان غیرفعال شد؛ فقط دکتر طاهری (config.inlineOnBookingError) روشن است — owner 2026-10-29.
+  // برای فعال‌سازی دوباره برای همه: const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
+  const showMmdpClinicSupport =
+    !!localSpecialistsConfig?.inlineOnBookingError && shouldShowMmdpClinicSupport(slug, center?.id);
   const mmdpClinicSupportLink = showMmdpClinicSupport ? (
     <a
       href={MMDP24_BALE_URL}
@@ -259,6 +278,7 @@ const BookingSteps = (props: BookingStepsProps) => {
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
   const [step, setStep] = useState<Step>(defaultStep?.step ?? 'SELECT_CENTER');
+  useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
   const centerBookingSettingsQuery = useSamanCenterBookingSettings(center?.id, center?.user_center_id, {
     enabled: !!center?.id && !!center?.user_center_id && step !== 'SELECT_CENTER',
   });
@@ -358,6 +378,8 @@ const BookingSteps = (props: BookingStepsProps) => {
 
     const centerId = defaultStep?.payload?.centerId ?? router.query.centerId?.toString();
     if (!centerId) return;
+    // «صف ثبت نوبت» (rollout profile only): the queue holds this slot (timeId) at a center Saman reports full
+    if (router.query.timeId && isDabbehRolloutSlug(slug)) return;
 
     const inList = enrichedCenters.some((c: any) => c.id === centerId);
     const available = isCenterBookingAvailable(centerId, samanAvailability.data);
@@ -423,6 +445,12 @@ const BookingSteps = (props: BookingStepsProps) => {
       reserveId = freeturnData.timeId;
     }
 
+    // «صف ثبت نوبت» (rollout profile only): a slot the queue holds is booked with the code it holds now (it
+    // takes the slot again every few minutes); loaded on demand, nothing for any other doctor
+    const dabbeh = isDabbehRolloutSlug(slug) && reserveId ? await import('@/modules/dabbeh/formBooking').catch(() => null) : null;
+    const queueSlot = !!dabbeh && !!reserveId && dabbeh.isQueueSlot(reserveId);
+    if (dabbeh && queueSlot && reserveId) reserveId = await dabbeh.currentQueueRequestCode(reserveId);
+
     if (!!bookEvent?.skip_call_booking && !!bookEvent?.destination) {
       const compiled = template(bookEvent?.destination);
       const destination = compiled({
@@ -453,6 +481,8 @@ const BookingSteps = (props: BookingStepsProps) => {
       },
       {
         onSuccess(data) {
+          // the queue hears `booked` now, not only once «نوبت‌های من» is opened
+          if (dabbeh && queueSlot && reserveId) void dabbeh.reportFormBooking(reserveId, data?.book_info?.id);
           splunkInstance('booking').sendEvent({
             group: 'booking',
             type: 'book-date',
@@ -508,6 +538,9 @@ const BookingSteps = (props: BookingStepsProps) => {
         },
         onExpire(data) {
           toast.error(toastActionble({ ...data }), { duration: data?.duration ?? 10000 });
+          // a slot the queue held: its card in «نوبت‌های من» has the slot as it is now (a full doctor has no
+          // times to pick from)
+          if (queueSlot) return void router.push('/patient/appointments/');
           handleChangeStep('SELECT_TIME');
         },
         onError(data) {
@@ -688,6 +721,11 @@ const BookingSteps = (props: BookingStepsProps) => {
     };
   }, [step]);
 
+  // The inline error holds no turn, so «زمان شما … به پایان رسیده است» must not open over it.
+  useEffect(() => {
+    if (inlineFreeTurnError) clearTimeout(getTurnTimeout.current);
+  }, [inlineFreeTurnError]);
+
   const getInsuranceList = () => {
     let insurances: any[] = [];
     if (!isEmpty(getNationalCodeConfirmation.data?.data?.info?.insurances)) {
@@ -794,6 +832,17 @@ const BookingSteps = (props: BookingStepsProps) => {
           }}
         />
       )}
+      {step === 'SELECT_CENTER' && showInlineClosedSuggestion && (
+        <div className="flex flex-col mt-4" data-testid="booking-closed-inline">
+          <DemandLine text={localSpecialistsConfig?.demandLine} />
+          <LocalPrivateSpecialistsList
+            config={localSpecialistsConfig!}
+            ownSlug={slug}
+            placement="booking-closed"
+            eventFields={localSpecialistsConfig?.demandLine ? { demand_line: true } : undefined}
+          />
+        </div>
+      )}
       {step === 'SELECT_SERVICES' && (
         <Wrapper
           title="انتخاب خدمت"
@@ -813,7 +862,17 @@ const BookingSteps = (props: BookingStepsProps) => {
           }}
         />
       )}
-      {step === 'SELECT_TIME' && (
+      {step === 'SELECT_TIME' && inlineFreeTurnError && localSpecialistsConfig && (
+        <BookingErrorInline
+          config={localSpecialistsConfig}
+          ownSlug={slug}
+          message={inlineFreeTurnError.message}
+          status={inlineFreeTurnError.status}
+          centerId={center?.id}
+          support={mmdpClinicSupportLink}
+        />
+      )}
+      {step === 'SELECT_TIME' && !inlineFreeTurnError && (
         <Wrapper
           title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفت‌وگو' : 'انتخاب زمان نوبت'}
           Component={SelectTimeWrapper}
@@ -847,13 +906,18 @@ const BookingSteps = (props: BookingStepsProps) => {
             serverId: center?.server_id ?? '',
             userCenterId: service?.user_center_id ?? center?.user_center_id,
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
-            onFirstFreeTimeError: (errorText: string) => {
+            // Dr. Taheri only: a late answer for a time step already left must not show its error (other doctors unchanged)
+            ignoreLateErrors: !!localSpecialistsConfig?.inlineOnBookingError,
+            onFirstFreeTimeError: (errorText: string, status?: number) => {
               setFirstFreeTimeErrorText(errorText);
+              const inline = !!localSpecialistsConfig?.inlineOnBookingError;
               sendGaEvent({
-                action: 'load-errormodal',
+                // no modal on the inline path — its own action, so «load-errormodal» keeps counting modals only
+                action: inline ? 'load-error-inline' : 'load-errormodal',
                 category: `${center.city}`,
                 label: `${profile?.expertises?.[0]?.expertise_groups?.[0]?.name ?? ''}`,
               });
+              if (inline) return setInlineFreeTurnError({ message: errorText, status });
               handleOpenRecommendModal();
             },
             events: {

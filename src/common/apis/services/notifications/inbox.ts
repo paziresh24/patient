@@ -138,6 +138,8 @@ export async function claimAndroidDeviceHandoff(code: string): Promise<{ granted
 /** The user's notification settings (profile «اعلان‌ها»); they gate phone pushes only, never the inbox. */
 export type NotificationPreferences = {
   push_paused: boolean;
+  /** True when the account has an active Android phone registered (the local "enabled" flag can be stale). */
+  android_device?: boolean;
   /** "HH:MM", Tehran time; start after end spans midnight. */
   quiet_hours: { start: string; end: string } | null;
   channels: Array<{ id: string; name: string; description: string; muted: boolean }>;

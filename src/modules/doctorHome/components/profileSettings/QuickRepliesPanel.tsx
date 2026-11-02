@@ -1,23 +1,14 @@
 import { SettingsActionRow, SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { MessageSquareQuote, Plus, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
-import {
-  apiMessage,
-  createQuickReply,
-  deleteQuickReply,
-  getQuickReplies,
-  quickRepliesKey,
-  updateQuickReply,
-  type QuickReply,
-} from '../../apis/chatSettings';
+import { getQuickReplies, quickRepliesKey, type QuickReply } from '../../apis/chatSettings';
+import { syncQuickReplyCreate, syncQuickReplyDelete, syncQuickReplyUpdate } from '../../utils/settingsSyncHandlers';
 import { LoadFailed, Note, RowsSkeleton, SettingsTextArea } from './chatSettingsUi';
 
 /** Profile «پاسخ‌های سریع»: ready-made messages the doctor inserts into a chat by typing their short name. */
 export const QuickRepliesPanel = ({ onClose }: { onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const replies = useQuery(quickRepliesKey, getQuickReplies, { retry: false, staleTime: 0 });
   const router = useRouter();
   // The editor lives in the URL (`?qr=new|<id>`), so back (the arrow or Android's) returns to this list instead of leaving the screen.
@@ -41,27 +32,22 @@ export const QuickRepliesPanel = ({ onClose }: { onClose: () => void }) => {
     // Reset only when the editor opens for another reply, not on every refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [param, editing === null]);
-  const finish = () => {
-    queryClient.invalidateQueries(quickRepliesKey);
+  // Both close the editor at once; the list already shows the change and the queue sends it.
+  const save = () => {
+    const input = { shortcut: shortcut.trim(), content: content.trim() };
+    if (editing && editing !== 'new') syncQuickReplyUpdate({ id: editing.id, ...input });
+    else syncQuickReplyCreate({ tempId: -Date.now(), ...input });
     router.back();
   };
-
-  const save = useMutation(
-    () => {
-      const input = { shortcut: shortcut.trim(), content: content.trim() };
-      return editing && editing !== 'new' ? updateQuickReply(editing.id, input) : createQuickReply(input);
-    },
-    { onSuccess: finish, onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')) },
-  );
-  const remove = useMutation(() => deleteQuickReply((editing as QuickReply).id), {
-    onSuccess: finish,
-    onError: error => toast.error(apiMessage(error, 'حذف نشد.')),
-  });
+  const remove = () => {
+    syncQuickReplyDelete({ id: (editing as QuickReply).id });
+    router.back();
+  };
 
   if (editing) {
     return (
       <div className="flex flex-col gap-3">
-        <SettingsDone label="ذخیره" disabled={!shortcut.trim() || !content.trim()} loading={save.isLoading} onClick={() => save.mutate()} />
+        <SettingsDone label="ذخیره" disabled={!shortcut.trim() || !content.trim()} onClick={save} />
         <SettingsSection title="نام کوتاه" footer="با نوشتن همین نام در گفت‌وگو، متن پاسخ را برای ارسال می‌بینید.">
           <SettingsInput aria-label="نام کوتاه" placeholder="مثلاً: سلام" maxLength={40} value={shortcut} onValueChange={setShortcut} />
         </SettingsSection>
@@ -79,7 +65,7 @@ export const QuickRepliesPanel = ({ onClose }: { onClose: () => void }) => {
               icon={Trash2}
               tone="danger"
               title={confirmDelete ? 'برای حذف دوباره بزنید' : 'حذف این پاسخ'}
-              onClick={() => (confirmDelete ? remove.mutate() : setConfirmDelete(true))}
+              onClick={() => (confirmDelete ? remove() : setConfirmDelete(true))}
             />
           </SettingsSection>
         )}

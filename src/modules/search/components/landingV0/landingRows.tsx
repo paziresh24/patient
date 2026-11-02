@@ -1,0 +1,935 @@
+import { search } from '@/common/apis/services/search/search';
+import Card from '@/common/components/atom/card';
+import Chips from '@/common/components/atom/chips';
+import Skeleton from '@/common/components/atom/skeleton';
+import Modal from '@/common/components/atom/modal';
+import Text from '@/common/components/atom/text';
+import useModal from '@/common/hooks/useModal';
+import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import ProductCard from '.plasmic/ProductCard';
+import { getBookmarksList } from '@/common/apis/services/bookmarks/getBookmarksList';
+import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { corporateCardPrice } from '@/modules/corporate/livePrices';
+import { useCorporateMember } from '@/modules/corporate/rollout';
+import { BookmarkDoctorInfo } from '@/modules/patient/views/bookmarksList';
+import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
+import { useQueries, useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
+import { ChevronIcon } from '@/common/components/icons/chevron';
+import UsersIcon from '@/common/components/icons/users';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AREA_CHIPS,
+  AREA_SOURCES,
+  AREA_SPECIALTIES,
+  AREAS_SUBTITLE,
+  CATEGORIES_TITLE,
+  CATEGORIES_VISIBLE,
+  HOSPITALS_POOL,
+  HOSPITALS_SHOWN,
+  SEE_ALL,
+  AREAS_TITLE,
+  blockPosition,
+  consultShelves,
+  DoctorShelf,
+  HOSPITALS_RESULT_TYPE,
+  HOSPITALS_TITLE,
+  presenceShelves,
+  BOOKMARKS_TITLE,
+  qualityShelves,
+  consultSpecialties,
+  presenceSpecialties,
+  RANDOM_SKIP,
+  RANDOM_SKIP_ONLINE,
+  randomSpecialtyTitle,
+  SHELF_SIZE,
+  shelfTitle,
+  TRUST_ACTIVE,
+  TRUST_ONLINE,
+  YOUR_DOCTORS_TITLE,
+} from './landingContent';
+import {
+  cardActions,
+  cardAddress,
+  cardKey,
+  cardUrl,
+  fallbackFilter,
+  firstAddress,
+  fullName,
+  isPersonal,
+  LandingCard,
+  MIN_RECOMMENDED,
+  pickCards,
+  pickRandom,
+  qualifies,
+  rankCenters,
+  samePath,
+  shownBadges,
+  thinRatingNotFirst,
+} from './landingPick';
+import { BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
+import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
+import { Impression, LandingCtx, track } from './landingTrack';
+import { LANDING_REF, landingUrl } from './landingVariant';
+
+export interface RowsProps {
+  citySlug: string;
+  cityName: string;
+  isConsult: boolean;
+  /** The landing's own specialty cards (`group_expertise`, largest first by the API). */
+  categories: { title?: string; url?: string; count?: number }[];
+  /** Arm and landing of every event (landingTrack). */
+  ctx: LandingCtx;
+  /** The three service boxes, below the doctor rows (in-person only). */
+  services?: ReactNode;
+  /**
+   * All Iran (`citySlug` = 'ir', no city name). Without turn_type every doctor row is an online one: an in-person
+   * row of all Iran, a hospital or a neighbourhood is of no use to someone who has not said where they are.
+   */
+  national?: boolean;
+}
+
+export { CHIP, LandingBox };
+
+type Clicked = (block: string, itemType: string, itemId: string, position: number, href: string, extra?: Record<string, unknown>) => void;
+const clicker =
+  (ctx: LandingCtx): Clicked =>
+  (block, itemType, itemId, position, href, extra) =>
+    track('landing_item_click', {
+      ...ctx,
+      block_id: block,
+      item_type: itemType,
+      item_id: itemId,
+      item_position: position,
+      target_url: href,
+      ...extra,
+    });
+
+/**
+ * A card holds its own links (profile, «نوبت‌دهی», «ویزیت آنلاین»): the click is on the doctor only when it
+ * goes to the card's own page; a button is an `action` with its own target.
+ */
+const cardClick =
+  (onClick: Clicked, block: string, card: LandingCard, position: number, extra?: Record<string, unknown>) =>
+  (event: { target: unknown }) => {
+    const own = String(card.url ?? '');
+    const anchor = (event.target as Element | null)?.closest?.('a');
+    const href = anchor?.getAttribute('href') ?? own;
+    onClick(block, samePath(href, own) ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
+  };
+
+/** Own cache root: the profile page seeds itself from every `Search` entry, and these lists are not a search. */
+const LANDING_QUERY_KEY = 'dr56-landing';
+const STALE = 10 * 60 * 1000;
+/** A group with many doctors but no neighbourhood need of its own (a 2020 group the API still lists). */
+const AREA_SKIP = ['corona-virus'];
+const ROW_LIMIT = 20;
+const FILTERED_ROW_LIMIT = 40;
+
+const useLandingSearch = (route: string, query: Record<string, string>, enabled = true, user = '') =>
+  useQuery([LANDING_QUERY_KEY, route, query, user], () => search({ route, query: { ...query, ref: LANDING_REF } }), {
+    staleTime: STALE,
+    refetchOnMount: false,
+    refetchOnWindowFocus: false,
+    enabled,
+  });
+
+const routeOf = (citySlug: string, path: string) => `${citySlug}${path ? `/${path.replace(/\/$/, '')}` : ''}`;
+
+/**
+ * A doctor row is a band of cards on the page's own background, not a white box like the chip boxes (owner,
+ * 2026-10-29: «مثل اسنپ دکتر … که کاربر گیج نشه»), so a row of doctors never reads as one more list of buttons.
+ */
+const DOCTOR_BAND = '!bg-transparent !shadow-none !px-0 !py-1';
+
+/** A doctor row while it loads: the box, its title bar and grey cards of the real card's size. */
+const CardsSkeleton = () => (
+  <div className="flex overflow-hidden space-s-3" aria-hidden>
+    {[0, 1, 2, 3].map(i => (
+      <Skeleton key={i} w="85%" h="19.25rem" rounded="lg" className="shrink-0 md:!w-[20rem]" />
+    ))}
+  </div>
+);
+const RowSkeleton = () => (
+  <Card className={`space-y-3 min-w-0 ${DOCTOR_BAND}`} data-testid="landing-row-pending" aria-busy>
+    <Skeleton w="11rem" h="1rem" rounded="full" />
+    <CardsSkeleton />
+  </Card>
+);
+/** A list or chip box while it loads, under its real title. */
+const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean }) => (
+  <Card className="space-y-3 min-w-0" data-testid="landing-box-pending" aria-busy>
+    <Text as="h2" fontSize="sm" fontWeight="bold">
+      {title}
+    </Text>
+    <div className={chips ? 'flex flex-wrap gap-2' : 'flex flex-col space-y-3'}>
+      {[0, 1, 2, 3, 4, 5].map(i =>
+        chips ? (
+          <Skeleton key={i} w="5rem" h="2rem" rounded="full" />
+        ) : (
+          <Skeleton key={i} w={`${60 + (i % 3) * 12}%`} h="1rem" rounded="full" />
+        ),
+      )}
+    </div>
+  </Card>
+);
+
+/**
+ * The search page's own ProductCard with the search results' buttons (online first, `cardActions`) and online-visit
+ * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
+ * tall as the tallest.
+ */
+const DoctorCards = ({
+  block,
+  cards,
+  hideBadges,
+  noBadges,
+  showAddress,
+  hereCity,
+  extra,
+  ctx,
+}: {
+  block: string;
+  cards: LandingCard[];
+  hideBadges?: string[];
+  noBadges?: boolean;
+  /** The visitor's own doctors may be in another city: say where, city and all (owner, 2026-10-29). */
+  showAddress?: boolean;
+  /** In-person rows of a city: the first line of the address, without the city (owner, 2026-10-30). */
+  hereCity?: string;
+  extra?: Record<string, unknown>;
+  ctx: LandingCtx;
+}) => {
+  const onClick = clicker(ctx);
+  const withVat = useOnlineVisitPriceWithVat('search');
+  const corporateMember = useCorporateMember();
+  const priceOf = (card: LandingCard) => {
+    try {
+      return corporateCardPrice(onlineVisitPriceLabel(card as never, withVat), card as never, withVat, corporateMember);
+    } catch {
+      return undefined;
+    }
+  };
+  return (
+    <Scroller count={cards.length}>
+      {cards.map((card, i) => (
+        <div
+          key={String(card.id ?? i)}
+          // The card is a column with its buttons pushed to the bottom: every card of a row has them on one line
+          // whatever it shows above (owner, 2026-10-30).
+          className="flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto"
+          data-testid="landing-row-card"
+          onClickCapture={cardClick(onClick, block, card, i + 1, extra)}
+        >
+          <ProductCard
+            title={fullName(card)}
+            subTitle={card.display_expertise}
+            avatarSrc={card.image as string | undefined}
+            avatarAltText={[fullName(card), card.display_expertise].filter(Boolean).join(' ')}
+            avatarRingColor="blue"
+            satisfactionPercent={card.satisfaction as number | undefined}
+            rateCount={card.rates_count as number | undefined}
+            price={priceOf(card)}
+            badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
+            actionButtons={cardActions(card.actions, ctx.cta === 'outline')}
+            address={
+              (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
+            }
+            url={cardUrl(card)}
+          />
+        </div>
+      ))}
+    </Scroller>
+  );
+};
+
+const DoctorRow = ({
+  id,
+  title,
+  cards,
+  allHref,
+  position,
+  hideBadges,
+  noBadges,
+  showAddress,
+  hereCity,
+  extra,
+  ctx,
+}: {
+  id: string;
+  title: string;
+  cards: LandingCard[];
+  allHref?: string;
+  position: number;
+  hideBadges?: string[];
+  noBadges?: boolean;
+  showAddress?: boolean;
+  hereCity?: string;
+  extra?: Record<string, unknown>;
+  ctx: LandingCtx;
+}) => {
+  const onClick = clicker(ctx);
+  return (
+    <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
+      <section className="flex flex-col min-w-0" data-testid={`landing-row-${id}`}>
+        <LandingBox
+          title={title}
+          allHref={allHref}
+          onAll={() => allHref && onClick(id, 'all', 'all', 0, allHref, extra)}
+          className={DOCTOR_BAND}
+        >
+          <DoctorCards
+            block={id}
+            cards={cards}
+            hideBadges={hideBadges}
+            noBadges={noBadges}
+            showAddress={showAddress}
+            hereCity={hereCity}
+            extra={extra}
+            ctx={ctx}
+          />
+        </LandingBox>
+      </section>
+    </Impression>
+  );
+};
+
+/**
+ * Everything below the services box (DR-56 v1–v3): the visitor's own doctors, the specialty rows, the
+ * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
+ * doctor shown in one row is not repeated in a later one.
+ */
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, services, national = false }: RowsProps) => {
+  const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
+  // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
+  const general = national && !isConsult;
+  const online = isConsult || general;
+  const onlineParams: Record<string, string> = online ? { turn_type: 'consult' } : {};
+  // All Iran: the root is /s/ (the server redirects /s/ir/ there); a specialty page stays /s/ir/exp-<slug>/.
+  const base = national ? '/s/' : `/s/${citySlug}/`;
+  const pageBase = `/s/${citySlug}/`;
+  const shelves = online ? consultShelves : presenceShelves;
+
+  // DR-02: the no-text list is personal for a signed-in visitor with history; only those cards are kept.
+  // Asked only when signed in, and cached per user: a shared device must never show the last visitor's doctors.
+  const isLogin = useUserInfoStore(state => state.isLogin);
+  const loginPending = useUserInfoStore(state => state.pending);
+  const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
+  // Not only this city (owner, 2026-10-29): the visitor's doctors here first, then their doctors elsewhere.
+  const yours = useLandingSearch(`${citySlug}/doctor`, { ...consult, limit: String(ROW_LIMIT) }, isLogin && !!userId, userId);
+  const yoursElsewhere = useLandingSearch(
+    'ir/doctor',
+    { ...consult, limit: String(ROW_LIMIT) },
+    isLogin && !!userId && citySlug !== 'ir',
+    userId,
+  );
+  const rows = useQueries({
+    queries: shelves.map(shelf => ({
+      queryKey: [LANDING_QUERY_KEY, routeOf(citySlug, shelf.path), shelf.params, shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT],
+      queryFn: () =>
+        // A filtered row reads more: Tehran had 6 «منتخب» GPs and 4 psychologists among the first 20 (2026-10-29).
+        search({
+          route: routeOf(citySlug, shelf.path),
+          query: { ...shelf.params, limit: String(shelf.only ? FILTERED_ROW_LIMIT : ROW_LIMIT), ref: LANDING_REF },
+        }),
+      staleTime: STALE,
+      refetchOnMount: false,
+      refetchOnWindowFocus: false,
+    })),
+  });
+  const qualityRows = useQueries({
+    queries: (general ? [] : qualityShelves).map(q => ({
+      // per user: a no-text search is sent with the visitor's cookies and may be personal (DR-02), and a shared
+      // device must never show the last visitor's doctors
+      // 40, not 20: most of a filter's top 20 are already in the rows above (one doctor, one place), which left «محبوب»
+      // with 2 cards on every online landing (review 2026-11-01)
+      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT) }, isLogin ? userId : ''],
+      queryFn: () =>
+        search({ route: citySlug, query: { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT), ref: LANDING_REF } }),
+      staleTime: STALE,
+      refetchOnMount: false,
+      refetchOnWindowFocus: false,
+    })),
+  });
+
+  // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
+  // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
+  const [randomSpecialty] = useState(() =>
+    drawSpecialty(
+      (online ? consultSpecialties : presenceSpecialties).filter(
+        sp => !RANDOM_SKIP.includes(sp.text) && !(online && RANDOM_SKIP_ONLINE.includes(sp.label)),
+      ),
+      `${citySlug}:${online}`,
+    ),
+  );
+  const [randomNear, randomNearRef] = useNearViewport();
+  const randomQuery = useLandingSearch(
+    citySlug,
+    { ...onlineParams, text: String(randomSpecialty?.text ?? ''), limit: String(ROW_LIMIT) },
+    !!randomSpecialty && randomNear,
+  );
+
+  const picked = useMemo(() => {
+    const seen = new Set<string>();
+    const result = (q: { data?: any }) => (q.data?.search?.result ?? []) as LandingCard[];
+    const your = pickCards([...result(yours), ...result(yoursElsewhere)].filter(isPersonal), { size: SHELF_SIZE, seen });
+    const shelfRows = shelves.map((shelf: DoctorShelf, i) => {
+      // Counted after the doctors already shown are taken out: what the row can still show decides its name.
+      const all = result(rows[i] ?? {}).filter(card => !seen.has(cardKey(card)));
+      const strict = all.filter(card => qualifies(card, shelf.only));
+      const usesFallback = !!shelf.fallbackTitle && strict.length < MIN_RECOMMENDED;
+      // Small cities: too few «منتخب» for a row with that name, so the plain row of the specialty instead.
+      const pool = usesFallback ? all.filter(card => qualifies(card, fallbackFilter(shelf.only))) : strict;
+      return {
+        shelf,
+        // a row that fell back to the plain title keeps the «منتخب» badge of the few that have it
+        hideBadges: usesFallback ? [] : shelf.hideBadges,
+        title: shelfTitle(usesFallback ? String(shelf.fallbackTitle) : shelf.title, cityName, online),
+        cards: pickCards(pool, { size: SHELF_SIZE, seen, diverse: shelf.diverse }),
+      };
+    });
+    const quality = (general ? [] : qualityShelves).map((q, i) => ({
+      shelf: q,
+      title: shelfTitle(q.title, cityName, isConsult),
+      // a rating on fewer than three reviews never opens the row (owner, 2026-10-31); it stays, after the first card
+      cards: thinRatingNotFirst(pickCards(result(qualityRows[i] ?? {}), { size: SHELF_SIZE, seen, diverse: true })),
+    }));
+    const random = pickCards(result(randomQuery), { size: SHELF_SIZE, seen });
+    return { your, shelfRows, quality, random };
+  }, [
+    yours.dataUpdatedAt,
+    yoursElsewhere.dataUpdatedAt,
+    isLogin,
+    rows.map(r => r.dataUpdatedAt).join('|'),
+    qualityRows.map(r => r.dataUpdatedAt).join('|'),
+    randomQuery.dataUpdatedAt,
+    shelves,
+    cityName,
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pos = (blockId: string) => blockPosition(isConsult, blockId, national);
+  // The first row sits in room the pre-paint script already kept (landingSlot `FIRST_ROW`), so it is drawn only once
+  // whether the visitor is signed in is known and their own doctors and the first specialty row are both in; it takes the first row that has cards,
+  // so an empty or failed first row leaves no blank room above the results.
+  const yoursSettled = [yours, yoursElsewhere].every(q => !q.fetchStatus || q.fetchStatus === 'idle');
+  // A disabled query counts as settled, so also wait until we know whether the visitor is signed in: otherwise
+  // the city row is drawn first and «پزشکان شما» pushes it down a moment later.
+  // Latched: a later sign-in (Google One Tap, the header) sets `pending` again and may leave it set if it fails,
+  // and the rows already on screen must not blank out and mount again for it.
+  const drawn = useRef(false);
+  if (!loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError)) drawn.current = true;
+  const firstReady = drawn.current;
+  const rowFor = ({ shelf, title, cards, hideBadges }: typeof picked.shelfRows[number]) =>
+    cards.length ? (
+      <DoctorRow
+        key={shelf.id}
+        id={shelf.id}
+        title={title}
+        cards={cards}
+        allHref={landingUrl(base + shelf.path, shelf.params, shelf.id, 0)}
+        position={pos(shelf.id)}
+        hideBadges={hideBadges}
+        hereCity={online ? undefined : cityName}
+        ctx={ctx}
+      />
+    ) : null;
+  const candidates = [
+    ...(picked.your.length
+      ? [
+          <DoctorRow
+            key="your_doctors"
+            id="your_doctors"
+            title={YOUR_DOCTORS_TITLE}
+            cards={picked.your}
+            position={pos('your_doctors')}
+            showAddress
+            ctx={ctx}
+          />,
+        ]
+      : []),
+    ...picked.shelfRows.map((row, i) => (rows[i]?.isFetched ? rowFor(row) : 'pending')),
+  ];
+  const firstIndex = candidates.findIndex(c => c && c !== 'pending');
+
+  // Below the first row, in page order: «تخصص‌های پرتقاضا», the other doctor rows, then the chip and list boxes.
+  const later = firstReady
+    ? candidates.map((row, i) => {
+        if (i === firstIndex) return null;
+        // A later row keeps its room while it loads, so a row arriving late moves nothing on screen; an
+        // empty one collapses (below the fold by then).
+        if (row === 'pending') return <RowSkeleton key={`pending-${i}`} />;
+        return row;
+      })
+    : // Before the first row is chosen: the room of the other specialty rows (what landingSlot reserves).
+      picked.shelfRows.slice(1).map(({ shelf }) => <RowSkeleton key={shelf.id} />);
+
+  return (
+    // Wide gaps between the rows (owner, 2026-10-30: with 1.25rem a row's «مشاهده همه» read as the next row's; white
+    // space rather than rules, which would crowd the page).
+    <div className="flex flex-col w-full space-y-9" data-testid="landing-rows">
+      {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
+          symptoms). */}
+      <div
+        className={`flex flex-col space-y-9 ${!firstReady || firstIndex >= 0 ? 'min-h-[23.25rem]' : ''}`}
+        data-testid="landing-rows-first"
+      >
+        {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
+      </div>
+      {later}
+      {/* «به انتخاب بیماران» as three rows of their own; no empty row (owner, 2026-10-29). */}
+      {picked.quality.map(({ shelf, title, cards }, i) => {
+        const q = qualityRows[i];
+        if (q?.isLoading && q.fetchStatus !== 'idle') return <RowSkeleton key={shelf.id} />;
+        if (!cards.length) return null;
+        return (
+          <DoctorRow
+            key={shelf.id}
+            id={shelf.id}
+            title={title}
+            cards={cards}
+            allHref={landingUrl(base, { ...consult, [shelf.param]: 'true' }, shelf.id, 0)}
+            position={pos(shelf.id)}
+            noBadges
+            hereCity={isConsult ? undefined : cityName}
+            ctx={ctx}
+          />
+        );
+      })}
+      {services}
+      {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
+      {!online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
+      {randomSpecialty && (
+        // no gap of its own while it is empty (the next box keeps the usual one)
+        <div
+          ref={randomNearRef}
+          data-testid="landing-random-slot"
+          className={picked.random.length || (randomQuery.isLoading && randomQuery.fetchStatus !== 'idle') ? '' : '!mt-0'}
+        >
+          {picked.random.length > 0 ? (
+            <DoctorRow
+              id="random_specialty"
+              title={randomSpecialtyTitle(randomSpecialty.label, cityName, online)}
+              cards={picked.random}
+              allHref={
+                randomSpecialty.slug
+                  ? landingUrl(`${pageBase}exp-${randomSpecialty.slug}/`, onlineParams, 'random_specialty', 0)
+                  : landingUrl(base, { text: randomSpecialty.text, ...onlineParams }, 'random_specialty', 0)
+              }
+              position={pos('random_specialty')}
+              hereCity={online ? undefined : cityName}
+              extra={{ specialty: randomSpecialty.text }}
+              ctx={ctx}
+            />
+          ) : (
+            randomQuery.isLoading && randomQuery.fetchStatus !== 'idle' && <RowSkeleton />
+          )}
+        </div>
+      )}
+      <Bookmarks position={pos('bookmarks')} ctx={ctx} />
+      {!general && <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />}
+    </div>
+  );
+};
+
+/** The random row's specialty for this landing in this tab (sessionStorage), drawn once. */
+const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | undefined => {
+  const storeKey = `dr56_random:${key}`;
+  try {
+    const kept = window.sessionStorage.getItem(storeKey);
+    const hit = list.find(sp => sp.text === kept);
+    if (hit) return hit;
+  } catch {
+    // no storage: a draw per mount
+  }
+  const drawn = pickRandom(list);
+  try {
+    if (drawn) window.sessionStorage.setItem(storeKey, drawn.text);
+  } catch {
+    // ignore
+  }
+  return drawn;
+};
+
+const BOOKMARKS_SHOWN = 6;
+const BOOKMARKS_ALL = '/patient/bookmarks/';
+
+/**
+ * The doctors the visitor bookmarked (owner, 2026-10-29), low on the page and only when there are some: the same
+ * list and rows as «پزشکان ذخیره‌شده» of the patient panel. Asked only when signed in, cached per user.
+ */
+const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => {
+  const onClick = clicker(ctx);
+  const isLogin = useUserInfoStore(state => state.isLogin);
+  const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
+  const { data } = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), {
+    enabled: isLogin && !!userId,
+    // a doctor bookmarked a minute ago is on the list when the visitor comes back
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+  const items = ((data?.data?.result ?? []) as { id?: string; doctor_url?: string; [key: string]: unknown }[])
+    .filter(item => item?.doctor_url)
+    .slice(0, BOOKMARKS_SHOWN);
+  if (!isLogin || !items.length) return null;
+  return (
+    <Impression ctx={ctx} blockId="bookmarks" position={position}>
+      <LandingBox
+        title={BOOKMARKS_TITLE}
+        allHref={BOOKMARKS_ALL}
+        onAll={() => onClick('bookmarks', 'all', 'all', 0, BOOKMARKS_ALL)}
+        testId="landing-row-bookmarks"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
+          {items.map((item, i) => (
+            <Link
+              key={String(item.id ?? i)}
+              href={String(item.doctor_url)}
+              className="flex items-center justify-between py-1 border-b border-slate-100"
+              onClick={() => onClick('bookmarks', 'doctor', String(item.id ?? ''), i + 1, String(item.doctor_url))}
+            >
+              <BookmarkDoctorInfo item={item as never} />
+              <ChevronIcon dir="left" className="shrink-0 text-slate-400" />
+            </Link>
+          ))}
+        </div>
+      </LandingBox>
+    </Impression>
+  );
+};
+const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: number; ctx: LandingCtx }) => {
+  const onClick = clicker(ctx);
+  const { data, isLoading } = useLandingSearch(citySlug, { result_type: HOSPITALS_RESULT_TYPE, limit: String(HOSPITALS_POOL) });
+  // The most visited hospitals and clinics (owner, 2026-10-29: «بر حسب بازدید و اقبال کاربران»), offices out.
+  const centers = rankCenters(
+    (data?.search?.result ?? []) as { id?: string; title?: string; url?: string; display_address?: string; view?: unknown }[],
+    HOSPITALS_SHOWN,
+  );
+  if (isLoading) return <ListSkeleton title={HOSPITALS_TITLE} />;
+  if (!centers.length) return null;
+  const allHref = landingUrl(`/s/${citySlug}/`, { result_type: HOSPITALS_RESULT_TYPE }, 'hospitals', 0);
+  return (
+    <Impression ctx={ctx} blockId="hospitals" position={position}>
+      <LandingBox
+        title={HOSPITALS_TITLE}
+        allHref={allHref}
+        onAll={() => onClick('hospitals', 'all', 'all', 0, allHref)}
+        testId="landing-row-hospitals"
+      >
+        <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
+          {centers.map((center, i) => (
+            <Link
+              key={String(center.id ?? i)}
+              href={String(center.url ?? '')}
+              shallow
+              scroll
+              className="flex items-center justify-between py-2 border-b gap-3 border-slate-100"
+              onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
+            >
+              <div className="flex flex-col min-w-0">
+                <Text fontWeight="medium" fontSize="sm" className="transition-colors hover:text-primary">
+                  {center.title}
+                </Text>
+                {firstAddress(center.display_address) && (
+                  <Text fontSize="xs" className="text-slate-500 line-clamp-1">
+                    {firstAddress(center.display_address)}
+                  </Text>
+                )}
+              </div>
+              {/* A row is a link (UX review 2026-10-29: plain text rows did not look tappable). */}
+              <ChevronIcon dir="left" className="shrink-0 text-slate-400" />
+            </Link>
+          ))}
+        </div>
+      </LandingBox>
+    </Impression>
+  );
+};
+
+type AreaItem = { title?: string; value?: string; count?: number; href?: string };
+const areasOf = (data: any): AreaItem[] =>
+  ((data?.filters ?? []).find((f: { name?: string }) => f?.name === 'area')?.items ?? []).filter(
+    (a: AreaItem) => a.value && /^[a-z0-9-]+$/.test(a.value),
+  );
+
+/**
+ * Neighbourhood first (owner, 2026-10-29: the box showed specialties under a neighbourhood title). An area page
+ * needs a specialty (DR-43) and a pair without doctors is a 404, so: the city's neighbourhoods with the most
+ * doctors (from its largest specialties), then, for the chosen one, the specialties that really have doctors there.
+ */
+const Areas = ({
+  categories,
+  cityName,
+  position,
+  ctx,
+}: {
+  categories: RowsProps['categories'];
+  cityName: string;
+  position: number;
+  ctx: LandingCtx;
+}) => {
+  const onClick = clicker(ctx);
+  const { handleOpen, handleClose, modalProps } = useModal();
+  // «مشاهده همه»: every neighbourhood of the sources in a sheet; a tap there opens that neighbourhood's specialties
+  const all = useModal();
+  const [allOpened, setAllOpened] = useState(false);
+  const openLater = useRef<number | undefined>(undefined);
+  // On a phone the list's own closing is a history step (useSheetHistory): that one pop is expected and must not
+  // cancel the opening it leads to (review 2026-10-30); a later Back does.
+  const ownPop = useRef(false);
+  useEffect(() => {
+    const drop = (event?: Event) => {
+      if (event && ownPop.current) {
+        ownPop.current = false;
+        return;
+      }
+      window.clearTimeout(openLater.current);
+    };
+    window.addEventListener('popstate', drop);
+    return () => {
+      drop();
+      window.removeEventListener('popstate', drop);
+    };
+  }, []);
+  const [area, setArea] = useState<{ value: string; title: string } | null>(null);
+  const specialties = topSpecialties(categories, cityName).slice(0, AREA_SPECIALTIES);
+  // Its three requests only when the box is about to be seen (most visits never scroll this far).
+  const [near, nearRef] = useNearViewport();
+  const routeOfUrl = (url: string) => url.replace(/^\/s\//, '').replace(/\/$/, '');
+  const lists = useQueries({
+    queries: specialties.map((sp, i) => ({
+      queryKey: [LANDING_QUERY_KEY, routeOfUrl(sp.url), { limit: '1' }, ''],
+      queryFn: () => search({ route: routeOfUrl(sp.url), query: { limit: '1', ref: LANDING_REF } }),
+      staleTime: STALE,
+      refetchOnMount: false,
+      refetchOnWindowFocus: false,
+      // The first few give the neighbourhood chips; the rest only once a neighbourhood is chosen.
+      enabled: (near && i < AREA_SOURCES) || !!area,
+    })),
+  });
+  const chips = useMemo(() => {
+    const total = new Map<string, AreaItem & { count: number }>();
+    lists.slice(0, AREA_SOURCES).forEach(q =>
+      areasOf(q.data).forEach(a => {
+        const prev = total.get(a.value as string);
+        total.set(a.value as string, { ...a, count: (prev?.count ?? 0) + (a.count ?? 0) });
+      }),
+    );
+    return Array.from(total.values()).sort((a, b) => b.count - a.count);
+  }, [
+    lists
+      .slice(0, AREA_SOURCES)
+      .map(q => q.dataUpdatedAt)
+      .join('|'),
+  ]); // eslint-disable-line react-hooks/exhaustive-deps
+  const strip = chips.slice(0, AREA_CHIPS);
+  const choose = (a: AreaItem, position: number, fromAll: boolean) => {
+    setArea({ value: a.value as string, title: String(a.title ?? '') });
+    onClick('areas', 'area', String(a.value), position, '', fromAll ? { via: 'all' } : undefined);
+    if (!fromAll) return handleOpen();
+    // one sheet at a time: the list closes, then the neighbourhood's own sheet opens; dropped if the visitor goes
+    // Back or leaves meanwhile (it would open over another page, review 2026-10-30)
+    window.clearTimeout(openLater.current);
+    ownPop.current = true;
+    all.handleClose();
+    const from = window.location.pathname;
+    openLater.current = window.setTimeout(() => {
+      ownPop.current = false;
+      if (window.location.pathname === from) handleOpen();
+    }, 350);
+  };
+  if (!chips.length) {
+    if (!specialties.length) return null;
+    // Until it is near the screen: a marker the observer watches. Then a skeleton while its sources load, and
+    // nothing at all if the city has no neighbourhood pages.
+    // The marker is the box's own skeleton, so its room is there before the box: a visitor scrolling fast never
+    // sees it pushed in (live 2026-10-29: CLS 0.276 once, on a cold cache). A city without neighbourhood pages
+    // loses the room while it is still 600px below the screen.
+    if (!near)
+      return (
+        <div ref={nearRef} data-testid="landing-areas-pending">
+          <ListSkeleton title={AREAS_TITLE} chips />
+        </div>
+      );
+    const sourcesLoading = lists.slice(0, AREA_SOURCES).some(q => q.isLoading && q.fetchStatus !== 'idle');
+    return sourcesLoading ? <ListSkeleton title={AREAS_TITLE} chips /> : null;
+  }
+  const loading = !!area && lists.some(q => q.isLoading && q.fetchStatus !== 'idle');
+  const failed = !!area && lists.every(q => q.isError);
+  const here = area
+    ? specialties
+        .map((sp, i) => ({ sp, item: areasOf(lists[i]?.data).find(a => a.value === area.value) }))
+        .filter((x): x is { sp: typeof specialties[number]; item: AreaItem } => !!x.item)
+    : [];
+  return (
+    <Impression ctx={ctx} blockId="areas" position={position}>
+      <LandingBox
+        title={AREAS_TITLE}
+        subtitle={AREAS_SUBTITLE}
+        testId="landing-row-areas"
+        onAll={() => {
+          track('landing_expand', { ...ctx, block_id: 'areas' });
+          setAllOpened(true);
+          all.handleOpen();
+        }}
+      >
+        {/* one sideways row, like the specialty box (owner, 2026-10-30) */}
+        <Scroller count={strip.length} inner="flex pb-1 overflow-x-auto no-scroll space-s-2">
+          {strip.map((a, i) => (
+            // a real button: reachable by keyboard, now that the strip scrolls sideways
+            <button
+              type="button"
+              key={a.value}
+              className="text-right shrink-0"
+              aria-haspopup="dialog"
+              onClick={() => choose(a, i + 1, false)}
+            >
+              <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
+            </button>
+          ))}
+        </Scroller>
+        {allOpened && (
+          <Modal title={AREAS_TITLE} {...all.modalProps} name="dr56-areas-all">
+            <div className="flex flex-wrap gap-2" data-testid="landing-row-areas-all">
+              {chips.map((a, i) => (
+                <button type="button" key={a.value} className="text-right" onClick={() => choose(a, i + 1, true)}>
+                  <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
+                </button>
+              ))}
+            </div>
+          </Modal>
+        )}
+        <Modal title={area ? `پزشکان ${area.title}` : ''} {...modalProps} name="dr56-areas">
+          <div className="flex flex-col divide-y divide-slate-100" data-testid="landing-areas-list">
+            {loading && !here.length && <Text fontSize="sm">در حال بارگذاری…</Text>}
+            {failed && <Text fontSize="sm">فهرست تخصص‌ها نیامد؛ دوباره امتحان کنید.</Text>}
+            {!loading && !failed && !here.length && <Text fontSize="sm">برای این محله هنوز صفحه تخصصی نداریم.</Text>}
+            {here.map(({ sp, item }, i) => {
+              const href = landingUrl(`${sp.url}${area?.value}/`, {}, 'areas', i + 1);
+              return (
+                <Link
+                  key={sp.url}
+                  href={href}
+                  shallow
+                  scroll
+                  className="flex items-center justify-between py-2 min-h-[44px]"
+                  onClick={() => {
+                    onClick('areas', 'specialty', sp.url, i + 1, href, { area: area?.value });
+                    handleClose();
+                  }}
+                >
+                  <Text fontSize="sm">{sp.title}</Text>
+                  <Text fontSize="xs" className="text-slate-500">
+                    {(item.count ?? 0).toLocaleString('fa-IR')} پزشک
+                  </Text>
+                </Link>
+              );
+            })}
+          </div>
+        </Modal>
+      </LandingBox>
+    </Impression>
+  );
+};
+
+const useNearViewport = (): [boolean, (node: HTMLDivElement | null) => void] => {
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined');
+  const observer = useRef<IntersectionObserver | null>(null);
+  const ref = (node: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    if (!node || near || typeof IntersectionObserver === 'undefined') return;
+    observer.current = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && setNear(true), {
+      rootMargin: '600px 0px',
+    });
+    observer.current.observe(node);
+  };
+  useEffect(() => () => observer.current?.disconnect(), []);
+  return [near, ref];
+};
+
+/** The city's specialty groups, largest first, without the city in each name (the page is already that city's). */
+const topSpecialties = (categories: RowsProps['categories'], cityName: string) =>
+  categories
+    .filter(c => c.url && c.title && !AREA_SKIP.some(slug => c.url!.includes(`/${slug}/`)))
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+    .map(c => {
+      const title = String(c.title);
+      return { url: c.url as string, title: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title };
+    });
+
+/**
+ * The specialty groups as one box like the others (owner, 2026-10-29: the old full-width list at the end was too
+ * large for the new page; it stays in the HTML for crawlers and the control arm, hidden in this arm by landingSlot).
+ */
+const Categories = ({
+  categories,
+  cityName,
+  isConsult,
+  position,
+  ctx,
+}: {
+  categories: RowsProps['categories'];
+  cityName: string;
+  isConsult: boolean;
+  position: number;
+  ctx: LandingCtx;
+}) => {
+  const onClick = clicker(ctx);
+  const items: BoxItem[] = categories
+    .filter(c => c.url && c.title)
+    .map((c, i) => {
+      const title = String(c.title);
+      return {
+        id: c.url as string,
+        label: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title,
+        href: landingUrl(String(c.url).split('?')[0], isConsult ? { turn_type: 'consult' } : {}, 'categories', i + 1),
+        // the curated specialty icons of home (specialtyIcon), a letter where a group has none
+        icon: getSpecialtyIcon(c.url),
+      };
+    });
+  if (!items.length) return null;
+  return (
+    <Impression ctx={ctx} blockId="categories" position={position}>
+      <ItemsBox
+        title={CATEGORIES_TITLE}
+        items={items}
+        kind="tiles"
+        visible={CATEGORIES_VISIBLE}
+        testId="landing-row-categories"
+        onItem={(item, i, fromAll) => onClick('categories', 'specialty', item.id, i, item.href, fromAll ? { via: 'all' } : undefined)}
+        onOpenAll={() => track('landing_expand', { ...ctx, block_id: 'categories' })}
+      />
+    </Impression>
+  );
+};
+
+/**
+ * The trust line under the quick actions (owner, 2026-10-31; it replaces the strip at the bottom, which 1.6% of
+ * visitors reached): true claims only (landingContent `TRUST_ONLINE`, `TRUST_ACTIVE`). Online: the platform-wide count
+ * of doctors with an online visit, as the search API returns it, in whole thousands. In person and the general all-Iran
+ * landing: the nationwide figure of who is active, a constant.
+ * Its one line of room (`h-5`, landingSlot `TRUST_LINE`) is always there, so nothing moves when the count arrives or
+ * fails; an online count that does not arrive (an error, no total, under 1,000) leaves the room blank, never a 0, and
+ * only a claim actually shown counts as an impression.
+ */
+export const trustText = (isConsult: boolean, onlineTotal: number): string => {
+  if (!isConsult) return TRUST_ACTIVE;
+  const thousands = Number.isFinite(onlineTotal) && onlineTotal > 0 ? Math.floor(onlineTotal / 1000) : 0;
+  return thousands > 0 ? TRUST_ONLINE.replace('{n}', thousands.toLocaleString('fa-IR')) : '';
+};
+
+export const TrustLine = ({ isConsult, position, ctx }: { isConsult: boolean; position?: number; ctx: LandingCtx }) => {
+  const { data } = useLandingSearch('ir', { turn_type: 'consult', limit: '1' }, isConsult);
+  const text = trustText(isConsult, Number(data?.search?.total));
+  return (
+    <div className="flex items-center justify-center h-5 text-xs leading-5 text-slate-600" data-testid="landing-trust-room">
+      {!!text && (
+        <Impression ctx={ctx} blockId="trust" position={position ?? blockPosition(isConsult, 'trust')} className="min-w-0">
+          <span className="flex items-center gap-1 min-w-0" data-testid="landing-trust">
+            <UsersIcon className="w-4 h-4 shrink-0 text-primary" aria-hidden />
+            <span className="truncate">{text}</span>
+          </span>
+        </Impression>
+      )}
+    </div>
+  );
+};

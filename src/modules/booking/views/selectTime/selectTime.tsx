@@ -23,9 +23,11 @@ interface SelectTimeProps extends BaseInfo {
     forceClick: boolean;
   }) => void;
   loading?: boolean;
-  onFirstFreeTimeError?: (errorText: string) => void;
+  onFirstFreeTimeError?: (errorText: string, status?: number) => void;
   events?: Events;
   showOnlyFirstFreeTime?: boolean;
+  /** see useFirstFreeTime — only config.inlineOnBookingError profiles */
+  ignoreLateErrors?: boolean;
 }
 
 export type Events = {
@@ -39,7 +41,7 @@ enum TimeMode {
 }
 
 export const SelectTimeUi = (props: SelectTimeProps) => {
-  const { onSelect, loading, onFirstFreeTimeError, events, showOnlyFirstFreeTime = false, ...baseInfo } = props;
+  const { onSelect, loading, onFirstFreeTimeError, events, showOnlyFirstFreeTime = false, ignoreLateErrors, ...baseInfo } = props;
 
   const { getDays, ...otherTimes } = useOtherTimes({ ...baseInfo, onEvent: data => events?.onOtherFreeTime?.(data) });
   const firstFreeTime = useFirstFreeTime({
@@ -47,6 +49,7 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
     enabled: !loading,
     onError: onFirstFreeTimeError,
     onEvent: data => events?.onFirstFreeTime?.(data),
+    ignoreLateErrors,
   });
 
   const suspend = useSuspend();

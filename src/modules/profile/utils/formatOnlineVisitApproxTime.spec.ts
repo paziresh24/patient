@@ -85,16 +85,16 @@ describe('buildOnlineVisitCtaText', () => {
     expect(buildOnlineVisitCtaText(null)).toBe('شروع ویزیت آنلاین');
   });
 
-  it('applies the patient buffer (+15m, then up to 5m) before describing', () => {
-    // 21:57 → 22:12 → 22:15
-    expect(buildOnlineVisitCtaText(at(WED, 21, 57), at(WED, 17))).toBe('شروع ویزیت آنلاین امشب حدود 10:15');
-    // 15:30 → 15:45
-    expect(buildOnlineVisitCtaText(at(WED, 15, 30), at(WED, 14))).toBe('شروع ویزیت آنلاین امروز حدود 3:45 عصر');
+  it('ceils the slot to 5 minutes (no added buffer) before describing', () => {
+    // 22:12 → 22:15
+    expect(buildOnlineVisitCtaText(at(WED, 22, 12), at(WED, 17))).toBe('شروع ویزیت آنلاین امشب حدود 10:15');
+    // 15:30 stays 15:30
+    expect(buildOnlineVisitCtaText(at(WED, 15, 30), at(WED, 14))).toBe('شروع ویزیت آنلاین امروز حدود 3:30 عصر');
   });
 
   it('a slot already in the past counts from now', () => {
-    // now 14:02 → 14:17 → 14:20: 18 minutes away → «20 دقیقه»
-    expect(buildOnlineVisitCtaText(at(WED, 13, 0), at(WED, 14, 2))).toBe('شروع ویزیت آنلاین حدود 20 دقیقه دیگر');
+    // now 14:02 → 14:05: 3 minutes away → «5 دقیقه» (the floor)
+    expect(buildOnlineVisitCtaText(at(WED, 13, 0), at(WED, 14, 2))).toBe('شروع ویزیت آنلاین حدود 5 دقیقه دیگر');
   });
 
   it('never says «شب امشب» or a 24-hour clock', () => {
@@ -116,7 +116,7 @@ describe('onlineVisitCtaButtonProps', () => {
 
   it('overrides the CTA once a slot time exists', () => {
     expect(onlineVisitCtaButtonProps(at(WED, 15, 30), at(WED, 14))).toEqual({
-      children2: 'شروع ویزیت آنلاین امروز حدود 3:45 عصر',
+      children2: 'شروع ویزیت آنلاین امروز حدود 3:30 عصر',
     });
   });
 });

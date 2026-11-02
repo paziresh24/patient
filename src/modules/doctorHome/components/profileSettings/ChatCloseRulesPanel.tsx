@@ -1,16 +1,9 @@
 import { SettingsDone, SettingsRadio, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Hourglass, MessageCircleReply, MessageCircleQuestion, Lock } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { toast } from 'react-hot-toast';
-import {
-  apiMessage,
-  getLifecycle,
-  lifecycleKey,
-  updateLifecycle,
-  type ClosedChatMode,
-  type LifecycleValues,
-} from '../../apis/chatSettings';
+import { getLifecycle, lifecycleKey, type ClosedChatMode, type LifecycleValues } from '../../apis/chatSettings';
+import { syncLifecycle } from '../../utils/settingsSyncHandlers';
 import { LoadFailed, RowsSkeleton, RowSwitch, Stepper, toFaDigits } from './chatSettingsUi';
 
 export const CLOSED_CHAT_MODES: { value: ClosedChatMode; title: string; hint: string; icon: typeof Lock; color: string }[] = [
@@ -48,7 +41,6 @@ const LIFETIME_DAYS = { min: 1, max: 10 };
 const IDLE_HOURS_MAX = 240;
 const REPLY_DAYS_MAX = 240;
 export const ChatCloseRulesPanel = ({ onClose }: { onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const bundle = useQuery(lifecycleKey, getLifecycle, { retry: false, staleTime: 0 });
   const [form, setForm] = useState<LifecycleValues | null>(null);
   const defaults = bundle.data?.defaults ?? {};
@@ -59,14 +51,10 @@ export const ChatCloseRulesPanel = ({ onClose }: { onClose: () => void }) => {
     setForm(Object.fromEntries(FIELDS.map(field => [field, global[field] ?? null])));
   }, [bundle.data, form]);
 
-  const save = useMutation((payload: LifecycleValues) => updateLifecycle(payload), {
-    onSuccess: saved => {
-      queryClient.setQueryData(lifecycleKey, saved);
-      toast.success('ذخیره شد.');
-      onClose();
-    },
-    onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),
-  });
+  const save = (payload: LifecycleValues) => {
+    syncLifecycle(payload);
+    onClose();
+  };
 
   if (bundle.isError) return <LoadFailed onRetry={() => bundle.refetch()} />;
   if (!form) return <RowsSkeleton rows={4} />;
@@ -81,7 +69,7 @@ export const ChatCloseRulesPanel = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <div className="flex flex-col gap-3">
-      <SettingsDone label="ذخیره" loading={save.isLoading} onClick={() => save.mutate(form)} />
+      <SettingsDone label="ذخیره" onClick={() => save(form)} />
 
       <SettingsSection
         title="زمان بسته شدن"

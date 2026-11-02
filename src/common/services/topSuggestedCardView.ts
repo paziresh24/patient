@@ -39,6 +39,12 @@ export const shouldSendTopSuggestedCardView = (
   consultResponse: SearchLikeResponse,
   resultResponse: SearchLikeResponse,
 ): boolean => {
+  // 3. the list it sits in is not hidden by the new landing (DR-56 v0/preview arm: `html[data-dr56]` and the list's
+  //    row tagged `data-dr56-hide`, landingV0/landingSlot.tsx): a hidden card is not an impression.
+  if (typeof document !== 'undefined' && document.querySelector('html[data-dr56] [data-dr56-hide]')) {
+    return false;
+  }
+
   const promotedTitle = topTitle(consultResponse);
 
   if (!promotedTitle || promotedTitle.length < MIN_TITLE_LENGTH) {

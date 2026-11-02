@@ -103,7 +103,7 @@ export const rankLocalSpecialists = (results: any[] | undefined, config: LocalPr
 };
 
 /** «دکتر  نادر   ترکاشوند» → «نادر ترکاشوند». */
-const doctorNameKey = (hit: any) =>
+export const doctorNameKey = (hit: any) =>
   String(hit?.title ?? hit?.display_name ?? '')
     .replace(/^\s*دکتر\s+/, '')
     .replace(/\s+/g, ' ')

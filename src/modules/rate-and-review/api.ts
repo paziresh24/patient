@@ -31,8 +31,8 @@ export const fetchRateSummary = async (doctorSlug: string): Promise<RaviRateSumm
       count: Number(data?.count_rates ?? 0),
       items: [
         { label: 'برخورد مناسب', value: Number(data?.doctor_encounter) || 0 },
-        { label: 'توضیح در هنگام ویزیت', value: Number(data?.explanation_of_issue) || 0 },
-        { label: 'رسیدگی پزشک و مشخص بودن مسیر درمان', value: Number(data?.quality_of_treatment) || 0 },
+        { label: 'توضیح درخصوص درمان و بیماری', value: Number(data?.explanation_of_issue) || 0 },
+        { label: 'رسیدگی درمانگر و مشخص بودن مسیر درمان', value: Number(data?.quality_of_treatment) || 0 },
       ],
     };
   } catch (error) {

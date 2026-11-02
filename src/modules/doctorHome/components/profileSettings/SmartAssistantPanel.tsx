@@ -1,9 +1,9 @@
 import { SettingsActionRow, SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { ListChecks, Plus, RefreshCw, Sparkles, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
-import { apiMessage, autoReplyKey, getAutoReplyFull, getIntakeSuggestions, isRateLimited, saveSmartIntake } from '../../apis/chatSettings';
+import { apiMessage, autoReplyKey, getAutoReplyFull, getIntakeSuggestions, isRateLimited } from '../../apis/chatSettings';
+import { syncSmartIntake } from '../../utils/settingsSyncHandlers';
 import { LoadFailed, Note, RowsSkeleton, RowSwitch, SettingsTextArea, Stepper } from './chatSettingsUi';
 import { formFromPlaybook, formFromSuggestions, playbookFromForm, SMART_INTAKE_TOPICS, type IntakeForm } from './smartAssistantPlaybook';
 
@@ -27,7 +27,6 @@ const ListRow = ({ value, placeholder, onChange, onRemove }: { value: string; pl
  * edited here and saved from the ✓. The simulator of the chat service's page is not part of this screen.
  */
 export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
-  const queryClient = useQueryClient();
   const settings = useQuery(smartKey, getAutoReplyFull, { retry: false, staleTime: 0 });
   const [loaded, setLoaded] = useState(false);
   const [enabled, setEnabled] = useState(false);
@@ -41,19 +40,17 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
     setLoaded(true);
   }, [settings.data, loaded]);
 
-  const persist = useMutation(({ on, next }: { on: boolean; next: IntakeForm }) => saveSmartIntake(on, playbookFromForm(next)), {
-    onSuccess: () => {
-      queryClient.invalidateQueries(autoReplyKey);
-      queryClient.invalidateQueries(smartKey);
-      setDirty(false);
-    },
-    onError: error => toast.error(apiMessage(error, 'ذخیره نشد.')),
-  });
+  const persist = ({ on, next }: { on: boolean; next: IntakeForm }) => {
+    syncSmartIntake({ on, playbook: playbookFromForm(next) });
+    setDirty(false);
+  };
+  const [analyseError, setAnalyseError] = useState('');
 
   const cancelledRef = useRef(false);
   const analyse = useMutation(getIntakeSuggestions, {
     onMutate: () => {
       cancelledRef.current = false;
+      setAnalyseError('');
     },
     onSuccess: suggestions => {
       // Switched off again while the suggestions were being made: nothing to turn on.
@@ -61,10 +58,10 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
       const next = formFromSuggestions(suggestions, form as IntakeForm);
       setForm(next);
       setEnabled(true);
-      persist.mutate({ on: true, next });
+      persist({ on: true, next });
     },
     onError: error =>
-      toast.error(isRateLimited(error) ? 'ساخت پیشنهاد هر ۱۰ دقیقه یک‌بار ممکن است. کمی بعد دوباره تلاش کنید.' : apiMessage(error, 'پیشنهاد ساخته نشد.')),
+      setAnalyseError(isRateLimited(error) ? 'ساخت پیشنهاد هر ۱۰ دقیقه یک‌بار ممکن است. کمی بعد دوباره تلاش کنید.' : apiMessage(error, 'پیشنهاد ساخته نشد.')),
   });
 
   if (settings.isError) return <LoadFailed onRetry={() => settings.refetch()} />;
@@ -77,16 +74,30 @@ export const SmartAssistantPanel = ({ onClose }: { onClose: () => void }) => {
   const turnOff = () => {
     cancelledRef.current = true;
     setEnabled(false);
-    persist.mutate({ on: false, next: form });
+    persist({ on: false, next: form });
   };
   const hasContent = !!(form.summary || form.topics.length || form.notes.length);
   const unusedTopics = SMART_INTAKE_TOPICS.filter(topic => !form.topics.includes(topic.label));
 
   return (
     <div className="flex flex-col gap-3">
-      {enabled && dirty && <SettingsDone label="ذخیره" loading={persist.isLoading} onClick={() => persist.mutate({ on: true, next: form }, { onSuccess: () => { toast.success('ذخیره شد.'); onClose(); } })} />}
+      {enabled && dirty && <SettingsDone
+          label="ذخیره"
+          onClick={() => {
+            persist({ on: true, next: form });
+            onClose();
+          }}
+        />}
 
-      <SettingsSection footer="در ابتدای گفت‌وگو، سؤال‌های اولیه (علت مراجعه، علائم…) را از بیمار می‌پرسد تا وقتی وارد شدید اطلاعات آماده باشد. تشخیص و ادامهٔ درمان با شماست.">
+      <SettingsSection
+        footer={
+          analyseError ? (
+            <span className="text-red-500">{analyseError}</span>
+          ) : (
+            'در ابتدای گفت‌وگو، سؤال‌های اولیه (علت مراجعه، علائم…) را از بیمار می‌پرسد تا وقتی وارد شدید اطلاعات آماده باشد. تشخیص و ادامهٔ درمان با شماست.'
+          )
+        }
+      >
         <SettingsRow
           icon={Sparkles}
           iconColor="bg-violet-500"

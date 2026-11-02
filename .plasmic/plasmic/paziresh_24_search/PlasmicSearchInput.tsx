@@ -105,6 +105,9 @@ export type PlasmicSearchInput__ArgsType = {
   cityName?: string;
   isAroundMe?: boolean;
   citySlug?: string;
+  placeholderText?: string;
+  placeholderAnimated?: boolean;
+  placeholderLeaving?: boolean;
 };
 type ArgPropType = keyof PlasmicSearchInput__ArgsType;
 export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
@@ -116,7 +119,10 @@ export const PlasmicSearchInput__ArgProps = new Array<ArgPropType>(
   "onFocuse",
   "cityName",
   "isAroundMe",
-  "citySlug"
+  "citySlug",
+  "placeholderText",
+  "placeholderAnimated",
+  "placeholderLeaving"
 );
 
 export type PlasmicSearchInput__OverridesType = {
@@ -134,6 +140,9 @@ export interface DefaultSearchInputProps {
   cityName?: string;
   isAroundMe?: boolean;
   citySlug?: string;
+  placeholderText?: string;
+  placeholderAnimated?: boolean;
+  placeholderLeaving?: boolean;
   isFocused?: SingleBooleanChoiceArg<"isFocused">;
   className?: string;
 }
@@ -373,6 +382,7 @@ function PlasmicSearchInput__RenderFunc(props: {
 
           <div
             className={classNames(projectcss.all, sty.freeBox__mYtRl, {
+              [sty.hintAnimated]: !!args.placeholderAnimated,
               [sty.freeBoxisFocused__mYtRlo9DZj]: hasVariant(
                 $state,
                 "isFocused",
@@ -702,9 +712,10 @@ function PlasmicSearchInput__RenderFunc(props: {
                 }).apply(null, eventArgs);
               }}
               placeholder={
-                hasVariant(globalVariants, "screen", "mobileOnly")
+                args.placeholderText ??
+                (hasVariant(globalVariants, "screen", "mobileOnly")
                   ? "\u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ..."
-                  : "\u0646\u0627\u0645 \u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ..."
+                  : "\u0646\u0627\u0645 \u0628\u06cc\u0645\u0627\u0631\u06cc\u060c \u062a\u062e\u0635\u0635\u060c \u067e\u0632\u0634\u06a9\u060c \u0628\u06cc\u0645\u0627\u0631\u0633\u062a\u0627\u0646 \u0648 ...")
               }
               showEndIcon={(() => {
                 try {
@@ -723,6 +734,17 @@ function PlasmicSearchInput__RenderFunc(props: {
                 generateStateValueProp($state, ["textInput", "value"]) ?? ""
               }
             />
+            {args.placeholderAnimated && args.placeholderText && !$state.textInput.value ? (
+              <span
+                key={args.placeholderText}
+                aria-hidden="true"
+                className={classNames(sty.hintOverlay, {
+                  [sty.hintOverlayLeaving]: !!args.placeholderLeaving
+                })}
+              >
+                <span className={sty.hintText}>{args.placeholderText}</span>
+              </span>
+            ) : null}
           </div>
         </div>
         <div className={classNames(projectcss.all, sty.freeBox___4GS1M)} />

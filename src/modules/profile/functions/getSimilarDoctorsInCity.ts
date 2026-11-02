@@ -27,6 +27,8 @@ export type SimilarDoctorsData = {
   label: string;
   listUrl: string;
   doctors: SimilarDoctor[];
+  /** DR-43: the doctor's neighbourhood listing page(s), only indexable ones (getDoctorAreaLinks). */
+  areaLinks?: { label: string; url: string }[];
 };
 type Target = { route: string; cityName: string; label: string; selfSlug: string };
 type Fetcher = (params: { route: string; query?: any; timeout?: number }) => Promise<any>;

@@ -1,4 +1,5 @@
 import { useSearchSuggestion } from '@/common/apis/services/search/suggestion';
+import useCustomize from '@/common/hooks/useCustomize';
 import useLockScroll from '@/common/hooks/useLockScroll';
 import useResponsive from '@/common/hooks/useResponsive';
 import useVirtualBack from '@/common/hooks/useVirtualBack';
@@ -18,6 +19,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment } from '@/common/fragment';
 import { preloadable } from '@/common/fragment/preloadable';
 import { useSearch } from '../../hooks/useSearch';
+import { useSearchHint } from '../../hooks/useSearchHint';
 const SuggestionContent = dynamic(() => import('../../components/suggestion/suggestionContent'));
 // DR-11: the conversational layer expands *under* the existing search box. Loaded
 // lazily and client-only so a search box on a partner/university host (where it is
@@ -43,6 +45,8 @@ interface SuggestionProps {
   showPlasmicSuggestion?: boolean;
   plasmicSearchComponent?: ComponentType<any>;
   className?: string;
+  /** `home` = the web home page (hint experiment); `keep` = leave the page's own hint (app home). Anywhere else: «جستجو در پذیرش۲۴». */
+  searchHint?: 'home' | 'keep';
 }
 
 export const Suggestion = (props: SuggestionProps) => {
@@ -55,6 +59,7 @@ export const Suggestion = (props: SuggestionProps) => {
     showPlasmicSuggestion,
     plasmicSearchComponent,
     className,
+    searchHint,
   } = props;
   const PlasmicSearch = plasmicSearchComponent ?? PlasmicSearchLazy;
   const router = useSearchRouter();
@@ -65,6 +70,9 @@ export const Suggestion = (props: SuggestionProps) => {
   const { isMobile } = useResponsive();
   const userSearchValue = useSearchStore(state => state.userSearchValue);
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
+  const partnerKey = useCustomize(state => state.customize.partnerKey);
+  // A partner (white-label) site keeps its own unbranded hint and stays out of the experiment.
+  const hint = useSearchHint({ scope: partnerKey ? 'keep' : (searchHint ?? 'other'), paused: isOpenSuggestion || !!userSearchValue });
   const city = useSearchStore(state => state.city);
   const setCity = useSearchStore(state => state.setCity);
   const { changeRoute } = useSearchRouting();
@@ -252,7 +260,10 @@ export const Suggestion = (props: SuggestionProps) => {
     return (
       <div className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
         <SearchGlobalContextsProvider>
+          {/* Keyed on the URL's text: the Plasmic box reads `defaultValue` once, so after Back from «دیسک کمر» to a
+              page without a text it kept «دیسک کمر», and the next search carried it (owner, 2026-10-29). */}
           <Fragment2
+            key={textFromQuery}
             name="SearchInput"
             Component={PlasmicSearch}
             args={{
@@ -260,12 +271,19 @@ export const Suggestion = (props: SuggestionProps) => {
                 onChangeCity({ ...val });
               },
               selectedCity: city,
-              defaultValue: textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
+              // On a search page the URL says what was searched: the store and the previous response (kept while the
+              // next one loads) still hold the last text for a moment.
+              defaultValue: router.pathname.startsWith('/s')
+                ? textFromQuery || defaultInputValue || ''
+                : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
               onClickOverlay: handleClickOverlay,
               onFocusChange: (val: any) => {
                 setIsOpenSuggestion(val);
               },
               isAroundMe: city.is_aroundme,
+              searchPlaceholder: hint.placeholder,
+              searchPlaceholderAnimated: hint.animated,
+              searchPlaceholderLeaving: hint.leaving,
             }}
             variants={{
               hasOverlay: overlay,

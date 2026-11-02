@@ -4,10 +4,6 @@ import PlasmicHamdastBimehnamaWidget, {
 
 import PlasmicHamdastViraWidget, { PlasmicHamdastViraWidget__ArgProps } from '.plasmic/plasmic/hamdast_vira/PlasmicHamdastViraWidget';
 
-import PlasmicHamdastCywoc24Widget, {
-  PlasmicHamdastCywoc24Widget__ArgProps,
-} from '.plasmic/plasmic/hamdast_cywoc_24/PlasmicHamdastCywoc24Widget';
-
 import PlasmicHamdastHamyarWidget, {
   PlasmicHamdastHamyarWidget__ArgProps,
 } from '.plasmic/plasmic/hamdast_hamyar/PlasmicHamdastHamyarWidget';
@@ -38,12 +34,6 @@ export const Components = {
     project_id: 'iTvVGxWkzCGxLfA4RjUaXF',
     Component: PlasmicHamdastViraWidget,
     props_allowed: PlasmicHamdastViraWidget__ArgProps,
-  },
-  aed80eahprc1qs0: {
-    component_id: 'Y2Dk4BvdV4zZ',
-    project_id: 'fc2TT88raN5pz7nywm4q4q',
-    Component: PlasmicHamdastCywoc24Widget,
-    props_allowed: PlasmicHamdastCywoc24Widget__ArgProps,
   },
   ad0b26pc5ni63nm: {
     component_id: 'SXuHQqEYBK76',

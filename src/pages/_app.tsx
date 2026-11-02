@@ -1,5 +1,6 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
 import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
+import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
 import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
@@ -244,6 +245,7 @@ function MyApp(props: AppProps) {
               <NavigationPerf />
               <BookingUxIssueRum />
               <PendingPaymentSheet />
+              <SettingsSyncRunner />
               <Head>
                 <meta
                   name="viewport"
@@ -283,4 +285,6 @@ export function reportWebVitals(metric: NextWebVitalsMetric) {
   // مقصد و صفحاتِ مجاز در `webVitals.ts` تعریف شده (فعلاً فقط صفحاتِ جستجو).
   sendWebVital(metric);
 }
+const SettingsSyncRunner = dynamic(() => import('@/modules/doctorHome/components/settingsSyncRunner'), { ssr: false });
+
 export default MyApp;

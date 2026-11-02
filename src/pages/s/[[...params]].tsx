@@ -1,5 +1,6 @@
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
+import { search as searchApi } from '@/common/apis/services/search/search';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
@@ -22,11 +23,16 @@ import { useSearchStore } from '@/modules/search/store/search';
 import Filter from '@/modules/search/view/filter';
 import { Result } from '@/modules/search/view/result';
 import SearchSeoBox from '@/modules/search/view/seoBox';
+import AreaLinks from '@/modules/search/view/areaLinks';
+import AreaNotFound from '@/modules/search/view/areaNotFound';
+import { areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaPages';
+import { areaNotFoundFor } from '@/modules/search/functions/areaNotFound';
+import { listingCanonicalUrl } from '@/modules/search/functions/listingCanonical';
 import Suggestion from '@/modules/search/view/suggestion';
 import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
-import buildListingSeoExperiment, { listingJsonLds } from '@/modules/search/functions/buildListingSeoExperiment';
+import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
 import { useFeatureValue, useFeatureIsOn, GrowthBook } from '@growthbook/growthbook-react';
 import { addCommas } from '@persian-tools/persian-tools';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
@@ -40,6 +46,7 @@ import { Fragment } from '@/common/fragment';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import classNames from '@/common/utils/classNames';
 import getConfig from 'next/config';
+import { allIranRedirect } from '@/modules/search/functions/allIranRedirect';
 const Sort = dynamic(() => import('@/modules/search/components/filters/sort'), {
   loading: () => <Skeleton w="100%" h="3rem" />,
   ssr: false,
@@ -49,7 +56,19 @@ import SearchGlobalContextsProvider from '../../../.plasmic/plasmic/paziresh_24_
 import { isResultClick, markSearchResultClick } from '@/modules/chat/yara/symptomInvite';
 // Yara is offered only under symptom searches (owner 2026-09-27); client-only.
 const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomInvite'), { ssr: false });
-import { applySearchUnavailableStatus, isSearchDegraded } from '@/modules/search/functions/searchUnavailableStatus';
+// DR-56 v0: browser-only on purpose — the CDN shares the HTML of /s/*, so the arm cannot be in it.
+import { LandingV0Slot, listHiddenByLanding } from '@/modules/search/components/landingV0/landingSlot';
+import { isNationalTemplate, landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
+const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
+const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
+import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
+import {
+  applySearchUnavailableStatus,
+  isSearchFailed,
+  searchErrorProps,
+  searchFailureOf,
+  shouldAutoRetry,
+} from '@/modules/search/functions/searchUnavailableStatus';
 import {
   buildSsrLoginCookieHeaders,
   isSsrLoginCookieForwardingEnabled,
@@ -104,7 +123,16 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
     isConsult,
     isInPersonView,
     responseData,
-  } = useSearch();
+    area,
+  } = useSearch({ enabled: !error });
+  // DR-56: the landings of the new-landing arm, the city ones and, since v1.9, all Iran (`/s/` is a list in the API).
+  // From this page's own search state: a second useSearch() here would ask again with the error state's search off.
+  const landingTemplate = landingTemplateOf({
+    params,
+    query: { ...queries, ...(lat !== undefined && { lat }), ...(lon !== undefined && { lon }) },
+    isLanding,
+  });
+  const generalLanding = landingTemplate === 'general_ir';
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
   const setGeoLocation = useSearchStore(state => state.setGeoLocation);
   const geoLocation = useSearchStore(state => state.geoLocation);
@@ -118,7 +146,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const showDesktopFiltersRow = useFeatureIsOn('search::desktop-filters-row');
   const showPlasmicSort = useFeatureIsOn('search_plasmic_sort');
   const showPlasmicConsultBanner = useFeatureIsOn('search_plasmic_consult_banner');
-  const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
   const showPlasmicResult = useFeatureIsOn('search_plasmic_result');
   const showPlasmicSuggestion = useShowPlasmicSuggestion();
 
@@ -134,10 +161,11 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       changeRoute({ params: { city: '' }, replace: true });
     }
 
-    if (!isLoading && !selectedFilters.city && city.en_slug !== 'ir') {
+    // an area page keeps its own URL: the city redirect below would rebuild it as the city page
+    if (!isLoading && !area && !selectedFilters.city && city.en_slug !== 'ir') {
       changeRoute({ params: { city: city?.en_slug }, query: { lat: null, lon: null }, replace: true });
     }
-  }, [params, city, isLoading]);
+  }, [params, city, isLoading, area]);
 
   // ctr-false-drop-after-dr07 (ghane docs/bug-tickets): on SSR-hydrated loads this effect fires
   // twice for ONE search — commit 641616a0 changed useSearch's initial isLoading to
@@ -191,8 +219,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           });
         }
 
-        // Only send search_card_view event if it's NOT a listing page
-        if (!isListingPage) {
+        // Only send search_card_view event if it's NOT a listing page, and not for the old list the new landing
+        // (DR-56 v0/preview arm) hides: its cards are not on screen (landingSlot `listHiddenByLanding`)
+        if (!isListingPage && !listHiddenByLanding(resultsRowRef.current, isNationalTemplate(landingTemplate))) {
           splunkInstance('search').sendBatchEvent({
             group: 'search_metrics',
             type: 'search_card_view',
@@ -278,13 +307,23 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         asPath,
         // SSR reads the list from getServerSideProps: the client GrowthBook singleton is not loaded
         // on the server, so the hook alone only changed the head after hydration (invisible to crawlers).
-        routes: listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
+        // an area page is never part of the DR-41 experiment (its own title, canonical and robots come from DR-43)
+        routes: area ? [] : listingSeoRoutes ?? listingSeoExperiment?.routes ?? [],
         crumbs: (seoInfo as any)?.jsonld,
         total,
         result: result as any,
       }),
-    [asPath, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
+    [asPath, area, listingSeoRoutes, listingSeoExperiment, seoInfo, total, result],
   );
+
+  // DR-43: an area page also carries the ItemList of its first doctors (valid Physician items, the card's own rating).
+  const pageJsonLds = useMemo(
+    () => listingPageJsonLds({ jsonld: (seoInfo as any)?.jsonld, area, asPath, total, result }),
+    [area, asPath, seoInfo, total, result],
+  );
+
+  // One automatic full reload for a failed search (see the hook); the Retry button stays for the rest.
+  useSearchAutoRetry(!!error?.autoRetry);
 
   if (error) {
     return (
@@ -305,15 +344,16 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           {...seoInfo}
           title={experimentSeo.title}
           description={experimentSeo.description}
-          canonicalUrl={seoInfo?.canonical_link}
+          canonicalUrl={listingCanonicalUrl({ asPath, apiCanonical: seoInfo?.canonical_link })}
           jsonlds={experimentSeo.jsonlds}
           host={host}
         />
       ) : (
         <Seo
           {...seoInfo}
-          canonicalUrl={seoInfo?.canonical_link}
-          jsonlds={listingJsonLds((seoInfo as any)?.jsonld)}
+          canonicalUrl={listingCanonicalUrl({ asPath, area, apiCanonical: seoInfo?.canonical_link })}
+          robots={areaRobots(area, asPath)}
+          jsonlds={pageJsonLds}
           host={host}
         />
       )}
@@ -326,16 +366,27 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
           key={`${typeof queries.text === 'string' ? queries.text : ''}|${city?.id}`}
           overlay
         />
-        {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
+        {/* All Iran in the new-landing arm: the landing is the page, the list's filter bar is hidden with the list. */}
+        <div className="contents" data-dr56-hide={generalLanding && !isLoading ? '' : undefined}>
+          {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
+        </div>
       </div>
-      <div className="container flex flex-col p-3 md:!pt-5 mx-auto space-y-3 md:p-0">
+      <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
+        {landingTemplate && (
+          <LandingV0Slot>
+            <LandingV0Top />
+          </LandingV0Slot>
+        )}
         {/* A click on a card, button or link in the results — either renderer —
             means the patient is acting on plain search, so the Yara offer must not
             appear. Captured on the row itself (a wrapper would break `space-s-5`);
             the filter column opts out with `data-yara-ignore`. */}
+        {/* On a city landing this row is the old full-width specialty list (+ the consult banner); the DR-56 arm
+            shows its own specialty box instead, so the pre-paint CSS of LandingV0Slot hides it there only. */}
         <div
           ref={resultsRowRef}
-          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5', { 'space-y-3': !showDesktopSelectedFilters })}
+          data-dr56-hide={landingTemplate && !isLoading ? '' : undefined}
+          className={classNames('flex flex-col md:space-y-0 md:flex-row md:space-s-5')}
           onClickCapture={e => {
             if (isResultClick(e.target)) markSearchResultClick(yaraSearchText);
           }}
@@ -433,6 +484,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         <div>
           <SearchSeoBox />
         </div>
+        <AreaLinks />
+        {landingTemplate && <LandingV0Bottom />}
       </div>
       <UnknownCity />
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
@@ -481,12 +534,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     const { params, ...query } = context.query;
 
     if (params?.length === 1 && (params as string[])?.[0] === 'ir') {
-      return {
-        redirect: {
-          destination: '/s',
-          permanent: true,
-        },
-      };
+      return { redirect: allIranRedirect(context.query) };
     }
     let showPlasmicSuggestion: boolean = false;
     let showPlasmicResult: boolean = false;
@@ -508,7 +556,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicResult = growthbook.isOn('search_plasmic_result');
       showPlasmicSort = growthbook.isOn('search_plasmic_sort');
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
-      listingSeoRoutes = growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
+      listingSeoRoutes =
+        growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
     } catch (error) {
       console.error(error);
     }
@@ -553,9 +602,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           ),
       );
 
-      // No search backend answered: still render for people, but answer crawlers/CDN with 503.
-      if (isSearchDegraded(searchData)) {
+      // No search backend answered (degraded flag, or an error-shaped body): 503 for crawlers/CDN, and an
+      // error state for people — never the empty list, which reads as a real "no doctors found".
+      if (isSearchFailed(searchData)) {
         applySearchUnavailableStatus(context.res);
+        return { props: searchErrorProps() };
       }
 
       // DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13 condition 1):
@@ -579,12 +630,26 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       };
     } catch (error) {
       console.dir(error);
+      const failure = searchFailureOf(error);
       if (axios.isAxiosError(error)) {
-        if (error.response?.status === 404)
+        if (failure === 'not-found') {
+          // DR-43: a 404 on /s/<city>/<specialty>/<area> is a person at a dead end — say what is true and link to the
+          // specialty in the city. Still a real 404 (and noindex); every other 404 stays the default page. «True» is checked:
+          // only when the specialty page of that city answers (one cached call, 3 s cap) is the neighbourhood the one missing;
+          // an unknown specialty or city stays the default 404 instead of a message about a neighbourhood. The check runs only
+          // for a group-specialty area route and once per city + specialty per pod (bots make many of these 404s).
+          const areaNotFound = await areaNotFoundFor(params, (city, gexp) =>
+            searchApi({ route: `${city}/${gexp}`, query: {}, timeout: 3000 }).then(data => !!data?.search),
+          );
+          if (areaNotFound) {
+            context.res.statusCode = 404;
+            return { props: { areaNotFound } };
+          }
           return {
             notFound: true,
           };
-        if (error.response?.status === 429) {
+        }
+        if (failure === 'rate-limited') {
           // The page shows a "too many requests" message; without this it went out as a 200 page.
           applySearchUnavailableStatus(context.res);
           return {
@@ -597,10 +662,19 @@ export const getServerSideProps: GetServerSideProps = withCSR(
           };
         }
       }
+      if (failure === 'unavailable') {
+        // Any other upstream failure (4xx/5xx, timeout, network): an error state with 503, not a bare 500.
+        applySearchUnavailableStatus(context.res);
+        return { props: searchErrorProps(shouldAutoRetry(error)) };
+      }
       throw new TypeError(JSON.stringify(error));
     }
   }),
 );
 
-export default Search;
+// DR-43: the area 404 renders a tiny dead-end page without mounting the search page (no hooks, no extra request).
+const SearchPage = (props: any) =>
+  props.areaNotFound ? <AreaNotFound {...props.areaNotFound} host={props.host} /> : <Search {...props} />;
+SearchPage.getLayout = Search.getLayout;
 
+export default SearchPage;

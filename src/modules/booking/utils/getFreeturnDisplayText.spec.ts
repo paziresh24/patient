@@ -23,9 +23,9 @@ describe('getFreeturnDisplayText', () => {
     expect(text).toContain('حدود ساعت');
   });
 
-  it('always applies the +15m then ceil-to-5 display buffer on a future freeturn', () => {
-    // Frozen now is 12:00 UTC = 15:30 Tehran; use 18:00 Tehran → display 18:15
-    const freeturnMs = Date.parse('2026-07-15T18:00:00.000+03:30');
-    expect(getFreeturnDisplayText(freeturnMs)).toContain('18:15');
+  it('ceils a future freeturn to 5 minutes, with no added buffer', () => {
+    // Frozen now is 12:00 UTC = 15:30 Tehran; 18:02 Tehran → display 18:05, 18:00 stays 18:00
+    expect(getFreeturnDisplayText(Date.parse('2026-07-15T18:02:00.000+03:30'))).toContain('18:05');
+    expect(getFreeturnDisplayText(Date.parse('2026-07-15T18:00:00.000+03:30'))).toContain('18:00');
   });
 });

@@ -166,6 +166,40 @@ export const listingJsonLds = (jsonld: unknown): object[] => {
   return breadcrumb ? [breadcrumb, ...asToday] : asToday;
 };
 
+/**
+ * ItemList of the first ten doctors of a listing — the entities themselves (Physician + the card's own
+ * rating), not just links. Shared by the DR-41 experiment and the DR-43 area pages; honest values only:
+ * a key the API did not send is dropped, and a doctor nobody rated gets no aggregateRating.
+ */
+export const buildDoctorItemList = ({ name: listName, total, cards }: { name: string; total: number; cards: SearchCard[] }) => ({
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  'name': listName,
+  'numberOfItems': total,
+  'itemListElement': cards
+    .filter(card => card.type === 'doctor' && card.url)
+    .slice(0, 10)
+    .map((card, index) => {
+      const url = `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`;
+      const name = [card.prefix, card.title].filter(Boolean).join(' ');
+      return {
+        '@type': 'ListItem',
+        'position': index + 1,
+        url,
+        name,
+        // The entity itself, not just a link: this is what lets an engine answer
+        // «بهترین دکتر …» with our doctors and their ratings instead of a competitor's.
+        'item': compact({
+          '@type': 'Physician',
+          name,
+          url,
+          image: card.image,
+          aggregateRating: cardRating(card),
+        }),
+      };
+    }),
+});
+
 export const buildListingSeoExperiment = ({
   asPath,
   routes,
@@ -203,34 +237,7 @@ export const buildListingSeoExperiment = ({
     .join(' · ');
 
   const breadcrumbList = buildListingBreadcrumbJsonLd(crumbs);
-  const itemList = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: `بهترین دکتر ${group} ${city}`,
-    numberOfItems: total,
-    itemListElement: cards
-      .filter(card => card.type === 'doctor' && card.url)
-      .slice(0, 10)
-      .map((card, index) => {
-        const url = `${ORIGIN}${encodeURI(decodeURI(card.url as string))}`;
-        const name = [card.prefix, card.title].filter(Boolean).join(' ');
-        return {
-          '@type': 'ListItem',
-          position: index + 1,
-          url,
-          name,
-          // The entity itself, not just a link: this is what lets an engine answer
-          // «بهترین دکتر …» with our doctors and their ratings instead of a competitor's.
-          item: compact({
-            '@type': 'Physician',
-            name,
-            url,
-            image: card.image,
-            aggregateRating: cardRating(card),
-          }),
-        };
-      }),
-  };
+  const itemList = buildDoctorItemList({ name: `بهترین دکتر ${group} ${city}`, total, cards });
 
   return { title, description, jsonlds: [breadcrumbList, itemList].filter(Boolean) as object[] };
 };

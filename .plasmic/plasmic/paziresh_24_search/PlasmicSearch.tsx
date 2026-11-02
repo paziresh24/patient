@@ -105,6 +105,9 @@ export type PlasmicSearch__ArgsType = {
   onClickOverlay?: () => void;
   onFocusChange?: (value: boolean) => void;
   isAroundMe?: boolean;
+  searchPlaceholder?: string;
+  searchPlaceholderAnimated?: boolean;
+  searchPlaceholderLeaving?: boolean;
 };
 type ArgPropType = keyof PlasmicSearch__ArgsType;
 export const PlasmicSearch__ArgProps = new Array<ArgPropType>(
@@ -113,7 +116,10 @@ export const PlasmicSearch__ArgProps = new Array<ArgPropType>(
   "defaultValue",
   "onClickOverlay",
   "onFocusChange",
-  "isAroundMe"
+  "isAroundMe",
+  "searchPlaceholder",
+  "searchPlaceholderAnimated",
+  "searchPlaceholderLeaving"
 );
 
 export type PlasmicSearch__OverridesType = {
@@ -137,6 +143,9 @@ export interface DefaultSearchProps {
   onClickOverlay?: () => void;
   onFocusChange?: (value: boolean) => void;
   isAroundMe?: boolean;
+  searchPlaceholder?: string;
+  searchPlaceholderAnimated?: boolean;
+  searchPlaceholderLeaving?: boolean;
   hasOverlay?: SingleBooleanChoiceArg<"hasOverlay">;
   isFocus?: SingleBooleanChoiceArg<"isFocus">;
   className?: string;
@@ -309,6 +318,9 @@ function PlasmicSearch__RenderFunc(props: {
           >
             <div className={classNames(projectcss.all, sty.freeBox__g5VPh)}>
               <SearchInput
+                placeholderText={$props.searchPlaceholder}
+                placeholderAnimated={$props.searchPlaceholderAnimated}
+                placeholderLeaving={$props.searchPlaceholderLeaving}
                 cityName={(() => {
                   try {
                     return $props.selectedCity.name;
@@ -1042,6 +1054,9 @@ function PlasmicSearch__RenderFunc(props: {
           })}
         >
           <SearchInput
+            placeholderText={$props.searchPlaceholder}
+                placeholderAnimated={$props.searchPlaceholderAnimated}
+                placeholderLeaving={$props.searchPlaceholderLeaving}
             cityName={
               hasVariant(globalVariants, "screen", "mobileOnly")
                 ? (() => {
@@ -1858,6 +1873,9 @@ function PlasmicSearch__RenderFunc(props: {
                 })}
               >
                 <SearchInput
+                  placeholderText={$props.searchPlaceholder}
+                placeholderAnimated={$props.searchPlaceholderAnimated}
+                placeholderLeaving={$props.searchPlaceholderLeaving}
                   cityName={
                     hasVariant(globalVariants, "screen", "mobileOnly")
                       ? (() => {

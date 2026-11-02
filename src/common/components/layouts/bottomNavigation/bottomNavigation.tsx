@@ -2,9 +2,11 @@ import haptic from '@/common/utils/haptics';
 import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
+import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import useApplication from '@/common/hooks/useApplication';
+import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
@@ -56,7 +58,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
   // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
-  const isNewApp = useIsNewAppShell();
+  const isAppShell = useIsNewAppShell();
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
@@ -64,13 +66,17 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
   const chatsUnread = useChatsUnreadCount(isLogin && isMobile);
+  // Live top-up over the same socket (hami-backend!169): keeps the badge honest between polls
+  // without opening a connection for every visitor — same isLogin && isMobile gate as above.
+  useChatsUnreadLiveSocket(isLogin && isMobile);
   const wasInChatsRef = useRef(false);
 
   const isShowDashboard = !customize.partnerKey;
 
-  const isDoctorShell = isDoctor && !customize.partnerKey;
+  const isDoctorShell = useIsDoctorShell();
   // Doctors get the floating pill on the mobile site too (owner, 2026-10-26); everyone else only in the app.
-  const isFloating = variant ? variant === 'floating' : isNewApp || isDoctorShell;
+  // `variant` draws one look whatever the app is (the server's first frame draws both; CSS shows the right one).
+  const isFloating = variant ? variant === 'floating' : isAppShell || isDoctorShell;
 
   // One icon family (outline, solid when active); the new app uses the same set with a lighter pill.
   const icons = {
@@ -282,9 +288,9 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   return (
     <div
       // a doctor's pill on the site is not the app's «floating» bar: globals.css hides that one outside the app
-      data-bottom-nav={isFloating ? (variant || isNewApp ? 'floating' : 'floating-site') : 'docked'}
+      data-bottom-nav={isFloating ? (variant || isAppShell ? 'floating' : 'floating-site') : 'docked'}
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
-      style={isNewApp ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
+      style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(
         'fixed bottom-0 left-0 z-40 flex items-center justify-between w-full pb-[env(safe-area-inset-bottom)] print:hidden md:hidden',
         // Floating: 58px pill + 12px gap = 4rem + 6px; docked bars follow via html[data-floating-bottom-nav] (utils/newAppShell).

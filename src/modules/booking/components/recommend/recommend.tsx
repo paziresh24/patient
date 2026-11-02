@@ -74,7 +74,7 @@ export const Recommend = ({ className, clickRecommendEvent, limit, ...props }: R
           }
           showMore={{
             text: 'نمایش نتایج بیشتر',
-            url: `/s/ir/?turn_type=consult&text=${props.category}`,
+            url: `/s/?turn_type=consult&text=${encodeURIComponent(props.category)}`,
           }}
         />
       )}

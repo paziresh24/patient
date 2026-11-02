@@ -516,7 +516,7 @@ function PlasmicServices__RenderFunc(props: {
                 dangerouslySetInnerHTML={{
                   __html: (() => {
                     try {
-                      return `طبق نظر بیماران قبلی، میانگین زمان انتظار ویزیت: <b>${$props.waitingTimeInfo.find(item => item.center_id === '5532').waiting_time_title
+                      return `طبق نظر مراجعین قبلی، میانگین زمان انتظار ویزیت: <b>${$props.waitingTimeInfo.find(item => item.center_id === '5532').waiting_time_title
                         }</b>`;
                     } catch (e) {
                       if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
