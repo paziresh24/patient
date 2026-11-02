@@ -11,6 +11,8 @@ export const RaviMyReviewsEmbed = ({ className }: { className?: string }) => {
   const router = useRouter();
   // ?feedback=<id> (from the doctor profile «ویرایش») → ravi-front scrolls to that review.
   const src = buildRaviMyReviewsHandoffSrc(parseFeedbackId(router.query.feedback));
+  // Don't mount the iframe before the query is known: a later src change would reload it twice.
+  const isReady = router.isReady;
 
   return (
     <div
@@ -19,19 +21,21 @@ export const RaviMyReviewsEmbed = ({ className }: { className?: string }) => {
         className,
       )}
     >
-      {isLoading && (
+      {(isLoading || !isReady) && (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-white">
           <Loading />
         </div>
       )}
-      <iframe
-        title="نظرات من"
-        src={src}
-        referrerPolicy="no-referrer"
-        onLoad={() => setIsLoading(false)}
-        className={classNames('w-full h-full flex-grow border-0', { invisible: isLoading })}
-        allow="clipboard-write; fullscreen;"
-      />
+      {isReady ? (
+        <iframe
+          title="نظرات من"
+          src={src}
+          referrerPolicy="no-referrer"
+          onLoad={() => setIsLoading(false)}
+          className={classNames('w-full h-full flex-grow border-0', { invisible: isLoading })}
+          allow="clipboard-write; fullscreen;"
+        />
+      ) : null}
     </div>
   );
 };
