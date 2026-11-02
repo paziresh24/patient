@@ -49,9 +49,9 @@ ai-review:
       - job_execution_timeout
   image: python:3.12-alpine
   rules:
-    # A Draft MR is not ready to merge (and never auto-merges), so it is not reviewed: a very large Draft
-    # only burned ~50 minutes of the review agent and ended in NEEDS_HUMAN. Marking it ready starts the review.
-    - if: $CI_MERGE_REQUEST_IID && $CI_MERGE_REQUEST_TITLE !~ /^Draft:/
+    # Put [skip ai-review] in the last commit message to skip the review for that push: a very large MR only
+    # burned ~50 minutes of the review agent and ended in NEEDS_HUMAN.
+    - if: $CI_MERGE_REQUEST_IID && $CI_COMMIT_MESSAGE !~ /\[skip ai-review\]/
   variables:
     GITLAB_BOT_USERNAME: "harun"
     # The review agent (Hanza) of the in-house assistant; override with a project CI/CD variable.
@@ -92,8 +92,8 @@ auto-merge-safe:
     - job: search-e2e
       optional: true
   rules:
-    # same condition as ai-review (it `needs:` it): no review on a Draft, so nothing to auto-merge either
-    - if: $CI_MERGE_REQUEST_IID && $CI_MERGE_REQUEST_TITLE !~ /^Draft:/
+    # same condition as ai-review (it `needs:` it): no review, so nothing to auto-merge either
+    - if: $CI_MERGE_REQUEST_IID && $CI_COMMIT_MESSAGE !~ /\[skip ai-review\]/
   variables:
     GITLAB_BOT_USERNAME: "harun"
   before_script:
