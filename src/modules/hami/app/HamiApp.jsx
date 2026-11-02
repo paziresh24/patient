@@ -22,6 +22,7 @@ import { hydrateAppDataCache } from "./utils/appDataCache";
 import { warmPazireshAvatarCache } from "./utils/pazireshAvatarLoader";
 import { bootstrapPendingSendQueue } from "./utils/pendingSendQueue";
 import { applySplitListPaneWidthCssVar } from "./utils/splitListPaneWidth";
+import { startAutoEnter } from "./utils/autoEnter";
 
 /** The messenger's shared shell; children is the current screen (a Next page). */
 export default function HamiApp({ children }) {
@@ -43,6 +44,12 @@ export default function HamiApp({ children }) {
       document.documentElement.classList.remove("beta-flat");
     };
   }, []);
+
+  // the safety net of motion: whatever appears without an entrance of its own gets one
+  useEffect(() => {
+    if (!ready) return undefined;
+    return startAutoEnter(document.querySelector(".hami-root"));
+  }, [ready]);
 
   // keep the page's first frame up while saved chats are read (it used to be a blank white page)
   if (!ready)

@@ -853,8 +853,10 @@ function ChatsListContent({
       const was = prev.get(id);
       if (was != null && Math.abs(was - top) > 1) {
         r.animate([{ transform: `translateY(${was - top}px)` }, { transform: "translateY(0)" }], { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-      } else if (was == null && prev.size > 0 && animated) {
-        r.animate([{ opacity: 0, transform: "translateY(-12px) scale(0.97)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.12)" });
+      } else if (was == null && animated) {
+        // a new chat, or a whole new set after a tab switch: the first rows come in one after another
+        const idx = Math.min(rows.indexOf(r), 10);
+        r.animate([{ opacity: 0, transform: "translateY(12px) scale(0.98)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: idx * 28, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.12)", fill: "backwards" });
       }
     });
     rowTopsRef.current = next;
