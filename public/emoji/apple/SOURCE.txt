@@ -1,4 +1,0 @@
-Apple emoji images (Telegram look), 64px, converted to WebP.
-Source: emoji-datasource-apple 16.0.0 (npm), img/apple/64.
-Each sequence with U+FE0F also exists without it.
-Images are Apple artwork; chosen by the product owner on 2026-10-26.

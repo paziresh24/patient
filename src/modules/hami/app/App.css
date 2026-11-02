@@ -132,5 +132,9 @@
   height: 1.25em;
   margin: 0 0.05em;
   vertical-align: -0.25em;
-  object-fit: contain;
+  /* a window onto the atlas (40 columns, 51 rows): the cell is --ex / --ey, the size follows the font */
+  background-image: url("/emoji/apple-atlas.webp");
+  background-repeat: no-repeat;
+  background-size: calc(40 * 1.25em) calc(51 * 1.25em);
+  background-position: calc(var(--ex, 0) * -1.25em) calc(var(--ey, 0) * -1.25em);
 }

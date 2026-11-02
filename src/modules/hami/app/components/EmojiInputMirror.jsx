@@ -1,6 +1,6 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
 import emojiRegex from "emoji-regex";
-import { appleEmojiSrc } from "../utils/appleEmoji";
+import { appleEmojiStyle } from "../utils/appleEmoji";
 
 /**
  * Telegram's (Apple) emoji inside the composer: a textarea cannot draw images, so while the text
@@ -65,18 +65,14 @@ export default function EmojiInputMirror({ inputRef, text, dir, className }) {
       {parts.map((p, i) =>
         p.e ? (
           <span key={i} className="relative">
-            <span className="text-transparent">{p.e}</span>
-            <img
-              src={appleEmojiSrc(p.e)}
-              alt=""
-              draggable={false}
-              className="absolute left-1/2 top-1/2 h-[1.25em] w-[1.25em] max-w-none -translate-x-1/2 -translate-y-1/2"
-              onError={(e) => {
-                // no image for it: show the character itself
-                e.currentTarget.style.display = "none";
-                e.currentTarget.previousSibling.classList.remove("text-transparent");
-              }}
-            />
+            <span className={appleEmojiStyle(p.e) ? "text-transparent" : undefined}>{p.e}</span>
+            {appleEmojiStyle(p.e) ? (
+              <span
+                aria-hidden
+                className="apple-emoji absolute left-1/2 top-1/2 !m-0 max-w-none -translate-x-1/2 -translate-y-1/2"
+                style={appleEmojiStyle(p.e)}
+              />
+            ) : null}
           </span>
         ) : (
           <Fragment key={i}>{p.t}</Fragment>
