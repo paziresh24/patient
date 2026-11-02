@@ -4,10 +4,14 @@ import useModal from '@/common/hooks/useModal';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import * as Popover from '@radix-ui/react-popover';
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import { useCallback, useState } from 'react';
 import toast from 'react-hot-toast';
 import { trackRaviReviewEvent } from '../analytics/trackRaviReviewEvent';
-import { deleteFeedback, editFeedback, reportFeedback } from '../api';
+import { deleteFeedback, reportFeedback } from '../api';
+
+/** Editing happens in the patient's «نظرات من» page, not inline on the doctor profile. */
+export const MY_REVIEWS_EDIT_PATH = '/dashboard/my-reviews/';
 
 const REPORT_REASONS = [
   'نامربوط',
@@ -24,7 +28,6 @@ interface RaviReviewOptionsProps {
   commentText: string;
   doctorSlug?: string;
   onDeleted?: () => void;
-  onEdited?: (description: string) => void;
 }
 
 const menuItemClass =
@@ -44,8 +47,8 @@ export const RaviReviewOptions = ({
   commentText,
   doctorSlug,
   onDeleted,
-  onEdited,
 }: RaviReviewOptionsProps) => {
+  const router = useRouter();
   const { isLogin, currentUserId } = useUserInfoStore(state => ({
     isLogin: state.isLogin,
     currentUserId: state.info?.id,
@@ -53,12 +56,10 @@ export const RaviReviewOptions = ({
   const { handleOpenLoginModal } = useLoginModalContext();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [editText, setEditText] = useState(commentText);
   const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]);
   const [reportOtherText, setReportOtherText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const editModal = useModal();
   const deleteModal = useModal();
   const reportModal = useModal();
 
@@ -70,10 +71,6 @@ export const RaviReviewOptions = ({
 
   const isOtherReport = reportReason === 'موارد دیگر';
 
-  useEffect(() => {
-    setEditText(commentText);
-  }, [commentText]);
-
   const requireLogin = useCallback(() => {
     handleOpenLoginModal({ state: true });
   }, [handleOpenLoginModal]);
@@ -84,8 +81,13 @@ export const RaviReviewOptions = ({
       requireLogin();
       return;
     }
-    setEditText(commentText);
-    editModal.handleOpen();
+    void trackRaviReviewEvent({
+      event_type: 'review_edit_open',
+      slug: doctorSlug,
+      feedback_id: feedbackId,
+      ok: true,
+    });
+    void router.push(MY_REVIEWS_EDIT_PATH);
   };
 
   const openDelete = () => {
@@ -106,39 +108,6 @@ export const RaviReviewOptions = ({
     setReportReason(REPORT_REASONS[0]);
     setReportOtherText('');
     reportModal.handleOpen();
-  };
-
-  const handleEdit = async () => {
-    const description = editText.trim();
-    if (!description) {
-      toast.error('لطفا متنی را وارد کنید');
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await editFeedback({ feedbackId, description });
-      onEdited?.(description);
-      editModal.handleClose();
-      toast.success('نظر شما پس از بررسی و با استناد به قوانین پذیرش۲۴ ویرایش خواهد شد.');
-      void trackRaviReviewEvent({
-        event_type: 'review_edit_submit',
-        slug: doctorSlug,
-        feedback_id: feedbackId,
-        ok: true,
-      });
-    } catch {
-      toast.error('ویرایش نظر ناموفق بود. دوباره تلاش کنید.');
-      void trackRaviReviewEvent({
-        event_type: 'review_edit_submit',
-        slug: doctorSlug,
-        feedback_id: feedbackId,
-        ok: false,
-        error_code: 'EDIT_ERROR',
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
   };
 
   const handleDelete = async () => {
@@ -249,23 +218,6 @@ export const RaviReviewOptions = ({
           </Popover.Content>
         </Popover.Portal>
       </Popover.Root>
-
-      {editModal.modalProps.isOpen ? (
-        <Modal name="ravi-review-options-1" title="ویرایش نظر" {...editModal.modalProps}>
-          <div className="space-y-4" dir="rtl">
-            <textarea
-              value={editText}
-              onChange={event => setEditText(event.target.value)}
-              rows={5}
-              className="patient-field-control w-full resize-none rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none focus:border-slate-300"
-              placeholder="متن نظر خود را بنویسید"
-            />
-            <Button block loading={isSubmitting} onClick={handleEdit}>
-              ثبت ویرایش
-            </Button>
-          </div>
-        </Modal>
-      ) : null}
 
       {deleteModal.modalProps.isOpen ? (
         <Modal name="ravi-review-options-2" title="حذف نظر" {...deleteModal.modalProps}>

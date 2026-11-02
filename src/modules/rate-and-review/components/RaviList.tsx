@@ -30,7 +30,6 @@ export const RaviList = ({ doctorSlug, doctorUserId, userId, centers = [] }: Rav
     page,
     retry,
     removeReview,
-    updateReviewDescription,
   } = useRaviReviews(doctorSlug, userId);
 
   const reviews = useMemo(() => list.map(mapRawReviewToRaviReview), [list]);
@@ -99,7 +98,6 @@ export const RaviList = ({ doctorSlug, doctorUserId, userId, centers = [] }: Rav
             doctorUserId={doctorUserId}
             highlightQuery={debouncedSearch}
             onDeleted={() => removeReview(review.id)}
-            onEdited={description => updateReviewDescription(review.id, description)}
           />
         ))}
       </div>

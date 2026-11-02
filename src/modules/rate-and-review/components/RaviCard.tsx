@@ -16,7 +16,6 @@ interface RaviCardProps {
   doctorUserId?: string;
   highlightQuery?: string;
   onDeleted?: () => void;
-  onEdited?: (description: string) => void;
 }
 
 export const RaviCard = ({
@@ -25,7 +24,6 @@ export const RaviCard = ({
   doctorUserId,
   highlightQuery = '',
   onDeleted,
-  onEdited,
 }: RaviCardProps) => {
   const { data: fetchedName, isLoading: isNameLoading } = useReviewerName(review.userId);
   // Prefer /v1/users.name (first name). Never show family from user_display_name.
@@ -125,7 +123,6 @@ export const RaviCard = ({
             commentText={review.description}
             doctorSlug={doctorSlug}
             onDeleted={onDeleted}
-            onEdited={onEdited}
           />
         </div>
       </div>

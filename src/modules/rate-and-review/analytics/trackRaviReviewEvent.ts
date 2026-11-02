@@ -13,6 +13,7 @@ export type RaviReviewEventType =
   | 'review_helpful_error'
   | 'review_report_submit'
   | 'review_report_error'
+  | 'review_edit_open'
   | 'review_edit_submit'
   | 'review_delete_submit'
   | 'review_share_click'
