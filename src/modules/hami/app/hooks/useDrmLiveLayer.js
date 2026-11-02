@@ -142,6 +142,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
       bg.style.background = color;
       const prev = { background: h.style.background, position: h.style.position, isolation: h.style.isolation };
       h.style.background = "transparent";
+      h.style.setProperty("--hami-drm-color", color); // the bubble's tail takes its colour from here
       if (cs.position === "static") h.style.position = "relative";
       h.style.isolation = "isolate";
       h.prepend(bg);
@@ -151,6 +152,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         restore: () => {
           bg.remove();
           delete h.dataset.drmBg;
+          h.style.removeProperty("--hami-drm-color");
           Object.assign(h.style, prev);
           h.style.clipPath = "";
         },

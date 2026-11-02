@@ -110,6 +110,10 @@
   width: 100%;
   pointer-events: none;
 }
+/* a tail inherits the bubble's background, which the layer has made transparent */
+.chat-page .tg-tail[data-drm-bg]::after {
+  background: var(--hami-drm-color);
+}
 .chat-page .hami-drm-bg {
   position: absolute;
   inset: 0;
