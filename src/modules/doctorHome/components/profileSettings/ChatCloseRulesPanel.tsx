@@ -6,7 +6,7 @@ import { getLifecycle, lifecycleKey, type ClosedChatMode, type LifecycleValues }
 import { syncLifecycle } from '../../utils/settingsSyncHandlers';
 import { LoadFailed, RowsSkeleton, RowSwitch, Stepper, toFaDigits } from './chatSettingsUi';
 
-const MODES: { value: ClosedChatMode; title: string; hint: string; icon: typeof Lock; color: string }[] = [
+export const CLOSED_CHAT_MODES: { value: ClosedChatMode; title: string; hint: string; icon: typeof Lock; color: string }[] = [
   {
     value: 'DIRECT_REPLY',
     title: 'مستقیم پیام بفرستد',
@@ -100,7 +100,7 @@ export const ChatCloseRulesPanel = ({ onClose }: { onClose: () => void }) => {
       </SettingsSection>
 
       <SettingsSection title="بعد از بسته شدن، بیمار..." dividers={false}>
-        {MODES.map(item => (
+        {CLOSED_CHAT_MODES.map(item => (
           <SettingsRow
             key={item.value}
             icon={item.icon}

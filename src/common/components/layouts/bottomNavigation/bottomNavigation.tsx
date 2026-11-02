@@ -1,4 +1,5 @@
 import haptic from '@/common/utils/haptics';
+import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
@@ -45,7 +46,8 @@ const FLOATING_NAV_FADE = `linear-gradient(to top, rgb(255 255 255 / 0.9) 0%, rg
 
 const pillTransform = (index: number) => `translateX(calc(${-Math.max(index, 0)} * (100% + 2px)))`;
 
-export const BottomNavigation = () => {
+/** `variant` draws one look regardless of the app (the first, server-rendered frame draws both; CSS shows the right one). */
+export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' }) => {
   const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const isLogin = useUserInfoStore(state => state.isLogin);
@@ -73,7 +75,8 @@ export const BottomNavigation = () => {
 
   const isDoctorShell = useIsDoctorShell();
   // Doctors get the floating pill on the mobile site too (owner, 2026-10-26); everyone else only in the app.
-  const isFloating = isAppShell || isDoctorShell;
+  // `variant` draws one look whatever the app is (the server's first frame draws both; CSS shows the right one).
+  const isFloating = variant ? variant === 'floating' : isAppShell || isDoctorShell;
 
   // One icon family (outline, solid when active); the new app uses the same set with a lighter pill.
   const icons = {
@@ -141,7 +144,7 @@ export const BottomNavigation = () => {
       name: 'گفت‌وگو‌ها',
       ...icons.chat,
       link: `/_/chats`,
-      pattern: ['/_/chats', '/_/chats/[[...hami]]'],
+      pattern: HAMI_PAGE_PATHNAMES,
       privateRoute: true,
       exact: false,
     },
@@ -187,7 +190,7 @@ export const BottomNavigation = () => {
       name: 'گفت‌وگو‌ها',
       ...icons.chat,
       link: `/_/chats`,
-      pattern: ['/_/chats', '/_/chats/[[...hami]]'],
+      pattern: HAMI_PAGE_PATHNAMES,
       privateRoute: true,
       exact: false,
     },
@@ -284,7 +287,8 @@ export const BottomNavigation = () => {
 
   return (
     <div
-      data-bottom-nav={isFloating ? 'floating' : 'docked'}
+      // a doctor's pill on the site is not the app's «floating» bar: globals.css hides that one outside the app
+      data-bottom-nav={isFloating ? (variant || isAppShell ? 'floating' : 'floating-site') : 'docked'}
       // Own view-transition layer: the tab-switch crossfade (routeFade) must not hide the pill's slide.
       style={isFloating ? ({ viewTransitionName: 'bottom-nav' } as React.CSSProperties) : undefined}
       className={classNames(

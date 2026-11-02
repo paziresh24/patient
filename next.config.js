@@ -76,6 +76,17 @@ const nextConfig = {
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev }) => {
+    // Hami messenger stylesheets: injected only while the messenger is mounted (see the loader).
+    const cssRule = config.module.rules.find(rule => Array.isArray(rule.oneOf));
+    if (cssRule) {
+      cssRule.oneOf.unshift({
+        test: /\.css$/,
+        include: require('path').join(__dirname, 'src/modules/hami/app'),
+        sideEffects: true,
+        use: [{ loader: require('path').join(__dirname, 'scripts/webpack/hami-css-loader.js') }],
+      });
+    }
+
     config.module.rules.push({
       test: [/lib\/.*.tsx?/i],
       sideEffects: false,
@@ -365,6 +376,11 @@ const nextConfig = {
   async rewrites() {
     const rules = [
       { source: '/patient/api/:path*', destination: '/api/:path*' },
+      // Same-origin door to the messenger's backend (its CORS list only knows the old hami origins).
+      // Used when NEXT_PUBLIC_HAMI_BACKEND_API_URI=/hami-api; WebSockets cannot go through it.
+      { source: '/hami-api/:path*', destination: 'https://hami-back.paziresh24.com/api/external/:path*' },
+      // Same for Hami's auth/me when NEXT_PUBLIC_HAMI_AUTH_ME_URL=/hami-auth-me (local origins are not in its CORS list).
+      { source: '/hami-auth-me', destination: 'https://hami-middleware.paziresh24.com/v1/auth/me' },
       // Call notification pages live in the notifications service; serving them on this origin
       // lets the Android app (TWA) open them without a browser bar.
       { source: '/calls/:path*', destination: 'https://notifications.paziresh24.com/calls/:path*' },
@@ -422,6 +438,16 @@ const nextConfig = {
           {
             key: 'Cache-Control',
             value: 'public, max-age=86400, stale-while-revalidate=604800',
+          },
+        ],
+      },
+      {
+        // ایموجی‌های اپل: نام فایل = کدپوینت و هیچ‌وقت عوض نمی‌شود؛ کش بلند تا هر بار دوباره پرسیده نشود
+        source: '/emoji/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
         ],
       },

@@ -3,6 +3,7 @@ import { getVardastWorkflowEvents } from '@/modules/hami/apis/parseVardastWorkfl
 import { ChatAssistantEventBubbles } from '@/modules/hami/components/chatAssistantEventBubbles';
 import { VARDAST_NAME } from '@/modules/hami/components/chatAssistantTypography';
 import { VardastWorkflowProvider, useVardastWorkflow } from '@/modules/hami/context/vardastWorkflowContext';
+import { useHamiHostStore } from '@/modules/hami/hostBridge';
 import { useHasVardastChatWidget } from '@/modules/hami/hooks/useHasVardastChatWidget';
 import { trackVardastDrawerOpen, VardastDrawerOpenSource } from '@/modules/hami/utils/trackVardastDrawerOpen';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
@@ -76,6 +77,7 @@ const ChatAssistantDrawerView = ({
 
   useSheetHistory(isOpen, close, 'vardast');
 
+  // Legacy iframe only: the standalone Hami site still talks to the site through postMessage.
   const postToHami = useCallback((message: Record<string, unknown>) => {
     const frame = chatLayerRef.current?.querySelector('iframe') as HTMLIFrameElement | null;
     frame?.contentWindow?.postMessage(message, '*');
@@ -99,6 +101,13 @@ const ChatAssistantDrawerView = ({
   useEffect(() => {
     postToHami({ type: 'hami:vardast-available', available: vardastAvailable, label: VARDAST_NAME });
   }, [postToHami, vardastAvailable]);
+
+  // The embedded messenger reads this (its header shows the assistant button).
+  const setHostVardast = useHamiHostStore(state => state.setVardast);
+  useEffect(() => {
+    setHostVardast({ available: vardastAvailable, label: VARDAST_NAME, open: vardastAvailable ? () => open('header') : null });
+    return () => setHostVardast({ available: false, label: '', open: null });
+  }, [vardastAvailable, open, setHostVardast]);
 
   useEffect(() => {
     if (!isActive) setIsOpen(false);

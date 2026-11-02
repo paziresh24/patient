@@ -1,0 +1,52 @@
+/**
+ * Low-visual-impact performance helpers.
+ * content-visibility skips layout/paint for off-screen list rows.
+ */
+
+/* content-visibility on flex children can leave rows unpainted on Chrome
+   mobile with large lists. Gate all of these behind fine-pointer media query. */
+@media (hover: hover) and (pointer: fine) {
+  .message-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
+    contain: layout style;
+  }
+
+  /* while the chat is being placed every row has its real height, not this estimate */
+  .chat-page__list--pre-reveal .message-item {
+    content-visibility: visible;
+  }
+
+  .chats-list__item.modern-ticket-item,
+  .chats-list-skeleton__item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 62px;
+    contain: layout style paint;
+  }
+}
+
+.message-list {
+  contain: layout style;
+}
+
+/* No layout containment here: it would make the list the containing block of the fixed selection bar. */
+.chats-list {
+  contain: style;
+}
+
+.chat-page__list {
+  overflow-anchor: auto;
+}
+
+@media (min-width: 1081px) {
+  .chats-shell--split .chat-page__list {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .tickets-sidebar--fullpage .tickets-sidebar__list,
+  .tickets-sidebar--pane .tickets-sidebar__list {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

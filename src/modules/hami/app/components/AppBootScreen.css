@@ -1,0 +1,29 @@
+/* Only the pre-React HTML boot-loader (#boot-loader, see utils/bootShell.js). The React AppBootScreen is Tailwind.
+   main.jsx / HamiApp.jsx (shared files) still import this file; delete it when they drop the import. */
+
+/* HTML boot-loader (pre-React) — same shell, fixed overlay */
+
+#boot-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  margin: 0;
+  background: var(--color-bg-primary, #f2f3f5);
+  transition: opacity 280ms ease-out;
+}
+
+#boot-loader.boot-loader--exit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #boot-loader.boot-loader--exit {
+    transition: none;
+  }
+
+  #boot-loader .boot-skeleton {
+    animation: none;
+    background: var(--boot-skel-base, rgba(148, 163, 184, 0.22));
+  }
+}

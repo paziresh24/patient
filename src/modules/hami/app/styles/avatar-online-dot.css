@@ -1,0 +1,29 @@
+/**
+ * Online presence dot — must sit above UserAvatar image/initials (z-index: 1).
+ * Parent wraps stay overflow:visible so the dot is not circle-clipped.
+ */
+.avatar-online-dot {
+  z-index: 2;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.ticket-avatar-wrap,
+.ticket-avatar-click-wrap,
+.ticket-avatar-wrapper,
+.chat-header__avatar-wrap,
+.user-profile-card__identity-avatar-wrap,
+.story-viewer-liker-avatar-wrap {
+  overflow: visible;
+}
+
+.ticket-avatar-wrap > .user-avatar-root,
+.chat-header__avatar-wrap > .user-avatar-root,
+.user-profile-card__identity-avatar-wrap > .user-avatar-root,
+.story-viewer-liker-avatar-wrap > .user-avatar-root,
+.hami-story-ring > .user-avatar-root {
+  position: relative;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 50%;
+}

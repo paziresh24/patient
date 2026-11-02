@@ -1,0 +1,29 @@
+/**
+ * Inside the site's Modal (AppSheetModal): the Modal is the sheet, this is only its scroll layout.
+ */
+
+:root {
+  --modal-scroll-fade-bg: #fff;
+}
+
+.asm-sheet {
+  width: 100%;
+  --modal-scroll-fade-bg: #fff;
+}
+
+.asm-sheet--grouped {
+  --modal-scroll-fade-bg: #f2f2f2;
+}
+
+/* The drag-handle strip belongs to the drawer itself. */
+[data-vaul-drawer]:has(.asm-sheet--grouped) {
+  background: #f2f2f2;
+}
+
+.asm-sheet__scroll .modal-scroll-region__viewport {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 10px;
+}
+

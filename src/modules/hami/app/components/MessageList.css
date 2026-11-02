@@ -1,0 +1,155 @@
+/*
+ * remaining: used by AudioWaveformPlayer etc., lead deletes after workers finish.
+ *
+ * MessageList.jsx is fully on Tailwind. What is left here is only what other files still need:
+ *  - keyframes referenced by arbitrary animate-[...] classes in MessageList.jsx
+ *    (message-highlight-bg, message-like-burst, message-report-prompt-in) and by ChatPage.jsx (message-flash)
+ *    -> lead: move into tailwind.config.js keyframes, then delete these.
+ *  - .message-flash            : ChatPage.jsx toggles the class when jumping to a pinned message
+ *  - .forward-icon             : ChatPage.jsx forward icon (mirrored in RTL)
+ *  - .p24-clamp / .p24-more-toggle : P24Collapsible.jsx (not converted yet)
+ *  - html.beta-compacttop .chat-page__tip-banner--inline : ChatTipBanner.jsx
+ */
+
+@keyframes message-highlight-bg {
+  0% { opacity: 1; }
+  60% { opacity: 0.5; }
+  100% { opacity: 0; }
+}
+
+@keyframes message-like-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.35);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -72%) scale(1.2);
+  }
+}
+
+@keyframes message-report-prompt-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* پرش به پیام سنجاق‌شده: یک لحظه پررنگ */
+.message-flash {
+  animation: message-flash 1.6s ease-out;
+}
+@keyframes message-flash {
+  0%, 40% { background-color: rgba(56, 97, 251, 0.14); }
+  100% { background-color: transparent; }
+}
+
+[dir="rtl"] .forward-icon {
+  transform: scaleX(-1);
+}
+
+/* پیام بلند سامانه: سه خط اول، با «جزئیات بیشتر» */
+.p24-clamp {
+  max-height: 4.9em;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+.p24-clamp.p24-clamp--fits {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.p24-more-toggle {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #3861fb;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+html.beta-compacttop .chat-page__tip-banner.chat-page__tip-banner--inline {
+  max-width: min(85%, 640px);
+}
+
+/*
+ * Telegram bubble tail (MessageDrawable): 6px wide, 12px tall, a concave curve from the
+ * bubble edge 12px above the bottom out to the tip at the bottom corner. The fill is the
+ * bubble's own colour (clip-path keeps the curve crisp); ::before is its 1px shadow, kept
+ * off the bubble so it does not darken the bubble's own shadow.
+ */
+.tg-tail::after,
+.tg-tail:not(.message-item__bubble--highlighted)::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 12px;
+  pointer-events: none;
+}
+.tg-tail::after {
+  background: inherit;
+}
+.tg-tail:not(.message-item__bubble--highlighted)::before {
+  bottom: -1px;
+  /* only its lowest 1px shows under the tail: fade it like the bubble's own blurred shadow */
+  background: linear-gradient(rgba(0, 0, 0, 0.2) 91%, rgba(0, 0, 0, 0));
+}
+.tg-tail--in::after,
+.tg-tail--in::before {
+  left: -6px;
+}
+.tg-tail--in::after {
+  clip-path: path("M6 0A6.5 11 0 0 1 .29 10.92L.6 12H7V0Z");
+}
+.tg-tail--in::before {
+  clip-path: path("M6 0A6.5 11 0 0 1 .29 10.92L.6 12H6Z");
+}
+.tg-tail--out::after,
+.tg-tail--out::before {
+  right: -6px;
+}
+.tg-tail--out::after {
+  clip-path: path("M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H0V0Z");
+}
+.tg-tail--out::before {
+  clip-path: path("M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H1Z");
+}
+
+/* the time block's width at the end of the text, so the last line leaves room for it (Telegram) */
+.tg-time-spacer {
+  display: inline-block;
+  width: calc(var(--tg-time-w, var(--tg-time-w-fallback, 40px)) + 6px);
+  height: 1px;
+  vertical-align: baseline;
+}
+/* time on its own line: the line is still as wide as the time block, so a short text
+   (e.g. two short lines) never leaves the time hanging outside the bubble */
+.message-item__bubble[data-tg-time-own-line] .tg-time-spacer {
+  display: block;
+  width: calc(var(--tg-time-w, var(--tg-time-w-fallback, 40px)) + 6px);
+  max-width: 100%;
+  height: 15.6px;
+}
+
+/* the dimmed chat behind an open message menu (Telegram) */
+@keyframes message-menu-scrim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

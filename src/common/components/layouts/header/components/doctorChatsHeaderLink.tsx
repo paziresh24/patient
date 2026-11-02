@@ -1,4 +1,5 @@
 import ChatIcon from '@/common/components/icons/chat';
+import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import Link from 'next/link';
@@ -14,10 +15,7 @@ export const DoctorChatsHeaderLink = () => {
 
   if (!shouldShowDoctorChatsHeaderLink(user)) return null;
 
-  const active =
-    router.pathname === '/_/chats' ||
-    router.pathname === '/_/chats/[[...hami]]' ||
-    router.asPath.startsWith('/_/chats');
+  const active = HAMI_PAGE_PATHNAMES.includes(router.pathname) || router.asPath.startsWith('/_/chats');
 
   return (
     <Link

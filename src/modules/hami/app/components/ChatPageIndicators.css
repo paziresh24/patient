@@ -1,0 +1,163 @@
+/*
+ * فقط چیزی که هنوز فایل‌های دیگر لازم دارند (ChatsList.jsx / SearchResults / EasybookPaidIndicator):
+ * نشان‌های ردیف لیست و «بازگشایی»، و پایه‌ی رنگ‌ها. نشان‌های هدر/نوار نوشتن در
+ * ChatPageIndicators.jsx با Tailwind نوشته شده‌اند. با تبدیل ChatsList این فایل حذف می‌شود.
+ */
+.chat-page-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  cursor: pointer;
+  font: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.chat-page-indicator:active {
+  transform: scale(0.98);
+}
+
+.chat-page-indicator__icon {
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.chat-page-indicator__marham-icon {
+  flex-shrink: 0;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.chat-page-indicator__text {
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.chat-page-indicator--quick-chat {
+  color: #3861fb;
+}
+
+.chat-page-indicator--marham {
+  color: #15803d;
+}
+
+.chat-page-indicator--reopen {
+  border: 1px solid rgba(180, 83, 9, 0.24);
+  background: linear-gradient(135deg, rgba(254, 243, 199, 1) 0%, rgba(253, 230, 138, 0.98) 100%);
+  color: #b45309;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.95),
+    0 1px 5px rgba(180, 83, 9, 0.14);
+}
+
+span.chat-page-indicator {
+  cursor: default;
+}
+
+/* Chats list row – compact, icon/text only (no pill chrome) */
+.chat-page-indicator--list {
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+  flex-shrink: 0;
+}
+
+.chat-page-indicator--list.chat-page-indicator--quick-chat,
+.chat-page-indicator--list.chat-page-indicator--marham,
+.chat-page-indicator--list.chat-page-indicator--reopen {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+.chat-page-indicator--list.chat-page-indicator--quick-chat:hover,
+.chat-page-indicator--list.chat-page-indicator--marham:hover,
+.chat-page-indicator--list.chat-page-indicator--reopen:hover {
+  border: none;
+  background: none;
+  box-shadow: none;
+  opacity: 0.72;
+}
+
+.chat-page-indicator--list .chat-page-indicator__text {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.chat-page-indicator--list-icon {
+  padding: 0;
+  line-height: 0;
+}
+
+.chat-page-indicator--list-icon .chat-page-indicator__icon {
+  display: block;
+  color: var(--color-primary, #3861fb);
+  opacity: 0.88;
+}
+
+[data-theme="dark"] .chat-page-indicator--quick-chat {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .chat-page-indicator--marham {
+  color: #bbf7d0;
+}
+
+[data-theme="dark"] .chat-page-indicator--reopen {
+  border-color: rgba(252, 211, 77, 0.28);
+  background: linear-gradient(135deg, rgba(69, 26, 3, 0.98) 0%, rgba(92, 38, 5, 0.96) 100%);
+  box-shadow:
+    0 0 0 1px rgba(15, 23, 42, 0.92),
+    0 1px 5px rgba(0, 0, 0, 0.22);
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--quick-chat,
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--marham,
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--reopen {
+  border: none;
+  background: none;
+  box-shadow: none;
+}
+
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--quick-chat {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--marham {
+  color: #bbf7d0;
+}
+
+[data-theme="dark"] .chat-page-indicator--list.chat-page-indicator--reopen {
+  color: #fcd34d;
+}
+
+[data-theme="dark"] .chat-page-indicator--list-icon .chat-page-indicator__icon {
+  color: #93c5fd;
+}
+
+/* «پرداخت شده» در نوار شناور موبایل (EasybookPaidStrip) */
+.easybook-paid-badge--float {
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+[data-theme="dark"] .easybook-paid-badge--float {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

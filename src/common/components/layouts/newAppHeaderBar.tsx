@@ -1,4 +1,5 @@
 import Avatar from '@/common/components/atom/avatar';
+import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
@@ -19,7 +20,8 @@ const TAB_ROOTS = new Set([
   '/apphome',
   '/s/[[...params]]',
   '/_',
-  '/_/chats/[[...hami]]',
+  // every messenger screen (it used to be one catch-all page)
+  ...HAMI_PAGE_PATHNAMES,
   '/_/profile',
   '/patient',
   '/patient/appointments',

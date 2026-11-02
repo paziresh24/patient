@@ -1,0 +1,16 @@
+/* فقط برای MessageAttachments (پوشش آپلود روی گالری)؛ پس از تبدیل آن فایل این CSS حذف شود. خودِ حلقه Tailwind است */
+.attachment-upload-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: rgba(15, 23, 42, 0.4);
+  pointer-events: auto;
+}
+
+.attachment-upload-overlay--gallery {
+  border-radius: 12px;
+}

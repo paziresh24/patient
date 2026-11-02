@@ -36,6 +36,94 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        // messenger (src/modules/hami/app)
+        'global-audio-player-bar-in': {
+          'from': { 'opacity': '0', 'transform': 'translateY(-8px)' },
+          'to': { 'opacity': '1', 'transform': 'translateY(0)' },
+        },
+        // messenger (src/modules/hami/app)
+        'global-audio-player-bar-ring': {
+          '0%': { 'transform': 'scale(0.96)', 'opacity': '0.85' },
+          '70%, 100%': { 'transform': 'scale(1.08)', 'opacity': '0' },
+        },
+        // messenger (src/modules/hami/app)
+        'global-audio-player-bar-eq': {
+          '0%, 100%': { 'transform': 'scaleY(0.45)', 'opacity': '0.55' },
+          '50%': { 'transform': 'scaleY(1)', 'opacity': '1' },
+        },
+        // messenger (src/modules/hami/app)
+        'message-highlight-bg': {
+          '0%': { 'opacity': '1' },
+          '60%': { 'opacity': '0.5' },
+          '100%': { 'opacity': '0' },
+        },
+        // messenger (src/modules/hami/app)
+        'message-report-prompt-in': {
+          'from': { 'opacity': '0', 'transform': 'scale(0.85)' },
+          'to': { 'opacity': '1', 'transform': 'scale(1)' },
+        },
+        // messenger (src/modules/hami/app)
+        'message-like-burst': {
+          '0%': { 'opacity': '0', 'transform': 'translate(-50%, -50%) scale(0.35)' },
+          '18%': { 'opacity': '1', 'transform': 'translate(-50%, -50%) scale(1.12)' },
+          '38%': { 'opacity': '1', 'transform': 'translate(-50%, -50%) scale(1)' },
+          '100%': { 'opacity': '0', 'transform': 'translate(-50%, -72%) scale(1.2)' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-viewer-segment-progress': {
+          'from': { 'transform': 'scaleX(0)' },
+          'to': { 'transform': 'scaleX(1)' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-slide-out-next-rtl': {
+          'from': { 'transform': 'translateX(0) scale(1)', 'opacity': '1' },
+          'to': { 'transform': 'translateX(34%) scale(0.96)', 'opacity': '0.4' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-slide-in-next-rtl': {
+          'from': { 'transform': 'translateX(-100%) scale(1)', 'opacity': '0.92' },
+          'to': { 'transform': 'translateX(0) scale(1)', 'opacity': '1' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-slide-out-prev-rtl': {
+          'from': { 'transform': 'translateX(0) scale(1)', 'opacity': '1' },
+          'to': { 'transform': 'translateX(-34%) scale(0.96)', 'opacity': '0.4' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-slide-in-prev-rtl': {
+          'from': { 'transform': 'translateX(100%) scale(1)', 'opacity': '0.92' },
+          'to': { 'transform': 'translateX(0) scale(1)', 'opacity': '1' },
+        },
+        // messenger (src/modules/hami/app)
+        'story-slide-crossfade': {
+          'from': { 'opacity': '0' },
+          'to': { 'opacity': '1' },
+        },
+        // messenger (src/modules/hami/app)
+        'header-user-dropdown-in': {
+          'from': { 'opacity': '0', 'transform': 'translateY(-3px) scale(0.98)' },
+          'to': { 'opacity': '1', 'transform': 'translateY(0) scale(1)' },
+        },
+        // messenger (src/modules/hami/app)
+        'two-fa-code-shake': {
+          '0%, 100%': { 'transform': 'translateX(0)' },
+          '20%': { 'transform': 'translateX(-4px)' },
+          '40%': { 'transform': 'translateX(4px)' },
+          '60%': { 'transform': 'translateX(-2px)' },
+          '80%': { 'transform': 'translateX(2px)' },
+        },
+        // messenger (src/modules/hami/app)
+        'vnr-lock-bob': {
+          '50%': { 'transform': 'translateY(-6px)' },
+        },
+        // messenger (src/modules/hami/app)
+        'vnr-slide': {
+          '50%': { 'transform': 'translateX(6px)' },
+        },
+        // messenger (src/modules/hami/app)
+        'vnr-blink': {
+          '50%': { 'opacity': '0.25' },
+        },
         'p24-bell-ring': {
           '0%, 60%, 100%': { transform: 'rotate(0)' },
           '8%': { transform: 'rotate(16deg)' },

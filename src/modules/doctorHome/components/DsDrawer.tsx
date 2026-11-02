@@ -285,6 +285,10 @@ export const DsDrawer = ({
   if (originRect) originRef.current = originRect;
 
   openRef.current = open;
+  // Parents pass an inline callback: it must not re-run the open/close effect below, or a parent
+  // re-render during the close animation would reopen the sheet.
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
 
   const activateClickShield = useCallback(() => {
     armDismissClickShield(MOBILE_CLICK_SHIELD_MS);
@@ -301,9 +305,9 @@ export const DsDrawer = ({
     clearTimeout(dismissSafetyTimer.current);
     if (shouldNotifyParent) {
       activateClickShield();
-      onOpenChange?.(false);
+      onOpenChangeRef.current?.(false);
     }
-  }, [activateClickShield, onOpenChange]);
+  }, [activateClickShield]);
 
   const scheduleDismissSafety = useCallback(() => {
     clearTimeout(dismissSafetyTimer.current);

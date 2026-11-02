@@ -1,8 +1,6 @@
 import Loading from '@/common/components/atom/loading';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
-import { withCSR } from '@/common/hoc/withCsr';
-import { withServerUtils } from '@/common/hoc/withServerUtils';
 import classNames from '@/common/utils/classNames';
 import {
   getCallIdFromQuery,
@@ -26,10 +24,10 @@ import { SAFE_AREA_INSETS_MESSAGE, SAFE_AREA_INSETS_SUPPORTED_MESSAGE } from '@/
 import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
-import { GetServerSidePropsContext } from 'next/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export const ChatsPage = (props: any) => {
+/** The old way: the standalone Hami site in an iframe. Kept as a fallback behind ?legacy=1. */
+export const LegacyIframeChatsPage = (props: any) => {
   const router = useRouter();
   const [isAppLoading, setIsAppLoading] = useState(true);
   const [showBottomNavigation, setShowBottomNavigation] = useState(true);
@@ -233,14 +231,4 @@ export const ChatsPage = (props: any) => {
   );
 };
 
-export const getServerSideProps = withCSR(
-  withServerUtils(async (context: GetServerSidePropsContext) => {
-    return {
-      props: {
-        query: context.query,
-      },
-    };
-  }),
-);
-
-export default ChatsPage;
+export default LegacyIframeChatsPage;

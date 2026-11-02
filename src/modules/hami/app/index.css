@@ -1,0 +1,224 @@
+@import "./styles/performance.css";
+
+
+/* ====== CSS Variables (same as support-messaging-front light theme) ====== */
+:root {
+  --viewport-height: 100dvh;
+  /* Background */
+  --color-bg-primary: #f2f2f2;
+  --color-bg-secondary: #ffffff;
+  --color-bg-tertiary: #fafafa;
+  --color-bg-hover: #f5f5f5;
+  /* Text */
+  --color-text-primary: #171717;
+  --color-text-secondary: #737373;
+  --color-text-tertiary: #a3a3a3;
+  --color-text-inverse: #ffffff;
+  /* Border */
+  --color-border: #e5e5e5;
+  --color-border-light: #f5f5f5;
+  --color-border-input: #ddd;
+  /* Primary */
+  --color-primary: #3861fb;
+  --color-primary-hover: #547efc;
+  --color-primary-light: #f2f2f2;
+  /* Status */
+  --color-success: #10b981;
+  --color-error: #ef4444;
+  --color-warning: #f59e0b;
+  /* Chat page aliases */
+  --header-bg: var(--color-bg-secondary);
+  --chat-bg: var(--color-bg-primary);
+  /* Messenger wallpaper tokens (overridden on .chat-page) */
+  --messenger-wallpaper-base: #f2f2f2;
+  --border: var(--color-border);
+  --primary: var(--color-primary);
+  --input-bg: var(--color-bg-tertiary);
+  --text-muted: var(--color-text-secondary);
+  --bubble-other: #e8e8e8;
+  --bubble-owner: var(--color-primary);
+  --error: var(--color-error);
+  /* Scrollbar */
+  --color-scrollbar-thumb: rgba(56, 97, 251, 0.3);
+  --color-scrollbar-track: rgba(248, 250, 255, 0.5);
+  --color-scrollbar-thumb-hover: rgba(56, 97, 251, 0.5);
+  /* Liquid glass alerts – inline errors, banners */
+  --app-alert-radius: 22px;
+  --app-alert-error-bg: linear-gradient(145deg, rgba(255, 251, 251, 0.94), rgba(254, 226, 226, 0.82));
+  --app-alert-error-border: rgba(254, 202, 202, 0.55);
+  --app-alert-error-color: #b91c1c;
+  --app-alert-error-shadow:
+    0 4px 16px rgba(239, 68, 68, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --app-alert-warning-bg: linear-gradient(145deg, rgba(255, 253, 245, 0.94), rgba(254, 243, 199, 0.82));
+  --app-alert-warning-border: rgba(253, 230, 138, 0.55);
+  --app-alert-warning-color: #b45309;
+  --app-alert-warning-shadow:
+    0 4px 16px rgba(245, 158, 11, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --app-alert-success-bg: linear-gradient(145deg, rgba(247, 254, 249, 0.94), rgba(220, 252, 231, 0.82));
+  --app-alert-success-border: rgba(134, 239, 172, 0.55);
+  --app-alert-success-color: #15803d;
+  --app-alert-success-shadow:
+    0 4px 16px rgba(34, 197, 94, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* The messenger lives inside the site, not on its own page: document-level rules of the stand-alone
+   app are scoped to .hami-root, and the site's own font and direction are inherited. */
+.hami-root,
+.hami-root *,
+.hami-root *::before,
+.hami-root *::after {
+  box-sizing: border-box;
+}
+
+.hami-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 320px;
+  overflow: hidden;
+  overscroll-behavior-y: none;
+  font-feature-settings: "ss02";
+  font-size: 16px;
+  line-height: 1.5;
+  direction: rtl;
+  color: var(--color-text-primary);
+  background: var(--color-bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.hami-root input,
+.hami-root textarea,
+.hami-root select,
+.hami-root button {
+  font-family: inherit;
+}
+
+/* Global scrollbar – mobile-like: hidden on all devices */
+.hami-root * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hami-root *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+
+.scrollbar-auto-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-auto-hide::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Inline error panels – settings, profile, attachments */
+.two-fa-page__error,
+.auto-reply-page__error,
+.quick-chat-page__error,
+.profile-page__toast--error,
+.user-profile-card__error,
+.attachment-error-state {
+  border-radius: var(--app-alert-radius);
+  border: 1px solid var(--app-alert-error-border);
+  background: var(--app-alert-error-bg);
+  backdrop-filter: blur(14px) saturate(1.12);
+  -webkit-backdrop-filter: blur(14px) saturate(1.12);
+  box-shadow: var(--app-alert-error-shadow);
+  color: var(--app-alert-error-color);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.two-fa-page__error,
+.auto-reply-page__error {
+  padding: 10px 14px;
+}
+
+.quick-chat-page__error {
+  padding: 10px 14px;
+}
+
+.profile-page__toast--error {
+  padding: 10px 14px;
+}
+
+.user-profile-card__error {
+  padding: 12px 16px;
+  max-width: 320px;
+  margin-inline: auto;
+}
+
+.attachment-error-state {
+  font-weight: 500;
+}
+
+.attachment-error-label {
+  color: var(--app-alert-error-color);
+}
+
+[data-theme="dark"] {
+  --color-scrollbar-thumb: rgba(96, 165, 250, 0.35);
+  --color-scrollbar-track: rgba(15, 23, 42, 0.55);
+  --color-scrollbar-thumb-hover: rgba(96, 165, 250, 0.55);
+  --app-alert-error-bg: linear-gradient(145deg, rgba(69, 26, 26, 0.88), rgba(30, 15, 15, 0.82));
+  --app-alert-error-border: rgba(248, 113, 113, 0.22);
+  --app-alert-error-color: #fca5a5;
+  --app-alert-error-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --app-alert-warning-bg: linear-gradient(145deg, rgba(66, 52, 14, 0.88), rgba(30, 24, 8, 0.82));
+  --app-alert-warning-border: rgba(250, 204, 21, 0.22);
+  --app-alert-warning-color: #fde68a;
+  --app-alert-warning-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --app-alert-success-bg: linear-gradient(145deg, rgba(14, 46, 28, 0.88), rgba(8, 30, 18, 0.82));
+  --app-alert-success-border: rgba(74, 222, 128, 0.22);
+  --app-alert-success-color: #86efac;
+  --app-alert-success-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .app-error-toast .mantine-Notification-closeButton,
+[data-theme="dark"] .app-success-toast .mantine-Notification-closeButton,
+[data-theme="dark"] .app-warning-toast .mantine-Notification-closeButton {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+[data-theme="dark"] .app-error-toast .mantine-Notification-closeButton:hover,
+[data-theme="dark"] .app-success-toast .mantine-Notification-closeButton:hover,
+[data-theme="dark"] .app-warning-toast .mantine-Notification-closeButton:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* The site's floating bottom navigation overlays the page: the list runs full height under it and
+   pads its end by the space the nav covers (--hami-bottom-inset, set by the /_/chats page). */
+.hami-root .tickets-sidebar__list.tickets-sidebar__list,
+.hami-root .tickets-sidebar__search-results.tickets-sidebar__search-results {
+  padding-bottom: calc(16px + var(--hami-bottom-inset, 0px));
+}
+
+/* Chat background: the same grey as the profile (settings) page, #EFEFF4 */
+.chat-page,
+.chats-shell__wallpaper {
+  background-color: #efeff4;
+  background-image: none;
+}
+
+/* Telegram: text fields show the caret, not a focus ring (the site-wide :focus-visible outline is for buttons/links) */
+.hami-root :where(input:not([type="checkbox"]):not([type="radio"]), textarea):focus-visible {
+  outline: none;
+}

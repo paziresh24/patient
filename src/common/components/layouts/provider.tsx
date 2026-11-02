@@ -85,6 +85,7 @@ const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProp
       <PressFeedback />
       <Toaster
         position="top-left"
+        containerStyle={{ zIndex: 10600 }}
         toastOptions={{
           style: {
             padding: '1rem',

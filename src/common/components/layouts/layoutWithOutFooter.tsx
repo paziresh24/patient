@@ -2,7 +2,7 @@ import useCustomize from '@/common/hooks/useCustomize';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import classNames from '@/common/utils/classNames';
 import { ReactElement } from 'react';
-import { BottomNavigationSlot } from './bottomNavigation/floatingBottomNavigation';
+import { BottomNavigationSlot, BottomNavigationSuppressor } from './bottomNavigation/floatingBottomNavigation';
 import Header from './header';
 import NewAppHeaderBar from './newAppHeaderBar';
 
@@ -34,7 +34,7 @@ export const LayoutWithOutFooter = ({
           </div>
         ))}
       {children}
-      {showBottomNavigation && <BottomNavigationSlot />}
+      {showBottomNavigation ? <BottomNavigationSlot /> : <BottomNavigationSuppressor />}
     </div>
   );
 };

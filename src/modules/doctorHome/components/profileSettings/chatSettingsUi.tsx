@@ -31,7 +31,7 @@ export const SettingsTextArea = ({ className, ...rest }: TextareaHTMLAttributes<
       rows={4}
       {...rest}
       className={classNames(
-        'min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-7 text-[#222] outline-none placeholder:text-[#a3a3a3]',
+        'min-w-0 flex-1 resize-none bg-transparent text-[15px] leading-7 text-[#222] outline-none focus:outline-none focus-visible:outline-none placeholder:text-[#a3a3a3]',
         className,
       )}
     />
@@ -71,7 +71,7 @@ export const Stepper = ({
       aria-label="کم کردن"
       disabled={value <= min}
       onClick={() => onChange(Math.max(min, value - 1))}
-      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] text-[18px] text-[#222] disabled:opacity-40"
+      className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] text-[18px] text-[#222] before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40"
     >
       −
     </button>
@@ -83,7 +83,7 @@ export const Stepper = ({
       aria-label="زیاد کردن"
       disabled={max !== undefined && value >= max}
       onClick={() => onChange(max === undefined ? value + 1 : Math.min(max, value + 1))}
-      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] text-[18px] text-[#222] disabled:opacity-40"
+      className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#F2F2F2] text-[18px] text-[#222] before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-40"
     >
       +
     </button>

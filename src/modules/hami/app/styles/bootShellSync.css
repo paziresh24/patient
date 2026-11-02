@@ -1,0 +1,52 @@
+/**
+ * ابعاد و رنگ‌های مشترک boot-loader (HTML) و اسکلتون React
+ * index.html باید همین مقادیر را در استایل inline تکرار کند.
+ */
+:root {
+  --boot-shell-bg: #f2f3f5;
+  --boot-shell-surface: #ffffff;
+  --boot-shell-border: #e5e5e5;
+
+  --boot-skel-base: rgba(148, 163, 184, 0.22);
+  --boot-skel-highlight: rgba(255, 255, 255, 0.58);
+  --boot-skel-line-radius: 6px;
+
+  --chat-list-island-radius: 18px;
+  --chat-list-island-gap: 6px;
+  --chat-list-island-margin-x: 10px;
+  --chat-list-island-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 255, 0.68));
+  --chat-list-island-border: rgba(255, 255, 255, 0.42);
+  --chat-list-island-shadow:
+    0 2px 10px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+
+  --chat-skel-item-pad-y: 11px;
+  --chat-skel-item-pad-x: 11px;
+  --chat-skel-item-gap: 10px;
+  --chat-skel-item-min-h: 56px;
+  --chat-skel-content-gap: 2px;
+  --chat-skel-content-pad-top: 0;
+  --chat-skel-header-gap: 8px;
+  --chat-skel-avatar-size: 46px;
+  --chat-skel-title-h: 11px;
+  --chat-skel-time-w: 36px;
+  --chat-skel-time-h: 10px;
+  --chat-skel-preview-h: 10px;
+  --chat-skel-title-w-1: 58%;
+  --chat-skel-title-w-2: 48%;
+  --chat-skel-title-w-3: 72%;
+  --chat-skel-title-w-5: 44%;
+  --chat-skel-preview-w-1: 82%;
+  --chat-skel-preview-w-2: 65%;
+  --chat-skel-preview-w-4: 55%;
+}
+
+[data-theme="dark"] {
+  --boot-skel-base: rgba(148, 163, 184, 0.14);
+  --boot-skel-highlight: rgba(255, 255, 255, 0.1);
+  --chat-list-island-bg: linear-gradient(145deg, rgba(30, 41, 59, 0.72), rgba(15, 23, 42, 0.62));
+  --chat-list-island-border: rgba(255, 255, 255, 0.08);
+  --chat-list-island-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}

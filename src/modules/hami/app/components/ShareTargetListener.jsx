@@ -1,0 +1,55 @@
+import { fromBrowserPath } from "../utils/hamiPaths";
+import { useEffect } from "react";
+import { useLocation, useNavigate } from "../router";
+import {
+  clearPendingShare,
+  dispatchShareTargetApply,
+  getPendingShare,
+  initPwaShareTargetListener,
+} from "../utils/shareTarget";
+
+function routeIncomingShare(navigate, payload) {
+  const openTicketId = getOpenChatTicketId(fromBrowserPath(window.location.pathname));
+  if (openTicketId) {
+    dispatchShareTargetApply(openTicketId, payload);
+    clearPendingShare();
+    return;
+  }
+  navigate("/chats", { replace: false });
+}
+
+function getOpenChatTicketId(pathname) {
+  const match = String(pathname || "").match(/^\/chats\/([^/]+)/);
+  return match ? match[1] : null;
+}
+
+export default function ShareTargetListener() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    let removePwaListener = null;
+    let disposed = false;
+
+    const onReceived = (payload) => {
+      routeIncomingShare(navigate, payload);
+    };
+
+    removePwaListener = initPwaShareTargetListener(onReceived);
+
+    return () => {
+      disposed = true;
+      removePwaListener?.();
+    };
+  }, [navigate]);
+
+  useEffect(() => {
+    const openTicketId = getOpenChatTicketId(location.pathname);
+    const pending = getPendingShare();
+    if (!openTicketId || !pending) return;
+    dispatchShareTargetApply(openTicketId, pending);
+    clearPendingShare();
+  }, [location.pathname]);
+
+  return null;
+}

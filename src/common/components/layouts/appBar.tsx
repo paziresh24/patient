@@ -22,6 +22,10 @@ interface AppBarProps extends HTMLAttributes<HTMLDivElement> {
   titleRevealed?: boolean;
   /** Settings-style bar (Telegram/Eitaa): 20px medium title. */
   largeTitle?: boolean;
+  /** Small muted line under the title (e.g. «online» in a chat). */
+  subtitle?: ReactNode;
+  /** Count bubble on the back arrow (Telegram-style unread total). */
+  backBadge?: number;
 }
 
 export const AppBar = ({
@@ -35,6 +39,8 @@ export const AppBar = ({
   titleLeading,
   titleRevealed,
   largeTitle,
+  subtitle,
+  backBadge,
   ...rest
 }: AppBarProps) => {
   const router = useRouter();
@@ -42,6 +48,26 @@ export const AppBar = ({
   const handleBack = onBackClick ?? (() => router.back());
   // New Android app: app-style bar (Divar/Digikala/Telegram) — 48px back target, 16px medium title, no divider.
   const isApp = useIsNewAppShell();
+  const titleText = (
+    <Text
+      fontWeight={isApp ? 'semiBold' : 'bold'}
+      fontSize="sm"
+      className={classNames(
+        'line-clamp-1',
+        // collapsing (profile) titles are a step smaller than page titles
+        isApp &&
+          (subtitle
+            ? '!text-[16px] !leading-5 text-[#222]'
+            : largeTitle
+            ? '!text-[18px] !leading-7 text-[#222]'
+            : titleRevealed !== undefined
+            ? '!text-[16px] !leading-6 text-[#222]'
+            : '!text-[18px] !leading-7 text-[#222]'),
+      )}
+    >
+      {title}
+    </Text>
+  );
   return (
     <div
       data-app-bar=""
@@ -68,7 +94,7 @@ export const AppBar = ({
           aria-label="بازگشت"
           onClick={handleBack}
           className={classNames(
-            'cursor-pointer',
+            'relative cursor-pointer',
             isApp
               ? classNames(
                   'flex h-12 w-12 items-center justify-center rounded-full active:bg-black/[0.06]',
@@ -98,6 +124,11 @@ export const AppBar = ({
               </>
             )}
           </svg>
+        {backBadge ? (
+          <span className="absolute -end-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-medium leading-none text-white">
+            {backBadge > 99 ? '99+' : backBadge.toLocaleString('fa-IR')}
+          </span>
+        ) : null}
         </div>
       )}
 
@@ -113,22 +144,19 @@ export const AppBar = ({
           )}
         >
           {titleLeading}
-          <Text
-            fontWeight={isApp ? 'semiBold' : 'bold'}
-            fontSize="sm"
-            className={classNames(
-              'line-clamp-1',
-              // collapsing (profile) titles are a step smaller than page titles
-              isApp &&
-                (largeTitle
-                  ? '!text-[18px] !leading-7 text-[#222]'
-                  : titleRevealed !== undefined
-                  ? '!text-[16px] !leading-6 text-[#222]'
-                  : '!text-[18px] !leading-7 text-[#222]'),
-            )}
-          >
-            {title}
-          </Text>
+          {subtitle ? (
+            <div className="flex min-w-0 flex-col">
+              {titleText}
+              <div className="mt-0.5 line-clamp-1 text-[13px] leading-[18px] text-slate-500">{subtitle}</div>
+            </div>
+          ) : (
+            titleText
+          )}
+        {backBadge ? (
+          <span className="absolute -end-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-medium leading-none text-white">
+            {backBadge > 99 ? '99+' : backBadge.toLocaleString('fa-IR')}
+          </span>
+        ) : null}
         </div>
       )}
 
@@ -136,6 +164,11 @@ export const AppBar = ({
         <div className="cursor-pointer left-5 absolute flex gap-3 items-center">
           {isLogin && notification && <LauncherBlockNotifications />}
           {actionButton}
+        {backBadge ? (
+          <span className="absolute -end-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[11px] font-medium leading-none text-white">
+            {backBadge > 99 ? '99+' : backBadge.toLocaleString('fa-IR')}
+          </span>
+        ) : null}
         </div>
       )}
     </div>

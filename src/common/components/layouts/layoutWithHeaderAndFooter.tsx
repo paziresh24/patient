@@ -2,7 +2,7 @@ import useCustomize from '@/common/hooks/useCustomize';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useWebView from '@/common/hooks/useWebView';
 import classNames from '@/common/utils/classNames';
-import { BottomNavigationSlot } from './bottomNavigation/floatingBottomNavigation';
+import { BottomNavigationSlot, BottomNavigationSuppressor } from './bottomNavigation/floatingBottomNavigation';
 import { ReactNode } from 'react';
 import Footer from './footer';
 import CompactFooter from './footer/compactFooter';
@@ -65,7 +65,7 @@ export const LayoutWithHeaderAndFooter = ({
         !isWebView &&
         showFooter &&
         (customize.footerType === 'compact' || compactFooter ? <CompactFooter /> : <Footer />)}
-      {showBottomNavigation && !isWebView && <BottomNavigationSlot />}
+      {showBottomNavigation && !isWebView ? <BottomNavigationSlot /> : <BottomNavigationSuppressor />}
     </div>
   );
 };

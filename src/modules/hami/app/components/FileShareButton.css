@@ -1,0 +1,36 @@
+/* فقط برای MessageAttachments (ردیف دانلود زیر سند)؛ پس از تبدیل آن فایل این CSS حذف شود. خودِ دکمه‌ی اشتراک Tailwind است */
+/* ردیفِ «دانلود» و «اشتراک» زیرِ سند */
+.file-actions-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+  direction: rtl;
+}
+
+.file-download-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-text-secondary, #64748b);
+  background: #f1f5f9;
+  transition: background 0.15s, color 0.15s;
+}
+
+.file-download-pill:hover:not(:disabled) {
+  background: #e2e8f0;
+  color: var(--color-text-primary, #404040);
+}
+
+.file-download-pill:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
