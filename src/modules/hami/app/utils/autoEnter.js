@@ -77,30 +77,9 @@ export function startAutoEnter(root) {
       }
     }
   });
-  // what a block measured while it was still on screen (a removed node can no longer be measured)
-  const measure = () => {
-    root.querySelectorAll("section, [role=region], [role=status], [role=alert], [role=complementary], [role=toolbar], [class*=banner], [class*=-bar], [class*=chip], .tg-rise, .tg-chip, .tg-bar-in-up, .tg-bar-in-down").forEach((el) => {
-      if (el.closest(SKIP_EXIT)) return;
-      const r = el.getBoundingClientRect();
-      el.__tgBox = { w: r.width, h: r.height, fixed: getComputedStyle(el).position === "fixed" };
-    });
-  };
-  let measureTimer = 0;
-  const scheduleMeasure = () => {
-    if (measureTimer) return;
-    measureTimer = window.setTimeout(() => {
-      measureTimer = 0;
-      measure();
-    }, 400);
-  };
-  const measureMo = new MutationObserver(scheduleMeasure);
-  measureMo.observe(root, { childList: true, subtree: true });
   exitMo.observe(root, { childList: true, subtree: true });
-  scheduleMeasure();
   return () => {
     mo.disconnect();
     exitMo.disconnect();
-    measureMo.disconnect();
-    window.clearTimeout(measureTimer);
   };
 }
