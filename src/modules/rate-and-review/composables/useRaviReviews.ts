@@ -29,6 +29,9 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Always mirrors the list currently shown (search results included), so "load more"
+  // appends to what the user sees rather than to the cached unfiltered list.
+  const listRef = useRef<RaviReviewPage['list']>([]);
   const searchRef = useRef('');
   const appliedSearchRef = useRef('');
   const requestSeqRef = useRef(0);
@@ -76,12 +79,13 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
         const pageData = await fetchReviewPage(doctorSlug, toQuery(nextPage, nextSort, nextFilter));
         // A newer request (e.g. the user kept typing) superseded this one.
         if (requestSeq !== requestSeqRef.current) return;
-        const previousList = append ? (stateBySlugRef.current[doctorSlug]?.list ?? []) : [];
+        const previousList = append ? listRef.current : [];
         const nextList = append ? [...previousList, ...pageData.list] : pageData.list;
         const durationMs = Math.round(
           (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt,
         );
 
+        listRef.current = nextList;
         setList(nextList);
         setHasMore(pageData.hasMore);
         setPageInfo(pageData.pageInfo);
@@ -166,6 +170,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
 
     const cached = stateBySlugRef.current[doctorSlug];
     if (cached) {
+      listRef.current = cached.list;
       setList(cached.list);
       setHasMore(cached.hasMore);
       setPageInfo(cached.pageInfo);
@@ -246,6 +251,7 @@ export const useRaviReviews = (doctorSlug: string, userId?: string) => {
     ) => {
       setList(previous => {
         const nextList = typeof updater === 'function' ? updater(previous) : updater;
+        listRef.current = nextList;
         const cached = stateBySlugRef.current[doctorSlug];
         if (cached) {
           stateBySlugRef.current[doctorSlug] = { ...cached, list: nextList };
