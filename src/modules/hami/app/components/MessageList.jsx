@@ -2144,9 +2144,6 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     bubblePadClass,
     bubbleShapeClass,
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
-    // a channel is one-way, not a conversation: every post is the same width (a text post no longer
-    // shrinks to its own text); a picture takes that width and only its height follows the picture
-    channel && "!w-full !max-w-full",
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     // حباب دور کارت پیشنهاد جایگزینی: بی‌پس‌زمینه تا کارت دوبار قاب نشود
