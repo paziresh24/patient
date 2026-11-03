@@ -43,8 +43,9 @@ export default function GlobalVideoNoteFloat() {
     if (v.readyState >= 1) go();
     else v.addEventListener("loadedmetadata", go, { once: true });
     return () => v.removeEventListener("loadedmetadata", go);
+    // the video element exists only once the circle has its place (pos)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url]);
+  }, [url, pos != null]);
 
   if (!url || !pos) return null;
 
