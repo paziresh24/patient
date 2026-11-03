@@ -25,7 +25,4 @@ export const HAMI_PAGE_PATHNAMES = [
   '/_/stories/create',
   '/_/stories/[id]',
   '/_/calls/room',
-  '/_/chats/ov/start',
-  '/_/chats/ov/finish',
-  '/_/chats/ov/failed',
 ];

@@ -8,7 +8,6 @@ import { toBrowserPath } from "../utils/hamiPaths";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { openChatInfoSheet, useChatInfo } from "../utils/chatInfoStore";
 import { betaCompactTopEnabled } from "../utils/betaCompactTop";
-import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { createPortal } from "react-dom";
 import { useNavigate } from "../router";
 import { leaveChat } from "../utils/chatReturn";
@@ -943,7 +942,6 @@ export default function ChatHeader({
                 ref={moreBtnRef}
                 type="button"
                 className={classNames("chat-header__btn--more relative", HEADER_BTN)}
-                data-vardast-available={betaWhatsNewEnabled && vardast.available ? "1" : undefined}
                 onClick={() => {
                   const next = !moreMenuOpen;
                   if (next) updateMenuPosition();

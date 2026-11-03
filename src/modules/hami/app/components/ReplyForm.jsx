@@ -2769,7 +2769,7 @@ export default function ReplyForm({
                     return;
                   }
 
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent?.isComposing) {
                     if (sendOnEnter) {
                       e.preventDefault();
                       handleSend(e);

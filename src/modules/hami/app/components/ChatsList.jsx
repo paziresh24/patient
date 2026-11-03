@@ -1292,6 +1292,7 @@ function ChatsListContent({
               tabIndex={0}
               data-chat-row
               data-ticket-id={ticket.id}
+              data-ticket-row-id={ticket.id}
               className={cn(
                 ROW_BASE,
                 // مثل تلگرام: ردیف انتخاب‌شده/منتظر پاسخ روشن، و روی ردیف‌های دیگر hover فقط با ماوس

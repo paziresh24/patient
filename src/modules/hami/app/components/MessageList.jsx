@@ -1,6 +1,5 @@
 import Loading from "@/common/components/atom/loading";
 import { ENV } from "../env";
-import { retryOnlineVisitChat } from "../api/onlineVisitChat";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
@@ -1023,7 +1022,6 @@ function getDomainFromHref(href) {
 }
 
 const RETURN_VISIT_CHOICE_SLUG = "return-visit-choice";
-const OV_RETRY_SLUG = "ov-retry";
 
 /**
  * یادآوری بازگشت بیمار: برخلاف بقیه‌ی quickchat-actionها به apigw نمی‌رود و منتظر
@@ -1051,13 +1049,6 @@ async function executeReturnVisitChoice(part) {
 
 async function executeQuickChatAction(part) {
   if (!part?.actionSlug || !part?.payload) return;
-  if (String(part.actionSlug).toLowerCase() === OV_RETRY_SLUG) {
-    // ویزیت آنلاین چت‌اول: بعد از خطای ثبت نوبت، گفت‌وگو دوباره منتظر پرداخت می‌شود
-    const r = await retryOnlineVisitChat(part.payload.ref);
-    if (!r.ok) throw new Error(r.message);
-    window.location.reload();
-    return "گفت‌وگو دوباره آماده پرداخت شد.";
-  }
   if (String(part.actionSlug).toLowerCase() === RETURN_VISIT_CHOICE_SLUG) {
     return executeReturnVisitChoice(part);
   }
@@ -2153,6 +2144,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     bubblePadClass,
     bubbleShapeClass,
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
+    // a channel is one-way, not a conversation: every post is the same width (a text post no longer
+    // shrinks to its own text); a picture takes that width and only its height follows the picture
+    channel && "!w-full !max-w-full",
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
     bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
     // حباب دور کارت پیشنهاد جایگزینی: بی‌پس‌زمینه تا کارت دوبار قاب نشود

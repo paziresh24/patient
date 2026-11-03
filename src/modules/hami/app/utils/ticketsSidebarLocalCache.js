@@ -24,6 +24,8 @@ function parseSidebarPayload(data) {
     tickets: data.tickets,
     hasMore: data.hasMore !== undefined ? data.hasMore : true,
     currentPage: data.currentPage || 1,
+    archivedCount: data.archivedCount || 0,
+    archivedUnreadCount: data.archivedUnreadCount || 0,
     stale,
   };
 }
@@ -60,11 +62,13 @@ export async function loadTicketsSidebarCache(options = {}) {
   return parsed;
 }
 
-export async function saveTicketsSidebarCache(tickets, hasMore, currentPage) {
+export async function saveTicketsSidebarCache(tickets, hasMore, currentPage, archivedCount, archivedUnreadCount) {
   await setCache(CACHE_KEYS.ticketsSidebar, {
     tickets,
     hasMore,
     currentPage,
+    archivedCount: archivedCount || 0,
+    archivedUnreadCount: archivedUnreadCount || 0,
     timestamp: Date.now(),
   });
 }

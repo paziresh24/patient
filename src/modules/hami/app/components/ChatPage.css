@@ -1,7 +1,6 @@
 /*
  * ChatPage.jsx is styled with Tailwind. What is left here is only what other files rely on:
  *  - .chat-page base (ChatsListPage / ChatsShell / SmartIntakePlaygroundPage / skeleton / settings pages use it)
- *  - the bottom-fade mask on .chat-page__list, which must out-rank ChatsShell.css / performance.css
  */
 
 
@@ -34,37 +33,6 @@
     min-height: 100%;
   }
 }
-
-/* پیام‌ها پیش از رسیدن به ردیف پاسخ سریع و کادر نوشتن کامل محو می‌شوند.
-   فقط ماسک روی خودِ فهرست است (لایه‌ای روی صفحه نیست، پس لمس‌ها آزادند).
-   --compose-height را ChatPage با ResizeObserver از ارتفاع واقعی کادر پایین (با پاسخ‌های سریع) می‌گذارد. */
-.chat-page.chat-page--fade-bottom .chat-page__list {
-  /* نقطه‌ی کاملاً شفاف درست روی لبه‌ی بالای ردیف پاسخ‌های سریع (کادر پایین از --compose-height حدود ۴ پیکسل کوتاه‌تر می‌نشیند) */
-  --fade-clear: calc(var(--compose-height, 120px) - 4px);
-  --fade-zone: 24px;
-
-  /* ته فهرست: آخرین پیام حدود ۱۶ پیکسل بالای پاسخ‌های سریع (حاشیه‌ی خود پیام‌ها ۱۳ پیکسل است) */
-  padding-bottom: calc(var(--fade-clear) + 4px);
-}
-
-/* وقتی تا ته پایین آمده‌ایم، پشت پاسخ‌های سریع پیامی نیست، پس محو لازم نیست و آخرین پیام کامل دیده می‌شود */
-.chat-page.chat-page--fade-bottom .chat-page__list.chat-page__list--at-end {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
-/* دسکتاپ: قاعده‌ی سراسری پنل دسکتاپ (ChatsShell.css) ماسک فهرست را خاموش می‌کند.
-   فقط زیر کلاس بتا، با گزینشگر دقیق‌تر، همان محو موبایل برمی‌گردد. خود قاعده‌ی سراسری دست نخورده. */
-.chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list {
-  /* پنل دسکتاپ فاصله‌ی پایین بیشتری دارد: آخرین پیام همان حدود ۱۶ پیکسل بالای پاسخ‌های سریع */
-  padding-bottom: calc(var(--fade-clear) - 3px);
-
-}
-.chats-shell--split .chats-shell__detail .chat-page.chat-page--fade-bottom .chat-page__list.chat-page__list--at-end {
-  -webkit-mask-image: none;
-  mask-image: none;
-}
-
 
 /* آزمایشی: کد ملی با ویدیوی محافظت‌شده (useDrmTextSpans). روی صفحه عدد دیده می‌شود، در اسکرین‌شات مستطیل سیاه */
 /* trial: the live protected video draws these (hooks/useDrmLiveLayer) */
