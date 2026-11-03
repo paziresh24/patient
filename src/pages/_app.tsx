@@ -35,6 +35,7 @@ import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
+import GlobalAudioHost from "@/modules/hami/app/components/GlobalAudioHost";
 import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
@@ -253,12 +254,14 @@ function MyApp(props: AppProps) {
                 />
               </Head>
               <Hydrate state={pageProps.dehydratedState}>
+                <GlobalAudioHost>
                 <KeepAlivePages
                   router={router}
                   pageInputs={[Component, pageProps]}
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
                 <FloatingBottomNavigation />
+                </GlobalAudioHost>
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
                 <Script

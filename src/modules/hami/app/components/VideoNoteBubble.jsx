@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import classNames from "@/common/utils/classNames";
 import PlayIcon from "../icons/PlayIcon";
 import PauseIcon from "../icons/PauseIcon";
+import { useAudioPlayer } from "../context/AudioPlayerContext";
 
 const SIZE = 220;
 const R = 104; // شعاع حلقه‌ی پیشرفت
@@ -22,7 +23,8 @@ function fmt(sec) {
  * - زمان پایینِ دایره: قبل از پخش مدت، هنگام پخش زمانِ گذشته از کل.
  * - نگه داشتن، منوی پیام (پاسخ، حذف و ...) را باز می‌کند (همان نگه‌داشتنِ MessageList).
  */
-export default function VideoNoteBubble({ url }) {
+export default function VideoNoteBubble({ url, handoffTrack = null }) {
+  const { playTrack } = useAudioPlayer() || {};
   const videoRef = useRef(null);
   const rootRef = useRef(null);
   const pressStartRef = useRef(0);
@@ -64,6 +66,19 @@ export default function VideoNoteBubble({ url }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing]);
+
+  // When the bubble goes away (leaving the page, scrolling the chat off) while the video plays, the
+  // sound carries on in the global player from the same second, so it keeps playing on any page.
+  const handoffRef = useRef({ playing: false, track: null, playTrack: null });
+  handoffRef.current = { playing, track: handoffTrack, playTrack, time: current };
+  useEffect(
+    () => () => {
+      const { playing: wasPlaying, track, playTrack: play, time } = handoffRef.current;
+      if (!wasPlaying || !track || typeof play !== "function") return;
+      play({ ...track, startAt: Number.isFinite(time) ? time : 0 });
+    },
+    []
+  );
 
   const togglePlay = () => {
     const v = videoRef.current;

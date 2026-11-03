@@ -1564,7 +1564,10 @@ export default function MessageAttachments({
           if (validUrl && isVideoNoteAttachment(att)) {
             return (
               <div key={attachmentKey} className={ITEM_BASE}>
-                <VideoNoteBubble url={validUrl} />
+                <VideoNoteBubble
+                  url={validUrl}
+                  handoffTrack={buildAudioTrack(`video-${attachmentKey}`, att, validUrl, cleanFilename)}
+                />
               </div>
             );
           }
