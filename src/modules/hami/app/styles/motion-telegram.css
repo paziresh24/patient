@@ -149,13 +149,6 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .hami-root [role="menuitem"], .hami-root [role="menu"] button { transition: background-color 140ms, scale 120ms var(--tg-smooth); }
 .hami-root [role="menuitem"]:active { scale: 0.97; }
 
-/* empty and error screens drift in, the icon floats a little */
-@keyframes tg-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -6px, 0); }
-}
-.hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg { animation: tg-float 3.6s ease-in-out infinite; }
-
 /* lists inside settings and profile screens rise one by one */
 @keyframes tg-rise-in {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
