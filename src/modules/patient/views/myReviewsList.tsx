@@ -50,8 +50,8 @@ const COPY = {
   deleteToastOk: 'نظر حذف شد.',
   deleteToastFail: 'حذف نظر انجام نشد.',
   deleteModalTitle: 'حذف نظر؟',
-  deleteModalBody: 'نظر از نمایش عمومی برداشته می‌شود؛ تاریخچه حذف نمی‌شود.',
-  deleteConfirm: 'تأیید حذف',
+  deleteModalBody: 'آیا از حذف نظر مطمئن هستید؟',
+  deleteConfirm: 'حذف شود',
   deleteCancel: 'انصراف',
   doctorReply: 'پاسخ پزشک',
 } as const;
