@@ -82,6 +82,8 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 }
 .hami-root button:not(:disabled):active, .hami-root [role="tab"]:active { scale: 0.93; }
 .hami-root .chat-header__btn:active, .hami-root [aria-label="بازگشت"]:active { scale: 0.88; }
+/* the search icon never animates */
+.hami-root button[aria-label="جستجو"], .hami-root button[aria-label="جستجو"]:active { scale: none; transition: none; animation: none; }
 
 /* the inert copy of a block that was just removed (utils/autoEnter.js): it only fades out, nothing of its own may run */
 [data-tg-ghost], [data-tg-ghost] * { animation: none !important; transition: none !important; }
