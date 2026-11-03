@@ -1091,17 +1091,8 @@ export default function TicketsSidebar({
     return () => ro.disconnect();
   }, [active, isSearchOpen, mode]);
 
-  const showProfileBanner =
-    isListLayout &&
-    !isSearchOpen &&
-    !archiveView &&
-    hasAssigneeTicket &&
-    profileSections &&
-    (!profileSections.short ||
-      !profileSections.long ||
-      !profileSections.tags ||
-      !profileSections.links) &&
-    !profileBannerDismissed;
+  // «پروفایل خود را تکمیل کنید» دیگر بالای لیست گفت‌وگوها نشان داده نمی‌شود (مالک، ۱۲ آبان)
+  const showProfileBanner = false;
 
   // const showSmartIntakeBanner =
   //   isListLayout &&
