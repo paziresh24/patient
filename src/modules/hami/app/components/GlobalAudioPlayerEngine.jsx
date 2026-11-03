@@ -76,7 +76,7 @@ export default function GlobalAudioPlayerEngine() {
   }, [wavesurfer, playbackTimeRef, syncCurrentTime]);
 
   const loadAndPlay = useCallback(
-    async (url, rate = 1) => {
+    async (url, rate = 1, startAt = 0) => {
       if (!wavesurfer || !url) return false;
       pendingUrlRef.current = url;
       fetchAbortRef.current?.abort();
@@ -115,6 +115,7 @@ export default function GlobalAudioPlayerEngine() {
         if (typeof rate === "number") {
           wavesurfer.setPlaybackRate(rate);
         }
+        if (startAt > 0) wavesurfer.setTime(startAt);
         await wavesurfer.play();
         if (pendingUrlRef.current !== url) return false;
         updatePlayback({ isLoading: false, isPlaying: true });
@@ -168,7 +169,7 @@ export default function GlobalAudioPlayerEngine() {
     if (lastLoadedPlayerIdRef.current === nowPlaying.playerId) return;
 
     lastLoadedPlayerIdRef.current = nowPlaying.playerId;
-    void loadAndPlay(nowPlaying.url, playbackSpeed);
+    void loadAndPlay(nowPlaying.url, playbackSpeed, nowPlaying.startAt || 0);
   }, [nowPlaying?.playerId, nowPlaying?.url, wavesurfer, playbackSpeed, loadAndPlay]);
 
   useEffect(() => {

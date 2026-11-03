@@ -33,7 +33,7 @@ if (typeof document !== 'undefined') {
 
 export const NativeChatsSkeleton = ({ chatDetail = false, archive = false }: { chatDetail?: boolean; archive?: boolean }) =>
   chatDetail ? (
-    <div className="absolute inset-0 z-10 flex h-full w-full flex-col bg-[#efeff4]" role="status" aria-label="در حال بارگذاری گفت‌وگو" dir="rtl">
+    <div className="absolute inset-0 z-10 flex h-full w-full flex-col bg-[#f2f2f2]" role="status" aria-label="در حال بارگذاری گفت‌وگو" dir="rtl">
       <div className="flex items-center gap-1.5 px-1.5 pb-1 pt-[calc(5px+env(safe-area-inset-top,0px))]">
         <span className="block size-[46px] shrink-0 rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" />
         <span className="flex h-[46px] flex-1 items-center gap-2 rounded-full bg-white ps-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.12)]">

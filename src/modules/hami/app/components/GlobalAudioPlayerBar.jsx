@@ -2,6 +2,7 @@ import { useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "../router";
 import { useAudioPlayer, useSmoothPlaybackTime } from "../context/AudioPlayerContext";
 import { usePointerSeek } from "../utils/usePointerSeek";
+import { highlightMessageWhenReady } from "../utils/goToMessage";
 import UserAvatar from "./UserAvatar";
 import { formatMessageDisplayTime } from "../utils/persianDate";
 import classNames from "@/common/utils/classNames";
@@ -62,16 +63,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
       return;
     }
     navigate(`${base}?m=${encodeURIComponent(nowPlaying.messageId)}`);
-    // صفحه‌ی گفت‌وگو بعد از باز شدن، جای اسکرول ذخیره‌شده را برمی‌گرداند. چند لحظه پیام را وسط نگه می‌داریم.
-    const mid = String(nowPlaying.messageId);
-    let tries = 0;
-    const keep = () => {
-      const el = document.querySelector(`[data-message-id="${CSS.escape(mid)}"]`);
-      if (el) el.scrollIntoView({ block: "center" });
-      tries += 1;
-      if (tries < 12) window.setTimeout(keep, 200);
-    };
-    window.setTimeout(keep, 150);
+    highlightMessageWhenReady(nowPlaying.messageId);
   }, [nowPlaying?.ticketId, nowPlaying?.messageId, location.pathname, navigate]);
 
   const senderName = nowPlaying?.senderName || nowPlaying?.title || "پیام صوتی";
@@ -156,8 +148,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
     return (
       <div
         className={classNames(
-          "global-audio-dock relative z-[5] box-border flex min-h-10 w-full items-center gap-2 overflow-visible border-b border-slate-200 bg-white px-3 py-1",
-          "[.tickets-sidebar__top-overlay_&]:-mx-[10px] [.tickets-sidebar__top-overlay_&]:mt-2 [.tickets-sidebar__top-overlay_&]:mb-0 [.tickets-sidebar__top-overlay_&]:w-[calc(100%+20px)]",
+          "global-audio-dock relative z-[5] mx-2.5 mb-0.5 mt-1.5 box-border flex min-h-11 w-[calc(100%-20px)] items-center gap-2 overflow-hidden rounded-[22px] bg-white px-3 py-1 shadow-[0_1px_4px_rgba(0,0,0,0.14)]",
           playing && "global-audio-dock--playing",
           className
         )}
@@ -215,7 +206,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
         <div
           ref={dockTrackRef}
           className={classNames(
-            "global-audio-dock__seek group absolute inset-x-0 -bottom-3 h-6 cursor-pointer touch-none outline-none",
+            "global-audio-dock__seek group absolute inset-x-3 bottom-0 h-3 cursor-pointer touch-none outline-none",
             dockScrubRatio != null && "global-audio-dock__seek--dragging"
           )}
           role="slider"
@@ -229,12 +220,12 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
           {...dockSeekProps}
         >
           <span
-            className="global-audio-dock__progress pointer-events-none absolute inset-x-0 top-2.5 h-0.5 origin-right bg-primary transition-[height,top] duration-100 group-hover:top-[9.5px] group-hover:h-[3px] group-focus-visible:top-[9.5px] group-focus-visible:h-[3px] [.global-audio-dock__seek--dragging_&]:top-[9.5px] [.global-audio-dock__seek--dragging_&]:h-[3px]"
+            className="global-audio-dock__progress pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-right bg-primary transition-[height] duration-100 group-hover:h-[3px] group-focus-visible:h-[3px] [.global-audio-dock__seek--dragging_&]:h-[3px]"
             style={{ transform: `scaleX(${dockRatio})` }}
             aria-hidden
           />
           <span
-            className="global-audio-dock__thumb pointer-events-none absolute top-1.5 -mr-[5px] h-2.5 w-2.5 rounded-full bg-primary opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 [.global-audio-dock__seek--dragging_&]:opacity-100"
+            className="global-audio-dock__thumb pointer-events-none absolute bottom-[-4px] -mr-[5px] h-2.5 w-2.5 rounded-full bg-primary opacity-0 transition-opacity duration-100 group-hover:opacity-100 group-focus-visible:opacity-100 [.global-audio-dock__seek--dragging_&]:opacity-100"
             style={{ right: `${dockRatio * 100}%` }}
             aria-hidden
           />

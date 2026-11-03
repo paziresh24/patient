@@ -845,7 +845,7 @@ export default function ReplyForm({
   }, [visibleQuickReplies, typedPrefix, slashQuery]);
 
   // لمس پاسخ سریع = فرستادن، مثل تلگرام. متن اول در کادر می‌نشیند و در رندر بعدی فرستاده می‌شود
-  const quickSendRef = useRef(null);
+  const handleSendRef = useRef(null);
   // نگه داشتن انگشت یا کلیک راست روی یک پاسخ سریع: منوی ویرایش و حذف
   const [qrMenu, setQrMenu] = useState(null);
   const [deleteQrTarget, setDeleteQrTarget] = useState(null);
@@ -909,8 +909,8 @@ export default function ReplyForm({
   }, [deleteQrTarget]);
   const insertQuickReplyReplacing = useCallback((qr) => {
     if (!qr?.content) return;
-    quickSendRef.current = qr.content;
-    setText(qr.content);
+    // send straight away: putting the text in the input first made it flash there before the send
+    void handleSendRef.current?.(null, qr.content);
     if (qr.id) {
       fetch(getApiUrl(`/quick-replies/${qr.id}/increment`), { method: "POST", credentials: "include" }).catch(() => {});
     }
@@ -1690,14 +1690,7 @@ export default function ReplyForm({
 
   const composePrepareRef = useRef(false);
 
-  useEffect(() => {
-    if (quickSendRef.current === null || text !== quickSendRef.current) return;
-    quickSendRef.current = null;
-    handleSend();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text]);
-
-  const handleSend = async (e) => {
+  const handleSend = async (e, overrideText) => {
     if (e) e.preventDefault();
     if (!ticketId) return;
     // کیبورد فقط وقتی دوباره باز شود که پیش از ارسال باز بوده؛ بعد از ویس یا فایل، بی‌دلیل بالا نیاید
@@ -1707,7 +1700,7 @@ export default function ReplyForm({
     sendTyping(ticketId, false);
     sendRecording(ticketId, false);
 
-    const content = text.trim();
+    const content = (typeof overrideText === "string" ? overrideText : text).trim();
     if (betaQuickReplyEnabled && aiInsertedRef.current && content) {
       try {
         const key = content.replace(/\s+/g, " ").slice(0, 40);
@@ -2032,6 +2025,13 @@ export default function ReplyForm({
   };
 
   const isAudioMode = isRecording || audioBlob;
+  handleSendRef.current = handleSend;
+  // cancelling an edit leaves nothing of the old message in the input (text or its quote)
+  const cancelEditing = () => {
+    onClearEditing?.();
+    onClearQuote?.();
+    setText("");
+  };
   const isEditing = !!editingMessage?.id;
   const hasFloatingSend =
     Boolean(text.trim()) ||
@@ -2486,7 +2486,7 @@ export default function ReplyForm({
           <button
             type="button"
             className="relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06] before:absolute before:-inset-1 before:content-['']"
-            onClick={onClearEditing}
+            onClick={cancelEditing}
             aria-label="لغو ویرایش"
             title="لغو ویرایش"
           >
@@ -2564,7 +2564,7 @@ export default function ReplyForm({
               className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 active:bg-black/[0.06]"
               onClick={() => {
                 onClearQuote?.();
-                if (editingMessage) onClearEditing?.();
+                if (editingMessage) cancelEditing();
               }}
               title="حذف پاسخ"
               aria-label="حذف پاسخ"

@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 import { useMatch } from "../router";
 import { useDoctorProfile } from "../context/DoctorProfileContext";
-import { AudioPlayerProvider } from "../context/AudioPlayerContext";
-import GlobalAudioPlayerEngine from "./GlobalAudioPlayerEngine";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../utils/pageTitle";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import { useSplitListPaneWidth } from "../hooks/useSplitListPaneWidth";
@@ -79,16 +77,11 @@ export default function ChatsShell({ children }) {
 
   if (!isDesktopSplit) {
     return (
-      <AudioPlayerProvider>
-        <GlobalAudioPlayerEngine />
-        {children}
-      </AudioPlayerProvider>
+      <>{children}</>
     );
   }
 
   return (
-    <AudioPlayerProvider>
-    <GlobalAudioPlayerEngine />
     <div
       ref={shellRef}
       className={cn(
@@ -127,6 +120,5 @@ export default function ChatsShell({ children }) {
         {showDetailOutlet ? children : <ChatsEmptyPane />}
       </main>
     </div>
-    </AudioPlayerProvider>
   );
 }

@@ -1901,8 +1901,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       return;
     }
 
-    // فقط سوایپ به راست (dx>0) را در نظر بگیر
-    if (dx <= 0) {
+    // like Telegram: the bubble slides to the left (towards the middle of the screen for own messages)
+    if (dx >= 0) {
       setSwipeOffset(0);
       return;
     }
@@ -1917,7 +1917,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     }
 
     const MAX_OFFSET = 80;
-    const clamped = Math.min(dx, MAX_OFFSET);
+    const clamped = Math.min(-dx, MAX_OFFSET);
     setSwipeOffset(clamped);
   };
 
@@ -1954,9 +1954,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     // سوایپ به سمت راست برای پاسخ
     if (
       onQuoteMessage &&
-      !touchDidSwipeRef.current &&
       Math.abs(dy) <= 40 &&
-      dx > SWIPE_THRESHOLD
+      -dx > SWIPE_THRESHOLD
     ) {
       const userName =
         message.user?.full_name || message.user?.name || "کاربر";
@@ -2515,6 +2514,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     <div
       className={messageItemClassName}
       data-message-id={message.id ?? message._messageKey}
+      style={onQuoteMessage ? { touchAction: "pan-y" } : undefined}
       onClick={selectionMode ? handleBubbleClick : (e) => outsideBubble(e) && !isMobileMessageInteraction() && handleBubbleMenuClick(e)}
       onContextMenu={(e) => outsideBubble(e) && handleBubbleContextMenu(e)}
       onMouseDown={(e) => outsideBubble(e) && handleBubbleMouseDown(e)}
@@ -2543,8 +2543,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         className={bubbleClassName}
         ref={bubbleRef}
         style={{
-          transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
+          transform: swipeOffset ? `translateX(${-swipeOffset}px)` : undefined,
           transition: swipeOffset ? "none" : "transform 0.16s ease-out",
+          touchAction: onQuoteMessage ? "pan-y" : undefined,
         }}
         onTouchStart={handleBubbleTouchStart}
         onTouchMove={handleBubbleTouchMove}
@@ -2843,7 +2844,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       {onQuoteMessage && swipeOffset > 8 && (
         <div
           // Telegram: a round reply badge in the service colour grows in as the bubble slides
-          className={classNames("pointer-events-none absolute left-2.5 top-1/2 flex h-8 w-8 items-center justify-center rounded-full text-white", SERVICE_CHIP)}
+          className={classNames("pointer-events-none absolute right-2.5 top-1/2 flex h-8 w-8 items-center justify-center rounded-full text-white", SERVICE_CHIP)}
           aria-hidden
           style={{
             opacity: Math.min(swipeOffset / 60, 1),
@@ -3289,6 +3290,17 @@ const MessageList = forwardRef(function MessageList({
       }, 2500);
     }
   }, []);
+
+  // the player bar and the floating video circle send the user to a message and ask for the same
+  // scroll and flash as a tap on the pinned message
+  useEffect(() => {
+    const onHighlight = (e) => {
+      const id = e?.detail?.id;
+      if (id != null) handleQuoteClick(id);
+    };
+    window.addEventListener("hami:highlight-message", onHighlight);
+    return () => window.removeEventListener("hami:highlight-message", onHighlight);
+  }, [handleQuoteClick]);
 
   const handleForwardedSourceClick = useCallback(
     (sourceTicketId, sourceMessageId) => {

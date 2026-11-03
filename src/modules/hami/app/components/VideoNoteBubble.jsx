@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import classNames from "@/common/utils/classNames";
 import PlayIcon from "../icons/PlayIcon";
 import PauseIcon from "../icons/PauseIcon";
+import { useAudioPlayer } from "../context/AudioPlayerContext";
 
 const SIZE = 220;
 const R = 104; // شعاع حلقه‌ی پیشرفت
@@ -22,7 +23,8 @@ function fmt(sec) {
  * - زمان پایینِ دایره: قبل از پخش مدت، هنگام پخش زمانِ گذشته از کل.
  * - نگه داشتن، منوی پیام (پاسخ، حذف و ...) را باز می‌کند (همان نگه‌داشتنِ MessageList).
  */
-export default function VideoNoteBubble({ url }) {
+export default function VideoNoteBubble({ url, handoffTrack = null }) {
+  const { openFloatingVideo, floatingVideo, floatingVideoTimeRef, closeFloatingVideo } = useAudioPlayer() || {};
   const videoRef = useRef(null);
   const rootRef = useRef(null);
   const pressStartRef = useRef(0);
@@ -64,6 +66,79 @@ export default function VideoNoteBubble({ url }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [playing]);
+
+  // The video is either in its bubble or in the small circle, never both:
+  // - it plays and the bubble leaves the screen (scroll, a jump to the pinned message, leaving the page)
+  //   -> it carries on in the circle, like Telegram's;
+  // - the bubble is back on the screen -> the circle goes away and the bubble takes the video over, at the same second.
+  const live = useRef({});
+  live.current = { playing, track: handoffTrack, open: openFloatingVideo, time: current, floatingVideo, takeBack: null };
+  const visibleRef = useRef(false);
+
+  const takeBack = () => {
+    const t = floatingVideoTimeRef?.current || 0;
+    closeFloatingVideo?.();
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = false;
+    try {
+      v.currentTime = t;
+    } catch {
+      /* metadata not ready: starts from the top */
+    }
+    setStarted(true);
+    setCurrent(t);
+    v.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+  };
+  live.current.takeBack = takeBack;
+
+  const handOff = (time) => {
+    const { track, open } = live.current;
+    if (typeof open !== "function") return;
+    open({ ...(track || {}), playerId: track?.playerId || `video-${url}`, url, startAt: Number.isFinite(time) ? time : 0 });
+  };
+
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      visibleRef.current = true;
+      return undefined;
+    }
+    const io = new IntersectionObserver(([entry]) => {
+      visibleRef.current = entry.isIntersecting;
+      const cur = live.current;
+      if (!entry.isIntersecting) {
+        const v = videoRef.current;
+        if (cur.playing && v) {
+          const t = v.currentTime;
+          v.pause();
+          setPlaying(false);
+          handOff(t);
+        }
+      } else if (cur.floatingVideo?.url === url) {
+        cur.takeBack?.();
+      }
+    });
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url]);
+
+  // the circle for this video opened while the bubble is on the screen: take it back at once
+  useEffect(() => {
+    if (floatingVideo?.url === url && visibleRef.current) takeBack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floatingVideo]);
+
+  // the bubble itself goes away while playing (the chat closes): the circle carries it on
+  useEffect(
+    () => () => {
+      const { playing: wasPlaying, time } = live.current;
+      if (wasPlaying) handOff(time);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   const togglePlay = () => {
     const v = videoRef.current;
