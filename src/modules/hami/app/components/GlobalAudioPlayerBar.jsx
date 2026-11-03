@@ -2,6 +2,7 @@ import { useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation } from "../router";
 import { useAudioPlayer, useSmoothPlaybackTime } from "../context/AudioPlayerContext";
 import { usePointerSeek } from "../utils/usePointerSeek";
+import { highlightMessageWhenReady } from "../utils/goToMessage";
 import UserAvatar from "./UserAvatar";
 import { formatMessageDisplayTime } from "../utils/persianDate";
 import classNames from "@/common/utils/classNames";
@@ -62,16 +63,7 @@ export default function GlobalAudioPlayerBar({ className = "" }) {
       return;
     }
     navigate(`${base}?m=${encodeURIComponent(nowPlaying.messageId)}`);
-    // صفحه‌ی گفت‌وگو بعد از باز شدن، جای اسکرول ذخیره‌شده را برمی‌گرداند. چند لحظه پیام را وسط نگه می‌داریم.
-    const mid = String(nowPlaying.messageId);
-    let tries = 0;
-    const keep = () => {
-      const el = document.querySelector(`[data-message-id="${CSS.escape(mid)}"]`);
-      if (el) el.scrollIntoView({ block: "center" });
-      tries += 1;
-      if (tries < 12) window.setTimeout(keep, 200);
-    };
-    window.setTimeout(keep, 150);
+    highlightMessageWhenReady(nowPlaying.messageId);
   }, [nowPlaying?.ticketId, nowPlaying?.messageId, location.pathname, navigate]);
 
   const senderName = nowPlaying?.senderName || nowPlaying?.title || "پیام صوتی";

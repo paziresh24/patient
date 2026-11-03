@@ -3291,6 +3291,17 @@ const MessageList = forwardRef(function MessageList({
     }
   }, []);
 
+  // the player bar and the floating video circle send the user to a message and ask for the same
+  // scroll and flash as a tap on the pinned message
+  useEffect(() => {
+    const onHighlight = (e) => {
+      const id = e?.detail?.id;
+      if (id != null) handleQuoteClick(id);
+    };
+    window.addEventListener("hami:highlight-message", onHighlight);
+    return () => window.removeEventListener("hami:highlight-message", onHighlight);
+  }, [handleQuoteClick]);
+
   const handleForwardedSourceClick = useCallback(
     (sourceTicketId, sourceMessageId) => {
       if (!sourceTicketId) return;
