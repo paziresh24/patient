@@ -5,6 +5,8 @@ const stripQuery = (url?: string) => (url ? url.split('?')[0].split('#')[0] : ur
 // text/semantic search (`?text=`) from a listing. Every other key is dropped. A value is kept only
 // when it matches its allowlist; an unknown value becomes `other`; `text` never keeps its value.
 const OWN_HOST = /^https?:\/\/([a-z0-9-]+\.)*paziresh24\.com(:\d+)?(\/|$)/i;
+// Keep in step with the app: a new ref / sortBy / turn_type value shows up in RUM as `other` until
+// it is added here (observability-es search-stats read these values).
 const KNOWN: Record<string, RegExp | null> = {
   text: null,
   ref: /^(search_suggestion_box|search_suggestion_box_qs|search_landing|profile_substitute_doctor)$/,
