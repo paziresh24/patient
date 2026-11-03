@@ -1,28 +1,42 @@
-// Query values and hashes may carry health data (search text): never send them.
+// Query values and hashes may carry health data (search text): never send them as they are.
 const stripQuery = (url?: string) => (url ? url.split('?')[0].split('#')[0] : url);
 
-// Our own page and request URLs keep the parameter NAMES (values dropped), so analytics can tell
-// a text/semantic search (`?text=`) from a listing. Only these fixed-vocabulary values are kept.
-const KEEP_VALUE = new Set(['ref', 'sortBy', 'freeturn', 'page']);
-const SAFE_KEY = /^[A-Za-z0-9_.[\]-]{1,40}$/;
-const SAFE_VALUE = /^[A-Za-z0-9_.-]{1,64}$/;
+// Our own page and request URLs keep a FIXED set of parameter names, so analytics can tell a
+// text/semantic search (`?text=`) from a listing. Every other key is dropped. A value is kept only
+// when it matches its allowlist; an unknown value becomes `other`; `text` never keeps its value.
+const OWN_HOST = /^https?:\/\/([a-z0-9-]+\.)*paziresh24\.com(:\d+)?(\/|$)/i;
+const KNOWN: Record<string, RegExp | null> = {
+  text: null,
+  ref: /^(search_suggestion_box|search_suggestion_box_qs|search_landing|profile_substitute_doctor)$/,
+  sortBy: /^(default_order|clinic_doctor_popular|clinic_doctor_price|rate)$/,
+  freeturn: /^(0|1|true|false)$/,
+  page: /^\d{1,3}$/,
+  turn_type: /^(consult|book)$/,
+};
 
-const scrubQuery = (query: string) =>
-  query
+const scrubQuery = (query: string) => {
+  const seen = new Set<string>();
+  return query
     .split('&')
     .map((p) => {
       const i = p.indexOf('=');
-      const key = i < 0 ? p : p.slice(0, i);
-      if (!SAFE_KEY.test(key)) return '';
-      const value = i < 0 ? '' : p.slice(i + 1);
-      return KEEP_VALUE.has(key) && SAFE_VALUE.test(value) ? `${key}=${value}` : `${key}=`;
+      if (i <= 0) return '';
+      const key = p.slice(0, i);
+      if (!Object.prototype.hasOwnProperty.call(KNOWN, key) || seen.has(key)) return '';
+      seen.add(key);
+      const allowed = KNOWN[key];
+      if (!allowed) return `${key}=`;
+      const value = p.slice(i + 1);
+      return `${key}=${allowed.test(value) ? value : value ? 'other' : ''}`;
     })
     .filter(Boolean)
     .join('&');
+};
 
-// "https://host/s/?text=…&ref=box#x" → "https://host/s/?text=&ref=box"
+// "https://www.paziresh24.com/s/?text=…&ref=search_suggestion_box&x=1#h" → "…/s/?text=&ref=search_suggestion_box"
+// Any other host: query and hash removed completely.
 const keepQueryKeys = (url?: string) => {
-  if (!url) return url;
+  if (!url || !OWN_HOST.test(url)) return stripQuery(url);
   const noHash = url.split('#')[0];
   const q = noHash.indexOf('?');
   if (q < 0) return noHash;
