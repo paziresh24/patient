@@ -1,6 +1,6 @@
 import { useRouter } from "next/router";
 import { useAudioPlayer, useSmoothPlaybackTime } from "../context/AudioPlayerContext";
-import { toBrowserPath } from "../utils/hamiPaths";
+import { goToMessage } from "../utils/goToMessage";
 import CloseIcon from "@/common/components/icons/close";
 import PlayIcon from "../icons/PlayIcon";
 import PauseIcon from "../icons/PauseIcon";
@@ -25,11 +25,7 @@ export default function GlobalAudioMiniBar() {
 
   const name = nowPlaying.senderName || nowPlaying.title || "پیام صوتی";
   const ratio = duration > 0 ? Math.min(1, Math.max(0, time / duration)) : 0;
-  const openChat = () => {
-    if (!nowPlaying.ticketId) return;
-    const q = nowPlaying.messageId != null ? `?m=${encodeURIComponent(nowPlaying.messageId)}` : "";
-    router.push(`${toBrowserPath(`/chats/${nowPlaying.ticketId}`)}${q}`);
-  };
+  const openChat = () => goToMessage(router, nowPlaying);
   const cycleSpeed = () => {
     const next = VALID_SPEEDS[(VALID_SPEEDS.indexOf(playbackSpeed) + 1) % VALID_SPEEDS.length];
     setPlaybackSpeed?.(next);

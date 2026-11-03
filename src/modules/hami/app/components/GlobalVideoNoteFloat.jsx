@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/router";
+import { goToMessage } from "../utils/goToMessage";
 import { useAudioPlayer } from "../context/AudioPlayerContext";
 import PlayIcon from "../icons/PlayIcon";
 import CloseIcon from "@/common/components/icons/close";
@@ -11,6 +13,7 @@ const EDGE = 8;
 /** A round video message that carries on in a small circle over the site, like Telegram's. Drag it, tap to pause. */
 export default function GlobalVideoNoteFloat() {
   const { floatingVideo, floatingVideoTimeRef, closeFloatingVideo } = useAudioPlayer() || {};
+  const router = useRouter();
   const videoRef = useRef(null);
   const dragRef = useRef(null);
   const [pos, setPos] = useState(null);
@@ -51,13 +54,17 @@ export default function GlobalVideoNoteFloat() {
     if (floatingVideoTimeRef) floatingVideoTimeRef.current = v.currentTime;
     setProgress(v.duration > 0 ? Math.min(1, v.currentTime / v.duration) : 0);
   };
-  const toggle = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) v.play().then(() => setPlaying(true)).catch(() => {});
+  // A tap takes the user back to the message; its bubble then takes the video over at the same second.
+  const openMessage = () => {
+    if (floatingVideo?.ticketId) goToMessage(router, floatingVideo);
     else {
-      v.pause();
-      setPlaying(false);
+      const v = videoRef.current;
+      if (!v) return;
+      if (v.paused) v.play().then(() => setPlaying(true)).catch(() => {});
+      else {
+        v.pause();
+        setPlaying(false);
+      }
     }
   };
   const onPointerDown = (e) => {
@@ -83,7 +90,7 @@ export default function GlobalVideoNoteFloat() {
   const onPointerUp = () => {
     const d = dragRef.current;
     dragRef.current = null;
-    if (d && !d.moved) toggle();
+    if (d && !d.moved) openMessage();
   };
 
   return (
