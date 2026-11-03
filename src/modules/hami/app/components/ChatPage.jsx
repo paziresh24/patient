@@ -4,10 +4,6 @@ import ChatTipBanner from "./ChatTipBanner";
 import ExternalReferralReportModal from "./ExternalReferralReportModal";
 import { getExternalReferralStatus } from "../api/externalReferral";
 import { betaCompactTopEnabled } from "../utils/betaCompactTop";
-import ChatInfoCoachMarks from "./ChatInfoCoachMarks";
-import WhatsNewTips from "./WhatsNewTips";
-import { LEGACY_CHAT_INFO_KEY } from "../onboarding/tips";
-import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { useChatInfo, openChatInfoSheet } from "../utils/chatInfoStore";
 import { useRef, useCallback, useEffect, useLayoutEffect, useState, useMemo } from "react";
 import { CACHE_KEYS, getCacheSync, setCache } from "../utils/appDataCache";
@@ -15,7 +11,7 @@ import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload } from "../api/attachments";
 import { playNewMessageBeep } from "../utils/playNewMessageBeep";
 import { publishLocalTicketListPatch } from "../utils/ticketListUpdate";
-import toast from "react-hot-toast";
+import { showErrorToast, showSuccessToast, showWarningToast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
@@ -31,14 +27,6 @@ import {
   subscribePendingSends,
 } from "../utils/pendingSendQueue";
 import { toUserMessage } from "../utils/userMessage";
-
-function hasSeenLegacyChatInfoTip() {
-  try {
-    return !!localStorage.getItem(LEGACY_CHAT_INFO_KEY);
-  } catch {
-    return false;
-  }
-}
 
 function simpleHash(str) {
   let hash = 0;
@@ -298,6 +286,7 @@ import { buildStarterMessageContent } from "../utils/starterMessage";
 import { useTicket, isPartialTicketCache } from "../hooks/useTicket";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
+import { useSendOnEnter } from "../hooks/useSendOnEnter";
 import { useDrmLiveLayer } from "../hooks/useDrmLiveLayer";
 import MessagesSkeleton from "./MessagesSkeleton";
 import ChatHeader from "./ChatHeader";
@@ -342,7 +331,6 @@ import { isMarhamTicket, isQuickChatTicket, isTicketAssigneeViewer } from "../ut
 import { voiceFileName } from "../utils/voiceFileName";
 import { setTicketPinnedMessage } from "../api/pinnedMessage";
 import OvWelcomeCard from "./OvWelcomeCard";
-import OvPayCard, { OV_AWAITING_PAYMENT_STATUS } from "./OvPayCard";
 import TransferSuggestionCard from "./TransferSuggestionCard";
 import "./ChatPageIndicators.css";
 import "./ChatPage.css";
@@ -356,20 +344,6 @@ import ClockIcon from "../icons/ClockIcon";
 import LockIcon from "../icons/LockIcon";
 import ForwardIcon from "../icons/ForwardIcon";
 import { EmojiText } from "./AppleEmoji";
-
-// react-hot-toast replacements for the old Mantine notification helpers
-function showErrorToast(message) {
-  if (!message) return;
-  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-}
-function showSuccessToast(message) {
-  if (!message) return;
-  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, { duration: 2500 });
-}
-function showWarningToast(message) {
-  if (!message) return;
-  toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-}
 
 const REOPEN_BTN =
   "mt-1 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-primary px-4 text-sm font-medium text-white transition [font-family:inherit] enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70";
@@ -1307,28 +1281,7 @@ export default function ChatPage() {
   const [galleryVideos, setGalleryVideos] = useState([]);
   const [videoIndex, setVideoIndex] = useState(0);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
-  const SEND_ON_ENTER_KEY = "hami_send_on_enter";
-  const [sendOnEnter, setSendOnEnter] = useState(() => {
-    try {
-      const stored = localStorage.getItem(SEND_ON_ENTER_KEY);
-      if (stored === null) return true;
-      return stored === "true";
-    } catch {
-      return true;
-    }
-  });
-
-  const handleToggleSendOnEnter = useCallback(() => {
-    setSendOnEnter((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SEND_ON_ENTER_KEY, String(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
+  const [sendOnEnter, , handleToggleSendOnEnter] = useSendOnEnter();
 
   const handleTicketDataImagesOpen = useCallback((images, startIndex = 0) => {
     if (!Array.isArray(images) || images.length === 0) return;
@@ -1400,7 +1353,17 @@ export default function ChatPage() {
 
         const sendId = m.id != null ? pendingSendIdByRealIdRef.current.get(m.id) : null;
         if (sendId && !m._clientSendId) {
-          next = { ...next, _clientSendId: sendId };
+          // پیوست‌های پیام واقعی شماره‌ی ارسال‌شان را ندارند؛ بدون این، resolveOutboundImagePreview
+          // همه‌شان را شمارهِ صفر فرض می‌کند و همه پیش‌نمایش محلی فایل اول را نشان می‌دهند.
+          next = {
+            ...next,
+            _clientSendId: sendId,
+            attachments: Array.isArray(next.attachments)
+              ? next.attachments.map((att, i) =>
+                  att && typeof att._outboundIndex !== "number" ? { ...att, _outboundIndex: i } : att
+                )
+              : next.attachments,
+          };
         }
         return next;
       });
@@ -2927,25 +2890,6 @@ export default function ChatPage() {
     if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
   }, []);
 
-  // در ته فهرست محو پایین برداشته می‌شود (کلاس روی خود عنصر، بدون رندر دوباره)
-  useEffect(() => {
-    if (!betaCompactTopEnabled) return undefined;
-    const el = listRef.current;
-    if (!el) return undefined;
-    const update = () => {
-      const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight <= 2;
-      el.classList.toggle("chat-page__list--at-end", atEnd);
-    };
-    update();
-    el.addEventListener("scroll", update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => {
-      el.removeEventListener("scroll", update);
-      ro.disconnect();
-    };
-  }, [id, messages?.length]);
-
   // measured before the first paint: the list's padding is right in the first frame (it used to
   // paint with the 120px default and then move the messages)
   useLayoutEffect(() => {
@@ -3237,9 +3181,7 @@ export default function ChatPage() {
   return (
       <div
         ref={chatPageRef}
-        className={classNames("chat-page", {
-          "chat-page--fade-bottom": betaCompactTopEnabled && !showFullSkeleton,
-        })}
+        className="chat-page"
         dir="rtl"
         aria-busy={showFullSkeleton || showMessagesSkeleton || undefined}
         data-selecting={selectionMode ? "" : undefined}
@@ -3342,37 +3284,6 @@ export default function ChatPage() {
             </div>
           );
         })()}
-        {betaWhatsNewEnabled ? (
-          <WhatsNewTips
-            ready={!!ticket}
-            page="chat"
-            ctx={{
-              otherName: String(otherPersonName || "").trim(),
-              // همان شرط سرور برای کد ملی: گیرنده‌ی نوبت ویزیت آنلاین (بخش ۶)
-              isBookingReceiver:
-                Number(ticket?.to_department?.id) === 6 &&
-                ticket?.assignee?.remote_id != null &&
-                Number(ticket?.viewer_remote_id) === Number(ticket.assignee.remote_id),
-            }}
-          />
-        ) : (
-          <>
-            <ChatInfoCoachMarks ready={!!ticket} otherName={otherPersonName} />
-            {/* فقط راهنماهای منتشرشده‌ی «تازه‌ها»؛ بعد از راهنمای قدیمی تا دو پوشش روی هم نیفتد */}
-            <WhatsNewTips
-              onlyReleased
-              ready={!!ticket && hasSeenLegacyChatInfoTip()}
-              page="chat"
-              ctx={{
-                otherName: String(otherPersonName || "").trim(),
-                isBookingReceiver:
-                  Number(ticket?.to_department?.id) === 6 &&
-                  ticket?.assignee?.remote_id != null &&
-                  Number(ticket?.viewer_remote_id) === Number(ticket.assignee.remote_id),
-              }}
-            />
-          </>
-        )}
         {ticket?.pinned_message ? (
           <div className={PINNED_BAR} role="region" aria-label="پیام سنجاق‌شده">
             <button type="button" className={PINNED_MAIN} onClick={jumpToPinnedMessage}>
@@ -3413,67 +3324,6 @@ export default function ChatPage() {
             </button>
           </div>
         )}
-        {showNotificationsBanner && (
-          <div
-            className={NOTIF_BANNER}
-            role="region"
-            aria-label="از دریافت پیام‌های جدید با خبر شوید"
-          >
-            <div className={NOTIF_ICON} aria-hidden="true">
-              <BellIcon className="h-5 w-5" />
-            </div>
-            <p className={NOTIF_TEXT}>
-              از دریافت پیام‌های جدید با خبر شوید
-            </p>
-            <button
-              type="button"
-              className={NOTIF_BTN}
-              onClick={handleEnableNotifications}
-            >
-              فعال‌سازی
-            </button>
-            <button
-              type="button"
-              className={NOTIF_CLOSE}
-              onClick={dismissNotificationsBanner}
-              aria-label="بستن"
-              title="بستن"
-            >
-              <CloseIcon className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        )}
-        {showSmsNotificationsBanner && (
-          <div
-            className={NOTIF_BANNER}
-            role="region"
-            aria-label="خاموش کردن اطلاع‌رسانی پیامکی"
-          >
-            <div className={NOTIF_ICON} aria-hidden="true">
-              <CommentIcon className="h-5 w-5" />
-            </div>
-            <p className={NOTIF_TEXT}>
-              اعلان‌ها روشن است؛ پیامک اطلاع‌رسانی دیگر لازم نیست.
-            </p>
-            <button
-              type="button"
-              className={NOTIF_BTN}
-              onClick={handleDisableSmsNotifications}
-              disabled={smsDisabling}
-            >
-              {smsDisabling ? "..." : "خاموش کردن پیامک"}
-            </button>
-            <button
-              type="button"
-              className={NOTIF_CLOSE}
-              onClick={dismissSmsNotificationsBanner}
-              aria-label="بستن"
-              title="بستن"
-            >
-              <CloseIcon className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        )}
         <ExternalPushPreviewAnchor variant="chat" />
         </div>
         <div className="chat-page__body absolute inset-0 z-[1] overflow-hidden">
@@ -3496,8 +3346,17 @@ export default function ChatPage() {
                 const el = listRef.current;
                 const target = key != null && el ? el.querySelector(`[data-message-id="${key}"]`) : null;
                 if (target) {
-                  const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-                  el.scrollTo({ top: Math.max(0, top - 56), behavior: "smooth" });
+                  // مثل scrollListToEnd: موقعیت را روی فریم‌های بعدی هم دوباره بزن تا اگر
+                  // عکس/آواتار بعد از این لحظه ارتفاع صفحه را عوض کرد، اسکرول وسط راه نماند.
+                  const scrollToTarget = () => {
+                    const top = target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+                    el.scrollTop = Math.max(0, top - 56);
+                  };
+                  scrollToTarget();
+                  requestAnimationFrame(() => {
+                    scrollToTarget();
+                    requestAnimationFrame(scrollToTarget);
+                  });
                   setBetaNewBelow({ count: 0, firstKey: null });
                 } else {
                   scrollToBottom();
@@ -3699,8 +3558,6 @@ export default function ChatPage() {
               />
             ) : showOwnerTrustRestrictedMessage ? (
               <OwnerTrustRestrictedNotice />
-            ) : ticket?.ticket_status === OV_AWAITING_PAYMENT_STATUS ? (
-            <OvPayCard ticketId={id} />
             ) : online ? (
             // a list stub says nothing about reopen rules, restrictions or payment yet: the composer
             // holds its place but can't be typed in, so text can't be lost when the real data replaces it

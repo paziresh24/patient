@@ -25,6 +25,7 @@ export default function AnnouncementTicketRow({ ticket, rowClassName, previewCla
       role="button"
       tabIndex={0}
       data-chat-row
+      data-ticket-row-id={ticket.id}
       aria-disabled={disabled || undefined}
       className={cn(
         rowClassName,

@@ -6,7 +6,7 @@ import Loading from "@/common/components/atom/loading";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createStory, fetchStoryPostCapability } from "../api/stories";
 import { fetchAuthMe, getUserRemoteId } from "../api/authMe";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import { SettingsActionRow, SettingsButton, SettingsInput, SettingsSection } from "@/common/components/settings/settingsList";

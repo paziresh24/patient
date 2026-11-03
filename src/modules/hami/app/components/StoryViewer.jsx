@@ -9,7 +9,7 @@ import { useUserProfileModal } from "../context/UserProfileModalContext";
 import { usePresence } from "../context/PresenceContext";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { resolveStoryPlaylist, buildStoryViewerNavQuery } from "../utils/storyPlaylist";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Loading from "@/common/components/atom/loading";
 import Modal from "@/common/components/atom/modal";

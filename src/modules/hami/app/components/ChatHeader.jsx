@@ -8,14 +8,13 @@ import { toBrowserPath } from "../utils/hamiPaths";
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { openChatInfoSheet, useChatInfo } from "../utils/chatInfoStore";
 import { betaCompactTopEnabled } from "../utils/betaCompactTop";
-import { betaWhatsNewEnabled } from "../utils/betaWhatsNew";
 import { createPortal } from "react-dom";
 import { useNavigate } from "../router";
 import { leaveChat } from "../utils/chatReturn";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { CACHE_KEYS, getCacheSync, setCache } from "../utils/appDataCache";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import { SettingsButton, SettingsInput } from "@/common/components/settings/settingsList";
@@ -943,7 +942,6 @@ export default function ChatHeader({
                 ref={moreBtnRef}
                 type="button"
                 className={classNames("chat-header__btn--more relative", HEADER_BTN)}
-                data-vardast-available={betaWhatsNewEnabled && vardast.available ? "1" : undefined}
                 onClick={() => {
                   const next = !moreMenuOpen;
                   if (next) updateMenuPosition();

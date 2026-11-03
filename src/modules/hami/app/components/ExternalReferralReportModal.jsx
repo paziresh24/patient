@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { reportExternalReferral } from "../api/externalReferral";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import { SettingsSection } from "@/common/components/settings/settingsList";
 import { toUserMessage } from "../utils/userMessage";
 import AppSheetModal from "./AppSheetModal";

@@ -29,7 +29,7 @@ import { isVideoNoteAttachment } from "../utils/videoNote";
 import { getApiUrl } from "../api/client";
 import { shareOrDownloadBlob } from "../utils/fileShare";
 import FileShareButton from "./FileShareButton";
-import toast from "react-hot-toast";
+import { showErrorToast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import RefreshIcon from "@/common/components/icons/refresh";
@@ -41,10 +41,6 @@ import VideoIcon from "../icons/VideoIcon";
 import FileIcon from "../icons/FileIcon";
 import MusicIcon from "../icons/MusicIcon";
 
-const showErrorToast = (message) => {
-  if (!message) return;
-  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-};
 
 /* Error panel + its buttons (marker classes kept: MessageList.jsx closest(), index.css, beta-flat look them up) */
 const ERR_STATE =

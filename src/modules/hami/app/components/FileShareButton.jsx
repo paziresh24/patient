@@ -4,7 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import classNames from "@/common/utils/classNames";

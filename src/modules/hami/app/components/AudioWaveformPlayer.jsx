@@ -5,7 +5,7 @@ import { usePointerSeek } from "../utils/usePointerSeek";
 import AudioToTextIcon from "./AudioToTextIcon";
 import UploadProgressRing from "./UploadProgressRing";
 import { useAudioDuration } from "../utils/audioDurationProbe";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import FileShareButton from "./FileShareButton";

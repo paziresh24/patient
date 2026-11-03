@@ -4,7 +4,7 @@
  * Tailwind scans this file, so every class below is real literal text.
  */
 
-import toast from "react-hot-toast";
+import { toast } from "../../utils/notifications";
 import cn from "@/common/utils/classNames";
 import { toUserMessage } from "../../utils/userMessage";
 

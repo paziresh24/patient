@@ -23,7 +23,6 @@ import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
-import { listToastOptions } from "../utils/ticketChatActions";
 import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
@@ -35,13 +34,13 @@ import {
   loadTicketsArchiveCache,
   saveTicketsArchiveCache,
 } from "../utils/ticketsSidebarLocalCache";
+import { findTopVisibleTicketRow, readTicketsListAnchor, saveTicketsListAnchor } from "../utils/ticketsListScrollMemory";
 import { isBrowserOffline } from "../utils/offline";
 import PillTabs from "./PillTabs";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
-import { showErrorToast } from "../utils/notifications";
-import toast from "react-hot-toast";
+import { showErrorToast, showSnackbar } from "../utils/notifications";
 import cn from "@/common/utils/classNames";
 import { betaArchiveEnabled } from "../utils/betaArchive";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
@@ -58,7 +57,8 @@ import { toUserMessage } from "../utils/userMessage";
 const ICON_BTN =
   "flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-700 transition-colors duration-150 enabled:active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-60";
 const ARCHIVE_ROW =
-  "flex w-full cursor-pointer items-center gap-3 border-0 border-b border-solid border-slate-100 bg-white px-4 py-2.5 text-start font-[inherit] text-[15px] text-slate-900 active:bg-slate-50";
+  // the same size and padding as a chat row (avatar 52px), so the archive row does not look smaller than the chats under it
+  "flex min-h-[70px] w-full cursor-pointer items-center gap-[var(--chat-list-item-gap,10px)] border-0 border-b border-solid border-slate-100 bg-white px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start font-[inherit] text-[15px] text-slate-900 active:bg-slate-50";
 // Block (not flex column): flex + overflow scroll lets rows shrink/skip paint on Chrome mobile with content-visibility.
 // The end padding clears the floating bottom nav (--hami-bottom-inset, set by the /_/chats page).
 const LIST_SCROLL =
@@ -219,6 +219,7 @@ export default function TicketsSidebar({
   const hasMoreRef = useRef(true);
   const pageRef = useRef(1);
   const cachedTicketsShownRef = useRef(false);
+  const restoredListScrollRef = useRef(false);
   const [tickets, setTickets] = useState([]);
   const ticketsRef = useRef(tickets);
   ticketsRef.current = tickets;
@@ -384,6 +385,43 @@ export default function TicketsSidebar({
     if (archiveViewRef.current) void saveTicketsArchiveCache(list, more, pageNum);
     else saveTicketsToStorage(list, more, pageNum);
   }, []);
+
+  // برگشتن از یک گفتگو به لیست، مثل تلگرام: همان‌جایی که بودیم، نه بالای لیست.
+  // لنگر همان تیکتی است که بالای دید بود، نه یک عدد خامِ اسکرول — چون ردیف‌های
+  // بالای لیست (مثلاً خبرِ اطلاع‌رسانی) ممکن است با تأخیر لود شوند و جا را عوض کنند.
+  // لیست اول از کش محلی رنده می‌شود و چند لحظه بعد با پاسخ تازه‌ی سرور دوباره مرتب
+  // می‌شود؛ پس تا ۲ ثانیه‌ی اول با هر تغییر لیست دوباره لنگر را اعمال می‌کنیم.
+  const restoreDeadlineRef = useRef(0);
+  useEffect(() => {
+    if (isSearchOpen || restoredListScrollRef.current) return undefined;
+    const anchor = readTicketsListAnchor();
+    if (!anchor) {
+      restoredListScrollRef.current = true;
+      return undefined;
+    }
+    if (!restoreDeadlineRef.current) restoreDeadlineRef.current = Date.now() + 2000;
+    let cancelled = false;
+    let timeoutId = null;
+    const tryRestore = () => {
+      if (cancelled) return;
+      const el = listRef.current;
+      const row = el?.querySelector(`[data-ticket-row-id="${anchor.ticketId}"]`);
+      if (el && row) {
+        const listTop = el.getBoundingClientRect().top;
+        el.scrollTop += row.getBoundingClientRect().top - listTop - anchor.offset;
+      }
+      if (Date.now() > restoreDeadlineRef.current) {
+        restoredListScrollRef.current = true;
+        return;
+      }
+      timeoutId = setTimeout(tryRestore, 120);
+    };
+    tryRestore();
+    return () => {
+      cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
+    };
+  }, [isSearchOpen, displayTickets]);
 
   const persistTickets = useCallback((nextTickets) => {
     saveList(nextTickets, hasMoreRef.current, pageRef.current);
@@ -668,26 +706,17 @@ export default function TicketsSidebar({
     const text = toArchive
       ? items.length > 1 ? `${n} گفت‌وگو بایگانی شد` : "بایگانی شد"
       : items.length > 1 ? `${n} گفت‌وگو از بایگانی بیرون آمد` : "از بایگانی بیرون آمد";
-    toast(
-      (t) => (
-        <span className="flex w-full items-center gap-3">
-          <span>{text}</span>
-          <button
-            type="button"
-            className="relative ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary before:absolute before:-inset-x-2 before:-inset-y-3"
-            onClick={() => {
-              undone = true;
-              restore(items);
-              items.forEach((x) => send(x, !toArchive));
-              toast.dismiss(t.id);
-            }}
-          >
-            برگرداندن
-          </button>
-        </span>
-      ),
-      { ...listToastOptions(), duration: 4000 }
-    );
+    showSnackbar(text, {
+      duration: 4000,
+      action: {
+        label: "برگرداندن",
+        onClick: () => {
+          undone = true;
+          restore(items);
+          items.forEach((x) => send(x, !toArchive));
+        },
+      },
+    });
   }, []);
 
   // one chat from the menu: the same instant move and undo as many
@@ -918,7 +947,10 @@ export default function TicketsSidebar({
 
   const handleListScroll = useCallback(() => {
     const el = listRef.current;
-    if (!el || loading) return;
+    if (!el) return;
+    const anchor = findTopVisibleTicketRow(el);
+    if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
+    if (loading) return;
     if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const nearBottom = scrollHeight - clientHeight <= scrollTop + SCROLL_LOAD_THRESHOLD;
@@ -957,6 +989,8 @@ export default function TicketsSidebar({
   }, [fetchTickets, markLoadMoreFailed]);
 
   const handleSelectTicket = (ticketId) => {
+    const anchor = listRef.current ? findTopVisibleTicketRow(listRef.current) : null;
+    if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
     noteChatOpenedFromList();
     if (betaListFilter === "unread") setReadInUnreadTab((prev) => new Set(prev).add(ticketId));
     navigate(`/chats/${ticketId}`);
@@ -1046,17 +1080,8 @@ export default function TicketsSidebar({
     return () => ro.disconnect();
   }, [active, isSearchOpen, mode]);
 
-  const showProfileBanner =
-    isListLayout &&
-    !isSearchOpen &&
-    !archiveView &&
-    hasAssigneeTicket &&
-    profileSections &&
-    (!profileSections.short ||
-      !profileSections.long ||
-      !profileSections.tags ||
-      !profileSections.links) &&
-    !profileBannerDismissed;
+  // «پروفایل خود را تکمیل کنید» دیگر بالای لیست گفت‌وگوها نشان داده نمی‌شود (مالک، ۱۲ آبان)
+  const showProfileBanner = false;
 
   // const showSmartIntakeBanner =
   //   isListLayout &&
@@ -1156,7 +1181,7 @@ export default function TicketsSidebar({
         )} */}
         {betaArchiveEnabled && !isSearchOpen && !archiveView && betaListFilter === "all" && archivedCount > 0 && (
           <button type="button" className={ARCHIVE_ROW} onClick={enterArchive}>
-            <span className="flex size-12 flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500" aria-hidden>
+            <span className="flex size-[52px] flex-none items-center justify-center rounded-full bg-slate-100 text-slate-500" aria-hidden>
               <ArchiveIcon className="h-6 w-6" />
             </span>
             <span className="flex-1 font-medium">بایگانی‌شده‌ها</span>
