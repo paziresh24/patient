@@ -98,6 +98,10 @@ export function AudioPlayerProvider({ children }) {
     duration: 0,
   });
   const [playbackSpeed, setPlaybackSpeedState] = useState(readStoredSpeed);
+  // A round video message that was playing when its bubble went away: it carries on in a small circle.
+  const [floatingVideo, setFloatingVideo] = useState(null);
+  const floatingVideoTimeRef = useRef(0);
+  const closeFloatingVideo = useCallback(() => setFloatingVideo(null), []);
 
   useEffect(() => {
     nowPlayingRef.current = nowPlaying;
@@ -186,9 +190,20 @@ export function AudioPlayerProvider({ children }) {
     engineRef.current?.seek?.(clamped);
   }, []);
 
+  const openFloatingVideo = useCallback(
+    (track) => {
+      if (!track?.url) return;
+      stopPlayback();
+      floatingVideoTimeRef.current = track.startAt || 0;
+      setFloatingVideo(track);
+    },
+    [stopPlayback]
+  );
+
   const playTrack = useCallback(
     (track) => {
       if (!track?.playerId || !track?.url) return;
+      setFloatingVideo(null);
 
       const prev = currentRef.current;
       if (
@@ -303,6 +318,10 @@ export function AudioPlayerProvider({ children }) {
         playback,
         playbackSpeed,
         setPlaybackSpeed,
+        floatingVideo,
+        floatingVideoTimeRef,
+        openFloatingVideo,
+        closeFloatingVideo,
       }}
     >
       {children}

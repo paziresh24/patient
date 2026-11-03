@@ -5,10 +5,11 @@ import { AudioPlayerProvider, useAudioPlayer } from "../context/AudioPlayerConte
 
 // The sound engine (wavesurfer) is heavy: it loads only on the messenger pages or once something plays.
 const Engine = dynamic(() => import("./GlobalAudioPlayerEngine"), { ssr: false });
+const VideoFloat = dynamic(() => import("./GlobalVideoNoteFloat"), { ssr: false });
 const MiniBar = dynamic(() => import("./GlobalAudioMiniBar"), { ssr: false });
 
 function Inner() {
-  const { nowPlaying } = useAudioPlayer() || {};
+  const { nowPlaying, floatingVideo } = useAudioPlayer() || {};
   const { pathname } = useRouter();
   const onMessenger = pathname.startsWith("/_/");
   const hasTrack = !!nowPlaying?.url;
@@ -22,6 +23,7 @@ function Inner() {
     <>
       {engineMounted ? <Engine /> : null}
       {hasTrack && !onMessenger ? <MiniBar /> : null}
+      {floatingVideo ? <VideoFloat /> : null}
     </>
   );
 }

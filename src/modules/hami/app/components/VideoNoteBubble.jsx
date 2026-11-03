@@ -24,7 +24,7 @@ function fmt(sec) {
  * - نگه داشتن، منوی پیام (پاسخ، حذف و ...) را باز می‌کند (همان نگه‌داشتنِ MessageList).
  */
 export default function VideoNoteBubble({ url, handoffTrack = null }) {
-  const { playTrack } = useAudioPlayer() || {};
+  const { openFloatingVideo, floatingVideo, floatingVideoTimeRef, closeFloatingVideo } = useAudioPlayer() || {};
   const videoRef = useRef(null);
   const rootRef = useRef(null);
   const pressStartRef = useRef(0);
@@ -67,18 +67,38 @@ export default function VideoNoteBubble({ url, handoffTrack = null }) {
     return () => cancelAnimationFrame(raf);
   }, [playing]);
 
-  // When the bubble goes away (leaving the page, scrolling the chat off) while the video plays, the
-  // sound carries on in the global player from the same second, so it keeps playing on any page.
-  const handoffRef = useRef({ playing: false, track: null, playTrack: null });
-  handoffRef.current = { playing, track: handoffTrack, playTrack, time: current };
+  // When the bubble goes away (leaving the page, scrolling the chat off) while the video plays, it
+  // carries on in a small circle over the site, like Telegram's.
+  const handoffRef = useRef({});
+  handoffRef.current = { playing, track: handoffTrack, open: openFloatingVideo, time: current };
   useEffect(
     () => () => {
-      const { playing: wasPlaying, track, playTrack: play, time } = handoffRef.current;
-      if (!wasPlaying || !track || typeof play !== "function") return;
-      play({ ...track, startAt: Number.isFinite(time) ? time : 0 });
+      const { playing: wasPlaying, track, open, time } = handoffRef.current;
+      if (!wasPlaying || typeof open !== "function") return;
+      open({ ...(track || {}), playerId: track?.playerId || `video-${url}`, url, startAt: Number.isFinite(time) ? time : 0 });
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
+
+  // Coming back to the chat takes the circle back into its bubble, at the same second.
+  useEffect(() => {
+    if (!floatingVideo || floatingVideo.url !== url) return;
+    const t = floatingVideoTimeRef?.current || 0;
+    closeFloatingVideo?.();
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = false;
+    try {
+      v.currentTime = t;
+    } catch {
+      /* metadata not ready: starts from the top */
+    }
+    setStarted(true);
+    setCurrent(t);
+    v.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const togglePlay = () => {
     const v = videoRef.current;
