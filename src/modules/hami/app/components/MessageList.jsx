@@ -2514,6 +2514,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     <div
       className={messageItemClassName}
       data-message-id={message.id ?? message._messageKey}
+      style={onQuoteMessage ? { touchAction: "pan-y" } : undefined}
       onClick={selectionMode ? handleBubbleClick : (e) => outsideBubble(e) && !isMobileMessageInteraction() && handleBubbleMenuClick(e)}
       onContextMenu={(e) => outsideBubble(e) && handleBubbleContextMenu(e)}
       onMouseDown={(e) => outsideBubble(e) && handleBubbleMouseDown(e)}
