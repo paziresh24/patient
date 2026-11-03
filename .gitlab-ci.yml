@@ -91,6 +91,9 @@ auto-merge-safe:
     # (یعنی کارِ بقیه‌ی تیم‌ها روی این کدبیسِ مشترک) اصلاً تحتِ تأثیر قرار نمی‌گیرند.
     - job: search-e2e
       optional: true
+    # DR-43 area-page unit specs: same scoped pattern — if it ran, it must be green.
+    - job: dr43-area-unit
+      optional: true
   rules:
     # same condition as ai-review (it `needs:` it): no review, so nothing to auto-merge either
     - if: $CI_MERGE_REQUEST_IID && $CI_COMMIT_MESSAGE !~ /\[skip ai-review\]/
@@ -274,6 +277,10 @@ ci-app-image:
         - src/styles/plasmicRadixBaseCss.ts
         - e2e/**/*
         - playwright.config.ts
+        # — dr43-area-unit (runs jest inside this image; must never need a skipped producer) —
+        - jest.config.js
+        - jest.setup.js
+        - src/pages/api/sitemap-areas*
 
 # DR-08 §۱۲ — گاردِ «کدِ سنگین در chunkِ initial».
 #
@@ -324,6 +331,77 @@ initial-chunks:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
+
+# DR-43 product gate — neighbourhood (area) listing pages.
+# Product card: ghane docs/dev-requests/dr-43-tehran-district-listing-pages.md
+# (gitlab.paziresh24.com/ebrahim-ghane/ghane).
+#
+# Why: until this job no jest ran in this pipeline, so the DR-43 unit specs below were never
+# executed on an MR. They pin real incidents: crawlable area links lost after hydration (the
+# Plasmic seo-box swap), the profile area link kept 24h after the kill switch (cache), filter
+# links carrying city_id, and the areas sitemap content. Without a gate a change that breaks
+# area pages merges green.
+#
+# How: no npm install here. The job runs *as* the shared ci-$SHA image (same pattern as
+# initial-chunks: Kubernetes image pull, no dind), whose /app/node_modules is the full
+# `npm ci` tree of this commit's lockfile, devDependencies included (jest, testing-library).
+# node_modules is linked into the checkout so jest reads this MR's own sources. NODE_ENV=test
+# because the image sets NODE_ENV=production (React's act() refuses production builds).
+# Every path below is also in ci-app-image's changes, so `needs` never points at a skipped job.
+# In auto-merge-safe it is `optional: true` (like search-e2e): when it runs it must be green;
+# MRs that do not touch these paths never see it.
+# Local equivalent: npx jest --ci <the spec files below>
+dr43-area-unit:
+  stage: perf
+  interruptible: true
+  needs:
+    - job: ci-app-image
+  variables:
+    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
+    NODE_ENV: "test"
+  image:
+    name: "$PATIENT_CI_IMAGE"
+    pull_policy: if-not-present
+  timeout: 10m
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - runner_configuration_error
+      - stuck_or_timeout_failure
+      - api_failure
+      - unknown_failure
+    # job_execution_timeout deliberately absent: a hanging spec must fail once, not three times.
+  script:
+    - ln -sfn /app/node_modules node_modules
+    - >-
+      npx jest --ci --maxWorkers=2 --json --outputFile=jest-dr43.json
+      src/modules/profile/functions/getDoctorAreaLinks.spec.ts
+      src/modules/search/components/filters/advancedSearch/sections/radio/areaFilter.spec.tsx
+      src/modules/search/functions/areaNotFound.spec.ts
+      src/modules/search/functions/areaPages.spec.ts
+      src/modules/search/functions/areasSitemap.spec.ts
+      src/modules/search/hooks/useFilterChangeAreaReset.spec.tsx
+      src/modules/search/view/areaLinks/areaLinks.spec.tsx
+      src/modules/search/view/areaNotFound/areaNotFound.spec.tsx
+      src/modules/search/view/seoBox/seoBoxAreaLinks.spec.tsx
+      src/modules/search/view/seoBox/seoBoxAreaLinksPlasmic.spec.tsx
+      src/pages/api/sitemap-areas.spec.ts
+    # Paths are OR-ed patterns: a renamed/deleted spec would silently drop out and the rest
+    # would still pass. Fail unless all 11 suites actually ran.
+    - node -e "const r=require('./jest-dr43.json'); if (r.numTotalTestSuites !== 11) { console.error('dr43-area-unit expected 11 suites, ran ' + r.numTotalTestSuites); process.exit(1); } console.log('suites=' + r.numTotalTestSuites + ' tests=' + r.numTotalTests)"
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+      changes:
+        - src/modules/search/**/*
+        # whole profile module, not just getDoctorAreaLinks*: it imports functions/boundedCache.ts
+        # (the cache behind the 24h-after-kill-switch incident), unmocked in its spec.
+        - src/modules/profile/**/*
+        - src/pages/api/sitemap-areas*
+        - src/pages/s/**/*
+        - jest.config.js
+        - jest.setup.js
+        - package.json
 # NOTE: do NOT add resource_group: patient-dind here.
 # 2026-09-20: that serialized every owner MR behind main/next and made
 # people wait on each other. Fat :latest pull is gone; EmptyDir 35Gi +
