@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { fixMojibake } from "../utils/fixMojibake";
 import { getCachedImage, setCachedImage } from "../utils/imageCache";
 import { fetchAttachmentBlob, getHttpSourceUrl } from "../utils/fetchAttachmentBlob";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";

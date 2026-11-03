@@ -9,7 +9,7 @@ import Switch from "@/common/components/atom/switch";
 import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from "@/common/components/settings/settingsList";
 import { Link, useNavigate } from "../router";
 import { openConfirmModal } from "../utils/modals";
-import toast from "react-hot-toast";
+import { showErrorToast, showSuccessToast, showWarningToast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import ExpandIcon from "../icons/ExpandIcon";
 import FileAddIcon from "../icons/FileAddIcon";
@@ -32,20 +32,6 @@ import { cancelTicketBooking } from "../api/cancelBooking";
 import { fetchPatientInsurance } from "../api/patientInsurance";
 
 const MAX_TAG_VALUE_LENGTH = 100;
-
-// پیام‌های کوتاه با react-hot-toast (جایگزین Mantine notifications)
-function showSuccessToast(message) {
-  if (!message) return;
-  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, { duration: 2500 });
-}
-function showErrorToast(message) {
-  if (!message) return;
-  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-}
-function showWarningToast(message) {
-  if (!message) return;
-  toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500, icon: "⚠" });
-}
 
 // کلاس‌هایی که برای چشمک زدنِ چیپِ تطبیق‌داده‌شده با classList اضافه/حذف می‌شوند
 // (ticket-data-tags__chip--highlight-blink نشانه است؛ بقیه Tailwind هستند)

@@ -2,7 +2,7 @@ import { useRef, useEffect, useCallback, useState } from "react";
 import { createPortal } from "react-dom";
 import { fixMojibake } from "../utils/fixMojibake";
 import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 import classNames from "@/common/utils/classNames";
 import { shareOrDownloadBlob } from "../utils/fileShare";

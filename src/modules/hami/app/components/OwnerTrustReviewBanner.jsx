@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { showErrorToast, showSuccessToast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
@@ -85,10 +85,10 @@ export default function OwnerTrustReviewBanner({ ticketId, reviewState, onVoteSu
     setSubmitting(true);
     try {
       await submitOwnerTrustVote(ticketId, { option_id: optionId, comment });
-      toast.success("رأی شما با موفقیت ثبت شد.");
+      showSuccessToast("رأی شما با موفقیت ثبت شد.");
       onVoteSubmitted?.();
     } catch (error) {
-      toast.error(toUserMessage(error?.message, "ثبت رأی ناموفق بود."));
+      showErrorToast(toUserMessage(error?.message, "ثبت رأی ناموفق بود."));
     } finally {
       setSubmitting(false);
     }

@@ -23,7 +23,6 @@ import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
-import { listToastOptions } from "../utils/ticketChatActions";
 import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
@@ -41,8 +40,7 @@ import PillTabs from "./PillTabs";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
-import { showErrorToast } from "../utils/notifications";
-import toast from "react-hot-toast";
+import { showErrorToast, showSnackbar } from "../utils/notifications";
 import cn from "@/common/utils/classNames";
 import { betaArchiveEnabled } from "../utils/betaArchive";
 import { usePullToRefresh } from "../hooks/usePullToRefresh";
@@ -708,26 +706,17 @@ export default function TicketsSidebar({
     const text = toArchive
       ? items.length > 1 ? `${n} گفت‌وگو بایگانی شد` : "بایگانی شد"
       : items.length > 1 ? `${n} گفت‌وگو از بایگانی بیرون آمد` : "از بایگانی بیرون آمد";
-    toast(
-      (t) => (
-        <span className="flex w-full items-center gap-3">
-          <span>{text}</span>
-          <button
-            type="button"
-            className="relative ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary before:absolute before:-inset-x-2 before:-inset-y-3"
-            onClick={() => {
-              undone = true;
-              restore(items);
-              items.forEach((x) => send(x, !toArchive));
-              toast.dismiss(t.id);
-            }}
-          >
-            برگرداندن
-          </button>
-        </span>
-      ),
-      { ...listToastOptions(), duration: 4000 }
-    );
+    showSnackbar(text, {
+      duration: 4000,
+      action: {
+        label: "برگرداندن",
+        onClick: () => {
+          undone = true;
+          restore(items);
+          items.forEach((x) => send(x, !toArchive));
+        },
+      },
+    });
   }, []);
 
   // one chat from the menu: the same instant move and undo as many

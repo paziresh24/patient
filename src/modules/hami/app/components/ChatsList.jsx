@@ -31,14 +31,12 @@ import {
   confirmCloseTicket,
   confirmDeleteTicket,
   refreshTicketsList,
-  listToastOptions,
 } from "../utils/ticketChatActions";
 import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList, getPreview } from "../utils/chatListPreview.js";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
 import "../utils/betaComposer"; // ظاهر طرح تازه، همان جای قبلی تا ترتیب CSS عوض نشود
 import GlassLoadIndicator from "./GlassLoadIndicator";
-import toast from "react-hot-toast";
 import cn from "@/common/utils/classNames";
 import ArchiveIcon from "../icons/ArchiveIcon";
 import ImageIcon from "../icons/ImageIcon";
@@ -58,7 +56,7 @@ import CheckIcon from "@/common/components/icons/check";
 import EditIcon from "@/common/components/icons/edit";
 import AnnouncementTicketRow from "./AnnouncementTicketRow";
 import { bulkSetTicketsSeen } from "../utils/ticketSeenBulk";
-import { showErrorToast } from "../utils/notifications";
+import { showErrorToast, showSnackbar } from "../utils/notifications";
 import { toUserMessage } from "../utils/userMessage";
 
 const PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
@@ -878,24 +876,7 @@ function ChatsListContent({
       if (seen) return;
       const n = list.length.toLocaleString("fa-IR");
       const text = list.length > 1 ? `${n} گفت‌وگو خوانده‌نشده شد` : "خوانده‌نشده شد";
-      toast.success(
-        (t) => (
-          <span className="flex w-full items-center gap-3">
-            <span>{text}</span>
-            <button
-              type="button"
-              className="relative ms-auto cursor-pointer border-0 bg-transparent font-semibold text-primary [font-family:inherit] before:absolute before:-inset-x-2 before:-inset-y-3"
-              onClick={() => {
-                toast.dismiss(t.id);
-                setTicketsSeen(list, true);
-              }}
-            >
-              برگرداندن
-            </button>
-          </span>
-        ),
-        { ...listToastOptions(), duration: 4000 }
-      );
+      showSnackbar(text, { duration: 4000, action: { label: "برگرداندن", onClick: () => setTicketsSeen(list, true) } });
     } catch (err) {
       showErrorToast(toUserMessage(err?.message, "انجام نشد. دوباره تلاش کنید."));
       refreshTicketsList();

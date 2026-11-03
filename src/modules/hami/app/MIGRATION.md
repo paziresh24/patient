@@ -18,7 +18,7 @@ contract for everyone working on it. Keep it up to date.
    text-start text-end` and `rtl:`/`ltr:` variants over left/right. The root has `dir="rtl"`.
 5. **Mantine is on its way out.** Replace `Button, ActionIcon, Menu, Modal, TextInput, Textarea, Switch, Loader,
    Tooltip, Popover` with the site's atoms (`@/common/components/atom/{button,modal,switch,textField,loading,menu,...}`)
-   or plain elements + Tailwind. Notifications → `react-hot-toast` (`toast`), which the site already mounts.
+   or plain elements + Tailwind. Notifications → `utils/notifications` (a quiet Telegram-style snackbar on top of the site's react-hot-toast).
    Modals opened through `@mantine/modals` → the site's `modal` / `sheetDialog` atoms. Do this per component you
    convert; the providers in `HamiApp.jsx` are removed last, by the owner of that file.
 6. **Dynamic values** stay inline (`style={{ '--x': ... }}`) and are read in Tailwind as `[var(--x)]`.

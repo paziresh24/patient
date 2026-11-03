@@ -11,7 +11,7 @@ import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload } from "../api/attachments";
 import { playNewMessageBeep } from "../utils/playNewMessageBeep";
 import { publishLocalTicketListPatch } from "../utils/ticketListUpdate";
-import toast from "react-hot-toast";
+import { showErrorToast, showSuccessToast, showWarningToast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
@@ -344,20 +344,6 @@ import ClockIcon from "../icons/ClockIcon";
 import LockIcon from "../icons/LockIcon";
 import ForwardIcon from "../icons/ForwardIcon";
 import { EmojiText } from "./AppleEmoji";
-
-// react-hot-toast replacements for the old Mantine notification helpers
-function showErrorToast(message) {
-  if (!message) return;
-  toast.error(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-}
-function showSuccessToast(message) {
-  if (!message) return;
-  toast.success(typeof message === "string" ? toUserMessage(message, "انجام شد.") : message, { duration: 2500 });
-}
-function showWarningToast(message) {
-  if (!message) return;
-  toast(typeof message === "string" ? toUserMessage(message) : message, { duration: 3500 });
-}
 
 const REOPEN_BTN =
   "mt-1 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-primary px-4 text-sm font-medium text-white transition [font-family:inherit] enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70";

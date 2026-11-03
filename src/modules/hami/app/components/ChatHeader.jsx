@@ -14,7 +14,7 @@ import { leaveChat } from "../utils/chatReturn";
 import { useDesktopSplitLayout } from "../hooks/useMediaQuery";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { CACHE_KEYS, getCacheSync, setCache } from "../utils/appDataCache";
-import toast from "react-hot-toast";
+import { toast } from "../utils/notifications";
 import classNames from "@/common/utils/classNames";
 import Modal from "@/common/components/atom/modal";
 import { SettingsButton, SettingsInput } from "@/common/components/settings/settingsList";
