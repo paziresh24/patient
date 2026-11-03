@@ -19,7 +19,7 @@ export const RefundDestinationChoice = ({ choice }: RefundDestinationChoiceProps
     {
       id: 'wallet',
       title: 'برگشت به کیف پول',
-      hint: 'وجه پرداختی همان لحظهٔ لغو به کیف پول شما برمی‌گردد و برای نوبت بعدی قابل استفاده است.',
+      hint: 'وجه پرداختی به کیف پول شما برمی‌گردد و برای نوبت بعدی قابل استفاده است.',
     },
   ];
 
