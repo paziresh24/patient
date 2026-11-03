@@ -3338,67 +3338,6 @@ export default function ChatPage() {
             </button>
           </div>
         )}
-        {showNotificationsBanner && (
-          <div
-            className={NOTIF_BANNER}
-            role="region"
-            aria-label="از دریافت پیام‌های جدید با خبر شوید"
-          >
-            <div className={NOTIF_ICON} aria-hidden="true">
-              <BellIcon className="h-5 w-5" />
-            </div>
-            <p className={NOTIF_TEXT}>
-              از دریافت پیام‌های جدید با خبر شوید
-            </p>
-            <button
-              type="button"
-              className={NOTIF_BTN}
-              onClick={handleEnableNotifications}
-            >
-              فعال‌سازی
-            </button>
-            <button
-              type="button"
-              className={NOTIF_CLOSE}
-              onClick={dismissNotificationsBanner}
-              aria-label="بستن"
-              title="بستن"
-            >
-              <CloseIcon className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        )}
-        {showSmsNotificationsBanner && (
-          <div
-            className={NOTIF_BANNER}
-            role="region"
-            aria-label="خاموش کردن اطلاع‌رسانی پیامکی"
-          >
-            <div className={NOTIF_ICON} aria-hidden="true">
-              <CommentIcon className="h-5 w-5" />
-            </div>
-            <p className={NOTIF_TEXT}>
-              اعلان‌ها روشن است؛ پیامک اطلاع‌رسانی دیگر لازم نیست.
-            </p>
-            <button
-              type="button"
-              className={NOTIF_BTN}
-              onClick={handleDisableSmsNotifications}
-              disabled={smsDisabling}
-            >
-              {smsDisabling ? "..." : "خاموش کردن پیامک"}
-            </button>
-            <button
-              type="button"
-              className={NOTIF_CLOSE}
-              onClick={dismissSmsNotificationsBanner}
-              aria-label="بستن"
-              title="بستن"
-            >
-              <CloseIcon className="h-4 w-4" aria-hidden />
-            </button>
-          </div>
-        )}
         <ExternalPushPreviewAnchor variant="chat" />
         </div>
         <div className="chat-page__body absolute inset-0 z-[1] overflow-hidden">
