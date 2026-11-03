@@ -199,10 +199,6 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .hami-root [aria-label="پیوست فایل"], .hami-root [aria-label="افزودن پیوست"] { transition: rotate 220ms var(--tg-spring), scale 130ms var(--tg-smooth), background-color 160ms; }
 .hami-root [aria-label="پیوست فایل"]:active { rotate: 45deg; }
 
-/* the writing field lights up softly while you type */
-.hami-root form .order-1.min-w-0.flex-1 { transition: box-shadow 260ms var(--tg-smooth), background-color 200ms; }
-.hami-root form:has(textarea:focus) .order-1.min-w-0.flex-1 { box-shadow: 0 0 0 2px rgba(59, 99, 255, 0.16), 0 6px 18px rgba(59, 99, 255, 0.12); }
-
 /* the recording dot beats, the mic button breathes while a voice is being recorded */
 @keyframes tg-beat {
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -246,8 +242,6 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .hami-root [role="menu"] > *:nth-child(5) { animation-delay: 100ms; }
 .hami-root [role="menu"] > *:nth-child(n + 6) { animation-delay: 125ms; }
 
-/* the text field breathes when focused */
-.hami-root textarea { transition: box-shadow 200ms, background-color 200ms; }
 
 /* smooth, deliberate scrolling for jumps */
 .chat-page__list { scroll-behavior: auto; overscroll-behavior: contain; }

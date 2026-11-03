@@ -2302,8 +2302,10 @@ export default function ReplyForm({
               <span className="shrink-0 text-xs text-primary">ارسال</span>
             </button>
           </div>
-        ) : !typedPrefix && uploadedFiles.length === 0 ? (
-          <>
+        ) : uploadedFiles.length === 0 ? (
+          // while text is typed the row keeps its height (hidden, not removed): when the box empties after a
+          // send the bar must not grow 40px, which shifted the whole list a few times
+          <div className={cn(typedPrefix && "invisible pointer-events-none")} aria-hidden={typedPrefix ? true : undefined}>
           {/* its line is kept while the list is on the way: on a first load the starters are the likely answer */}
           {(starterChips.length > 0 || (!quickRepliesLoaded && !quickRepliesUnavailable)) && (
             <div className={cn("mx-3 mb-0.5 text-[11.5px] text-slate-500", starterChips.length === 0 && "invisible")}>پاسخ‌های پیشنهادی — با یک لمس مال شما می‌شوند</div>
@@ -2386,7 +2388,7 @@ export default function ReplyForm({
               </button>
             ))}
           </div>
-          </>
+          </div>
         ) : null
       )}
       <Modal isOpen={!!qrMenu} onClose={() => setQrMenu(null)} title={qrMenu?.shortcut} name="reply-quick-reply-menu" bodyClassName="!py-1">
@@ -2943,16 +2945,11 @@ export default function ReplyForm({
                 )}
                 aria-hidden={!primaryActionIsSend}
               >
-                {/* Telegram: a paper plane (pointing the way the text runs), a tick when saving an edit */}
-                {isEditing ? (
-                  <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
-                ) : (
-                  <svg className="h-[22px] w-[22px] -scale-x-100" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-                    <path d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8Z" />
-                  </svg>
-                )}
+                {/* the same arrow as the Hami site (hami-front) */}
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M12 19V5" />
+                  <path d="M5 12l7-7 7 7" />
+                </svg>
               </span>
             </>
           )}
