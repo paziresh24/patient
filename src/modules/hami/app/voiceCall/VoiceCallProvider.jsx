@@ -38,6 +38,7 @@ import { installAudioUnlock, startRingtone, stopRingtone, unlockAudio } from "./
 import { TAB_ID, openTabSync } from "./tabSync";
 import { CALL_RING_TIMEOUT_MS, VoiceCallContext, openSafeCall as openSafeCallEvent } from "./voiceCallContext";
 import VoiceCallOverlay from "./VoiceCallOverlay";
+import { isNewAppShell } from "@/common/utils/newAppShell";
 import { toUserMessage } from "../utils/userMessage";
 
 const IDLE = { phase: "idle", autoAnswer: false, peerAvatar: "" };
@@ -148,6 +149,23 @@ function routeNativeAudio(to) {
     leavingForApp = true;
     window.setTimeout(() => { leavingForApp = false; }, 3000);
     window.location.href = `p24push://call/route?tag=${encodeURIComponent(tag)}&to=${encodeURIComponent(to)}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+
+/**
+ * تماس‌گیرنده اعلان زنگ نمی‌گیرد و تگ p24call ندارد؛ پس بلندگو/مسیر صدا/قطع از اپ برایش کار نمی‌کرد.
+ * حالا سرور بعد از پاسخ، اعلان «در حال تماس» را برای او هم می‌فرستد و اپ تماس نیتیو را می‌سازد؛
+ * تگ آن اعلان همین است (باید با nativeCallTagFor در hami-backend یکی بماند).
+ */
+function adoptNativeTagForCaller(callId) {
+  if (callId == null || nativeCallTag()) return false;
+  try {
+    if (!isNewAppShell()) return false;
+    window.sessionStorage.setItem(NATIVE_TAG_KEY, `call:hami-${Number(callId)}`);
     return true;
   } catch {
     return false;
@@ -1102,6 +1120,17 @@ export default function VoiceCallProvider({ children }) {
       // ignore
     }
   }, [update]);
+
+
+  // تماس‌گیرنده: وقتی وصل شد، تگ تماس نیتیو اپ را برداریم تا بلندگو/مسیر صدا/قطع برای او هم کار کند
+  const callerNativeStartedRef = useRef(null);
+  useEffect(() => {
+    if (state.phase !== "active" || state.direction !== "out") return;
+    const id = state.call?.id;
+    if (id == null || callerNativeStartedRef.current === id) return;
+    callerNativeStartedRef.current = id;
+    if (adoptNativeTagForCaller(id)) update({ speakerSupported: true });
+  }, [state.phase, state.direction, state.call?.id, update]);
 
   const resumeAudio = useCallback(() => {
     unlockAudio();
