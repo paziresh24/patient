@@ -1954,7 +1954,6 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     // سوایپ به سمت راست برای پاسخ
     if (
       onQuoteMessage &&
-      !touchDidSwipeRef.current &&
       Math.abs(dy) <= 40 &&
       dx > SWIPE_THRESHOLD
     ) {
@@ -2545,6 +2544,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         style={{
           transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
           transition: swipeOffset ? "none" : "transform 0.16s ease-out",
+          touchAction: onQuoteMessage ? "pan-y" : undefined,
         }}
         onTouchStart={handleBubbleTouchStart}
         onTouchMove={handleBubbleTouchMove}
