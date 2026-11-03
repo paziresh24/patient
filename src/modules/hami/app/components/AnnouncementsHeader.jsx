@@ -30,7 +30,7 @@ export const TOP_OVERLAY_CLASS =
   "pointer-events-none absolute inset-x-0 top-0 z-20 before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-6 before:top-0 before:z-0 before:bg-[linear-gradient(to_bottom,rgba(239,239,244,0.85),rgba(239,239,244,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]";
 
 /** پوسته‌ی همه‌ی صفحه‌های اطلاع‌رسانی: همان زمینه‌ی گفت‌وگو. */
-export const ANNOUNCEMENTS_PAGE_CLASS = "relative h-full w-full overflow-hidden bg-[#efeff4] text-slate-900";
+export const ANNOUNCEMENTS_PAGE_CLASS = "relative h-full w-full overflow-hidden bg-[#f2f2f2] text-slate-900";
 
 /** متنِ وسط‌چینِ «اجازه ندارید / پیدا نشد» */
 export const SUBPAGE_DENIED_CLASS = "mt-6 self-center text-center text-[13px] text-slate-500";

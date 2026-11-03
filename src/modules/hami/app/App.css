@@ -1,8 +1,8 @@
 /* App layout – full viewport with centered window on wide screens */
-/* The shell is the same flat grey as the chat, settings and the screens' skeleton (#efeff4): the old
+/* The shell is the same flat grey as the chat, settings and the screens' skeleton (#f2f2f2): the old
    blue-violet glow showed through on stories / health record and flashed between screens. */
 .app-layout {
-  --app-shell-bg: #efeff4;
+  --app-shell-bg: #f2f2f2;
   --app-shell-glow-a: none;
   --app-shell-glow-b: none;
   min-height: 100dvh;

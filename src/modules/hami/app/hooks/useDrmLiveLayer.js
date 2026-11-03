@@ -338,7 +338,7 @@ export function useDrmLiveLayer(rootRef, enabled = process.env.NODE_ENV !== "pro
         return L;
       };
 
-      const groundColor = getComputedStyle(root).backgroundColor || "#efeff4";
+      const groundColor = getComputedStyle(root).backgroundColor || "#f2f2f2";
       const draw = (L, prevL) => {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = groundColor; // between bubbles the video shows the chat's own ground
