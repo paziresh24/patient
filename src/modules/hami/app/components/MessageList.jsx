@@ -1901,8 +1901,8 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       return;
     }
 
-    // فقط سوایپ به راست (dx>0) را در نظر بگیر
-    if (dx <= 0) {
+    // like Telegram: the bubble slides to the left (towards the middle of the screen for own messages)
+    if (dx >= 0) {
       setSwipeOffset(0);
       return;
     }
@@ -1917,7 +1917,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     }
 
     const MAX_OFFSET = 80;
-    const clamped = Math.min(dx, MAX_OFFSET);
+    const clamped = Math.min(-dx, MAX_OFFSET);
     setSwipeOffset(clamped);
   };
 
@@ -1955,7 +1955,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     if (
       onQuoteMessage &&
       Math.abs(dy) <= 40 &&
-      dx > SWIPE_THRESHOLD
+      -dx > SWIPE_THRESHOLD
     ) {
       const userName =
         message.user?.full_name || message.user?.name || "کاربر";
@@ -2542,7 +2542,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
         className={bubbleClassName}
         ref={bubbleRef}
         style={{
-          transform: swipeOffset ? `translateX(${swipeOffset}px)` : undefined,
+          transform: swipeOffset ? `translateX(${-swipeOffset}px)` : undefined,
           transition: swipeOffset ? "none" : "transform 0.16s ease-out",
           touchAction: onQuoteMessage ? "pan-y" : undefined,
         }}
@@ -2843,7 +2843,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       {onQuoteMessage && swipeOffset > 8 && (
         <div
           // Telegram: a round reply badge in the service colour grows in as the bubble slides
-          className={classNames("pointer-events-none absolute left-2.5 top-1/2 flex h-8 w-8 items-center justify-center rounded-full text-white", SERVICE_CHIP)}
+          className={classNames("pointer-events-none absolute right-2.5 top-1/2 flex h-8 w-8 items-center justify-center rounded-full text-white", SERVICE_CHIP)}
           aria-hidden
           style={{
             opacity: Math.min(swipeOffset / 60, 1),
