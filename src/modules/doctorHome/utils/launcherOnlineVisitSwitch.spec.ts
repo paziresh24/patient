@@ -31,54 +31,58 @@ beforeEach(() => {
 });
 
 describe('toggleOnlineVisitFromLauncher', () => {
-  it('موفق → وضعیت read-back سرور برمی‌گردد (روشن)', async () => {
-    mockToggle.mockResolvedValue(1);
+  it('روشن‌کردن همیشه از مسیر گارد لوتولی؛ PATCH قدیمی اصلاً صدا زده نمی‌شود', async () => {
+    mockEnableGuarded.mockResolvedValue({ allowed: true, can_booking: '1' });
     await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(true);
-    expect(mockToggle).toHaveBeenCalledWith('uc-1', 0);
+    expect(mockEnableGuarded).toHaveBeenCalledWith('uc-1');
+    expect(mockToggle).not.toHaveBeenCalled();
     expect(mockToastSuccess).toHaveBeenCalled();
   });
 
-  it('موفق در خاموش‌کردن → خاموش', async () => {
-    mockToggle.mockResolvedValue(0);
-    await expect(toggleOnlineVisitFromLauncher('uc-1', false)).resolves.toBe(false);
-    expect(mockToggle).toHaveBeenCalledWith('uc-1', 1);
-  });
-
-  it('۴۰۹ گارد + مسیر گارد allowed:false → سوییچ خاموش و دلیل «چت باز» در توست', async () => {
-    mockToggle.mockRejectedValue(conflict409());
+  it('چت باز بی‌پاسخ (allowed:false) → سوییچ خاموش و دلیل «چت باز» در توست', async () => {
     mockEnableGuarded.mockResolvedValue({ allowed: false, open_count: 2, chats: [{ ticket_id: 1 }, { ticket_id: 2 }] });
-
     await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
-    expect(mockEnableGuarded).toHaveBeenCalledWith('uc-1');
     expect(mockToastError).toHaveBeenCalledTimes(1);
     expect(String(mockToastError.mock.calls[0][0])).toContain('چت');
     expect(mockToastSuccess).not.toHaveBeenCalled();
   });
 
-  it('۴۰۹ و چت‌ها در این فاصله جواب گرفتند (allowed:true) → روشن با read-back', async () => {
-    mockToggle.mockRejectedValue(conflict409());
-    mockEnableGuarded.mockResolvedValue({ allowed: true, can_booking: '1' });
-
-    await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(true);
-    expect(mockToastSuccess).toHaveBeenCalled();
+  it('قفل پلکان (allowed:false + locked_until) → توست «تا … غیرفعال است»، نه پیام مبهم', async () => {
+    const until = new Date(Date.now() + 3 * 3600 * 1000).toISOString();
+    mockEnableGuarded.mockResolvedValue({ allowed: false, open_count: 0, chats: [], locked_until: until });
+    await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
+    const msg = String(mockToastError.mock.calls[0][0]);
+    expect(msg).toContain('غیرفعال است');
+    expect(msg).toContain('به‌طور خودکار فعال می‌شود');
+    expect(msg).not.toBe('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
   });
 
-  it('۴۰۹ و شکست مسیر گارد → خاموش و دلیل فارسی ۴۰۹', async () => {
-    mockToggle.mockRejectedValue(conflict409());
-    mockEnableGuarded.mockRejectedValue(new Error('network'));
+  it('allowed:false بی چت و بی قفل → پیام عمومی', async () => {
+    mockEnableGuarded.mockResolvedValue({ allowed: false, open_count: 0, chats: [] });
+    await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
+    expect(mockToastError).toHaveBeenCalledWith('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
+  });
 
+  it('شکست مسیر گارد → خاموش و دلیل فارسی ۴۰۹ اگر بود', async () => {
+    mockEnableGuarded.mockRejectedValue(conflict409());
     await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
     expect(mockToastError).toHaveBeenCalledWith(DETAIL);
   });
 
-  it('خطای دیگر (۵۰۰) هنگام روشن‌کردن → به وضعیت قبلی (خاموش) برمی‌گردد', async () => {
-    mockToggle.mockRejectedValue(Object.assign(new Error('500'), { response: { status: 500 } }));
+  it('خطای شبکه هنگام روشن‌کردن → خاموش و پیام عمومی', async () => {
+    mockEnableGuarded.mockRejectedValue(new Error('network'));
     await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
-    expect(mockEnableGuarded).not.toHaveBeenCalled();
     expect(mockToastError).toHaveBeenCalledWith('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
   });
 
-  it('خطای دیگر هنگام خاموش‌کردن → روشن می‌ماند', async () => {
+  it('خاموش‌کردن موفق → خاموش (سوییچ قدیمی با وضعیت فعلی ۱)', async () => {
+    mockToggle.mockResolvedValue(0);
+    await expect(toggleOnlineVisitFromLauncher('uc-1', false)).resolves.toBe(false);
+    expect(mockToggle).toHaveBeenCalledWith('uc-1', 1);
+    expect(mockEnableGuarded).not.toHaveBeenCalled();
+  });
+
+  it('خطا هنگام خاموش‌کردن → روشن می‌ماند', async () => {
     mockToggle.mockRejectedValue(new Error('network'));
     await expect(toggleOnlineVisitFromLauncher('uc-1', false)).resolves.toBe(true);
   });
@@ -86,5 +90,6 @@ describe('toggleOnlineVisitFromLauncher', () => {
   it('بدون user_center_id → هیچ فراخوانی، وضعیت قبلی', async () => {
     await expect(toggleOnlineVisitFromLauncher(undefined, true)).resolves.toBe(false);
     expect(mockToggle).not.toHaveBeenCalled();
+    expect(mockEnableGuarded).not.toHaveBeenCalled();
   });
 });

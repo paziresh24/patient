@@ -100,6 +100,8 @@ export type OnlineVisitGuardResponse = {
   future_count?: number;
   can_booking?: number | string;
   verified?: boolean;
+  /** دورهٔ پلکان جریمه (ISO): با allowed:false و chats:[] — «تا … غیرفعال است» */
+  locked_until?: string | null;
 };
 
 /** فعال‌سازی با گارد: چت بازِ بی‌پاسخ داشت → allowed:false + جدول چت‌ها (هیچ تغییری نمی‌کند) */

@@ -7,12 +7,9 @@ import moment from 'jalali-moment';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  deleteBooksAfterDeactiveOnlineVisit,
   deleteBooksAfterDeactiveOnlineVisitGuarded,
   disableOnlineVisitGuarded,
   enableOnlineVisitGuarded,
-  getOnlineVisitCountAfterDeactivation,
-  toggleCanBooking,
   useOnlineVisitStatus,
   useSetOnlineVisitStatus,
   type OnlineVisitGuardChat,
@@ -25,7 +22,7 @@ import { useSheetRoute } from '../hooks/useSheetRoute';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { useSelectedDateStore } from '../store/selectedDate';
 import { sendDoctorHomeEvent } from '../utils/analytics';
-import { useOvBookingGuardEnabled } from '../utils/ovBookingGuardFlag';
+import { formatOvLockUntil, lockedUntilMessage } from '../utils/ovLockUntil';
 import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { formatDoctorCenterAddressHint, formatDoctorCenterName, getType1ClinicCenters, hasOnlineVisitCenter, isType1Center, ONLINE_VISIT_CENTER_ID, shouldShowClinicSection, shouldShowOnlineVisitSection, getOnlineVisitCenter } from '../utils/centers';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
@@ -213,10 +210,6 @@ const ActionSheetList = ({
 
 const SETTINGS_SCENT = 'ساعات کاری، مرخصی، تعرفه';
 
-/** ۴۰۹ لوتولی روی مسیر قدیمی = پزشکِ مشمول گارد با چت بازِ بی‌پاسخ */
-const isHttpConflict = (err: unknown): boolean =>
-  typeof err === 'object' && err !== null && (err as { response?: { status?: unknown } }).response?.status === 409;
-
 /** آیکون‌های شیت گارد — عین OnlineVisitToggle نلسون‌فرانت */
 const GuardCloseIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
@@ -347,8 +340,11 @@ export const FeedActionsSection = ({
   const setOnlineVisitStatus = useSetOnlineVisitStatus();
 
   // --- ov-booking-guard (پیایلوت: دکتر بیگی — همان سوییچ «مراجعین من» در نلسون‌فرانت) ---
-  const ovGuardEnabled = useOvBookingGuardEnabled();
-  const [guardBlocked, setGuardBlocked] = useState<{ openCount: number; chats: OnlineVisitGuardChat[] } | null>(null);
+  const [guardBlocked, setGuardBlocked] = useState<{
+    openCount: number;
+    chats: OnlineVisitGuardChat[];
+    lockedUntil?: string;
+  } | null>(null);
   const [guardPending, setGuardPending] = useState<'enable' | 'disable' | null>(null);
   const [futureBooks, setFutureBooks] = useState<number | null>(null);
   const [isCancellingBooks, setIsCancellingBooks] = useState(false);
@@ -366,18 +362,19 @@ export const FeedActionsSection = ({
    * چت بازِ بی‌پاسخ ⇒ هیچ تغییری نکرده‌ایم و شیت جدول چت‌ها؛ وگرنه read-back سرور ملاک است.
    * خطای شبکه به فراخواننده پرتاب می‌شود.
    */
-  const runGuardedEnable = async (userCenterId: string, source?: 'legacy_409') => {
+  const runGuardedEnable = async (userCenterId: string) => {
     const res = await enableOnlineVisitGuarded(userCenterId);
     if (res.allowed === false) {
       const chats = res.chats ?? [];
       const openCount = Number(res.open_count ?? chats.length ?? 0);
-      setGuardBlocked({ openCount, chats });
+      const lockedUntil = res.locked_until || undefined;
+      setGuardBlocked({ openCount, chats, lockedUntil });
       sendDoctorHomeEvent(userId, 'online_visit_guard_blocked', {
         user_center_id: userCenterId,
         open_count: openCount,
         chats_count: chats.length,
         linked_count: chats.filter(chat => Boolean(chat.book_id)).length,
-        ...(source ? { source } : {}),
+        locked: Boolean(lockedUntil),
       });
       sendDoctorHomeEvent(userId, 'online_visit_toggle', {
         is_on: false,
@@ -397,42 +394,6 @@ export const FeedActionsSection = ({
   const handleToggle = async (checked: boolean) => {
     if (!onlineVisit?.userCenterId || guardBusy || isOnlineVisitInitialLoading) return;
     const userCenterId = onlineVisit.userCenterId;
-
-    if (!ovGuardEnabled) {
-      setGuardPending(checked ? 'enable' : 'disable');
-      try {
-        let futureCount = 0;
-        if (!checked) {
-          try {
-            futureCount = await getOnlineVisitCountAfterDeactivation(userCenterId);
-          } catch {
-            toast.error('دریافت نوبت‌های آینده انجام نشد — دوباره تلاش کنید');
-            return;
-          }
-        }
-        const next = await toggleCanBooking(userCenterId, isActive ? 1 : 0);
-        setOnlineVisitStatus(userCenterId, next);
-        showToggleToast(next === 1);
-        sendDoctorHomeEvent(userId, 'online_visit_toggle', { is_on: next === 1 });
-        if (!checked && next !== 1 && futureCount > 0) setFutureBooks(futureCount);
-      } catch (err) {
-        // ۴۰۹ هنگام فعال‌سازی = لوتولی این پزشک را مشمول قانون چت باز می‌داند (فلگ از فهرست
-        // پویای سرور خبر ندارد). بدنهٔ ۴۰۹ مسیر قدیمی جدول چت‌ها را ندارد؛ همان مسیر گارد
-        // پرسیده می‌شود تا پزشک شیت چت‌ها را ببیند، نه توست عمومی (تصمیم مالک ۲۰۲۶-۱۰-۲۵).
-        if (checked && isHttpConflict(err)) {
-          try {
-            await runGuardedEnable(userCenterId, 'legacy_409');
-          } catch {
-            toast.error('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
-          }
-          return;
-        }
-        toast.error('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
-      } finally {
-        setGuardPending(null);
-      }
-      return;
-    }
 
     // مسیر گارد (لوتولی)
     setGuardPending(checked ? 'enable' : 'disable');
@@ -454,6 +415,8 @@ export const FeedActionsSection = ({
       setGuardPending(null);
     }
   };
+
+  const guardLockLabel = guardBlocked?.lockedUntil ? formatOvLockUntil(guardBlocked.lockedUntil) : null;
 
   const handleDismissGuardBlock = () => {
     if (guardBlocked) {
@@ -480,10 +443,7 @@ export const FeedActionsSection = ({
     if (!onlineVisit?.userCenterId || isCancellingBooks) return;
     setIsCancellingBooks(true);
     try {
-      const deleteBooks = ovGuardEnabled
-        ? deleteBooksAfterDeactiveOnlineVisitGuarded
-        : deleteBooksAfterDeactiveOnlineVisit;
-      await deleteBooks(onlineVisit.userCenterId);
+      await deleteBooksAfterDeactiveOnlineVisitGuarded(onlineVisit.userCenterId);
       toast.success('نوبت‌ها با موفقیت لغو شدند.');
       setFutureBooks(null);
       sendDoctorHomeEvent(userId, 'online_visit_cancel_books', { user_center_id: onlineVisit.userCenterId });
@@ -721,11 +681,17 @@ export const FeedActionsSection = ({
                 </button>
               </header>
               <div className="ov-guard-sheet-body">
-                <OnlineVisitGuardChats
-                  chats={guardBlocked.chats}
-                  openCount={guardBlocked.openCount}
-                  onChatClick={handleGuardChatClick}
-                />
+                {guardLockLabel ? (
+                  <p className="online-visit-guard-lead" dir="rtl">
+                    {lockedUntilMessage(guardLockLabel)}
+                  </p>
+                ) : (
+                  <OnlineVisitGuardChats
+                    chats={guardBlocked.chats}
+                    openCount={guardBlocked.openCount}
+                    onChatClick={handleGuardChatClick}
+                  />
+                )}
               </div>
             </section>
           </div>,

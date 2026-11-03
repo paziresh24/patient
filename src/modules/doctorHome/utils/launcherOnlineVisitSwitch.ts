@@ -1,5 +1,6 @@
 import toast from 'react-hot-toast';
 import { enableOnlineVisitGuarded, toggleCanBooking } from '../apis/onlineVisit';
+import { formatOvLockUntil, lockedUntilMessage } from './ovLockUntil';
 
 // سوییچ ویزیت آنلاین ویجت لانچر (Plasmic: PlasmicLauncherBlocksWidgetsNelson).
 // قبلاً PATCH را می‌زد و پاسخ را دور می‌ریخت: سوییچ optimistic «فعال» می‌ماند حتی وقتی لوتولی
@@ -13,9 +14,6 @@ const DISABLED_TOAST =
   'ویزیت آنلاین شما «غیرفعال» شد. در زمانی که قادر به پاسخگویی به بیماران در راس زمان نوبت بیمار هستید وضعیت ویزیت آنلاین خود را «فعال» کنید.';
 
 type HttpErrorLike = { response?: { status?: unknown; data?: unknown } };
-
-const httpStatus = (err: unknown): unknown =>
-  typeof err === 'object' && err !== null ? (err as HttpErrorLike).response?.status : undefined;
 
 /** دلیل فارسی ۴۰۹ لوتولی ({errors:[{detail}]}) — اگر نبود undefined */
 const conflictDetail = (err: unknown): string | undefined => {
@@ -39,30 +37,33 @@ export async function toggleOnlineVisitFromLauncher(
   const previous = !checked;
   if (!userCenterId) return previous;
 
-  try {
-    // سرویس سوییچ است: وضعیت «فعلی» را می‌گیرد و برعکسش می‌کند؛ read-back ملاک است
-    const next = (await toggleCanBooking(userCenterId, previous ? 1 : 0)) === 1;
-    toast.success(next ? ENABLED_TOAST : DISABLED_TOAST);
-    return next;
-  } catch (err) {
-    if (checked && httpStatus(err) === 409) {
-      // لوتولی پزشک را مشمول قانون چت باز می‌داند؛ بدنهٔ ۴۰۹ جدول چت‌ها را ندارد ⇒ همان مسیر گارد
-      try {
-        const res = await enableOnlineVisitGuarded(userCenterId);
-        if (res.allowed === false) {
-          const openCount = Number(res.open_count ?? res.chats?.length ?? 0);
-          toast.error(openCount > 0 ? blockedMessage(openCount) : conflictDetail(err) ?? GENERIC_ERROR);
-          return false;
-        }
-        const next = Number(res.can_booking ?? 1) === 1;
-        if (next) toast.success(ENABLED_TOAST);
-        else toast.error(GENERIC_ERROR);
-        return next;
-      } catch {
-        toast.error(conflictDetail(err) ?? GENERIC_ERROR);
+  if (checked) {
+    // فعال‌سازی همیشه از مسیر گارد لوتولی (فول‌رول‌اوت ۱۴۰۵/۰۸/۱۲: همهٔ پزشکان ویزیت آنلاین زیر قانون چت بی‌پاسخ‌اند)
+    try {
+      const res = await enableOnlineVisitGuarded(userCenterId);
+      if (res.allowed === false) {
+        const lockLabel = res.locked_until ? formatOvLockUntil(res.locked_until) : null;
+        const openCount = Number(res.open_count ?? res.chats?.length ?? 0);
+        if (lockLabel) toast.error(lockedUntilMessage(lockLabel));
+        else toast.error(openCount > 0 ? blockedMessage(openCount) : GENERIC_ERROR);
         return false;
       }
+      const next = Number(res.can_booking ?? 1) === 1;
+      if (next) toast.success(ENABLED_TOAST);
+      else toast.error(GENERIC_ERROR);
+      return next;
+    } catch (err) {
+      toast.error(conflictDetail(err) ?? GENERIC_ERROR);
+      return false;
     }
+  }
+
+  try {
+    // غیرفعال‌سازی: سرویس سوییچ است؛ وضعیت «فعلی» را می‌گیرد و برعکسش می‌کند؛ read-back ملاک است
+    const next = (await toggleCanBooking(userCenterId, 1)) === 1;
+    toast.success(next ? ENABLED_TOAST : DISABLED_TOAST);
+    return next;
+  } catch {
     toast.error(GENERIC_ERROR);
     return previous;
   }
