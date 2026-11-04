@@ -124,13 +124,15 @@ const fetchCenterDoctorsSearchPage = async (route: string, query: Record<string,
   return emptyCenterSearchPage();
 };
 
-/** slugProfile already returns group_expertises; suggestion?return_expertise often returns []. */
+/** slugProfile already returns group_expertises; suggestion?return_expertise often returns [].
+ * A group's en_slug is a seapi category (`/ir/cardiovascular`), not a sub-category: `/ir/exp-<group>` answers 404
+ * (fetchCenterDoctorsSearchPage then retried without `exp-`, one wasted round trip per load, ~25k/day in RUM). */
 const mapProfileGroupExpertiseOptions = (groupExpertises: any[] | undefined): ExpertiseOption[] =>
   (groupExpertises ?? [])
     .filter((item: any) => item?.name && item?.en_slug)
     .map((item: any) => ({
       label: item.name,
-      value: `/s/ir/exp-${item.en_slug}/`,
+      value: `/s/ir/${item.en_slug}/`,
     }));
 
 const CenterProfile = ({
