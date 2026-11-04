@@ -26,6 +26,8 @@ interface BulkServiceProps {
   demandLine?: string;
   /** Names the center in the «ended» line (local-specialists profiles with inlineOnBookingError only). */
   closedCenterName?: string | null;
+  /** Replaces the whole «ended» line (per-profile wording, see closedTextOverride). */
+  closedText?: string;
 }
 
 export const BulkService = ({
@@ -38,6 +40,7 @@ export const BulkService = ({
   dabbeh,
   demandLine,
   closedCenterName,
+  closedText,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
@@ -50,7 +53,9 @@ export const BulkService = ({
         >
           {
             availableTime
-              ? closedCenterName
+              ? closedText
+                ? closedText
+                : closedCenterName
                 ? `زمان نوبت دهی پزشک در ${closedCenterName} به پایان رسیده است.`
                 : "زمان نوبت دهی پزشک به پایان رسیده است."
               : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`

@@ -18,6 +18,7 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import { LocalPrivateSpecialistSuggestion } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
@@ -488,6 +489,7 @@ export const Services = ({
             localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined
           }
           showSubstituteDoctor={!localSpecialistsConfig}
+          closedText={getClosedTextOverride(slug)}
         />
         {localSpecialistsConfig ? (
           <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
@@ -567,6 +569,7 @@ export const Services = ({
               dabbeh={dabbehEntry}
               demandLine={getDemandLine(slug)}
               closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
+              closedText={getClosedTextOverride(slug)}
             />
           ) : (
             <Presence
