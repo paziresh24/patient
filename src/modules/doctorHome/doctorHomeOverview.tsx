@@ -1,6 +1,8 @@
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import { DoctorHomeFeed } from './components/doctorHomeFeed';
+import { SecretaryHomeFeed } from './components/secretaryHomeFeed';
 import { ds } from './designSystem';
 import { useDoctorHomeStats } from './hooks/useDoctorHomeStats';
 
@@ -10,12 +12,14 @@ export interface DoctorHomeOverviewProps {
 
 export const DoctorHomeOverview = ({ className }: DoctorHomeOverviewProps) => {
   const user = useUserInfoStore(state => state.info);
-  useDoctorHomeStats(user);
+  const acting = useActingDoctor();
+  // a secretary's home has no statistics (wallet, reviews…): do not fetch them
+  useDoctorHomeStats(acting ? undefined : user);
 
   return (
     <div className={classNames(ds.layout.pagePadding, className)}>
       <div className={ds.layout.pageShell}>
-        <DoctorHomeFeed />
+        {acting ? <SecretaryHomeFeed /> : <DoctorHomeFeed />}
       </div>
     </div>
   );

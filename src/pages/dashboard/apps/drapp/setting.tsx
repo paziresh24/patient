@@ -9,6 +9,10 @@ import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
 import { useApps } from '@/modules/dashboard/apis/apps';
 import { App, SideBar } from '@/modules/dashboard/layouts/sidebar';
+import { PanelShell } from '@/modules/doctorPanel/components/panelShell';
+import { SecretaryGate } from '@/modules/doctorPanel/components/secretaryGate';
+import { useNativeDoctorPanel } from '@/modules/doctorPanel/hooks';
+import BookingSettingsPage from '@/modules/doctorPanel/pages/bookingSettings';
 import { Report } from '@/modules/hamdast/components/report';
 import { useHamdastGrowthBookEmbedSrc } from '@/modules/hamdast/utils/useHamdastGrowthBookEmbedSrc';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
@@ -25,6 +29,7 @@ export const Dashboard = (props: any) => {
   const sessionStartTime = useRef<any>(null);
   const appsData = useApps();
   const { isMobile } = useResponsive();
+  const nativePanel = useNativeDoctorPanel();
 
   const app = useMemo(() => appsData.data?.data?.find((item: App) => item.key === 'drapp'), [appsData.data?.data]);
   const selectedMenu = useMemo(
@@ -81,6 +86,16 @@ export const Dashboard = (props: any) => {
       setIsAppLoading(false);
     }, 6000);
   }, []);
+
+  if (nativePanel) {
+    return (
+      <PanelShell title="تنظیمات نوبت‌دهی" config={props.config}>
+        <SecretaryGate menuKey="setting">
+          <BookingSettingsPage />
+        </SecretaryGate>
+      </PanelShell>
+    );
+  }
 
   return (
     <LayoutWithHeaderAndFooter

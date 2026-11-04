@@ -13,7 +13,7 @@ export const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, 
 export const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 const toFa = (value: string) => value.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 
-export const Wheel = ({ items, value, onChange, label }: { items: string[]; value: string; onChange: (value: string) => void; label: string }) => {
+export const Wheel = ({ items, value, onChange, label, format = toFa }: { items: string[]; value: string; onChange: (value: string) => void; label: string; format?: (item: string) => string }) => {
   const scroller = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const touching = useRef(false);
@@ -77,6 +77,8 @@ export const Wheel = ({ items, value, onChange, label }: { items: string[]; valu
         className="absolute inset-0 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{
           scrollSnapType: 'y mandatory',
+          // snap points line up with the centered row (item i at scrollTop i * ROW_H), not with the top edge
+          scrollPaddingTop: SPACERS * ROW_H,
           touchAction: 'pan-y',
           maskImage: 'linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent)',
           WebkitMaskImage: 'linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent)',
@@ -93,7 +95,7 @@ export const Wheel = ({ items, value, onChange, label }: { items: string[]; valu
             style={{ height: ROW_H, scrollSnapAlign: 'start' }}
             className={classNames('flex items-center justify-center text-[17px] leading-none', item === value ? 'font-semibold text-[#1d1d1f]' : 'font-medium text-[#8e8e93]')}
           >
-            {toFa(item)}
+            {format(item)}
           </div>
         ))}
         {Array.from({ length: SPACERS }, (_, i) => (

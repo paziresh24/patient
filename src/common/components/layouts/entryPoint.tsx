@@ -14,6 +14,7 @@ import {
 import { clearPersistedLauncherFlag } from '@/modules/doctorHome/utils/doctorHomeLauncherFlag';
 import { clearDoctorHomePersistedCache } from '@/modules/doctorHome/utils/doctorHomeQueryPersist';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { resolveSecretaryContext, restoreSecretaryHint } from '@/modules/doctorPanel/secretary/session';
 import { growthbook } from '@/common/growthbook/client';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { rememberNativePushCapability } from '@/modules/doctorHome/utils/nativePush';
@@ -46,6 +47,8 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
     if (!isDoctorDeviceCached()) return;
     const shell = readDoctorHomeShell();
     if (shell) {
+      // a secretary's first frame must already be hers, not the doctor's own home (see restoreSecretaryHint)
+      restoreSecretaryHint(shell.userId);
       setUserInfo(shellToUserInfoPatch(shell));
     }
   }, [setUserInfo]);
@@ -56,6 +59,10 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
 
       syncedDoctorCentersUserId.current = userId;
       setDoctorProfilePending(true);
+
+      // A secretary acts for a doctor: settle that first, so the centers and slug fetched below are the doctor's (those calls go
+      // through the secretary gateway). A no-op, and no request, for everybody else while the feature is off.
+      await resolveSecretaryContext(userId);
 
       const existingSlug = useUserInfoStore.getState().info.provider?.slug;
       const needsSlug = !existingSlug;

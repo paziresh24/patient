@@ -1,3 +1,4 @@
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import haptic from '@/common/utils/haptics';
 import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
@@ -5,6 +6,7 @@ import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCoun
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
+import { useActingDoctor, useActingScopes } from '@/modules/doctorPanel/secretary/gateway';
 import useApplication from '@/common/hooks/useApplication';
 import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
@@ -236,7 +238,13 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     router.push(link);
   };
 
-  const navItems = isDoctorShell ? doctorMenu : menus;
+  // a secretary keeps only home, her appointments (when her access has them) and profile — no search, no doctor chat
+  const actingDoctor = useActingDoctor();
+  const actingScopes = useActingScopes();
+  // the doctor settings page (profile tab) is shown to secretaries only for users the GrowthBook flag targets
+  const secretarySettingsOn = useFeatureIsOn('secretary-doctor-settings');
+  const secretaryMenu = doctorMenu.filter(item => item.name === 'خانه' || (item.name === 'پروفایل' && secretarySettingsOn) || (item.name === 'مراجعین من' && actingScopes.includes('appointments')));
+  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
     exact

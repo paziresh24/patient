@@ -4,6 +4,7 @@ import getConfig from 'next/config';
 import { isPWA } from '../utils/isPwa';
 import { katibeTraceparent } from '../services/rum/elastic/katibeTrace';
 import { refresh } from './services/auth/refresh';
+import { installSecretaryRouting } from '@/modules/doctorPanel/secretary/routing';
 const { publicRuntimeConfig, serverRuntimeConfig } = getConfig();
 import http from 'http';
 import https from 'https';
@@ -345,3 +346,7 @@ workflowClient.interceptors.response.use(
     return Promise.reject(err);
   },
 );
+
+// Secretary mode (a no-op unless a secretary is acting for a doctor): calls the secretary gateway's allow-list can serve go
+// there; everything else on these clients is untouched.
+installSecretaryRouting(apiGatewayClient, paziresh24AppClient, drProfileClient, hamdastClient);
