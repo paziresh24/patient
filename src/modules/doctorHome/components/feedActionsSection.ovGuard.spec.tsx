@@ -261,7 +261,7 @@ describe('FeedActionsSection — همیشه مسیر گارد لوتولی (بد
 
     const sheet = await screen.findByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' });
     expect(sheet).toHaveTextContent('نوبت‌دهی ویزیت آنلاین شما تا');
-    expect(sheet).toHaveTextContent('غیرفعال است و پس از آن به‌طور خودکار فعال می‌شود');
+    expect(sheet).toHaveTextContent('نقض قوانین ویزیت آنلاین پذیرش۲۴');
     expect(sheet).not.toHaveTextContent('این چت‌ها بیش از ۲ ساعت بی‌پاسخ مانده است');
     expect(getSwitch().checked).toBe(false);
     expect(sendDoctorHomeEvent).toHaveBeenCalledWith(
@@ -284,6 +284,6 @@ describe('FeedActionsSection — همیشه مسیر گارد لوتولی (بد
 
     const sheet = await screen.findByRole('dialog', { name: 'فعال‌سازی ویزیت آنلاین ممکن نیست' });
     expect(sheet).toHaveTextContent('بی‌پاسخ');
-    expect(sheet).not.toHaveTextContent('غیرفعال است و پس از آن');
+    expect(sheet).not.toHaveTextContent('نقض قوانین ویزیت آنلاین');
   });
 });
