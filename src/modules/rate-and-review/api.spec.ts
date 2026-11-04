@@ -195,9 +195,9 @@ describe('rate-and-review api', () => {
     expect(page.meta.total).toBe(1);
   });
 
-  it('reportFeedback posts to ravi v3 report endpoint', async () => {
-    mockedGatewayPost.mockResolvedValueOnce({ data: { ok: true } });
-    await reportFeedback({
+  it('reportFeedback posts reason + details to ravi-apis feedbacks/report', async () => {
+    mockedPost.mockResolvedValueOnce({ data: { data: { status: 'ticketed', ticket_id: '9', message: 'ok' } } });
+    const result = await reportFeedback({
       feedbackId: 'fb-3',
       slug: 'dr-test',
       feedbackDescription: 'متن نظر',
@@ -206,41 +206,27 @@ describe('rate-and-review api', () => {
       userId: '2123019',
     });
 
-    expect(mockedGatewayPost).toHaveBeenCalledWith(
-      '/ravi/v3/report',
-      {
-        user_id: '2123019',
-        slug: 'dr-test',
-        feedback_id: 'fb-3',
-        feedback_description: 'متن نظر',
-        report_description: 'توضیح بیشتر',
-        report_reason: 'موارد دیگر',
-      },
-      { withCredentials: true },
+    expect(mockedPost).toHaveBeenCalledWith(
+      '/ravi/v1/feedbacks/report',
+      { feedback_id: 'fb-3', report_text: 'دلیل گزارش: موارد دیگر - توضیح بیشتر' },
+      { withCredentials: true, timeout: 20000 },
     );
+    expect(mockedGatewayPost).not.toHaveBeenCalled();
+    expect(result.status).toBe('ticketed');
   });
 
-  it('reportFeedback omits user_id when user is not logged in', async () => {
-    mockedGatewayPost.mockResolvedValueOnce({ data: { ok: true } });
+  it('reportFeedback sends a >=10 char report_text even for a short preset reason', async () => {
+    mockedPost.mockResolvedValueOnce({ data: { data: { status: 'rejected', ticket_id: null, message: 'no' } } });
     await reportFeedback({
       feedbackId: 'fb-4',
-      slug: 'dr-test',
-      feedbackDescription: 'متن نظر',
       reportDescription: '',
       reportReason: 'غیرواقعی',
     });
 
-    expect(mockedGatewayPost).toHaveBeenCalledWith(
-      '/ravi/v3/report',
-      {
-        slug: 'dr-test',
-        feedback_id: 'fb-4',
-        feedback_description: 'متن نظر',
-        report_description: '',
-        report_reason: 'غیرواقعی',
-      },
-      { withCredentials: true },
-    );
+    const body = mockedPost.mock.calls[0][1];
+    expect(body.feedback_id).toBe('fb-4');
+    expect(body.report_text).toBe('دلیل گزارش: غیرواقعی');
+    expect(body.report_text.length).toBeGreaterThanOrEqual(10);
   });
 
   it('fetchFeedbackReply requests ravi-apis replies for that feedback id', async () => {

@@ -207,33 +207,41 @@ export const fetchMyFeedbacks = async (params: { limit?: number; offset?: number
   };
 };
 
+export interface ReportFeedbackResult {
+  status: 'rejected' | 'ticketed';
+  ticket_id: string | null;
+  message: string;
+  duplicate?: boolean;
+}
+
+/**
+ * گزارش نظر — POST ravi-apis /ravi/v1/feedbacks/report {feedback_id, report_text}.
+ * سرور متن نظر را با ادعا تطبیق می‌دهد: نامعتبر ⇒ رد، معتبر ⇒ تیکت پشتیبانی.
+ * report_text باید ۱۰ تا ۲۰۰۰ کاراکتر باشد؛ دلیل انتخاب‌شده همیشه با پیشوند می‌آید.
+ */
 export const reportFeedback = async ({
   feedbackId,
-  slug,
-  feedbackDescription,
   reportDescription,
   reportReason,
-  userId,
 }: {
   feedbackId: string;
-  slug: string;
-  feedbackDescription: string;
+  slug?: string;
+  feedbackDescription?: string;
   reportDescription: string;
   reportReason: string;
   userId?: string;
-}) =>
-  apiGatewayClient.post(
-    '/ravi/v3/report',
-    {
-      ...(userId ? { user_id: userId } : {}),
-      slug,
-      feedback_id: feedbackId,
-      feedback_description: feedbackDescription,
-      report_description: reportDescription,
-      report_reason: reportReason,
-    },
-    { withCredentials: true },
+}): Promise<ReportFeedbackResult> => {
+  const reportText = [`دلیل گزارش: ${reportReason}`, reportDescription?.trim()]
+    .filter(Boolean)
+    .join(' - ')
+    .slice(0, 2000);
+  const { data } = await raviApisClient.post(
+    '/ravi/v1/feedbacks/report',
+    { feedback_id: feedbackId, report_text: reportText },
+    { withCredentials: true, timeout: 20000 },
   );
+  return data?.data;
+};
 
 export const submitFeedbackReply = async ({
   feedbackId,

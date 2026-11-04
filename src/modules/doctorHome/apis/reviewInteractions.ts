@@ -88,34 +88,24 @@ export const deleteReply = async ({ replyId }: { replyId: string }) =>
 export const useDeleteReply = () => useMutation(deleteReply);
 
 /**
- * گزارش نظر:
- * POST /ravi/v1/feedbacks/report?id={feedbackId}  body {feedback_id, report_text}
- * + webhook: POST /ravi/v1/report-webhook?id={feedbackId}
+ * گزارش نظر: POST ravi-apis /ravi/v1/feedbacks/report {feedback_id, report_text}
+ * (تیکت پشتیبانی را خود سرور می‌سازد؛ وب‌هوک جدا لازم نیست.)
  */
 export const reportFeedback = async ({
   feedbackId,
   reportText,
-  commentText,
-  doctorSlug,
 }: {
   feedbackId: string;
   reportText: string;
   commentText?: string;
   doctorSlug?: string;
 }) => {
-  const res = await apiGatewayClient.post(
-    `/ravi/v1/feedbacks/report?id=${feedbackId}`,
+  const { data } = await raviApisClient.post(
+    '/ravi/v1/feedbacks/report',
     { feedback_id: feedbackId, report_text: reportText },
-    { withCredentials: true },
+    { withCredentials: true, timeout: 20000 },
   );
-  apiGatewayClient
-    .post(
-      `/ravi/v1/report-webhook?id=${feedbackId}`,
-      { feedback_id: feedbackId, report_text: reportText, comment_text: commentText, doctor_slug: doctorSlug },
-      { withCredentials: true },
-    )
-    .catch(() => undefined);
-  return res;
+  return data?.data;
 };
 
 export const useReportFeedback = () => useMutation(reportFeedback);
