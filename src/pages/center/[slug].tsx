@@ -50,11 +50,11 @@ const firstQueryValue = (value: unknown): string => {
 };
 
 const normalizeExpertiseRoute = (raw: string): string => {
-  const value = raw.trim();
+  const value = raw.trim().replace(/^\/?s\//, '').replace(/^\//, '');
   if (!value) return '';
-  if (value.startsWith('ir/exp-') || value.includes('/exp-')) {
-    return value.replace(/^\/?s\//, '').replace(/^\//, '');
-  }
+  // already a seapi route: `ir/exp-<sub>/` (sub-category) or `ir/<group>/` (category, from group_expertises).
+  // Only a bare slug (`?expertise=<slug>`) gets the `ir/exp-` prefix; prefixing a full route gave `ir/exp-ir/<group>/` (404).
+  if (value.startsWith('ir/') || value.includes('/exp-')) return value;
   return `ir/exp-${value}/`;
 };
 
