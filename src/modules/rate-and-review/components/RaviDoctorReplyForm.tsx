@@ -55,7 +55,7 @@ export const RaviDoctorReplyPanel = ({ state }: RaviDoctorReplyPartsProps) => {
       <div className="mt-3 pt-1">
         <RaviReviewReply
           description={reply.description}
-          userId={reply.userId ?? doctorUserId}
+          userId={reply.userId}
           doctorUserId={doctorUserId}
         />
         {isDoctor ? (
