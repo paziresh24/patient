@@ -4,7 +4,7 @@
  *   - اپ وضعیت را می‌فرستد: { state, caller:{name,avatar}, video, title }
  *   - ما دکمه‌ها را می‌فرستیم: answer | decline | hangup | close
  * ورود لازم نیست و هیچ درخواستی به بک‌اند نمی‌رود. عمداً مستقل از چیدمان پیام‌رسان است تا فوری باز شود.
- * پاسخ و رد تماس مثل گوشی با کشیدن (درگ) انجام می‌شود، نه لمس ساده.
+ * پاسخ و رد تماس مثل گوشی با کشیدن (به بالا یا هر سمت) انجام می‌شود؛ هیچ متن راهنمایی نشان داده نمی‌شود.
  */
 import Head from 'next/head';
 import { PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
@@ -26,8 +26,9 @@ const STATUS: Record<string, string> = {
   missed: 'تماس بی‌پاسخ',
 };
 const AUTO_CLOSE_MS = 2500;
-const HANDLE = 76; // px
-const THRESHOLD = 0.62; // نسبتی از مسیر که رها کردن آن را تأیید می‌کند
+const BUTTON = 76; // px
+const TRIGGER_DRAG = 90; // px: کشیدن بیشتر از این (به هر سمت) تأیید می‌شود
+const MAX_DRAG = 220;
 
 function PhoneIcon({ video, hangup }: { video?: boolean; hangup?: boolean }) {
   return (
@@ -55,90 +56,129 @@ function PhoneIcon({ video, hangup }: { video?: boolean; hangup?: boolean }) {
   );
 }
 
-/** دستگیره‌ای که تا آن سر مسیر کشیده می‌شود. side: کدام سر مسیر است؛ کشیدن به سمت مخالف است. */
-function SlideHandle({
-  side,
+/**
+ * دکمهٔ گردی که مثل گوشی با کشیدن (به بالا یا هر سمت) فعال می‌شود. بدون متن راهنما؛ فقط یک انیمیشن «کشیدن به بالا» دارد.
+ */
+function DragButton({
   color,
   label,
-  trackWidth,
   disabled,
   onDone,
   children,
 }: {
-  side: 'left' | 'right';
   color: string;
   label: string;
-  trackWidth: number;
   disabled: boolean;
   onDone: () => void;
   children: React.ReactNode;
 }) {
-  const [dx, setDx] = useState(0);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
-  const start = useRef<number | null>(null);
+  const origin = useRef<{ x: number; y: number } | null>(null);
   const done = useRef(false);
-  const max = Math.max(1, trackWidth - HANDLE);
-  const sign = side === 'left' ? 1 : -1;
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (disabled || done.current) return;
-    start.current = e.clientX;
+    origin.current = { x: e.clientX, y: e.clientY };
     setDragging(true);
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (start.current == null) return;
-    const raw = (e.clientX - start.current) * sign;
-    setDx(Math.min(max, Math.max(0, raw)));
+    if (!origin.current) return;
+    let x = e.clientX - origin.current.x;
+    let y = e.clientY - origin.current.y;
+    const len = Math.hypot(x, y);
+    if (len > MAX_DRAG) {
+      x = (x / len) * MAX_DRAG;
+      y = (y / len) * MAX_DRAG;
+    }
+    setPos({ x, y });
   };
   const up = () => {
-    if (start.current == null) return;
-    start.current = null;
+    if (!origin.current) return;
+    origin.current = null;
     setDragging(false);
-    if (dx >= max * THRESHOLD && !done.current) {
+    if (Math.hypot(pos.x, pos.y) >= TRIGGER_DRAG && !done.current) {
       done.current = true;
-      setDx(max);
       onDone();
     } else {
-      setDx(0);
+      setPos({ x: 0, y: 0 });
     }
   };
 
+  const idle = !dragging && !done.current && pos.x === 0 && pos.y === 0;
   return (
     <div
-      role="button"
-      aria-label={label}
-      onPointerDown={down}
-      onPointerMove={move}
-      onPointerUp={up}
-      onPointerCancel={up}
       style={{
-        position: 'absolute',
-        top: 0,
-        [side]: 0,
-        width: HANDLE,
-        height: HANDLE,
-        borderRadius: '50%',
-        background: color,
         display: 'flex',
+        flexDirection: 'column',
         alignItems: 'center',
-        justifyContent: 'center',
-        touchAction: 'none',
-        transform: `translateX(${dx * sign}px)`,
-        transition: dragging ? 'none' : 'transform .2s ease',
-        boxShadow: '0 6px 18px rgba(0,0,0,.35)',
-        zIndex: 2,
+        width: 110,
+        opacity: disabled ? 0.35 : 1,
+        transition: 'opacity .2s',
       }}
     >
-      {children}
+      <div
+        aria-hidden="true"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          height: 44,
+          opacity: idle && !disabled ? 1 : 0,
+          transition: 'opacity .15s',
+        }}
+      >
+        {[0, 1].map(i => (
+          <svg
+            key={i}
+            width="26"
+            height="14"
+            viewBox="0 0 26 14"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ animation: `ringing-up 1.4s ease-in-out ${i * 0.22}s infinite`, marginTop: -3 }}
+          >
+            <path d="M3 11 13 3l10 8" />
+          </svg>
+        ))}
+      </div>
+      <div
+        role="button"
+        aria-label={label}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        style={{
+          width: BUTTON,
+          height: BUTTON,
+          borderRadius: '50%',
+          background: color,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          touchAction: 'none',
+          transform: `translate(${pos.x}px, ${pos.y}px)`,
+          transition: dragging ? 'none' : 'transform .22s ease',
+          boxShadow: '0 8px 22px rgba(0,0,0,.4)',
+          animation: idle ? 'ringing-bob 1.4s ease-in-out infinite' : 'none',
+          zIndex: 2,
+        }}
+      >
+        {children}
+      </div>
+      <div style={{ marginTop: 14, fontSize: 15, opacity: 0.9 }}>{label}</div>
     </div>
   );
 }
 
 export default function RingingPage() {
+  const [chosen, setChosen] = useState<'answer' | 'decline' | null>(null);
   const [call, setCall] = useState<CallState>({ state: 'incoming', video: false, caller: {} });
-  const [trackWidth, setTrackWidth] = useState(300);
-  const trackRef = useRef<HTMLDivElement>(null);
   const bridgeRef = useRef<Bridge | undefined>(undefined);
 
   useEffect(() => {
@@ -160,13 +200,6 @@ export default function RingingPage() {
       bridge.postMessage(JSON.stringify({ action: 'getState' }));
     }
     return () => window.removeEventListener('p24callstate', onState);
-  }, []);
-
-  useEffect(() => {
-    const measure = () => setTrackWidth(trackRef.current?.offsetWidth || 300);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
   }, []);
 
   const st = call.state;
@@ -208,13 +241,26 @@ export default function RingingPage() {
             opacity: 0;
           }
         }
-        @keyframes ringing-nudge {
-          0%,
-          100% {
-            opacity: 0.35;
+        @keyframes ringing-up {
+          0% {
+            opacity: 0;
+            transform: translateY(8px);
           }
           50% {
-            opacity: 0.9;
+            opacity: 0.95;
+          }
+          100% {
+            opacity: 0;
+            transform: translateY(-8px);
+          }
+        }
+        @keyframes ringing-bob {
+          0%,
+          100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-7px);
           }
         }
       `}</style>
@@ -289,60 +335,29 @@ export default function RingingPage() {
 
         {ringing && (
           <div style={{ width: '100%', padding: '0 28px', boxSizing: 'border-box' }}>
-            {/* مسیر کشیدن: سبز از چپ به راست = پاسخ، قرمز از راست به چپ = رد */}
-            <div
-              ref={trackRef}
-              dir="ltr"
-              style={{
-                position: 'relative',
-                height: HANDLE,
-                borderRadius: HANDLE,
-                background: 'rgba(255,255,255,.12)',
-                border: '1px solid rgba(255,255,255,.18)',
-              }}
-            >
-              <div
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                  fontSize: 15,
-                  opacity: 0.75,
-                  animation: 'ringing-nudge 2s ease-in-out infinite',
-                  pointerEvents: 'none',
-                }}
-              >
-                <span>‹‹</span>
-                <span>برای پاسخ یا رد، بکشید</span>
-                <span>››</span>
-              </div>
-              <SlideHandle
-                side="left"
+            <div dir="ltr" style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end' }}>
+              <DragButton
                 color="#2fb344"
                 label="پاسخ"
-                trackWidth={trackWidth}
-                disabled={st === 'declined'}
-                onDone={() => send('answer')}
+                disabled={chosen !== null && chosen !== 'answer'}
+                onDone={() => {
+                  setChosen('answer');
+                  send('answer');
+                }}
               >
                 <PhoneIcon video={video} />
-              </SlideHandle>
-              <SlideHandle
-                side="right"
+              </DragButton>
+              <DragButton
                 color="#e03131"
                 label="رد تماس"
-                trackWidth={trackWidth}
-                disabled={st === 'declined'}
-                onDone={() => send('decline')}
+                disabled={chosen !== null && chosen !== 'decline'}
+                onDone={() => {
+                  setChosen('decline');
+                  send('decline');
+                }}
               >
                 <PhoneIcon hangup />
-              </SlideHandle>
-            </div>
-            <div dir="ltr" style={{ display: 'flex', justifyContent: 'space-between', margin: '10px 12px 0', fontSize: 14, opacity: 0.85 }}>
-              <span>پاسخ</span>
-              <span>رد تماس</span>
+              </DragButton>
             </div>
             <p style={{ textAlign: 'center', opacity: 0.6, fontSize: 13, margin: '22px 0 0' }}>
               {video ? 'با پاسخ دادن، ضبط تصویر و صدای این تماس را می‌پذیرید.' : 'با پاسخ دادن، ضبط این تماس را می‌پذیرید.'}
