@@ -16,11 +16,15 @@ export const FragmentRateReview = ({ profileData }: { profileData: any }) => {
     [profileData?.centers],
   );
 
+  // The doctor's P24 user id (numeric) — not information.id, which is the doctor_id uuid. Reviews,
+  // replies, /v1/users and the logged-in user all use the numeric user id (same as pages/dr/[slug]).
+  const doctorUserId = profileData?.information?.user_id ?? profileData?.user_id;
+
   return (
     <div className="flex flex-col space-y-1">
       <RaviWidget
         doctorSlug={profileData.seo.slug}
-        doctorUserId={profileData?.information?.id != null ? String(profileData.information.id) : undefined}
+        doctorUserId={doctorUserId != null && doctorUserId !== '' ? String(doctorUserId) : undefined}
         displayName={profileData?.information?.display_name}
         centers={centers}
         hideSummary={dontShowRateDetails}
