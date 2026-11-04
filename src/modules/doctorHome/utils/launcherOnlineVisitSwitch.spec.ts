@@ -53,7 +53,8 @@ describe('toggleOnlineVisitFromLauncher', () => {
     await expect(toggleOnlineVisitFromLauncher('uc-1', true)).resolves.toBe(false);
     const msg = String(mockToastError.mock.calls[0][0]);
     expect(msg).toContain('غیرفعال است');
-    expect(msg).toContain('به‌طور خودکار فعال می‌شود');
+    expect(msg).toContain('نقض قوانین ویزیت آنلاین پذیرش۲۴');
+    expect(msg).not.toContain('خودکار');
     expect(msg).not.toBe('تغییر وضعیت انجام نشد — دوباره تلاش کنید');
   });
 

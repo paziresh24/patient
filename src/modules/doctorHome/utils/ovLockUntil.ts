@@ -16,4 +16,4 @@ export function formatOvLockUntil(iso: string, now: Date = new Date()): string |
 }
 
 export const lockedUntilMessage = (label: string) =>
-  `به‌دلیل نقض قوانین ویزیت آنلاین پذیرش۲۴، نوبت‌دهی ویزیت آنلاین شما تا ${label} غیرفعال است و پس از آن به‌طور خودکار فعال می‌شود.`;
+  `به‌دلیل نقض قوانین ویزیت آنلاین پذیرش۲۴، نوبت‌دهی ویزیت آنلاین شما تا ${label} غیرفعال است.`;
