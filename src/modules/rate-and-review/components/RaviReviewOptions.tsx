@@ -150,7 +150,7 @@ export const RaviReviewOptions = ({
 
     setIsSubmitting(true);
     try {
-      await reportFeedback({
+      const result = await reportFeedback({
         feedbackId,
         slug: doctorSlug,
         feedbackDescription: commentText,
@@ -159,15 +159,23 @@ export const RaviReviewOptions = ({
         userId: currentUserId != null ? String(currentUserId) : undefined,
       });
       reportModal.handleClose();
-      toast.success('گزارش شما ثبت شد.');
+      if (result?.status === 'rejected') {
+        toast(result.message || 'گزارش شما بررسی شد و متن نظر با ادعای شما همخوانی ندارد.');
+      } else {
+        toast.success(result?.message || 'گزارش شما ثبت شد.');
+      }
       void trackRaviReviewEvent({
         event_type: 'review_report_submit',
         slug: doctorSlug,
         feedback_id: feedbackId,
         ok: true,
       });
-    } catch {
-      toast.error('ثبت گزارش ناموفق بود. دوباره تلاش کنید.');
+    } catch (error: any) {
+      toast.error(
+        error?.response?.status === 429
+          ? 'تعداد گزارش‌های شما از حد مجاز گذشته است؛ کمی بعد دوباره تلاش کنید.'
+          : 'ثبت گزارش ناموفق بود. دوباره تلاش کنید.',
+      );
       void trackRaviReviewEvent({
         event_type: 'review_report_error',
         slug: doctorSlug,
