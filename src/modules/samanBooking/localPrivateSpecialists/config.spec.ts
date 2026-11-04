@@ -1,4 +1,4 @@
-import { LOCAL_PRIVATE_SPECIALISTS, getLocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle } from './config';
+import { LOCAL_PRIVATE_SPECIALISTS, getDemandLine, getLocalPrivateSpecialistsConfig, localPrivateSpecialistsTitle } from './config';
 
 describe('getLocalPrivateSpecialistsConfig', () => {
   it('applies only to the listed profiles', () => {
@@ -116,5 +116,25 @@ describe('plan profiles (owner 2026-10-23)', () => {
     expect(config.plan?.localOnline.excludeExpertise).toBeUndefined(); // residents may offer online visits
     expect(config.plan?.nationalOnline.max).toBeGreaterThan(0);
     expect(config.tiers).toBeDefined();
+  });
+});
+
+describe('getDemandLine (owner 2026-11-03)', () => {
+  const LINE = 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند';
+
+  it('keeps Dr. Taheri\'s own line', () => {
+    expect(getDemandLine('دکتر-عبدالمجید-طاهری-0')).toBe(LINE);
+  });
+
+  it('gives the line to the listed high-demand doctors (their suggestion config, if any, is untouched)', () => {
+    for (const slug of ['دکتر-علی-ابراهیمی-8', 'دکتر-انسیه-پیری-0', 'دکتر--احسان-زارع', 'دکتر-عباس-ریحانی-1', 'دکتر-عفت-نبی-ئی-نوید', 'دکتر-فائزه-هاشمی-رهبریان-0', 'دکتر-هژیر-مهربانی', 'دکتر-محمدحسین-تقدیری', 'دکتر-فرید-عبیری-0']) {
+      expect(getDemandLine(slug)).toBe(LINE);
+    }
+  });
+
+  it('says nothing for every other doctor', () => {
+    expect(getDemandLine('دکتر-علی-اصیلیان')).toBeUndefined();
+    expect(getDemandLine('دکتر-کسی-دیگر')).toBeUndefined();
+    expect(getDemandLine(undefined)).toBeUndefined();
   });
 });

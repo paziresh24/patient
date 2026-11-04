@@ -23,7 +23,7 @@ import TextField from '@/common/components/atom/textField';
 import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
 import Recommend from '../components/recommend';
-import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
+import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import {
   LocalPrivateSpecialistsList,
   LocalPrivateSpecialistsRecommend,
@@ -1282,6 +1282,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
               نوبت پزشک پر شده است.
             </Text>
+            <DemandLine text={getDemandLine(slug)} />
             {mmdpClinicSupportLink}
             <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
           </div>
@@ -1292,6 +1293,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
                 {firstFreeTimeErrorText}
               </Text>
+              <DemandLine text={getDemandLine(slug)} />
               {mmdpClinicSupportLink}
             </>
           )}
@@ -1310,6 +1312,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                       <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
                         <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
                       </Alert>
+                      <DemandLine text={getDemandLine(slug)} />
                       {mmdpClinicSupportLink}
                       <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
                         بدون خروج از منزل، آنلاین ویزیت شوید.
