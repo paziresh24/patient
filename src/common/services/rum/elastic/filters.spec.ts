@@ -36,6 +36,16 @@ describe('scrubPayload', () => {
     );
   });
 
+  it('drops an empty text= (a plain listing is not a text search)', () => {
+    expect(
+      httpUrl('https://apigw.paziresh24.com/seapi/v1/search/ir?turn_type=consult&ref=profile_substitute_doctor&text='),
+    ).toBe('https://apigw.paziresh24.com/seapi/v1/search/ir?turn_type=consult&ref=profile_substitute_doctor');
+    expect(httpUrl('https://apigw.paziresh24.com/seapi/v1/search/ir?text=+%20')).toBe(
+      'https://apigw.paziresh24.com/seapi/v1/search/ir',
+    );
+    expect(httpUrl('https://www.paziresh24.com/s/?text=&text=abc')).toBe('https://www.paziresh24.com/s/?text=');
+  });
+
   it('drops unknown keys, bare keys and numeric keys (a phone number must never pass)', () => {
     expect(httpUrl('https://www.paziresh24.com/x?09121234567')).toBe('https://www.paziresh24.com/x');
     expect(httpUrl('https://www.paziresh24.com/x?09121234567=1&abc=2&gender=1')).toBe('https://www.paziresh24.com/x');

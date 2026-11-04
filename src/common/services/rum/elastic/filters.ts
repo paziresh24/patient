@@ -25,10 +25,15 @@ const scrubQuery = (query: string) => {
       if (i <= 0) return '';
       const key = p.slice(0, i);
       if (!Object.prototype.hasOwnProperty.call(KNOWN, key) || seen.has(key)) return '';
-      seen.add(key);
-      const allowed = KNOWN[key];
-      if (!allowed) return `${key}=`;
       const value = p.slice(i + 1);
+      const allowed = KNOWN[key];
+      if (!allowed) {
+        // `text=` only says «the user typed something»; plain listings send it empty too, so an empty one is dropped
+        if (!value.replace(/\+|%20/gi, '').trim()) return '';
+        seen.add(key);
+        return `${key}=`;
+      }
+      seen.add(key);
       return `${key}=${allowed.test(value) ? value : value ? 'other' : ''}`;
     })
     .filter(Boolean)
