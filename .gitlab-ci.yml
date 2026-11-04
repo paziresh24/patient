@@ -761,14 +761,29 @@ search-e2e:
       # the runners (jobs 61362, 61757 hit the 25m timeout). MCR is only the fallback.
       LOCAL_E2E_IMAGE="$(cat /tmp/push_host)/paziresh24/patient/playwright:v1.49.1-jammy"
       echo "Pulling Playwright image $LOCAL_E2E_IMAGE"
+      # Then an Iranian pull-through mirror of MCR (docker.devneeds.ir: 801 MB in ~20 s on
+      # 2026-11-04; Shecan's mirror-docker.pkg.shecan.ir answers 502 for mcr.microsoft.com,
+      # docker.arvancloud.ir is Docker Hub only). MCR itself stays the last resort.
+      IR_E2E_IMAGE="docker.devneeds.ir/${E2E_IMAGE}"
       if docker pull "$LOCAL_E2E_IMAGE"; then
         E2E_IMAGE="$LOCAL_E2E_IMAGE"
       else
-        echo "Pulling Playwright image $E2E_IMAGE"
-        if ! docker pull "$E2E_IMAGE"; then
-          echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
-          exit 1
+        echo "Pulling Playwright image $IR_E2E_IMAGE"
+        if timeout 600 docker pull "$IR_E2E_IMAGE"; then
+          E2E_IMAGE="$IR_E2E_IMAGE"
+        else
+          echo "Pulling Playwright image $E2E_IMAGE"
+          if ! docker pull "$E2E_IMAGE"; then
+            echo "ERROR: failed to pull Playwright image (mirrors/MCR/network). Failing fast."
+            exit 1
+          fi
         fi
+        # Self-heal: the internal copy can vanish (2026-11-04 it was gone after the registry
+        # tag loss and every run paid a 20+ min MCR pull, one hit the 25m timeout). Put back
+        # what we just pulled (mirror or MCR) so the next run reads our registry again.
+        echo "Restoring internal copy $LOCAL_E2E_IMAGE"
+        docker tag "$E2E_IMAGE" "$LOCAL_E2E_IMAGE" && docker push "$LOCAL_E2E_IMAGE" \
+          || echo "WARNING: could not push $LOCAL_E2E_IMAGE (continuing with $E2E_IMAGE)"
       fi
     - |
       PUSH_HOST=$(cat /tmp/push_host)
