@@ -20,7 +20,8 @@ export const RaviReviewReply = ({
   const { data: reviewerInfo, isLoading } = useReviewerInfo(userId);
 
   const displayName = (() => {
-    if (isLoading) return '...';
+    // react-query v4 keeps isLoading=true for a disabled query (no userId), so only a real fetch shows '...'.
+    if (userId && isLoading) return '...';
     const fullName = [reviewerInfo?.name, reviewerInfo?.family].filter(Boolean).join(' ');
     return fullName || 'کاربر بدون نام';
   })();
