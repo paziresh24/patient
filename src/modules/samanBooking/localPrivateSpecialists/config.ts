@@ -432,6 +432,33 @@ export const LOCAL_PRIVATE_SPECIALISTS: Record<string, LocalPrivateSpecialistsCo
 export const getLocalPrivateSpecialistsConfig = (slug?: string | null): LocalPrivateSpecialistsConfig | undefined =>
   slug && Object.prototype.hasOwnProperty.call(LOCAL_PRIVATE_SPECIALISTS, slug) ? LOCAL_PRIVATE_SPECIALISTS[slug] : undefined;
 
+/**
+ * Owner 2026-11-03: very-high-demand doctors that get only the amber demand line (under the closed booking box and in the
+ * «نوبت پر شده» sheet) — no suggestion cards. Source: Splunk, 14 days to 2026-11-03 (devices that tried the free turn vs.
+ * devices that got a receipt, plus the share who saw «full»); the service's own figure is 26% for Dr. Ebrahimi and Dr. Taheri.
+ * «کمتر از نیمی» is true for every one of them (< 45%); «تعداد کمی» (< 10%) is not claimed until the service confirms it.
+ */
+const DEMAND_LINE_TEXT = 'کمتر از نیمی از مراجعان، موفق به دریافت نوبت شدند';
+const DEMAND_LINE_ONLY_SLUGS = [
+  'دکتر-علی-ابراهیمی-8',
+  'دکتر-انسیه-پیری-0',
+  'دکتر--احسان-زارع',
+  'دکتر-عباس-ریحانی-1',
+  'دکتر-عفت-نبی-ئی-نوید',
+  'دکتر-فائزه-هاشمی-رهبریان-0',
+  'دکتر-هژیر-مهربانی',
+  'دکتر-محمدحسین-تقدیری',
+  'دکتر-فرید-عبیری-0',
+];
+
+/** The demand line of a profile: the local-specialists config's own, else the list above. */
+export const getDemandLine = (slug?: string | null): string | undefined => {
+  if (!slug) return undefined;
+  const own = getLocalPrivateSpecialistsConfig(slug)?.demandLine;
+  if (own) return own;
+  return DEMAND_LINE_ONLY_SLUGS.includes(slug) ? DEMAND_LINE_TEXT : undefined;
+};
+
 export const localPrivateSpecialistsTitle = (config: LocalPrivateSpecialistsConfig) =>
   config.title ?? `سایر پزشکان ${config.expertiseName} ${config.cityName}`;
 

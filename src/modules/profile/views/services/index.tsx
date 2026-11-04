@@ -19,7 +19,7 @@ import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
-import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
+import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import { LocalPrivateSpecialistSuggestion } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
@@ -482,7 +482,7 @@ export const Services = ({
           // and the new unnamed banner render together here — the new banner is left exactly as
           // it was, the old card is just no longer suppressed.
           dabbeh={dabbehEntry}
-          demandLine={localSpecialistsConfig?.demandLine}
+          demandLine={getDemandLine(slug)}
           // the time shown is the earliest of in-person and online; name the clinic only when it is the clinic's
           closedCenterName={
             localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined
@@ -565,7 +565,7 @@ export const Services = ({
               inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
               showSubstituteDoctor={false}
               dabbeh={dabbehEntry}
-              demandLine={localSpecialistsConfig?.demandLine}
+              demandLine={getDemandLine(slug)}
               closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
             />
           ) : (
