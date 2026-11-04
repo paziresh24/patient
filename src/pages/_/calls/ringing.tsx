@@ -26,7 +26,7 @@ const STATUS: Record<string, string> = {
   missed: 'تماس بی‌پاسخ',
 };
 const AUTO_CLOSE_MS = 2500;
-const BUTTON = 84; // px
+const BUTTON = 72; // px
 const TRIGGER_DRAG = 70; // px: کشیدن بیشتر از این (به هر سمت) تأیید می‌شود
 const MAX_DRAG = 220;
 
@@ -34,11 +34,11 @@ function PhoneIcon({ video, hangup }: { video?: boolean; hangup?: boolean }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="34"
-      height="34"
+      width="28"
+      height="28"
       fill="none"
       stroke="#fff"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -216,7 +216,7 @@ export default function RingingPage() {
         @keyframes ringing-pulse {
           0% {
             transform: scale(1);
-            opacity: 0.45;
+            opacity: 0.9;
           }
           100% {
             transform: scale(1.9);
@@ -234,9 +234,9 @@ export default function RingingPage() {
           alignItems: 'center',
           color: '#fff',
           fontFamily: 'inherit',
-          background: 'linear-gradient(180deg, #232a3b 0%, #12151d 55%, #0b0d12 100%)',
-          paddingTop: 'max(72px, env(safe-area-inset-top))',
-          paddingBottom: 'max(64px, env(safe-area-inset-bottom))',
+          background: 'radial-gradient(120% 70% at 50% 0%, #3861fb 0%, #1c2f78 48%, #0f1b3d 100%)',
+          paddingTop: 'max(28px, env(safe-area-inset-top))',
+          paddingBottom: 'max(52px, env(safe-area-inset-bottom))',
           userSelect: 'none',
         }}
       >
@@ -245,33 +245,47 @@ export default function RingingPage() {
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            background: (pull?.kind || chosen) === 'decline' ? '#e03131' : '#2fb344',
+            background: (pull?.kind || chosen) === 'decline' ? '#e5383b' : '#22c35e',
             opacity: pull ? pull.p * 0.35 : chosen ? 0.35 : 0,
             transition: pull ? 'none' : 'opacity .25s',
           }}
         />
         <div style={{ textAlign: 'center', padding: '0 24px', position: 'relative' }}>
-          <div style={{ opacity: 0.7, fontSize: 14 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
-          <h1 style={{ margin: '10px 0 6px', fontSize: 34, fontWeight: 400 }}>{name}</h1>
-          <div role="status" aria-live="polite" style={{ opacity: 0.7, fontSize: 16 }}>
+          <div style={{ opacity: 0.75, fontSize: 14 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
+          <h1 style={{ margin: '10px 0 6px', fontSize: 28, fontWeight: 700 }}>{name}</h1>
+          <div role="status" aria-live="polite" style={{ opacity: 0.8, fontSize: 16 }}>
             {(ringing && chosen === 'answer' ? STATUS.ongoing : ringing && chosen === 'decline' ? STATUS.declined : STATUS[st]) || ''}
           </div>
         </div>
 
         <div style={{ position: 'relative', marginTop: 48, width: 132, height: 132 }}>
+          {ringing &&
+            [0, 1, 2].map(i => (
+              <span
+                key={i}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '50%',
+                  border: '2px solid rgba(255,255,255,.35)',
+                  animation: `ringing-pulse 2.2s ease-out ${i * 0.7}s infinite`,
+                }}
+              />
+            ))}
           <div
             style={{
               position: 'absolute',
               inset: 0,
               borderRadius: '50%',
-              background: '#3a4256',
-              color: '#e6e9f2',
+              background: 'linear-gradient(135deg, #5b82ff, #3861fb)',
+              color: '#fff',
+              boxShadow: '0 8px 30px rgba(0,0,0,.35)',
               overflow: 'hidden',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 52,
-              fontWeight: 800,
+              fontSize: 48,
+              fontWeight: 700,
             }}
           >
             {photo ? (
@@ -294,7 +308,7 @@ export default function RingingPage() {
           <div style={{ width: '100%', padding: '0 36px', boxSizing: 'border-box' }}>
             <div dir="ltr" style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end' }}>
               <DragButton
-                color="#2fb344"
+                color="#22c35e"
                 label="پاسخ"
                 disabled={(chosen !== null && chosen !== 'answer') || pull?.kind === 'decline'}
                 onPull={p => setPull(p ? { kind: 'answer', p } : null)}
@@ -306,7 +320,7 @@ export default function RingingPage() {
                 <PhoneIcon video={video} />
               </DragButton>
               <DragButton
-                color="#e03131"
+                color="#e5383b"
                 label="رد تماس"
                 disabled={(chosen !== null && chosen !== 'decline') || pull?.kind === 'answer'}
                 onPull={p => setPull(p ? { kind: 'decline', p } : null)}
@@ -329,7 +343,7 @@ export default function RingingPage() {
               width: 84,
               height: 84,
               borderRadius: '50%',
-              background: '#e03131',
+              background: '#e5383b',
               border: 0,
               display: 'flex',
               alignItems: 'center',
