@@ -57,7 +57,7 @@ function PhoneIcon({ video, hangup }: { video?: boolean; hangup?: boolean }) {
 }
 
 /**
- * دکمهٔ گردی که مثل گوشی با کشیدن (به بالا یا هر سمت) فعال می‌شود. بدون متن راهنما؛ فقط یک انیمیشن «کشیدن به بالا» دارد.
+ * دکمهٔ گردی که مثل گوشی با کشیدن (به بالا یا هر سمت) فعال می‌شود. بدون متن و انیمیشن راهنما.
  */
 function DragButton({
   color,
@@ -106,7 +106,6 @@ function DragButton({
     }
   };
 
-  const idle = !dragging && !done.current && pos.x === 0 && pos.y === 0;
   return (
     <div
       style={{
@@ -118,34 +117,6 @@ function DragButton({
         transition: 'opacity .2s',
       }}
     >
-      <div
-        aria-hidden="true"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          height: 44,
-          opacity: idle && !disabled ? 1 : 0,
-          transition: 'opacity .15s',
-        }}
-      >
-        {[0, 1].map(i => (
-          <svg
-            key={i}
-            width="26"
-            height="14"
-            viewBox="0 0 26 14"
-            fill="none"
-            stroke="#fff"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            style={{ animation: `ringing-up 1.4s ease-in-out ${i * 0.22}s infinite`, marginTop: -3 }}
-          >
-            <path d="M3 11 13 3l10 8" />
-          </svg>
-        ))}
-      </div>
       <div
         role="button"
         aria-label={label}
@@ -165,7 +136,6 @@ function DragButton({
           transform: `translate(${pos.x}px, ${pos.y}px)`,
           transition: dragging ? 'none' : 'transform .22s ease',
           boxShadow: '0 8px 22px rgba(0,0,0,.4)',
-          animation: idle ? 'ringing-bob 1.4s ease-in-out infinite' : 'none',
           zIndex: 2,
         }}
       >
@@ -239,28 +209,6 @@ export default function RingingPage() {
           100% {
             transform: scale(1.9);
             opacity: 0;
-          }
-        }
-        @keyframes ringing-up {
-          0% {
-            opacity: 0;
-            transform: translateY(8px);
-          }
-          50% {
-            opacity: 0.95;
-          }
-          100% {
-            opacity: 0;
-            transform: translateY(-8px);
-          }
-        }
-        @keyframes ringing-bob {
-          0%,
-          100% {
-            transform: translateY(0);
-          }
-          50% {
-            transform: translateY(-7px);
           }
         }
       `}</style>
