@@ -769,6 +769,12 @@ search-e2e:
           echo "ERROR: failed to pull Playwright image (MCR/network). Failing fast."
           exit 1
         fi
+        # Self-heal: the internal copy can vanish (2026-11-04 it was gone after the registry
+        # tag loss and every run paid a 20+ min MCR pull, one hit the 25m timeout). Put back
+        # what we just pulled so the next run reads it from our registry again. Best effort.
+        echo "Restoring internal copy $LOCAL_E2E_IMAGE"
+        docker tag "$E2E_IMAGE" "$LOCAL_E2E_IMAGE" && docker push "$LOCAL_E2E_IMAGE" \
+          || echo "WARNING: could not push $LOCAL_E2E_IMAGE (continuing with MCR image)"
       fi
     - |
       PUSH_HOST=$(cat /tmp/push_host)
