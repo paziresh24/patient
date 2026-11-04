@@ -26,8 +26,8 @@ const STATUS: Record<string, string> = {
   missed: 'تماس بی‌پاسخ',
 };
 const AUTO_CLOSE_MS = 2500;
-const BUTTON = 72; // px
-const TRIGGER_DRAG = 90; // px: کشیدن بیشتر از این (به هر سمت) تأیید می‌شود
+const BUTTON = 84; // px
+const TRIGGER_DRAG = 70; // px: کشیدن بیشتر از این (به هر سمت) تأیید می‌شود
 const MAX_DRAG = 220;
 
 function PhoneIcon({ video, hangup }: { video?: boolean; hangup?: boolean }) {
@@ -64,18 +64,21 @@ function DragButton({
   label,
   disabled,
   onDone,
+  onPull,
   children,
 }: {
   color: string;
   label: string;
   disabled: boolean;
   onDone: () => void;
+  onPull: (p: number) => void;
   children: React.ReactNode;
 }) {
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const origin = useRef<{ x: number; y: number } | null>(null);
   const done = useRef(false);
+  const crossed = useRef(false);
 
   const down = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (disabled || done.current) return;
@@ -93,16 +96,24 @@ function DragButton({
       y = (y / len) * MAX_DRAG;
     }
     setPos({ x, y });
+    const p = Math.min(Math.hypot(x, y) / TRIGGER_DRAG, 1);
+    if (p >= 1 && !crossed.current) navigator.vibrate?.(25);
+    crossed.current = p >= 1;
+    onPull(p);
   };
   const up = () => {
     if (!origin.current) return;
     origin.current = null;
     setDragging(false);
-    if (Math.hypot(pos.x, pos.y) >= TRIGGER_DRAG && !done.current) {
+    const len = Math.hypot(pos.x, pos.y);
+    if (len >= TRIGGER_DRAG && !done.current) {
       done.current = true;
-      onDone();
+      setPos({ x: (pos.x / len) * 520, y: (pos.y / len) * 520 });
+      window.setTimeout(onDone, 220);
     } else {
       setPos({ x: 0, y: 0 });
+      crossed.current = false;
+      onPull(0);
     }
   };
 
@@ -134,8 +145,8 @@ function DragButton({
           justifyContent: 'center',
           touchAction: 'none',
           transform: `translate(${pos.x}px, ${pos.y}px)`,
-          transition: dragging ? 'none' : 'transform .22s ease',
-          boxShadow: '0 8px 22px rgba(0,0,0,.4)',
+          transition: dragging ? 'none' : 'transform .22s ease-out',
+          boxShadow: `0 0 0 ${Math.min(Math.hypot(pos.x, pos.y) / 4, 22)}px ${color}33, 0 8px 22px rgba(0,0,0,.4)`,
           zIndex: 2,
         }}
       >
@@ -147,6 +158,7 @@ function DragButton({
 }
 
 export default function RingingPage() {
+  const [pull, setPull] = useState<{ kind: 'answer' | 'decline'; p: number } | null>(null);
   const [chosen, setChosen] = useState<'answer' | 'decline' | null>(null);
   const [call, setCall] = useState<CallState>({ state: 'incoming', video: false, caller: {} });
   const bridgeRef = useRef<Bridge | undefined>(undefined);
@@ -228,7 +240,17 @@ export default function RingingPage() {
           userSelect: 'none',
         }}
       >
-        <div style={{ textAlign: 'center', padding: '0 24px' }}>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            background: pull?.kind === 'decline' ? '#e03131' : '#2fb344',
+            opacity: pull ? pull.p * 0.35 : 0,
+            transition: pull ? 'none' : 'opacity .25s',
+          }}
+        />
+        <div style={{ textAlign: 'center', padding: '0 24px', position: 'relative' }}>
           <div style={{ opacity: 0.7, fontSize: 14 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
           <h1 style={{ margin: '10px 0 6px', fontSize: 34, fontWeight: 400 }}>{name}</h1>
           <div role="status" aria-live="polite" style={{ opacity: 0.7, fontSize: 16 }}>
@@ -274,7 +296,8 @@ export default function RingingPage() {
               <DragButton
                 color="#2fb344"
                 label="پاسخ"
-                disabled={chosen !== null && chosen !== 'answer'}
+                disabled={(chosen !== null && chosen !== 'answer') || pull?.kind === 'decline'}
+                onPull={p => setPull(p ? { kind: 'answer', p } : null)}
                 onDone={() => {
                   setChosen('answer');
                   send('answer');
@@ -285,7 +308,8 @@ export default function RingingPage() {
               <DragButton
                 color="#e03131"
                 label="رد تماس"
-                disabled={chosen !== null && chosen !== 'decline'}
+                disabled={(chosen !== null && chosen !== 'decline') || pull?.kind === 'answer'}
+                onPull={p => setPull(p ? { kind: 'decline', p } : null)}
                 onDone={() => {
                   setChosen('decline');
                   send('decline');
@@ -294,9 +318,6 @@ export default function RingingPage() {
                 <PhoneIcon hangup />
               </DragButton>
             </div>
-            <p style={{ textAlign: 'center', opacity: 0.6, fontSize: 13, margin: '22px 0 0' }}>
-              {video ? 'با پاسخ دادن، ضبط تصویر و صدای این تماس را می‌پذیرید.' : 'با پاسخ دادن، ضبط این تماس را می‌پذیرید.'}
-            </p>
           </div>
         )}
 
