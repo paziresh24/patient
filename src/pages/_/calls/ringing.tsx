@@ -233,7 +233,7 @@ export default function RingingPage() {
           flexDirection: 'column',
           alignItems: 'center',
           color: '#fff',
-          fontFamily: 'inherit',
+          fontFamily: "IRANSansXV, IRANSansX, Tahoma, sans-serif",
           background: 'radial-gradient(120% 70% at 50% 0%, #3861fb 0%, #1c2f78 48%, #0f1b3d 100%)',
           paddingTop: 'max(28px, env(safe-area-inset-top))',
           paddingBottom: 'max(52px, env(safe-area-inset-bottom))',
