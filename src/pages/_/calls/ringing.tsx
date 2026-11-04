@@ -108,8 +108,8 @@ function DragButton({
     const len = Math.hypot(pos.x, pos.y);
     if (len >= TRIGGER_DRAG && !done.current) {
       done.current = true;
-      setPos({ x: (pos.x / len) * 520, y: (pos.y / len) * 520 });
-      window.setTimeout(onDone, 220);
+      setPos({ x: 0, y: 0 });
+      onDone();
     } else {
       setPos({ x: 0, y: 0 });
       crossed.current = false;
@@ -245,8 +245,8 @@ export default function RingingPage() {
             position: 'absolute',
             inset: 0,
             pointerEvents: 'none',
-            background: pull?.kind === 'decline' ? '#e03131' : '#2fb344',
-            opacity: pull ? pull.p * 0.35 : 0,
+            background: (pull?.kind || chosen) === 'decline' ? '#e03131' : '#2fb344',
+            opacity: pull ? pull.p * 0.35 : chosen ? 0.35 : 0,
             transition: pull ? 'none' : 'opacity .25s',
           }}
         />
@@ -254,7 +254,7 @@ export default function RingingPage() {
           <div style={{ opacity: 0.7, fontSize: 14 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
           <h1 style={{ margin: '10px 0 6px', fontSize: 34, fontWeight: 400 }}>{name}</h1>
           <div role="status" aria-live="polite" style={{ opacity: 0.7, fontSize: 16 }}>
-            {STATUS[st] || ''}
+            {(ringing && chosen === 'answer' ? STATUS.ongoing : ringing && chosen === 'decline' ? STATUS.declined : STATUS[st]) || ''}
           </div>
         </div>
 
