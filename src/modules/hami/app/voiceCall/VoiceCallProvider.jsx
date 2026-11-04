@@ -40,6 +40,7 @@ import { CALL_RING_TIMEOUT_MS, VoiceCallContext, openSafeCall as openSafeCallEve
 import VoiceCallOverlay from "./VoiceCallOverlay";
 import { isNewAppShell } from "@/common/utils/newAppShell";
 import { toUserMessage } from "../utils/userMessage";
+import { fromBrowserPath } from "../utils/hamiPaths";
 
 const IDLE = { phase: "idle", autoAnswer: false, peerAvatar: "" };
 
@@ -1151,7 +1152,8 @@ export default function VoiceCallProvider({ children }) {
   const minimize = useCallback(() => {
     update({ minimized: true });
     // صفحهٔ اتاق (دکمهٔ «پاسخ» اپ): کوچک کردن یعنی برو به گفت‌وگو و تماس همان‌جا نوار باشد
-    if (/^\/calls\/room\/?$/.test(window.location.pathname)) {
+    // آدرس واقعی روی سایت /_/calls/room است؛ بدون برداشتن /_ این شرط هیچ‌وقت درست نبود و کوچک‌کردن روی صفحهٔ خالی اتاق می‌ماند
+    if (/^\/calls\/room\/?$/.test(fromBrowserPath(window.location.pathname))) {
       const cur = stateRef.current;
       const ticket = cur.call?.ticketId ?? cur.ticketId ?? new URLSearchParams(window.location.search).get("ticket");
       navigate(chatPathAfterCall(ticket), { replace: true });
