@@ -26,7 +26,7 @@ const STATUS: Record<string, string> = {
   missed: 'تماس بی‌پاسخ',
 };
 const AUTO_CLOSE_MS = 2500;
-const BUTTON = 76; // px
+const BUTTON = 72; // px
 const TRIGGER_DRAG = 90; // px: کشیدن بیشتر از این (به هر سمت) تأیید می‌شود
 const MAX_DRAG = 220;
 
@@ -222,46 +222,33 @@ export default function RingingPage() {
           alignItems: 'center',
           color: '#fff',
           fontFamily: 'inherit',
-          background: 'radial-gradient(120% 70% at 50% 0%, #3b5bdb 0%, #1c2a66 45%, #0f1b3d 100%)',
-          paddingTop: 'max(56px, env(safe-area-inset-top))',
-          paddingBottom: 'max(36px, env(safe-area-inset-bottom))',
+          background: 'linear-gradient(180deg, #232a3b 0%, #12151d 55%, #0b0d12 100%)',
+          paddingTop: 'max(72px, env(safe-area-inset-top))',
+          paddingBottom: 'max(64px, env(safe-area-inset-bottom))',
           userSelect: 'none',
         }}
       >
         <div style={{ textAlign: 'center', padding: '0 24px' }}>
-          <div style={{ opacity: 0.8, fontSize: 15 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
-          <h1 style={{ margin: '14px 0 8px', fontSize: 32, fontWeight: 800 }}>{name}</h1>
-          <div role="status" aria-live="polite" style={{ opacity: 0.75, fontSize: 17 }}>
+          <div style={{ opacity: 0.7, fontSize: 14 }}>{video ? 'تماس تصویری پذیرش۲۴' : 'تماس صوتی پذیرش۲۴'}</div>
+          <h1 style={{ margin: '10px 0 6px', fontSize: 34, fontWeight: 400 }}>{name}</h1>
+          <div role="status" aria-live="polite" style={{ opacity: 0.7, fontSize: 16 }}>
             {STATUS[st] || ''}
           </div>
         </div>
 
-        <div style={{ position: 'relative', marginTop: 56, width: 170, height: 170 }}>
-          {ringing &&
-            [0, 1, 2].map(i => (
-              <span
-                key={i}
-                style={{
-                  position: 'absolute',
-                  inset: 0,
-                  borderRadius: '50%',
-                  border: '2px solid rgba(255,255,255,.5)',
-                  animation: `ringing-pulse 2.4s ease-out ${i * 0.8}s infinite`,
-                }}
-              />
-            ))}
+        <div style={{ position: 'relative', marginTop: 48, width: 132, height: 132 }}>
           <div
             style={{
               position: 'absolute',
               inset: 0,
               borderRadius: '50%',
-              background: '#fff',
-              color: '#3b5bdb',
+              background: '#3a4256',
+              color: '#e6e9f2',
               overflow: 'hidden',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: 64,
+              fontSize: 52,
               fontWeight: 800,
             }}
           >
@@ -282,7 +269,7 @@ export default function RingingPage() {
         <div style={{ flex: 1 }} />
 
         {ringing && (
-          <div style={{ width: '100%', padding: '0 28px', boxSizing: 'border-box' }}>
+          <div style={{ width: '100%', padding: '0 36px', boxSizing: 'border-box' }}>
             <div dir="ltr" style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end' }}>
               <DragButton
                 color="#2fb344"
