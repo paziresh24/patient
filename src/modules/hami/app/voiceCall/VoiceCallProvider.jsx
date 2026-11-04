@@ -923,6 +923,8 @@ export default function VoiceCallProvider({ children }) {
   const acceptConsent = useCallback(async (opts) => {
     const cur = stateRef.current;
     if (cur.phase !== "consent" || cur.busy) return;
+    // پاسخ همین تماس همین حالا در راه است (دو بار اجرای افکت یا دو فراخوانی پشت‌سرهم): دومی ۴۰۹ می‌گرفت و تماس را قطع می‌کرد
+    if (cur.direction === "in" && cur.call && sameId(answeringRef.current, cur.call.id)) return;
     const auto = opts?.auto === true && cur.direction === "in";
     // همین کلیک اجازه‌ی پخش صدا را هم می‌دهد
     unlockAudio();
