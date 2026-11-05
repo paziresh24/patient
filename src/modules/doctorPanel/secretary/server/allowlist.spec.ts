@@ -1,5 +1,4 @@
 import { decide, pickFields } from './allowlist';
-import { normalizeCell } from './identity';
 
 const all = ['appointments', 'schedule', 'vacation'] as const;
 const base = { doctorId: '42', callerId: '77', scopes: all, search: '' };
@@ -99,12 +98,5 @@ describe('profile answers', () => {
     expect(pickFields({ id: 5, name: 'a', cell: '9' }, keys)).toEqual({ id: 5, name: 'a' });
     expect(pickFields([1, 2], keys)).toEqual([1, 2]);
     expect(pickFields(null, keys)).toBeNull();
-  });
-});
-
-describe('cell normalisation', () => {
-  it('accepts the usual spellings of an Iranian mobile and nothing else', () => {
-    ['09123456789', '+989123456789', '989123456789', '9123456789', '0912 345 6789'].forEach(raw => expect(normalizeCell(raw)).toBe('9123456789'));
-    ['0212345678', '091234', '', null, undefined, '09123456789012'].forEach(raw => expect(normalizeCell(raw)).toBeNull());
   });
 });

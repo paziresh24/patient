@@ -1,5 +1,11 @@
 import { SecretaryScope } from '../scopes';
 
+/**
+ * The browser's copy of the allow-list, used only to decide which calls are sent to the gateway (routing.ts).
+ * The enforcing copy lives in the secretary-gw service (paziresh24/secretary-gw, src/allowlist.ts): this app no longer
+ * holds the database, the grants or any token-exchange credential. Change both together.
+ */
+
 export type UpstreamService = 'gw' | 'v1' | 'drprofile' | 'hamdast';
 
 export const UPSTREAM_BASES: Record<UpstreamService, string> = {
