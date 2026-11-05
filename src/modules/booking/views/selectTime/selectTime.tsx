@@ -3,7 +3,7 @@ import { useUnsuspend } from '@/common/apis/services/booking/unsuspend';
 import Loading from '@/common/components/atom/loading';
 import { CENTERS } from '@/common/types/centers';
 import classNames from '@/common/utils/classNames';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import FreeTurn from '../../components/selectTime/freeTurn';
 import OtherTimes from '../../components/selectTime/otherTimes';
 import useFirstFreeTime from '../../hooks/selectTime/useFirstFreeTime';
@@ -56,6 +56,8 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
   const unSuspend = useUnsuspend();
 
   const [timeMode, setTimeMode] = useState<TimeMode>(TimeMode.FIRST_FREE_TURN);
+  // The mode only flips after the answer arrives, so a second click meanwhile would fetch (and suspend) another turn.
+  const refetchingFirst = useRef(false);
 
   useEffect(() => {
     if (firstFreeTime.isSuccess) {
@@ -69,10 +71,16 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
 
   const timeModeAction = {
     FIRST_FREE_TURN: async () => {
-      if (timeMode === TimeMode.FIRST_FREE_TURN) return null;
+      if (timeMode === TimeMode.FIRST_FREE_TURN || refetchingFirst.current) return null;
+      refetchingFirst.current = true;
       // Use the fresh answer, not firstFreeTime.* from this render: those still hold the old request_code that
       // OTHER_FREE_TURN already released (unsuspend), so continuing with it ended in "نوبت یافت نشد".
-      const data = await firstFreeTime.getFirstFreeTime();
+      let data: Awaited<ReturnType<typeof firstFreeTime.getFirstFreeTime>>;
+      try {
+        data = await firstFreeTime.getFirstFreeTime();
+      } finally {
+        refetchingFirst.current = false;
+      }
       // Stay in OTHER_FREE_TURN when no turn came back, otherwise the early return above would make
       // "زودترین زمان" unclickable (timeMode already FIRST) and the patient could never retry.
       if (!data.timeId || data.from === undefined || !data.full_date) return;
