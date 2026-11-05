@@ -391,8 +391,8 @@ export const DoctorProfileSettings = () => {
   const isLogin = useUserInfoStore(state => state.isLogin);
   const customize = useCustomize(state => state.customize);
   const isApp = useIsNewAppShell();
-  // «منشی‌ها» is shown only where the whole secretary feature is on (same flag as the gateway); otherwise nobody sees the row.
-  const secretaryFeature = useFeatureIsOn('secretary-gateway') || process.env.NEXT_PUBLIC_SECRETARY_GATEWAY === '1';
+  // «منشی‌ها» is part of the product for every doctor: no flag decides it.
+  const secretaryFeature = true;
   const { getRatingAppLink } = usePwa();
   const share = useShare();
   const [menuOpen, setMenuOpen] = useState(false);
