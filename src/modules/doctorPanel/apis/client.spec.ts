@@ -35,9 +35,9 @@ describe('panel clients in secretary mode', () => {
     await apiGatewayClient.get('/v1/auth/me');
     await panelLegacyV1.get('/doctor/profile');
 
-    expect(seen[0]).toEqual({ baseURL: undefined, url: '/api/secretary-gw/gw/v1/luthuli/sample-duration', doctor: '42' });
+    expect(seen[0]).toEqual({ baseURL: undefined, url: '/patient/api/secretary-gw/gw/v1/luthuli/sample-duration', doctor: '42' });
     expect(seen[1]).toEqual({ baseURL: 'https://apigw.paziresh24.com', url: '/v1/auth/me', doctor: undefined });
-    expect(seen[2]).toEqual({ baseURL: undefined, url: '/api/secretary-gw/v1/doctor/profile', doctor: '42' });
+    expect(seen[2]).toEqual({ baseURL: undefined, url: '/patient/api/secretary-gw/v1/doctor/profile', doctor: '42' });
   });
 
   it('checks the method and keeps the query', async () => {
@@ -45,7 +45,7 @@ describe('panel clients in secretary mode', () => {
     await panelLegacyV1.delete('/doctor/center/workhours'); // not allowed for DELETE: stays direct
     await panelLegacyV1.get('/doctor/vacation/7?from=1');
     expect(seen[0].url).toBe('/doctor/center/workhours');
-    expect(seen[1].url).toBe('/api/secretary-gw/v1/doctor/vacation/7?from=1');
+    expect(seen[1].url).toBe('/patient/api/secretary-gw/v1/doctor/vacation/7?from=1');
   });
 
   it('is invisible for doctors', async () => {

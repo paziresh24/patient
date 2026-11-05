@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import type { SecretaryScope } from './scopes';
 
-export const SECRETARY_GATEWAY_PREFIX = '/api/secretary-gw';
+export const SECRETARY_GATEWAY_PREFIX = '/patient/api/secretary-gw';
 export const SECRETARY_DOCTOR_HEADER = 'x-secretary-doctor-id';
 
 const STORAGE_KEY = 'p24:secretary-doctor';
