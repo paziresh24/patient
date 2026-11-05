@@ -1,3 +1,4 @@
+import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { getDoctorMedicalCode } from '@/common/apis/services/doctor/getDoctorMedicalCode';
 import Avatar from '@/common/components/atom/avatar';
 import AppBar from '@/common/components/layouts/appBar';
@@ -390,6 +391,8 @@ export const DoctorProfileSettings = () => {
   const isLogin = useUserInfoStore(state => state.isLogin);
   const customize = useCustomize(state => state.customize);
   const isApp = useIsNewAppShell();
+  // «منشی‌ها» is shown only where the whole secretary feature is on (same flag as the gateway); otherwise nobody sees the row.
+  const secretaryFeature = useFeatureIsOn('secretary-gateway') || process.env.NEXT_PUBLIC_SECRETARY_GATEWAY === '1';
   const { getRatingAppLink } = usePwa();
   const share = useShare();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -711,13 +714,15 @@ export const DoctorProfileSettings = () => {
               subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
               onClick={() => openScreen('security')}
             />
-            <SettingsRow
-              icon={UserRoundCog}
-              iconColor="bg-teal-500"
-              title="منشی‌ها"
-              subtitle="ورود منشی با شمارهٔ خودش، بدون دسترسی به امور مالی"
-              onClick={() => openScreen('secretaries')}
-            />
+            {secretaryFeature && (
+              <SettingsRow
+                icon={UserRoundCog}
+                iconColor="bg-teal-500"
+                title="منشی‌ها"
+                subtitle="ورود منشی با شمارهٔ خودش، بدون دسترسی به امور مالی"
+                onClick={() => openScreen('secretaries')}
+              />
+            )}
             {isApp && (
               <SettingsRow
                 icon={PieChart}
