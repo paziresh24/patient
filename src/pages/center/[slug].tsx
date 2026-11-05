@@ -790,6 +790,9 @@ export const getServerSideProps = withServerUtils(async (context: GetServerSideP
       university: themeConfig?.partnerKey || undefined,
     });
 
+    // A centre page is the same for every visitor (no cookie is read on the server), so the CDN
+    // may share it. 3h = the Arvan rule for /center/* (seq 503). Error pages below stay private.
+    context.res.setHeader('Cache-Control', 'public, s-maxage=10800');
     return {
       props: {
         dehydratedState: sanitizeDehydratedState(dehydrate(queryClient)),
@@ -818,6 +821,7 @@ export const getServerSideProps = withServerUtils(async (context: GetServerSideP
           notFound: true,
         };
       }
+      context.res.setHeader('Cache-Control', 'private, no-store');
       return {
         props: {
           slug: slugFormatted,
@@ -839,6 +843,7 @@ export const getServerSideProps = withServerUtils(async (context: GetServerSideP
       userAgent,
     );
 
+    context.res.setHeader('Cache-Control', 'private, no-store');
     return {
       props: {
         slug: slugFormatted,

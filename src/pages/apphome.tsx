@@ -133,7 +133,9 @@ Home.getLayout = function getLayout(page: ReactElement) {
  * Keep a data-fetching export so next-translate preserves page statics like getLayout.
  * Intentionally does NOT call GrowthBook (CDN-friendly / fast TTFB).
  */
-export const getServerSideProps = withCSR(async (_context: GetServerSidePropsContext) => {
+export const getServerSideProps = withCSR(async (context: GetServerSidePropsContext) => {
+  // Static shell, same for everyone: CDN may share it. 15m = the Arvan rule for /apphome (seq 698).
+  context.res.setHeader('Cache-Control', 'public, s-maxage=900');
   return { props: {} };
 });
 
