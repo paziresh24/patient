@@ -8,11 +8,17 @@
  * page always comes fresh from the network. Chrome keeps the shell painted until the real
  * page's first paint, which is the identical SSR splash — so no white gap.
  *
- * Only the splash shell is ever cached, never page HTML or data. It is refreshed in the
+ * Offline: when the launch page cannot be fetched at all (no internet), the worker answers with
+ * /app-offline.html — a self-contained "my appointments" page that reads the copy of the patient's
+ * latest appointments kept on the device (src/modules/offlineAppointments).
+ *
+ * Only the splash shell, the offline page and its two fonts are ever cached, never site pages or data. It is refreshed in the
  * background on every launch, and this script is re-checked by the browser on navigation.
  */
 const CACHE_NAME = 'p24-app-launch-v1';
 const SHELL_URL = '/app-launch-shell.html';
+const OFFLINE_URL = '/app-offline.html';
+const OFFLINE_ASSETS = [OFFLINE_URL, '/fonts/IRANSansXFaNum-Regular.woff2', '/fonts/IRANSansXFaNum-Bold.woff2'];
 const DOCTOR_SHELL_CACHE = 'p24-doctor-shell-v1';
 /** The shell's own replace() arrives within milliseconds; this only bounds a stale flag. */
 const BYPASS_MS = 10000;
@@ -27,6 +33,23 @@ const refreshShell = () =>
     return caches.open(CACHE_NAME).then(cache => cache.put(SHELL_URL, response));
   });
 
+const refreshOfflinePage = () =>
+  caches.open(CACHE_NAME).then(cache =>
+    Promise.all(
+      OFFLINE_ASSETS.map(url =>
+        fetch(url, { cache: 'no-cache' }).then(response => (response.ok ? cache.put(url, response) : undefined)),
+      ),
+    ),
+  );
+
+/** The real launch page, or the offline appointments page when the network is unreachable. */
+const fetchOrOffline = request =>
+  fetch(request).catch(async error => {
+    const offline = await caches.match(OFFLINE_URL, { cacheName: CACHE_NAME });
+    if (offline) return offline;
+    throw error;
+  });
+
 const isLaunchNavigation = request => {
   if (request.mode !== 'navigate' || request.method !== 'GET') return false;
   const url = new URL(request.url);
@@ -37,9 +60,9 @@ const isLaunchNavigation = request => {
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    refreshShell()
-      .catch(() => undefined)
-      .then(() => self.skipWaiting()),
+    Promise.all([refreshShell().catch(() => undefined), refreshOfflinePage().catch(() => undefined)]).then(() =>
+      self.skipWaiting(),
+    ),
   );
 });
 
@@ -60,6 +83,7 @@ self.addEventListener('fetch', event => {
   // Second leg: the shell's replace() — let the browser load the real page normally.
   if (Date.now() < bypassUntil) {
     bypassUntil = 0;
+    event.respondWith(fetchOrOffline(event.request));
     return;
   }
 
@@ -73,11 +97,11 @@ self.addEventListener('fetch', event => {
           return fetch(event.request);
         }
         const shell = await caches.match(SHELL_URL, { cacheName: CACHE_NAME });
-        if (!shell) return fetch(event.request);
+        if (!shell) return fetchOrOffline(event.request);
         bypassUntil = Date.now() + BYPASS_MS;
         return shell;
       })
-      .catch(() => fetch(event.request)),
+      .catch(() => fetchOrOffline(event.request)),
   );
-  event.waitUntil(refreshShell().catch(() => undefined));
+  event.waitUntil(Promise.all([refreshShell(), refreshOfflinePage()]).catch(() => undefined));
 });

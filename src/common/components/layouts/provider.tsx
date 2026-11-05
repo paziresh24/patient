@@ -17,11 +17,13 @@ import Splash from './splash';
 import ToastHaptics from './toastHaptics';
 import PressFeedback from './pressFeedback';
 import GoogleOneTap from '@/modules/login/components/googleOneTapLogin';
+import { useOfflineAppointmentsSync } from '@/modules/offlineAppointments/useOfflineAppointmentsSync';
 
 const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProps: any }) => {
   const appBridgeConfig = useSetupAppBridge();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userId = useUserInfoStore(state => state.info?.id);
+  useOfflineAppointmentsSync();
   const wasLoginRef = useRef(false);
   const [queryClient] = useState(() => {
     const client = new QueryClient({
