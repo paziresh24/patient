@@ -250,9 +250,9 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
       privateRoute: true,
       exact: false,
     },
-    doctorMenu.find(item => item.name === 'جستجو')!,
-    doctorMenu.find(item => item.name === 'پروفایل')!,
-  ];
+    doctorMenu.find(item => item.name === 'جستجو'),
+    doctorMenu.find(item => item.name === 'پروفایل'),
+  ].filter((item): item is NonNullable<typeof item> => !!item);
   const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>

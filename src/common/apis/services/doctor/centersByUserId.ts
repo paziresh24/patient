@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios';
 import { drProfileClient } from '@/common/apis/client';
 import { useQuery } from '@tanstack/react-query';
 import { parseDoctorCenters } from './parseDoctorCenters';
@@ -8,9 +9,9 @@ export const CENTERS_USER_NOT_FOUND: { readonly notFound: true } = { notFound: t
 export const isCentersUserNotFound = (result: unknown): boolean =>
   !!result && !Array.isArray(result) && (result as { notFound?: boolean }).notFound === true;
 
-export const getCentersByUserId = async (user_id: string) => {
+export const getCentersByUserId = async (user_id: string, config?: AxiosRequestConfig) => {
   try {
-    const { data } = await drProfileClient.get(`/api/users/${user_id}/centers`);
+    const { data } = await drProfileClient.get(`/api/users/${user_id}/centers`, config);
     return parseDoctorCenters(data);
   } catch (error) {
     const status = (error as { response?: { status?: number } } | null)?.response?.status;

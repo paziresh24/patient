@@ -1,4 +1,4 @@
-import { getActingDoctor, isSecretaryMode, panelHeaders, panelUrl, runAsActingDoctor, setActingDoctor, toSecretaryGatewayUrl } from './gateway';
+import { getActingDoctor, getRoutingDoctor, isSecretaryMode, panelHeaders, panelUrl, setActingDoctor, toSecretaryGatewayUrl } from './gateway';
 import { canSecretaryOpen } from './scopes';
 
 describe('secretary gateway url mapping', () => {
@@ -84,12 +84,11 @@ describe('where a secretary acts for the doctor', () => {
     expect(panelHeaders()).toEqual({});
   });
 
-  it('acts for the doctor on any page while the boot-time sync of the doctor centers runs', async () => {
+  it('a call marked as the doctor\'s acts for the doctor on any page, and an unmarked one does not', () => {
     setActingDoctor('42');
     openPage('/');
-    await runAsActingDoctor(async () => {
-      expect(isSecretaryMode()).toBe(true);
-    });
+    expect(getRoutingDoctor(true)).toBe('42');
+    expect(getRoutingDoctor()).toBeNull();
     expect(isSecretaryMode()).toBe(false);
   });
 });

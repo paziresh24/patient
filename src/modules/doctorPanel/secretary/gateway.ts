@@ -61,23 +61,19 @@ export const getActingDoctor = (): string | null => {
  * search, the patient's own appointments, doctor pages, booking — the secretary is just a person and every call goes out as herself.
  */
 const ACTING_ROUTES = /^\/(_\/?|_\/profile(\/.*)?|dashboard\/apps\/drapp(\/.*)?)$/;
-let forcedActing = 0;
 
-/** Run `fn` with calls routed to the doctor whatever page is open (the boot-time sync of the doctor's centers happens on any page). */
-export const runAsActingDoctor = async <T>(fn: () => Promise<T>): Promise<T> => {
-  forcedActing += 1;
-  try {
-    return await fn();
-  } finally {
-    forcedActing -= 1;
-  }
-};
+/**
+ * Marks ONE call as «made for the doctor, whatever page is open» (the boot-time sync of the doctor's centers and slug runs on whatever page
+ * opened first). It is an explicit option of that call, never a global switch, so no other request in flight can pick it up.
+ */
+export const ACT_AS_DOCTOR_HEADER = 'x-p24-act-as-doctor';
+export const actAsDoctorConfig = () => ({ headers: { [ACT_AS_DOCTOR_HEADER]: '1' } });
 
 /** The doctor a call made right now is made for, or null when it is the logged-in person's own call. */
-export const getRoutingDoctor = (): string | null => {
+export const getRoutingDoctor = (forced = false): string | null => {
   const doctorId = getActingDoctor();
   if (!doctorId) return null;
-  if (forcedActing > 0 || typeof window === 'undefined') return doctorId;
+  if (forced || typeof window === 'undefined') return doctorId;
   return ACTING_ROUTES.test(window.location.pathname) ? doctorId : null;
 };
 

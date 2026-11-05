@@ -233,7 +233,12 @@ export const SecretariesPanel = ({ onClose }: { onClose: () => void }) => {
           <SettingsSection>
             <SettingsRow
               title={save.isLoading ? 'در حال ذخیره…' : 'ذخیرهٔ دسترسی‌ها'}
-              onClick={() => !save.isLoading && toGrants(editDraft).length > 0 && save.mutate(picked.id)}
+              subtitle={toGrants(editDraft).length === 0 ? 'حداقل یک مرکز با یک دسترسی لازم است. برای قطع کامل از «قطع دسترسی» استفاده کنید.' : undefined}
+              onClick={() => {
+                if (save.isLoading) return;
+                if (toGrants(editDraft).length === 0) return void toast.error('حداقل یک مرکز و یک دسترسی را روشن بگذارید.');
+                save.mutate(picked.id);
+              }}
             />
             <SettingsRow tone="danger" title={revoke.isLoading ? 'در حال قطع دسترسی…' : 'قطع دسترسی این منشی'} onClick={() => !revoke.isLoading && revoke.mutate(picked.id)} />
             <SettingsRow title="انصراف" onClick={() => setSelected(null)} />

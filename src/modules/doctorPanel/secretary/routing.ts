@@ -1,6 +1,6 @@
 import type { AxiosInstance } from 'axios';
 import { isGatewayRoutable, resolveUpstream } from './server/allowlist';
-import { getRoutingDoctor, SECRETARY_DOCTOR_HEADER, SECRETARY_GATEWAY_PREFIX } from './gateway';
+import { ACT_AS_DOCTOR_HEADER, getRoutingDoctor, SECRETARY_DOCTOR_HEADER, SECRETARY_GATEWAY_PREFIX } from './gateway';
 
 /** axios joins base and url like this; we need the absolute address to know where the call is going */
 const absoluteUrl = (baseURL: string | undefined, url: string | undefined) => {
@@ -18,7 +18,9 @@ const absoluteUrl = (baseURL: string | undefined, url: string | undefined) => {
 export const installSecretaryRouting = (...clients: AxiosInstance[]) => {
   clients.forEach(client =>
     client.interceptors.request.use(config => {
-      const doctorId = getRoutingDoctor();
+      const forced = config.headers?.has?.(ACT_AS_DOCTOR_HEADER) ?? false;
+      config.headers?.delete?.(ACT_AS_DOCTOR_HEADER); // an internal marker, never sent
+      const doctorId = getRoutingDoctor(forced);
       if (!doctorId) return config;
 
       const absolute = absoluteUrl(config.baseURL, config.url);

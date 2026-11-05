@@ -15,7 +15,7 @@ import { clearPersistedLauncherFlag } from '@/modules/doctorHome/utils/doctorHom
 import { clearDoctorHomePersistedCache } from '@/modules/doctorHome/utils/doctorHomeQueryPersist';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { resolveSecretaryContext, restoreSecretaryHint } from '@/modules/doctorPanel/secretary/session';
-import { runAsActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
+import { actAsDoctorConfig } from '@/modules/doctorPanel/secretary/gateway';
 import { growthbook } from '@/common/growthbook/client';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { rememberNativePushCapability } from '@/modules/doctorHome/utils/nativePush';
@@ -74,17 +74,15 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
 
       try {
         // Always fetch doctor profile so slug (needed for rate/pageView) is available.
-        // a secretary's calls go to the doctor on the doctor's side of the app only — this sync runs on whatever page opened first
-        const [centersData, doctorProfileData] = await runAsActingDoctor(() =>
-          Promise.all([
-            getCentersByUserId(userId),
-            getDoctorProfile().catch(error => {
-              console.error('Error fetching doctor profile slug:', error);
-              if (needsSlug) syncedDoctorSlugUserId.current = null;
-              return null;
-            }),
-          ]),
-        );
+        // a secretary's calls go to the doctor on the doctor's side of the app only — only these two calls are marked, the sync runs on whatever page opened first
+        const [centersData, doctorProfileData] = await Promise.all([
+          getCentersByUserId(userId, actAsDoctorConfig()),
+          getDoctorProfile(actAsDoctorConfig()).catch(error => {
+            console.error('Error fetching doctor profile slug:', error);
+            if (needsSlug) syncedDoctorSlugUserId.current = null;
+            return null;
+          }),
+        ]);
 
         const latestInfo = useUserInfoStore.getState().info;
         const slug = doctorProfileData?.slug || existingSlug;

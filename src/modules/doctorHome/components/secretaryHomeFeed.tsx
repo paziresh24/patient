@@ -2,6 +2,8 @@ import classNames from '@/common/utils/classNames';
 import { getDoctorProfile } from '@/common/apis/services/doctor/profile';
 import { NativePanelKey, NATIVE_PANEL_TITLES } from '@/modules/doctorPanel/constants';
 import { PANEL_KEY_SCOPE } from '@/modules/doctorPanel/secretary/scopes';
+import { clearDoctorHomeShell } from '../utils/doctorHomeShell';
+import { clearPersistedSelectedCenter } from '../store/selectedCenter';
 import { setActingDoctor, useActingDoctor, useActingScopes } from '@/modules/doctorPanel/secretary/gateway';
 import { useSecretarySession } from '@/modules/doctorPanel/secretary/useSecretarySession';
 import { PanelCenterSelect } from '@/modules/doctorPanel/components/centerSelect';
@@ -96,6 +98,8 @@ const SecretaryContext = () => {
                       setDoctorSheet(false);
                       if (active) return;
                       setActingDoctor(doctor.id, doctor.scopes);
+                      clearDoctorHomeShell();
+                      clearPersistedSelectedCenter();
                       // the doctor's centers, name and cached pages all belong to the previous doctor: start over with the new one
                       window.location.assign('/_/');
                     }}
