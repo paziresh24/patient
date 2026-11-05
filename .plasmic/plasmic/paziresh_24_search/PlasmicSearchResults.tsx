@@ -578,6 +578,24 @@ function PlasmicSearchResults__RenderFunc(props: {
                   throw e;
                 }
               })()}
+              certificates={(() => {
+                try {
+                  return $props.searchConsultResponse.search.result[0]?.expertises
+                    ? {
+                        expertises:
+                          $props.searchConsultResponse.search.result[0].expertises
+                      }
+                    : {};
+                } catch (e) {
+                  if (
+                    e instanceof TypeError ||
+                    e?.plasmicType === "PlasmicUndefinedDataError"
+                  ) {
+                    return undefined;
+                  }
+                  throw e;
+                }
+              })()}
               className={classNames("__wab_instance", sty.topSuggestedCard)}
               eventTrigger={async (elementName, elementContent) => {
                 const $steps = {};
