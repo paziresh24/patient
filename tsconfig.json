@@ -77,7 +77,6 @@
   ],
   "exclude": [
     "node_modules",
-    "services",
     "**/*.stories.ts",
     "**/*.stories.js",
     "**/*.stories.jsx",

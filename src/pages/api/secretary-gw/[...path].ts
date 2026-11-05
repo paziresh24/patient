@@ -4,7 +4,7 @@ import { SECRETARY_DOCTOR_HEADER } from '@/modules/doctorPanel/secretary/gateway
 export const config = { api: { bodyParser: false, responseLimit: false } };
 
 /**
- * Thin door to the secretary gateway service (services/secretary-gw), which runs inside the cluster with no public address
+ * Thin door to the secretary gateway service (the secretary-gw project, paziresh24/secretary-gw), which runs inside the cluster with no public address
  * and alone holds the access database and the token-exchange credentials. This app keeps none of them: it only passes
  * the caller's own login token (as a Bearer), the chosen doctor and the request on. The service decides everything.
  * The address is not a secret (cluster-internal DNS); SECRETARY_GW_URL overrides it for other environments.
