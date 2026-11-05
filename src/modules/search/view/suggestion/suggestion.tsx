@@ -216,7 +216,6 @@ export const Suggestion = (props: SuggestionProps) => {
               ...(router.query.city_id && { city_id: city.id }),
               lat,
               lon: long,
-              previousQueries: false,
             },
           });
       });
@@ -226,10 +225,12 @@ export const Suggestion = (props: SuggestionProps) => {
     (router.pathname.startsWith('/s/') || router.pathname === '/apphome') &&
       changeRoute({
         params: { city: city.en_slug },
+        // the same search (text, sort, filters) re-runs for the new city; only the around-me coordinates of the old one go
         query: {
           ...(router.query.city_id && { city_id: city.id }),
+          lat: null,
+          lon: null,
         },
-        previousQueries: false,
       });
   };
 
