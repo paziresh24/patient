@@ -19,6 +19,7 @@ import { setActingDoctor } from '../secretary/gateway';
 import { panelGateway, panelLegacyV1 } from './client';
 
 beforeEach(() => {
+  window.history.pushState({}, '', '/_/'); // a page where a secretary acts for the doctor
   (global as any).__seen = seen;
   seen.length = 0;
   panelLegacyV1.defaults.adapter = async (config: any) => {

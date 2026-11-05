@@ -5,6 +5,7 @@ import SecretariesPanel from './SecretariesPanel';
 const mockList = jest.fn();
 const mockInvite = jest.fn();
 const mockRevoke = jest.fn();
+const mockUpdate = jest.fn();
 const mockToastSuccess = jest.fn();
 const mockToastError = jest.fn();
 
@@ -15,6 +16,11 @@ jest.mock('@/modules/doctorPanel/secretary/api', () => ({
   getSecretaries: () => mockList(),
   inviteSecretary: (input: unknown) => mockInvite(input),
   revokeSecretary: (id: string) => mockRevoke(id),
+  updateSecretary: (id: string, centers: unknown) => mockUpdate(id, centers),
+  getSecretaryActivity: () => Promise.resolve([]),
+}));
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (select: (state: unknown) => unknown) => select({ info: { provider: { centers: [{ id: '10', name: 'مطب شهرک' }] } } }),
 }));
 // the top-bar «دعوت» action is rendered by the settings host; show it inline here
 jest.mock('@/common/components/settings/settingsList', () => ({
@@ -49,10 +55,10 @@ describe('SecretariesPanel', () => {
 
     fireEvent.change(screen.getByPlaceholderText('شمارهٔ موبایل منشی (۰۹…)'), { target: { value: '0912 000 0001' } });
     expect(invite).toBeEnabled();
-    fireEvent.click(screen.getByText('ساعت کاری')); // turn one scope off
+    fireEvent.click(screen.getByText('ساعت کاری')); // turn one scope off in the only center
     fireEvent.click(invite);
 
-    await waitFor(() => expect(mockInvite).toHaveBeenCalledWith({ cell: '9120000001', scopes: ['appointments', 'vacation'] }));
+    await waitFor(() => expect(mockInvite).toHaveBeenCalledWith({ cell: '9120000001', centers: [{ id: '10', scopes: ['appointments', 'vacation'] }] }));
     await waitFor(() => expect(mockToastSuccess).toHaveBeenCalled());
   });
 
@@ -61,8 +67,18 @@ describe('SecretariesPanel', () => {
     fireEvent.change(screen.getByPlaceholderText('شمارهٔ موبایل منشی (۰۹…)'), { target: { value: '0212345678' } });
     expect(screen.getByRole('button', { name: 'دعوت' })).toBeDisabled();
     fireEvent.change(screen.getByPlaceholderText('شمارهٔ موبایل منشی (۰۹…)'), { target: { value: '09120000001' } });
-    ['مراجعین من', 'ساعت کاری', 'مرخصی'].forEach(title => fireEvent.click(screen.getByText(title)));
+    fireEvent.click(screen.getByText('دسترسی منشی به این مرکز')); // close the only center
     expect(screen.getByRole('button', { name: 'دعوت' })).toBeDisabled();
+  });
+
+  it('saves per-center changes of an existing secretary', async () => {
+    mockList.mockResolvedValue([item({ center_scopes: [{ id: '10', scopes: ['appointments'] }] })]);
+    mockUpdate.mockResolvedValue(item());
+    renderPanel();
+    fireEvent.click(await screen.findByText(/منتظر ورود منشی · ۱ مرکز: مطب شهرک/));
+    fireEvent.click(screen.getAllByText('مرخصی').slice(-1)[0]);
+    fireEvent.click(screen.getByText('ذخیرهٔ دسترسی‌ها'));
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalledWith('a1', [{ id: '10', scopes: ['appointments', 'vacation'] }]));
   });
 
   it('shows the server reason when the invitation is refused (five-secretary limit)', async () => {
