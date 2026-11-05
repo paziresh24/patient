@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { growthbook } from '@/common/growthbook/client';
 import { getActingDoctor, SECRETARY_GATEWAY_PREFIX, setActingDoctor } from './gateway';
 import { pickActingDoctor, type SecretaryDoctor } from './pickActing';
 
@@ -7,10 +6,10 @@ export type { SecretaryDoctor } from './pickActing';
 export { pickActingDoctor } from './pickActing';
 
 /**
- * Off unless switched on: NEXT_PUBLIC_SECRETARY_GATEWAY=1 (dev) or the GrowthBook feature `secretary-gateway`. While it is off the app
- * never asks the gateway anything, so nobody else pays for this feature.
+ * Always on: whoever a doctor invited by number is a secretary the moment they log in with it, no flag decides that.
+ * The cost for everybody else is one cheap call per device per half day (see the «not a secretary» memory below).
  */
-export const isSecretaryGatewayEnabled = () => process.env.NEXT_PUBLIC_SECRETARY_GATEWAY === '1' || growthbook.isOn('secretary-gateway');
+export const isSecretaryGatewayEnabled = () => true;
 
 /** A user who is nobody's secretary is not asked again for this long (one cheap call per device and half day, not per page). */
 const NOT_A_SECRETARY_KEY = (userId: string) => `p24:secretary-none:${userId}`;
