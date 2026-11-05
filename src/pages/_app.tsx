@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
 import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
+import { ensureBuildManifest } from "@/common/utils/buildManifestRecovery";
 import useApplication from "@/common/hooks/useApplication";
 import useCustomize from "@/common/hooks/useCustomize";
 import { useNetworkStatus } from "@/common/hooks/useNetworkStatus";
@@ -83,6 +84,7 @@ function MyApp(props: AppProps) {
     String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true";
   useEffect(() => {
     void captureFirstTouchAttribution();
+    ensureBuildManifest();
   }, []);
   useEffect(() => {
     if (isEnabledGrowthbook) {
