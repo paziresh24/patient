@@ -371,6 +371,14 @@ const nextConfig = {
         destination: '/app/',
         permanent: true,
       },
+      // `/consult` (no slash) is redirected by the CDN, but trailingSlash:true turns every
+      // `/consult/…` request into the slashed form, which has no page and 404s. Same target
+      // the CDN uses; temporary, like the CDN rule.
+      {
+        source: '/consult/',
+        destination: '/s/?turn_type=consult',
+        permanent: false,
+      },
     ];
   },
   async rewrites() {
