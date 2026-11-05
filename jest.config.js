@@ -24,6 +24,8 @@ const customJestConfig = {
   },
   moduleDirectories: ['node_modules', '<rootDir>/'],
   testEnvironment: 'jest-environment-jsdom',
+  // services/* are separate deployables with their own package.json and test setup
+  testPathIgnorePatterns: ['/node_modules/', '/.next/', '<rootDir>/services/'],
 };
 
 // createJestConfig is exported this way to ensure that next/jest can load the Next.js config which is async

@@ -1,4 +1,4 @@
-import type { NextApiRequest } from 'next';
+import type { IncomingMessage } from 'http';
 import { timeoutSignal } from './timeout';
 
 const AUTH_ME_URL = `${process.env.SECRETARY_AUTH_BASE_URL ?? 'https://apigw.paziresh24.com'}/v1/auth/me`;
@@ -18,11 +18,11 @@ export const normalizeCell = (raw: unknown): string | null => {
   return /^9\d{9}$/.test(national) ? national : null;
 };
 
-export const readToken = (req: NextApiRequest): string | null => {
+/** The patient app forwards the caller's own login token as `Authorization: Bearer …`; nothing else of the browser's request reaches this service. */
+export const readToken = (req: Pick<IncomingMessage, 'headers'>): string | null => {
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) return header.slice(7).trim() || null;
-  const cookie = req.cookies?.token;
-  return cookie || null;
+  return null;
 };
 
 const cache = new Map<string, { at: number; caller: Caller | null }>();
@@ -31,7 +31,7 @@ const cache = new Map<string, { at: number; caller: Caller | null }>();
  * Who is calling, according to the platform itself: the caller's own token is checked by auth/me (we do not
  * verify JWTs here, so there is no key to keep in sync). Returns null for a missing or rejected token.
  */
-export const resolveCaller = async (req: NextApiRequest): Promise<Caller | null> => {
+export const resolveCaller = async (req: Pick<IncomingMessage, 'headers'>): Promise<Caller | null> => {
   const token = readToken(req);
   if (!token) return null;
 

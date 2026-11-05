@@ -1,4 +1,4 @@
-import type { NextApiRequest } from 'next';
+import type { IncomingMessage } from 'http';
 
 const WINDOW_MS = 60_000;
 const hits = new Map<string, { start: number; count: number }>();
@@ -16,7 +16,7 @@ export const allow = (key: string, limit: number): boolean => {
   return hit.count <= limit;
 };
 
-export const clientIp = (req: NextApiRequest): string => {
+export const clientIp = (req: Pick<IncomingMessage, 'headers' | 'socket'>): string => {
   const forwarded = req.headers['x-forwarded-for'];
   const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
   return first || req.socket?.remoteAddress || 'unknown';

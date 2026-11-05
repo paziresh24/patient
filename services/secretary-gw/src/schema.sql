@@ -1,5 +1,5 @@
 -- Database `secretary_access` on CNPG cluster cfdb2 (namespace amirhossein-beigi, mobin), owner role `app`.
--- Applied by hand on 2026-10-29. The patient app API (/api/secretary-gw) reads and writes it via SECRETARY_DB_URL.
+-- Applied by hand on 2026-10-29. Only the secretary-gw service reads and writes it (role secretary_gw, see role.sql).
 CREATE TABLE secretary_access (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   secretary_cell     text        NOT NULL,

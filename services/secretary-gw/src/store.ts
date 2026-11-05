@@ -1,5 +1,5 @@
 import { secretaryDb } from './db';
-import { SecretaryScope } from '../scopes';
+import { SecretaryScope } from './scopes';
 
 export const ALL_SCOPES: SecretaryScope[] = ['appointments', 'schedule', 'vacation'];
 const MAX_ACTIVE_PER_DOCTOR = 5;

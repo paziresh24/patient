@@ -1,7 +1,7 @@
 import { Pool } from 'pg';
 import { SecretaryConfigError } from './errors';
 
-/** secretary_access database (cluster cfdb2, namespace amirhossein-beigi). Connection string comes from SECRETARY_DB_URL. */
+/** secretary_access database (CNPG cluster cfdb2, namespace amirhossein-beigi), reached with a role that only sees the two secretary tables. Connection string: SECRETARY_DB_URL. */
 let pool: Pool | null = null;
 
 export const secretaryDb = (): Pool => {
