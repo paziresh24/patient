@@ -959,10 +959,7 @@ function PlasmicProductCard__RenderFunc(props: {
             try {
               return (
                 $props.title &&
-                !(
-                  $props.keywordTags &&
-                  Object.keys($props.keywordTags.user_priority_1).length > 0
-                )
+                !($props.certificates?.expertises?.length > 0)
               );
             } catch (e) {
               if (
@@ -1146,9 +1143,7 @@ function PlasmicProductCard__RenderFunc(props: {
           {(() => {
             try {
               return (
-                $props.title &&
-                $props.keywordTags &&
-                Object.keys($props.keywordTags.user_priority_1).length > 0
+                $props.title && $props.certificates?.expertises?.length > 0
               );
             } catch (e) {
               if (
@@ -1251,7 +1246,7 @@ function PlasmicProductCard__RenderFunc(props: {
             >
               {(() => {
                 try {
-                  return !!$props.subTitle;
+                  return $props.certificates?.expertises?.length > 0;
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
