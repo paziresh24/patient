@@ -1,4 +1,4 @@
-import { Latin, SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
+import { SettingsDone, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { SecretaryAccess, getSecretaries, inviteSecretary, normalizeCell, revokeSecretary, secretariesKey, secretaryErrorMessage } from '@/modules/doctorPanel/secretary/api';
 import { SecretaryScope } from '@/modules/doctorPanel/secretary/scopes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -91,7 +91,7 @@ export const SecretariesPanel = ({ onClose }: { onClose: () => void }) => {
               key={item.id}
               icon={UserRound}
               iconColor="bg-teal-500"
-              title={<Latin>{formatMobile(item.secretary_cell)}</Latin>}
+              title={<bdi dir="ltr">{formatMobile(item.secretary_cell)}</bdi>}
               subtitle={describe(item)}
               onClick={() => setSelected(item.id === selected ? null : item.id)}
             />

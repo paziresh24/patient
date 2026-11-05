@@ -1,4 +1,4 @@
-import { getActingDoctor, isSecretaryMode, panelHeaders, panelUrl, setActingDoctor, toSecretaryGatewayUrl } from './gateway';
+import { getActingDoctor, isSecretaryMode, panelHeaders, panelUrl, runAsActingDoctor, setActingDoctor, toSecretaryGatewayUrl } from './gateway';
 import { canSecretaryOpen } from './scopes';
 
 describe('secretary gateway url mapping', () => {
@@ -15,8 +15,14 @@ describe('secretary gateway url mapping', () => {
   });
 });
 
+const openPage = (path: string) => window.history.pushState({}, '', path);
+
 describe('secretary context', () => {
-  afterEach(() => setActingDoctor(null));
+  beforeEach(() => openPage('/_/'));
+  afterEach(() => {
+    setActingDoctor(null);
+    openPage('/');
+  });
 
   it('is a no-op for doctors: no doctor chosen means untouched urls and no extra header', () => {
     expect(isSecretaryMode()).toBe(false);
@@ -54,5 +60,36 @@ describe('acting doctor choice', () => {
     expect(pickActingDoctor([doctor('1'), doctor('2')], null)).toBeNull();
     expect(pickActingDoctor([doctor('1'), doctor('2')], '9')).toBeNull();
     expect(pickActingDoctor([], '1')).toBeNull();
+  });
+});
+
+describe('where a secretary acts for the doctor', () => {
+  afterEach(() => {
+    setActingDoctor(null);
+    openPage('/');
+  });
+
+  it.each(['/_', '/_/', '/_/profile', '/_/profile/', '/dashboard/apps/drapp/workhours/', '/dashboard/apps/drapp/appointments'])('acts for the doctor on %s', path => {
+    setActingDoctor('42');
+    openPage(path);
+    expect(isSecretaryMode()).toBe(true);
+    expect(panelHeaders()).toEqual({ 'x-secretary-doctor-id': '42' });
+  });
+
+  it.each(['/', '/s/tehran', '/patient/appointments', '/dashboard/appointments/', '/dr/some-doctor', '/_/chats'])('is just herself on %s', path => {
+    setActingDoctor('42');
+    openPage(path);
+    expect(isSecretaryMode()).toBe(false);
+    expect(panelUrl('https://apigw.paziresh24.com/v1/x')).toBe('https://apigw.paziresh24.com/v1/x');
+    expect(panelHeaders()).toEqual({});
+  });
+
+  it('acts for the doctor on any page while the boot-time sync of the doctor centers runs', async () => {
+    setActingDoctor('42');
+    openPage('/');
+    await runAsActingDoctor(async () => {
+      expect(isSecretaryMode()).toBe(true);
+    });
+    expect(isSecretaryMode()).toBe(false);
   });
 });
