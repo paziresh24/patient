@@ -18,7 +18,7 @@ import isAfterPastDaysFromTimestamp from '@/common/utils/isAfterPastDaysFromTime
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import Turn from '@/modules/myTurn/components/turn';
-import { useReviewedBookIds } from '@/modules/myTurn/hooks/useReviewedBookIds';
+import { useReviewedTurns } from '@/modules/myTurn/hooks/useReviewedTurns';
 import { useTurnsExpertise } from '@/modules/myTurn/hooks/useTurnsExpertise';
 import { useBookStore } from '@/modules/myTurn/store';
 import { BookStatus } from '@/modules/myTurn/types/bookStatus';
@@ -52,8 +52,9 @@ export const Appointments = () => {
   const { handleOpenLoginModal } = useLoginModalContext();
   const university = useCustomize(state => state.customize?.partnerKey);
   const user = useUserInfoStore(state => state.info);
-  const reviewedBookIdsQuery = useReviewedBookIds(user.id);
-  const reviewedBookIds = useMemo(() => new Set(reviewedBookIdsQuery.data ?? []), [reviewedBookIdsQuery.data]);
+  const reviewedTurnsQuery = useReviewedTurns(user.id);
+  const reviewedBookIds = useMemo(() => new Set(reviewedTurnsQuery.data?.bookIds ?? []), [reviewedTurnsQuery.data]);
+  const reviewedDoctorSlugs = useMemo(() => new Set(reviewedTurnsQuery.data?.doctorSlugs ?? []), [reviewedTurnsQuery.data]);
   const sendEventForLocalTypeBookCenterList = useFeatureValue('appointments.remove-sync|center-list', { centers: [''] });
   const isFromDashboard = router.asPath?.startsWith('/dashboard/appointments') ?? false;
   const dabbehOnDevice = useDabbehOnDevice();
@@ -229,7 +230,7 @@ export const Appointments = () => {
               }}
               serverId={turn.server_id}
               feedbackUrl={
-                user.id && reviewedBookIdsQuery.isSuccess
+                user.id && reviewedTurnsQuery.isSuccess
                   ? buildRaviSurveyUrl({
                       userId: String(user.id),
                       bookId: turn.book_id,
@@ -241,6 +242,7 @@ export const Appointments = () => {
                   : null
               }
               hasReviewed={reviewedBookIds.has(String(turn.book_id))}
+              hasReviewedDoctor={reviewedDoctorSlugs.has(String(turn.doctor_info?.slug ?? ''))}
               // Server now (unix seconds) sent with each book by /V1/patient/visits; no separate time API.
               currentTime={turn.current_time ?? undefined}
               prescription={{

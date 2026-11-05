@@ -11,13 +11,20 @@ interface RateProps {
   centerId: string;
   doctorSlug: string;
   isFromDashboard?: boolean;
+  /** A review exists for this exact appointment. */
   hasReviewed?: boolean;
+  /** A review exists for this doctor, but not linked to this appointment. */
+  hasReviewedDoctor?: boolean;
 }
 
 export const Rate: React.FC<RateProps> = props => {
-  const { link, bookId, centerId, doctorSlug, isFromDashboard, hasReviewed } = props;
+  const { link, bookId, centerId, doctorSlug, isFromDashboard, hasReviewed, hasReviewedDoctor } = props;
   const ctaLabel = hasReviewed ? 'ویرایش نظر' : 'ثبت نظر';
-  const hint = hasReviewed ? 'نظر شما ثبت شده است.' : 'هنوز به این پزشک امتیازی نداده اید.';
+  const hint = hasReviewed
+    ? 'نظر شما ثبت شده است.'
+    : hasReviewedDoctor
+      ? 'قبلاً برای این پزشک نظر داده‌اید، اما این نظر به این نوبت وصل نیست.'
+      : 'برای این نوبت هنوز نظری ثبت نکرده‌اید.';
 
   const handleSubmitReviewClick = () => {
     splunkInstance('doctor-profile').sendEvent({
@@ -29,6 +36,7 @@ export const Rate: React.FC<RateProps> = props => {
         doctor_slug: doctorSlug,
         from_dashboard: isFromDashboard ?? false,
         has_reviewed: hasReviewed ?? false,
+        has_reviewed_doctor: hasReviewedDoctor ?? false,
       },
     });
   };

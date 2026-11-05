@@ -39,6 +39,7 @@ export const Turn: React.FC<TurnProps> = props => {
     serverId,
     isFromDashboard,
     hasReviewed,
+    hasReviewedDoctor,
     currentTime,
   } = props;
   const { t } = useTranslation();
@@ -94,6 +95,7 @@ export const Turn: React.FC<TurnProps> = props => {
         isFromDashboard={isFromDashboard}
         isDelete={isDelete}
         hasReviewed={hasReviewed}
+        hasReviewedDoctor={hasReviewedDoctor}
         bookTimestamp={turnDetails.bookTimestamp}
         currentTime={currentTime}
       />

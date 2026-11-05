@@ -54,6 +54,7 @@ export interface TurnProps {
   };
   isFromDashboard?: boolean;
   hasReviewed?: boolean;
+  hasReviewedDoctor?: boolean;
   currentTime?: number;
 }
 
