@@ -123,9 +123,11 @@ const clientFetchFallbackProps = (slug: string, extras?: Record<string, unknown>
 
 export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
   async (context: GetServerSidePropsContext, themeConfing: ThemeConfig) => {
-    // Longer shared-cache window for edge TTFB; SWR keeps serving while revalidating.
-    // DevOps: CDN must honor s-maxage (not strip Cache-Control) for this to help origin TTFB.
-    context.res.setHeader('Cache-Control', 'public, s-maxage=30, stale-while-revalidate=120');
+    // Shared-cache window for edge TTFB; SWR keeps serving while revalidating.
+    // 3h = what Arvan has really applied to /dr/* all along (rule seq 502 ignored this header and
+    // cached 3h). Sending the same value lets the rule honour the header (cache_ignore_cc=false) with
+    // no hit-rate change; error pages (serveMicroserviceErrorPage) stay `private, no-store`.
+    context.res.setHeader('Cache-Control', 'public, s-maxage=10800, stale-while-revalidate=120');
     const ssrStartedAt = Date.now();
     const userAgent = context.req.headers['user-agent'] ?? null;
 

@@ -113,6 +113,10 @@ Home.getLayout = function getLayout(page: ReactElement) {
 
 export const getServerSideProps = withCSR(
   withServerUtils(async (context: GetServerSidePropsContext) => {
+    // The home page is the same for every visitor (flags are evaluated with the URL only, no
+    // user attributes), so the CDN may share it. 1h = the Arvan rule for "/" (seq 3244); once
+    // this ships the rule can honour this header (cache_ignore_cc=false) with no hit-rate change.
+    context.res.setHeader('Cache-Control', 'public, s-maxage=3600');
     let showPlasmicSuggestion: boolean = true;
     let showPlasmicRecentSearch: boolean = true;
     let showPlasmicOnlineVisit: boolean = false;
