@@ -12,6 +12,7 @@ import PlasmicProductCard from '.plasmic/plasmic/paziresh_24_search/PlasmicProdu
  * «پیشنهاد ویزیت آنلاین» card included. Before, only a doctor with a hand-set `keyword_tags_user_priority_1`
  * got chips (ملینا اقبال); everyone else — and the promoted card, which was never given the expertises —
  * got one plain text line. The plain line stays only as the fallback for a card with no expertises.
+ * Red on the old code (2 of 3 fail), green on the new.
  */
 
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (select: (state: unknown) => unknown) => select({ isLogin: false, info: {} }) }));
