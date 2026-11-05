@@ -5,7 +5,6 @@ import Loading from '@/common/components/atom/loading';
 import { useLauncherPageAccess } from '@/common/hooks/useLauncherPageAccess';
 import { useNotificationPermission } from '@/common/hooks/useNotificationPermission';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import DoctorLauncherContent from '@/modules/doctorHome/components/doctorLauncherContent';
 import { DoctorViewSwitcher } from '@/modules/doctorHome/components/doctorViewSwitcher';
 import { useDoctorViewRouteGuard } from '@/modules/doctorHome/hooks/useDoctorViewRouteGuard';
@@ -21,7 +20,6 @@ const pageLoading = (
 export const LauncherHomePage = () => {
   const { shouldShowLauncher } = useLauncherPageAccess();
   const info = useUserInfoStore(state => state.info);
-  const acting = useActingDoctor();
 
   useDoctorViewRouteGuard();
   const { isSupported, hasPermission, showModal, openModal, closeModal, checkPermission } = useNotificationPermission();
@@ -47,12 +45,10 @@ export const LauncherHomePage = () => {
 
       {shouldShowLauncher ? (
         <>
-          {/* a secretary has no «patient» side to switch to */}
-          {!acting && (
-            <div className={ds.surface.page}>
-              <DoctorViewSwitcher forceShow className="px-0 pb-1 pt-3" />
-            </div>
-          )}
+          {/* a secretary switches to her own patient side exactly like a doctor does */}
+          <div className={ds.surface.page}>
+            <DoctorViewSwitcher forceShow className="px-0 pb-1 pt-3" />
+          </div>
           <DoctorLauncherContent />
         </>
       ) : (

@@ -56,7 +56,28 @@ export const getActingDoctor = (): string | null => {
   return actingDoctorId;
 };
 
-export const isSecretaryMode = () => getActingDoctor() !== null;
+/**
+ * Where the doctor's side is shown: the doctor home (`/_`), the profile/settings tab and the drapp panel pages. Everywhere else —
+ * search, the patient's own appointments, doctor pages, booking — the secretary is just a person and every call goes out as herself.
+ */
+const ACTING_ROUTES = /^\/(_\/?|_\/profile(\/.*)?|dashboard\/apps\/drapp(\/.*)?)$/;
+
+/**
+ * Marks ONE call as «made for the doctor, whatever page is open» (the boot-time sync of the doctor's centers and slug runs on whatever page
+ * opened first). It is an explicit option of that call, never a global switch, so no other request in flight can pick it up.
+ */
+export const ACT_AS_DOCTOR_HEADER = 'x-p24-act-as-doctor';
+export const actAsDoctorConfig = () => ({ headers: { [ACT_AS_DOCTOR_HEADER]: '1' } });
+
+/** The doctor a call made right now is made for, or null when it is the logged-in person's own call. */
+export const getRoutingDoctor = (forced = false): string | null => {
+  const doctorId = getActingDoctor();
+  if (!doctorId) return null;
+  if (forced || typeof window === 'undefined') return doctorId;
+  return ACTING_ROUTES.test(window.location.pathname) ? doctorId : null;
+};
+
+export const isSecretaryMode = () => getRoutingDoctor() !== null;
 
 export const getActingScopes = (): readonly SecretaryScope[] => actingScopes;
 
@@ -80,6 +101,6 @@ export const panelUrl = (url: string): string => (isSecretaryMode() ? toSecretar
 
 /** Headers a gateway call needs (empty for doctors). For fetch-based calls. */
 export const panelHeaders = (): Record<string, string> => {
-  const doctorId = getActingDoctor();
+  const doctorId = getRoutingDoctor();
   return doctorId ? { [SECRETARY_DOCTOR_HEADER]: doctorId } : {};
 };

@@ -1,4 +1,3 @@
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import haptic from '@/common/utils/haptics';
 import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
@@ -6,7 +5,7 @@ import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCoun
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
-import { useActingDoctor, useActingScopes } from '@/modules/doctorPanel/secretary/gateway';
+import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import useApplication from '@/common/hooks/useApplication';
 import useIsDoctorShell from '@/common/hooks/useIsDoctorShell';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
@@ -238,12 +237,22 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     router.push(link);
   };
 
-  // a secretary keeps only home, her appointments (when her access has them) and profile — no search, no doctor chat
+  // A secretary's bar: her home (the doctor's work she is allowed to do), her own appointments as a patient, search, and the profile tab.
   const actingDoctor = useActingDoctor();
-  const actingScopes = useActingScopes();
-  // the doctor settings page (profile tab) is shown to secretaries only for users the GrowthBook flag targets
-  const secretarySettingsOn = useFeatureIsOn('secretary-doctor-settings');
-  const secretaryMenu = doctorMenu.filter(item => item.name === 'خانه' || (item.name === 'پروفایل' && secretarySettingsOn) || (item.name === 'مراجعین من' && actingScopes.includes('appointments')));
+  const secretaryMenu = [
+    doctorMenu[0],
+    {
+      name: 'نوبت‌های من',
+      ...icons.calendar,
+      link: isShowDashboard ? '/dashboard/appointments/' : '/patient/appointments',
+      ...(isShowDashboard && { exact: true }),
+      pattern: '/patient/appointments',
+      privateRoute: true,
+      exact: false,
+    },
+    doctorMenu.find(item => item.name === 'جستجو'),
+    doctorMenu.find(item => item.name === 'پروفایل'),
+  ].filter((item): item is NonNullable<typeof item> => !!item);
   const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
