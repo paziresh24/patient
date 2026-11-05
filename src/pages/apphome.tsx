@@ -101,7 +101,8 @@ const Home = () => {
         },
       },
     });
-    router.prefetch('/s/[[...params]]');
+    // a missing build manifest rejects every prefetch; it is healed by ensureBuildManifest, not here
+    void router.prefetch('/s/[[...params]]').catch(() => undefined);
     warmAppShell(router);
   }, [showBootLoading, router, showHealthAssistantsButton]);
 
