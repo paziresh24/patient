@@ -7,30 +7,9 @@ export { pickActingDoctor } from './pickActing';
 
 /**
  * Always on: whoever a doctor invited by number is a secretary the moment they log in with it, no flag decides that.
- * The cost for everybody else is one cheap call per device per half day (see the «not a secretary» memory below).
+ * Nothing remembers «not a secretary»: a doctor can invite a number at any moment, and that person must see the panel on the very next login.
  */
 export const isSecretaryGatewayEnabled = () => true;
-
-/** A user who is nobody's secretary is not asked again for this long (one cheap call per device and half day, not per page). */
-const NOT_A_SECRETARY_KEY = (userId: string) => `p24:secretary-none:${userId}`;
-const NOT_A_SECRETARY_MS = 12 * 3_600_000;
-
-const readNegative = (userId: string) => {
-  try {
-    const at = Number(window.localStorage.getItem(NOT_A_SECRETARY_KEY(userId)));
-    return Number.isFinite(at) && at > 0 && Date.now() - at < NOT_A_SECRETARY_MS;
-  } catch {
-    return false;
-  }
-};
-const writeNegative = (userId: string, on: boolean) => {
-  try {
-    if (on) window.localStorage.setItem(NOT_A_SECRETARY_KEY(userId), String(Date.now()));
-    else window.localStorage.removeItem(NOT_A_SECRETARY_KEY(userId));
-  } catch {
-    /* storage blocked: just ask again next time */
-  }
-};
 
 /** Ask the gateway and make the acting doctor effective at once (before anything that needs it can fire a request). */
 export const fetchSecretarySession = async (): Promise<{ doctors: SecretaryDoctor[] }> => {
@@ -82,15 +61,9 @@ export const resolveSecretaryContext = (userId: string): Promise<SecretaryDoctor
   if (inflight?.userId === userId) return inflight.promise;
 
   const promise = (async () => {
-    if (readNegative(userId)) {
-      setActingDoctor(null);
-      writeHint(userId, null);
-      return null;
-    }
     try {
       const { doctors } = await fetchSecretarySession();
       const acting = pickActingDoctor(doctors, getActingDoctor());
-      writeNegative(userId, doctors.length === 0);
       writeHint(userId, acting);
       return acting;
     } catch {
@@ -110,5 +83,4 @@ export const clearSecretaryContext = (userId?: string) => {
   } catch {
     /* storage blocked */
   }
-  if (userId) writeNegative(userId, false);
 };
