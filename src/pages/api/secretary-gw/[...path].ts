@@ -62,6 +62,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // loud on purpose: a silent «not a secretary» answer would hide a gateway that is down
     console.error('[secretary-gw] gateway unreachable', error?.message);
     // a gateway fault must never break the panel for doctors: «not a secretary» is the safe answer
+    res.setHeader('x-secretary-gw', 'unavailable');
     if (target.split('?')[0] === '/session') return res.status(200).json({ doctors: [] });
     return res.status(502).json({ message: 'upstream_failed' });
   }
