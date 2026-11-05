@@ -71,12 +71,15 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
     FIRST_FREE_TURN: async () => {
       if (timeMode === TimeMode.FIRST_FREE_TURN) return null;
       setTimeMode(TimeMode.FIRST_FREE_TURN);
+      // Use the fresh answer, not firstFreeTime.* from this render: those still hold the old request_code that
+      // OTHER_FREE_TURN already released (unsuspend), so continuing with it ended in "نوبت یافت نشد".
       const data = await firstFreeTime.getFirstFreeTime();
+      if (!data.timeId) return;
       handleSelectTime(
         {
-          timeId: firstFreeTime.timeId!,
-          timeStamp: firstFreeTime.timeStamp!,
-          timeText: firstFreeTime.timeText!,
+          timeId: data.timeId,
+          timeStamp: data.from!,
+          timeText: data.full_date!,
         },
         'forceClick',
       );
