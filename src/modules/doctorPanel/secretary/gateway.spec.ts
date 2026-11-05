@@ -3,10 +3,10 @@ import { canSecretaryOpen } from './scopes';
 
 describe('secretary gateway url mapping', () => {
   it('maps each upstream origin to its gateway sub-path', () => {
-    expect(toSecretaryGatewayUrl('https://apigw.paziresh24.com')).toBe('/api/secretary-gw/gw');
-    expect(toSecretaryGatewayUrl('https://apigw.paziresh24.com/v1/luthuli/visit-status?x=1')).toBe('/api/secretary-gw/gw/v1/luthuli/visit-status?x=1');
-    expect(toSecretaryGatewayUrl('https://api.paziresh24.com/V1')).toBe('/api/secretary-gw/v1');
-    expect(toSecretaryGatewayUrl('https://drprofile.paziresh24.com')).toBe('/api/secretary-gw/drprofile');
+    expect(toSecretaryGatewayUrl('https://apigw.paziresh24.com')).toBe('/patient/api/secretary-gw/gw');
+    expect(toSecretaryGatewayUrl('https://apigw.paziresh24.com/v1/luthuli/visit-status?x=1')).toBe('/patient/api/secretary-gw/gw/v1/luthuli/visit-status?x=1');
+    expect(toSecretaryGatewayUrl('https://api.paziresh24.com/V1')).toBe('/patient/api/secretary-gw/v1');
+    expect(toSecretaryGatewayUrl('https://drprofile.paziresh24.com')).toBe('/patient/api/secretary-gw/drprofile');
   });
 
   it('does not match look-alike hosts and leaves unknown urls alone', () => {
@@ -27,7 +27,7 @@ describe('secretary context', () => {
   it('routes through the gateway with the doctor header once a doctor is chosen, and survives a reload (tab storage)', () => {
     setActingDoctor('42');
     expect(isSecretaryMode()).toBe(true);
-    expect(panelUrl('https://apigw.paziresh24.com/v1/x')).toBe('/api/secretary-gw/gw/v1/x');
+    expect(panelUrl('https://apigw.paziresh24.com/v1/x')).toBe('/patient/api/secretary-gw/gw/v1/x');
     expect(panelHeaders()).toEqual({ 'x-secretary-doctor-id': '42' });
     expect(window.sessionStorage.getItem('p24:secretary-doctor')).toBe('42');
     setActingDoctor(null);

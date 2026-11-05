@@ -52,7 +52,7 @@ export async function recordMicroserviceProfilePageView(params: {
     headers['X-Viewer-User-Id'] = String(viewerUserId);
   }
 
-  const res = await fetch(`/api/profiles/${encodeURIComponent(profileApiId)}/page-views`, {
+  const res = await fetch(`/patient/api/profiles/${encodeURIComponent(profileApiId)}/page-views`, {
     method: 'POST',
     headers,
     credentials: 'same-origin',
