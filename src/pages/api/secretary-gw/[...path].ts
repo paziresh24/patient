@@ -35,6 +35,8 @@ const readBody = async (req: NextApiRequest): Promise<Buffer | undefined> => {
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
   const target = (req.url ?? '').replace(PREFIX, '') || '/';
+  // the path must stay a path on the gateway: never «@host» or «//host» glued onto its address
+  if (!target.startsWith('/') || target.startsWith('//')) return res.status(400).json({ message: 'bad_path' });
 
   try {
     const headers: Record<string, string> = {};
@@ -57,6 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (error: any) {
     if (error?.message === 'body_too_large') return res.status(413).json({ message: 'body_too_large' });
+    // loud on purpose: a silent «not a secretary» answer would hide a gateway that is down
     console.error('[secretary-gw] gateway unreachable', error?.message);
     // a gateway fault must never break the panel for doctors: «not a secretary» is the safe answer
     if (target.split('?')[0] === '/session') return res.status(200).json({ doctors: [] });
