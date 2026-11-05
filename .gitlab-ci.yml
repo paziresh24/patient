@@ -402,6 +402,49 @@ dr43-area-unit:
         - jest.config.js
         - jest.setup.js
         - package.json
+# Promoted «پیشنهاد ویزیت آنلاین» card: the backend (search-service !83) reshapes it online-only for a
+# doctor with no office in the searched city, and the page renders what it sends. These specs pin the
+# parts that READ that payload (useSearch pass-through and in-person view, the view-event predicate).
+# useSearch.spec.tsx and topSuggestedCardView.spec.ts already existed but no job ran them.
+# Same pattern as dr43-area-unit above (runs as the ci-$SHA image, no npm install here).
+# Local equivalent: npx jest --ci <the spec files below>
+promoted-card-unit:
+  stage: perf
+  interruptible: true
+  needs:
+    - job: ci-app-image
+  variables:
+    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
+    NODE_ENV: "test"
+  image:
+    name: "$PATIENT_CI_IMAGE"
+    pull_policy: if-not-present
+  timeout: 10m
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - runner_configuration_error
+      - stuck_or_timeout_failure
+      - api_failure
+      - unknown_failure
+  script:
+    - ln -sfn /app/node_modules node_modules
+    - >-
+      npx jest --ci --maxWorkers=2 --json --outputFile=jest-promoted.json
+      src/modules/search/hooks/useSearch.spec.tsx
+      src/modules/search/hooks/useSearch.onlineOnlyPromoted.spec.tsx
+      src/common/services/topSuggestedCardView.spec.ts
+    # Paths are OR-ed patterns: a renamed/deleted spec would silently drop out. Fail unless all 3 ran.
+    - node -e "const r=require('./jest-promoted.json'); if (r.numTotalTestSuites !== 3) { console.error('promoted-card-unit expected 3 suites, ran ' + r.numTotalTestSuites); process.exit(1); } console.log('suites=' + r.numTotalTestSuites + ' tests=' + r.numTotalTests)"
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+      changes:
+        - src/modules/search/**/*
+        - src/common/services/topSuggestedCardView*
+        - jest.config.js
+        - jest.setup.js
+        - package.json
 # NOTE: do NOT add resource_group: patient-dind here.
 # 2026-09-20: that serialized every owner MR behind main/next and made
 # people wait on each other. Fat :latest pull is gone; EmptyDir 35Gi +
