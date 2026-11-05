@@ -27,6 +27,7 @@ interface TurnBodyProps {
   isFromDashboard?: boolean;
   isDelete?: boolean;
   hasReviewed?: boolean;
+  hasReviewedDoctor?: boolean;
   bookTimestamp?: number;
   currentTime?: number;
 }
@@ -45,6 +46,7 @@ export const TurnBody: React.FC<TurnBodyProps> = props => {
     isFromDashboard,
     isDelete,
     hasReviewed,
+    hasReviewedDoctor,
     bookTimestamp,
     currentTime,
   } = props;
@@ -82,6 +84,7 @@ export const TurnBody: React.FC<TurnBodyProps> = props => {
           doctorSlug={doctorInfo.slug}
           isFromDashboard={isFromDashboard}
           hasReviewed={hasReviewed}
+          hasReviewedDoctor={hasReviewedDoctor}
         />
       )}
     </>
