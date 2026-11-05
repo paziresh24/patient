@@ -70,16 +70,18 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
   const timeModeAction = {
     FIRST_FREE_TURN: async () => {
       if (timeMode === TimeMode.FIRST_FREE_TURN) return null;
-      setTimeMode(TimeMode.FIRST_FREE_TURN);
       // Use the fresh answer, not firstFreeTime.* from this render: those still hold the old request_code that
       // OTHER_FREE_TURN already released (unsuspend), so continuing with it ended in "نوبت یافت نشد".
       const data = await firstFreeTime.getFirstFreeTime();
-      if (!data.timeId) return;
+      // Stay in OTHER_FREE_TURN when no turn came back, otherwise the early return above would make
+      // "زودترین زمان" unclickable (timeMode already FIRST) and the patient could never retry.
+      if (!data.timeId || data.from === undefined || !data.full_date) return;
+      setTimeMode(TimeMode.FIRST_FREE_TURN);
       handleSelectTime(
         {
           timeId: data.timeId,
-          timeStamp: data.from!,
-          timeText: data.full_date!,
+          timeStamp: data.from,
+          timeText: data.full_date,
         },
         'forceClick',
       );
