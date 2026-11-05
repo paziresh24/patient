@@ -40,6 +40,7 @@ import { CALL_RING_TIMEOUT_MS, VoiceCallContext, openSafeCall as openSafeCallEve
 import VoiceCallOverlay from "./VoiceCallOverlay";
 import { isNewAppShell } from "@/common/utils/newAppShell";
 import { toUserMessage } from "../utils/userMessage";
+import { fromBrowserPath } from "../utils/hamiPaths";
 
 const IDLE = { phase: "idle", autoAnswer: false, peerAvatar: "" };
 
@@ -923,6 +924,8 @@ export default function VoiceCallProvider({ children }) {
   const acceptConsent = useCallback(async (opts) => {
     const cur = stateRef.current;
     if (cur.phase !== "consent" || cur.busy) return;
+    // پاسخ همین تماس همین حالا در راه است (دو بار اجرای افکت یا دو فراخوانی پشت‌سرهم): دومی ۴۰۹ می‌گرفت و تماس را قطع می‌کرد
+    if (cur.direction === "in" && cur.call && sameId(answeringRef.current, cur.call.id)) return;
     const auto = opts?.auto === true && cur.direction === "in";
     // همین کلیک اجازه‌ی پخش صدا را هم می‌دهد
     unlockAudio();
@@ -1149,7 +1152,8 @@ export default function VoiceCallProvider({ children }) {
   const minimize = useCallback(() => {
     update({ minimized: true });
     // صفحهٔ اتاق (دکمهٔ «پاسخ» اپ): کوچک کردن یعنی برو به گفت‌وگو و تماس همان‌جا نوار باشد
-    if (/^\/calls\/room\/?$/.test(window.location.pathname)) {
+    // آدرس واقعی روی سایت /_/calls/room است؛ بدون برداشتن /_ این شرط هیچ‌وقت درست نبود و کوچک‌کردن روی صفحهٔ خالی اتاق می‌ماند
+    if (/^\/calls\/room\/?$/.test(fromBrowserPath(window.location.pathname))) {
       const cur = stateRef.current;
       const ticket = cur.call?.ticketId ?? cur.ticketId ?? new URLSearchParams(window.location.search).get("ticket");
       navigate(chatPathAfterCall(ticket), { replace: true });
