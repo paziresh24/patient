@@ -60,7 +60,8 @@ describe('useSearch — promoted card reshaped online-only by the backend', () =
   it('passes the online-only banner through untouched', () => {
     const { result } = renderHook(() => useSearch());
     const banner = (result.current.searchConsultResponseData as any).search.result[0];
-    expect(banner).toEqual({ ...onlineOnlyBanner, is_promoted: true });
+    // the hook adds `is_promoted` only to the list-slot `card`; the banner is exactly what the API sent
+    expect(banner).toEqual(onlineOnlyBanner);
     expect(banner.actions.map((a: any) => a.title)).toEqual(['ویزیت آنلاین']);
     expect(banner.url).toContain('centerTarget=5532');
   });
