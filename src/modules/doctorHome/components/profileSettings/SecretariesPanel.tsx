@@ -209,6 +209,11 @@ export const SecretariesPanel = ({ onClose }: { onClose: () => void }) => {
           maxLength={14}
         />
       </SettingsSection>
+      {centers.length === 0 && (
+        <SettingsSection footer="مرکزهای شما هنوز بارگذاری نشده یا مرکزی ثبت نشده است؛ بدون مرکز نمی‌توان منشی دعوت کرد.">
+          <SettingsRow title="مرکزی پیدا نشد" />
+        </SettingsSection>
+      )}
       <CenterGrantsEditor centers={centers} draft={draft} onChange={setDraft} />
 
       {list.isLoading && <RowsSkeleton rows={2} />}
