@@ -185,11 +185,16 @@ export interface MyFeedbacksPage {
   };
 }
 
+// The CDN on ravi-apis caches 200s by URL for ~30 minutes, ignoring no-store and cookies. Without a unique
+// URL this personal list is served to whoever asks next (another user, or nobody logged in).
+const uniqueRequestKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
 export const fetchMyFeedbacks = async (params: { limit?: number; offset?: number } = {}): Promise<MyFeedbacksPage> => {
   const { data } = await raviApisClient.get<MyFeedbacksPage>('/ravi/v1/feedbacks/patients/me', {
     params: {
       limit: params.limit ?? 20,
       offset: params.offset ?? 0,
+      _nocache: uniqueRequestKey(),
     },
     withCredentials: true,
   });

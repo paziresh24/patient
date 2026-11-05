@@ -188,11 +188,21 @@ describe('rate-and-review api', () => {
 
     const page = await fetchMyFeedbacks({ limit: 20, offset: 0 });
     expect(mockedGet).toHaveBeenCalledWith('/ravi/v1/feedbacks/patients/me', {
-      params: { limit: 20, offset: 0 },
+      params: { limit: 20, offset: 0, _nocache: expect.any(String) },
       withCredentials: true,
     });
     expect(page.data).toHaveLength(1);
     expect(page.meta.total).toBe(1);
+  });
+
+  it('fetchMyFeedbacks never reuses a URL, so the CDN cannot serve another user this personal list', async () => {
+    mockedGet.mockResolvedValue({ data: {} });
+
+    await fetchMyFeedbacks({ limit: 50, offset: 0 });
+    await fetchMyFeedbacks({ limit: 50, offset: 0 });
+
+    const keys = mockedGet.mock.calls.slice(-2).map(call => (call[1] as any).params._nocache);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 
   it('reportFeedback posts reason + details to ravi-apis feedbacks/report', async () => {
