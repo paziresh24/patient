@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
+const { consultLegacyRedirects } = require('./src/common/constants/consultLegacyRedirects');
 
 const isProduction = process.env.NODE_ENV === 'production';
 // Public profiles-api host (health: https://profile.p24cloud.ir/api/health).
@@ -382,6 +383,9 @@ const nextConfig = {
       // Old online-visit landings `/consult/<specialty-slug>` (blog buttons, Google). They used to
       // reach a legacy origin through the CDN rule `*www.paziresh24.com/consult*`, which is gone;
       // since then the slashed form 404ed. Same target the old redirect used. Uptime Kuma #124.
+      // Legacy slugs that need a different target (group ids, `exp-` expertises, retired topics) come
+      // first; first match wins.
+      ...consultLegacyRedirects(),
       {
         source: '/consult/:slug/',
         destination: '/s/ir/:slug/?turn_type=consult',
