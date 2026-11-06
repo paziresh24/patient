@@ -25,7 +25,10 @@ jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEven
 jest.mock('@/common/apis/services/config/baseInfo', () => ({ useGetBaseInfo: () => ({ data: undefined }) }));
 jest.mock('@/common/utils/isPwa', () => ({ isPWA: () => false }));
 jest.mock('@/common/utils/isNativeWebView', () => ({ isNativeWebView: () => false }));
-jest.mock('@/modules/search/hooks/useSearch', () => ({ useSearch: () => ({ ...landing, searchCity: { name: 'تهران' }, result: [] }) }));
+let mockGroups: unknown[] = [];
+jest.mock('@/modules/search/hooks/useSearch', () => ({
+  useSearch: () => ({ ...landing, searchCity: { name: 'تهران' }, result: mockGroups }),
+}));
 jest.mock('@/modules/search/hooks/useSearchRouter', () => ({ useSearchRouter: () => ({ query }) }));
 const setCity = jest.fn();
 const setGeoLocation = jest.fn();
@@ -164,13 +167,19 @@ describe('DR-56 landing v0 on the page', () => {
     expect(params(hospitals).has('text')).toBe(false);
   });
 
-  it('sends «نوبت حضوری» on the online landing to the in-person page, not to consult', async () => {
+  it('has no quick-action row on the online landing: no «زودترین ویزیت», «مقرون‌به‌صرفه» or «نوبت حضوری» (owner, 2026-11-06)', async () => {
     query = { params: ['tehran'], turn_type: 'consult' };
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
-    const presence = screen.getAllByRole('link').find(link => link.textContent === 'نوبت حضوری')!;
-    expect(params(presence).has('turn_type')).toBe(false);
+    const texts = screen.getAllByRole('link').map(link => link.textContent);
+    ['زودترین ویزیت', 'مقرون‌به‌صرفه', 'نوبت حضوری'].forEach(label => expect(texts).not.toContain(label));
+    expect(screen.getAllByRole('link').some(link => params(link).get('lb') === 'quick_actions')).toBe(false);
+    // psychology is the first tile of the most wanted specialties, online (a text search, the visit stays online)
+    const first = within(screen.getByTestId('landing-specialties')).getAllByRole('link')[0];
+    expect(first.textContent).toBe('مشاوره روانشناسی');
+    expect(params(first).get('text')).toBe('روانشناس');
+    expect(params(first).get('turn_type')).toBe('consult');
   });
 
   it('tells which card-button style the visitor of the new landing gets, and leaves it off the control arm', async () => {
@@ -304,9 +313,32 @@ describe('DR-56 landing v0 on the page', () => {
     presenceSpecialties.forEach((sp: { icon: string }) => expect(existsSync(`public${sp.icon}`)).toBe(true));
     // every specialty is a real text search (at least 3 letters, or the gateway sends it to the old engine)
     presenceSpecialties.forEach((sp: { text: string }) => expect(sp.text.length).toBeGreaterThanOrEqual(3));
-    expect(new Set(consultSpecialties.map((sp: { label: string }) => sp.label))).toEqual(
-      new Set(presenceSpecialties.map((sp: { label: string }) => sp.label)),
+    // online: the same specialties, psychology first under its own name
+    expect(new Set(consultSpecialties.map((sp: { text: string }) => sp.text))).toEqual(
+      new Set(presenceSpecialties.map((sp: { text: string }) => sp.text)),
     );
+    expect(consultSpecialties[0]).toMatchObject({ label: 'مشاوره روانشناسی', text: 'روانشناس' });
+  });
+
+  it('lists every specialty group of the city under «مشاهده همه», after the curated ones (owner, 2026-11-06)', async () => {
+    const { LandingV0Top } = load();
+    const { presenceSpecialties } = require('./landingContent');
+    mockGroups = [
+      { type: 'group_expertise', title: 'ارتوپد تهران', url: '/s/tehran/orthopedics/', count: 10 },
+      { type: 'group_expertise', title: 'اتاق عمل تهران', url: '/s/tehran/operating-room/', count: 5 },
+      { type: 'group_expertise', title: 'تغذیه کودکان تهران', url: '/s/tehran/child-nutrition/', count: 50 },
+    ];
+    try {
+      render(<LandingV0Top />);
+      const box = await screen.findByTestId('landing-specialties');
+      fireEvent.click(within(box).getByTestId('landing-see-all'));
+      const all = within(screen.getByTestId('landing-specialties-all')).getAllByRole('link');
+      // the curated list first, then the city's other groups, largest first, without the city in the name (the first letter stands for a missing icon)
+      expect(all).toHaveLength(presenceSpecialties.length + 2);
+      expect(all.slice(-2).map(a => a.textContent)).toEqual(['تتغذیه کودکان', 'ااتاق عمل']);
+    } finally {
+      mockGroups = [];
+    }
   });
 
   it('links each specialty tile to its own page, /s/<city>/exp-<slug>/, in person and online', async () => {
