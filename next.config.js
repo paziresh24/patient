@@ -379,6 +379,14 @@ const nextConfig = {
         destination: '/s/?turn_type=consult',
         permanent: false,
       },
+      // Old online-visit landings `/consult/<specialty-slug>` (blog buttons, Google). They used to
+      // reach a legacy origin through the CDN rule `*www.paziresh24.com/consult*`, which is gone;
+      // since then the slashed form 404ed. Same target the old redirect used. Uptime Kuma #124.
+      {
+        source: '/consult/:slug/',
+        destination: '/s/ir/:slug/?turn_type=consult',
+        permanent: true,
+      },
     ];
   },
   async rewrites() {
