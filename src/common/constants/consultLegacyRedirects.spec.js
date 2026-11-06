@@ -8,7 +8,7 @@ describe('consultLegacyRedirects', () => {
     rules.forEach((r) => {
       expect(r.source).toMatch(/^\/consult\/[^/]+\/$/);
       expect(r.destination).toMatch(/^\/s\/ir\/[^/]+\/\?turn_type=consult$/);
-      expect(r.permanent).toBe(true);
+      expect(typeof r.permanent).toBe('boolean');
     });
   });
 
@@ -26,6 +26,12 @@ describe('consultLegacyRedirects', () => {
     expect(byFrom['/consult/midwifery/']).toBe('/s/ir/exp-midwifery/?turn_type=consult');
     expect(byFrom['/consult/speech-Therapy/']).toBe('/s/ir/exp-speech-therapy/?turn_type=consult');
     expect(byFrom['/consult/Pediatric-orthopedics/']).toBe('/s/ir/exp-pediatric-orthopedics/?turn_type=consult');
+  });
+
+  it('keeps retired-topic redirects temporary and one-to-one ones permanent', () => {
+    expect(rules.find((r) => r.source === '/consult/thyroid/').permanent).toBe(false);
+    expect(rules.find((r) => r.source === '/consult/gexp21/').permanent).toBe(true);
+    expect(rules.find((r) => r.source === '/consult/midwifery/').permanent).toBe(true);
   });
 
   it('url-encodes Persian text-search targets', () => {

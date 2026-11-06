@@ -1,7 +1,7 @@
 // Old online-visit landings: `/consult/<slug>` (blog mega-menu, blog buttons, Google).
 //
 // A CDN rule (`*www.paziresh24.com/consult*`) used to send them to a legacy origin; it is gone, so
-// the app has to redirect them itself. The slugs come in three kinds (measured 2026-11-06 on the
+// the app has to redirect them itself. The slugs come in four kinds (measured 2026-11-06 on the
 // blog menu, 77 slugs, against clinic.group_expertises / clinic.expertise and the live /s pages):
 //   1. a group slug that still exists (`urology`)           -> /s/ir/urology/?turn_type=consult
 //   2. `gexp<id>`, the old group id                          -> the group's current slug
@@ -98,15 +98,18 @@ const TOPIC_TARGET = {
 };
 
 const to = (slug) => `${SEARCH_BASE}/${encodeURIComponent(slug)}/${CONSULT_QUERY}`;
+const ADD = (rules, from, slug, permanent) =>
+  rules.push({ source: `/consult/${from}/`, destination: to(slug), permanent });
 
 /** Specific legacy redirects, most specific first; the generic `/consult/:slug/` rule goes after these. */
 function consultLegacyRedirects() {
   const rules = [];
-  const add = (from, slug) => rules.push({ source: `/consult/${from}/`, destination: to(slug), permanent: true });
-
-  Object.entries(GROUP_SLUG_BY_ID).forEach(([id, slug]) => add(`gexp${id}`, slug));
-  EXPERTISE_SLUGS.forEach((slug) => add(slug, `exp-${slug.toLowerCase()}`));
-  Object.entries(TOPIC_TARGET).forEach(([from, slug]) => add(from, slug));
+  // Group ids and expertise slugs map one to one: permanent (308).
+  Object.entries(GROUP_SLUG_BY_ID).forEach(([id, slug]) => ADD(rules, `gexp${id}`, slug, true));
+  EXPERTISE_SLUGS.forEach((slug) => ADD(rules, slug, `exp-${slug.toLowerCase()}`, true));
+  // Retired topics: the target is a content choice (approved by the owner 2026-11-06), so it stays
+  // temporary (307) and browsers/CDN do not cache it if a target is changed later.
+  Object.entries(TOPIC_TARGET).forEach(([from, slug]) => ADD(rules, from, slug, false));
   return rules;
 }
 
