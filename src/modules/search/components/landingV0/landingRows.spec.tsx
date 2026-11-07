@@ -247,20 +247,50 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(rowNames('recommended_psychologist')).toEqual(['دکتر p1', 'دکتر p2']);
   });
 
-  it('shows the patients’ choice as three rows of their own, one doctor per specialty, cards without badges', async () => {
+  it('shows «منتخب بیماران»: one doctor per most wanted specialty, drawn from its first three, cards without badges', async () => {
+    const { presenceSpecialties } = jest.requireActual('./landingContent');
+    const mains = presenceSpecialties.filter((sp: { slug?: string }) => sp.slug).slice(0, 8);
+    // each specialty has its own top three: s<i>a, s<i>b, s<i>c
+    responder = (route, q) => {
+      const at = mains.findIndex((sp: { text: string }) => sp.text === q.text);
+      return route === 'tehran' && q.limit === '3' && at >= 0
+        ? page(['a', 'b', 'c'].map(x => doc(`s${at}${x}`, 'متخصص', ['خوش برخورد'])))
+        : defaultResponder(route, q);
+    };
+    window.sessionStorage.clear();
+    const random = jest.spyOn(Math, 'random').mockReturnValue(0.5);
     renderRows();
-    await waitFor(() => expect(rowNames('quality_good_behave').length).toBeGreaterThan(0));
-    expect(rowNames('quality_good_behave')).toEqual(['دکتر q1', 'دکتر q3']);
-    expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد تهران');
-    // a doctor is shown once on the page: what is left goes to the next row, and a row with nobody left is not drawn
-    await waitFor(() => expect(rowNames('quality_popular')).toEqual(['دکتر q2']));
-    expect(screen.queryByTestId('landing-row-quality_least_wait')).toBeNull();
-    expect(
-      ['good_behave_doctor', 'popular_doctor', 'less_waiting_time_doctor'].every(param =>
-        calls.some(c => c.query[param] === 'true' && c.query.limit === '40'),
-      ),
-    ).toBe(true);
-    expect(screen.getByText('دکتر q1').getAttribute('data-badges')).toBe('');
+    await waitFor(() => expect(rowNames('patients_pick')).toHaveLength(8));
+    random.mockRestore();
+    // the middle one of each specialty's three
+    expect(rowNames('patients_pick')).toEqual(mains.map((_: unknown, i: number) => `دکتر s${i}b`));
+    const row = screen.getByTestId('landing-row-patients_pick');
+    expect(row.textContent).toContain('منتخب بیماران');
+    expect(screen.getByText('دکتر s0b').getAttribute('data-badges')).toBe('');
+    // small requests (three doctors), and the three hidden quality rows are never asked for
+    expect(calls.filter(c => c.query.limit === '3')).toHaveLength(8);
+    expect(calls.some(c => c.query.good_behave_doctor || c.query.popular_doctor || c.query.less_waiting_time_doctor)).toBe(false);
+    // the draw is kept for the tab: Back finds the same doctors
+    cleanup();
+    const other = jest.spyOn(Math, 'random').mockReturnValue(0);
+    renderRows();
+    await waitFor(() => expect(rowNames('patients_pick')).toHaveLength(8));
+    other.mockRestore();
+    expect(rowNames('patients_pick')).toEqual(mains.map((_: unknown, i: number) => `دکتر s${i}b`));
+  });
+
+  it('asks for «منتخب بیماران» only when the row is about to be seen', async () => {
+    (window as any).IntersectionObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+    try {
+      renderRows();
+      await screen.findByTestId('landing-row-recommended_gp');
+      expect(calls.some(c => c.query.limit === '3')).toBe(false);
+    } finally {
+      delete (window as any).IntersectionObserver;
+    }
   });
 
   it('lists hospitals and sends every request and link with the landing origin', async () => {
@@ -345,7 +375,7 @@ describe('DR-56 rows on the in-person landing', () => {
     const gate = new Promise<void>(r => (release = r));
     responder = (route, q) => {
       if (route === 'tehran' && q.text === 'پزشک عمومی') return gate.then(() => defaultResponder(route, q));
-      if (route === 'tehran' && q.good_behave_doctor) return page([]);
+      if (route === 'tehran' && q.limit === '3') return page([]);
       if (route === 'tehran' && q.result_type) return page([]);
       return defaultResponder(route, q);
     };
@@ -356,7 +386,7 @@ describe('DR-56 rows on the in-person landing', () => {
     await screen.findByTestId('landing-row-recommended_gp');
     await waitFor(() => expect(screen.queryAllByTestId('landing-row-pending')).toHaveLength(0));
     // the patients' choice and the hospitals answered with nothing: their boxes are not drawn
-    await waitFor(() => expect(screen.queryByTestId('landing-row-quality_good_behave')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('landing-row-patients_pick')).toBeNull());
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.queryByTestId('landing-box-pending')).toBeNull();
   });
@@ -395,17 +425,18 @@ describe('DR-56 rows on the in-person landing', () => {
     );
   });
 
-  it('draws the services after the doctor rows, a random specialty row near the bottom, and wide gaps between rows', async () => {
+  it('draws «منتخب بیماران» after the doctor rows, a random specialty row near the bottom, and wide gaps between rows', async () => {
     // the random specialty brings a doctor no row above has shown
     responder = (route, q) =>
-      route === 'tehran' && q.text && !['پزشک عمومی', 'روانشناس'].includes(q.text) ? page([doc('r1', 'جراح')]) : defaultResponder(route, q);
-    renderRows({ services: <div data-testid="sv-box" /> });
+      route === 'tehran' && q.limit === '20' && q.text && !['پزشک عمومی', 'روانشناس'].includes(q.text)
+        ? page([doc('r1', 'جراح')])
+        : defaultResponder(route, q);
+    renderRows();
     await screen.findByTestId('landing-row-random_specialty');
     const wanted = [
       'landing-rows-first',
       'landing-row-recommended_psychologist',
-      'landing-row-quality_good_behave',
-      'sv-box',
+      'landing-row-patients_pick',
       'landing-row-random_specialty',
       'landing-row-categories',
     ];
@@ -468,7 +499,7 @@ describe('DR-56 rows on the in-person landing', () => {
     // each drawn specialty brings a doctor no row above has shown, so the row is drawn
     const texts = [presenceSpecialties[0].text, presenceSpecialties[presenceSpecialties.length - 1].text];
     responder = (route, q) =>
-      route === 'tehran' && texts.includes(String(q.text)) ? page([doc('z1', 'جراح')]) : defaultResponder(route, q);
+      route === 'tehran' && q.limit === '20' && texts.includes(String(q.text)) ? page([doc('z1', 'جراح')]) : defaultResponder(route, q);
     window.sessionStorage.clear();
     const first = jest.spyOn(Math, 'random').mockReturnValue(0);
     renderRows();
@@ -621,9 +652,9 @@ describe('DR-56 rows on the in-person landing', () => {
     const byBlock: Record<string, number[]> = {};
     impressions.forEach(e => (byBlock[e.event.block_id] = [...(byBlock[e.event.block_id] ?? []), e.event.position]));
     Object.values(byBlock).forEach(positions => expect(positions).toHaveLength(1));
-    // positions: quick 1, trust 2, symptom 3, specialties 4, yours 5, the first row 6
-    expect(byBlock.recommended_gp).toEqual([6]);
-    expect(byBlock.quality_good_behave).toEqual([8]);
+    // positions: quick 1, trust 2, symptom 3, specialties 4, the three service boxes 5-7, yours 8, the first row 9
+    expect(byBlock.recommended_gp).toEqual([9]);
+    expect(byBlock.patients_pick).toEqual([11]);
   });
 });
 
@@ -690,7 +721,7 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     expect(screen.getByTestId('landing-trust-room').textContent).toBe('');
   });
 
-  it('counts a trust impression only for a claim on screen, at place 2 of the online landing', async () => {
+  it('counts a trust impression only for a claim on screen, at place 1 of the online landing (no quick actions)', async () => {
     (window as any).IntersectionObserver = class {
       constructor(private cb: (e: { isIntersecting: boolean }[]) => void) {}
       observe() {
@@ -711,7 +742,7 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
       renderTrust(true);
       await screen.findByTestId('landing-trust');
       await new Promise(r => setTimeout(r, 1200));
-      expect(trustImpressions().map(e => e.event.position)).toEqual([2]);
+      expect(trustImpressions().map(e => e.event.position)).toEqual([1]);
     } finally {
       delete (window as any).IntersectionObserver;
     }
@@ -730,7 +761,9 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
   it('in person the trust line is block 2, so every later block moves one place down', () => {
     expect(landingBlocks(false).slice(0, 3)).toEqual(['quick_actions', 'trust', 'symptom']);
     expect(blockPosition(false, 'trust')).toBe(2);
-    expect(blockPosition(true, 'trust')).toBe(2);
+    // online landings have no quick actions (owner, 2026-11-06): the trust line is first
+    expect(landingBlocks(true).slice(0, 2)).toEqual(['trust', 'symptom']);
+    expect(blockPosition(true, 'trust')).toBe(1);
   });
 
   it('is no longer drawn at the bottom of the rows (one claim, once)', async () => {
@@ -739,24 +772,6 @@ describe('DR-56 trust line (top, owner 2026-10-31)', () => {
     await screen.findByTestId('landing-row-online_top').catch(() => undefined);
     await new Promise(r => setTimeout(r, 20));
     expect(screen.queryByTestId('landing-trust')).toBeNull();
-  });
-});
-
-describe('DR-56 quality rows: a thin rating never leads (owner, 2026-10-31)', () => {
-  it('puts the first doctor with three or more reviews first, keeps the thin one in the row', async () => {
-    user = { isLogin: false, info: {} };
-    responder = (route, q) =>
-      route === 'tehran' && q.good_behave_doctor
-        ? page([
-            doc('t1', 'متخصص قلب', [], { rates_count: 1 }),
-            doc('t2', 'متخصص پوست', [], { rates_count: 0 }),
-            doc('t3', 'متخصص چشم', [], { rates_count: 420 }),
-            doc('t4', 'متخصص گوارش', [], { rates_count: 2 }),
-          ])
-        : defaultResponder(route, q);
-    renderRows();
-    await waitFor(() => expect(rowNames('quality_good_behave').length).toBe(4));
-    expect(rowNames('quality_good_behave')).toEqual(['دکتر t3', 'دکتر t1', 'دکتر t2', 'دکتر t4']);
   });
 });
 
@@ -774,7 +789,7 @@ describe('DR-56 rows on the online landing', () => {
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.queryByTestId('landing-row-areas')).toBeNull();
     // the online rows are the same in every city: no city in their titles
-    await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
+    await waitFor(() => expect(screen.getByTestId('landing-row-patients_pick').textContent).toContain('منتخب بیماران'));
     expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
   });
 });
@@ -846,14 +861,11 @@ describe('DR-56 rows on the nationwide landings (v1.9)', () => {
     responder = perRequest;
     renderRows({ ...national, isConsult: true, ctx: { ...ctx, template: 'consult_ir', city: 'ir' } });
     await screen.findByTestId('landing-row-online_top');
-    await waitFor(() => expect(screen.getByTestId('landing-row-quality_good_behave').textContent).toContain('پزشکان خوش‌برخورد'));
+    await waitFor(() => expect(screen.getByTestId('landing-row-patients_pick').textContent).toContain('منتخب بیماران'));
     expect(calls.every(c => (c.route === 'ir' || c.route === 'ir/general-practitioner') && c.query.turn_type === 'consult')).toBe(true);
     expect(screen.queryByTestId('landing-row-hospitals')).toBeNull();
     expect(screen.getByTestId('landing-rows').textContent).not.toContain('تهران');
-    const all = new URL(
-      within(screen.getByTestId('landing-row-quality_good_behave')).getByText('مشاهده همه').closest('a')!.getAttribute('href')!,
-      'https://x',
-    );
-    expect(all.pathname).toBe('/s/');
+    // the patients' choice has no «مشاهده همه» (one doctor of each specialty, no list of its own)
+    expect(within(screen.getByTestId('landing-row-patients_pick')).queryByText('مشاهده همه')).toBeNull();
   });
 });

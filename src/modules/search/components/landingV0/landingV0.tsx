@@ -64,6 +64,7 @@ import {
   landingVariant,
   parseLandingPercent,
 } from './landingVariant';
+import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { useSearchStore } from '@/modules/search/store/search';
 import useCustomize from '@/common/hooks/useCustomize';
 
@@ -290,13 +291,42 @@ export const LandingV0Top = () => {
       : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
     icon: sp.icon,
   }));
+  // «مشاهده همه» lists every specialty group of the city, not only the curated ones (owner, 2026-11-06: «ما تعداد زیادی
+  // تخصص داریم»); the curated strip stays first, the rest follow largest first.
+  // The city's groups are group pages (/s/<city>/cardiovascular/), the curated tiles are expertise pages, so a group
+  // already covered is known by its icon (the group's slug) or its name.
+  const groupSlug = (url?: string) =>
+    String(url ?? '')
+      .split('?')[0]
+      .split('/')
+      .filter(Boolean)
+      .pop() ?? '';
+  const stripCity = (title: string) => (cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title);
+  const coveredSlugs = new Set(
+    (isConsult ? consultSpecialties : presenceSpecialties).map(sp => sp.icon.replace(/^.*\//, '').replace(/\.webp$/, '')),
+  );
+  const coveredLabels = new Set(specialtyItems.map(item => item.label));
+  const specialtyAll: BoxItem[] = [
+    ...specialtyItems,
+    ...[...categories]
+      .filter(c => c.url && c.title && !coveredSlugs.has(groupSlug(c.url)) && !coveredLabels.has(stripCity(String(c.title))))
+      .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+      .map((c, i) => {
+        return {
+          id: String(c.url),
+          label: stripCity(String(c.title)),
+          href: landingUrl(String(c.url).split('?')[0], consultParams, 'specialties', specialtyItems.length + i + 1),
+          icon: getSpecialtyIcon(c.url),
+        };
+      }),
+  ];
   // The specialties people ask for most (by search volume), right under the symptoms (owner, 2026-10-30): icon tiles
   // in a sideways strip, the whole list in «مشاهده همه».
   const specialtiesBox = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
       <ItemsBox
         title={SPECIALTIES_TITLE}
-        items={specialtyItems}
+        items={specialtyAll}
         kind="tiles"
         visible={SPECIALTIES_VISIBLE}
         testId="landing-specialties"
@@ -347,147 +377,151 @@ export const LandingV0Top = () => {
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
-      <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
-        <div className="flex space-s-1 pb-1 md:space-s-3">
-          {actions.map((action, i) => {
-            const Icon = ICONS[action.icon];
-            // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
-            // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.
-            if (action.geo && !hasTouchLocation()) return null;
-            if (action.city) {
-              // In person needs a city: the city sheet (the same list as the city box of the general landing).
+      {actions.length > 0 && (
+        <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
+          <div className="flex space-s-1 pb-1 md:space-s-3">
+            {actions.map((action, i) => {
+              const Icon = ICONS[action.icon];
+              // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
+              // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.
+              if (action.geo && !hasTouchLocation()) return null;
+              if (action.city) {
+                // In person needs a city: the city sheet (the same list as the city box of the general landing).
+                return (
+                  <button
+                    type="button"
+                    key={action.id}
+                    aria-haspopup="dialog"
+                    data-testid="landing-city-action"
+                    onClick={() => {
+                      track('landing_item_click', {
+                        ...ctx,
+                        block_id: 'quick_actions',
+                        item_type: 'action',
+                        item_id: action.id,
+                        item_position: i + 1,
+                      });
+                      setCitySheet(n => n + 1);
+                    }}
+                    className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                  >
+                    <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                      <Icon className="w-6 h-6" />
+                    </span>
+                    <Text fontSize="xs" fontWeight="semiBold">
+                      {action.label}
+                    </Text>
+                  </button>
+                );
+              }
+              if (action.geo) {
+                // «اطراف من» of the city box: the browser's location as lat/lon on the city list.
+                const goNearMe = () => {
+                  track('landing_item_click', {
+                    ...ctx,
+                    block_id: 'quick_actions',
+                    item_type: 'action',
+                    item_id: action.id,
+                    item_position: i + 1,
+                  });
+                  // One request at a time, and its outcome in its own event (not a second click).
+                  const geo = (outcome: string) => track('landing_geo', { ...ctx, outcome });
+                  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+                    setGeoState('failed');
+                    return geo('no_api');
+                  }
+                  if (geoPending.current) return;
+                  geoPending.current = true;
+                  setGeoState('wait');
+                  const from = window.location.pathname + window.location.search;
+                  navigator.geolocation.getCurrentPosition(
+                    position => {
+                      geoPending.current = false;
+                      setGeoState('idle');
+                      // The visitor may have moved on while the browser asked: never pull them back.
+                      if (window.location.pathname + window.location.search !== from) return geo('stale');
+                      geo('ok');
+                      const lat = position.coords.latitude;
+                      const lon = position.coords.longitude;
+                      // Exactly «اطراف من» of the city box (suggestion.tsx onChangeCity): the box then says «اطراف من»
+                      // and the list is the nearest doctors, not «تهران» over a list that looked unchanged (2026-10-29).
+                      setCity({ id: '-1', name: 'همه شهرها', en_slug: 'ir', province_id: '-1', is_aroundme: true });
+                      setGeoLocation({ lat, lon });
+                      const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
+                      // The click was sent before the address existed: keep it now, so a Back from the list is measured.
+                      rememberClick({
+                        ...ctx,
+                        block_id: 'quick_actions',
+                        item_type: 'action',
+                        item_id: action.id,
+                        item_position: i + 1,
+                        target_url: href,
+                      });
+                      router.push(href, undefined, { shallow: true, scroll: true });
+                    },
+                    error => {
+                      geoPending.current = false;
+                      const outcome = ({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error';
+                      setGeoState(outcome === 'denied' ? 'denied' : 'failed');
+                      geo(outcome);
+                    },
+                    { timeout: 10000, maximumAge: 5 * 60 * 1000 },
+                  );
+                };
+                return (
+                  <button
+                    type="button"
+                    key={action.id}
+                    onClick={goNearMe}
+                    className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                  >
+                    <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
+                      <Icon className="w-6 h-6" />
+                    </span>
+                    <Text fontSize="xs" fontWeight="semiBold">
+                      {geoState === 'wait' ? NEAR_ME_WAIT : action.label}
+                    </Text>
+                  </button>
+                );
+              }
               return (
-                <button
-                  type="button"
+                <LandingLink
+                  ctx={ctx}
                   key={action.id}
-                  aria-haspopup="dialog"
-                  data-testid="landing-city-action"
-                  onClick={() => {
-                    track('landing_item_click', {
-                      ...ctx,
-                      block_id: 'quick_actions',
-                      item_type: 'action',
-                      item_id: action.id,
-                      item_position: i + 1,
-                    });
-                    setCitySheet(n => n + 1);
-                  }}
+                  href={landingUrl(base + action.path, action.params, 'quick_actions', i + 1)}
+                  block="quick_actions"
+                  itemType="action"
+                  itemId={action.id}
+                  position={i + 1}
                   className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
                 >
+                  {/* All the same weight: shortcuts, not the page's main action (owner, 2026-10-29: a filled first
+                    button competed with the search box and the cards). */}
                   <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                     <Icon className="w-6 h-6" />
                   </span>
                   <Text fontSize="xs" fontWeight="semiBold">
                     {action.label}
                   </Text>
-                </button>
+                </LandingLink>
               );
-            }
-            if (action.geo) {
-              // «اطراف من» of the city box: the browser's location as lat/lon on the city list.
-              const goNearMe = () => {
-                track('landing_item_click', {
-                  ...ctx,
-                  block_id: 'quick_actions',
-                  item_type: 'action',
-                  item_id: action.id,
-                  item_position: i + 1,
-                });
-                // One request at a time, and its outcome in its own event (not a second click).
-                const geo = (outcome: string) => track('landing_geo', { ...ctx, outcome });
-                if (typeof navigator === 'undefined' || !navigator.geolocation) {
-                  setGeoState('failed');
-                  return geo('no_api');
-                }
-                if (geoPending.current) return;
-                geoPending.current = true;
-                setGeoState('wait');
-                const from = window.location.pathname + window.location.search;
-                navigator.geolocation.getCurrentPosition(
-                  position => {
-                    geoPending.current = false;
-                    setGeoState('idle');
-                    // The visitor may have moved on while the browser asked: never pull them back.
-                    if (window.location.pathname + window.location.search !== from) return geo('stale');
-                    geo('ok');
-                    const lat = position.coords.latitude;
-                    const lon = position.coords.longitude;
-                    // Exactly «اطراف من» of the city box (suggestion.tsx onChangeCity): the box then says «اطراف من»
-                    // and the list is the nearest doctors, not «تهران» over a list that looked unchanged (2026-10-29).
-                    setCity({ id: '-1', name: 'همه شهرها', en_slug: 'ir', province_id: '-1', is_aroundme: true });
-                    setGeoLocation({ lat, lon });
-                    const href = landingUrl('/s/', { lat: String(lat), lon: String(lon) }, 'quick_actions', i + 1);
-                    // The click was sent before the address existed: keep it now, so a Back from the list is measured.
-                    rememberClick({
-                      ...ctx,
-                      block_id: 'quick_actions',
-                      item_type: 'action',
-                      item_id: action.id,
-                      item_position: i + 1,
-                      target_url: href,
-                    });
-                    router.push(href, undefined, { shallow: true, scroll: true });
-                  },
-                  error => {
-                    geoPending.current = false;
-                    const outcome = ({ 1: 'denied', 2: 'unavailable', 3: 'timeout' } as Record<number, string>)[error?.code] ?? 'error';
-                    setGeoState(outcome === 'denied' ? 'denied' : 'failed');
-                    geo(outcome);
-                  },
-                  { timeout: 10000, maximumAge: 5 * 60 * 1000 },
-                );
-              };
-              return (
-                <button
-                  type="button"
-                  key={action.id}
-                  onClick={goNearMe}
-                  className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
-                >
-                  <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
-                    <Icon className="w-6 h-6" />
-                  </span>
-                  <Text fontSize="xs" fontWeight="semiBold">
-                    {geoState === 'wait' ? NEAR_ME_WAIT : action.label}
-                  </Text>
-                </button>
-              );
-            }
-            return (
-              <LandingLink
-                ctx={ctx}
-                key={action.id}
-                href={landingUrl(base + action.path, action.params, 'quick_actions', i + 1)}
-                block="quick_actions"
-                itemType="action"
-                itemId={action.id}
-                position={i + 1}
-                className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
-              >
-                {/* All the same weight: shortcuts, not the page's main action (owner, 2026-10-29: a filled first
-                    button competed with the search box and the cards). */}
-                <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
-                  <Icon className="w-6 h-6" />
-                </span>
-                <Text fontSize="xs" fontWeight="semiBold">
-                  {action.label}
-                </Text>
-              </LandingLink>
-            );
-          })}
-        </div>
-        {(geoState === 'denied' || geoState === 'failed') && (
-          <Text fontSize="xs" className="block mt-2 text-center text-slate-600" data-testid="landing-geo-message">
-            {geoState === 'denied' ? NEAR_ME_DENIED : NEAR_ME_FAILED}
-          </Text>
-        )}
-      </Impression>
+            })}
+          </div>
+          {(geoState === 'denied' || geoState === 'failed') && (
+            <Text fontSize="xs" className="block mt-2 text-center text-slate-600" data-testid="landing-geo-message">
+              {geoState === 'denied' ? NEAR_ME_DENIED : NEAR_ME_FAILED}
+            </Text>
+          )}
+        </Impression>
+      )}
 
       {/* True claims only, right under the quick actions (owner, 2026-10-31): online the online count, in person and
           on the general all-Iran landing the nationwide figure of who is active (landingContent TRUST_*). */}
       <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />
 
-      {national && <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />}
+      {national && (general || actions.some(a => a.city)) && (
+        <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />
+      )}
 
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
@@ -505,15 +539,9 @@ export const LandingV0Top = () => {
 
       {specialtiesBox}
 
-      <LandingRows
-        national={national}
-        citySlug={citySlug}
-        cityName={cityName}
-        isConsult={isConsult}
-        categories={categories}
-        ctx={ctx}
-        services={servicesBoxes}
-      />
+      {servicesBoxes}
+
+      <LandingRows national={national} citySlug={citySlug} cityName={cityName} isConsult={isConsult} categories={categories} ctx={ctx} />
     </div>
   );
 };
