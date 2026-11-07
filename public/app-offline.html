@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#3f4079">
+<meta name="theme-color" content="#f2f2f2">
 <title>نوبت‌های من | پذیرش۲۴</title>
 <!--
   Offline appointments page. public/app-launch-sw.js serves it from the device when the app is
@@ -15,37 +15,40 @@
 <style>
 @font-face{font-family:P24;font-weight:400;src:url(/fonts/IRANSansXFaNum-Regular.woff2) format('woff2');font-display:swap}
 @font-face{font-family:P24;font-weight:700;src:url(/fonts/IRANSansXFaNum-Bold.woff2) format('woff2');font-display:swap}
+/* Tokens copied from the app (tailwind.config.js): primary #3861fb, page grey #F2F2F2, neutral slate. */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:#f1f5f9;color:#0f172a;font-family:P24,Tahoma,sans-serif;font-size:14px;line-height:1.7}
-.hero{background:linear-gradient(160deg,#3f4079 0%,#5b5ca8 100%);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 22px) 20px 30px;border-radius:0 0 28px 28px}
-.hero h1{margin:0 0 4px;font-size:21px}
-.hero p{margin:0;opacity:.85;font-size:13px}
-.badge{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 12px;font-size:12px;margin-bottom:14px}
-.badge i{width:8px;height:8px;border-radius:50%;background:#fbbf24}
-main{padding:0 14px calc(env(safe-area-inset-bottom,0px) + 110px);margin-top:0}
-h2{font-size:13px;color:#64748b;margin:18px 6px 8px;font-weight:700}
-.card{background:#fff;border-radius:18px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 3px rgba(15,23,42,.08);position:relative}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+html,body{margin:0;background:#f2f2f2;color:#171717;font-family:P24,Tahoma,sans-serif;font-size:14px;line-height:1.7}
+.hero{background:#f2f2f2;padding:calc(env(safe-area-inset-top,0px) + 20px) 20px 4px}
+.hero h1{margin:0 0 2px;font-size:20px;font-weight:700}
+.hero p{margin:0;color:#737373;font-size:12px}
+.badge{display:inline-flex;align-items:center;gap:6px;background:#fffbeb;color:#b45309;border:1px solid #fde68a;border-radius:999px;padding:3px 12px;font-size:12px;margin-bottom:12px}
+.badge i{width:7px;height:7px;border-radius:50%;background:#f59e0b}
+main{padding:0 16px calc(env(safe-area-inset-bottom,0px) + 120px)}
+h2{font-size:16px;font-weight:700;color:#171717;margin:22px 4px 10px}
+.card{background:#fff;border-radius:20px;padding:14px 16px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05);position:relative}
+.top{display:flex;align-items:center;gap:12px}
+.ico{flex:none;width:44px;height:44px;border-radius:12px;background:#eef2ff;color:#3861fb;display:flex;align-items:center;justify-content:center}
+.ico svg{width:22px;height:22px}
+.who{flex:1;min-width:0}
 .name{font-weight:700;font-size:15px}
-.exp{color:#64748b;font-size:12px}
-.chip{flex:none;border-radius:999px;padding:2px 10px;font-size:11px;background:#e0e7ff;color:#3f4079;white-space:nowrap}
-.chip.bad{background:#fee2e2;color:#b91c1c}.chip.ok{background:#dcfce7;color:#15803d}.chip.mid{background:#f1f5f9;color:#475569}
-.when svg{width:18px;height:18px;flex:none}
-.when{margin:10px 0 0;display:flex;align-items:center;gap:8px;font-weight:700;color:#3f4079}
-.more{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #cbd5e1}
+.exp{color:#737373;font-size:12px}
+.chip{flex:none;border-radius:999px;padding:2px 10px;font-size:11px;background:#eef2ff;color:#3861fb;white-space:nowrap}
+.chip.bad{background:#fef2f2;color:#dc2626}.chip.ok{background:#f0fdf4;color:#16a34a}.chip.mid{background:#f5f5f5;color:#525252}
+.when{margin:10px 0 0;padding-top:10px;border-top:1px solid #f0f0f0;font-weight:700;font-size:13px;color:#171717}
+.more{display:none;margin-top:10px;padding-top:10px;border-top:1px dashed #e5e5e5}
 .card.open .more{display:block}
 .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0;font-size:13px}
-.row b{color:#64748b;font-weight:400;flex:none}.row span{text-align:left;word-break:break-word}
+.row b{color:#737373;font-weight:400;flex:none}.row span{text-align:left;word-break:break-word}
 .code{font-weight:700;letter-spacing:.5px;direction:ltr}
 .btns{display:flex;gap:8px;margin-top:10px}
-.btn{flex:1;text-align:center;border:1px solid #cbd5e1;background:#fff;color:#3f4079;border-radius:12px;padding:8px;font:inherit;font-size:13px;text-decoration:none}
-.hint{font-size:11px;color:#94a3b8;text-align:center;margin-top:6px}
-.empty{background:#fff;border-radius:18px;padding:36px 20px;text-align:center;box-shadow:0 1px 3px rgba(15,23,42,.08)}
-.empty svg{width:64px;height:64px;color:#94a3b8;margin-bottom:8px}
-.empty h3{margin:0 0 6px}.empty p{margin:0;color:#64748b}
-.bar{position:fixed;right:0;left:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom,0px) + 12px);background:rgba(255,255,255,.96);border-top:1px solid #e2e8f0}
-.bar button{width:100%;border:0;border-radius:14px;background:#3f4079;color:#fff;padding:13px;font:inherit;font-size:15px;font-weight:700}
-.bar small{display:block;text-align:center;color:#64748b;font-size:11px;margin-top:6px}
+.btn{flex:1;text-align:center;border:1px solid #e5e5e5;background:#fff;color:#3861fb;border-radius:12px;padding:8px;font:inherit;font-size:13px;text-decoration:none}
+.hint{font-size:11px;color:#a3a3a3;text-align:center;margin-top:6px}
+.empty{background:#fff;border-radius:20px;padding:36px 20px;text-align:center;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.empty svg{width:64px;height:64px;color:#a3a3a3;margin-bottom:8px}
+.empty h3{margin:0 0 6px}.empty p{margin:0;color:#737373}
+.bar{position:fixed;right:0;left:0;bottom:0;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(to top,#f2f2f2 70%,rgba(242,242,242,0))}
+.bar button{width:100%;border:0;border-radius:999px;background:#3861fb;color:#fff;padding:13px;font:inherit;font-size:15px;font-weight:700}
+.bar small{display:block;text-align:center;color:#737373;font-size:11px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -94,17 +97,17 @@ h2{font-size:13px;color:#64748b;margin:18px 6px 8px;font-weight:700}
   function card(a) {
     var c = el('div', 'card');
     var top = el('div', 'top');
-    var who = el('div');
+    var ico = el('div', 'ico');
+    ico.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
+    top.appendChild(ico);
+    var who = el('div', 'who');
     who.appendChild(el('div', 'name', a.doctorName || 'پزشک'));
     if (a.expertise) who.appendChild(el('div', 'exp', a.expertise));
     top.appendChild(who);
     var chip = chipFor(a);
     if (chip) top.appendChild(chip);
     c.appendChild(top);
-    var when = el('div', 'when');
-    when.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>';
-    when.appendChild(el('span', null, a.timeLabel ? fa(a.timeLabel) : ''));
-    c.appendChild(when);
+    c.appendChild(el('div', 'when', a.timeLabel ? fa(a.timeLabel) : ''));
 
     var more = el('div', 'more');
     [row('مرکز', a.centerName), row('آدرس', a.address), row('بیمار', a.patientName),
