@@ -108,6 +108,7 @@ import { useBookingAddon } from '../hooks/useBookingAddon';
 import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
+import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -1315,7 +1316,9 @@ const BookingSteps = (props: BookingStepsProps) => {
                       <DemandLine text={getDemandLine(slug)} />
                       {mmdpClinicSupportLink}
                       <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
-                        بدون خروج از منزل، آنلاین ویزیت شوید.
+                        {isPsychologistProfile(profile?.expertises)
+                          ? 'بدون خروج از منزل، جلسه آنلاین داشته باشید.'
+                          : 'بدون خروج از منزل، آنلاین ویزیت شوید.'}
                       </Alert>
                       <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
                         {(searchData.isLoading || !substituteDoctor?.url) && (

@@ -17,6 +17,7 @@ import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
+import { isPsychologistProfile, sessionWordingFor } from '@/modules/profile/utils/psychologistWording';
 import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
 import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
@@ -232,7 +233,10 @@ const Booking = () => {
               {isSuccess && (
                 <Text fontSize="sm" fontWeight="medium">
                   {router.query.centerId === CENTERS.CONSULT
-                    ? `ویزیت آنلاین ${profileData?.online_visit_channel_types?.length ? 'در پیام رسان' : ''}`
+                    ? sessionWordingFor(
+                        isPsychologistProfile(profileData?.expertises),
+                        `ویزیت آنلاین ${profileData?.online_visit_channel_types?.length ? 'در پیام رسان' : ''}`,
+                      )
                     : centerName}
                 </Text>
               )}
