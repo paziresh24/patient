@@ -1,4 +1,10 @@
-import { isPsychologistExpertiseName, isPsychologistProfile, sessionWordingFor, toSessionWording } from './psychologistWording';
+import {
+  isPsychologistExpertiseName,
+  isPsychologistGroupSlug,
+  isPsychologistProfile,
+  sessionWordingFor,
+  toSessionWording,
+} from './psychologistWording';
 
 describe('psychologistWording', () => {
   it('detects a psychologist in the profile shape and in the booking shape', () => {
@@ -13,6 +19,12 @@ describe('psychologistWording', () => {
     expect(isPsychologistProfile(undefined)).toBe(false);
     expect(isPsychologistExpertiseName('روان‌پزشک')).toBe(false);
     expect(isPsychologistExpertiseName('کارشناس ارشد روانشناسی بالینی')).toBe(true);
+  });
+
+  it('detects a psychologist from the group slug string only', () => {
+    expect(isPsychologistGroupSlug('psychology')).toBe(true);
+    expect(isPsychologistGroupSlug('psychiatry')).toBe(false);
+    expect(isPsychologistGroupSlug(undefined)).toBe(false);
   });
 
   it('rewrites only the approved phrases', () => {
