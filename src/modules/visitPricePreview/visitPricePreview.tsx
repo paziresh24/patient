@@ -651,7 +651,7 @@ export function VisitPricePreviewBar() {
   };
   const btn = (active: boolean) => `px-3 py-1 rounded-md text-xs font-bold ${active ? 'bg-white text-slate-900' : 'text-slate-200'}`;
   return (
-    <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 998 /* under the site's modals (z-infinity = 999) */ }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
+    <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 60 /* above the header/bottom nav (z-40/50), under every sheet (DsDrawer from 900) and modal (999) */ }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
       {/* preview host only: the dev error overlay fires on a pre-existing fa-IR digit mismatch (server Node without full ICU) */}
       {isPreviewBuild() && <style>{'nextjs-portal{display:none!important}'}</style>}
       <span className="text-xs text-slate-300">پیش‌نمایش قیمت (مبلغ‌ها نمونه)</span>

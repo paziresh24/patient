@@ -185,7 +185,8 @@ describe('booking steps (preview on)', () => {
   it('the preview bar stays under the site\'s modals (edit user form)', () => {
     const src = fs.readFileSync(path.join(__dirname, 'visitPricePreview.tsx'), 'utf8');
     const z = Number(src.match(/position: 'fixed', bottom: 72, right: 12, zIndex: (\d+)/)![1]);
-    expect(z).toBeLessThan(999);
+    // the mobile edit form is a bottom sheet (DsDrawer, z from 900); desktop is a modal (999)
+    expect(z).toBeLessThan(900);
   });
 
   it('time and patient steps no longer carry the price, payment or cancellation box', () => {
