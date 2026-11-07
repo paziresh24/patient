@@ -7,10 +7,11 @@ export interface CenterProps {
   centers: Center[];
   onSelect: (center: Center) => void;
   loading?: boolean;
+  isPsychologist?: boolean;
 }
 
 export const SelectCenter = (props: CenterProps) => {
-  const { centers, onSelect, loading = false } = props;
+  const { centers, onSelect, loading = false, isPsychologist = false } = props;
 
   const handleSelectCenter = (center: Center) => {
     onSelect(center);
@@ -28,7 +29,7 @@ export const SelectCenter = (props: CenterProps) => {
   return (
     <div className="flex flex-col space-y-2">
       {orderBy(centers, ['isDisable', o => !o.isAvailable]).map(center => (
-        <CenterCard key={center.id} {...center} onClick={handleSelectCenter} />
+        <CenterCard key={center.id} {...center} isPsychologist={isPsychologist} onClick={handleSelectCenter} />
       ))}
     </div>
   );

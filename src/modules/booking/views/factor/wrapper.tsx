@@ -713,7 +713,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       )}
       {topupResume === 'select-user' && (
         <div className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card">
-          <Text fontWeight="bold">لطفا بیمار را انتخاب کنید</Text>
+          <Text fontWeight="bold">لطفاً مراجعه‌کننده را انتخاب کنید</Text>
           <SelectUserWrapper
             loading={doctorOnlineChannels.isLoading}
             onSubmit={(patient: any) => void bookFromWallet(patient)}
