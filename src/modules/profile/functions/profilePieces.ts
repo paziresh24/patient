@@ -17,6 +17,7 @@ import { buildRismanDoctorId } from '@/modules/profile/utils/buildRismanDoctorId
 import { dropStaleRismanSlotTime } from '@/modules/profile/utils/dropStaleRismanSlotTime';
 import { withoutHamdastBimehnamaWidgets } from '@/modules/profile/utils/bikoInsuranceProfile';
 import { withoutHamdastCheraghWidgets } from '@/modules/profile/utils/cheraghFacilitiesProfile';
+import { hasCallableDataEndpoint } from '@/modules/profile/utils/removedHamdastWidgets';
 import { computeExperienceYearsFromGraduationDate } from '@/modules/profile/utils/computeExperienceYears';
 import axios from 'axios';
 import isEmpty from 'lodash/isEmpty';
@@ -178,7 +179,7 @@ export const fetchWidgets = async (information: any, userData: any): Promise<{ w
     const widgets = withoutHamdastCheraghWidgets(withoutHamdastBimehnamaWidgets(widgetsRaw));
     if (!widgets || widgets.length === 0) return { widgets: [], widgetsData: {} };
 
-    const dataEndpoints = widgets.filter((item: any) => item.data_endpoint);
+    const dataEndpoints = widgets.filter((item: any) => hasCallableDataEndpoint(item));
     const responses = await Promise.allSettled(
       dataEndpoints.map((item: any) =>
         apiGatewayClient.get(item.data_endpoint, {

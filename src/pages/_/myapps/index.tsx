@@ -69,11 +69,6 @@ const Page = () => {
                   className="w-9 h-9 rounded-full border border-slate-100 absolute right-0 top-3 shadow-xl"
                 />
                 <img
-                  src="https://hamdast.s3.ir-thr-at1.arvanstorage.ir/apps%2Fcywoc24.png?versionId="
-                  alt=""
-                  className="w-9 h-9 rounded-full border border-slate-100 absolute left-3 top-4 shadow-xl"
-                />
-                <img
                   src="https://hamdast.s3.ir-thr-at1.arvanstorage.ir/apps%2Fcheragh.png?versionId="
                   alt=""
                   className="w-9 h-9 rounded-full border border-slate-100 absolute left-14 top-0 shadow-xl"
