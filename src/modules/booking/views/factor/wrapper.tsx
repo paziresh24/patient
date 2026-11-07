@@ -56,6 +56,7 @@ import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
 import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
+import { useFactorPreviewAmount } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface FactorWrapperProps {
   disabled?: boolean;
@@ -68,6 +69,8 @@ interface FactorWrapperProps {
   groupExpertise?: string;
   /** Doctor slug — top-up-first needs the doctor's online channels to book for the chosen patient. */
   doctorSlug?: string;
+  /** Doctor slug for the opt-in visit-price preview only (?visit_price_preview=1). */
+  previewSlug?: string;
   /** The book row came back deleted (book_delete=1) — show the expired banner, no payment UI. */
   isBookDeleted?: boolean;
   /**
@@ -82,7 +85,11 @@ interface FactorWrapperProps {
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
+  const { previewSlug } = props;
   const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false, earlyServiceId, earlyUserCenterId } = props;
+  // opt-in visit-price preview only: the amount its invoice shows (null for everyone else)
+  const previewAmountRaw = useFactorPreviewAmount(previewSlug);
+  const previewAmount = centerId === CENTERS.CONSULT ? null : previewAmountRaw;
   // A/B (decided once by the page, see useFactorTrustUiGroup): the trust UI's CTA only for its half.
   const isTrustUi = !!props.isTrustUi;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
@@ -704,6 +711,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           (checkPremiumUser(userInfo.vip) ? !premiumOnlineVisitDiscountPercentage && !premiumOnlineVistDiscountCode : true)
         }
         rules={getRules()?.filter(Boolean) as string[]}
+        previewSlug={previewSlug}
       />
       </fieldset>
       {topupReturning && topupResume === 'idle' && (
@@ -768,7 +776,12 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           aria-atomic="true"
         >
           <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
-          {isLoading || discount.discountLoading || payableAmount === undefined ? (
+          {previewAmount !== null ? (
+            <span className="inline-flex items-center gap-1 text-slate-900">
+              <strong className="text-base sm:text-lg font-bold tabular-nums">{addCommas(previewAmount)}</strong>
+              <Toman className="text-xs" />
+            </span>
+          ) : isLoading || discount.discountLoading || payableAmount === undefined ? (
             <Skeleton w="6rem" h="1.5rem" rounded="sm" />
           ) : (
             <span className="inline-flex items-center gap-1 text-slate-900">

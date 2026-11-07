@@ -109,7 +109,6 @@ import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
-import { BookingPriceSummary } from '@/modules/visitPricePreview/visitPricePreview';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -881,7 +880,6 @@ const BookingSteps = (props: BookingStepsProps) => {
           Component={SelectTimeWrapper}
           TopComponent={
             <>
-              {center?.id !== CENTERS.CONSULT && <BookingPriceSummary slug={slug} withPolicy={false} />}
               {profile?.feedback_visit?.two_weeks_data?.some((data: any) => data.center_id === center?.id && data.total_non_personal > 2) &&
                 customize.showRateAndReviews && (
                   <>
@@ -958,7 +956,6 @@ const BookingSteps = (props: BookingStepsProps) => {
       )}
       {step === 'SELECT_USER' && (
         <>
-          {center?.id !== CENTERS.CONSULT && <BookingPriceSummary slug={slug} />}
           {center?.id !== CENTERS.CONSULT && userCenterDescription && (
             <div className="p-3 mb-5 rounded-lg bg-slate-100">
               <Text fontSize="sm">{userCenterDescription}</Text>

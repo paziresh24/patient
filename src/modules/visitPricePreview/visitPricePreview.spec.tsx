@@ -1,8 +1,25 @@
 /**
  * The visit-price preview must stay invisible to every visitor who did not opt in, on production too.
  */
-import { render, screen } from '@testing-library/react';
-import { cardPriceWithPreview, isVisitPricePreviewOn, normaliseSlug, PREVIEW_SORT, previewOrderItems, PriceTag, personShare, sampleVisitPrice, sortByInPersonPrice } from './visitPricePreview';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cardPriceWithPreview,
+  FactorPricePreview,
+  isVisitPricePreviewOn,
+  normaliseSlug,
+  PatientInsuranceLine,
+  placesText,
+  PREVIEW_SORT,
+  previewOrderItems,
+  PriceTag,
+  personShare,
+  sampleVisitPrice,
+  SearchInsuranceBar,
+  setSelectedPatient,
+  sortByInPersonPrice,
+} from './visitPricePreview';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const setUrl = (search: string) => window.history.replaceState({}, '', `/s/tehran/${search}`);
 
@@ -54,7 +71,7 @@ describe('visit price preview flag', () => {
 
   it('sort option exists only when on; cheapest in-person visit first', () => {
     expect(previewOrderItems({ clinic: 'مرتبط‌ترین' }, false)).toEqual({ clinic: 'مرتبط‌ترین' });
-    expect(previewOrderItems({ clinic: 'مرتبط‌ترین' }, true)[PREVIEW_SORT]).toBe('ارزان‌ترین ویزیت حضوری');
+    expect((previewOrderItems({ clinic: 'مرتبط‌ترین' }, true) as Record<string, string>)[PREVIEW_SORT]).toBe('ارزان‌ترین ویزیت حضوری');
     const items = ['a-1', 'b-2', 'c-3', 'd-4', 'e-5'].map(slug => ({ slug }));
     const prices = sortByInPersonPrice(items).map(i => sampleVisitPrice(i.slug)!.price);
     expect(prices).toEqual([...prices].sort((x, y) => x - y));
@@ -73,4 +90,67 @@ describe('visit price preview flag', () => {
     const plain = render(<PriceTag p={p} />);
     expect(plain.container.querySelector('s')).toBeNull();
   });
+
+  it('card: one icon per price row (online and in-person), never one icon between them', () => {
+    const { container } = render(<div>{cardPriceWithPreview('ویزیت آنلاین: ۱۰۰', 'x-1', true) as React.ReactNode}</div>);
+    const rows = container.querySelectorAll('[data-vpp-card] > span');
+    expect(rows).toHaveLength(2);
+    rows.forEach(r => expect(r.querySelector(':scope > svg')).not.toBeNull());
+  });
+
+  it('both payment places read «پرداخت آنلاین یا در مطب» (one «پرداخت»)', () => {
+    expect(placesText(['online', 'office'])).toBe('پرداخت آنلاین یا در مطب');
+    expect(placesText(['office'])).toBe('پرداخت در مطب');
+  });
 });
+
+describe('booking steps (preview on)', () => {
+  beforeEach(() => setUrl('?visit_price_preview=1'));
+
+  it('select-patient step: national code and insurance only, «بیمه آزاد» by default, no price or payment', async () => {
+    const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
+    await act(async () => {});
+    const text = container.textContent ?? '';
+    expect(text).toMatch(/بیمه آزاد/);
+    expect(text).toMatch(/678/);
+    expect(text).not.toMatch(/تومان|پرداخت|قوانین لغو|مبلغ/);
+  });
+
+  it('time and patient steps no longer carry the price, payment or cancellation box', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../booking/views/index.tsx'), 'utf8');
+    expect(src).not.toMatch(/BookingPriceSummary|FactorPricePreview/);
+  });
+
+  it('factor: full price, payment method, «nothing more at the office», cancellation rules, no deposit wording', async () => {
+    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
+    setSelectedPatient('u-1', slug);
+    render(<FactorPricePreview slug={slug} />);
+    await act(async () => {});
+    const box = screen.getByTestId('visit-price-factor');
+    expect(box.textContent).toMatch(/روش پرداخت \(تعیین‌شده توسط پزشک\)/);
+    expect(box.textContent).toMatch(/در مطب برای این ویزیت هیچ مبلغ دیگری نمی‌پردازید/);
+    expect(box.textContent).toMatch(/قوانین لغو این پزشک/);
+    expect(box.textContent).not.toMatch(/بیعانه|پیش.?پرداخت/);
+    fireEvent.click(screen.getByLabelText('پرداخت در مطب'));
+    expect(box.textContent).toMatch(/الان هیچ مبلغی نمی‌پردازید/);
+  });
+
+  it('search page shows the active insurance and changing it reprices with strike-through', async () => {
+    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    render(
+      <>
+        <SearchInsuranceBar />
+      </>,
+    );
+    await act(async () => {});
+    expect(screen.getByTestId('search-insurance-bar').textContent).toMatch(/بیمهٔ شما: بیمه آزاد/);
+    fireEvent.click(screen.getByText('تغییر بیمه'));
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    expect(screen.getByTestId('search-insurance-bar').textContent).toMatch(/بیمهٔ شما: تامین اجتماعی/);
+    const stored = JSON.parse(window.localStorage.getItem('visit_price_preview_ins') || '{}');
+    expect(stored.self.base).toBe('tamin');
+    const { container } = render(<PriceTag p={sampleVisitPrice(slug)!} ins={stored.self} />);
+    expect(container.querySelector('s')).not.toBeNull();
+  });
+});
+

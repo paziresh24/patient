@@ -16,6 +16,7 @@ import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modul
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
 import { useCorporateMember } from '@/modules/corporate/rollout';
+import { FactorPricePreview, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface FactorProps {
   bookId: string;
@@ -44,6 +45,8 @@ interface FactorProps {
   onExtraWalletTopupEnabledChange?: (enabled: boolean) => void;
   onExtraWalletTopupTomanChange?: (toman: number) => void;
   onPayableAmountChange?: (amount?: number) => void;
+  /** Doctor slug — only the opt-in visit-price preview reads it. */
+  previewSlug?: string;
 }
 export const Factor = (props: FactorProps) => {
   const {
@@ -66,11 +69,15 @@ export const Factor = (props: FactorProps) => {
     onExtraWalletTopupEnabledChange,
     onExtraWalletTopupTomanChange,
     onPayableAmountChange,
+    previewSlug,
   } = props;
 
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(propSelectedPaymentMethod || '');
 
   const useKatibePaymentForEarnestFactor = useFeatureIsOn('use-katibe-payment-for-earnest-factor');
+  // opt-in preview only (?visit_price_preview=1): its invoice replaces the deposit invoice and the rules box;
+  // the real invoice stays mounted (hidden) because it reports the payable amount the pay button needs.
+  const visitPricePreview = useFactorPreviewOn(previewSlug) && centerId !== CENTERS.CONSULT;
   const isExtraWalletTopupFeatureOn = useFeatureIsOn(FACTOR_EXTRA_WALLET_TOPUP_FEATURE);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userInfo = useUserInfoStore(state => state.info);
@@ -200,7 +207,8 @@ export const Factor = (props: FactorProps) => {
           errorMessage={discountErrorMessage}
         />
       )}
-      <div className="flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card">
+      {visitPricePreview && <FactorPricePreview slug={previewSlug} />}
+      <div className={clsx('flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card', { hidden: visitPricePreview })}>
         <Invoice
           serviceFeeText={centerId === CENTERS.CONSULT ? 'کارمزد خدمات آنلاین' : 'مالیات و کارمزد خدمات آنلاین'}
           serviceFee={centerId === CENTERS.CONSULT ? 'پزشک پرداخت کرده' : 'رایگان'}
@@ -222,7 +230,7 @@ export const Factor = (props: FactorProps) => {
           onPayableAmountChange={onPayableAmountChange}
         />
       </div>
-      {!isEmpty(rules) && !loading && (
+      {!isEmpty(rules) && !loading && !visitPricePreview && (
         <Alert severity="warning" className="p-5 rounded-none md:rounded-lg">
           <div className="flex items-strat gap-2 mb-2">
             <WarningIcon className="-translate-y-1 text-[#975b2a]" />
