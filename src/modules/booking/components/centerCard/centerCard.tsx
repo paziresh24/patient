@@ -11,10 +11,11 @@ import PhoneNumberList from '../phoneNumberList/phoneNumberList';
 
 interface CenterCardProps extends Center {
   onClick: (center: Center) => void;
+  isPsychologist?: boolean;
 }
 
 export const CenterCard = (props: CenterCardProps) => {
-  const { onClick, ...center } = props;
+  const { onClick, isPsychologist = false, ...center } = props;
   const { id, isDisable, disableReason, name, type, address, freeturn, phoneNumbers, availableTime, isAvailable = true, waitingTimeInfo } = center;
   const isClickable = !isDisable && isAvailable;
   const service = center.services?.[0];
@@ -59,7 +60,7 @@ export const CenterCard = (props: CenterCardProps) => {
             )}
             {!!waitingTimeInfo?.waiting_time_title && (
               <Text fontSize="xs" className="block w-full px-3 mt-1 text-slate-600">
-                میانگین زمان انتظار ویزیت: <strong>{waitingTimeInfo?.waiting_time_title}</strong>
+                {isPsychologist ? 'میانگین زمان انتظار مراجعین' : 'میانگین زمان انتظار ویزیت'}: <strong>{waitingTimeInfo?.waiting_time_title}</strong>
               </Text>
             )}
           </div>

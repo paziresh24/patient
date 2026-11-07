@@ -148,7 +148,7 @@ const Booking = () => {
           <Transition match={!isLoading} animation="bottom">
             <div className="p-5 bg-white rounded-lg">
               <div className="flex flex-col space-y-3">
-                <Text fontWeight="bold">لطفا بیمار را انتخاب کنید</Text>
+                <Text fontWeight="bold">لطفاً مراجعه‌کننده را انتخاب کنید</Text>
                 <SelectUserWrapper
                   loading={updateBookDetailsLoading || isLoading}
                   onSubmit={(userInfo: any) => {

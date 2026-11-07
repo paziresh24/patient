@@ -11,6 +11,8 @@ import useOtherTimes from '../../hooks/selectTime/useOtherTimes';
 import { BaseInfo } from '../../types/baseInfo';
 
 interface SelectTimeProps extends BaseInfo {
+  /** Psychologist profile: the consult first-free-time card says «درمانگر» instead of «پزشک». */
+  isPsychologist?: boolean;
   onSelect: ({
     timeId,
     timeStamp,
@@ -41,7 +43,7 @@ enum TimeMode {
 }
 
 export const SelectTimeUi = (props: SelectTimeProps) => {
-  const { onSelect, loading, onFirstFreeTimeError, events, showOnlyFirstFreeTime = false, ignoreLateErrors, ...baseInfo } = props;
+  const { onSelect, loading, onFirstFreeTimeError, events, showOnlyFirstFreeTime = false, ignoreLateErrors, isPsychologist = false, ...baseInfo } = props;
 
   const { getDays, ...otherTimes } = useOtherTimes({ ...baseInfo, onEvent: data => events?.onOtherFreeTime?.(data) });
   const firstFreeTime = useFirstFreeTime({
@@ -139,7 +141,7 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
         loading={loading || firstFreeTime.loading}
         onSelect={timeModeAction[TimeMode.FIRST_FREE_TURN]}
         selected={timeMode === TimeMode.FIRST_FREE_TURN}
-        title={baseInfo.centerId === CENTERS.CONSULT ? 'پاسخگویی پزشک' : 'زودترین زمان نوبت خالی'}
+        title={baseInfo.centerId === CENTERS.CONSULT ? (isPsychologist ? 'پاسخگویی درمانگر' : 'پاسخگویی پزشک') : 'زودترین زمان نوبت خالی'}
       />
       {!showOnlyFirstFreeTime && (
         <OtherTimes

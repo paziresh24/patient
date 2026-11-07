@@ -819,6 +819,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             loading: (isLoading && !profile) || doctorCentersQuery.isLoading,
             centers: reformattedCentersProperty({ centers: enrichedCenters, displayName: profile?.display_name }),
             doctorName: profile?.display_name,
+            isPsychologist: isPsychologistProfile(profile?.expertises),
           }}
           nextStep={(center: Center) => {
             const selectedCenter = enrichedCenters.find((c: { id: string }) => c.id === center.id);
@@ -905,6 +906,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             centerId: center?.id ?? '',
             serviceId: service?.id ?? '',
             serverId: center?.server_id ?? '',
+            isPsychologist: isPsychologistProfile(profile?.expertises),
             userCenterId: service?.user_center_id ?? center?.user_center_id,
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
             // Dr. Taheri only: a late answer for a time step already left must not show its error (other doctors unchanged)
@@ -970,7 +972,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             </div>
           )} */}
           <Wrapper
-            title="لطفا بیمار را انتخاب کنید"
+            title="لطفاً مراجعه‌کننده را انتخاب کنید"
             Component={SelectUserWrapper}
             data={{
               loading:
@@ -1303,7 +1305,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               {!shouldShowOnlineVistRecommendModal && (
                 <Text fontSize="sm" className="leading-6">
                   <Text fontWeight="bold">سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}</Text> منتخب
-                  بیماران
+                  مراجعین
                 </Text>
               )}
               {profile && (
