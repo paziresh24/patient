@@ -169,6 +169,7 @@ const Factor = () => {
             centerId={centerId as string}
             respiteToRefundAfterDelete={bookDetailsData?.settings?.delay_to_delete_book_refund ?? '5'}
             doctorName={doctorName}
+            previewSlug={doctorSlugFromBook}
             groupExpertise={
               bookDetailsData?.doctor?.display_expertise ??
               bookDetailsData?.expertises?.[0]?.expertise?.name ??

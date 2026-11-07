@@ -1,4 +1,4 @@
-import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
+import { PREVIEW_SORT, SearchInsuranceBar } from '@/modules/visitPricePreview/visitPricePreview';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -370,6 +370,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         {/* All Iran in the new-landing arm: the landing is the page, the list's filter bar is hidden with the list. */}
         <div className="contents" data-dr56-hide={generalLanding && !isLoading ? '' : undefined}>
           {showDesktopFiltersRow ? <MobileToolbar /> : <MobileRowFilter />}
+          <SearchInsuranceBar />
         </div>
       </div>
       <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
