@@ -215,6 +215,37 @@ function sendUnsubscribe(ticketId) {
   }
 }
 
+/** Set while WE close the socket (leaving the messenger), so onclose does not treat it as an error. */
+let closingOnPurpose = false;
+let idleCloseTimer = null;
+
+/**
+ * The socket is shared and module-level, so it used to stay open after the person left the messenger for
+ * another page of the site. The server counts an open session as «online» and sends no notification to
+ * the phone, so the person got nothing while browsing elsewhere in the app. Leaving the messenger now closes it
+ * (after a short delay, so moving between chat pages or a remount does not reconnect).
+ */
+export function cancelScheduledClose() {
+  if (idleCloseTimer) {
+    clearTimeout(idleCloseTimer);
+    idleCloseTimer = null;
+  }
+}
+
+export function scheduleCloseWhenIdle(delayMs = 15000) {
+  cancelScheduledClose();
+  idleCloseTimer = setTimeout(() => {
+    idleCloseTimer = null;
+    if (!ws) return;
+    closingOnPurpose = true;
+    try {
+      ws.close();
+    } catch (_) {
+      closingOnPurpose = false;
+    }
+  }, delayMs);
+}
+
 function ensureConnected(url) {
   if (ws && ws.url === url) {
     return ws;
@@ -438,6 +469,13 @@ function ensureConnected(url) {
     clearHeartbeat();
     ws = null;
     subscribedTicketIds.clear();
+    if (closingOnPurpose) {
+      // Left the messenger: not an error, nothing to reconnect until a chat page asks for the connection again.
+      closingOnPurpose = false;
+      wsUrl = "";
+      setConnectionStatus({ state: "idle", error: false, canReconnect: false, message: "", updatedAt: Date.now() });
+      return;
+    }
     setConnectionStatus({
       state: "closed",
       error: true,
