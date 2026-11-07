@@ -17,7 +17,7 @@ import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
-import { PatientInsuranceLine, setSelectedPatient } from '@/modules/visitPricePreview/visitPricePreview';
+import { PatientInsuranceLine, setSelectedPatient, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -38,6 +38,8 @@ export const SelectUser = (props: SelectUserProps) => {
   const { handleOpen: handleOpenAddUserModal, handleClose: handleCloseAddUserModal, modalProps: addUserModalProps } = useModal();
   const [userSelected, setUserSelected] = useState(userInfo.id);
   const router = useRouter();
+  // visit-price preview only (?visit_price_preview=1): national code + insurance inside each card, pencil-only edit
+  const pricePreviewOn = useClientFlag();
   const [selfCardGuard, setSelfCardGuard] = useState(false);
   useEffect(() => setSelfCardGuard(isSelfCardGuardEnabled()), []);
 
@@ -155,8 +157,13 @@ export const SelectUser = (props: SelectUserProps) => {
               onSaveAsOtherPerson={selfCardGuard ? handleSaveAsOtherPerson : undefined}
               onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
               identityNotice={selfCardGuard}
+              compactEdit={pricePreviewOn || undefined}
+              footer={
+                pricePreviewOn ? (
+                  <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} isHolder selected={userInfo.id === userSelected} />
+                ) : undefined
+              }
             />
-            <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} isHolder />
             </div>
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
               <div key={item.id} className="flex flex-col">
@@ -177,8 +184,13 @@ export const SelectUser = (props: SelectUserProps) => {
                 shouldShowMessengers={shouldShowMessengers}
                 editable
                 onTrack={onTrack}
+                compactEdit={pricePreviewOn || undefined}
+                footer={
+                  pricePreviewOn ? (
+                    <PatientInsuranceLine slug={router.query?.slug} userId={item.id} nationalCode={item.national_code} selected={item.id === userSelected} />
+                  ) : undefined
+                }
               />
-              <PatientInsuranceLine slug={router.query?.slug} userId={item.id} nationalCode={item.national_code} />
               </div>
             ))}
           </>

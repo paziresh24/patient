@@ -3,7 +3,9 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
-  cardPriceWithPreview,
+  cardActionPrice,
+  cardPreviewProps,
+  onlinePriceAmount,
   FactorPricePreview,
   isVisitPricePreviewOn,
   normaliseSlug,
@@ -52,17 +54,59 @@ describe('visit price preview flag', () => {
     expect(isVisitPricePreviewOn()).toBe(false);
   });
 
-  it('card price prop is the very same value when off (empty stays empty, a string stays a string)', () => {
-    // The Plasmic card shows its price row only for a truthy price, and turns a «… تومان» string into the sign.
-    expect(cardPriceWithPreview(undefined, 'x-1', false)).toBeUndefined();
-    expect(cardPriceWithPreview('', 'x-1', false)).toBe('');
-    expect(cardPriceWithPreview('ویزیت آنلاین: ۱۰۰ تومان', 'x-1', false)).toBe('ویزیت آنلاین: ۱۰۰ تومان');
+  it('card: no action price when off, so the card gets exactly the props it got before', () => {
+    expect(cardActionPrice('ویزیت آنلاین: ۱۰۰ تومان', 'x-1', false)).toBeUndefined();
   });
 
-  it('card shows the in-person line when on', () => {
-    render(<div data-testid="c">{cardPriceWithPreview('ویزیت آنلاین: ۱۰۰', 'x-1', true) as React.ReactNode}</div>);
-    expect(screen.getByTestId('c').textContent).toMatch(/ویزیت آنلاین: ۱۰۰/);
-    expect(screen.getByTestId('c').textContent).toMatch(/ویزیت حضوری/);
+  it('card boxes: online box shows the online amount + «پرداخت آنلاین»; booking box the in-person price + payment terms', () => {
+    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
+    const fn = cardActionPrice(<>ویزیت آنلاین: <span>۶۰۰٬۰۰۰</span></>, slug, true)!;
+    const online = render(<div>{fn({ title: 'ویزیت آنلاین', url: '/x' })}</div>);
+    expect(online.container.textContent).toBe('۶۰۰٬۰۰۰پرداخت آنلاین');
+    const booking = render(<div>{fn({ title: 'نوبت‌دهی', url: '/booking/x' })}</div>);
+    expect(booking.container.textContent).toMatch(/پرداخت آنلاین یا در مطب/);
+    expect(booking.container.textContent).toMatch(/[۰-۹]{3}/);
+    expect(render(<div>{fn({ title: 'تماس', url: 'tel:1' })}</div>).container.textContent).toBe('');
+  });
+
+  it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
+    const fromString = render(<div>{onlinePriceAmount('ویزیت آنلاین: ۱۲۰,۰۰۰ تومان')}</div>);
+    expect(fromString.container.textContent).toMatch(/۱۲۰,۰۰۰/);
+    expect(fromString.container.textContent).not.toMatch(/ویزیت/);
+    expect(onlinePriceAmount('')).toBeNull();
+  });
+
+  it('Plasmic card: each action column renders its price between its badge and its button, in both button branches', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../../../.plasmic/plasmic/paziresh_24_search/PlasmicProductCard.tsx'), 'utf8');
+    expect(src.match(/\{\$props\.actionPrice\?\.\(actionButton\) \?\? null\}\s*<Button/g)).toHaveLength(2);
+    expect(src.match(/\$props\.actionPrice\s*\?\s*"vpp-box/g)).toHaveLength(2);
+  });
+
+  it('card plan: off gives the very same price and no boxes', () => {
+    const props = { price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین' }, { title: 'نوبت‌دهی' }] };
+    expect(cardPreviewProps(props, 'dr-1', false)).toEqual({ price: props.price });
+  });
+
+  it('card plan: the middle price row goes only when the online amount really shows in a box', () => {
+    const two = [{ title: 'ویزیت آنلاین' }, { title: 'نوبت‌دهی' }];
+    const ok = cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: two }, 'dr-1', true);
+    expect(ok.price).toBeUndefined();
+    expect(ok.actionPrice).toBeDefined();
+    // no button titled online → the row stays
+    expect(cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'گفتگو با پزشک' }, { title: 'نوبت‌دهی' }] }, 'dr-1', true).price).toBe('ویزیت آنلاین: ۱۰۰ تومان');
+    // one outline button without a badge (the card may show its «risman» button instead) → no boxes, row stays
+    const risman = cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین', outline: true }] }, 'dr-1', true);
+    expect(risman).toEqual({ price: 'ویزیت آنلاین: ۱۰۰ تومان' });
+    // chatbot / no doctor → nothing changes
+    expect(cardPreviewProps({ price: 'x', actionButtons: two, recordType: 'application.chatbot' }, 'dr-1', true)).toEqual({ price: 'x' });
+    expect(cardPreviewProps({ price: 'x', actionButtons: two }, undefined, true)).toEqual({ price: 'x' });
+  });
+
+  it('online amount: a corporate-style element and a price without «تومان» are kept, never dropped', () => {
+    const Corporate = () => <span>رایگان</span>;
+    const el = <Corporate />;
+    expect(onlinePriceAmount(el)).toBe(el);
+    expect(onlinePriceAmount('ویزیت آنلاین: ۱۰۰٬۰۰۰')).toBe('۱۰۰٬۰۰۰');
   });
 
   it('same doctor, same sample price, whatever the slug form', () => {
@@ -92,13 +136,6 @@ describe('visit price preview flag', () => {
     expect(plain.container.querySelector('s')).toBeNull();
   });
 
-  it('card: one icon per price row (online and in-person), never one icon between them', () => {
-    const { container } = render(<div>{cardPriceWithPreview('ویزیت آنلاین: ۱۰۰', 'x-1', true) as React.ReactNode}</div>);
-    const rows = container.querySelectorAll('[data-vpp-card] > span');
-    expect(rows).toHaveLength(2);
-    rows.forEach(r => expect(r.querySelector(':scope > svg')).not.toBeNull());
-  });
-
   it('both payment places read «پرداخت آنلاین یا در مطب» (one «پرداخت»)', () => {
     expect(placesText(['online', 'office'])).toBe('پرداخت آنلاین یا در مطب');
     expect(placesText(['office'])).toBe('پرداخت در مطب');
@@ -108,13 +145,48 @@ describe('visit price preview flag', () => {
 describe('booking steps (preview on)', () => {
   beforeEach(() => setUrl('?visit_price_preview=1'));
 
-  it('select-patient step: national code and insurance only, «بیمه آزاد» by default, no price or payment', async () => {
+  it('patient card, not selected: national code and insurance name only — no price, no acceptance, no chips', async () => {
     const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
     await act(async () => {});
     const text = container.textContent ?? '';
     expect(text).toMatch(/بیمه آزاد/);
     expect(text).toMatch(/678/);
-    expect(text).not.toMatch(/تومان|پرداخت|قوانین لغو|مبلغ/);
+    expect(text).not.toMatch(/مبلغ|قرارداد|تغییر بیمه|ثبت بیمه/);
+  });
+
+  it('patient card, selected: whether the doctor accepts each insurance, the change button and this person\'s visit price', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    fireEvent.click(screen.getByText('تأیید'));
+    const text = container.textContent ?? '';
+    expect(text).toMatch(/تامین اجتماعی \(طرف قرارداد پزشک\)/);
+    expect(text).toMatch(/مبلغ ویزیت این مراجعه‌کننده/);
+    expect(text).not.toMatch(/سهم/);
+    expect(container.querySelector('s')).not.toBeNull();
+    fireEvent.click(screen.getByText('تغییر بیمه'));
+    expect(screen.getByText('تکمیلی:')).toBeTruthy();
+  });
+
+  it('one card per person: the rows sit inside the card; edit can be a pencil only', () => {
+    const Select = require('../booking/components/select/select').default;
+    const { container } = render(
+      <Select selected={false} onSelect={() => {}} title="مریم قانع" actionText="ویرایش" actionIcon={<i data-testid="pencil" />} actionIconOnly action={() => {}} footer={<div data-testid="rows" />} />,
+    );
+    const card = container.firstElementChild!;
+    expect(card.querySelector('[data-testid="rows"]')).not.toBeNull();
+    const edit = screen.getByLabelText('ویرایش');
+    expect(edit.textContent).toBe('');
+    expect(edit.querySelector('[data-testid="pencil"]')).not.toBeNull();
+  });
+
+  it('the preview bar stays under the site\'s modals (edit user form)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'visitPricePreview.tsx'), 'utf8');
+    const z = Number(src.match(/position: 'fixed', bottom: 72, right: 12, zIndex: (\d+)/)![1]);
+    // the mobile edit form is a bottom sheet (DsDrawer, z from 900); desktop is a modal (999)
+    expect(z).toBeLessThan(900);
   });
 
   it('time and patient steps no longer carry the price, payment or cancellation box', () => {
