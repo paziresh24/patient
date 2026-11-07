@@ -5,6 +5,7 @@ import { isPWA } from '../utils/isPwa';
 import { katibeTraceparent } from '../services/rum/elastic/katibeTrace';
 import { refresh } from './services/auth/refresh';
 import { installSecretaryRouting } from '@/modules/doctorPanel/secretary/routing';
+import { installOfflineMutationGuard } from '@/modules/offline/mutationGuard';
 const { publicRuntimeConfig, serverRuntimeConfig } = getConfig();
 import http from 'http';
 import https from 'https';
@@ -221,6 +222,23 @@ attachServerErrorLogger(hamdastClient, 'HamdastAPI');
 attachServerErrorLogger(bikoClient, 'BikoAPI');
 attachServerErrorLogger(drProfileClient, 'DrProfileAPI');
 attachServerErrorLogger(samanClient, 'SamanAPI');
+
+installOfflineMutationGuard([
+  paziresh24AppClient,
+  feedbacksClient,
+  apiGatewayClient,
+  katibeApiClient,
+  raviApiClient,
+  raviApisClient,
+  searchClient,
+  clinicClient,
+  contentClient,
+  workflowClient,
+  hamdastClient,
+  bikoClient,
+  drProfileClient,
+  samanClient,
+]);
 
 clinicClient.interceptors.request.use(
   config => {

@@ -1,0 +1,60 @@
+import { isLocalDevHost } from '@/common/utils/isLocalDevHost';
+
+const SW_PATH = '/app-sw.js';
+const SW_SCOPE = '/';
+const OLD_LAUNCH_SW_SCOPE = '/apphome/';
+const PRECACHE_KEY = 'p24-precache-at';
+const PRECACHE_EVERY_MS = 6 * 60 * 60 * 1000;
+
+/** Main pages fetched ahead of time so they open offline even if never visited (the bottom-bar tabs and what hangs off them). */
+export const PRECACHE_URLS = ['/apphome/', '/patient/appointments', '/_/chats', '/_/profile', '/patient/bookmarks', '/patient/profile', '/s/'];
+
+const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator;
+
+/** The previous worker lived on /apphome/ only; the whole-site one replaces it. */
+const retireOldLaunchWorker = async () => {
+  const old = await navigator.serviceWorker.getRegistration(OLD_LAUNCH_SW_SCOPE);
+  if (old?.active?.scriptURL.includes('/app-launch-sw.js')) await old.unregister();
+};
+
+const precacheMainPages = (worker: ServiceWorker | null | undefined) => {
+  if (!worker || !navigator.onLine) return;
+  try {
+    const last = Number(localStorage.getItem(PRECACHE_KEY) ?? 0);
+    if (Date.now() - last < PRECACHE_EVERY_MS) return;
+    localStorage.setItem(PRECACHE_KEY, String(Date.now()));
+  } catch {
+    // storage blocked: precache anyway
+  }
+  worker.postMessage({ type: 'precache', urls: PRECACHE_URLS });
+};
+
+/**
+ * Installs the whole-site worker (pages, assets, offline states). Call once the app is open and a patient is signed in;
+ * doctor devices are excluded (their own worker, see doctorShellCache.ts). Never on the local dev host unless forced.
+ */
+export const ensureAppServiceWorker = async ({ isDoctorDevice }: { isDoctorDevice: boolean }) => {
+  if (!supported() || isDoctorDevice) return;
+  if (isLocalDevHost() && !new URLSearchParams(window.location.search).has('sw')) return;
+  try {
+    await retireOldLaunchWorker();
+    const registration = await navigator.serviceWorker.register(SW_PATH, { scope: SW_SCOPE });
+    const ready = await navigator.serviceWorker.ready;
+    precacheMainPages(ready.active ?? registration.active);
+  } catch {
+    // unsupported or blocked: the site simply works online-only
+  }
+};
+
+/** Logout / account switch: forget every saved personal page and data copy. */
+export const clearAppServiceWorkerData = async () => {
+  if (!supported()) return;
+  try {
+    localStorage.removeItem(PRECACHE_KEY);
+    const registration = await navigator.serviceWorker.getRegistration(SW_SCOPE);
+    registration?.active?.postMessage({ type: 'clear-user-data' });
+    if ('caches' in window) await Promise.all(['p24-pages-v1', 'p24-data-v1'].map(name => caches.delete(name)));
+  } catch {
+    // ignore
+  }
+};

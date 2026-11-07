@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fa-IR" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ef4444">
+<title>بدون اینترنت | پذیرش۲۴</title>
+<!-- Shown by public/app-sw.js when a page was never opened online (so nothing is saved) and there is no internet. Same tokens as app-offline.html. -->
+<style>
+@font-face{font-family:IRANSansXV;font-weight:100 900;src:url(/fonts/IRANSansXV.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:#f2f2f2;color:#2b2f33;font-family:IRANSansXV,tahoma,sans-serif;font-size:16px;line-height:24px}
+.offline{position:sticky;top:0;display:flex;align-items:center;justify-content:center;gap:8px;height:44px;background:#ef4444;color:#fff;padding:0 16px;padding-top:env(safe-area-inset-top,0px)}
+.offline svg{width:20px;height:20px;flex:none}.offline b{font-size:14px}.offline small{font-size:12px;opacity:.95}
+main{display:flex;flex-direction:column;align-items:center;text-align:center;padding:64px 24px 24px}
+.ico{width:96px;height:96px;border-radius:9999px;background:#fff;box-shadow:0 7px 25px rgba(152,161,169,.145);display:flex;align-items:center;justify-content:center;color:#8394a3;margin-bottom:24px}
+.ico svg{width:48px;height:48px}
+h1{margin:0 0 8px;font-size:18px;line-height:28px;font-weight:700}
+p{margin:0;font-size:14px;line-height:22px;color:#737373;max-width:320px}
+.actions{position:fixed;right:0;left:0;bottom:0;display:flex;flex-direction:column;gap:8px;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);background:#fff;box-shadow:0 -7px 25px rgba(152,161,169,.145)}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:48px;border-radius:8px;border:0;font:inherit;font-size:14px;font-weight:700;text-decoration:none}
+.primary{background:#3861fb;color:#fff}.secondary{background:#fff;color:#3861fb;border:.7px solid rgba(56,97,251,.4)}
+</style>
+</head>
+<body>
+<div class="offline" role="alert"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8a15 15 0 0 0-10-3.3M5 12.9a10 10 0 0 1 3.4-2M19 12.9a10 10 0 0 0-3.2-1.9M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/></svg><b>اینترنت قطع است</b></div>
+<main>
+  <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/></svg></div>
+  <h1>این صفحه بدون اینترنت در دسترس نیست</h1>
+  <p>این صفحه را قبلاً با اینترنت باز نکرده‌اید، برای همین چیزی از آن روی گوشی ذخیره نشده است. صفحه‌هایی که قبلاً دیده‌اید و نوبت‌های شما بدون اینترنت هم باز می‌شوند.</p>
+</main>
+<div class="actions">
+  <a class="btn secondary" href="/app-offline.html">دیدن نوبت‌های ذخیره‌شده</a>
+  <button class="btn primary" id="retry" type="button">تلاش دوباره برای اتصال</button>
+</div>
+<script>
+(function () {
+  var b = document.getElementById('retry');
+  b.onclick = function () {
+    b.textContent = 'در حال بررسی اتصال…';
+    fetch('/favicon.ico', { method: 'HEAD', cache: 'no-store' }).then(function () { location.reload(); })
+      .catch(function () { b.textContent = 'هنوز اینترنت وصل نیست — دوباره تلاش کنید'; });
+  };
+  window.addEventListener('online', function () { b.click(); });
+})();
+</script>
+</body>
+</html>

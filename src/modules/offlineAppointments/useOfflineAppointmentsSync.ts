@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useApplication } from '@/common/hooks/useApplication';
 import { isDoctorDeviceCached } from '@/common/utils/doctorDeviceCache';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { ensureAppServiceWorker } from '@/modules/offline/appServiceWorker';
 import { syncOfflineAppointments } from './sync';
 
 /**
@@ -15,6 +16,9 @@ export const useOfflineAppointmentsSync = () => {
 
   useEffect(() => {
     if (!isApplication || !isLogin || !userId || isDoctorDeviceCached()) return;
+
+    // entering the app signed in: install the whole-site worker (pages kept for offline use)
+    void ensureAppServiceWorker({ isDoctorDevice: false });
 
     const sync = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) void syncOfflineAppointments(String(userId));

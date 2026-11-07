@@ -1,0 +1,252 @@
+/*
+ * Whole-site service worker for the Paziresh24 app (Android TWA / PWA). Registered when a signed-in
+ * patient enters the app (src/modules/offline/appServiceWorker.ts), scope "/".
+ *
+ * What it does
+ *  - Launch splash: on the app's launch URL it answers instantly with a tiny splash page (the old
+ *    app-launch-sw behaviour, see public/app-launch-shell.html), then lets the real page load.
+ *  - Pages: every page the user opens is kept (network-first; when the network is slow or gone the last copy
+ *    is shown). A list of main pages is also fetched ahead of time (message "precache").
+ *  - Assets: /_next/static, fonts, images are cached (cache-first; network-first on the local dev host).
+ *  - Offline with nothing saved for a page: a clear "this page is not available offline" state, and the
+ *    saved appointments page for /patient/appointments (its data lives on the device, see
+ *    src/modules/offlineAppointments).
+ *
+ * What it never touches: API calls (other origins), non-GET requests, login, payment/bank return, booking
+ * checkout, invoices. Doctor devices keep their own worker (doctor-shell-sw.js) — this one steps aside.
+ *
+ * Safety: KILL_SWITCH turns it into a worker that deletes its caches and unregisters itself; ship that
+ * if it ever misbehaves. Caches are versioned and size-capped. On logout the page asks it to forget
+ * personal pages and data ("clear-user-data").
+ */
+const KILL_SWITCH = false;
+const VERSION = 'v1';
+const SHELL_CACHE = 'p24-app-launch-v1'; // splash + offline pages (name kept: already used by app-launch-sw)
+const STATIC_CACHE = `p24-static-${VERSION}`;
+const PAGES_CACHE = `p24-pages-${VERSION}`;
+const DATA_CACHE = `p24-data-${VERSION}`;
+const DOCTOR_SHELL_CACHE = 'p24-doctor-shell-v1';
+
+const SHELL_URL = '/app-launch-shell.html';
+const OFFLINE_APPOINTMENTS_URL = '/app-offline.html';
+const OFFLINE_UNAVAILABLE_URL = '/app-offline-unavailable.html';
+const SHELL_ASSETS = [
+  SHELL_URL,
+  OFFLINE_APPOINTMENTS_URL,
+  OFFLINE_UNAVAILABLE_URL,
+  '/fonts/IRANSansXV.woff2',
+  '/fonts/IRANSansXFaNum-Regular.woff2',
+  '/fonts/IRANSansXFaNum-Bold.woff2',
+];
+
+const MAX_PAGES = 80;
+const MAX_DATA = 150;
+const MAX_STATIC = 600;
+const SLOW_NETWORK_MS = 4000;
+const BYPASS_MS = 10000;
+const MIN_VERSION_CODE = 9100;
+const IS_LOCAL_DEV = ['localhost', '127.0.0.1', 'local.paziresh24.com'].includes(self.location.hostname);
+
+/** Paths whose pages are never stored: money, auth and live booking state. */
+const NEVER_CACHE = [/^\/api\//, /^\/login/, /^\/factor/, /^\/invoice/, /^\/payment/, /^\/booking\//, /^\/ravi\//, /^\/app-offline/];
+/** Paths served from the saved appointments page when there is no network. */
+const APPOINTMENT_PATHS = [/^\/patient\/appointments\/?$/, /^\/dashboard\/appointments\/?$/];
+/** Query params that change per launch/click but not the page. */
+const VOLATILE_PARAMS = ['push', 'stop', 'version_code', 'version_name', 'download_source', 'platform', 'application', 'cb', '_', 'probe'];
+const STATIC_PREFIXES = ['/_next/static/', '/fonts/', '/images/', '/img/', '/logos/', '/specialties/'];
+
+let bypassUntil = 0;
+
+const pageKey = rawUrl => {
+  const url = new URL(rawUrl);
+  VOLATILE_PARAMS.forEach(p => url.searchParams.delete(p));
+  url.searchParams.sort();
+  // the site uses trailing slashes (/a/b -> /a/b/): one key for both spellings
+  const path = url.pathname.endsWith('/') || /\.[^/]*$/.test(url.pathname) ? url.pathname : url.pathname + '/';
+  return url.origin + path + (url.search || '');
+};
+
+// a redirected response cannot be served for a navigation, so it is never stored
+const isHtmlOk = response => response && response.ok && !response.redirected && (response.headers.get('content-type') || '').includes('text/html');
+const matches = (list, path) => list.some(re => re.test(path));
+
+const trim = async (cacheName, max) => {
+  const cache = await caches.open(cacheName);
+  const keys = await cache.keys();
+  await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map(k => cache.delete(k)));
+};
+
+const putCopy = async (cacheName, key, response, max) => {
+  try {
+    const cache = await caches.open(cacheName);
+    await cache.put(key, response);
+    await trim(cacheName, max);
+  } catch (e) {
+    // quota — keep working without storing
+  }
+};
+
+const refreshShellAssets = () =>
+  caches.open(SHELL_CACHE).then(cache =>
+    Promise.all(SHELL_ASSETS.map(url => fetch(url, { cache: 'no-cache' }).then(r => (r.ok ? cache.put(url, r) : undefined)))),
+  );
+
+const isLaunchNavigation = request => {
+  if (request.mode !== 'navigate' || request.method !== 'GET') return false;
+  const url = new URL(request.url);
+  return (
+    url.origin === self.location.origin &&
+    (url.pathname === '/apphome/' || url.pathname === '/apphome') &&
+    url.searchParams.get('application') === 'true' &&
+    Number(url.searchParams.get('version_code')) >= MIN_VERSION_CODE
+  );
+};
+
+const offlineFallback = async request => {
+  const path = new URL(request.url).pathname;
+  const shell = await caches.open(SHELL_CACHE);
+  const wanted = path.startsWith('/apphome') || matches(APPOINTMENT_PATHS, path) ? OFFLINE_APPOINTMENTS_URL : OFFLINE_UNAVAILABLE_URL;
+  return (await shell.match(wanted)) || (await shell.match(OFFLINE_UNAVAILABLE_URL)) || Response.error();
+};
+
+/** Pages: network first, last saved copy when the network is gone or slow. */
+const handleNavigation = (event, request) => {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const key = pageKey(request.url);
+  const storable = !matches(NEVER_CACHE, path);
+
+  const network = fetch(request).then(response => {
+    if (storable && isHtmlOk(response)) event.waitUntil(putCopy(PAGES_CACHE, key, response.clone(), MAX_PAGES));
+    return response;
+  });
+
+  return (async () => {
+    // Appointments always come from the device copy when offline (their data is client-side, an old HTML would be empty).
+    const fallbackFirst = matches(APPOINTMENT_PATHS, path);
+    const saved = storable ? await caches.match(key, { cacheName: PAGES_CACHE }) : undefined;
+    try {
+      if (saved) {
+        // a slow network must not hold the user: after SLOW_NETWORK_MS show the saved copy, keep updating behind it
+        const slow = new Promise(resolve => setTimeout(() => resolve(null), SLOW_NETWORK_MS));
+        const first = await Promise.race([network, slow]);
+        if (first) return first;
+        event.waitUntil(network.catch(() => undefined));
+        return saved;
+      }
+      return await network;
+    } catch (error) {
+      if (fallbackFirst) return offlineFallback(request);
+      return saved || offlineFallback(request);
+    }
+  })();
+};
+
+const isStaticRequest = url => url.origin === self.location.origin && !url.pathname.startsWith('/_next/static/webpack/') && (STATIC_PREFIXES.some(p => url.pathname.startsWith(p)) || url.pathname === '/_next/image');
+
+const handleStatic = (event, request) =>
+  caches.open(STATIC_CACHE).then(async cache => {
+    const cached = await cache.match(request);
+    if (cached && !IS_LOCAL_DEV) return cached; // hashed files never change
+    try {
+      const response = await fetch(request);
+      if (response.ok) event.waitUntil(putCopy(STATIC_CACHE, request, response.clone(), MAX_STATIC));
+      return response;
+    } catch (error) {
+      if (cached) return cached;
+      throw error;
+    }
+  });
+
+const handleData = (event, request) =>
+  fetch(request)
+    .then(response => {
+      if (response.ok) event.waitUntil(putCopy(DATA_CACHE, request, response.clone(), MAX_DATA));
+      return response;
+    })
+    .catch(async error => {
+      const cached = await caches.match(request, { cacheName: DATA_CACHE });
+      if (cached) return cached;
+      throw error;
+    });
+
+self.addEventListener('install', event => {
+  event.waitUntil(refreshShellAssets().catch(() => undefined).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    (async () => {
+      if (KILL_SWITCH) {
+        await Promise.all((await caches.keys()).filter(k => k.startsWith('p24-')).map(k => caches.delete(k)));
+        await self.registration.unregister();
+        return;
+      }
+      const keep = new Set([SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, DATA_CACHE, DOCTOR_SHELL_CACHE]);
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => (k.startsWith('p24-static-') || k.startsWith('p24-pages-') || k.startsWith('p24-data-')) && !keep.has(k)).map(k => caches.delete(k)));
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (KILL_SWITCH || request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        // Doctor devices have their own worker (doctor-shell-sw.js): step aside and go away.
+        if (await caches.has(DOCTOR_SHELL_CACHE)) {
+          void self.registration.unregister();
+          return fetch(request);
+        }
+        if (isLaunchNavigation(request)) {
+          if (Date.now() < bypassUntil) {
+            bypassUntil = 0; // second leg: the splash's replace() — the real page
+          } else {
+            const shell = await caches.match(SHELL_URL, { cacheName: SHELL_CACHE });
+            if (shell) {
+              bypassUntil = Date.now() + BYPASS_MS;
+              return shell;
+            }
+          }
+        }
+        return handleNavigation(event, request);
+      })(),
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/_next/data/')) {
+    event.respondWith(handleData(event, request));
+    return;
+  }
+  if (isStaticRequest(url)) event.respondWith(handleStatic(event, request));
+});
+
+self.addEventListener('message', event => {
+  const data = event.data || {};
+  if (data.type === 'precache' && Array.isArray(data.urls)) {
+    event.waitUntil(
+      Promise.all(
+        data.urls
+          .filter(u => typeof u === 'string' && u.startsWith('/') && !matches(NEVER_CACHE, new URL(u, self.location.origin).pathname))
+          .map(async u => {
+            try {
+              const response = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+              if (isHtmlOk(response)) await putCopy(PAGES_CACHE, pageKey(new URL(u, self.location.origin).href), response, MAX_PAGES);
+            } catch (e) {
+              // offline or failing page: skip
+            }
+          }),
+      ),
+    );
+  }
+  if (data.type === 'clear-user-data') {
+    event.waitUntil(Promise.all([caches.delete(PAGES_CACHE), caches.delete(DATA_CACHE)]));
+  }
+});
