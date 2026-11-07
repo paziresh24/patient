@@ -11,6 +11,7 @@ import { UserProfileModalProvider } from "./context/UserProfileModalContext";
 import { StoriesProvider } from "./context/StoriesContext";
 import TwoFaVerifyForm from "./components/TwoFaVerifyForm";
 import { NEED_TWO_FA_EVENT } from "./api/client";
+import { cancelScheduledClose, scheduleCloseWhenIdle } from "./api/wsShared";
 import GlobalExternalAlerts, { ExternalPushPreviewAnchor } from "./components/GlobalExternalAlerts";
 import ConnectionStatusBar from "./components/ConnectionStatusBar";
 import PushSubscriptionSync from "./components/PushSubscriptionSync";
@@ -60,6 +61,12 @@ function ClarityIdentify() {
  */
 export default function App({ children }) {
   const [showTwoFaModal, setShowTwoFaModal] = useState(false);
+
+  // Leaving the messenger for another page of the site: stop counting as «online» so the phone gets notifications.
+  useEffect(() => {
+    cancelScheduledClose();
+    return () => scheduleCloseWhenIdle();
+  }, []);
 
   useEffect(() => {
     const handler = () => setShowTwoFaModal(true);
