@@ -1,3 +1,4 @@
+import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -531,7 +532,10 @@ Search.getLayout = function getLayout(page: ReactElement) {
 
 export const getServerSideProps: GetServerSideProps = withCSR(
   withServerUtils(async (context: GetServerSidePropsContext, themeConfing: ThemeConfig) => {
-    const { params, ...query } = context.query;
+    const { params, ...rawQuery } = context.query;
+    // visit-price preview's page-side sort is never sent to the search API (same as useSearch on the client)
+    const { sortBy: _previewSortBy, ...queryWithoutPreviewSort } = rawQuery;
+    const query = rawQuery.sortBy === PREVIEW_SORT ? queryWithoutPreviewSort : rawQuery;
 
     if (params?.length === 1 && (params as string[])?.[0] === 'ir') {
       return { redirect: allIranRedirect(context.query) };

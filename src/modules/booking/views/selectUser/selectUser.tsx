@@ -156,7 +156,7 @@ export const SelectUser = (props: SelectUserProps) => {
               onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
               identityNotice={selfCardGuard}
             />
-            <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} />
+            <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} isHolder />
             </div>
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
               <div key={item.id} className="flex flex-col">

@@ -233,6 +233,47 @@ export function personShare(p: VisitPrice, ins?: PersonIns) {
   return { share: Math.max(share, 0), used };
 }
 
+/** The account holder's own insurance (entered on the patient step) — what search and the profile price with. */
+export function useViewerIns(): PersonIns | undefined {
+  const st = usePreviewStore();
+  return st.ins[SELF];
+}
+const SELF = 'self';
+
+/** A final price: the doctor's price struck through and the price for this person, or just the price. */
+export function PriceTag({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
+  const { share } = personShare(p, ins);
+  if (share >= p.price) return <TomanPrice>{fa(p.price)}</TomanPrice>;
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <s className="font-normal text-slate-400">{fa(p.price)}</s>
+      <TomanPrice>{fa(share)}</TomanPrice>
+    </span>
+  );
+}
+
+/** How the doctor set payment: online, in the office, or the patient's choice. */
+export const placeRule = (p: VisitPrice) =>
+  p.places.length > 1 ? 'به انتخاب شما: آنلاین یا در مطب' : p.places[0] === 'online' ? 'آنلاین' : 'حضوری در مطب';
+
+/* ---------- search sort: «ارزان‌ترین ویزیت حضوری» ---------- */
+
+export const PREVIEW_SORT = 'inperson_price_asc';
+
+export function previewOrderItems<T extends Record<string, unknown>>(orderItems: T, on: boolean): T {
+  if (!on) return orderItems;
+  return { ...orderItems, [PREVIEW_SORT]: 'ارزان‌ترین ویزیت حضوری' };
+}
+
+/** Cheapest in-person visit first (the viewer's own price); items without a doctor slug keep their place at the end. */
+export function sortByInPersonPrice<T>(items: T[], ins?: PersonIns): T[] {
+  const priced = items.map((it, i) => {
+    const p = sampleVisitPrice((it as any)?.url ?? (it as any)?.slug);
+    return { it, i, v: p ? personShare(p, ins).share : Number.POSITIVE_INFINITY };
+  });
+  return priced.sort((a, b) => a.v - b.v || a.i - b.i).map(x => x.it);
+}
+
 /* ---------- search result card ---------- */
 
 /** Appends the in-person price line to the card's existing price node (online visit price, if any). */
@@ -242,19 +283,19 @@ export function personShare(p: VisitPrice, ins?: PersonIns) {
  * `tomanSign` turns a «… تومان» string into the sign). On: an element with the online line (sign already
  * applied by the caller) and the in-person line.
  */
-export function cardPriceWithPreview<T>(existing: T, slug: unknown, on: boolean, signed?: React.ReactNode): T | React.ReactNode {
+export function cardPriceWithPreview<T>(existing: T, slug: unknown, on: boolean, signed?: React.ReactNode, ins?: PersonIns): T | React.ReactNode {
   if (!on) return existing;
-  return withInPersonCardPrice(signed ?? (existing as React.ReactNode), { slug });
+  return withInPersonCardPrice(signed ?? (existing as React.ReactNode), { slug }, ins);
 }
 
-export function withInPersonCardPrice(existing: React.ReactNode, item: any): React.ReactNode {
+export function withInPersonCardPrice(existing: React.ReactNode, item: any, ins?: PersonIns): React.ReactNode {
   const p = sampleVisitPrice(item?.url ?? item?.slug);
   if (!p) return existing;
   return (
     <span className="flex flex-col gap-1">
       {existing ? <span>{existing}</span> : null}
       <span className="inline-flex items-center gap-1">
-        ویزیت حضوری: <TomanPrice>{fa(p.price)}</TomanPrice>
+        ویزیت حضوری: <PriceTag p={p} ins={ins} />
         <span className="text-xs font-medium text-slate-500">({p.places.map(x => placeText[x]).join(' یا ')})</span>
       </span>
     </span>
@@ -266,12 +307,13 @@ export function withInPersonCardPrice(existing: React.ReactNode, item: any): Rea
 /** Hook: call it at the top of the component, before any early return. */
 export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
   const on = useClientFlag();
+  const ins = useViewerIns();
   if (!on) return null;
   const p = sampleVisitPrice(slug);
   if (!p) return null;
   const lines = [p.places.map(x => placeText[x]).join(' یا ')];
   if (p.places.includes('online')) lines.push(`قوانین لغو: ${p.cancel.short}`);
-  return { hint: <TomanPrice>{fa(p.price)}</TomanPrice>, lines };
+  return { hint: <PriceTag p={p} ins={ins} />, lines };
 }
 
 /* ---------- booking page: price summary before the booking is made ---------- */
@@ -303,22 +345,18 @@ export function BookingPriceSummary({ slug, withPolicy = true }: { slug: unknown
   const current = place ?? p.places[0];
   const ins = st.selected ? st.ins[st.selected] : undefined;
   const { share, used } = personShare(p, ins);
+  const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
+    <div className={`flex items-center justify-between gap-2 ${cls}`}>
+      <Text fontSize="sm">{label}</Text>
+      <Text fontSize="sm">{value}</Text>
+    </div>
+  );
   return (
     <div className="p-3 mb-4 space-y-2 bg-white border rounded-lg border-slate-200" data-testid="visit-price-summary">
-      <div className="flex items-center justify-between">
-        <Text fontSize="sm">هزینهٔ ویزیت (تعیین‌شده توسط پزشک)</Text>
-        <Text fontSize="sm" fontWeight="bold">
-          <TomanPrice>{fa(p.price)}</TomanPrice>
-        </Text>
-      </div>
-      {used.length > 0 && (
-        <div className="flex items-center justify-between text-green-700">
-          <Text fontSize="sm">سهم {used.join(' + ')} (تخمینی)</Text>
-          <Text fontSize="sm">
-            − <TomanPrice>{fa(p.price - share)}</TomanPrice>
-          </Text>
-        </div>
-      )}
+      {row('هزینهٔ ویزیت (تعیین‌شده توسط پزشک)', <TomanPrice>{fa(p.price)}</TomanPrice>)}
+      {used.length > 0 && row(`پوشش ${used.join(' و ')}`, <>− <TomanPrice>{fa(p.price - share)}</TomanPrice></>, 'text-green-700')}
+      {used.length > 0 && row(<b>مبلغ این ویزیت</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+      {row('روش پرداخت (تعیین‌شده توسط پزشک)', <b>{placeRule(p)}</b>)}
       {p.places.length > 1 && (
         <div className="flex gap-4">
           {p.places.map(m => (
@@ -329,13 +367,18 @@ export function BookingPriceSummary({ slug, withPolicy = true }: { slug: unknown
           ))}
         </div>
       )}
-      <div className="flex items-center justify-between pt-2 border-t border-dashed border-slate-200">
-        <Text fontSize="sm" fontWeight="bold">
-          {current === 'online' ? 'آنلاین می‌پردازید' : 'در مطب می‌پردازید'}
-        </Text>
-        <Text fontSize="sm" fontWeight="bold">
-          <TomanPrice>{fa(share)}</TomanPrice>
-        </Text>
+      <div className="pt-2 space-y-1 border-t border-dashed border-slate-200">
+        {current === 'online' ? (
+          <>
+            {row(<b>الان آنلاین می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+            <Text fontSize="sm" className="block text-green-700">در مطب برای این ویزیت هیچ مبلغی نمی‌پردازید.</Text>
+          </>
+        ) : (
+          <>
+            {row(<b>در مطب می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+            <Text fontSize="sm" className="block text-slate-600">الان آنلاین هیچ مبلغی نمی‌پردازید.</Text>
+          </>
+        )}
       </div>
       <Text fontSize="xs" className="block text-slate-500">
         این مبلغ برای این نوبت ثابت می‌ماند؛ اگر پزشک قیمتش را عوض کند، روی نوبت شما اثری ندارد.
@@ -353,7 +396,7 @@ const maskNc = (nc?: string) => {
   return `•••••••${d.slice(-3)}`;
 };
 
-export function PatientInsuranceLine({ slug, userId, nationalCode }: { slug: unknown; userId: unknown; nationalCode?: string }) {
+export function PatientInsuranceLine({ slug, userId, nationalCode, isHolder }: { slug: unknown; userId: unknown; nationalCode?: string; isHolder?: boolean }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
@@ -362,7 +405,11 @@ export function PatientInsuranceLine({ slug, userId, nationalCode }: { slug: unk
   const id = String(userId);
   const ins = st.ins[id];
   const draft: PersonIns = ins ?? { base: 'none', supp: 'none' };
-  const set = (patch: Partial<PersonIns>) => emit({ ...store, ins: { ...store.ins, [id]: { ...draft, ...patch } } });
+  const set = (patch: Partial<PersonIns>) => {
+    const next = { ...draft, ...patch };
+    // the account holder's own insurance also prices search and the profile («خودِ من»)
+    emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
+  };
   const yes: string[] = [];
   const no: string[] = [];
   if (ins && ins.base !== 'none') (p.base.includes(ins.base) ? yes : no).push(BASE_LABEL[ins.base]);
@@ -387,13 +434,14 @@ export function PatientInsuranceLine({ slug, userId, nationalCode }: { slug: unk
         <Text fontSize="xs" className={yes.length ? 'block text-green-700' : 'block text-slate-500'}>
           {yes.length ? `این پزشک ${yes.join(' و ')} را قبول می‌کند` : 'این پزشک بیمهٔ این فرد را قبول نمی‌کند'}
           {no.length ? (yes.length ? `؛ ${no.join(' و ')} را نه` : '') : ''}
-          {` — سهم این فرد ≈ ${fa(personShare(p, ins).share)} تومان`}
+          {' — مبلغ ویزیت این فرد: '}
+          <PriceTag p={p} ins={ins} />
         </Text>
       )}
       {open && (
         <div className="pt-1 space-y-2">
           <Text fontSize="xs" className="block text-slate-500">
-            بیمه‌ای را که روی دفترچه یا کارت این فرد است انتخاب کنید تا سهم پرداختی‌اش را ببینید.
+            بیمه‌ای را که روی دفترچه یا کارت این فرد است انتخاب کنید تا مبلغ ویزیت او را ببینید.
           </Text>
           <div className="flex flex-wrap gap-1">
             {(Object.keys(BASE_LABEL) as BaseIns[]).map(k => (
