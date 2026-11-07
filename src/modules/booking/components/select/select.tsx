@@ -17,10 +17,14 @@ interface SelectProps {
   children?: ReactNode;
   className?: string;
   titleClassName?: string;
+  /** Extra rows inside the same card, under the title row (no separate box). */
+  footer?: ReactNode;
+  /** Show the action as its icon only (the text stays as its accessible name). */
+  actionIconOnly?: boolean;
 }
 
 export const Select = (props: SelectProps) => {
-  const { onSelect, selected, subTitle, topTitle, title, isLoading, action, actionText, actionIcon, children, className, titleClassName } =
+  const { onSelect, selected, subTitle, topTitle, title, isLoading, action, actionText, actionIcon, children, className, titleClassName, footer, actionIconOnly } =
     props;
   return (
     <div
@@ -66,7 +70,21 @@ export const Select = (props: SelectProps) => {
           </div>
         </div>
 
-        {actionText && (
+        {actionText && actionIconOnly && (
+          <button
+            type="button"
+            aria-label={actionText}
+            title={actionText}
+            className="grid w-8 h-8 rounded-full place-content-center text-slate-500 hover:bg-slate-100"
+            onClick={e => {
+              e.stopPropagation();
+              action && action();
+            }}
+          >
+            {actionIcon}
+          </button>
+        )}
+        {actionText && !actionIconOnly && (
           <Button
             variant="text"
             icon={actionIcon}
@@ -81,6 +99,7 @@ export const Select = (props: SelectProps) => {
           </Button>
         )}
       </div>
+      {footer}
       {children && <div className="p-4 border-t border-slate-200">{children}</div>}
     </div>
   );

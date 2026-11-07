@@ -40,6 +40,10 @@ interface UserCardProps {
   onOtherPerson?: () => void;
   /** The account owner's card only: explain that the form writes to the login account. */
   identityNotice?: boolean;
+  /** Rows shown inside the same card under the name (the visit-price preview's national code and insurance). */
+  footer?: ReactNode;
+  /** «ویرایش» as a pencil icon only. */
+  compactEdit?: boolean;
 }
 
 const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -80,6 +84,8 @@ export const UserCard = (props: UserCardProps) => {
     onSaveAsOtherPerson,
     onOtherPerson,
     identityNotice,
+    footer,
+    compactEdit,
   } = props;
 
   const editSubuser = useEditSubuser();
@@ -186,6 +192,8 @@ export const UserCard = (props: UserCardProps) => {
       onSelect={() => !loading && handleSelect()}
       actionText={editable ? 'ویرایش' : undefined}
       actionIcon={<EditIcon width={18} height={18} />}
+      actionIconOnly={compactEdit}
+      footer={footer}
       action={() => {
         onTrack?.('user_edit_open', { user_type: type, auto: false });
         handleOpen();

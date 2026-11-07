@@ -561,7 +561,24 @@ const maskNc = (nc?: string) => {
   return `•••••••${d.slice(-3)}`;
 };
 
-export function PatientInsuranceLine({ userId, nationalCode, isHolder }: { slug?: unknown; userId: unknown; nationalCode?: string; isHolder?: boolean }) {
+/**
+ * Rows inside the patient's own card (one card, no grey box under it). Every card: national code and insurance
+ * name. The selected card only: each insurance with whether this doctor accepts it, the change button with its
+ * chips, and this person's visit price (struck through when an insurance covers part of it).
+ */
+export function PatientInsuranceLine({
+  slug,
+  userId,
+  nationalCode,
+  isHolder,
+  selected,
+}: {
+  slug?: unknown;
+  userId: unknown;
+  nationalCode?: string;
+  isHolder?: boolean;
+  selected?: boolean;
+}) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
@@ -572,18 +589,51 @@ export function PatientInsuranceLine({ userId, nationalCode, isHolder }: { slug?
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
+  const p = sampleVisitPrice(slug);
+  const items: { label: string; accepted: boolean }[] = [];
+  if (p && ins && ins.base !== 'none') items.push({ label: BASE_LABEL[ins.base], accepted: p.base.includes(ins.base) });
+  if (p && ins && ins.supp !== 'none') items.push({ label: SUPP_LABEL[ins.supp], accepted: p.supp.includes(ins.supp) });
   return (
-    <div className="px-3 py-2 space-y-1 border border-t-0 rounded-b-lg border-slate-200 bg-slate-50">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Text fontSize="xs">
+    <div className="flex flex-col" data-testid="patient-insurance">
+      <div className="px-4 pb-3 -mt-2 ps-12">
+        <Text fontSize="xs" className="text-slate-500">
           کد ملی: <bdi dir="ltr">{maskNc(nationalCode)}</bdi>
-          {' · '}بیمه: <b>{insText(ins)}</b>
+          {' · '}
+          <span className="font-medium text-slate-700">{insText(ins)}</span>
         </Text>
-        <button type="button" className="text-xs font-bold text-primary" onClick={() => setOpen(!open)}>
-          تغییر بیمه
-        </button>
       </div>
-      {open && <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />}
+      {selected && (
+        <div className="px-4 pt-3 pb-4 mx-0 space-y-3 border-t border-slate-100" onClick={e => e.stopPropagation()}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1">
+              {items.length ? (
+                items.map(it => (
+                  <span key={it.label} className="px-2 py-1 text-xs border rounded-full border-slate-200 bg-slate-50 text-slate-700">
+                    {it.label}{' '}
+                    <span className={it.accepted ? 'text-green-700' : 'text-slate-500'}>({it.accepted ? 'طرف قرارداد پزشک' : 'عدم قرارداد'})</span>
+                  </span>
+                ))
+              ) : (
+                <Text fontSize="xs" className="text-slate-500">
+                  بیمه آزاد — بیمه‌ای برای این فرد ثبت نشده
+                </Text>
+              )}
+            </div>
+            <button type="button" className="text-xs font-bold shrink-0 text-primary" onClick={() => setOpen(!open)}>
+              {ins ? 'تغییر بیمه' : 'ثبت بیمه'}
+            </button>
+          </div>
+          {open && <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />}
+          {p && (
+            <div className="flex items-center justify-between gap-2">
+              <Text fontSize="sm">مبلغ ویزیت این مراجعه‌کننده:</Text>
+              <Text fontSize="sm" fontWeight="bold">
+                <PriceTag p={p} ins={ins} />
+              </Text>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -601,7 +651,7 @@ export function VisitPricePreviewBar() {
   };
   const btn = (active: boolean) => `px-3 py-1 rounded-md text-xs font-bold ${active ? 'bg-white text-slate-900' : 'text-slate-200'}`;
   return (
-    <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 9999 }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
+    <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 998 /* under the site's modals (z-infinity = 999) */ }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
       {/* preview host only: the dev error overlay fires on a pre-existing fa-IR digit mismatch (server Node without full ICU) */}
       {isPreviewBuild() && <style>{'nextjs-portal{display:none!important}'}</style>}
       <span className="text-xs text-slate-300">پیش‌نمایش قیمت (مبلغ‌ها نمونه)</span>

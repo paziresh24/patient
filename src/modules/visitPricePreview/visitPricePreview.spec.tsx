@@ -145,13 +145,47 @@ describe('visit price preview flag', () => {
 describe('booking steps (preview on)', () => {
   beforeEach(() => setUrl('?visit_price_preview=1'));
 
-  it('select-patient step: national code and insurance only, «بیمه آزاد» by default, no price or payment', async () => {
+  it('patient card, not selected: national code and insurance name only — no price, no acceptance, no chips', async () => {
     const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
     await act(async () => {});
     const text = container.textContent ?? '';
     expect(text).toMatch(/بیمه آزاد/);
     expect(text).toMatch(/678/);
-    expect(text).not.toMatch(/تومان|پرداخت|قوانین لغو|مبلغ/);
+    expect(text).not.toMatch(/مبلغ|قرارداد|تغییر بیمه|ثبت بیمه/);
+  });
+
+  it('patient card, selected: whether the doctor accepts each insurance, the change button and this person\'s visit price', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    fireEvent.click(screen.getByText('تأیید'));
+    const text = container.textContent ?? '';
+    expect(text).toMatch(/تامین اجتماعی \(طرف قرارداد پزشک\)/);
+    expect(text).toMatch(/مبلغ ویزیت این مراجعه‌کننده/);
+    expect(text).not.toMatch(/سهم/);
+    expect(container.querySelector('s')).not.toBeNull();
+    fireEvent.click(screen.getByText('تغییر بیمه'));
+    expect(screen.getByText('تکمیلی:')).toBeTruthy();
+  });
+
+  it('one card per person: the rows sit inside the card; edit can be a pencil only', () => {
+    const Select = require('../booking/components/select/select').default;
+    const { container } = render(
+      <Select selected={false} onSelect={() => {}} title="مریم قانع" actionText="ویرایش" actionIcon={<i data-testid="pencil" />} actionIconOnly action={() => {}} footer={<div data-testid="rows" />} />,
+    );
+    const card = container.firstElementChild!;
+    expect(card.querySelector('[data-testid="rows"]')).not.toBeNull();
+    const edit = screen.getByLabelText('ویرایش');
+    expect(edit.textContent).toBe('');
+    expect(edit.querySelector('[data-testid="pencil"]')).not.toBeNull();
+  });
+
+  it('the preview bar stays under the site\'s modals (edit user form)', () => {
+    const src = fs.readFileSync(path.join(__dirname, 'visitPricePreview.tsx'), 'utf8');
+    const z = Number(src.match(/position: 'fixed', bottom: 72, right: 12, zIndex: (\d+)/)![1]);
+    expect(z).toBeLessThan(999);
   });
 
   it('time and patient steps no longer carry the price, payment or cancellation box', () => {
