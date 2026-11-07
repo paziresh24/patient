@@ -208,6 +208,27 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     return () => clearTimeout(timer);
   }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics]);
 
+  // Top of the funnel: every open of this page, logged in or not. view-factor-page below needs a login and a
+  // price, so a drop in users who leave at the login step is invisible without this.
+  const factorOpenSentRef = useRef<string>();
+  useEffect(() => {
+    const openedService = serviceId ?? earlyServiceId;
+    if (disabled || !openedService) return;
+    const key = `${centerId}:${openedService}`;
+    if (factorOpenSentRef.current === key) return;
+    factorOpenSentRef.current = key;
+    try {
+      splunkInstance('booking').sendEvent({
+        group: 'view-factor-page',
+        type: 'factor-page-open',
+        keepalive: true,
+        event: { center_id: centerId, service_id: openedService },
+      });
+    } catch {
+      // Diagnostics must not interrupt payment.
+    }
+  }, [disabled, centerId, serviceId, earlyServiceId]);
+
   // Funnel start: the factor-page view, sent once the payable state is known (users whose
   // price never arrives are covered by the price_not_loaded gate above). The route uuid is
   // the doctor's SERVICE id — a book only exists after the pay action. keepalive + no await:
@@ -232,6 +253,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           user_id: userInfo?.id,
           doctor_name: doctorName,
           has_price: !!invoice.price,
+          price: invoice.price,
           time_to_price_ms:
             factorMountedAtRef.current !== undefined
               ? Math.round(performance.now() - factorMountedAtRef.current)
@@ -460,6 +482,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
                       doctor_name: doctorName,
                       group_expertise: groupExpertise,
                       payment_method: paymentMethod || selectedPaymentMethod,
+                      payable_amount: payableAmount,
                       is_default_payment_method: !paymentMethodSelectedByUser,
                     },
                   });
@@ -516,6 +539,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             doctor_name: doctorName,
             group_expertise: groupExpertise,
             payment_method: paymentMethod || selectedPaymentMethod,
+            payable_amount: payableAmount,
             is_default_payment_method: !paymentMethodSelectedByUser,
           },
         });
