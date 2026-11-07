@@ -44,7 +44,6 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useInView } from 'react-intersection-observer';
-import { isPsychologistGroupSlug } from '@/modules/profile/utils/psychologistWording';
 const { publicRuntimeConfig } = config();
 
 interface RateReviewProps {
@@ -185,7 +184,6 @@ export const RateReview = (props: RateReviewProps) => {
     },
   ];
 
-  const isPsychologist = isPsychologistGroupSlug(doctor?.group_expertises_slug);
   const feedbackInfo = useMemo(() => {
     return feedbacksData?.map(
       (feedback: any) =>
@@ -197,9 +195,7 @@ export const RateReview = (props: RateReviewProps) => {
           description: feedback.description,
           avatar: feedback.user_image,
           external: feedback?.external_score,
-          ...(feedback.book_status && {
-            tag: [{ id: 1, name: isPsychologist ? 'جلسه داشته' : 'ویزیت شده', isBold: false }],
-          }),
+          ...(feedback.book_status && { tag: [{ id: 1, name: 'ویزیت شده', isBold: false }] }),
           replyModal: {
             id: feedback.id,
             title: 'نظرات',
@@ -307,7 +303,7 @@ export const RateReview = (props: RateReviewProps) => {
           },
         },
     );
-  }, [feedbacksData, feedbackReplyModalDetails, replyDetails, userInfo, isPsychologist]);
+  }, [feedbacksData, feedbackReplyModalDetails, replyDetails, userInfo]);
 
   const changeFilterSelect = (e: any) => {
     setRateFilter(e);

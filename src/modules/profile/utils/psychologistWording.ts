@@ -32,9 +32,6 @@ export const isPsychologistProfile = (expertises?: AnyExpertises | any): boolean
   return groupsOfExpertiseList(list).some(group => group?.en_slug === PSYCHOLOGY_SLUG);
 };
 
-/** For screens that only carry the group slug string (e.g. the reviews list). */
-export const isPsychologistGroupSlug = (slug?: string | null): boolean => slug === PSYCHOLOGY_SLUG;
-
 /**
  * Last resort for screens that only carry the expertise's display name (the invoice).
  * «روان‌پزشک» is intentionally not matched.
