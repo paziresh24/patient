@@ -2677,7 +2677,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                   projectcss.all,
                                   sty.freeBox__mf4Qz,
                                   $props.actionPrice
-                                    ? "vpp-box !self-stretch !p-3 rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    ? "vpp-box !self-stretch !p-3 !rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
                                     : undefined
                                 )}
                                 key={currentIndex}
@@ -2931,7 +2931,7 @@ function PlasmicProductCard__RenderFunc(props: {
                           projectcss.all,
                           sty.freeBox__xozVc,
                           $props.actionPrice
-                                    ? "vpp-box !self-stretch !p-3 rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    ? "vpp-box !self-stretch !p-3 !rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
                                     : undefined
                         )}
                         key={currentIndex}

@@ -4,6 +4,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
   cardActionPrice,
+  cardPreviewProps,
   onlinePriceAmount,
   FactorPricePreview,
   isVisitPricePreviewOn,
@@ -79,6 +80,33 @@ describe('visit price preview flag', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../../.plasmic/plasmic/paziresh_24_search/PlasmicProductCard.tsx'), 'utf8');
     expect(src.match(/\{\$props\.actionPrice\?\.\(actionButton\) \?\? null\}\s*<Button/g)).toHaveLength(2);
     expect(src.match(/\$props\.actionPrice\s*\?\s*"vpp-box/g)).toHaveLength(2);
+  });
+
+  it('card plan: off gives the very same price and no boxes', () => {
+    const props = { price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین' }, { title: 'نوبت‌دهی' }] };
+    expect(cardPreviewProps(props, 'dr-1', false)).toEqual({ price: props.price });
+  });
+
+  it('card plan: the middle price row goes only when the online amount really shows in a box', () => {
+    const two = [{ title: 'ویزیت آنلاین' }, { title: 'نوبت‌دهی' }];
+    const ok = cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: two }, 'dr-1', true);
+    expect(ok.price).toBeUndefined();
+    expect(ok.actionPrice).toBeDefined();
+    // no button titled online → the row stays
+    expect(cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'گفتگو با پزشک' }, { title: 'نوبت‌دهی' }] }, 'dr-1', true).price).toBe('ویزیت آنلاین: ۱۰۰ تومان');
+    // one outline button without a badge (the card may show its «risman» button instead) → no boxes, row stays
+    const risman = cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین', outline: true }] }, 'dr-1', true);
+    expect(risman).toEqual({ price: 'ویزیت آنلاین: ۱۰۰ تومان' });
+    // chatbot / no doctor → nothing changes
+    expect(cardPreviewProps({ price: 'x', actionButtons: two, recordType: 'application.chatbot' }, 'dr-1', true)).toEqual({ price: 'x' });
+    expect(cardPreviewProps({ price: 'x', actionButtons: two }, undefined, true)).toEqual({ price: 'x' });
+  });
+
+  it('online amount: a corporate-style element and a price without «تومان» are kept, never dropped', () => {
+    const Corporate = () => <span>رایگان</span>;
+    const el = <Corporate />;
+    expect(onlinePriceAmount(el)).toBe(el);
+    expect(onlinePriceAmount('ویزیت آنلاین: ۱۰۰٬۰۰۰')).toBe('۱۰۰٬۰۰۰');
   });
 
   it('same doctor, same sample price, whatever the slug form', () => {

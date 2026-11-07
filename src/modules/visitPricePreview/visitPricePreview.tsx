@@ -311,13 +311,40 @@ function ActionPrice({ price, terms }: { price: React.ReactNode; terms: string }
 export function onlinePriceAmount(line: unknown): React.ReactNode {
   if (typeof line === 'string') {
     const m = line.match(TOMAN_RE);
-    return m ? <TomanPrice>{m[2]}</TomanPrice> : null;
+    if (m) return <TomanPrice>{m[2]}</TomanPrice>;
+    // an explicit price without «تومان»: its text as it was, without the label
+    const rest = line.replace(/^\s*ویزیت آنلاین:\s*/, '').trim();
+    return rest || null;
   }
   if (React.isValidElement(line as React.ReactNode)) {
     const kids = React.Children.toArray(((line as React.ReactElement).props as { children?: React.ReactNode }).children);
-    return kids.find(k => React.isValidElement(k)) ?? null;
+    // «ویزیت آنلاین: <TomanPrice/>» → the amount; any other element (e.g. the corporate struck fee) as it is
+    return kids.find(k => React.isValidElement(k)) ?? (line as React.ReactElement);
   }
   return null;
+}
+
+/**
+ * What the card gets in the preview. The middle price row is dropped only when the online amount will really
+ * show inside the online button's box; otherwise it stays, so no price is ever lost. Cards without a doctor
+ * (chatbot) and the single-outline-button case (the card may swap in its «risman» button, which has no box)
+ * get no boxes at all.
+ */
+export function cardPreviewProps(
+  props: { price?: unknown; actionButtons?: any; recordType?: string },
+  slug: unknown,
+  on: boolean,
+  ins?: PersonIns,
+): { price: unknown; actionPrice?: (b: any) => React.ReactNode } {
+  if (!on || !slug || props.recordType === 'application.chatbot') return { price: props.price };
+  const buttons: any[] = Array.isArray(props.actionButtons) ? props.actionButtons : props.actionButtons ? [props.actionButtons] : [];
+  const maybeRisman = buttons.length === 1 && !!buttons[0]?.outline && !buttons[0]?.top_title;
+  if (!buttons.length || maybeRisman) return { price: props.price };
+  const onlineShown = !!onlinePriceAmount(props.price) && buttons.some(isOnlineAction);
+  return {
+    price: onlineShown || !props.price ? undefined : props.price,
+    actionPrice: cardActionPrice(props.price, slug, true, ins),
+  };
 }
 
 /**
