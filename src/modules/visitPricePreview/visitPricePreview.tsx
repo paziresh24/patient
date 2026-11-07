@@ -21,9 +21,7 @@
  */
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import Text from '@/common/components/atom/text/text';
-import OfficeIcon from '@/common/components/icons/office';
-import WifiIcon from '@/common/components/icons/wifi';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'visit_price_preview';
 
@@ -288,48 +286,54 @@ export function sortByInPersonPrice<T>(items: T[], ins?: PersonIns): T[] {
   return priced.sort((a, b) => a.v - b.v || a.i - b.i).map(x => x.it);
 }
 
-/* ---------- search result card ---------- */
+/* ---------- search card, two boxes: each service's price and payment terms inside its own box ---------- */
 
-/** Appends the in-person price line to the card's existing price node (online visit price, if any). */
-/**
- * The card's `price` prop. Off (every visitor who did not opt in): the very same value comes back, so the
- * Plasmic card renders exactly as before (its price row shows only for a truthy value, and its own
- * `tomanSign` turns a «… تومان» string into the sign). On: an element with the online line (sign already
- * applied by the caller) and the in-person line.
- */
-export function cardPriceWithPreview<T>(existing: T, slug: unknown, on: boolean, signed?: React.ReactNode, ins?: PersonIns): T | React.ReactNode {
-  if (!on) return existing;
-  return withInPersonCardPrice(signed ?? (existing as unknown as React.ReactNode), { slug }, ins);
-}
+const TOMAN_RE = /^([\s\S]*?)([\d۰-۹][\d۰-۹,٬.]*)\s*تومان\s*$/;
+/** «ویزیت آنلاین» button (the card's own action buttons carry only a title and a URL). */
+export const isOnlineAction = (b: any) => /آنلاین/.test(String(b?.title ?? ''));
+/** «نوبت‌دهی» / «دریافت نوبت» / «نوبت حضوری» button. */
+export const isBookingAction = (b: any) => !isOnlineAction(b) && /نوبت/.test(String(b?.title ?? ''));
 
-export function withInPersonCardPrice(existing: React.ReactNode, item: any, ins?: PersonIns): React.ReactNode {
-  const p = sampleVisitPrice(item?.url ?? item?.slug);
-  if (!p) return existing;
-  // Each row carries its own icon (the card's single money icon is hidden by CARD_ICON_CSS while this shows).
+function ActionPrice({ price, terms }: { price: React.ReactNode; terms: string }) {
   return (
-    <span className="flex flex-col gap-1" data-vpp-card="">
-      {existing ? (
-        <span className="flex items-center gap-1">
-          <WifiIcon className="w-4 h-4 shrink-0 text-slate-500" aria-hidden />
-          <span>{existing}</span>
-        </span>
-      ) : null}
-      <span className="flex items-start gap-1">
-        <OfficeIcon className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" aria-hidden />
-        <span className="flex flex-wrap items-center gap-x-1">
-          ویزیت حضوری: <PriceTag p={p} ins={ins} />
-          <span className="text-xs font-medium text-slate-500">({placesText(p.places)})</span>
-        </span>
-      </span>
+    <span className="flex flex-col items-start w-full gap-0.5" data-vpp-action-price="">
+      <span className="text-base font-bold text-slate-900">{price}</span>
+      {/* the whole sentence, on its own line, never cut with «…» */}
+      <span className="text-xs leading-5 whitespace-normal text-slate-500">{terms}</span>
     </span>
   );
 }
 
-/* ---------- profile «نوبت اینترنتی و مراجعه حضوری» box ---------- */
+/**
+ * The amount of the card's «ویزیت آنلاین: …» line, without its label: a «… تومان» string (an explicit price) or
+ * the `<>ویزیت آنلاین: <TomanPrice>…</TomanPrice></>` node built from the doctor's online-visit fee.
+ */
+export function onlinePriceAmount(line: unknown): React.ReactNode {
+  if (typeof line === 'string') {
+    const m = line.match(TOMAN_RE);
+    return m ? <TomanPrice>{m[2]}</TomanPrice> : null;
+  }
+  if (React.isValidElement(line as React.ReactNode)) {
+    const kids = React.Children.toArray(((line as React.ReactElement).props as { children?: React.ReactNode }).children);
+    return kids.find(k => React.isValidElement(k)) ?? null;
+  }
+  return null;
+}
 
-/** Hook: call it at the top of the component, before any early return. */
-/** The card's own money icon sits between the two price rows; while the preview rows show, they carry their own. */
-export const CARD_ICON_CSS = 'div:has(> span > [data-vpp-card]) > svg{display:none!important}';
+/**
+ * The card's `actionPrice` prop: undefined when off (the card renders exactly as before). On: for each action
+ * button, its own price and payment terms, shown inside that button's box between its badge and the button.
+ */
+export function cardActionPrice(onlinePrice: unknown, slug: unknown, on: boolean, ins?: PersonIns): ((b: any) => React.ReactNode) | undefined {
+  if (!on) return undefined;
+  const p = sampleVisitPrice(slug);
+  const online = onlinePriceAmount(onlinePrice);
+  return (b: any) => {
+    if (isOnlineAction(b)) return online ? <ActionPrice price={online} terms="پرداخت آنلاین" /> : null;
+    if (isBookingAction(b) && p) return <ActionPrice price={<PriceTag p={p} ins={ins} />} terms={placesText(p.places)} />;
+    return null;
+  };
+}
 
 export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
   const on = useClientFlag();
@@ -573,7 +577,6 @@ export function VisitPricePreviewBar() {
     <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 9999 }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
       {/* preview host only: the dev error overlay fires on a pre-existing fa-IR digit mismatch (server Node without full ICU) */}
       {isPreviewBuild() && <style>{'nextjs-portal{display:none!important}'}</style>}
-      {on && <style>{CARD_ICON_CSS}</style>}
       <span className="text-xs text-slate-300">پیش‌نمایش قیمت (مبلغ‌ها نمونه)</span>
       <button className={btn(!on)} onClick={() => set(false)}>
         امروز

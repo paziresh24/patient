@@ -115,6 +115,7 @@ export type PlasmicProductCard__ArgsType = {
   subTitle?: string;
   address?: string;
   price?: React.ReactNode;
+  actionPrice?: (actionButton: any) => React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -142,6 +143,7 @@ export const PlasmicProductCard__ArgProps = new Array<ArgPropType>(
   "subTitle",
   "address",
   "price",
+  "actionPrice",
   "avatarSrc",
   "rateCount",
   "satisfactionPercent",
@@ -191,6 +193,7 @@ export interface DefaultProductCardProps {
   subTitle?: string;
   address?: string;
   price?: React.ReactNode;
+  actionPrice?: (actionButton: any) => React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -2672,7 +2675,10 @@ function PlasmicProductCard__RenderFunc(props: {
                               <div
                                 className={classNames(
                                   projectcss.all,
-                                  sty.freeBox__mf4Qz
+                                  sty.freeBox__mf4Qz,
+                                  $props.actionPrice
+                                    ? "vpp-box !self-stretch !p-3 rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    : undefined
                                 )}
                                 key={currentIndex}
                               >
@@ -2721,6 +2727,8 @@ function PlasmicProductCard__RenderFunc(props: {
                                     />
                                   </span>
                                 ) : null}
+                                {/* opt-in visit-price preview: this service's price and payment terms, between its badge and its button */}
+                                {$props.actionPrice?.(actionButton) ?? null}
                                 <Button
                                   children2={
                                     <div
@@ -2921,7 +2929,10 @@ function PlasmicProductCard__RenderFunc(props: {
                       <div
                         className={classNames(
                           projectcss.all,
-                          sty.freeBox__xozVc
+                          sty.freeBox__xozVc,
+                          $props.actionPrice
+                                    ? "vpp-box !self-stretch !p-3 rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    : undefined
                         )}
                         key={currentIndex}
                       >
@@ -3293,6 +3304,8 @@ function PlasmicProductCard__RenderFunc(props: {
                             </ApiRequest>
                           </div>
                         ) : null}
+                        {/* opt-in visit-price preview: this service's price and payment terms, between its badge and its button */}
+                        {$props.actionPrice?.(actionButton) ?? null}
                         <Button
                           children2={
                             <React.Fragment>

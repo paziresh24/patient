@@ -3,7 +3,8 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import {
-  cardPriceWithPreview,
+  cardActionPrice,
+  onlinePriceAmount,
   FactorPricePreview,
   isVisitPricePreviewOn,
   normaliseSlug,
@@ -52,17 +53,32 @@ describe('visit price preview flag', () => {
     expect(isVisitPricePreviewOn()).toBe(false);
   });
 
-  it('card price prop is the very same value when off (empty stays empty, a string stays a string)', () => {
-    // The Plasmic card shows its price row only for a truthy price, and turns a «… تومان» string into the sign.
-    expect(cardPriceWithPreview(undefined, 'x-1', false)).toBeUndefined();
-    expect(cardPriceWithPreview('', 'x-1', false)).toBe('');
-    expect(cardPriceWithPreview('ویزیت آنلاین: ۱۰۰ تومان', 'x-1', false)).toBe('ویزیت آنلاین: ۱۰۰ تومان');
+  it('card: no action price when off, so the card gets exactly the props it got before', () => {
+    expect(cardActionPrice('ویزیت آنلاین: ۱۰۰ تومان', 'x-1', false)).toBeUndefined();
   });
 
-  it('card shows the in-person line when on', () => {
-    render(<div data-testid="c">{cardPriceWithPreview('ویزیت آنلاین: ۱۰۰', 'x-1', true) as React.ReactNode}</div>);
-    expect(screen.getByTestId('c').textContent).toMatch(/ویزیت آنلاین: ۱۰۰/);
-    expect(screen.getByTestId('c').textContent).toMatch(/ویزیت حضوری/);
+  it('card boxes: online box shows the online amount + «پرداخت آنلاین»; booking box the in-person price + payment terms', () => {
+    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
+    const fn = cardActionPrice(<>ویزیت آنلاین: <span>۶۰۰٬۰۰۰</span></>, slug, true)!;
+    const online = render(<div>{fn({ title: 'ویزیت آنلاین', url: '/x' })}</div>);
+    expect(online.container.textContent).toBe('۶۰۰٬۰۰۰پرداخت آنلاین');
+    const booking = render(<div>{fn({ title: 'نوبت‌دهی', url: '/booking/x' })}</div>);
+    expect(booking.container.textContent).toMatch(/پرداخت آنلاین یا در مطب/);
+    expect(booking.container.textContent).toMatch(/[۰-۹]{3}/);
+    expect(render(<div>{fn({ title: 'تماس', url: 'tel:1' })}</div>).container.textContent).toBe('');
+  });
+
+  it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
+    const fromString = render(<div>{onlinePriceAmount('ویزیت آنلاین: ۱۲۰,۰۰۰ تومان')}</div>);
+    expect(fromString.container.textContent).toMatch(/۱۲۰,۰۰۰/);
+    expect(fromString.container.textContent).not.toMatch(/ویزیت/);
+    expect(onlinePriceAmount('')).toBeNull();
+  });
+
+  it('Plasmic card: each action column renders its price between its badge and its button, in both button branches', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../../../.plasmic/plasmic/paziresh_24_search/PlasmicProductCard.tsx'), 'utf8');
+    expect(src.match(/\{\$props\.actionPrice\?\.\(actionButton\) \?\? null\}\s*<Button/g)).toHaveLength(2);
+    expect(src.match(/\$props\.actionPrice\s*\?\s*"vpp-box/g)).toHaveLength(2);
   });
 
   it('same doctor, same sample price, whatever the slug form', () => {
@@ -90,13 +106,6 @@ describe('visit price preview flag', () => {
     expect(personShare(p, ins).share).toBeLessThan(p.price);
     const plain = render(<PriceTag p={p} />);
     expect(plain.container.querySelector('s')).toBeNull();
-  });
-
-  it('card: one icon per price row (online and in-person), never one icon between them', () => {
-    const { container } = render(<div>{cardPriceWithPreview('ویزیت آنلاین: ۱۰۰', 'x-1', true) as React.ReactNode}</div>);
-    const rows = container.querySelectorAll('[data-vpp-card] > span');
-    expect(rows).toHaveLength(2);
-    rows.forEach(r => expect(r.querySelector(':scope > svg')).not.toBeNull());
   });
 
   it('both payment places read «پرداخت آنلاین یا در مطب» (one «پرداخت»)', () => {

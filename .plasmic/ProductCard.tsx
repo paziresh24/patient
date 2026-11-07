@@ -15,8 +15,7 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
 import dynamic from "next/dynamic";
-import { tomanSign } from "@/common/components/atom/toman/toman";
-import { cardPriceWithPreview, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
+import { cardActionPrice, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
@@ -77,8 +76,11 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
   }
 
-  const price = cardPriceWithPreview(props.price, slug, pricePreviewOn, pricePreviewOn ? tomanSign(props.price as React.ReactNode) : undefined, viewerIns);
-  const card = <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug, className: styles.compact }} {...props} price={price as any} />;
+  // Preview on: the price row in the middle of the card goes, and each service's price sits in its own box at the
+  // bottom (badge → price → payment terms → its button). Off: the very same props as before.
+  const price = pricePreviewOn ? undefined : props.price;
+  const actionPrice = cardActionPrice(props.price, slug, pricePreviewOn, viewerIns);
+  const card = <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug, className: styles.compact }} {...props} price={price as any} actionPrice={actionPrice} />;
   // «ذخیره» و «اشتراک‌گذاری» گوشهٔ بالای کارت (فقط کارت پزشک؛ کارت چت‌بات/متخصص‌آیکون‌دار ندارد).
   if (!slug || (props as { recordType?: string }).recordType === "application.chatbot") return card;
   return (
