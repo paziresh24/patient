@@ -90,7 +90,7 @@ export const FeedbackCard = (props: FeedbackParams) => {
 
             feedback?.reply?.length! > 1 && {
               id: 3,
-              name: 'نمایش نظرات بیماران',
+              name: 'نمایش نظرات مراجعین',
               action: handleOpenReplyModal,
               type: 'controller',
               icon: <PersonseIcon className="w-[1.1rem]" />,
@@ -110,7 +110,7 @@ export const FeedbackCard = (props: FeedbackParams) => {
 
       <Modal name="feedback-card-1" {...externalInfoModalProps} noHeader>
         <Text as="p" fontSize="sm" className="mb-1 leading-6">
-          پذیرش24 تلاش میکند تا علاوه بر نظراتی که مستقیما از بیماران پزشک دریافت میکند، سایر نظرات کاربران که آنلاین در سراسر وب ثبت کرده
+          پذیرش24 تلاش میکند تا علاوه بر نظراتی که مستقیما از مراجعین پزشک دریافت میکند، سایر نظرات کاربران که آنلاین در سراسر وب ثبت کرده
           اند را برای انتخاب آگاهانه تر بهترین درمانگر در اختیار شما قرار دهد.
         </Text>
         <Text as="p" fontSize="sm" fontWeight="medium">
