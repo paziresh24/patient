@@ -100,7 +100,7 @@ const PartnerSubstituteDoctorButton = ({
               <Text className="text-sm font-medium">{displayName} نوبت ندارد.</Text>
             </div>
             <div className="p-3 bg-green-600 border-green-700 text-sm font-medium text-white rounded-md border">
-              طبق نظر بیماران، مشابه‌ترین پزشک به {displayName}:
+              طبق نظر مراجعین، مشابه‌ترین پزشک به {displayName}:
             </div>
             <div onClick={() => substituteDoctor?.url && handleClickDoctorCard({ url: substituteDoctor.url })}>
               <SearchCard

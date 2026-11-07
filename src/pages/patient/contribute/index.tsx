@@ -43,7 +43,7 @@ const Home = () => {
           <CloseIcon onClick={router.back} />
 
           <Text className="!mt-11 mx-auto text-[#1B268D] text-center" fontSize="xl" fontWeight="bold">
-            به بقیه بیماران برای یافتن پزشک کمک کنید.
+            به بقیه مراجعین برای یافتن پزشک کمک کنید.
           </Text>
 
           <Text fontWeight="medium" fontSize="sm" className="text-right	 line-height-4 text-slate-600 !leading-7 flex">

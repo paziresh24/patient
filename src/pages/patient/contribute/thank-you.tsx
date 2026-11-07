@@ -40,7 +40,7 @@ const ThankYouPage = () => {
           </Text>
           <div className="flex flex-col items-center justify-center p-5 space-y-3 bg-white rounded-3xl">
             <Text fontSize="sm" fontWeight="medium" className="text-justify">
-              ما پر شور هستیم تا با کمک شما بتوانیم برای سایر بیماران دسترسی آسان و مطمئنی به پزشکان مختلف ایجاد کنیم . این یک مسئولیت
+              ما پر شور هستیم تا با کمک شما بتوانیم برای سایر مراجعین دسترسی آسان و مطمئنی به پزشکان مختلف ایجاد کنیم . این یک مسئولیت
               اجتماعی مهم بود که شما به نحو احسن انجام دادید و به ارتقای کیفی و بهبود زندگی افراد جامعه کمک کردید.
             </Text>
             <Text fontWeight="medium" className="text-center text-primary">
@@ -48,7 +48,7 @@ const ThankYouPage = () => {
             </Text>
           </div>
           <Text fontSize="xs" fontWeight="medium" className="text-center text-slate-600">
-            اطلاعات ارسالی شما پس از تایید برای سایر بیماران نمایش داده میشود.
+            اطلاعات ارسالی شما پس از تایید برای سایر مراجعین نمایش داده میشود.
           </Text>
           <Button
             className="mt-12"

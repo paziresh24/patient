@@ -21,6 +21,7 @@ import { useRouter } from 'next/router';
 import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
 import BulkService from './bulk';
 import toast from 'react-hot-toast';
+import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 import { usePresenceBoxPreview } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface PresenceProps {
@@ -285,7 +286,7 @@ export const Presence = memo((props: PresenceProps) => {
           description: [
             'امکان دریافت زودترین نوبت',
             mainCenterWaitingTime?.waiting_time_title &&
-            `طبق نظر مراجعین قبلی، میانگین زمان انتظار ویزیت: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
+            `طبق نظر مراجعین قبلی، میانگین زمان انتظار${isPsychologistProfile(expertises) ? '' : ' ویزیت'}: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
             ...(pricePreview?.lines ?? []),
           ].filter(Boolean),
         }}
