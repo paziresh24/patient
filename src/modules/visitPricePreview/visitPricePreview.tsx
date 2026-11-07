@@ -150,7 +150,8 @@ export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   if (!slug) return null;
   const h = hash(slug);
   const price = 300_000 + (h % 13) * 50_000;
-  const placeSets: PayPlace[][] = [['online'], ['online', 'office'], ['office'], ['online']];
+  // the doctor sets one payment place (owner 2026-11-07: never the patient's choice)
+  const placeSets: PayPlace[][] = [['online'], ['office'], ['online'], ['online']];
   const baseSets: BaseIns[][] = [['tamin', 'salamat'], ['tamin', 'salamat', 'khadamat', 'mosalah'], [], ['tamin']];
   const suppSets: SuppIns[][] = [['dey', 'iran'], ['atieh'], [], ['dey', 'iran', 'atieh']];
   return {
@@ -170,7 +171,7 @@ export const fa = (n: number) =>
     .replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const placeText: Record<PayPlace, string> = { online: 'پرداخت آنلاین', office: 'پرداخت در مطب' };
 /** «پرداخت آنلاین یا در مطب» — one «پرداخت», so it fits a phone-width card. */
-export const placesText = (places: PayPlace[]) => (places.length > 1 ? 'پرداخت آنلاین یا در مطب' : placeText[places[0]]);
+export const placesText = (places: PayPlace[]) => placeText[places[0]];
 
 /* ---------- per-person insurance (entered by the patient, kept for this preview only) ---------- */
 
@@ -178,7 +179,7 @@ export interface PersonIns {
   base: BaseIns;
   supp: SuppIns;
 }
-type Store = { selected?: string; slug?: string; place?: PayPlace; ins: Record<string, PersonIns> };
+type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns> };
 let store: Store = { ins: {} };
 const listeners = new Set<() => void>();
 const LS_INS = 'visit_price_preview_ins';
@@ -265,8 +266,7 @@ export function PriceTag({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
 }
 
 /** How the doctor set payment: online, in the office, or the patient's choice. */
-export const placeRule = (p: VisitPrice) =>
-  p.places.length > 1 ? 'به انتخاب شما: آنلاین یا در مطب' : p.places[0] === 'online' ? 'آنلاین' : 'حضوری در مطب';
+export const placeRule = (p: VisitPrice) => (p.places[0] === 'online' ? 'آنلاین' : 'حضوری در مطب');
 
 /* ---------- search sort: «ارزان‌ترین ویزیت حضوری» ---------- */
 
@@ -375,31 +375,40 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
 
 /* ---------- factor (payment) page: everything about money, insurance and cancellation ---------- */
 
+/** The doctor's cancellation rules, folded to one line until opened. */
 export function CancellationPolicy({ p }: { p: VisitPrice }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className="p-3 space-y-1 rounded-md bg-slate-50">
-      <Text fontSize="sm" fontWeight="bold" className="block">
-        قوانین لغو این پزشک
-      </Text>
-      {[...p.cancel.rules, 'پزشک نیامد یا خودش نوبت را لغو کرد: کل مبلغ برمی‌گردد'].map(r => (
-        <Text key={r} fontSize="sm" className="block">
-          • {r}
+    <div className="pt-3 border-t border-slate-100">
+      <button type="button" className="flex items-center justify-between w-full gap-2 text-start" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <Text fontSize="sm">
+          قوانین لغو: <span className="font-medium">{p.cancel.short}</span>
         </Text>
-      ))}
-      <Text fontSize="xs" className="block text-slate-500">
-        پذیرش۲۴ پشتیبان اجرای همین قوانین است.
-      </Text>
+        <Text fontSize="xs" className="shrink-0 text-primary">
+          {open ? 'بستن' : 'جزئیات'}
+        </Text>
+      </button>
+      {open && (
+        <div className="pt-2 space-y-1">
+          {[...p.cancel.rules, 'پزشک نیامد یا خودش نوبت را لغو کرد: کل مبلغ برمی‌گردد'].map(r => (
+            <Text key={r} fontSize="xs" className="block text-slate-600">
+              • {r}
+            </Text>
+          ))}
+          <Text fontSize="xs" className="block text-slate-500">
+            پذیرش۲۴ پشتیبان اجرای همین قوانین است.
+          </Text>
+        </div>
+      )}
     </div>
   );
 }
 
-/** The factor page only exists when the visit is paid online, so an «office only» sample is shown as online here. */
-const factorPlaces = (p: VisitPrice): PayPlace[] => (p.places.includes('online') ? p.places : ['online']);
-
 /**
  * The factor page's doctor comes only from the book itself (no fallback to another page's doctor), and the
  * patient picked on the booking page counts only when it was picked for this same doctor; otherwise the
- * invoice is priced as «بیمه آزاد».
+ * invoice is priced as «بیمه آزاد». The factor page exists only for an online-paid visit (an office-paid one
+ * goes straight to the receipt), so the amount here is always paid online now.
  */
 function factorContext(st: Store, slugLike: unknown) {
   const slug = normaliseSlug(slugLike);
@@ -408,14 +417,13 @@ function factorContext(st: Store, slugLike: unknown) {
   return { p, ins };
 }
 
-/** The sample amount paid online now on the factor page (toman; 0 when the patient chose the office), or null when the preview does not apply. */
+/** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */
 export function useFactorPreviewAmount(slugLike: unknown): number | null {
   const on = useClientFlag();
   const st = usePreviewStore();
   const { p, ins } = factorContext(st, slugLike);
   if (!on || !p) return null;
-  const place = st.place && factorPlaces(p).includes(st.place) ? st.place : factorPlaces(p)[0];
-  return place === 'online' ? personShare(p, ins).share : 0;
+  return personShare(p, ins).share;
 }
 
 /** Hook for the factor page: true when the preview invoice replaces the current one. */
@@ -428,10 +436,6 @@ export function FactorPricePreview({ slug: slugLike }: { slug?: unknown }) {
   const st = usePreviewStore();
   const { p, ins } = factorContext(st, slugLike);
   if (!on || !p) return null;
-  const places = factorPlaces(p);
-  const current = st.place && places.includes(st.place) ? st.place : places[0];
-  // kept in the store so the bottom bar's amount follows the choice
-  const setPlace = (m: PayPlace) => emit({ ...store, place: m });
   const { share, used } = personShare(p, ins);
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
     <div className={`flex items-center justify-between gap-2 ${cls}`}>
@@ -442,51 +446,17 @@ export function FactorPricePreview({ slug: slugLike }: { slug?: unknown }) {
     </div>
   );
   return (
-    <div className="flex flex-col gap-3 pb-28 md:pb-0" data-testid="visit-price-factor">
-      <div className="flex flex-col px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card">
-        <Text fontWeight="bold">صورت‌حساب ویزیت</Text>
-        {row('هزینهٔ ویزیت (تعیین‌شده توسط پزشک)', <TomanPrice>{fa(p.price)}</TomanPrice>)}
-        {row('بیمهٔ بیمار', ins ? `${BASE_LABEL[ins.base]}${ins.supp !== 'none' ? ' + ' + SUPP_LABEL[ins.supp] : ''}` : BASE_LABEL.none)}
-        {used.length > 0 && row(`پوشش ${used.join(' و ')}`, <>− <TomanPrice>{fa(p.price - share)}</TomanPrice></>, 'text-green-700')}
-        {row(<b>مبلغ کل ویزیت</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
-        <div className="pt-3 space-y-2 border-t border-slate-100">
-          {row('روش پرداخت (تعیین‌شده توسط پزشک)', <b>{placeRule({ ...p, places })}</b>)}
-          {places.length > 1 && (
-            <div className="flex gap-4">
-              {places.map(m => (
-                <label key={m} className="flex items-center gap-2 cursor-pointer">
-                  <input type="radio" name="visit-pay-place" checked={current === m} onChange={() => setPlace(m)} />
-                  <Text fontSize="sm">{placeText[m]}</Text>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="p-3 space-y-1 rounded-md bg-green-50">
-          {current === 'online' ? (
-            <>
-              {row(<b>الان آنلاین می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
-              <Text fontSize="sm" className="block font-bold text-green-700">
-                این کل مبلغ ویزیت است؛ در مطب برای این ویزیت هیچ مبلغ دیگری نمی‌پردازید.
-              </Text>
-            </>
-          ) : (
-            <>
-              {row(<b>در مطب می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
-              <Text fontSize="sm" className="block font-bold text-green-700">
-                الان هیچ مبلغی نمی‌پردازید؛ در مطب هم بیشتر از همین مبلغ از شما گرفته نمی‌شود.
-              </Text>
-            </>
-          )}
-        </div>
-        <Text fontSize="xs" className="block text-slate-500">
-          این مبلغ برای این نوبت ثابت است؛ اگر پزشک بعداً قیمتش را عوض کند، روی نوبت شما اثری ندارد.
-        </Text>
-        <Text fontSize="xs" className="block p-2 font-bold rounded-md text-amber-800 bg-amber-50">
-          این صورت‌حساب پیش‌نمایش با مبلغ نمونه است؛ در حالت پیش‌نمایش دکمهٔ پرداخت غیرفعال است.
-        </Text>
-      </div>
+    <div className="flex flex-col px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card" data-testid="visit-price-factor">
+      {row('هزینهٔ ویزیت', <TomanPrice>{fa(p.price)}</TomanPrice>)}
+      {used.length > 0 && row(`پوشش ${used.join(' و ')}`, <>− <TomanPrice>{fa(p.price - share)}</TomanPrice></>, 'text-green-700')}
+      {row(<b>مبلغ قابل پرداخت</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+      <Text fontSize="sm" className="block text-green-700">
+        این کل مبلغ ویزیت است؛ در مطب چیزی نمی‌پردازید.
+      </Text>
       <CancellationPolicy p={p} />
+      <Text fontSize="xs" className="block text-amber-700">
+        پیش‌نمایش با مبلغ نمونه؛ پرداخت غیرفعال است.
+      </Text>
     </div>
   );
 }

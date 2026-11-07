@@ -59,12 +59,12 @@ describe('visit price preview flag', () => {
   });
 
   it('card boxes: online box shows the online amount + «پرداخت آنلاین»; booking box the in-person price + payment terms', () => {
-    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
+    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     const fn = cardActionPrice(<>ویزیت آنلاین: <span>۶۰۰٬۰۰۰</span></>, slug, true)!;
     const online = render(<div>{fn({ title: 'ویزیت آنلاین', url: '/x' })}</div>);
     expect(online.container.textContent).toBe('۶۰۰٬۰۰۰پرداخت آنلاین');
     const booking = render(<div>{fn({ title: 'نوبت‌دهی', url: '/booking/x' })}</div>);
-    expect(booking.container.textContent).toMatch(/پرداخت آنلاین یا در مطب/);
+    expect(booking.container.textContent).toMatch(/پرداخت در مطب/);
     expect(booking.container.textContent).toMatch(/[۰-۹]{3}/);
     expect(render(<div>{fn({ title: 'تماس', url: 'tel:1' })}</div>).container.textContent).toBe('');
   });
@@ -136,8 +136,10 @@ describe('visit price preview flag', () => {
     expect(plain.container.querySelector('s')).toBeNull();
   });
 
-  it('both payment places read «پرداخت آنلاین یا در مطب» (one «پرداخت»)', () => {
-    expect(placesText(['online', 'office'])).toBe('پرداخت آنلاین یا در مطب');
+  it('the doctor sets one payment place; the patient never gets a choice', () => {
+    const all = Array.from({ length: 200 }, (_, i) => sampleVisitPrice(`dr-${i}`)!);
+    expect(all.every(p => p.places.length === 1)).toBe(true);
+    expect(all.some(p => p.places[0] === 'online') && all.some(p => p.places[0] === 'office')).toBe(true);
     expect(placesText(['office'])).toBe('پرداخت در مطب');
   });
 });
@@ -194,18 +196,22 @@ describe('booking steps (preview on)', () => {
     expect(src).not.toMatch(/BookingPriceSummary|FactorPricePreview/);
   });
 
-  it('factor: full price, payment method, «nothing more at the office», cancellation rules, no deposit wording', async () => {
-    const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
-    setSelectedPatient('u-1', slug);
+  it('factor is quiet: price, cover, amount to pay, one reassurance line, cancellation folded; no choice, no deposit wording', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    window.localStorage.setItem('visit_price_preview_ins', '{}');
     render(<FactorPricePreview slug={slug} />);
     await act(async () => {});
     const box = screen.getByTestId('visit-price-factor');
-    expect(box.textContent).toMatch(/روش پرداخت \(تعیین‌شده توسط پزشک\)/);
-    expect(box.textContent).toMatch(/در مطب برای این ویزیت هیچ مبلغ دیگری نمی‌پردازید/);
-    expect(box.textContent).toMatch(/قوانین لغو این پزشک/);
-    expect(box.textContent).not.toMatch(/بیعانه|پیش.?پرداخت/);
-    fireEvent.click(screen.getByLabelText('پرداخت در مطب'));
-    expect(box.textContent).toMatch(/الان هیچ مبلغی نمی‌پردازید/);
+    expect(box.textContent).toMatch(/هزینهٔ ویزیت/);
+    expect(box.textContent).toMatch(/مبلغ قابل پرداخت/);
+    expect(box.textContent).toMatch(/این کل مبلغ ویزیت است؛ در مطب چیزی نمی‌پردازید/);
+    expect(box.textContent).not.toMatch(/بیعانه|پیش.?پرداخت|به انتخاب شما|در مطب می‌پردازید/);
+    expect(box.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    // cancellation: one line until opened
+    expect(box.textContent).toMatch(/قوانین لغو:/);
+    expect(box.textContent).not.toMatch(/پشتیبان اجرای همین قوانین/);
+    fireEvent.click(screen.getByText('جزئیات'));
+    expect(box.textContent).toMatch(/پشتیبان اجرای همین قوانین/);
   });
 
   it('search page shows the active insurance and changing it reprices with strike-through', async () => {
@@ -244,25 +250,6 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBeNull();
   });
 
-  it('factor: choosing «پرداخت در مطب» makes the amount paid now 0', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
-    let amount: number | null = -1;
-    const Probe = () => {
-      amount = useFactorPreviewAmount(slug);
-      return null;
-    };
-    render(
-      <>
-        <FactorPricePreview slug={slug} />
-        <Probe />
-      </>,
-    );
-    await act(async () => {});
-    fireEvent.click(screen.getByLabelText('پرداخت آنلاین'));
-    expect(amount).toBeGreaterThan(0);
-    fireEvent.click(screen.getByLabelText('پرداخت در مطب'));
-    expect(amount).toBe(0);
-  });
 
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
