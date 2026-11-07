@@ -10,6 +10,7 @@ import { CENTERS } from '@/common/types/centers';
 import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
+import { isPsychologistProfile, mapSessionWordingInNode, toSessionWording } from '@/modules/profile/utils/psychologistWording';
 import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { useCorporateProfilePrice } from '@/modules/corporate/livePrices';
@@ -31,7 +32,13 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
     serviceId: props.service?.id != null ? String(props.service.id) : undefined,
     userCenterId: props.service?.user_center_id != null ? String(props.service.user_center_id) : undefined,
   });
-  const ctaButton = onlineVisitCtaButtonProps(freeturnMs);
+  // Psychologists hold «جلسه» (sessions), not «ویزیت»: same card, session wording. Doctors are untouched.
+  const isPsy = isOnlineVisit && isPsychologistProfile(props.expertises);
+  const baseCtaButton = onlineVisitCtaButtonProps(freeturnMs);
+  const displayName = typeof props.information?.display_name === 'string' ? props.information.display_name : '';
+  const ctaButton = isPsy
+    ? { children2: baseCtaButton?.children2 ? toSessionWording(baseCtaButton.children2) : `شروع جلسه با ${displayName}`.trim() }
+    : baseCtaButton;
   const onlinePriceWithVat = useOnlineVisitPriceWithVat('profile');
   // «ویزیت آنلاین سازمانی»: null for everyone but the one rolled-out account (corporate/rollout.ts)
   const corporatePrice = useCorporateProfilePrice(isOnlineVisit ? props.service?.free_price : undefined, onlinePriceWithVat);
@@ -49,7 +56,9 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
       root={{
         // wrapChildren only applies when override has a `props` key (or only wrap*).
         props: { ref, 'data-new-online-visit-box': 'on' },
-        wrapChildren: replaceOnlineVisitHeading,
+        wrapChildren: isPsy
+          ? (node: React.ReactNode) => mapSessionWordingInNode(replaceOnlineVisitHeading(node))
+          : replaceOnlineVisitHeading,
       }}
       {...props}
       httpRestApiFetcher={onlineAbsentFetcher}
