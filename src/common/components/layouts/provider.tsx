@@ -17,6 +17,7 @@ import Splash from './splash';
 import ToastHaptics from './toastHaptics';
 import PressFeedback from './pressFeedback';
 import GoogleOneTap from '@/modules/login/components/googleOneTapLogin';
+import OfflineBanner from '@/modules/offline/OfflineBanner';
 import { useOfflineAppointmentsSync } from '@/modules/offlineAppointments/useOfflineAppointmentsSync';
 
 const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProps: any }) => {
@@ -83,6 +84,7 @@ const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProp
           </AppBridge>
         </EntryPoint>
       </LoginModalProvider>
+      <OfflineBanner />
       <ToastHaptics />
       <PressFeedback />
       <Toaster
