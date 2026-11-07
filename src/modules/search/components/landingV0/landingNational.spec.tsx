@@ -324,22 +324,15 @@ describe('DR-56 nationwide online landing (/s/ir/?turn_type=consult)', () => {
       });
   });
 
-  it('«نوبت حضوری» asks for the city instead of opening the list of all Iran', async () => {
+  it('has no quick actions and no «نوبت حضوری» or city sheet (owner, 2026-11-06): it starts with the trust line', async () => {
     const { LandingV0Top } = load();
     render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
+    expect(screen.queryByTestId('landing-city-action')).toBeNull();
+    expect(screen.queryByTestId('landing-cities')).toBeNull();
     expect(screen.getAllByRole('link').some(a => a.textContent?.includes('نوبت حضوری'))).toBe(false);
-    fireEvent.click(screen.getByTestId('landing-city-action'));
-    const sheet = await screen.findByTestId('landing-cities-all');
-    const tehran = within(sheet).getAllByRole('link')[0];
-    expect(url(tehran).pathname).toBe('/s/tehran/');
-    expect(url(tehran).searchParams.get('turn_type')).toBeNull();
-    fireEvent.click(tehran);
-    const click = sendEvent.mock.calls
-      .map(c => c[0])
-      .filter(e => e.type === 'landing_item_click')
-      .pop()!;
-    expect(click.event).toMatchObject({ block_id: 'cities', item_id: 'tehran', via: 'quick_actions', template: 'consult_ir' });
+    expect(screen.getAllByRole('link').some(a => /زودترین ویزیت|مقرون/.test(a.textContent ?? ''))).toBe(false);
+    expect(landingBlocks(true, true).slice(0, 3)).toEqual(['trust', 'symptom', 'specialties']);
   });
 
   it('stays off when the visitor has a saved city (the page sends them to their city’s online landing)', async () => {
@@ -353,9 +346,7 @@ describe('DR-56 nationwide online landing (/s/ir/?turn_type=consult)', () => {
 });
 
 describe('DR-56 nationwide city sheet (review 2026-10-31)', () => {
-  it('never opens by itself when the landing is drawn again (online → general after the sheet was used)', async () => {
-    query = { turn_type: 'consult' };
-    landing = { isLanding: true, isLoading: false };
+  it('never opens by itself when the landing is drawn again (general landing drawn again after the sheet was used)', async () => {
     const { LandingV0Top } = load();
     const r = render(<LandingV0Top />);
     await screen.findByTestId('landing-v0');
@@ -363,7 +354,7 @@ describe('DR-56 nationwide city sheet (review 2026-10-31)', () => {
     const sheet = await screen.findByTestId('landing-cities-all');
     fireEvent.click(within(sheet).getAllByRole('link')[0]);
     await waitFor(() => expect(screen.queryByTestId('landing-cities-all')).toBeNull());
-    // the visitor switches to in person: /s/
+    // the same landing is drawn again (a reload of /s/)
     query = {};
     landing = { isLanding: false, isLoading: true };
     r.rerender(<LandingV0Top />);

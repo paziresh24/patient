@@ -36,7 +36,9 @@ import {
   HOSPITALS_TITLE,
   presenceShelves,
   BOOKMARKS_TITLE,
-  qualityShelves,
+  PATIENTS_PICK_TITLE,
+  PICK_POOL,
+  patientsPickSpecialties,
   consultSpecialties,
   presenceSpecialties,
   RANDOM_SKIP,
@@ -65,7 +67,6 @@ import {
   rankCenters,
   samePath,
   shownBadges,
-  thinRatingNotFirst,
 } from './landingPick';
 import { BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
@@ -80,8 +81,6 @@ export interface RowsProps {
   categories: { title?: string; url?: string; count?: number }[];
   /** Arm and landing of every event (landingTrack). */
   ctx: LandingCtx;
-  /** The three service boxes, below the doctor rows (in-person only). */
-  services?: ReactNode;
   /**
    * All Iran (`citySlug` = 'ir', no city name). Without turn_type every doctor row is an online one: an in-person
    * row of all Iran, a hospital or a neighbourhood is of no use to someone who has not said where they are.
@@ -275,7 +274,8 @@ const DoctorRow = ({
         <LandingBox
           title={title}
           allHref={allHref}
-          onAll={() => allHref && onClick(id, 'all', 'all', 0, allHref, extra)}
+          // a row without a page of its own has no «مشاهده همه» (a button that goes nowhere)
+          onAll={allHref ? () => onClick(id, 'all', 'all', 0, allHref, extra) : undefined}
           className={DOCTOR_BAND}
         >
           <DoctorCards
@@ -299,7 +299,7 @@ const DoctorRow = ({
  * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
  * doctor shown in one row is not repeated in a later one.
  */
-export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, services, national = false }: RowsProps) => {
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false }: RowsProps) => {
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
   const general = national && !isConsult;
@@ -337,15 +337,15 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
       refetchOnWindowFocus: false,
     })),
   });
-  const qualityRows = useQueries({
-    queries: (general ? [] : qualityShelves).map(q => ({
-      // per user: a no-text search is sent with the visitor's cookies and may be personal (DR-02), and a shared
-      // device must never show the last visitor's doctors
-      // 40, not 20: most of a filter's top 20 are already in the rows above (one doctor, one place), which left «محبوب»
-      // with 2 cards on every online landing (review 2026-11-01)
-      queryKey: [LANDING_QUERY_KEY, citySlug, { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT) }, isLogin ? userId : ''],
-      queryFn: () =>
-        search({ route: citySlug, query: { ...consult, [q.param]: 'true', limit: String(FILTERED_ROW_LIMIT), ref: LANDING_REF } }),
+  // «منتخب بیماران»: one small request per specialty, only once the row is about to be seen (see PICK_POOL).
+  const pickSpecialties = useMemo(() => patientsPickSpecialties(online), [online]);
+  const [pickNear, pickNearRef] = useNearViewport();
+  const [pickDraw] = useState(() => drawPick(pickSpecialties.length, `${citySlug}:${online}`));
+  const pickRows = useQueries({
+    queries: pickSpecialties.map(sp => ({
+      queryKey: [LANDING_QUERY_KEY, citySlug, { ...onlineParams, text: sp.text, limit: String(PICK_POOL) }],
+      queryFn: () => search({ route: citySlug, query: { ...onlineParams, text: sp.text, limit: String(PICK_POOL), ref: LANDING_REF } }),
+      enabled: pickNear,
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
@@ -388,20 +388,22 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         cards: pickCards(pool, { size: SHELF_SIZE, seen, diverse: shelf.diverse }),
       };
     });
-    const quality = (general ? [] : qualityShelves).map((q, i) => ({
-      shelf: q,
-      title: shelfTitle(q.title, cityName, isConsult),
-      // a rating on fewer than three reviews never opens the row (owner, 2026-10-31); it stays, after the first card
-      cards: thinRatingNotFirst(pickCards(result(qualityRows[i] ?? {}), { size: SHELF_SIZE, seen, diverse: true })),
-    }));
+    // one doctor of each specialty, drawn from its first three (not already shown above)
+    const pick = pickSpecialties.flatMap((sp, i) => {
+      const top = pickCards(result(pickRows[i] ?? {}), { size: PICK_POOL, seen: new Set(seen) });
+      const card = top[pickDraw[i] % Math.max(top.length, 1)];
+      if (!card) return [];
+      seen.add(cardKey(card));
+      return [card];
+    });
     const random = pickCards(result(randomQuery), { size: SHELF_SIZE, seen });
-    return { your, shelfRows, quality, random };
+    return { your, shelfRows, pick, random };
   }, [
     yours.dataUpdatedAt,
     yoursElsewhere.dataUpdatedAt,
     isLogin,
     rows.map(r => r.dataUpdatedAt).join('|'),
-    qualityRows.map(r => r.dataUpdatedAt).join('|'),
+    pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
     shelves,
     cityName,
@@ -476,26 +478,22 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
         {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
       </div>
       {later}
-      {/* «به انتخاب بیماران» as three rows of their own; no empty row (owner, 2026-10-29). */}
-      {picked.quality.map(({ shelf, title, cards }, i) => {
-        const q = qualityRows[i];
-        if (q?.isLoading && q.fetchStatus !== 'idle') return <RowSkeleton key={shelf.id} />;
-        if (!cards.length) return null;
-        return (
+      {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
+      <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
+        {picked.pick.length > 0 ? (
           <DoctorRow
-            key={shelf.id}
-            id={shelf.id}
-            title={title}
-            cards={cards}
-            allHref={landingUrl(base, { ...consult, [shelf.param]: 'true' }, shelf.id, 0)}
-            position={pos(shelf.id)}
+            id="patients_pick"
+            title={PATIENTS_PICK_TITLE}
+            cards={picked.pick}
+            position={pos('patients_pick')}
             noBadges
-            hereCity={isConsult ? undefined : cityName}
+            hereCity={online ? undefined : cityName}
             ctx={ctx}
           />
-        );
-      })}
-      {services}
+        ) : (
+          pickNear && pickRows.some(q => q.isLoading && q.fetchStatus !== 'idle') && <RowSkeleton />
+        )}
+      </div>
       {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
       {!online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {randomSpecialty && (
@@ -532,6 +530,23 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, se
 };
 
 /** The random row's specialty for this landing in this tab (sessionStorage), drawn once. */
+const drawPick = (count: number, key: string): number[] => {
+  const storeKey = `dr56_pick:${key}`;
+  try {
+    const kept = JSON.parse(window.sessionStorage.getItem(storeKey) ?? 'null');
+    if (Array.isArray(kept) && kept.length === count) return kept;
+  } catch {
+    // no storage: a draw per mount
+  }
+  const drawn = Array.from({ length: count }, () => Math.floor(Math.random() * PICK_POOL));
+  try {
+    window.sessionStorage.setItem(storeKey, JSON.stringify(drawn));
+  } catch {
+    // ignore
+  }
+  return drawn;
+};
+
 const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | undefined => {
   const storeKey = `dr56_random:${key}`;
   try {

@@ -5,6 +5,7 @@ import { BaseInfo } from '../../types/baseInfo';
 import SelectTime, { Events } from './selectTime';
 
 interface SelectTimeWrapperProps extends BaseInfo {
+  isPsychologist?: boolean;
   onSubmit: (freeTurnInfo: FreeTurnInfo) => void;
   loading?: boolean;
   onFirstFreeTimeError?: (errorText: string, status?: number) => void;

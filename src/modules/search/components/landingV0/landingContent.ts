@@ -8,7 +8,7 @@
  * defaults (گوش درد, زنان و زایمان, …). Every text is at least 3 characters: the gateway sends shorter text to the old engine.
  */
 
-export const LANDING_CONFIG_VERSION = 'dr56-v2.2';
+export const LANDING_CONFIG_VERSION = 'dr56-v2.3';
 
 export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
 
@@ -52,19 +52,12 @@ export const presenceQuickActions: QuickAction[] = [
   { id: 'near_me', label: 'نزدیک من', icon: 'location', path: '', params: {}, geo: true },
 ];
 
-export const consultQuickActions: QuickAction[] = [
-  {
-    id: 'online_now',
-    // «آنلاین و آماده» did not say what it gives (owner, 2026-10-30); the list is the soonest online visits
-    label: 'زودترین ویزیت',
-    icon: 'sparkle',
-    path: '',
-    params: { turn_type: 'consult', sortBy: 'clinic_first_freeturn' },
-  },
-  { id: 'psychology', label: 'مشاوره روانشناسی', icon: 'smile', path: '', params: { text: PSYCHOLOGY_TEXT, turn_type: 'consult' } },
-  { id: 'cheapest', label: 'مقرون‌به‌صرفه', icon: 'money', path: '', params: { turn_type: 'consult', sortBy: 'clinic_doctor_price' } },
-  { id: 'presence', label: 'نوبت حضوری', icon: 'office', path: '', params: {} },
-];
+/**
+ * Online landings have no quick-action row (owner, 2026-11-06): «زودترین ویزیت» and «مقرون‌به‌صرفه» are in-person sorts
+ * (an online visit has no waiting room to be soonest in), «نوبت حضوری» does not belong on an online page, and
+ * «مشاوره روانشناسی» is the first tile of «تخصص‌های پرتقاضا» instead.
+ */
+export const consultQuickActions: QuickAction[] = [];
 
 /**
  * The nationwide landings (v1.9, owner 2026-10-31). A visitor with no city has not said in person: the online visit,
@@ -79,7 +72,7 @@ export const generalQuickActions: QuickAction[] = [
   presenceQuickActions.find(a => a.id === 'near_me') as QuickAction,
 ];
 /** Online, all Iran: the online buttons; «نوبت حضوری» asks for the city instead of opening the all-Iran list. */
-export const nationalConsultQuickActions: QuickAction[] = consultQuickActions.map(a => (a.id === 'presence' ? { ...a, city: true } : a));
+export const nationalConsultQuickActions: QuickAction[] = [];
 
 /**
  * The city box of the general nationwide landing and the sheet of «نوبت حضوری»: the provincial capitals, largest
@@ -364,6 +357,7 @@ export const presenceSpecialties: Specialty[] = [
   S('جراح کولون و رکتوم', 'دکتر جراح کولون و رکتوم', 'surgery'),
 ];
 const CONSULT_ORDER = [
+  'روانشناس',
   'زنان و زایمان',
   'مغز و اعصاب',
   'ارتوپد',
@@ -384,7 +378,6 @@ const CONSULT_ORDER = [
   'دندانپزشک',
   'ریه',
   'کودکان',
-  'روانشناس',
   'روماتولوژی',
   'نفرولوژی',
   'تغذیه',
@@ -396,7 +389,11 @@ const CONSULT_ORDER = [
   'جراح پلاستیک',
   'جراح کولون و رکتوم',
 ];
-export const consultSpecialties: Specialty[] = CONSULT_ORDER.map(label => presenceSpecialties.find(s => s.label === label) as Specialty);
+/** Online, psychology reads as the service it is (owner, 2026-11-06: first or second of «تخصص‌های پرتقاضا»). */
+export const consultSpecialties: Specialty[] = CONSULT_ORDER.map(label => {
+  const sp = presenceSpecialties.find(s => s.label === label) as Specialty;
+  return label === 'روانشناس' ? { ...sp, label: 'مشاوره روانشناسی' } : sp;
+});
 
 /** Three boxes of their own (owner, 2026-10-29: tabs hid two of the three groups). */
 export const serviceGroups: { id: 'paraclinic' | 'diagnostic' | 'treatment'; label: string; items: string[] }[] = [
@@ -507,14 +504,19 @@ export const consultShelves: DoctorShelf[] = [
 ];
 
 /**
- * Three boxes of their own, cards without badges (owner, 2026-10-29: under the «خوش‌برخورد» tab the cards showed
- * «منتخب» and «کمترین معطلی» instead, and read as a contradiction). Same request shape, one toggle each.
+ * «منتخب بیماران» (owner, 2026-11-06; it replaces the three quality rows «خوش‌برخورد», «محبوب», «کمترین معطلی», hidden
+ * for now: three 40-card requests on every load). One doctor of each of the most wanted specialties, drawn at random
+ * from that specialty's first three. Each specialty is one `limit=3` request, asked only when the row is about to be
+ * seen, so the thousands who arrive at 8 on a Saturday morning share a few small cacheable answers.
  */
-export const qualityShelves = [
-  { id: 'quality_good_behave', title: 'پزشکان خوش‌برخورد {city}', param: 'good_behave_doctor' },
-  { id: 'quality_popular', title: 'پزشکان محبوب {city}', param: 'popular_doctor' },
-  { id: 'quality_least_wait', title: 'کمترین معطلی در {city}', param: 'less_waiting_time_doctor' },
-];
+export const PATIENTS_PICK_TITLE = 'منتخب بیماران';
+export const PICK_POOL = 3;
+export const PICK_SPECIALTIES = 8;
+export const patientsPickSpecialties = (online: boolean): Specialty[] =>
+  (online ? consultSpecialties : presenceSpecialties)
+    .filter(sp => (sp.slug || sp.text === PSYCHOLOGY_TEXT) && !(online && RANDOM_SKIP_ONLINE.includes(sp.label)))
+    .filter(sp => online || sp.text !== PSYCHOLOGY_TEXT)
+    .slice(0, PICK_SPECIALTIES);
 /**
  * The online rows are the same in every city (live 2026-10-29: Tehran and Mashhad open with the same doctors), so
  * an online title never names the city.
@@ -600,22 +602,26 @@ export const landingBlocks = (isConsult: boolean, national = false) =>
         'online_top',
         'online_psychologist',
         'online_gp',
+        'patients_pick',
         'random_specialty',
         'bookmarks',
         'doctor_signup',
       ]
     : [
-        'quick_actions',
+        // online landings have no quick actions (owner, 2026-11-06)
+        ...(isConsult ? [] : ['quick_actions']),
         // the trust line, right under the quick actions (owner, 2026-10-31): online the online count, in person the
         // nationwide figure of who is active
         'trust',
         'symptom',
-        // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then the doctors
+        // «تخصص‌های پرتقاضا» right under the symptoms, now that it is one strip (owner, 2026-10-30), then, in person, the
+        // three service boxes (owner, 2026-11-06), then the doctors
         'specialties',
+        ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment']),
         'your_doctors',
         ...(isConsult ? ['online_top', 'online_psychologist', 'online_gp'] : ['recommended_gp', 'recommended_psychologist']),
-        ...qualityShelves.map(q => q.id),
-        ...(isConsult ? [] : ['services_paraclinic', 'services_diagnostic', 'services_treatment', 'hospitals', 'areas']),
+        'patients_pick',
+        ...(isConsult ? [] : ['hospitals', 'areas']),
         'random_specialty',
         'bookmarks',
         'categories',

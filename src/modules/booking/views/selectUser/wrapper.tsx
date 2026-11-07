@@ -23,7 +23,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
   const handleSubmit = (info: UserInfo) => {
     if (!info?.id) {
       onTrack?.('submit_blocked', { reason: 'no_user' });
-      return toast.error('لطفا بیمار مورد نظر خود را انتخاب کنید');
+      return toast.error('لطفاً مراجعه‌کننده مورد نظر خود را انتخاب کنید');
     }
     if (!info?.name) {
       onTrack?.('submit_blocked', { reason: 'incomplete_info' });

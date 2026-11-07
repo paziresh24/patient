@@ -1,0 +1,502 @@
+/**
+ * Preview of free in-person visit pricing («آزادسازی قیمت ویزیت حضوری», item 3: what the patient gains).
+ *
+ * Off for everyone by default, on production too. A viewer turns it on for their own browser with
+ * `?visit_price_preview=1` on any page (stored in localStorage + cookie) and off with
+ * `?visit_price_preview=0` or the ✕ on the floating bar. A preview build (NEXT_PUBLIC_VISIT_PRICE_PREVIEW=1)
+ * starts with it on. The server never renders it (no hydration difference for anyone): every piece
+ * decides on the client after mount. Doctors cannot set an
+ * in-person price yet, so the price, the payment place, the accepted insurances and the cancellation
+ * policy are SAMPLE values derived from the doctor's slug (the same doctor shows the same values on the
+ * card, the profile and the booking page). Nothing is sent to the backend; booking itself is unchanged.
+ *
+ * Owner decisions (2026-11-07) this follows:
+ * - the price the doctor sets is the whole price — no deposit («بیعانه») in this scheme;
+ * - no blanket money-back promise; Paziresh24 backs the doctor's own cancellation policy;
+ * - the patient sees the cancellation policy before committing;
+ * - insurance belongs to the person the visit is for (the account holder or a family member), so it is
+ *   entered per person, by the patient, on the «select patient» step — the button must not suggest the
+ *   system looks it up by itself;
+ * - «what the visit includes» is a later step, not shown here.
+ */
+import { TomanPrice } from '@/common/components/atom/toman/toman';
+import Text from '@/common/components/atom/text/text';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+
+const STORAGE_KEY = 'visit_price_preview';
+
+export const isPreviewBuild = () => process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW === '1';
+
+/**
+ * Preview host only (never on *.paziresh24.com): the platform APIs answer CORS only for paziresh24
+ * origins, so browser calls to them are sent through the preview server's relay (/__p/<host>/…).
+ */
+if (typeof window !== 'undefined' && isPreviewBuild() && !/paziresh24\.com$/.test(window.location.hostname)) {
+  const rewrite = (u: unknown) =>
+    typeof u === 'string' ? u.replace(/^https:\/\/([a-z0-9.-]+\.paziresh24\.com)(?=\/|$)/i, '/__p/$1') : u;
+  const open = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, method: string, url: string | URL, ...rest: any[]) {
+    return (open as any).call(this, method, rewrite(String(url)), ...rest);
+  } as any;
+  const f = window.fetch.bind(window);
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    f(typeof input === 'string' || input instanceof URL ? (rewrite(String(input)) as string) : input, init)) as typeof fetch;
+}
+
+const COOKIE_RE = /(?:^|;\s*)visit_price_preview=(on|off)/;
+
+function writeMode(v: 'on' | 'off' | null) {
+  try {
+    if (v) window.localStorage.setItem(STORAGE_KEY, v);
+    else window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  document.cookie = v ? `visit_price_preview=${v}; path=/; max-age=2592000; samesite=lax` : 'visit_price_preview=; path=/; max-age=0';
+}
+
+/** 'on' / 'off' once the viewer opted in (query param), null when they never did. Client only. */
+function readMode(): 'on' | 'off' | null {
+  const q = new URLSearchParams(window.location.search).get('visit_price_preview');
+  if (q === '1' || q === 'on') writeMode('on');
+  if (q === '0' || q === 'exit') writeMode(null);
+  let v: string | null = null;
+  try {
+    v = window.localStorage.getItem(STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (!v) v = document.cookie.match(COOKIE_RE)?.[1] ?? null;
+  return v === 'on' || v === 'off' ? v : null;
+}
+
+/** Client only; false on the server so the server HTML is the same for every visitor. */
+export function isVisitPricePreviewOn(): boolean {
+  if (typeof window === 'undefined') return false;
+  const m = readMode();
+  return m ? m === 'on' : isPreviewBuild();
+}
+
+export function useClientFlag() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(isVisitPricePreviewOn()), []);
+  return on;
+}
+
+/* ---------- sample data ---------- */
+
+export type PayPlace = 'online' | 'office';
+export type BaseIns = 'none' | 'tamin' | 'salamat' | 'khadamat' | 'mosalah';
+export type SuppIns = 'none' | 'dey' | 'iran' | 'atieh';
+
+export const BASE_LABEL: Record<BaseIns, string> = {
+  none: 'ندارد / آزاد',
+  tamin: 'تامین اجتماعی',
+  salamat: 'سلامت ایرانیان',
+  khadamat: 'خدمات درمانی',
+  mosalah: 'نیروهای مسلح',
+};
+export const SUPP_LABEL: Record<SuppIns, string> = { none: 'ندارد', dey: 'بیمه دی', iran: 'بیمه ایران', atieh: 'آتیه‌سازان حافظ' };
+
+export interface CancelRule {
+  text: string;
+}
+
+export interface VisitPrice {
+  price: number; // toman — the whole price the doctor set
+  places: PayPlace[];
+  base: BaseIns[]; // accepted basic insurances
+  supp: SuppIns[]; // accepted supplementary insurances
+  baseCover: number; // toman the accepted basic insurance pays
+  cancel: { short: string; rules: string[] };
+}
+
+/** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
+export function normaliseSlug(raw: unknown): string {
+  let s = String(raw ?? '');
+  try {
+    s = decodeURIComponent(s);
+  } catch {
+    /* keep as is */
+  }
+  const m = s.match(/\/dr\/([^/?#]+)/);
+  if (m) s = m[1];
+  return s.replace(/^\/+|\/+$/g, '').trim();
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+const CANCEL_POLICIES = [
+  {
+    short: 'لغو رایگان تا ۲۴ ساعت قبل از نوبت',
+    rules: ['تا ۲۴ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'کمتر از ۲۴ ساعت: نصف مبلغ برمی‌گردد', 'نیامدن بیمار: مبلغ برنمی‌گردد'],
+  },
+  {
+    short: 'لغو رایگان تا ۳ ساعت قبل از نوبت',
+    rules: ['تا ۳ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'بعد از آن یا نیامدن بیمار: مبلغ برنمی‌گردد'],
+  },
+];
+
+/** Sample price for one doctor; null when there is nothing to seed it with. */
+export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
+  const slug = normaliseSlug(slugLike);
+  if (!slug) return null;
+  const h = hash(slug);
+  const price = 300_000 + (h % 13) * 50_000;
+  const placeSets: PayPlace[][] = [['online'], ['online', 'office'], ['office'], ['online']];
+  const baseSets: BaseIns[][] = [['tamin', 'salamat'], ['tamin', 'salamat', 'khadamat', 'mosalah'], [], ['tamin']];
+  const suppSets: SuppIns[][] = [['dey', 'iran'], ['atieh'], [], ['dey', 'iran', 'atieh']];
+  return {
+    price,
+    places: placeSets[(h >>> 4) % placeSets.length],
+    base: baseSets[(h >>> 6) % baseSets.length],
+    supp: suppSets[(h >>> 8) % suppSets.length],
+    baseCover: 135_000,
+    cancel: CANCEL_POLICIES[(h >>> 10) % CANCEL_POLICIES.length],
+  };
+}
+
+/** Persian digits with «٬» grouping, built by hand: Node and the browser format fa-IR differently (hydration mismatch). */
+export const fa = (n: number) =>
+  String(Math.round(n))
+    .replace(/\B(?=(\d{3})+(?!\d))/g, '٬')
+    .replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+const placeText: Record<PayPlace, string> = { online: 'پرداخت آنلاین', office: 'پرداخت در مطب' };
+
+/* ---------- per-person insurance (entered by the patient, kept for this preview only) ---------- */
+
+export interface PersonIns {
+  base: BaseIns;
+  supp: SuppIns;
+}
+type Store = { selected?: string; ins: Record<string, PersonIns> };
+let store: Store = { ins: {} };
+const listeners = new Set<() => void>();
+const LS_INS = 'visit_price_preview_ins';
+function load() {
+  if (typeof window === 'undefined') return;
+  try {
+    const v = JSON.parse(window.localStorage.getItem(LS_INS) || '{}');
+    store = { ...store, ins: v && typeof v === 'object' && !Array.isArray(v) ? v : {} };
+  } catch {
+    /* ignore */
+  }
+}
+let loaded = false;
+function emit(next: Store) {
+  store = next;
+  try {
+    window.localStorage.setItem(LS_INS, JSON.stringify(store.ins));
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach(l => l());
+}
+function usePreviewStore(): Store {
+  return useSyncExternalStore(
+    l => {
+      if (!loaded) {
+        load();
+        loaded = true;
+      }
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => store,
+    () => store,
+  );
+}
+export const setSelectedPatient = (id: unknown) => {
+  if (!isVisitPricePreviewOn()) return;
+  emit({ ...store, selected: id == null ? undefined : String(id) });
+};
+
+/** What this person pays with their own insurance at this doctor (estimate). */
+export function personShare(p: VisitPrice, ins?: PersonIns) {
+  let share = p.price;
+  const used: string[] = [];
+  if (ins && ins.base !== 'none' && p.base.includes(ins.base)) {
+    share -= p.baseCover;
+    used.push(BASE_LABEL[ins.base]);
+  }
+  if (ins && ins.supp !== 'none' && p.supp.includes(ins.supp)) {
+    share -= Math.round((share * 0.6) / 1000) * 1000;
+    used.push(SUPP_LABEL[ins.supp]);
+  }
+  return { share: Math.max(share, 0), used };
+}
+
+/** The account holder's own insurance (entered on the patient step) — what search and the profile price with. */
+export function useViewerIns(): PersonIns | undefined {
+  const st = usePreviewStore();
+  return st.ins[SELF];
+}
+const SELF = 'self';
+
+/** A final price: the doctor's price struck through and the price for this person, or just the price. */
+export function PriceTag({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
+  const { share } = personShare(p, ins);
+  if (share >= p.price) return <TomanPrice>{fa(p.price)}</TomanPrice>;
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <s className="font-normal text-slate-400">{fa(p.price)}</s>
+      <TomanPrice>{fa(share)}</TomanPrice>
+    </span>
+  );
+}
+
+/** How the doctor set payment: online, in the office, or the patient's choice. */
+export const placeRule = (p: VisitPrice) =>
+  p.places.length > 1 ? 'به انتخاب شما: آنلاین یا در مطب' : p.places[0] === 'online' ? 'آنلاین' : 'حضوری در مطب';
+
+/* ---------- search sort: «ارزان‌ترین ویزیت حضوری» ---------- */
+
+export const PREVIEW_SORT = 'inperson_price_asc';
+
+export function previewOrderItems<T extends Record<string, unknown>>(orderItems: T, on: boolean): T {
+  if (!on) return orderItems;
+  return { ...orderItems, [PREVIEW_SORT]: 'ارزان‌ترین ویزیت حضوری' };
+}
+
+/** Cheapest in-person visit first (the viewer's own price); items without a doctor slug keep their place at the end. */
+export function sortByInPersonPrice<T>(items: T[], ins?: PersonIns): T[] {
+  const priced = items.map((it, i) => {
+    const p = sampleVisitPrice((it as any)?.url ?? (it as any)?.slug);
+    return { it, i, v: p ? personShare(p, ins).share : Number.POSITIVE_INFINITY };
+  });
+  return priced.sort((a, b) => a.v - b.v || a.i - b.i).map(x => x.it);
+}
+
+/* ---------- search result card ---------- */
+
+/** Appends the in-person price line to the card's existing price node (online visit price, if any). */
+/**
+ * The card's `price` prop. Off (every visitor who did not opt in): the very same value comes back, so the
+ * Plasmic card renders exactly as before (its price row shows only for a truthy value, and its own
+ * `tomanSign` turns a «… تومان» string into the sign). On: an element with the online line (sign already
+ * applied by the caller) and the in-person line.
+ */
+export function cardPriceWithPreview<T>(existing: T, slug: unknown, on: boolean, signed?: React.ReactNode, ins?: PersonIns): T | React.ReactNode {
+  if (!on) return existing;
+  return withInPersonCardPrice(signed ?? (existing as React.ReactNode), { slug }, ins);
+}
+
+export function withInPersonCardPrice(existing: React.ReactNode, item: any, ins?: PersonIns): React.ReactNode {
+  const p = sampleVisitPrice(item?.url ?? item?.slug);
+  if (!p) return existing;
+  return (
+    <span className="flex flex-col gap-1">
+      {existing ? <span>{existing}</span> : null}
+      <span className="inline-flex items-center gap-1">
+        ویزیت حضوری: <PriceTag p={p} ins={ins} />
+        <span className="text-xs font-medium text-slate-500">({p.places.map(x => placeText[x]).join(' یا ')})</span>
+      </span>
+    </span>
+  );
+}
+
+/* ---------- profile «نوبت اینترنتی و مراجعه حضوری» box ---------- */
+
+/** Hook: call it at the top of the component, before any early return. */
+export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
+  const on = useClientFlag();
+  const ins = useViewerIns();
+  if (!on) return null;
+  const p = sampleVisitPrice(slug);
+  if (!p) return null;
+  const lines = [p.places.map(x => placeText[x]).join(' یا ')];
+  if (p.places.includes('online')) lines.push(`قوانین لغو: ${p.cancel.short}`);
+  return { hint: <PriceTag p={p} ins={ins} />, lines };
+}
+
+/* ---------- booking page: price summary before the booking is made ---------- */
+
+export function CancellationPolicy({ p }: { p: VisitPrice }) {
+  return (
+    <div className="p-2 space-y-1 rounded-md bg-slate-50">
+      <Text fontSize="xs" fontWeight="bold" className="block">
+        قوانین لغو این پزشک
+      </Text>
+      {[...p.cancel.rules, 'پزشک نیامد یا خودش نوبت را لغو کرد: کل مبلغ برمی‌گردد'].map(r => (
+        <Text key={r} fontSize="xs" className="block">
+          • {r}
+        </Text>
+      ))}
+      <Text fontSize="xs" className="block text-slate-500">
+        پذیرش۲۴ پشتیبان اجرای همین قوانین است.
+      </Text>
+    </div>
+  );
+}
+
+export function BookingPriceSummary({ slug, withPolicy = true }: { slug: unknown; withPolicy?: boolean }) {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const p = sampleVisitPrice(slug);
+  const [place, setPlace] = useState<PayPlace | null>(null);
+  if (!on || !p) return null;
+  const current = place ?? p.places[0];
+  const ins = st.selected ? st.ins[st.selected] : undefined;
+  const { share, used } = personShare(p, ins);
+  const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
+    <div className={`flex items-center justify-between gap-2 ${cls}`}>
+      <Text fontSize="sm">{label}</Text>
+      <Text fontSize="sm">{value}</Text>
+    </div>
+  );
+  return (
+    <div className="p-3 mb-4 space-y-2 bg-white border rounded-lg border-slate-200" data-testid="visit-price-summary">
+      {row('هزینهٔ ویزیت (تعیین‌شده توسط پزشک)', <TomanPrice>{fa(p.price)}</TomanPrice>)}
+      {used.length > 0 && row(`پوشش ${used.join(' و ')}`, <>− <TomanPrice>{fa(p.price - share)}</TomanPrice></>, 'text-green-700')}
+      {used.length > 0 && row(<b>مبلغ این ویزیت</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+      {row('روش پرداخت (تعیین‌شده توسط پزشک)', <b>{placeRule(p)}</b>)}
+      {p.places.length > 1 && (
+        <div className="flex gap-4">
+          {p.places.map(m => (
+            <label key={m} className="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="visit-pay-place" checked={current === m} onChange={() => setPlace(m)} />
+              <Text fontSize="sm">{placeText[m]}</Text>
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="pt-2 space-y-1 border-t border-dashed border-slate-200">
+        {current === 'online' ? (
+          <>
+            {row(<b>الان آنلاین می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+            <Text fontSize="sm" className="block text-green-700">در مطب برای این ویزیت هیچ مبلغی نمی‌پردازید.</Text>
+          </>
+        ) : (
+          <>
+            {row(<b>در مطب می‌پردازید</b>, <b><TomanPrice>{fa(share)}</TomanPrice></b>)}
+            <Text fontSize="sm" className="block text-slate-600">الان آنلاین هیچ مبلغی نمی‌پردازید.</Text>
+          </>
+        )}
+      </div>
+      <Text fontSize="xs" className="block text-slate-500">
+        این مبلغ برای این نوبت ثابت می‌ماند؛ اگر پزشک قیمتش را عوض کند، روی نوبت شما اثری ندارد.
+      </Text>
+      {withPolicy && current === 'online' && <CancellationPolicy p={p} />}
+    </div>
+  );
+}
+
+/* ---------- select-patient step: national code + insurance of each person ---------- */
+
+const maskNc = (nc?: string) => {
+  const d = String(nc ?? '').trim();
+  if (d.length < 4) return d ? '•••' : '—';
+  return `•••••••${d.slice(-3)}`;
+};
+
+export function PatientInsuranceLine({ slug, userId, nationalCode, isHolder }: { slug: unknown; userId: unknown; nationalCode?: string; isHolder?: boolean }) {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const [open, setOpen] = useState(false);
+  const p = sampleVisitPrice(slug);
+  if (!on || !p || userId == null) return null;
+  const id = String(userId);
+  const ins = st.ins[id];
+  const draft: PersonIns = ins ?? { base: 'none', supp: 'none' };
+  const set = (patch: Partial<PersonIns>) => {
+    const next = { ...draft, ...patch };
+    // the account holder's own insurance also prices search and the profile («خودِ من»)
+    emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
+  };
+  const yes: string[] = [];
+  const no: string[] = [];
+  if (ins && ins.base !== 'none') (p.base.includes(ins.base) ? yes : no).push(BASE_LABEL[ins.base]);
+  if (ins && ins.supp !== 'none') (p.supp.includes(ins.supp) ? yes : no).push(SUPP_LABEL[ins.supp]);
+  const chip = (active: boolean) =>
+    `px-2 py-1 rounded-full border text-xs ${active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200'}`;
+  return (
+    <div className="px-3 py-2 space-y-1 border border-t-0 rounded-b-lg border-slate-200 bg-slate-50">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Text fontSize="xs">
+          کد ملی: <bdi dir="ltr">{maskNc(nationalCode)}</bdi>
+          {' · '}
+          {ins
+            ? `بیمه: ${BASE_LABEL[ins.base]}${ins.supp !== 'none' ? ' + ' + SUPP_LABEL[ins.supp] : ''}`
+            : 'بیمه‌ای ثبت نکرده‌اید'}
+        </Text>
+        <button className="text-xs font-bold text-primary" onClick={() => setOpen(!open)}>
+          {ins ? 'ویرایش بیمه' : 'ثبت بیمهٔ این فرد'}
+        </button>
+      </div>
+      {ins && (
+        <Text fontSize="xs" className={yes.length ? 'block text-green-700' : 'block text-slate-500'}>
+          {yes.length ? `این پزشک ${yes.join(' و ')} را قبول می‌کند` : 'این پزشک بیمهٔ این فرد را قبول نمی‌کند'}
+          {no.length ? (yes.length ? `؛ ${no.join(' و ')} را نه` : '') : ''}
+          {' — مبلغ ویزیت این فرد: '}
+          <PriceTag p={p} ins={ins} />
+        </Text>
+      )}
+      {open && (
+        <div className="pt-1 space-y-2">
+          <Text fontSize="xs" className="block text-slate-500">
+            بیمه‌ای را که روی دفترچه یا کارت این فرد است انتخاب کنید تا مبلغ ویزیت او را ببینید.
+          </Text>
+          <div className="flex flex-wrap gap-1">
+            {(Object.keys(BASE_LABEL) as BaseIns[]).map(k => (
+              <button key={k} className={chip(draft.base === k)} onClick={() => set({ base: k })}>
+                {BASE_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <Text fontSize="xs" className="self-center ml-1">
+              تکمیلی:
+            </Text>
+            {(Object.keys(SUPP_LABEL) as SuppIns[]).map(k => (
+              <button key={k} className={chip(draft.supp === k)} onClick={() => set({ supp: k })}>
+                {SUPP_LABEL[k]}
+              </button>
+            ))}
+          </div>
+          <button className="text-xs font-bold text-primary" onClick={() => setOpen(false)}>
+            تأیید
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- floating switch: today vs proposed ---------- */
+
+export function VisitPricePreviewBar() {
+  const [state, setState] = useState<{ on: boolean; shown: boolean } | null>(null);
+  useEffect(() => setState({ on: isVisitPricePreviewOn(), shown: readMode() !== null || isPreviewBuild() }), []);
+  if (!state || !state.shown) return null;
+  const on = state.on;
+  const set = (v: boolean | null) => {
+    writeMode(v === null ? null : v ? 'on' : 'off');
+    window.location.reload();
+  };
+  const btn = (active: boolean) => `px-3 py-1 rounded-md text-xs font-bold ${active ? 'bg-white text-slate-900' : 'text-slate-200'}`;
+  return (
+    <div style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 9999 }} className="flex items-center gap-2 p-1 pr-3 rounded-lg shadow-lg bg-slate-800">
+      {/* preview host only: the dev error overlay fires on a pre-existing fa-IR digit mismatch (server Node without full ICU) */}
+      {isPreviewBuild() && <style>{'nextjs-portal{display:none!important}'}</style>}
+      <span className="text-xs text-slate-300">پیش‌نمایش قیمت (مبلغ‌ها نمونه)</span>
+      <button className={btn(!on)} onClick={() => set(false)}>
+        امروز
+      </button>
+      <button className={btn(!!on)} onClick={() => set(true)}>
+        پیشنهادی
+      </button>
+      {!isPreviewBuild() && (
+        <button className="px-2 text-xs text-slate-300" aria-label="خروج از پیش‌نمایش" onClick={() => set(null)}>
+          ✕
+        </button>
+      )}
+    </div>
+  );
+}

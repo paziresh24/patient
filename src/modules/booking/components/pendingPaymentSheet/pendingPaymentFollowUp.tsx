@@ -334,7 +334,7 @@ const InPersonFollowUp = ({ slug, doctorName, expertises, bookTime, busy, onCont
   return (
     <div className="flex flex-col gap-3 p-4 rounded-2xl bg-slate-50">
       <Text fontSize="sm" fontWeight="bold">
-        {doctorName} نوبت حضوری ندارد؛ ویزیت آنلاینش را بیماران این‌طور دیده‌اند:
+        {doctorName} نوبت حضوری ندارد؛ ویزیت آنلاینش را مراجعین این‌طور دیده‌اند:
       </Text>
       {cardRate && (
         <div className="flex items-center gap-1 text-xs">

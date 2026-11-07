@@ -22,6 +22,7 @@ import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
 import BulkService from './bulk';
 import toast from 'react-hot-toast';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
+import { usePresenceBoxPreview } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface PresenceProps {
   centers: any[];
@@ -39,6 +40,7 @@ export const Presence = memo((props: PresenceProps) => {
   const router = useRouter();
   const slug = router.query.slug as string;
   const { data: absentScoreData } = useAbsentScore(slug);
+  const pricePreview = usePresenceBoxPreview(slug);
   const customise = useCustomize(state => state.customize);
   const isWebView = useWebView();
   const isApplication = useApplication();
@@ -278,12 +280,14 @@ export const Presence = memo((props: PresenceProps) => {
             <PresenceIcon />
           ),
           title: 'نوبت اینترنتی و مراجعه حضوری',
+          hint: pricePreview?.hint,
         }}
         body={{
           description: [
             'امکان دریافت زودترین نوبت',
             mainCenterWaitingTime?.waiting_time_title &&
             `طبق نظر مراجعین قبلی، میانگین زمان انتظار${isPsychologistProfile(expertises) ? '' : ' ویزیت'}: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
+            ...(pricePreview?.lines ?? []),
           ].filter(Boolean),
         }}
         alert={

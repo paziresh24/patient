@@ -187,10 +187,10 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
       },
       {
         id: 8,
-        name: 'اطلاعات بیمار',
+        name: 'اطلاعات مراجعه‌کننده',
         value: [
           {
-            name: 'نام بیمار',
+            name: 'نام مراجعه‌کننده',
             value: patientInfo.name,
             type: 'Text',
           },
@@ -349,10 +349,10 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
     receiptLinkRow(),
     {
       id: 15,
-      name: 'اطلاعات بیمار',
+      name: 'اطلاعات مراجعه‌کننده',
       value: [
         {
-          name: 'نام بیمار',
+          name: 'نام مراجعه‌کننده',
           value: patientInfo.name,
           type: 'Text',
         },

@@ -1,3 +1,4 @@
+import { PREVIEW_SORT, previewOrderItems, sortByInPersonPrice, useClientFlag, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
 import { Center } from '@/common/types/doctorParams';
@@ -116,13 +117,20 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     asPath,
   } = useSearchRouter();
   const geoLocation = useSearchStore(state => state.geoLocation);
+  // visit-price preview (opt-in only): «ارزان‌ترین ویزیت حضوری» is sorted here on the page; the search API
+  // never sees this sort value (it gets its default order).
+  const pricePreviewOn = useClientFlag();
+  const viewerIns = useViewerIns();
+  const previewSort = (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
+  const { sortBy: _previewSortBy, ...queryWithoutPreviewSort } = query as Record<string, unknown>;
+  const apiQuery = previewSort ? queryWithoutPreviewSort : query;
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
   const searchRequest = useSearchRequest(
     {
       route: (params as string[])?.join('/') ?? '',
       query: {
-        ...query,
+        ...apiQuery,
         ...(geoLocation && {
           ...geoLocation,
         }),
@@ -249,7 +257,12 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
 
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
-  const shownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
+  const baseShownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
+  const shownResult = useMemo(
+    () => (pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
+    [baseShownResult, pricePreviewOn, previewSort, viewerIns],
+  );
+  const shownOrderItems = useMemo(() => previewOrderItems(orderItems, pricePreviewOn), [orderItems, pricePreviewOn]);
 
   return {
     isLanding,
@@ -264,7 +277,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     filters,
     categories,
     selectedFilters,
-    orderItems,
+    orderItems: shownOrderItems,
     footers,
     seoInfo,
     area,

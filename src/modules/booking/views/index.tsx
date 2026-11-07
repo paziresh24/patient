@@ -109,6 +109,7 @@ import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
+import { BookingPriceSummary } from '@/modules/visitPricePreview/visitPricePreview';
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -819,6 +820,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             loading: (isLoading && !profile) || doctorCentersQuery.isLoading,
             centers: reformattedCentersProperty({ centers: enrichedCenters, displayName: profile?.display_name }),
             doctorName: profile?.display_name,
+            isPsychologist: isPsychologistProfile(profile?.expertises),
           }}
           nextStep={(center: Center) => {
             const selectedCenter = enrichedCenters.find((c: { id: string }) => c.id === center.id);
@@ -879,6 +881,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           Component={SelectTimeWrapper}
           TopComponent={
             <>
+              {center?.id !== CENTERS.CONSULT && <BookingPriceSummary slug={slug} withPolicy={false} />}
               {profile?.feedback_visit?.two_weeks_data?.some((data: any) => data.center_id === center?.id && data.total_non_personal > 2) &&
                 customize.showRateAndReviews && (
                   <>
@@ -905,6 +908,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             centerId: center?.id ?? '',
             serviceId: service?.id ?? '',
             serverId: center?.server_id ?? '',
+            isPsychologist: isPsychologistProfile(profile?.expertises),
             userCenterId: service?.user_center_id ?? center?.user_center_id,
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
             // Dr. Taheri only: a late answer for a time step already left must not show its error (other doctors unchanged)
@@ -954,6 +958,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       )}
       {step === 'SELECT_USER' && (
         <>
+          {center?.id !== CENTERS.CONSULT && <BookingPriceSummary slug={slug} />}
           {center?.id !== CENTERS.CONSULT && userCenterDescription && (
             <div className="p-3 mb-5 rounded-lg bg-slate-100">
               <Text fontSize="sm">{userCenterDescription}</Text>
@@ -970,7 +975,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             </div>
           )} */}
           <Wrapper
-            title="لطفا بیمار را انتخاب کنید"
+            title="لطفاً مراجعه‌کننده را انتخاب کنید"
             Component={SelectUserWrapper}
             data={{
               loading:
@@ -1303,7 +1308,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               {!shouldShowOnlineVistRecommendModal && (
                 <Text fontSize="sm" className="leading-6">
                   <Text fontWeight="bold">سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}</Text> منتخب
-                  بیماران
+                  مراجعین
                 </Text>
               )}
               {profile && (

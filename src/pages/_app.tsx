@@ -1,4 +1,5 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
+import { VisitPricePreviewBar } from '@/modules/visitPricePreview/visitPricePreview';
 import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
 import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
@@ -263,6 +264,7 @@ function MyApp(props: AppProps) {
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
                 <FloatingBottomNavigation />
+                <VisitPricePreviewBar />
                 </GlobalAudioHost>
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
