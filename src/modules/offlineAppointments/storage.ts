@@ -23,6 +23,10 @@ export interface OfflineAppointment {
   patientName: string;
   description: string;
   isOnline: boolean;
+  /** Doctor's user id (key of the cached photo). */
+  doctorUserId?: string;
+  /** Doctor's photo as a data URL, so it shows with no internet. */
+  avatar?: string;
 }
 
 export interface OfflineAppointmentsSnapshot {
@@ -34,7 +38,7 @@ export interface OfflineAppointmentsSnapshot {
 
 const text = (value: unknown) => (value == null ? '' : String(value).trim());
 
-export const toOfflineAppointment = (book: any, expertise: string): OfflineAppointment => ({
+export const toOfflineAppointment = (book: any, expertise: string, photo?: { userId: string; avatar?: string }): OfflineAppointment => ({
   id: text(book?.book_id),
   trackingCode: text(book?.ref_id),
   timestamp: Number(book?.from) || 0,
@@ -51,6 +55,8 @@ export const toOfflineAppointment = (book: any, expertise: string): OfflineAppoi
   patientName: `${text(book?.patient_info?.name)} ${text(book?.patient_info?.family)}`.trim(),
   description: text(book?.comment),
   isOnline: book?.center?.id === '5532',
+  doctorUserId: photo?.userId,
+  avatar: photo?.avatar,
 });
 
 export const saveOfflineAppointments = (snapshot: OfflineAppointmentsSnapshot) => {

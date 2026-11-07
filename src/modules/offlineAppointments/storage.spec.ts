@@ -39,6 +39,12 @@ describe('offline appointments storage', () => {
     });
   });
 
+  it('keeps the doctor photo next to the appointment', () => {
+    const record = toOfflineAppointment({ book_id: 1 }, '', { userId: '77', avatar: 'data:image/jpeg;base64,AAA' });
+    expect(record.doctorUserId).toBe('77');
+    expect(record.avatar).toBe('data:image/jpeg;base64,AAA');
+  });
+
   it('does not store the national code or phone number', () => {
     const record = toOfflineAppointment({ patient_info: { national_code: '0012345678', cell: '09120000000' } }, '');
     expect(JSON.stringify(record)).not.toContain('0012345678');

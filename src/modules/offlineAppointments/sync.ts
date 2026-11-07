@@ -1,10 +1,31 @@
 import { getBooks } from '@/common/apis/services/booking/getBooks';
 import { getDoctorExpertise } from '@/common/apis/services/doctor/getDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
-import { saveOfflineAppointments, toOfflineAppointment } from './storage';
+import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
+import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
+import { readOfflineAppointments, saveOfflineAppointments, toOfflineAppointment } from './storage';
 
 const MAX_PAGES = 3;
 const MIN_INTERVAL_MS = 60 * 1000;
+
+const blobToDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+
+/** Doctor photo as a data URL (the thumbs are ~2 KB). Undefined when it cannot be fetched. */
+const fetchAvatar = async (userId: string): Promise<string | undefined> => {
+  try {
+    const response = await fetch(picUserImageUrl(userId), { mode: 'cors' });
+    if (!response.ok) return undefined;
+    return await blobToDataUrl(await response.blob());
+  } catch {
+    return undefined;
+  }
+};
 
 let lastSyncAt = 0;
 let inFlight: Promise<void> | null = null;
@@ -53,10 +74,38 @@ export const syncOfflineAppointments = (userId: string, { force = false } = {}) 
         }
       }),
     );
+
+    // Doctor photos: reuse the ones already on the device, fetch only the missing ones.
+    const previous = readOfflineAppointments();
+    const avatarByUser = new Map<string, string>();
+    previous?.appointments.forEach(a => a.doctorUserId && a.avatar && avatarByUser.set(a.doctorUserId, a.avatar));
+    const userIdByBook = new Map<string, string>();
+    await Promise.all(
+      books.map(async book => {
+        try {
+          const doctor = await getAppointmentDoctor(String(book.book_id));
+          if (doctor?.user_id != null && doctor.user_id !== '') userIdByBook.set(String(book.book_id), String(doctor.user_id));
+        } catch {
+          // no photo for this one
+        }
+      }),
+    );
+    await Promise.all(
+      Array.from(new Set(userIdByBook.values()))
+        .filter(uid => !avatarByUser.has(uid))
+        .map(async uid => {
+          const avatar = await fetchAvatar(uid);
+          if (avatar) avatarByUser.set(uid, avatar);
+        }),
+    );
+
     saveOfflineAppointments({
       userId,
       savedAt: Date.now(),
-      appointments: books.map(book => toOfflineAppointment(book, expertiseBySlug.get(book?.doctor_info?.slug) ?? '')),
+      appointments: books.map(book => {
+        const uid = userIdByBook.get(String(book.book_id));
+        return toOfflineAppointment(book, expertiseBySlug.get(book?.doctor_info?.slug) ?? '', uid ? { userId: uid, avatar: avatarByUser.get(uid) } : undefined);
+      }),
     });
     lastSyncAt = Date.now();
   })()
