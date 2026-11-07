@@ -791,7 +791,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           )}
         </button>
         <Button
-          disabled={disabled || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
+          // the opt-in visit-price preview shows a sample invoice: never charge the real amount under it
+          disabled={disabled || previewAmount !== null || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
           onClick={() => {
             // «ویزیت آنلاین سازمانی» is shown to one account but not wired to a backend yet: nothing is booked.
             if (selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) {

@@ -17,6 +17,7 @@ import {
   SearchInsuranceBar,
   setSelectedPatient,
   sortByInPersonPrice,
+  useFactorPreviewAmount,
 } from './visitPricePreview';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -151,6 +152,49 @@ describe('booking steps (preview on)', () => {
     expect(stored.self.base).toBe('tamin');
     const { container } = render(<PriceTag p={sampleVisitPrice(slug)!} ins={stored.self} />);
     expect(container.querySelector('s')).not.toBeNull();
+  });
+
+  it('factor: another doctor\'s patient insurance is never used, and no doctor means no preview', async () => {
+    const slugs = Array.from({ length: 120 }, (_, i) => `dr-${i}`).filter(s => sampleVisitPrice(s)!.base.includes('tamin'));
+    const [a, b] = slugs;
+    window.localStorage.setItem('visit_price_preview_ins', JSON.stringify({ kid: { base: 'tamin', supp: 'none' } }));
+    setSelectedPatient('kid', a);
+    let amount: number | null = -1;
+    const Probe = ({ slug }: { slug?: string }) => {
+      amount = useFactorPreviewAmount(slug);
+      return null;
+    };
+    const r = render(<Probe slug={b} />);
+    await act(async () => {});
+    expect(amount).toBe(sampleVisitPrice(b)!.price); // priced as «بیمه آزاد», not the kid's Tamin at doctor A
+    r.rerender(<Probe />);
+    await act(async () => {});
+    expect(amount).toBeNull();
+  });
+
+  it('factor: choosing «پرداخت در مطب» makes the amount paid now 0', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places.length > 1)!;
+    let amount: number | null = -1;
+    const Probe = () => {
+      amount = useFactorPreviewAmount(slug);
+      return null;
+    };
+    render(
+      <>
+        <FactorPricePreview slug={slug} />
+        <Probe />
+      </>,
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByLabelText('پرداخت آنلاین'));
+    expect(amount).toBeGreaterThan(0);
+    fireEvent.click(screen.getByLabelText('پرداخت در مطب'));
+    expect(amount).toBe(0);
+  });
+
+  it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
+    expect(src).toMatch(/disabled=\{disabled \|\| previewAmount !== null/);
   });
 });
 

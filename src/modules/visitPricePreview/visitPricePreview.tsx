@@ -180,7 +180,7 @@ export interface PersonIns {
   base: BaseIns;
   supp: SuppIns;
 }
-type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns> };
+type Store = { selected?: string; slug?: string; place?: PayPlace; ins: Record<string, PersonIns> };
 let store: Store = { ins: {} };
 const listeners = new Set<() => void>();
 const LS_INS = 'visit_price_preview_ins';
@@ -365,14 +365,26 @@ export function CancellationPolicy({ p }: { p: VisitPrice }) {
 /** The factor page only exists when the visit is paid online, so an «office only» sample is shown as online here. */
 const factorPlaces = (p: VisitPrice): PayPlace[] => (p.places.includes('online') ? p.places : ['online']);
 
-/** What the patient pays online now on the factor page (toman), or null when the preview does not apply. */
+/**
+ * The factor page's doctor comes only from the book itself (no fallback to another page's doctor), and the
+ * patient picked on the booking page counts only when it was picked for this same doctor; otherwise the
+ * invoice is priced as «بیمه آزاد».
+ */
+function factorContext(st: Store, slugLike: unknown) {
+  const slug = normaliseSlug(slugLike);
+  const p = slug ? sampleVisitPrice(slug) : null;
+  const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] : undefined;
+  return { p, ins };
+}
+
+/** The sample amount paid online now on the factor page (toman; 0 when the patient chose the office), or null when the preview does not apply. */
 export function useFactorPreviewAmount(slugLike: unknown): number | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const p = sampleVisitPrice(slugLike || st.slug);
+  const { p, ins } = factorContext(st, slugLike);
   if (!on || !p) return null;
-  const ins = st.selected ? st.ins[st.selected] : undefined;
-  return personShare(p, ins).share;
+  const place = st.place && factorPlaces(p).includes(st.place) ? st.place : factorPlaces(p)[0];
+  return place === 'online' ? personShare(p, ins).share : 0;
 }
 
 /** Hook for the factor page: true when the preview invoice replaces the current one. */
@@ -383,12 +395,12 @@ export function useFactorPreviewOn(slugLike: unknown): boolean {
 export function FactorPricePreview({ slug: slugLike }: { slug?: unknown }) {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const p = sampleVisitPrice(slugLike || st.slug);
-  const [place, setPlace] = useState<PayPlace | null>(null);
+  const { p, ins } = factorContext(st, slugLike);
   if (!on || !p) return null;
   const places = factorPlaces(p);
-  const current = place ?? places[0];
-  const ins = st.selected ? st.ins[st.selected] : undefined;
+  const current = st.place && places.includes(st.place) ? st.place : places[0];
+  // kept in the store so the bottom bar's amount follows the choice
+  const setPlace = (m: PayPlace) => emit({ ...store, place: m });
   const { share, used } = personShare(p, ins);
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
     <div className={`flex items-center justify-between gap-2 ${cls}`}>
@@ -438,6 +450,9 @@ export function FactorPricePreview({ slug: slugLike }: { slug?: unknown }) {
         </div>
         <Text fontSize="xs" className="block text-slate-500">
           این مبلغ برای این نوبت ثابت است؛ اگر پزشک بعداً قیمتش را عوض کند، روی نوبت شما اثری ندارد.
+        </Text>
+        <Text fontSize="xs" className="block p-2 font-bold rounded-md text-amber-800 bg-amber-50">
+          این صورت‌حساب پیش‌نمایش با مبلغ نمونه است؛ در حالت پیش‌نمایش دکمهٔ پرداخت غیرفعال است.
         </Text>
       </div>
       <CancellationPolicy p={p} />
