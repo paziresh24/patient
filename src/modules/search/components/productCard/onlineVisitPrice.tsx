@@ -25,7 +25,9 @@ export function onlineVisitPriceLabel(
     /.*paziresh24\.com\/s.*/.test(href) ||
     /^https:\/\/www\.paziresh24\.com\/(?:\?.*)?$/.test(href) ||
     /.*apphome.*/.test(href) ||
-    /.*plasmic\.app.*/.test(href);
+    /.*plasmic\.app.*/.test(href) ||
+    // the visit-price preview host is not paziresh24.com; show the line there too so «امروز» matches production
+    process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW === '1';
   const freePriceRaw = item?.consult_services?.[0]?.free_price;
   if (showOnlineVisitPrice && freePriceRaw) {
     const freePriceRial = parseInt(String(freePriceRaw), 10);

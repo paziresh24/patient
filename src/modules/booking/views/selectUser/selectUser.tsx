@@ -17,6 +17,7 @@ import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
+import { PatientInsuranceLine, setSelectedPatient } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -107,6 +108,7 @@ export const SelectUser = (props: SelectUserProps) => {
 
   const handleSelectUser = (user: UserInfo, messengerType?: string) => {
     setUserSelected(user.id);
+    setSelectedPatient(user.id);
     onSelect({ ...user, ...(messengerType && { messengerType }) });
   };
 
@@ -132,6 +134,7 @@ export const SelectUser = (props: SelectUserProps) => {
         {(isLoading || isIdle) && <SubUserLoading />}
         {isSuccess && (
           <>
+            <div className="flex flex-col">
             <UserCard
               loading={loading}
               userId={userInfo.id ?? ''}
@@ -153,7 +156,10 @@ export const SelectUser = (props: SelectUserProps) => {
               onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
               identityNotice={selfCardGuard}
             />
+            <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} />
+            </div>
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
+              <div key={item.id} className="flex flex-col">
               <UserCard
                 loading={loading}
                 key={item.id}
@@ -172,6 +178,8 @@ export const SelectUser = (props: SelectUserProps) => {
                 editable
                 onTrack={onTrack}
               />
+              <PatientInsuranceLine slug={router.query?.slug} userId={item.id} nationalCode={item.national_code} />
+              </div>
             ))}
           </>
         )}
