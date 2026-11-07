@@ -192,6 +192,8 @@ export const Factor = (props: FactorProps) => {
 
   return (
     <div className="flex flex-col space-y-2 md:space-y-5">
+      {/* opt-in visit-price preview: what is paid comes first, then how */}
+      {visitPricePreview && <FactorPricePreview slug={previewSlug} />}
       <PaymentMethods
         paymentMethods={paymentMethods}
         additionalContent={additionalContent}
@@ -207,7 +209,6 @@ export const Factor = (props: FactorProps) => {
           errorMessage={discountErrorMessage}
         />
       )}
-      {visitPricePreview && <FactorPricePreview slug={previewSlug} />}
       <div className={clsx('flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card', { hidden: visitPricePreview })}>
         <Invoice
           serviceFeeText={centerId === CENTERS.CONSULT ? 'کارمزد خدمات آنلاین' : 'مالیات و کارمزد خدمات آنلاین'}
