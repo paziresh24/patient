@@ -442,7 +442,7 @@ export function FactorPricePreview({ slug: slugLike }: { slug?: unknown }) {
     </div>
   );
   return (
-    <div className="flex flex-col gap-3" data-testid="visit-price-factor">
+    <div className="flex flex-col gap-3 pb-28 md:pb-0" data-testid="visit-price-factor">
       <div className="flex flex-col px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card">
         <Text fontWeight="bold">صورت‌حساب ویزیت</Text>
         {row('هزینهٔ ویزیت (تعیین‌شده توسط پزشک)', <TomanPrice>{fa(p.price)}</TomanPrice>)}
