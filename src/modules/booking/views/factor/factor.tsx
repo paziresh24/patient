@@ -193,7 +193,7 @@ export const Factor = (props: FactorProps) => {
   return (
     <div className="flex flex-col space-y-2 md:space-y-5">
       {/* opt-in visit-price preview: what is paid comes first, then how */}
-      {visitPricePreview && <FactorPricePreview slug={previewSlug} />}
+      {visitPricePreview && <FactorPricePreview slug={previewSlug} rules={rules} />}
       <PaymentMethods
         paymentMethods={paymentMethods}
         additionalContent={additionalContent}

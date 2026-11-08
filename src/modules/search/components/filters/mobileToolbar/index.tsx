@@ -1,3 +1,4 @@
+import { SearchInsuranceChip } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { Fragment } from '@/common/fragment';
@@ -13,7 +14,12 @@ export const MobileToolbar = () => {
     changeRoute({ params: { city: searchCity?.en_slug }, overWrite: true });
   };
   return (
-    <div className="md:hidden w-full">
+    <div className="md:hidden w-full flex items-center">
+      {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, in this same row */}
+      <span className="contents [&>button]:ms-3">
+        <SearchInsuranceChip />
+      </span>
+      <div className="flex-1 min-w-0">
       <Fragment
         name="FilterRow"
         props={{
@@ -33,6 +39,7 @@ export const MobileToolbar = () => {
           isLanding: isLanding,
         }}
       />
+      </div>
     </div>
   );
 };
