@@ -26,6 +26,7 @@ import { compactTopTitle } from '@/modules/search/components/productCard/topTitl
 import Text from '@/common/components/atom/text/text';
 import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
+import { CENTERS } from '@/common/types/centers';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'visit_price_preview';
@@ -348,6 +349,18 @@ export function personShare(p: VisitPrice, ins?: PersonIns) {
 }
 
 /** The account holder's own insurance (entered on the patient step) — what search and the profile price with. */
+/**
+ * What the automatic insurance inquiry found for a person (sample): the flow inquires everyone it does not know
+ * yet, so on the patient step most people already carry a base insurer and some a supplementary one
+ * (owner 2026-11-08). The patient's own choice always wins.
+ */
+export function inquiredIns(personId: unknown): PersonIns {
+  const h = hash(`ins:${String(personId ?? '')}`);
+  const bases: BaseIns[] = ['tamin', 'salamat', 'tamin', 'salamat', 'mosalah', 'tamin', 'salamat', 'none'];
+  const supps: SuppIns[] = ['none', 'day', 'iran', 'none', 'atieh-sazan-hafez', 'dana', 'asia', 'parsian'];
+  return { base: bases[h % bases.length], supp: supps[(h >>> 5) % supps.length] };
+}
+
 export function useViewerIns(): PersonIns | undefined {
   const st = usePreviewStore();
   return st.ins[SELF];
@@ -435,24 +448,79 @@ type BoxKind = 'online' | 'office';
    the preview card asks the profile to bring that box into view once (this tab only). */
 const SS_TO_PRESENCE = 'visit_price_preview_to_presence';
 
+type TapCenter = { id: string; name: string; address?: string; user_center_id?: string };
+
+/** The booking link the profile's in-person button builds: centre, and the service when there is only one. */
+async function bookingHref(slug: string, center: TapCenter): Promise<string> {
+  const base = `/booking/${encodeURIComponent(slug)}?centerId=${encodeURIComponent(center.id)}`;
+  try {
+    // loaded on tap only: the API client is heavy and the card renders everywhere
+    const { getDoctorCenterServices } = await import('@/common/apis/services/doctor/getDoctorCenterServices');
+    const { mapDoctorCenterServices, isBookableMappedCenterService, isInvalidProfileServiceId } = await import(
+      '@/modules/booking/functions/mapDoctorCenterServices'
+    );
+    const services = mapDoctorCenterServices(await getDoctorCenterServices(slug, center.id), center.user_center_id).filter(
+      s => isBookableMappedCenterService(s) && !isInvalidProfileServiceId(s.id),
+    );
+    return services.length === 1 ? `${base}&serviceId=${encodeURIComponent(String(services[0].id))}` : base;
+  } catch {
+    return base;
+  }
+}
+
+/**
+ * The search card's in-person button skips the profile (owner 2026-11-08) but keeps the profile button's steps:
+ * one in-person centre → straight to booking at that centre (and its service when it has one); several → the
+ * same «انتخاب مرکز درمانی» sheet first. The online-visit centre never counts.
+ */
 function BookingTapMark({ slug }: { slug: unknown }) {
   const ref = useRef<HTMLSpanElement>(null);
+  const [centers, setCenters] = useState<TapCenter[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const go = async (s: string, c: TapCenter) => {
+    setBusy(true);
+    Router.push(await bookingHref(s, c));
+  };
   useEffect(() => {
     const box = ref.current?.closest('.vpp-box');
     if (!box) return;
-    const onTap = (e: Event) => {
+    const onTap = async (e: Event) => {
       if (!(e.target as Element)?.closest?.('a')) return;
       const s = normaliseSlug(slug);
       if (!s) return;
-      // the in-person button goes straight to booking; the profile is skipped (owner 2026-11-08)
       e.preventDefault();
       e.stopPropagation();
-      Router.push(`/booking/${encodeURIComponent(s)}/`);
+      const { getDoctorCenters } = await import('@/common/apis/services/doctor/getDoctorCenters');
+      const list = (await getDoctorCenters(s)).filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+      if (list.length === 0) return void Router.push(`/booking/${encodeURIComponent(s)}`);
+      if (list.length === 1) return void go(s, list[0]);
+      setCenters(list);
     };
     box.addEventListener('click', onTap, true);
     return () => box.removeEventListener('click', onTap, true);
   }, [slug]);
-  return <span ref={ref} hidden />;
+  const s = normaliseSlug(slug);
+  return (
+    <>
+      <span ref={ref} hidden />
+      <Modal name="vpp-centers" title="انتخاب مرکز درمانی" isOpen={!!centers} onClose={() => setCenters(null)}>
+        <div className="flex flex-col gap-2 pb-4" data-testid="vpp-centers">
+          {(centers ?? []).map(c => (
+            <button
+              key={c.id}
+              type="button"
+              disabled={busy}
+              className="flex flex-col items-start gap-1 p-3 text-start border border-solid rounded-lg border-slate-200"
+              onClick={() => s && go(s, c)}
+            >
+              <span className="text-sm font-bold text-primary">{c.name}</span>
+              {c.address && <span className="text-xs text-slate-500">{c.address}</span>}
+            </button>
+          ))}
+        </div>
+      </Modal>
+    </>
+  );
 }
 
 /** On the profile, right after the in-person box: scrolls that box into view when the visitor came from its card. */
@@ -739,7 +807,7 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
 function factorContext(st: Store, slugLike: unknown) {
   const slug = normaliseSlug(slugLike);
   const p = slug ? sampleVisitPrice(slug) : null;
-  const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] : undefined;
+  const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] ?? inquiredIns(st.selected) : undefined;
   return { p, ins, office: !!p && p.places[0] === 'office' };
 }
 
@@ -1056,9 +1124,16 @@ function InsurancePicker({
       .replace(/ك/g, 'ک')
       .replace(/^بیمه\s*/, '')
       .trim();
-  const rows = SUPP_CATALOG.filter(([, n]) => !q.trim() || norm(n).includes(norm(q))).sort(
-    (x, y) => Number(y[0] === value.supp) - Number(x[0] === value.supp),
-  );
+  // the list keeps its order: a pick stays where it was and is highlighted (owner 2026-11-08: it jumped away)
+  const rows = SUPP_CATALOG.filter(([, n]) => !q.trim() || norm(n).includes(norm(q)));
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // opened with a supplementary insurer already set: show it, without moving the page
+    const list = listRef.current;
+    const sel = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.clientHeight / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const tile = (active: boolean) =>
     `flex flex-col items-center justify-center gap-1 p-2 text-[11px] leading-4 text-center border border-solid rounded-lg ${
       active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white text-slate-700'
@@ -1104,7 +1179,7 @@ function InsurancePicker({
           aria-label="جست‌وجوی بیمهٔ تکمیلی"
           className="w-full px-3 py-2 mb-1 text-sm border border-solid rounded-lg outline-none border-slate-200 focus:border-primary"
         />
-        <div className="overflow-y-auto max-h-[220px] -mx-1 px-1" role="listbox" aria-label="بیمهٔ تکمیلی">
+        <div ref={listRef} className="overflow-y-auto max-h-[220px] -mx-1 px-1" role="listbox" aria-label="بیمهٔ تکمیلی">
           {!q.trim() && (
             <button
               type="button"
@@ -1257,7 +1332,8 @@ export function PatientInsuranceLine({
   if (!on || userId == null) return null;
   const id = String(userId);
   // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
-  const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined);
+  // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
+  const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? inquiredIns(id);
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
@@ -1316,7 +1392,10 @@ export function PatientInsuranceLine({
               </button>
             )}
           </div>
-          {open && <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />}
+          {/* a sheet of its own: one button at a time, never under the step's «ادامه» (owner 2026-11-08) */}
+          <Modal name="vpp-patient-insurance" title="بیمهٔ مراجعه‌کننده" isOpen={open} onClose={() => setOpen(false)}>
+            <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />
+          </Modal>
         </div>
       )}
     </div>
@@ -1332,7 +1411,7 @@ export function SelectStepPayable({ slug }: { slug?: unknown }) {
   const st = usePreviewStore();
   const p = sampleVisitPrice(slug);
   if (!on || !p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
-  const ins = st.ins[st.selected];
+  const ins = st.ins[st.selected] ?? inquiredIns(st.selected);
   return (
     <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
       <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
