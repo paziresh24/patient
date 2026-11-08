@@ -2630,7 +2630,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox__ybVvU,
-                        $props.actionPrice ? "!pt-2 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
+                        $props.actionPrice ? "!pt-1.5 !-mt-1 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
                         {
                           [sty.freeBox_5StarRatingMode3__5StarA__ybVvUfZd0]:
                             hasVariant($state, "_5StarRatingMode3", "_5StarA")
@@ -2903,7 +2903,7 @@ function PlasmicProductCard__RenderFunc(props: {
                   className={classNames(
                     projectcss.all,
                     sty.oldActionButtonsHorizontalStack,
-                    $props.actionPrice ? "!pt-2 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
+                    $props.actionPrice ? "!pt-1.5 !-mt-1 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
                     {
                       [sty.oldActionButtonsHorizontalStack_5StarRatingMode3__5StarA]:
                         hasVariant($state, "_5StarRatingMode3", "_5StarA")
@@ -2976,7 +2976,7 @@ function PlasmicProductCard__RenderFunc(props: {
                               projectcss.span,
                               projectcss.__wab_text,
                               sty.span__mY5Gg,
-                              $props.actionPrice ? "vpp-badge !w-auto !max-w-full !self-start !h-6 !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
+                              $props.actionPrice ? "vpp-badge !w-auto ![container-type:normal] [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!rounded-none [&>div]:!border-0 [&_.top-title-optional]:!hidden !max-w-full !self-start !h-[22px] [&:has(>div:empty)]:!border-transparent [&:has(>div:empty)]:!bg-transparent !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
                             )}
                           >
                             <div
@@ -3215,7 +3215,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                     projectcss.span,
                                     projectcss.__wab_text,
                                     sty.span__dqNWz,
-                              $props.actionPrice ? "vpp-badge !w-auto !max-w-full !self-start !h-6 !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
+                              $props.actionPrice ? "vpp-badge !w-auto ![container-type:normal] [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!rounded-none [&>div]:!border-0 [&_.top-title-optional]:!hidden !max-w-full !self-start !h-[22px] [&:has(>div:empty)]:!border-transparent [&:has(>div:empty)]:!bg-transparent !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
                                   )}
                                 >
                                   <div

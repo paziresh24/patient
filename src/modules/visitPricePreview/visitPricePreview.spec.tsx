@@ -83,7 +83,7 @@ describe('visit price preview flag', () => {
     const badgeRow = online.container.querySelector('[data-vpp-badge]')!;
     expect(badgeRow.textContent).toBe('');
     expect(badgeRow.className).toMatch(/h-\[22px\]/);
-    expect(online.container.querySelector('[data-vpp-action-price] > span:last-child')!.className).toMatch(/min-h-\[40px\]/);
+    expect(online.container.querySelector('[data-vpp-action-price] > span:last-child')!.className).toMatch(/min-h-\[36px\]/);
   });
 
   it('card boxes, older card stack: the card draws its own badge, the preview never draws a second one', () => {
@@ -244,7 +244,7 @@ describe('booking steps (preview on)', () => {
   });
 
   it('factor: one price line without insurance; notes in one grey box, one short line each; long texts behind «جزئیات»', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     window.localStorage.setItem('visit_price_preview_ins', '{}');
     render(<FactorPricePreview slug={slug} rules={['<b>همراه داشتن مدارک قبلی الزامی است</b>', 'قانون دوم مطب']} />);
     await act(async () => {});
@@ -266,7 +266,7 @@ describe('booking steps (preview on)', () => {
   });
 
   it('factor: with an insurance, the cover and the amount to pay are shown', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
     // the patient picked on the booking page, with Tamin, for this same doctor
     render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" selected />);
     await act(async () => {});
@@ -306,7 +306,7 @@ describe('booking steps (preview on)', () => {
   });
 
   it('factor: another doctor\'s patient insurance is never used, and no doctor means no preview', async () => {
-    const slugs = Array.from({ length: 120 }, (_, i) => `dr-${i}`).filter(s => sampleVisitPrice(s)!.base.includes('tamin'));
+    const slugs = Array.from({ length: 120 }, (_, i) => `dr-${i}`).filter(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'));
     const [a, b] = slugs;
     window.localStorage.setItem('visit_price_preview_ins', JSON.stringify({ kid: { base: 'tamin', supp: 'none' } }));
     setSelectedPatient('kid', a);
@@ -323,6 +323,44 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBeNull();
   });
 
+
+  it('factor: the patient\'s accepted insurance shows as a cover row and lowers the amount to pay', async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const p = sampleVisitPrice(slug)!;
+    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" selected />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getAllByText('تامین اجتماعی').slice(-1)[0]);
+    setSelectedPatient('u-cover', slug);
+    container.remove();
+    let amount: number | null = -1;
+    const Probe = () => {
+      amount = useFactorPreviewAmount(slug);
+      return null;
+    };
+    render(
+      <>
+        <FactorPricePreview slug={slug} />
+        <Probe />
+      </>,
+    );
+    await act(async () => {});
+    const box = screen.getByTestId('visit-price-factor');
+    expect(box.textContent).toMatch(/پوشش تامین اجتماعی/);
+    expect(amount).toBe(p.price - p.baseCover);
+  });
+
+  it('factor: a doctor paid in the office gets no preview invoice (no factor in the real flow)', async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-office-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    let amount: number | null = -1;
+    const Probe = () => {
+      amount = useFactorPreviewAmount(slug);
+      return null;
+    };
+    render(<Probe />);
+    await act(async () => {});
+    expect(amount).toBeNull();
+  });
 
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');

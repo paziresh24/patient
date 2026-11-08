@@ -171,7 +171,7 @@ export const fa = (n: number) =>
     .replace(/\B(?=(\d{3})+(?!\d))/g, '٬')
     .replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
 const placeText: Record<PayPlace, string> = { online: 'پرداخت آنلاین', office: 'پرداخت در مطب' };
-/** «پرداخت آنلاین یا در مطب» — one «پرداخت», so it fits a phone-width card. */
+/** The one payment place the doctor set: «پرداخت آنلاین» or «پرداخت در مطب». */
 export const placesText = (places: PayPlace[]) => placeText[places[0]];
 
 /* ---------- per-person insurance (entered by the patient, kept for this preview only) ---------- */
@@ -383,10 +383,10 @@ function ActionBox({
       <BoxHeader kind={kind} />
       <span className="flex flex-col items-start w-full gap-1 text-start" data-vpp-action-price="">
         {!legacy && <BoxBadge html={badge} dot={kind === 'online'} />}
-        <span className="relative flex flex-col items-start w-full mt-1 min-h-[40px]">
+        <span className="relative flex flex-col items-start w-full mt-1 min-h-[36px]">
           {price ? (
             <>
-              <span className="text-base font-bold leading-6 text-slate-900">{price}</span>
+              <span className="text-base font-bold leading-5 text-slate-900">{price}</span>
               {/* the whole sentence, never cut with «…» */}
               <span className="text-xs font-medium leading-4 whitespace-normal text-slate-600">{terms}</span>
             </>
@@ -408,9 +408,10 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
+    // capture phase: any tap anywhere (another card's «i» too) closes this one first
     const close = () => setOpen(false);
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
+    document.addEventListener('pointerdown', close, true);
+    return () => document.removeEventListener('pointerdown', close, true);
   }, [open]);
   const hasIns = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
   return (
@@ -421,7 +422,8 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
           type="button"
           aria-label="چرا این قیمت؟"
           aria-expanded={open}
-          className="flex items-center justify-center w-5 h-5 text-slate-500"
+          className="relative flex items-center justify-center w-5 h-5 text-slate-500 before:absolute before:-inset-2.5 before:content-['']"
+          onPointerDown={e => e.stopPropagation()}
           onClick={e => {
             e.preventDefault();
             e.stopPropagation();
@@ -434,7 +436,7 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
       {open && ins && (
         <span
           role="tooltip"
-          className="absolute inset-x-0 z-10 p-2 mb-1 text-[11px] font-normal leading-5 text-white rounded-lg shadow-lg bottom-full bg-slate-800 whitespace-normal"
+          className="absolute end-0 z-10 w-[200px] p-2 mb-1 text-[11px] font-normal leading-5 text-white rounded-lg shadow-lg bottom-full bg-slate-800 whitespace-normal"
         >
           {insuranceNote(p, ins)}
         </span>
@@ -534,7 +536,9 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
  */
 function factorContext(st: Store, slugLike: unknown) {
   const slug = normaliseSlug(slugLike);
-  const p = slug ? sampleVisitPrice(slug) : null;
+  const sample = slug ? sampleVisitPrice(slug) : null;
+  // a doctor paid in the office has no factor in the real flow (booking goes to the receipt): no preview invoice
+  const p = sample && sample.places[0] === 'online' ? sample : null;
   const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] : undefined;
   return { p, ins };
 }
@@ -553,11 +557,11 @@ export function useFactorPreviewOn(slugLike: unknown): boolean {
   return useFactorPreviewAmount(slugLike) !== null;
 }
 
-const stripTags = (html: string) =>
-  String(html)
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/** The doctor's rule as one plain line: tags out, entities decoded (DOMParser runs no script and loads nothing). */
+const plainText = (html: string) => {
+  const text = new DOMParser().parseFromString(String(html), 'text/html').body.textContent ?? '';
+  return text.replace(/\s+/g, ' ').trim();
+};
 
 function Note({ icon, children, onMore }: { icon: 'check' | 'info'; children: React.ReactNode; onMore?: () => void }) {
   return (
@@ -623,7 +627,7 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
         </Note>
         {rules.length > 0 && (
           <Note icon="info" onMore={() => setSheet('rules')}>
-            {stripTags(rules[0])}
+            {plainText(rules[0])}
           </Note>
         )}
         <Note icon="info">مبلغ نمونه؛ پرداخت غیرفعال</Note>
@@ -819,7 +823,7 @@ export function PatientInsuranceLine({
                     <span aria-hidden className="font-bold">
                       {it.accepted ? '✓' : '✕'}
                     </span>
-                    <span className={it.accepted ? '' : 'line-through'}>{it.label}</span>
+                    <span>{it.label}</span>
                     <span className="sr-only">{it.accepted ? 'طرف قرارداد پزشک' : 'عدم قرارداد'}</span>
                   </span>
                 ))
