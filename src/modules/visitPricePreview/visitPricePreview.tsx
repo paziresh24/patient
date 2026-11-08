@@ -146,6 +146,20 @@ const CANCEL_POLICIES = [
   },
 ];
 
+/* For trying both factor forms on any doctor: ?vpp_place=online|office (this tab only), ?vpp_place=0 drops it. */
+const SS_PLACE = 'visit_price_preview_place';
+function placeOverride(): PayPlace | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const m = window.location.search.match(/[?&]vpp_place=(online|office|0)(?:&|$)/);
+    if (m) m[1] === '0' ? sessionStorage.removeItem(SS_PLACE) : sessionStorage.setItem(SS_PLACE, m[1]);
+    const v = sessionStorage.getItem(SS_PLACE);
+    return v === 'online' || v === 'office' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Sample price for one doctor; null when there is nothing to seed it with. */
 export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   const slug = normaliseSlug(slugLike);
@@ -158,7 +172,7 @@ export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   const suppSets: SuppIns[][] = [['dey', 'iran'], ['atieh'], [], ['dey', 'iran', 'atieh']];
   return {
     price,
-    places: placeSets[(h >>> 4) % placeSets.length],
+    places: (o => (o ? [o] : placeSets[(h >>> 4) % placeSets.length]))(placeOverride()),
     base: baseSets[(h >>> 6) % baseSets.length],
     supp: suppSets[(h >>> 8) % suppSets.length],
     baseCover: 135_000,
@@ -472,7 +486,7 @@ function insuranceNote(p: VisitPrice, ins: PersonIns) {
   return `این پزشک با ${mine} قرارداد ندارد؛ ویزیت آزاد ${fa(p.price)} تومان است.`;
 }
 
-export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
+export function BookingPrice({ p, ins, anchored }: { p: VisitPrice; ins?: PersonIns; anchored?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -483,7 +497,8 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
   }, [open]);
   const hasIns = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
   return (
-    <span className="inline-flex items-center gap-1">
+    // anchored: the tooltip sits on this price itself (profile, patient card); on the search card it spans the box
+    <span className={`inline-flex items-center gap-1 ${anchored ? 'relative' : ''}`}>
       <PriceTag p={p} ins={ins} />
       {hasIns && (
         <button
@@ -504,7 +519,10 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
       {open && ins && (
         <span
           role="tooltip"
-          className="absolute end-0 z-10 w-[200px] p-2 mb-1 text-[11px] font-normal leading-5 text-white rounded-lg shadow-lg bottom-full bg-slate-800 whitespace-normal"
+          className={`absolute end-0 z-10 w-[220px] p-2 text-[11px] font-normal leading-5 text-white rounded-lg shadow-lg bg-slate-800 whitespace-normal ${
+            // anchored prices sit at the top of their block (profile header): open below them
+            anchored ? 'top-full mt-1' : 'bottom-full mb-1'
+          }`}
         >
           {insuranceNote(p, ins)}
         </span>
@@ -574,7 +592,7 @@ export function cardActionPrice(
     // the older stack keeps drawing its badge (it may come from another source), restyled by the card
     const legacy = stack === 'legacy';
     const badge = !legacy && b?.top_title ? compactTopTitle(b.top_title) : '';
-    if (isOnlineAction(b)) return <ActionBox kind="online" badge={badge} price={online} terms="پرداخت آنلاین" legacy={legacy} />;
+    if (isOnlineAction(b)) return <ActionBox kind="online" badge={badge} price={online} terms="" legacy={legacy} />;
     if (isBookingAction(b) && p)
       return (
         <ActionBox
@@ -602,7 +620,7 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
   ];
   if (hasIns) lines.push(insuranceNote(p, ins!));
   if (p.places[0] === 'online') lines.push(`قوانین لغو: ${p.cancel.short}`);
-  return { hint: <PriceTag p={p} ins={ins} />, lines };
+  return { hint: <BookingPrice p={p} ins={ins} anchored />, lines };
 }
 
 /* ---------- factor (payment) page: everything about money, insurance and cancellation ---------- */
@@ -957,7 +975,7 @@ export function PatientInsuranceLine({
             <div className="flex items-center justify-between gap-2">
               <Text fontSize="sm">مبلغ قابل پرداخت:</Text>
               <Text fontSize="sm" fontWeight="bold">
-                <PriceTag p={p} ins={ins} />
+                <BookingPrice p={p} ins={ins} anchored />
               </Text>
             </div>
           )}
