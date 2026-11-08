@@ -1,3 +1,4 @@
+import { SearchInsuranceChip } from '@/modules/visitPricePreview/visitPricePreview';
 import Button from '@/common/components/atom/button';
 import Chips from '@/common/components/atom/chips';
 import Divider from '@/common/components/atom/divider';
@@ -9,7 +10,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
-import { MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
+import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
@@ -249,7 +250,11 @@ export const MobileRowFilter = () => {
     <>
       <div className="px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll">
         {navFilters.map((item, index) => (
-          <FilterChip key={index} {...item} />
+          <Fragment key={index}>
+            <FilterChip {...item} />
+            {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
+            {index === 0 && <SearchInsuranceChip />}
+          </Fragment>
         ))}
       </div>
       <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
@@ -274,7 +279,12 @@ export const MobileRowFilter = () => {
           </div>
         </div>
       </Modal>
-      <Modal name="filter-2" title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'} {...categoryModalProps} fullScreen>
+      <Modal
+        name="filter-2"
+        title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
+        {...categoryModalProps}
+        fullScreen
+      >
         <div className="pb-36">
           <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} />
         </div>

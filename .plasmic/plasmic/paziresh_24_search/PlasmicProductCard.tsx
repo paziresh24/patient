@@ -115,7 +115,7 @@ export type PlasmicProductCard__ArgsType = {
   subTitle?: string;
   address?: string;
   price?: React.ReactNode;
-  actionPrice?: (actionButton: any) => React.ReactNode;
+  actionPrice?: (actionButton: any, stack?: "legacy") => React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -193,7 +193,7 @@ export interface DefaultProductCardProps {
   subTitle?: string;
   address?: string;
   price?: React.ReactNode;
-  actionPrice?: (actionButton: any) => React.ReactNode;
+  actionPrice?: (actionButton: any, stack?: "legacy") => React.ReactNode;
   avatarSrc?: string;
   rateCount?: number;
   satisfactionPercent?: number;
@@ -2630,6 +2630,7 @@ function PlasmicProductCard__RenderFunc(props: {
                       className={classNames(
                         projectcss.all,
                         sty.freeBox__ybVvU,
+                        $props.actionPrice ? "!pt-1.5 !-mt-1 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
                         {
                           [sty.freeBox_5StarRatingMode3__5StarA__ybVvUfZd0]:
                             hasVariant($state, "_5StarRatingMode3", "_5StarA")
@@ -2677,14 +2678,14 @@ function PlasmicProductCard__RenderFunc(props: {
                                   projectcss.all,
                                   sty.freeBox__mf4Qz,
                                   $props.actionPrice
-                                    ? "vpp-box !self-stretch !p-3 !rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    ? "vpp-box !self-stretch !items-stretch !gap-1 !p-2 !rounded-xl !border !border-solid !border-[#bfcdfd] !bg-[#f8fafc] [&>*:last-child]:mt-auto"
                                     : undefined
                                 )}
                                 key={currentIndex}
                               >
                                 {(() => {
                                   try {
-                                    return compactTopTitle(actionButton.top_title);
+                                    return !$props.actionPrice && compactTopTitle(actionButton.top_title);
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -2902,6 +2903,7 @@ function PlasmicProductCard__RenderFunc(props: {
                   className={classNames(
                     projectcss.all,
                     sty.oldActionButtonsHorizontalStack,
+                    $props.actionPrice ? "!pt-1.5 !-mt-1 !border-0 !border-t !border-solid !border-[#f1f5f9]" : undefined,
                     {
                       [sty.oldActionButtonsHorizontalStack_5StarRatingMode3__5StarA]:
                         hasVariant($state, "_5StarRatingMode3", "_5StarA")
@@ -2931,7 +2933,7 @@ function PlasmicProductCard__RenderFunc(props: {
                           projectcss.all,
                           sty.freeBox__xozVc,
                           $props.actionPrice
-                                    ? "vpp-box !self-stretch !p-3 !rounded-xl !border !border-solid !border-slate-200 [&>*:last-child]:mt-auto"
+                                    ? "vpp-box !self-stretch !items-stretch !gap-1 !p-2 !rounded-xl !border !border-solid !border-[#bfcdfd] !bg-[#f8fafc] [&>*:last-child]:mt-auto"
                                     : undefined
                         )}
                         key={currentIndex}
@@ -2973,7 +2975,8 @@ function PlasmicProductCard__RenderFunc(props: {
                               projectcss.all,
                               projectcss.span,
                               projectcss.__wab_text,
-                              sty.span__mY5Gg
+                              sty.span__mY5Gg,
+                              $props.actionPrice ? "vpp-badge !w-auto ![container-type:normal] [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!rounded-none [&>div]:!border-0 [&_.top-title-optional]:!hidden !max-w-full !self-start !h-[22px] [&:has(>div:empty)]:!border-transparent [&:has(>div:empty)]:!bg-transparent !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
                             )}
                           >
                             <div
@@ -3211,7 +3214,8 @@ function PlasmicProductCard__RenderFunc(props: {
                                     projectcss.all,
                                     projectcss.span,
                                     projectcss.__wab_text,
-                                    sty.span__dqNWz
+                                    sty.span__dqNWz,
+                              $props.actionPrice ? "vpp-badge !w-auto ![container-type:normal] [&>div]:!bg-transparent [&>div]:!p-0 [&>div]:!rounded-none [&>div]:!border-0 [&_.top-title-optional]:!hidden !max-w-full !self-start !h-[22px] [&:has(>div:empty)]:!border-transparent [&:has(>div:empty)]:!bg-transparent !px-2 !flex !items-center !overflow-hidden !whitespace-nowrap !rounded-md !border !border-solid !border-slate-300 !bg-white !text-[11px] !text-slate-600 [&_b]:!font-bold [&_b]:!text-primary" : undefined
                                   )}
                                 >
                                   <div
@@ -3305,7 +3309,7 @@ function PlasmicProductCard__RenderFunc(props: {
                           </div>
                         ) : null}
                         {/* opt-in visit-price preview: this service's price and payment terms, between its badge and its button */}
-                        {$props.actionPrice?.(actionButton) ?? null}
+                        {$props.actionPrice?.(actionButton, "legacy") ?? null}
                         <Button
                           children2={
                             <React.Fragment>
