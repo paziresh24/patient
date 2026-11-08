@@ -170,7 +170,7 @@ export interface VisitPrice {
   base: BaseIns[]; // accepted basic insurances
   supp: SuppIns[]; // accepted supplementary insurances
   baseCover: number; // toman the accepted basic insurance pays
-  cancel: { hours: number; rules: string[] };
+  cancel: { hours: number; self: string };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -196,15 +196,16 @@ function hash(s: string): number {
 }
 
 // plain, human wording (owner 2026-11-08); the doctor-cancels line comes first, it reassures
-const DOCTOR_CANCELS = 'پزشک لغو کند یا نیاید: کل پولتان برمی‌گردد';
+// the owner's own wording (2026-11-08)
+const DOCTOR_CANCELS = 'بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.';
 const CANCEL_POLICIES = [
   {
     hours: 24,
-    rules: ['تا ۲۴ ساعت قبل لغو کنید: کل پولتان برمی‌گردد', 'دیرتر لغو کنید: نصف پولتان برمی‌گردد', 'نیایید: پولتان برنمی‌گردد'],
+    self: 'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۲۴ ساعت قبل از زمان نوبت.',
   },
   {
     hours: 3,
-    rules: ['تا ۳ ساعت قبل لغو کنید: کل پولتان برمی‌گردد', 'دیرتر لغو کنید یا نیایید: پولتان برنمی‌گردد'],
+    self: 'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۳ ساعت قبل از زمان نوبت.',
   },
 ];
 
@@ -783,7 +784,7 @@ const plainText = (html: string) => {
 
 /** Today's generic factor lines this invoice replaces (refunds, «paid online», extra services: said below in plain words). */
 const GENERIC_RULE = /لغو|استرداد|به‌صورت آنلاین پرداخت|بیعانه|خدمات اضافی/;
-const EXTRA_SERVICES = 'خدمات اضافه در مطب، هزینهٔ جدا دارد.';
+const EXTRA_SERVICES = 'خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.';
 
 /**
  * The preview invoice: one amount, then one quiet «جزئیات» that opens in place — how the amount is made up,
@@ -821,7 +822,7 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
         onClick={() => setMore(!more)}
         data-testid="visit-price-more"
       >
-        {office ? 'جزئیات مبلغ' : 'مبلغ و شرایط لغو'}
+        جزئیات
         <span aria-hidden className={`transition-transform ${more ? 'rotate-180' : ''}`}>
           ⌄
         </span>
@@ -851,16 +852,11 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
           {office ? (
             <p>اینجا پرداختی ندارید؛ مبلغ را روز ویزیت در مطب می‌پردازید.</p>
           ) : (
-            <div className="space-y-1" data-testid="visit-price-cancel">
-              <p className="font-bold">اگر نوبت را لغو کنید</p>
-              <ul className="space-y-1">
-                {[DOCTOR_CANCELS, ...p.cancel.rules].map((r, i) => (
-                  <li key={r} className={i === 0 ? 'text-green-700' : ''}>
-                    • {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ul className="space-y-1" data-testid="visit-price-cancel">
+              {[DOCTOR_CANCELS, p.cancel.self].map(r => (
+                <li key={r}>• {r}</li>
+              ))}
+            </ul>
           )}
           <ul className="space-y-1">
             {[EXTRA_SERVICES, ...rules].map(r => (
@@ -902,13 +898,14 @@ export async function sendSecondPaymentTicket(d: {
   visitTime?: string;
 }): Promise<{ id?: string | number; error?: string }> {
   const body = new FormData();
-  body.append('title', `فوری: پرداخت دوبارهٔ ویزیت در مطب${d.doctorName ? ` (${d.doctorName})` : ''}`);
+  const doctor = d.doctorName?.replace(/^(دکتر\s+)+/, 'دکتر ').trim();
+  body.append('title', `فوری: پرداخت دوبارهٔ ویزیت در مطب${doctor ? ` (${doctor})` : ''}`);
   body.append(
     'content',
     [
       'بیمار می‌گوید مبلغ ویزیت را آنلاین پرداخت کرده، ولی مطب دوباره پول ویزیت گرفته است.',
       `مبلغ پرداخت‌شدهٔ آنلاین: ${fa(d.paid)} تومان (مبلغ نمونهٔ پیش‌نمایش قیمت ویزیت)`,
-      d.doctorName ? `پزشک: ${d.doctorName}` : '',
+      doctor ? `پزشک: ${doctor}` : '',
       d.visitTime ? `زمان نوبت: ${d.visitTime}` : '',
       d.refCode ? `کد پیگیری: ${d.refCode}` : '',
       d.bookId ? `شناسهٔ نوبت: ${d.bookId}` : '',
