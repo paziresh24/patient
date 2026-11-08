@@ -100,11 +100,12 @@ describe('visit price preview flag', () => {
     const p = sampleVisitPrice(slug)!;
     const fn = cardActionPrice(undefined, slug, true, { base: 'tamin', supp: 'none' })!;
     const r = render(<div>{fn({ title: 'نوبت‌دهی', url: '/b' })}</div>);
-    fireEvent.click(r.getByLabelText('چرا این قیمت؟'));
-    expect(r.getByRole('tooltip').textContent).toMatch(/تامین اجتماعی/);
+    fireEvent.click(r.getByLabelText('توضیح مبلغ ویزیت'));
+    expect(r.getByRole('tooltip').textContent).toMatch(/^ویزیت آزاد [۰-۹٬]+ تومان است که [۰-۹٬]+ تومان آن را بیمه تامین اجتماعی پوشش می‌دهد\.$/);
+    expect(r.getByRole('tooltip').textContent).not.toMatch(/قیمت پزشک/);
     expect(r.getByRole('tooltip').textContent).toContain(fa(p.price));
     const none = render(<div>{cardActionPrice(undefined, slug, true)!({ title: 'نوبت‌دهی', url: '/b' })}</div>);
-    expect(within(none.container).queryByLabelText('چرا این قیمت؟')).toBeNull();
+    expect(within(none.container).queryByLabelText('توضیح مبلغ ویزیت')).toBeNull();
   });
 
   it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
@@ -393,7 +394,7 @@ describe('booking steps (preview on)', () => {
     await act(async () => {});
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     await act(async () => {});
-    expect(out!.lines.join(' ')).toMatch(/تامین اجتماعی شما/);
+    expect(out!.lines.join(' ')).toMatch(/پوشش می‌دهد/);
   });
 
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
