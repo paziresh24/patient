@@ -21,6 +21,7 @@ import {
   setSelectedPatient,
   sortByInPersonPrice,
   useFactorPreviewAmount,
+  usePresenceBoxPreview,
 } from './visitPricePreview';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -287,7 +288,8 @@ describe('booking steps (preview on)', () => {
     await act(async () => {});
     const chip = screen.getByTestId('search-insurance-chip');
     expect(chip.tagName).toBe('BUTTON');
-    expect(chip.textContent).toBe('بیمه');
+    expect(chip.textContent).toBe('بیمهٔ شما؟');
+    expect(chip.className).toMatch(/border-dashed/);
     fireEvent.click(chip);
     await act(async () => {});
     fireEvent.click(screen.getByText('تامین اجتماعی'));
@@ -296,6 +298,14 @@ describe('booking steps (preview on)', () => {
     expect(stored.self.base).toBe('tamin');
     const { container } = render(<PriceTag p={sampleVisitPrice(slug)!} ins={stored.self} />);
     expect(container.querySelector('s')).not.toBeNull();
+    // the site's own button, and a way to clear the setting
+    fireEvent.click(screen.getByTestId('search-insurance-chip'));
+    await act(async () => {});
+    expect(screen.getByText('تأیید').closest('button')!.className).toMatch(/rounded/);
+    fireEvent.click(screen.getByText('حذف بیمه'));
+    await act(async () => {});
+    expect(screen.getByTestId('search-insurance-chip').textContent).toBe('بیمهٔ شما؟');
+    expect(JSON.parse(window.localStorage.getItem('visit_price_preview_ins') || '{}').self).toBeUndefined();
   });
 
   it('search page: no insurance row under the filters any more', () => {
@@ -350,7 +360,7 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBe(p.price - p.baseCover);
   });
 
-  it('factor: a doctor paid in the office gets no preview invoice (no factor in the real flow)', async () => {
+  it('factor: a doctor paid in the office still reaches the factor in the real flow — the new invoice says nothing is paid here', async () => {
     const slug = Array.from({ length: 200 }, (_, i) => `dr-office-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     let amount: number | null = -1;
     const Probe = () => {
@@ -358,8 +368,32 @@ describe('booking steps (preview on)', () => {
       return null;
     };
     render(<Probe />);
+    render(<FactorPricePreview slug={slug} />);
     await act(async () => {});
-    expect(amount).toBeNull();
+    expect(amount).toBe(0);
+    const box = screen.getByTestId('visit-price-factor');
+    expect(box.textContent).toMatch(/پرداخت در مطب \(اینجا پرداختی ندارید\)/);
+    expect(box.textContent).not.toMatch(/تسویه کامل|لغو رایگان/);
+  });
+
+  it('profile box: the payment place in a full sentence and, with an insurance, what it does to the price', async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-pr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
+    let out: { lines: string[] } | null = null;
+    const Probe = () => {
+      out = usePresenceBoxPreview(slug);
+      return null;
+    };
+    render(<Probe />);
+    await act(async () => {});
+    expect(out!.lines[0]).toMatch(/پرداخت: <strong>آنلاین، هنگام گرفتن نوبت<\/strong>/);
+    expect(out!.lines.join(' ')).not.toMatch(/تامین/);
+    render(<SearchInsuranceChip />);
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId('search-insurance-chip'));
+    await act(async () => {});
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    await act(async () => {});
+    expect(out!.lines.join(' ')).toMatch(/تامین اجتماعی شما/);
   });
 
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {

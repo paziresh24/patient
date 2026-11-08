@@ -22,7 +22,7 @@ import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
 import BulkService from './bulk';
 import toast from 'react-hot-toast';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
-import { usePresenceBoxPreview } from '@/modules/visitPricePreview/visitPricePreview';
+import { PresenceScrollMark, usePresenceBoxPreview } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface PresenceProps {
   centers: any[];
@@ -311,6 +311,8 @@ export const Presence = memo((props: PresenceProps) => {
           ],
         }}
       />
+      {/* opt-in visit-price preview only: came from this doctor's card → bring this box into view */}
+      {pricePreview && <PresenceScrollMark slug={slug} />}
 
       <Modal name="presence-1" title="انتخاب مرکز درمانی" {...selectCenterModalProps} bodyClassName="pl-3">
         {selectCenterModalProps.isOpen && (
