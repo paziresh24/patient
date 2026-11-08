@@ -196,15 +196,15 @@ function hash(s: string): number {
 }
 
 // plain, human wording (owner 2026-11-08); the doctor-cancels line comes first, it reassures
-const DOCTOR_CANCELS = 'اگر پزشک لغو کند یا نیاید: کل مبلغ برمی‌گردد';
+const DOCTOR_CANCELS = 'پزشک لغو کند یا نیاید: کل پولتان برمی‌گردد';
 const CANCEL_POLICIES = [
   {
     hours: 24,
-    rules: ['تا ۲۴ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد', 'دیرتر لغو کنید: نصف مبلغ برمی‌گردد', 'اگر نیایید: مبلغ برنمی‌گردد'],
+    rules: ['تا ۲۴ ساعت قبل لغو کنید: کل پولتان برمی‌گردد', 'دیرتر لغو کنید: نصف پولتان برمی‌گردد', 'نیایید: پولتان برنمی‌گردد'],
   },
   {
     hours: 3,
-    rules: ['تا ۳ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد', 'دیرتر لغو کنید یا نیایید: مبلغ برنمی‌گردد'],
+    rules: ['تا ۳ ساعت قبل لغو کنید: کل پولتان برمی‌گردد', 'دیرتر لغو کنید یا نیایید: پولتان برنمی‌گردد'],
   },
 ];
 
@@ -783,7 +783,7 @@ const plainText = (html: string) => {
 
 /** Today's generic factor lines this invoice replaces (refunds, «paid online», extra services: said below in plain words). */
 const GENERIC_RULE = /لغو|استرداد|به‌صورت آنلاین پرداخت|بیعانه|خدمات اضافی/;
-const EXTRA_SERVICES = 'اگر در مطب خدمت دیگری بگیرید، هزینه‌اش جداست.';
+const EXTRA_SERVICES = 'خدمات اضافه در مطب، هزینهٔ جدا دارد.';
 
 /**
  * The preview invoice: one amount, then one quiet «جزئیات» that opens in place — how the amount is made up,
@@ -821,7 +821,7 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
         onClick={() => setMore(!more)}
         data-testid="visit-price-more"
       >
-        {office ? 'جزئیات مبلغ' : 'جزئیات مبلغ و لغو نوبت'}
+        {office ? 'جزئیات مبلغ' : 'مبلغ و شرایط لغو'}
         <span aria-hidden className={`transition-transform ${more ? 'rotate-180' : ''}`}>
           ⌄
         </span>
@@ -890,17 +890,83 @@ function refundDeadline(bookTime: unknown, hours: number): string | null {
 }
 
 /**
+ * «در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟» (owner's wording) → a support conversation, the same call support.paziresh24.com makes for a
+ * patient (support-back «/api/external/tickets», the patient's own login cookie; www is an allowed CORS origin).
+ * Marked urgent in its title; the visit's tracking code goes in custom field 12 as the support site does.
+ */
+export async function sendSecondPaymentTicket(d: {
+  paid: number;
+  bookId?: unknown;
+  refCode?: unknown;
+  doctorName?: string;
+  visitTime?: string;
+}): Promise<{ id?: string | number; error?: string }> {
+  const body = new FormData();
+  body.append('title', `فوری: پرداخت دوبارهٔ ویزیت در مطب${d.doctorName ? ` (${d.doctorName})` : ''}`);
+  body.append(
+    'content',
+    [
+      'بیمار می‌گوید مبلغ ویزیت را آنلاین پرداخت کرده، ولی مطب دوباره پول ویزیت گرفته است.',
+      `مبلغ پرداخت‌شدهٔ آنلاین: ${fa(d.paid)} تومان (مبلغ نمونهٔ پیش‌نمایش قیمت ویزیت)`,
+      d.doctorName ? `پزشک: ${d.doctorName}` : '',
+      d.visitTime ? `زمان نوبت: ${d.visitTime}` : '',
+      d.refCode ? `کد پیگیری: ${d.refCode}` : '',
+      d.bookId ? `شناسهٔ نوبت: ${d.bookId}` : '',
+      'از: رسید نوبت',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+  body.append('to_department', '3');
+  body.append('importance', '2');
+  if (d.refCode) body.append('custom_fields', JSON.stringify([{ id: 12, value: String(d.refCode) }]));
+  const res = await fetch('https://support-back.paziresh24.com/api/external/tickets', { method: 'POST', credentials: 'include', body });
+  const json = await res.json().catch(() => ({}));
+  if (res.ok && json?.status === 'CREATED') return { id: json?.data?.id };
+  return { error: json?.message || 'ارسال نشد. دوباره امتحان کنید.' };
+}
+
+/**
  * One quiet line on a booked in-person visit: whether anything is left to pay in the office. `full` (the receipt)
  * adds, for an online-paid visit, until when a cancellation returns the whole amount (as a date), and a way to
  * say the office asked for money again. Priced like the factor: the patient's own share.
  */
-export function VisitPaidNote({ slug, full, bookTime, bookId }: { slug?: unknown; full?: boolean; bookTime?: unknown; bookId?: unknown }) {
+export function VisitPaidNote({
+  slug,
+  full,
+  bookTime,
+  bookId,
+  refCode,
+  doctorName,
+  visitTime,
+}: {
+  slug?: unknown;
+  full?: boolean;
+  bookTime?: unknown;
+  bookId?: unknown;
+  refCode?: unknown;
+  doctorName?: string;
+  visitTime?: string;
+}) {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const [report, setReport] = useState<'closed' | 'open' | 'sent'>('closed');
+  const [report, setReport] = useState<'closed' | 'open' | 'sending' | 'sent'>('closed');
+  const [ticket, setTicket] = useState<{ id?: string | number; error?: string }>({});
   const { p, ins, office } = factorContext(st, slug);
   if (!on || !p) return null;
-  const amount = <TomanPrice>{fa(personShare(p, ins).share)}</TomanPrice>;
+  const paid = personShare(p, ins).share;
+  const amount = <TomanPrice>{fa(paid)}</TomanPrice>;
+  const send = async () => {
+    setReport('sending');
+    try {
+      const res = await sendSecondPaymentTicket({ paid, bookId, refCode, doctorName, visitTime });
+      setTicket(res);
+      setReport(res.error ? 'open' : 'sent');
+    } catch {
+      setTicket({ error: 'ارسال نشد. دوباره امتحان کنید.' });
+      setReport('open');
+    }
+  };
   const deadline = full && !office ? refundDeadline(bookTime, p.cancel.hours) : null;
   return (
     <div className="flex flex-col gap-1 w-full p-3 px-4 text-sm leading-6 rounded-md bg-gray" data-testid="visit-paid-note">
@@ -915,22 +981,32 @@ export function VisitPaidNote({ slug, full, bookTime, bookId }: { slug?: unknown
           </span>
           {deadline && (
             <span className="text-slate-600" data-testid="visit-paid-deadline">
-              تا {deadline} لغو کنید، کل مبلغ برمی‌گردد.
+              تا {deadline} لغو کنید، کل پولتان برمی‌گردد.
             </span>
           )}
           {full && report !== 'sent' && (
             <button type="button" className="self-start text-xs font-medium text-primary" onClick={() => setReport('open')}>
-              در مطب جدا برای ویزیت پول گرفتند؟
+              در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟
             </button>
           )}
           {report === 'sent' && (
             <span className="text-xs font-medium text-green-700" data-testid="visit-paid-reported">
-              ثبت شد. پشتیبانی پیگیری می‌کند و نتیجه را خبر می‌دهد.
+              به پشتیبانی فرستاده شد؛ جواب را پیامک می‌کنند.{' '}
+              {ticket.id != null && (
+                <a className="underline" href={`https://support.paziresh24.com/chats/${ticket.id}`}>
+                  دیدن گفتگو
+                </a>
+              )}
             </span>
           )}
         </>
       )}
-      <Modal name="vpp-report" title="پرداخت دوباره در مطب" isOpen={report === 'open'} onClose={() => setReport('closed')}>
+      <Modal
+        name="vpp-report"
+        title="پرداخت دوباره در مطب"
+        isOpen={report === 'open' || report === 'sending'}
+        onClose={() => setReport('closed')}
+      >
         <div className="flex flex-col gap-3 pb-4 text-sm leading-6 text-slate-700">
           <p>
             مبلغ ویزیت ({amount}) را آنلاین پرداخت کرده‌اید. اگر مطب دوباره پول ویزیت گرفت، گزارش دهید تا پشتیبانی همین حالا پیگیری کند.
@@ -938,9 +1014,13 @@ export function VisitPaidNote({ slug, full, bookTime, bookId }: { slug?: unknown
           <p className="text-xs text-slate-500">
             همراه گزارش: شمارهٔ نوبت{bookId ? <bdi dir="ltr"> {String(bookId).slice(0, 8)}…</bdi> : null}، مبلغ پرداخت‌شده و نام پزشک.
           </p>
-          {/* preview only: nothing is sent yet (no support endpoint takes this report today) */}
-          <Button block onClick={() => setReport('sent')}>
-            ثبت گزارش
+          {ticket.error && (
+            <p className="text-xs text-red-600" role="alert">
+              {ticket.error}
+            </p>
+          )}
+          <Button block loading={report === 'sending'} onClick={send}>
+            ارسال فوری به پشتیبانی
           </Button>
         </div>
       </Modal>

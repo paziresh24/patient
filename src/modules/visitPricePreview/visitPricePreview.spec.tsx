@@ -271,7 +271,11 @@ describe('booking steps (preview on)', () => {
     const logo = within(picker).getByText('بیمه پارسیان').parentElement!.querySelector('img')!;
     expect(logo.getAttribute('src')).toBe('https://bimehnama.s3.ir-thr-at1.arvanstorage.ir/insurances%2Fparsian-insurance.svg');
     fireEvent.change(within(picker).getByLabelText('جست‌وجوی بیمهٔ تکمیلی'), { target: { value: 'ملت' } });
-    expect(within(picker).getAllByRole('option').map(o => o.textContent)).toEqual(['بیمه بانک ملت', 'بیمه ملت']);
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map(o => o.textContent),
+    ).toEqual(['بیمه بانک ملت', 'بیمه ملت']);
   });
 
   it('one card per person: the rows sit inside the card; edit can be a pencil only', () => {
@@ -321,10 +325,13 @@ describe('booking steps (preview on)', () => {
     fireEvent.click(screen.getByTestId('visit-price-more'));
     const notes = screen.getByTestId('visit-price-notes');
     expect(notes.textContent).toMatch(/ویزیت آزاد/);
-    const cancel = within(screen.getByTestId('visit-price-cancel')).getAllByRole('listitem').map(li => li.textContent);
-    expect(cancel[0]).toBe('• اگر پزشک لغو کند یا نیاید: کل مبلغ برمی‌گردد');
-    expect(cancel[1]).toMatch(/^• تا [۰-۹]+ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد$/);
-    expect(notes.textContent).toMatch(/اگر در مطب خدمت دیگری بگیرید، هزینه‌اش جداست\./);
+    const cancel = within(screen.getByTestId('visit-price-cancel'))
+      .getAllByRole('listitem')
+      .map(li => li.textContent);
+    expect(cancel[0]).toBe('• پزشک لغو کند یا نیاید: کل پولتان برمی‌گردد');
+    expect(cancel[1]).toMatch(/^• تا [۰-۹]+ ساعت قبل لغو کنید: کل پولتان برمی‌گردد$/);
+    expect(screen.getByTestId('visit-price-more').textContent).toMatch(/^مبلغ و شرایط لغو/);
+    expect(notes.textContent).toMatch(/خدمات اضافه در مطب، هزینهٔ جدا دارد\./);
     expect(notes.textContent).toMatch(/همراه داشتن مدارک قبلی الزامی است/);
     expect(notes.textContent).not.toMatch(/وجه|بازگشت وجه/);
   });
@@ -520,11 +527,61 @@ describe('booking steps (preview on)', () => {
     const note = (r: ReturnType<typeof render>) => within(r.container).getByTestId('visit-paid-note').textContent;
     // the toman sign is an icon (aria-label «تومان»), so the text has the digits only
     expect(note(on)).toMatch(/^✓ [۰-۹٬]+ آنلاین پرداخت شد؛ در مطب چیزی برای ویزیت پرداخت نمی‌کنید\.$/);
-    expect(within(full.container).getByTestId('visit-paid-deadline').textContent).toMatch(/^تا [۰-۹]+ آبان، ساعت [۰-۹]{2}:[۰-۹]{2} لغو کنید، کل مبلغ برمی‌گردد\.$/);
+    expect(within(full.container).getByTestId('visit-paid-deadline').textContent).toMatch(
+      /^تا [۰-۹]+ آبان، ساعت [۰-۹]{2}:[۰-۹]{2} لغو کنید، کل پولتان برمی‌گردد\.$/,
+    );
     expect(note(off)).toBe(`پرداخت در مطب، روز ویزیت: ${fa(sampleVisitPrice(office)!.price)}`);
-    fireEvent.click(within(full.container).getByText('در مطب جدا برای ویزیت پول گرفتند؟'));
-    fireEvent.click(screen.getByText('ثبت گزارش'));
-    expect(within(full.container).getByTestId('visit-paid-reported')).toBeTruthy();
+  });
+
+  it('receipt: «در مطب پرداخت جداگانه‌ای…» sends an urgent support conversation with the visit details, as support.paziresh24.com does', async () => {
+    setUrl('?visit_price_preview=1');
+    const online = Array.from({ length: 200 }, (_, i) => `dr-tk-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ status: 'CREATED', data: { id: 4711 } }) });
+    (global as any).fetch = fetchMock;
+    const r = render(
+      <VisitPaidNote
+        slug={online}
+        full
+        bookTime={1794147300}
+        bookId="fb02fd9f-db58"
+        refCode="1406131116"
+        doctorName="دکتر نمونه"
+        visitTime="۱۴۰۵/۰۸/۱۷ ۱۷:۴۵"
+      />,
+    );
+    await act(async () => {});
+    fireEvent.click(within(r.container).getByText('در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟'));
+    await act(async () => {
+      fireEvent.click(screen.getByText('ارسال فوری به پشتیبانی'));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://support-back.paziresh24.com/api/external/tickets');
+    expect(init.method).toBe('POST');
+    expect(init.credentials).toBe('include');
+    const fd = init.body as FormData;
+    expect(fd.get('title')).toBe('فوری: پرداخت دوبارهٔ ویزیت در مطب (دکتر نمونه)');
+    expect(String(fd.get('content'))).toMatch(/کد پیگیری: 1406131116/);
+    expect(String(fd.get('content'))).toMatch(/شناسهٔ نوبت: fb02fd9f-db58/);
+    expect(String(fd.get('content'))).toMatch(/مبلغ پرداخت‌شدهٔ آنلاین: [۰-۹٬]+ تومان/);
+    expect(fd.get('to_department')).toBe('3');
+    expect(fd.get('custom_fields')).toBe(JSON.stringify([{ id: 12, value: '1406131116' }]));
+    const done = within(r.container).getByTestId('visit-paid-reported');
+    expect(done.querySelector('a')!.getAttribute('href')).toBe('https://support.paziresh24.com/chats/4711');
+  });
+
+  it('receipt: a failed support call keeps the sheet open with the reason', async () => {
+    setUrl('?visit_price_preview=1');
+    const online = Array.from({ length: 200 }, (_, i) => `dr-tk-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    (global as any).fetch = jest.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({ message: 'ابتدا وارد شوید' }) });
+    const r = render(<VisitPaidNote slug={online} full />);
+    await act(async () => {});
+    fireEvent.click(within(r.container).getByText('در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟'));
+    await act(async () => {
+      fireEvent.click(screen.getByText('ارسال فوری به پشتیبانی'));
+    });
+    expect(screen.getByRole('alert').textContent).toBe('ابتدا وارد شوید');
+    expect(within(r.container).queryByTestId('visit-paid-reported')).toBeNull();
   });
 
   it('receipt and «نوبت‌های من»: nothing for a visitor who did not opt in', async () => {
@@ -558,7 +615,7 @@ describe('booking steps (preview on)', () => {
     fireEvent.click(screen.getByTestId('visit-price-more'));
     const notes = screen.getByTestId('visit-price-notes').textContent ?? '';
     expect(notes).not.toMatch(/5 ساعت|استرداد|به‌صورت آنلاین پرداخت|درصورتی‌که/);
-    expect(notes).toMatch(/هزینه‌اش جداست/);
+    expect(notes).toMatch(/هزینهٔ جدا دارد/);
   });
 
   it('factor wrapper: in the preview a deleted book still shows the sample invoice (payment stays disabled)', () => {
@@ -597,5 +654,4 @@ describe('booking steps (preview on)', () => {
     expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-نمونه')}/`);
     push.mockRestore();
   });
-
 });
