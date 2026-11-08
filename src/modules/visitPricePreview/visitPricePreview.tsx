@@ -19,11 +19,12 @@
  *   system looks it up by itself;
  * - «what the visit includes» is a later step, not shown here.
  */
+import Button from '@/common/components/atom/button/button';
 import Modal from '@/common/components/atom/modal/modal';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { compactTopTitle } from '@/modules/search/components/productCard/topTitle';
 import Text from '@/common/components/atom/text/text';
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'visit_price_preview';
 
@@ -335,6 +336,65 @@ const InfoIcon = () => (
 
 type BoxKind = 'online' | 'office';
 
+/* The card's «نوبت‌دهی» opens the doctor's profile, where the in-person box sits below the fold: a tap on it from
+   the preview card asks the profile to bring that box into view once (this tab only). */
+const SS_TO_PRESENCE = 'visit_price_preview_to_presence';
+
+function BookingTapMark({ slug }: { slug: unknown }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const box = ref.current?.closest('.vpp-box');
+    if (!box) return;
+    const onTap = (e: Event) => {
+      if (!(e.target as Element)?.closest?.('a')) return;
+      try {
+        sessionStorage.setItem(SS_TO_PRESENCE, normaliseSlug(slug));
+      } catch {
+        /* storage off: the profile simply opens at the top */
+      }
+    };
+    box.addEventListener('click', onTap, true);
+    return () => box.removeEventListener('click', onTap, true);
+  }, [slug]);
+  return <span ref={ref} hidden />;
+}
+
+/** On the profile, right after the in-person box: scrolls that box into view when the visitor came from its card. */
+export function PresenceScrollMark({ slug }: { slug: unknown }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const wanted = () => {
+      try {
+        return sessionStorage.getItem(SS_TO_PRESENCE) === normaliseSlug(slug);
+      } catch {
+        return false;
+      }
+    };
+    if (!wanted()) return;
+    // the profile keeps growing, restores its scroll and may remount this box for a moment after it opens: the request
+    // is dropped only after the last try, so a remount picks it up again
+    const timers = [700, 1800, 3500].map((ms, i, all) =>
+      setTimeout(() => {
+        const box = ref.current?.previousElementSibling as HTMLElement | null;
+        if (box) {
+          const top = box.getBoundingClientRect().top;
+          // scrollIntoView, not window.scrollTo: the profile may scroll an inner container rather than the window
+          if (top < 60 || top > window.innerHeight * 0.4) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        if (i === all.length - 1) {
+          try {
+            sessionStorage.removeItem(SS_TO_PRESENCE);
+          } catch {
+            /* nothing to drop */
+          }
+        }
+      }, ms),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [slug]);
+  return <span ref={ref} hidden data-vpp-scroll-mark="" />;
+}
+
 function BoxHeader({ kind }: { kind: BoxKind }) {
   return (
     // order-first: above the card's own badge too (the older card stack draws its badge itself)
@@ -371,16 +431,19 @@ function ActionBox({
   price,
   terms,
   legacy,
+  slug,
 }: {
   kind: BoxKind;
   badge?: string;
   price?: React.ReactNode;
   terms: string;
   legacy?: boolean;
+  slug?: unknown;
 }) {
   return (
     <>
       <BoxHeader kind={kind} />
+      {kind === 'office' && slug ? <BookingTapMark slug={slug} /> : null}
       <span className="flex flex-col items-start w-full gap-1 text-start" data-vpp-action-price="">
         {!legacy && <BoxBadge html={badge} dot={kind === 'online'} />}
         <span className="relative flex flex-col items-start w-full mt-1 min-h-[36px]">
@@ -509,7 +572,14 @@ export function cardActionPrice(
     if (isOnlineAction(b)) return <ActionBox kind="online" badge={badge} price={online} terms="پرداخت آنلاین" legacy={legacy} />;
     if (isBookingAction(b) && p)
       return (
-        <ActionBox kind="office" badge={badge} price={<BookingPrice p={p} ins={ins} />} terms={placesText(p.places)} legacy={legacy} />
+        <ActionBox
+          kind="office"
+          badge={badge}
+          price={<BookingPrice p={p} ins={ins} />}
+          terms={placesText(p.places)}
+          legacy={legacy}
+          slug={slug}
+        />
       );
     return badge ? <BoxBadge html={badge} /> : null;
   };
@@ -521,8 +591,12 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
   if (!on) return null;
   const p = sampleVisitPrice(slug);
   if (!p) return null;
-  const lines = [placesText(p.places)];
-  if (p.places.includes('online')) lines.push(`قوانین لغو: ${p.cancel.short}`);
+  const hasIns = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
+  const lines = [
+    p.places[0] === 'online' ? 'پرداخت: <strong>آنلاین، هنگام گرفتن نوبت</strong>' : 'پرداخت: <strong>در مطب، روز ویزیت</strong>',
+  ];
+  if (hasIns) lines.push(insuranceNote(p, ins!));
+  if (p.places[0] === 'online') lines.push(`قوانین لغو: ${p.cancel.short}`);
   return { hint: <PriceTag p={p} ins={ins} />, lines };
 }
 
@@ -536,20 +610,19 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
  */
 function factorContext(st: Store, slugLike: unknown) {
   const slug = normaliseSlug(slugLike);
-  const sample = slug ? sampleVisitPrice(slug) : null;
-  // a doctor paid in the office has no factor in the real flow (booking goes to the receipt): no preview invoice
-  const p = sample && sample.places[0] === 'online' ? sample : null;
+  const p = slug ? sampleVisitPrice(slug) : null;
   const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] : undefined;
-  return { p, ins };
+  return { p, ins, office: !!p && p.places[0] === 'office' };
 }
 
 /** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */
 export function useFactorPreviewAmount(slugLike: unknown): number | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, ins } = factorContext(st, slugLike);
+  const { p, ins, office } = factorContext(st, slugLike);
   if (!on || !p) return null;
-  return personShare(p, ins).share;
+  // paid in the office: nothing is paid on this page
+  return office ? 0 : personShare(p, ins).share;
 }
 
 /** Hook for the factor page: true when the preview invoice replaces the current one. */
@@ -587,7 +660,7 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
   const on = useClientFlag();
   const st = usePreviewStore();
   const [sheet, setSheet] = useState<'cancel' | 'rules' | null>(null);
-  const { p, ins } = factorContext(st, slugLike);
+  const { p, ins, office } = factorContext(st, slugLike);
   if (!on || !p) return null;
   const { share, used } = personShare(p, ins);
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
@@ -613,7 +686,7 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
             'text-green-700',
           )}
           {row(
-            <b>مبلغ قابل پرداخت</b>,
+            <b>{office ? 'مبلغ ویزیت شما' : 'مبلغ قابل پرداخت'}</b>,
             <b>
               <TomanPrice>{fa(share)}</TomanPrice>
             </b>,
@@ -621,10 +694,16 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
         </>
       )}
       <ul className="p-3 space-y-2 text-xs leading-5 rounded-lg bg-[#F8F9FA] text-slate-700" data-testid="visit-price-notes">
-        <Note icon="check">تسویه کامل (بدون پرداخت در مطب)</Note>
-        <Note icon="info" onMore={() => setSheet('cancel')}>
-          {p.cancel.short}
-        </Note>
+        {office ? (
+          <Note icon="check">پرداخت در مطب (اینجا پرداختی ندارید)</Note>
+        ) : (
+          <>
+            <Note icon="check">تسویه کامل (بدون پرداخت در مطب)</Note>
+            <Note icon="info" onMore={() => setSheet('cancel')}>
+              {p.cancel.short}
+            </Note>
+          </>
+        )}
         {rules.length > 0 && (
           <Note icon="info" onMore={() => setSheet('rules')}>
             {plainText(rules[0])}
@@ -652,7 +731,17 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
 
 /* ---------- insurance picker: search page and the select-patient step ---------- */
 
-function InsurancePicker({ value, onChange, onDone }: { value: PersonIns; onChange: (v: PersonIns) => void; onDone: () => void }) {
+function InsurancePicker({
+  value,
+  onChange,
+  onDone,
+  onClear,
+}: {
+  value: PersonIns;
+  onChange: (v: PersonIns) => void;
+  onDone: () => void;
+  onClear?: () => void;
+}) {
   const chip = (active: boolean) =>
     `px-2 py-1 rounded-full border text-xs ${active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white'}`;
   return (
@@ -677,9 +766,16 @@ function InsurancePicker({ value, onChange, onDone }: { value: PersonIns; onChan
           </button>
         ))}
       </div>
-      <button type="button" className="text-xs font-bold text-primary" onClick={onDone}>
-        تأیید
-      </button>
+      <div className="flex gap-2 pt-2">
+        <Button size="sm" block onClick={onDone}>
+          تأیید
+        </Button>
+        {onClear && (
+          <Button size="sm" variant="secondary" block onClick={onClear}>
+            حذف بیمه
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -696,7 +792,7 @@ const BASE_SHORT: Record<BaseIns, string> = {
 };
 const shortIns = (ins?: PersonIns) =>
   !ins || (ins.base === 'none' && ins.supp === 'none')
-    ? 'بیمه'
+    ? 'بیمهٔ شما؟'
     : `${ins.base !== 'none' ? BASE_SHORT[ins.base] : SUPP_LABEL[ins.supp]}${ins.base !== 'none' && ins.supp !== 'none' ? ' +۱' : ''}`;
 
 const ShieldIcon = () => (
@@ -731,18 +827,32 @@ export function SearchInsuranceChip() {
         data-testid="search-insurance-chip"
         aria-label={`بیمهٔ شما: ${insText(ins)}`}
         onClick={() => setOpen(true)}
-        className={`shrink-0 inline-flex items-center gap-1 py-[6px] px-3 border border-solid rounded-lg text-sm whitespace-nowrap ${
-          has ? 'text-primary border-primary bg-[#DBE5FF]' : 'text-slate-600 border-slate-200 bg-white'
+        className={`shrink-0 inline-flex items-center gap-1 py-[6px] px-3 border rounded-lg text-sm whitespace-nowrap ${
+          has ? 'border-solid text-primary border-primary bg-[#DBE5FF]' : 'border-dashed text-primary border-primary/60 bg-white'
         }`}
       >
         <ShieldIcon />
         <span className="max-w-[96px] truncate">{shortIns(ins)}</span>
+        {!has && <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-primary" />}
       </button>
       <Modal name="vpp-insurance" title="بیمهٔ شما" isOpen={open} onClose={() => setOpen(false)}>
         <Text fontSize="xs" className="block mb-2 text-slate-500">
           قیمت نوبت حضوری با همین بیمه نشان داده می‌شود.
         </Text>
-        <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />
+        <InsurancePicker
+          value={ins ?? { base: 'none', supp: 'none' }}
+          onChange={set}
+          onDone={() => setOpen(false)}
+          onClear={
+            ins
+              ? () => {
+                  const { [SELF]: _drop, ...rest } = store.ins;
+                  emit({ ...store, ins: rest });
+                  setOpen(false);
+                }
+              : undefined
+          }
+        />
       </Modal>
     </>
   );
