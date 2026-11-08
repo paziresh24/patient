@@ -328,12 +328,13 @@ describe('booking steps (preview on)', () => {
     const cancel = within(screen.getByTestId('visit-price-cancel'))
       .getAllByRole('listitem')
       .map(li => li.textContent);
-    expect(cancel[0]).toBe('• پزشک لغو کند یا نیاید: کل پولتان برمی‌گردد');
-    expect(cancel[1]).toMatch(/^• تا [۰-۹]+ ساعت قبل لغو کنید: کل پولتان برمی‌گردد$/);
-    expect(screen.getByTestId('visit-price-more').textContent).toMatch(/^مبلغ و شرایط لغو/);
-    expect(notes.textContent).toMatch(/خدمات اضافه در مطب، هزینهٔ جدا دارد\./);
+    expect(cancel[0]).toBe('• بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.');
+    expect(cancel[1]).toMatch(/^• بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا [۰-۹]+ ساعت قبل از زمان نوبت\.$/);
+    expect(cancel).toHaveLength(2);
+    expect(notes.textContent).not.toMatch(/اگر نوبت را لغو کنید/);
+    expect(screen.getByTestId('visit-price-more').textContent).toMatch(/^جزئیات/);
+    expect(notes.textContent).toMatch(/خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد\./);
     expect(notes.textContent).toMatch(/همراه داشتن مدارک قبلی الزامی است/);
-    expect(notes.textContent).not.toMatch(/وجه|بازگشت وجه/);
   });
 
   it("factor: with an insurance, the details show its share and the patient's own share", async () => {
@@ -545,7 +546,7 @@ describe('booking steps (preview on)', () => {
         bookTime={1794147300}
         bookId="fb02fd9f-db58"
         refCode="1406131116"
-        doctorName="دکتر نمونه"
+        doctorName="دکتر دکتر نمونه"
         visitTime="۱۴۰۵/۰۸/۱۷ ۱۷:۴۵"
       />,
     );
@@ -615,7 +616,7 @@ describe('booking steps (preview on)', () => {
     fireEvent.click(screen.getByTestId('visit-price-more'));
     const notes = screen.getByTestId('visit-price-notes').textContent ?? '';
     expect(notes).not.toMatch(/5 ساعت|استرداد|به‌صورت آنلاین پرداخت|درصورتی‌که/);
-    expect(notes).toMatch(/هزینهٔ جدا دارد/);
+    expect(notes).toMatch(/هزینهٔ جداگانه دارد/);
   });
 
   it('factor wrapper: in the preview a deleted book still shows the sample invoice (payment stays disabled)', () => {
