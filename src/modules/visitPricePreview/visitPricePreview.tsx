@@ -463,8 +463,13 @@ function ActionBox({
 /** Why this price: one tap on the «i» next to the in-person price (the only number insurance changes on search). */
 function insuranceNote(p: VisitPrice, ins: PersonIns) {
   const { share, used } = personShare(p, ins);
-  if (used.length) return `قیمت پزشک ${fa(p.price)} تومان؛ ${used.join(' و ')} شما ${fa(p.price - share)} تومان آن را می‌دهد.`;
-  return `این پزشک طرف قرارداد ${insText(ins)} نیست؛ قیمت کامل است.`;
+  // health wording (owner 2026-11-08): a visit has a fee, a doctor has no «price»
+  const payers = used.map(l => (l.startsWith('بیمه') ? l : `بیمه ${l}`)).join(' و ');
+  if (used.length) return `ویزیت آزاد ${fa(p.price)} تومان است که ${fa(p.price - share)} تومان آن را ${payers} پوشش می‌دهد.`;
+  const mine = [ins.base !== 'none' ? `بیمه ${BASE_LABEL[ins.base]}` : '', ins.supp !== 'none' ? SUPP_LABEL[ins.supp] : '']
+    .filter(Boolean)
+    .join(' و ');
+  return `این پزشک با ${mine} قرارداد ندارد؛ ویزیت آزاد ${fa(p.price)} تومان است.`;
 }
 
 export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
@@ -483,7 +488,7 @@ export function BookingPrice({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
       {hasIns && (
         <button
           type="button"
-          aria-label="چرا این قیمت؟"
+          aria-label="توضیح مبلغ ویزیت"
           aria-expanded={open}
           className="relative flex items-center justify-center w-5 h-5 text-slate-500 before:absolute before:-inset-2.5 before:content-['']"
           onPointerDown={e => e.stopPropagation()}
@@ -837,7 +842,7 @@ export function SearchInsuranceChip() {
       </button>
       <Modal name="vpp-insurance" title="بیمهٔ شما" isOpen={open} onClose={() => setOpen(false)}>
         <Text fontSize="xs" className="block mb-2 text-slate-500">
-          قیمت نوبت حضوری با همین بیمه نشان داده می‌شود.
+          مبلغ ویزیت حضوری با همین بیمه نشان داده می‌شود.
         </Text>
         <InsurancePicker
           value={ins ?? { base: 'none', supp: 'none' }}
@@ -986,7 +991,7 @@ export function VisitPricePreviewBar() {
     >
       {/* preview host only: the dev error overlay fires on a pre-existing fa-IR digit mismatch (server Node without full ICU) */}
       {isPreviewBuild() && <style>{'nextjs-portal{display:none!important}'}</style>}
-      <span className="text-xs text-slate-300">پیش‌نمایش قیمت (مبلغ‌ها نمونه)</span>
+      <span className="text-xs text-slate-300">پیش‌نمایش مبلغ ویزیت (نمونه)</span>
       <button className={btn(!on)} onClick={() => set(false)}>
         امروز
       </button>
