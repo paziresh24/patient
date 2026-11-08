@@ -41,3 +41,8 @@ test("بدون نوبت: فقط الان روی امروز اثر دارد", () 
 test("ساعت دقیقاً پایان شیفت: خالی", () => {
   assert.deepEqual(clipSlotsToWindow(today, TODAY, "23:00", visit), []);
 });
+test("شیفت تا نیمه‌شب (luthuli پایان را «00:00:00» می‌دهد) نباید حذف شود", () => {
+  const night = { date: TODAY, slots: [{ from: "20:00", to: "00:00:00" }] };
+  assert.deepEqual(clipSlotsToWindow(night, TODAY, "22:00", null), [{ from: "22:00", to: "00:00:00" }]);
+  assert.deepEqual(clipSlotsToWindow(night, TODAY, "23:59", null), [{ from: "23:59", to: "00:00:00" }]);
+});
