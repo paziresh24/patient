@@ -620,7 +620,8 @@ export function cardActionPrice(
           kind="office"
           badge={badge}
           price={<BookingPrice p={p} ins={ins} explainPay />}
-          terms={placesText(p.places)}
+          // how it is paid lives in the price's «i» (owner 2026-11-08: no payment label on the search card)
+          terms=""
           legacy={legacy}
           slug={slug}
         />

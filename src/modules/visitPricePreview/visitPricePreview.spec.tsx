@@ -80,7 +80,8 @@ describe('visit price preview flag', () => {
     const booking = render(<div>{fn({ title: 'نوبت‌دهی', url: '/booking/x', top_title: 'نوبت: <b>فردا</b>' })}</div>);
     expect(booking.container.querySelector('[data-vpp-box-header]')!.textContent).toBe('ویزیت حضوری');
     expect(booking.container.textContent).toMatch(/نوبت: فردا/);
-    expect(booking.container.textContent).toMatch(/پرداخت در مطب/);
+    // no payment label on either box: the in-person «i» says how and when it is paid (owner 2026-11-08)
+    expect(booking.container.textContent).not.toMatch(/پرداخت (در مطب|آنلاین)/);
     expect(booking.container.textContent).toMatch(/[۰-۹]{3}/);
     expect(render(<div>{fn({ title: 'تماس', url: 'tel:1' })}</div>).container.textContent).toBe('');
     expect(render(<div>{fn({ title: 'تماس', url: 'tel:1', top_title: 'پاسخ: <b>سریع</b>' })}</div>).container.textContent).toBe(
