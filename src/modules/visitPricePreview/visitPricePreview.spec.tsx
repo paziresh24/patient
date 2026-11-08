@@ -26,9 +26,18 @@ import {
   useFactorPreviewAmount,
   usePresenceBoxPreview,
   VisitPaidNote,
+  inquiredIns,
+  BASE_LABEL,
 } from './visitPricePreview';
 import * as fs from 'fs';
 import * as path from 'path';
+
+const mockCenters = jest.fn();
+const mockServices = jest.fn();
+jest.mock('@/common/apis/services/doctor/getDoctorCenters', () => ({ getDoctorCenters: (...a: unknown[]) => mockCenters(...a) }));
+jest.mock('@/common/apis/services/doctor/getDoctorCenterServices', () => ({
+  getDoctorCenterServices: (...a: unknown[]) => mockServices(...a),
+}));
 
 const setUrl = (search: string) => window.history.replaceState({}, '', `/s/tehran/${search}`);
 
@@ -227,21 +236,27 @@ describe('visit price preview flag', () => {
 describe('booking steps (preview on)', () => {
   beforeEach(() => setUrl('?visit_price_preview=1'));
 
-  it('patient card, not selected: the insurance name only — no national code, price, acceptance or chips', async () => {
+  it('patient card, not selected: the inquired insurance name only — no national code, price, acceptance or chips', async () => {
     const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
     await act(async () => {});
     const text = container.textContent ?? '';
-    expect(text).toBe('بیمه آزاد');
+    const inq = inquiredIns('u-new');
+    expect(text).toMatch(new RegExp(`^${BASE_LABEL[inq.base]}`));
     expect(text).not.toMatch(/کد ملی|678|مبلغ|قرارداد|ثبت بیمه/);
   });
 
+  it('patient step: the automatic inquiry already filled most people (sample), the patient choice wins', () => {
+    const people = Array.from({ length: 200 }, (_, i) => inquiredIns(`p-${i}`));
+    expect(people.filter(p => p.base !== 'none').length / people.length).toBeGreaterThan(0.8);
+    expect(inquiredIns('same')).toEqual(inquiredIns('same'));
+  });
   it('patient card, selected: ✓/✕ tags (the base accepted, a supplementary one not), a pencil to change, no extra sentence or price', async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => !sampleVisitPrice(s)!.supp.includes('day'))!;
     // a doctor takes the base insurers (owner 2026-11-08)
     expect(sampleVisitPrice(slug)!.base).toEqual(expect.arrayContaining(['tamin', 'salamat']));
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
     await act(async () => {});
-    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     fireEvent.click(screen.getByText('بیمه دی'));
     fireEvent.click(screen.getByText('تأیید'));
@@ -261,7 +276,7 @@ describe('booking steps (preview on)', () => {
   it('insurance picker: the whole supplementary catalog with logos and a search box; the merged base insurer is one tile', async () => {
     render(<PatientInsuranceLine slug="dr-pick" userId="u-pick" selected />);
     await act(async () => {});
-    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
     const picker = screen.getByTestId('insurance-picker');
     const options = within(picker).getAllByRole('option');
     // «ندارم» + 43 insurers
@@ -341,7 +356,7 @@ describe('booking steps (preview on)', () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" selected />);
     await act(async () => {});
-    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     fireEvent.click(screen.getByText('تأیید'));
     setSelectedPatient('k', slug);
@@ -411,7 +426,7 @@ describe('booking steps (preview on)', () => {
     const p = sampleVisitPrice(slug)!;
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" selected />);
     await act(async () => {});
-    fireEvent.click(screen.getByText('ثبت بیمه'));
+    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
     fireEvent.click(screen.getAllByText('تامین اجتماعی').slice(-1)[0]);
     setSelectedPatient('u-cover', slug);
     container.remove();
@@ -427,8 +442,11 @@ describe('booking steps (preview on)', () => {
       </>,
     );
     await act(async () => {});
-    expect(screen.getByTestId('visit-price-factor').textContent).toContain(fa(p.price - p.baseCover));
-    expect(amount).toBe(p.price - p.baseCover);
+    // Tamin picked; the supplementary insurer is still the one the inquiry found
+    const want = personShare(p, { base: 'tamin', supp: inquiredIns('u-cover').supp }).share;
+    expect(want).toBeLessThan(p.price);
+    expect(screen.getByTestId('visit-price-factor').textContent).toContain(fa(want));
+    expect(amount).toBe(want);
   });
 
   it('factor, paid in the office: the amount is paid there; no payment methods, the button only books', async () => {
@@ -479,7 +497,7 @@ describe('booking steps (preview on)', () => {
     render(<Probe />);
     render(<PatientInsuranceLine slug={slug} userId="u-tip" nationalCode="0012345678" isHolder selected />);
     await act(async () => {});
-    fireEvent.click(screen.queryByText('ثبت بیمه') ?? screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
     fireEvent.click(screen.getByRole('button', { name: 'تامین اجتماعی' }));
     fireEvent.click(screen.getByText('تأیید'));
     setSelectedPatient('u-tip', slug, true);
@@ -641,7 +659,15 @@ describe('booking steps (preview on)', () => {
     );
   });
 
-  it('search card: the in-person button goes straight to booking, skipping the profile', async () => {
+  it('search card: one in-person centre (online-visit centre ignored) goes straight to its booking step, with its only service', async () => {
+    mockCenters.mockResolvedValue([
+      { id: '5532', name: 'ویزیت آنلاین' },
+      { id: 'c1', name: 'مطب', user_center_id: 'uc1' },
+    ]);
+    mockServices.mockResolvedValue([
+      { id: 'c1|1', service: { id: 's1', title: 'ویزیت' }, can_booking: true, can_request: false },
+      { id: 'c1|2', service: { id: 's2', title: 'قدیمی' }, can_booking: false, can_request: false },
+    ]);
     const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
     const fn = cardActionPrice(undefined, 'دکتر-نمونه', true)!;
     const r = render(
@@ -651,8 +677,40 @@ describe('booking steps (preview on)', () => {
       </div>,
     );
     await act(async () => {});
-    fireEvent.click(within(r.container).getByRole('link'));
-    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-نمونه')}/`);
+    await act(async () => {
+      fireEvent.click(within(r.container).getByRole('link'));
+    });
+    await act(async () => {});
+    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-نمونه')}?centerId=c1&serviceId=s1`);
+    push.mockRestore();
+  });
+
+  it('search card: several in-person centres open «انتخاب مرکز درمانی» first, like the profile', async () => {
+    mockCenters.mockResolvedValue([
+      { id: 'c1', name: 'مطب یک', address: 'خیابان الف' },
+      { id: 'c2', name: 'بیمارستان دو' },
+      { id: 'c3', name: 'غیرفعال', active_booking: false },
+    ]);
+    mockServices.mockResolvedValue([]);
+    const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+    const fn = cardActionPrice(undefined, 'دکتر-چندمرکزی', true)!;
+    const r = render(
+      <div className="vpp-box">
+        {fn({ title: 'نوبت‌دهی', url: '/dr/x/' })}
+        <a href="/dr/x/">نوبت‌دهی</a>
+      </div>,
+    );
+    await act(async () => {});
+    await act(async () => {
+      fireEvent.click(within(r.container).getByRole('link'));
+    });
+    const sheet = screen.getByTestId('vpp-centers');
+    expect(within(sheet).getAllByRole('button').map(b => b.querySelector('span')!.textContent)).toEqual(['مطب یک', 'بیمارستان دو']);
+    expect(push).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(sheet).getByText('بیمارستان دو'));
+    });
+    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}?centerId=c2`);
     push.mockRestore();
   });
 });
