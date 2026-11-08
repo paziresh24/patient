@@ -33,7 +33,7 @@ export default function OvWelcomeCard({ card }) {
       ? `نوبت شما ${relativeDayLabel(visitParts.date, null, now)}، ${jalaliDayMonth(card.visit.jalali_date)}، ساعت ${formatClockPlain(visitParts.time)}`
       : null;
 
-  const filtered = filterFutureSchedule(card.schedule, now);
+  const filtered = filterFutureSchedule(card.schedule, now, card.visit?.at);
   const highlighted = findHighlightedRow(filtered, now);
   const rows = groupScheduleRows(filtered, now);
   const showPlaceholder = !card.has_workhours || !highlighted;
