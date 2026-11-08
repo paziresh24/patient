@@ -50,6 +50,7 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
+import { previewPaysOnline } from '@/modules/visitPricePreview/visitPricePreview';
 import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
@@ -535,6 +536,10 @@ const BookingSteps = (props: BookingStepsProps) => {
             userInfo: user,
           });
           haptic('success');
+          // opt-in visit-price preview only: an online-paid sample shows its factor first (payment stays off there)
+          if (center.server_id === 1 && center.id !== CENTERS.CONSULT && previewPaysOnline(slug)) {
+            return router.replace(`/factor/${center.id}/${data.book_info.id}`);
+          }
           router.replace(`/receipt/${center.id}/${data.book_info.id}`);
         },
         onExpire(data) {

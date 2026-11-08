@@ -17,6 +17,7 @@ import {
   previewOrderItems,
   PriceTag,
   personShare,
+  previewPaysOnline,
   sampleVisitPrice,
   SearchInsuranceChip,
   setSelectedPatient,
@@ -132,7 +133,9 @@ describe('visit price preview flag', () => {
       return t;
     };
     expect(tip(office)).toBe('مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.');
-    expect(tip(online)).toMatch(/^مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید\.اگر نوبت را تا [۰-۹]+ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد\.$/);
+    expect(tip(online)).toMatch(
+      /^مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید\.اگر نوبت را تا [۰-۹]+ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد\.$/,
+    );
   });
 
   it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
@@ -527,7 +530,7 @@ describe('booking steps (preview on)', () => {
     expect(turn).toMatch(/centerType !== CenterType\.consult && !isDelete && status === BookStatus\.notVisited && <VisitPaidNote/);
   });
 
-  it('factor: today\'s generic refund and «paid online» lines never sit under the doctor\'s own cancellation terms', async () => {
+  it("factor: today's generic refund and «paid online» lines never sit under the doctor's own cancellation terms", async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     render(
       <FactorPricePreview
@@ -549,5 +552,23 @@ describe('booking steps (preview on)', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     expect(src).toMatch(/const previewOverDeleted = isBookDeleted && previewAmount !== null;/);
     expect(src).toMatch(/\(isBookDeleted && !previewOverDeleted\)/);
+  });
+
+  it('booking flow: in the preview an online-paid sample goes on to the factor; office-paid and opted-out visitors keep the receipt', () => {
+    const slugs = Array.from({ length: 200 }, (_, i) => `dr-flow-${i}`);
+    const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    setUrl('?visit_price_preview=1');
+    expect(previewPaysOnline(online)).toBe(true);
+    expect(previewPaysOnline(office)).toBe(false);
+    setUrl('?visit_price_preview=0');
+    expect(previewPaysOnline(online)).toBe(false);
+    setUrl('');
+    const flow = fs.readFileSync(path.join(__dirname, '../booking/views/index.tsx'), 'utf8');
+    expect(flow).toMatch(
+      /if \(center\.server_id === 1 && center\.id !== CENTERS\.CONSULT && previewPaysOnline\(slug\)\) \{\s*return router\.replace\(`\/factor\/\$\{center\.id\}\/\$\{data\.book_info\.id\}`\);\s*\}\s*router\.replace\(`\/receipt\//,
+    );
+    const wrapper = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
+    expect(wrapper).toMatch(/previewAmount !== null && !isBookDeleted && bookId && \(/);
   });
 });

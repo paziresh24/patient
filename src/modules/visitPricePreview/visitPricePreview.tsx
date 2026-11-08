@@ -491,10 +491,7 @@ function insuranceNote(p: VisitPrice, ins: PersonIns) {
 /** How the in-person fee is paid, for whoever wants to know (owner 2026-11-08: in the «i», not on the card). */
 function payNote(p: VisitPrice): string[] {
   if (p.places[0] === 'office') return ['مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.'];
-  return [
-    'مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.',
-    p.cancel.tip,
-  ];
+  return ['مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.', p.cancel.tip];
 }
 
 /**
@@ -502,7 +499,17 @@ function payNote(p: VisitPrice): string[] {
  * card itself keeps one short line; elsewhere the payment already has its own line and the «i» only explains
  * the insurance.
  */
-export function BookingPrice({ p, ins, anchored, explainPay }: { p: VisitPrice; ins?: PersonIns; anchored?: boolean; explainPay?: boolean }) {
+export function BookingPrice({
+  p,
+  ins,
+  anchored,
+  explainPay,
+}: {
+  p: VisitPrice;
+  ins?: PersonIns;
+  anchored?: boolean;
+  explainPay?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -670,6 +677,15 @@ export function useFactorPreviewAmount(slugLike: unknown): number | null {
   if (!on || !p) return null;
   // paid in the office: nothing is paid on this page
   return office ? 0 : personShare(p, ins).share;
+}
+
+/**
+ * Booking flow, right after the book is made: in the preview a doctor whose sample is paid online goes on to the
+ * factor (as the proposal would), even when today the doctor takes no online payment and the flow would skip it.
+ */
+export function previewPaysOnline(slugLike: unknown): boolean {
+  if (!isVisitPricePreviewOn()) return false;
+  return sampleVisitPrice(slugLike)?.places[0] === 'online';
 }
 
 /** Hook for the factor page: true when the preview invoice replaces the current one. */
@@ -1050,7 +1066,11 @@ export function VisitPricePreviewBar() {
   useEffect(() => {
     // on a receipt: a way to the same booking's factor, which the booking flow opens only for online-paid doctors
     const m = window.location.pathname.match(/^\/receipt\/([^/]+)\/([^/]+)/);
-    setState({ on: isVisitPricePreviewOn(), shown: readMode() !== null || isPreviewBuild(), factor: m ? `/factor/${m[1]}/${m[2]}/` : undefined });
+    setState({
+      on: isVisitPricePreviewOn(),
+      shown: readMode() !== null || isPreviewBuild(),
+      factor: m ? `/factor/${m[1]}/${m[2]}/` : undefined,
+    });
   }, []);
   if (!state || !state.shown) return null;
   const on = state.on;

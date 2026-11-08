@@ -707,6 +707,15 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           <Text fontSize="sm">نوبت موردنظر حذف شده و امکان پرداخت آن وجود ندارد.</Text>
         </Alert>
       )}
+      {/* a live book in the preview: the invoice is a sample that cannot be paid, so the way on is the receipt */}
+      {previewAmount !== null && !isBookDeleted && bookId && (
+        <Alert severity="info" className="p-3 flex items-center justify-between gap-2">
+          <Text fontSize="sm">فاکتور نمونه است و پرداخت ندارد.</Text>
+          <a href={`/receipt/${centerId}/${bookId}/`} className="text-sm font-medium shrink-0 text-primary">
+            رسید نوبت
+          </a>
+        </Alert>
+      )}
       {previewOverDeleted && (
         <Alert severity="info" className="p-3">
           <Text fontSize="sm">این نوبت حذف شده؛ فاکتور فقط برای دیدن طرح تازه است.</Text>
