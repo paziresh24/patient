@@ -16,7 +16,7 @@ import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modul
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
 import { useCorporateMember } from '@/modules/corporate/rollout';
-import { FactorPricePreview, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { FactorPricePreview, useFactorPreviewMode, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface FactorProps {
   bookId: string;
@@ -78,6 +78,8 @@ export const Factor = (props: FactorProps) => {
   // opt-in preview only (?visit_price_preview=1): its invoice replaces the deposit invoice and the rules box;
   // the real invoice stays mounted (hidden) because it reports the payable amount the pay button needs.
   const visitPricePreview = useFactorPreviewOn(previewSlug) && centerId !== CENTERS.CONSULT;
+  // paid in the office: no payment method to choose here
+  const previewOffice = useFactorPreviewMode(previewSlug) === 'office' && visitPricePreview;
   const isExtraWalletTopupFeatureOn = useFeatureIsOn(FACTOR_EXTRA_WALLET_TOPUP_FEATURE);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userInfo = useUserInfoStore(state => state.info);
@@ -194,13 +196,15 @@ export const Factor = (props: FactorProps) => {
     <div className="flex flex-col space-y-2 md:space-y-5">
       {/* opt-in visit-price preview: what is paid comes first, then how */}
       {visitPricePreview && <FactorPricePreview slug={previewSlug} rules={rules} />}
-      <PaymentMethods
-        paymentMethods={paymentMethods}
-        additionalContent={additionalContent}
-        selectedPaymentMethod={selectedPaymentMethod}
-        onSelectionChange={handlePaymentMethodSelection}
-        disabledPaymentMethods={disabledPaymentMethods}
-      />
+      {!previewOffice && (
+        <PaymentMethods
+          paymentMethods={paymentMethods}
+          additionalContent={additionalContent}
+          selectedPaymentMethod={selectedPaymentMethod}
+          onSelectionChange={handlePaymentMethodSelection}
+          disabledPaymentMethods={disabledPaymentMethods}
+        />
+      )}
       {isShowDiscountInput && (
         <Discount
           loading={discountLoading}

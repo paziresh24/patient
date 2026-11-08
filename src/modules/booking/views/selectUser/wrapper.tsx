@@ -4,6 +4,8 @@ import { UserInfo } from '@/modules/login/store/userInfo';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
+import { SelectStepPayable, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
+import { useRouter } from 'next/router';
 
 interface SelectTimeWrapperProps {
   onSubmit: (userInfo: UserInfo) => void;
@@ -17,8 +19,19 @@ interface SelectTimeWrapperProps {
 }
 
 export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
-  const { onSubmit, loading, submitButtonText, className, showTermsAndConditions = true, shouldShowMessengers, buttonSticky, onTrack } = props;
+  const {
+    onSubmit,
+    loading,
+    submitButtonText,
+    className,
+    showTermsAndConditions = true,
+    shouldShowMessengers,
+    buttonSticky,
+    onTrack,
+  } = props;
   const [userSelected, setUserSelected] = useState<UserInfo>({});
+  const router = useRouter();
+  const pricePreviewOn = useClientFlag();
 
   const handleSubmit = (info: UserInfo) => {
     if (!info?.id) {
@@ -63,13 +76,23 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
             شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
           </a>
         )}
-        <Button
-          loading={loading}
-          className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions })}
-          onClick={() => handleSubmit(userSelected)}
-        >
-          {submitButtonText}
-        </Button>
+        {pricePreviewOn ? (
+          // opt-in visit-price preview only: the chosen person's amount next to the button, as on the factor
+          <div className="flex items-center w-full gap-3 md:w-auto">
+            <SelectStepPayable slug={router?.query?.slug} />
+            <Button loading={loading} className="flex-1 md:flex-none md:w-48" onClick={() => handleSubmit(userSelected)}>
+              {submitButtonText}
+            </Button>
+          </div>
+        ) : (
+          <Button
+            loading={loading}
+            className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions })}
+            onClick={() => handleSubmit(userSelected)}
+          >
+            {submitButtonText}
+          </Button>
+        )}
       </div>
     </div>
   );

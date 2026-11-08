@@ -50,7 +50,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
     <div className="flex flex-col space-y-6">
       {/* opt-in visit-price preview only: is anything left to pay in the office */}
       {!loading && !isConsultReceipt && !turnData?.is_online_visit && !turnData?.is_deleted && (
-        <VisitPaidNote slug={turnData?.doctor?.slug} full />
+        <VisitPaidNote slug={turnData?.doctor?.slug} full bookTime={turnData?.book_time} bookId={bookId ?? turnData?.book_id} />
       )}
       <div className="flex flex-col pt-1 border border-solid divide-y rounded-lg divide-dashed border-slate-200 divide-slate-100">
         {loading && (
