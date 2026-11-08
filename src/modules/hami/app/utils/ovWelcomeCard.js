@@ -115,6 +115,8 @@ export function filterFutureSchedule(schedule, now = new Date(), visitAt = null)
   const visit = visitAt ? splitLocalIso(visitAt) : null;
   return (Array.isArray(schedule) ? schedule : [])
     .filter((day) => day && dateStrToUtcMidnight(day.date) >= dateStrToUtcMidnight(todayStr))
+    // روزِ قبل از روز نوبت پاسخی ندارد (حتی «در مرخصی» هم نمایش داده نمی‌شود)
+    .filter((day) => !visit || day.date >= visit.date)
     .map((day) => ({ ...day, slots: clipSlotsToWindow(day, todayStr, nowTime, visit) }))
     .filter((day) => day.on_leave || day.slots.length > 0);
 }
