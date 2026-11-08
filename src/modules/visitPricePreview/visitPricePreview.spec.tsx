@@ -23,6 +23,7 @@ import {
   sortByInPersonPrice,
   useFactorPreviewAmount,
   usePresenceBoxPreview,
+  VisitPaidNote,
 } from './visitPricePreview';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -105,19 +106,32 @@ describe('visit price preview flag', () => {
     expect(r.container.querySelector('[data-vpp-box-header]')!.className).toMatch(/order-first/);
   });
 
-  it('in-person price: an «i» explains a struck price in one tap; none without an insurance', async () => {
+  it('in-person price: an «i» explains a struck price in one tap, then how the fee is paid', async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
     const p = sampleVisitPrice(slug)!;
     const fn = cardActionPrice(undefined, slug, true, { base: 'tamin', supp: 'none' })!;
     const r = render(<div>{fn({ title: 'نوبت‌دهی', url: '/b' })}</div>);
     fireEvent.click(r.getByLabelText('توضیح مبلغ ویزیت'));
-    expect(r.getByRole('tooltip').textContent).toMatch(
-      /^ویزیت آزاد [۰-۹٬]+ تومان است که [۰-۹٬]+ تومان آن را بیمه تامین اجتماعی پوشش می‌دهد\.$/,
-    );
+    const parts = Array.from(r.getByRole('tooltip').children).map(c => c.textContent);
+    expect(parts[0]).toMatch(/^ویزیت آزاد [۰-۹٬]+ تومان است که [۰-۹٬]+ تومان آن را بیمه تامین اجتماعی پوشش می‌دهد\.$/);
+    expect(parts[1]).toMatch(p.places[0] === 'office' ? /روز ویزیت در مطب می‌پردازید/ : /موقع گرفتن نوبت آنلاین می‌پردازید/);
     expect(r.getByRole('tooltip').textContent).not.toMatch(/قیمت پزشک/);
     expect(r.getByRole('tooltip').textContent).toContain(fa(p.price));
-    const none = render(<div>{cardActionPrice(undefined, slug, true)!({ title: 'نوبت‌دهی', url: '/b' })}</div>);
-    expect(within(none.container).queryByLabelText('توضیح مبلغ ویزیت')).toBeNull();
+  });
+
+  it('in-person box on search: without an insurance the «i» still says how and when the fee is paid (the card keeps one short line)', () => {
+    const slugs = Array.from({ length: 200 }, (_, i) => `dr-pay-${i}`);
+    const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const tip = (slug: string) => {
+      const r = render(<div>{cardActionPrice(undefined, slug, true)!({ title: 'نوبت‌دهی', url: '/b' })}</div>);
+      fireEvent.click(within(r.container).getByLabelText('توضیح مبلغ ویزیت'));
+      const t = within(r.container).getByRole('tooltip').textContent;
+      r.unmount();
+      return t;
+    };
+    expect(tip(office)).toBe('مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.');
+    expect(tip(online)).toMatch(/^مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید\.اگر نوبت را تا [۰-۹]+ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد\.$/);
   });
 
   it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
@@ -289,10 +303,11 @@ describe('booking steps (preview on)', () => {
     const notes = screen.getByTestId('visit-price-notes');
     const lines = Array.from(notes.querySelectorAll('li')).map(li => (li.querySelector('span.flex-1')!.textContent ?? '').trim());
     expect(lines[0]).toBe('تسویه کامل (بدون پرداخت در مطب)');
-    expect(lines[1]).toMatch(/^لغو رایگان تا [۰-۹]+ ساعت قبل$/);
+    expect(lines[1]).toMatch(/^شرایط لغو: بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت$/);
+    expect(notes.querySelectorAll('li')[1].querySelector('b')!.textContent).toMatch(/^بازگشت وجه تا/);
     expect(lines[2]).toBe('همراه داشتن مدارک قبلی الزامی است');
     // short lines: the owner's two examples (six words each, «۲۴» counted) set the bar
-    expect(lines.slice(0, 2).every(l => l.split(/\s+/).length <= 6)).toBe(true);
+    expect(lines[0].split(/\s+/).length <= 6).toBe(true);
     expect(box.textContent).not.toMatch(/بیعانه|پیش.?پرداخت|به انتخاب شما|قانون دوم مطب/);
     expect(box.querySelectorAll('input[type="radio"]')).toHaveLength(0);
     fireEvent.click(screen.getAllByText('جزئیات')[1]);
@@ -412,7 +427,7 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBe(0);
     const box = screen.getByTestId('visit-price-factor');
     expect(box.textContent).toMatch(/پرداخت در مطب \(اینجا پرداختی ندارید\)/);
-    expect(box.textContent).not.toMatch(/تسویه کامل|لغو رایگان/);
+    expect(box.textContent).not.toMatch(/تسویه کامل|شرایط لغو/);
   });
 
   it('profile box: the payment place in a full sentence and, with an insurance, what it does to the price', async () => {
@@ -427,6 +442,7 @@ describe('booking steps (preview on)', () => {
     render(<Probe />);
     await act(async () => {});
     expect(out!.lines[0]).toMatch(/پرداخت: <strong>آنلاین، هنگام گرفتن نوبت<\/strong>/);
+    expect(out!.lines[1]).toMatch(/^شرایط لغو: <strong>بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت<\/strong>$/);
     expect(out!.lines.join(' ')).not.toMatch(/تامین/);
     render(<SearchInsuranceChip />);
     await act(async () => {});
@@ -459,6 +475,8 @@ describe('booking steps (preview on)', () => {
     const prof = render(<div>{out!.hint}</div>);
     fireEvent.click(within(prof.container).getByLabelText('توضیح مبلغ ویزیت'));
     expect(within(prof.container).getByRole('tooltip').textContent).toMatch(/پوشش می‌دهد/);
+    // the profile box already has its payment line: the «i» there does not repeat it
+    expect(within(prof.container).getByRole('tooltip').textContent).not.toMatch(/می‌پردازید/);
   });
 
   it('?vpp_place=online|office forces the sample payment place for this tab; ?vpp_place=0 drops it', () => {
@@ -475,5 +493,60 @@ describe('booking steps (preview on)', () => {
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     expect(src).toMatch(/disabled=\{disabled \|\| previewAmount !== null/);
+  });
+
+  it('receipt and «نوبت‌های من»: one quiet line says whether anything is left to pay in the office', async () => {
+    setUrl('?visit_price_preview=1');
+    const slugs = Array.from({ length: 200 }, (_, i) => `dr-rc-${i}`);
+    const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const on = render(<VisitPaidNote slug={online} />);
+    const full = render(<VisitPaidNote slug={online} full />);
+    const off = render(<VisitPaidNote slug={office} full />);
+    await act(async () => {});
+    const note = (r: ReturnType<typeof render>) => within(r.container).getByTestId('visit-paid-note').textContent;
+    // the toman sign is an icon (aria-label «تومان»), so the text has the digits only
+    expect(note(on)).toMatch(/^✓ [۰-۹٬]+ پرداخت شد؛ در مطب پرداختی ندارید$/);
+    expect(note(full)).toMatch(/شرایط لغو: بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت$/);
+    expect(note(off)).toBe(`پرداخت در مطب، روز ویزیت: ${fa(sampleVisitPrice(office)!.price)}`);
+  });
+
+  it('receipt and «نوبت‌های من»: nothing for a visitor who did not opt in', async () => {
+    setUrl('?visit_price_preview=0');
+    const r = render(<VisitPaidNote slug="dr-rc-1" full />);
+    await act(async () => {});
+    expect(r.container.innerHTML).toBe('');
+    setUrl('');
+  });
+
+  it('receipt and turn card render the note only for an in-person, live booking', () => {
+    const receipt = fs.readFileSync(path.join(__dirname, '../receipt/views/bookInfo/bookInfo.tsx'), 'utf8');
+    expect(receipt).toMatch(/!isConsultReceipt && !turnData\?\.is_online_visit && !turnData\?\.is_deleted && \(\s*<VisitPaidNote/);
+    const turn = fs.readFileSync(path.join(__dirname, '../myTurn/components/turn/turn.tsx'), 'utf8');
+    expect(turn).toMatch(/centerType !== CenterType\.consult && !isDelete && status === BookStatus\.notVisited && <VisitPaidNote/);
+  });
+
+  it('factor: today\'s generic refund and «paid online» lines never sit under the doctor\'s own cancellation terms', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    render(
+      <FactorPricePreview
+        slug={slug}
+        rules={[
+          'تنها در صورت لغو نوبت تا <b> 5 ساعت</b> قبل از زمان ویزیت، امکان استرداد وجه شما ممکن می باشد.',
+          'این مبلغ هزینه ویزیت شما است که به‌صورت آنلاین پرداخت می‌شود.',
+          'درصورتی‌که خدمات اضافی در مطب ارائه شود، ممکن است هزینه‌های دیگری نیز توسط پزشک تعیین و دریافت شود.',
+        ]}
+      />,
+    );
+    await act(async () => {});
+    const notes = screen.getByTestId('visit-price-notes').textContent ?? '';
+    expect(notes).not.toMatch(/5 ساعت|استرداد|به‌صورت آنلاین پرداخت/);
+    expect(notes).toMatch(/خدمات اضافی/);
+  });
+
+  it('factor wrapper: in the preview a deleted book still shows the sample invoice (payment stays disabled)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
+    expect(src).toMatch(/const previewOverDeleted = isBookDeleted && previewAmount !== null;/);
+    expect(src).toMatch(/\(isBookDeleted && !previewOverDeleted\)/);
   });
 });

@@ -3,6 +3,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import useCustomize from '@/common/hooks/useCustomize';
 import BaseRow from '@/modules/booking/components/baseRow/baseRow';
 import { CenterType } from '@/modules/myTurn/types/centerType';
+import { VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { VisitChannels } from '../../constants/onlineVisitChannels';
 import { turnDetailsData } from './turnDetails';
@@ -47,6 +48,10 @@ export const BookInfo = (props: PaymentDetailsProps) => {
 
   return (
     <div className="flex flex-col space-y-6">
+      {/* opt-in visit-price preview only: is anything left to pay in the office */}
+      {!loading && !isConsultReceipt && !turnData?.is_online_visit && !turnData?.is_deleted && (
+        <VisitPaidNote slug={turnData?.doctor?.slug} full />
+      )}
       <div className="flex flex-col pt-1 border border-solid divide-y rounded-lg divide-dashed border-slate-200 divide-slate-100">
         {loading && (
           <>
