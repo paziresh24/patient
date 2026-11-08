@@ -25,6 +25,7 @@ needs the network (send message, cancel/move a turn, pay, book) is blocked with 
 ## Done / next
 - [x] Offline appointments page (`public/app-offline.html`, mirrors the live `<Turn>` card)
 - [x] Site-wide offline banner
+- [x] Whole-site service worker: verified offline in Chromium (docs/offline-sw-test) — precache of the main tabs + their files, no-slash URLs, never-visited page state, saved appointments; NOT yet on a real phone with a patient account
 - [ ] Unified service worker + app shell
 - [ ] Persisted react-query cache + patient boot without network
 - [ ] Chats offline (read-only)

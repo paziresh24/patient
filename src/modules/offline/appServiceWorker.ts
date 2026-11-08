@@ -4,10 +4,14 @@ const SW_PATH = '/app-sw.js';
 const SW_SCOPE = '/';
 const OLD_LAUNCH_SW_SCOPE = '/apphome/';
 const PRECACHE_KEY = 'p24-precache-at';
-const PRECACHE_EVERY_MS = 6 * 60 * 60 * 1000;
+const PRECACHE_EVERY_MS = 3 * 60 * 60 * 1000;
 
-/** Main pages fetched ahead of time so they open offline even if never visited (the bottom-bar tabs and what hangs off them). */
-export const PRECACHE_URLS = ['/apphome/', '/patient/appointments', '/_/chats', '/_/profile', '/patient/bookmarks', '/patient/profile', '/s/'];
+/**
+ * Main pages fetched the moment the user is in the app, so they open offline even if never visited: the bottom-bar tabs
+ * (home, search, chats, my appointments, profile) and the profile settings. Trailing slashes on purpose: the site redirects
+ * /a to /a/ and a redirected response cannot be kept.
+ */
+export const PRECACHE_URLS = ['/apphome/', '/s/', '/_/chats/', '/patient/appointments/', '/_/profile/', '/patient/profile/', '/patient/', '/patient/bookmarks/'];
 
 const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator;
 

@@ -146,7 +146,7 @@ const isStaticRequest = url => url.origin === self.location.origin && !url.pathn
 
 const handleStatic = (event, request) =>
   caches.open(STATIC_CACHE).then(async cache => {
-    const cached = await cache.match(request);
+    const cached = (await cache.match(request)) || (await caches.match(request));
     if (cached && !IS_LOCAL_DEV) return cached; // hashed files never change
     try {
       const response = await fetch(request);
@@ -228,22 +228,49 @@ self.addEventListener('fetch', event => {
   if (isStaticRequest(url)) event.respondWith(handleStatic(event, request));
 });
 
+/** Files a page needs: the hashed scripts/styles named in its HTML. Dynamic chunks are picked up when the page runs. */
+const assetUrlsOf = html => {
+  const urls = new Set();
+  const re = /(?:src|href)="(\/_next\/static\/[^"]+)"/g;
+  let m;
+  while ((m = re.exec(html))) urls.add(m[1]);
+  return Array.from(urls);
+};
+
+const precacheAsset = async url => {
+  const cache = await caches.open(STATIC_CACHE);
+  if (await cache.match(url)) return;
+  try {
+    const response = await fetch(url);
+    if (response.ok) await putCopy(STATIC_CACHE, url, response, MAX_STATIC);
+  } catch (e) {
+    // skipped: it will be cached when the page really loads it
+  }
+};
+
+/** Fetch a page (with the user's cookies), keep its HTML and every script/style it names. */
+const precachePage = async rawUrl => {
+  const target = new URL(rawUrl, self.location.origin);
+  if (matches(NEVER_CACHE, target.pathname)) return;
+  try {
+    const response = await fetch(target.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    if (!isHtmlOk(response)) return; // redirect (e.g. to login) or error: nothing to keep
+    const html = await response.clone().text();
+    await putCopy(PAGES_CACHE, pageKey(target.href), response, MAX_PAGES);
+    await Promise.all(assetUrlsOf(html).map(precacheAsset));
+  } catch (e) {
+    // offline or failing page: skip
+  }
+};
+
 self.addEventListener('message', event => {
   const data = event.data || {};
   if (data.type === 'precache' && Array.isArray(data.urls)) {
     event.waitUntil(
-      Promise.all(
-        data.urls
-          .filter(u => typeof u === 'string' && u.startsWith('/') && !matches(NEVER_CACHE, new URL(u, self.location.origin).pathname))
-          .map(async u => {
-            try {
-              const response = await fetch(u, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-              if (isHtmlOk(response)) await putCopy(PAGES_CACHE, pageKey(new URL(u, self.location.origin).href), response, MAX_PAGES);
-            } catch (e) {
-              // offline or failing page: skip
-            }
-          }),
-      ),
+      (async () => {
+        await Promise.all(SHELL_ASSETS.filter(u => u.startsWith('/fonts/')).map(precacheAsset));
+        for (const u of data.urls) if (typeof u === 'string' && u.startsWith('/')) await precachePage(u); // one by one: never compete with the page the user is on
+      })(),
     );
   }
   if (data.type === 'clear-user-data') {
