@@ -614,11 +614,10 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
   if (!on) return null;
   const p = sampleVisitPrice(slug);
   if (!p) return null;
-  const hasIns = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
+  // the insurance's effect lives in the «i» next to the price (owner 2026-11-08), not as a body line
   const lines = [
     p.places[0] === 'online' ? 'پرداخت: <strong>آنلاین، هنگام گرفتن نوبت</strong>' : 'پرداخت: <strong>در مطب، روز ویزیت</strong>',
   ];
-  if (hasIns) lines.push(insuranceNote(p, ins!));
   if (p.places[0] === 'online') lines.push(`قوانین لغو: ${p.cancel.short}`);
   return { hint: <BookingPrice p={p} ins={ins} anchored />, lines };
 }

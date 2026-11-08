@@ -434,7 +434,8 @@ describe('booking steps (preview on)', () => {
     await act(async () => {});
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     await act(async () => {});
-    expect(out!.lines.join(' ')).toMatch(/پوشش می‌دهد/);
+    // the insurance sentence moved into the price's «i»: no body line
+    expect(out!.lines.join(' ')).not.toMatch(/پوشش می‌دهد|قرارداد ندارد/);
   });
 
   it('the «i» also sits on the profile price and on the patient card price', async () => {
