@@ -17,7 +17,8 @@ import {
   previewOrderItems,
   PriceTag,
   personShare,
-  previewPaysOnline,
+  previewOpensFactor,
+  SelectStepPayable,
   sampleVisitPrice,
   SearchInsuranceChip,
   setSelectedPatient,
@@ -121,7 +122,7 @@ describe('visit price preview flag', () => {
     expect(r.getByRole('tooltip').textContent).toContain(fa(p.price));
   });
 
-  it('in-person box on search: without an insurance the «i» still says how and when the fee is paid (the card keeps one short line)', () => {
+  it('in-person box on search: without an insurance the «i» says how and when the fee is paid — no cancellation terms this early', () => {
     const slugs = Array.from({ length: 200 }, (_, i) => `dr-pay-${i}`);
     const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
@@ -133,9 +134,7 @@ describe('visit price preview flag', () => {
       return t;
     };
     expect(tip(office)).toBe('مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.');
-    expect(tip(online)).toMatch(
-      /^مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید\.اگر نوبت را تا [۰-۹]+ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد\.$/,
-    );
+    expect(tip(online)).toBe('مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.');
   });
 
   it('online amount comes out of both line shapes, without the «ویزیت آنلاین:» label', () => {
@@ -228,19 +227,18 @@ describe('visit price preview flag', () => {
 describe('booking steps (preview on)', () => {
   beforeEach(() => setUrl('?visit_price_preview=1'));
 
-  it('patient card, not selected: national code and insurance name only — no price, no acceptance, no chips', async () => {
+  it('patient card, not selected: the insurance name only — no national code, price, acceptance or chips', async () => {
     const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
     await act(async () => {});
     const text = container.textContent ?? '';
-    expect(text).toMatch(/بیمه آزاد/);
-    expect(text).toMatch(/678/);
-    expect(text).not.toMatch(/مبلغ|قرارداد|تغییر بیمه|ثبت بیمه/);
+    expect(text).toBe('بیمه آزاد');
+    expect(text).not.toMatch(/کد ملی|678|مبلغ|قرارداد|ثبت بیمه/);
   });
 
-  it('patient card, selected: one row of ✓/✕ insurance tags with the change link, a short price label, no name repeated', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(
-      s => sampleVisitPrice(s)!.base.includes('tamin') && !sampleVisitPrice(s)!.supp.includes('dey'),
-    )!;
+  it('patient card, selected: ✓/✕ tags (the base accepted, a supplementary one not), a pencil to change, no extra sentence or price', async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => !sampleVisitPrice(s)!.supp.includes('day'))!;
+    // a doctor takes the base insurers (owner 2026-11-08)
+    expect(sampleVisitPrice(slug)!.base).toEqual(expect.arrayContaining(['tamin', 'salamat']));
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
     await act(async () => {});
     fireEvent.click(screen.getByText('ثبت بیمه'));
@@ -252,15 +250,28 @@ describe('booking steps (preview on)', () => {
     expect(tags.map(t => t.hasAttribute('data-accepted'))).toEqual([true, false]);
     expect(tags[0].textContent).toMatch(/^✓تامین اجتماعی/);
     expect(tags[1].textContent).toMatch(/^✕بیمه دی/);
-    // the tags and the change link share one row
-    expect(screen.getByText('تغییر بیمه').parentElement).toBe(tags[0].parentElement!.parentElement);
-    expect(text).toMatch(/مبلغ قابل پرداخت:/);
-    expect(text).not.toMatch(/مراجعه‌کننده|سهم/);
-    // national code line: no insurance name on the selected card
-    expect(container.querySelector('[data-testid="patient-insurance"] > div')!.textContent).not.toMatch(/تامین/);
-    expect(container.querySelector('s')).not.toBeNull();
-    fireEvent.click(screen.getByText('تغییر بیمه'));
-    expect(screen.getByText('تکمیلی:')).toBeTruthy();
+    const pencil = screen.getByLabelText('تغییر بیمه');
+    expect(pencil.querySelector('svg')).not.toBeNull();
+    expect(pencil.parentElement).toBe(tags[0].parentElement!.parentElement);
+    expect(text).not.toMatch(/وضعیت پوشش|مبلغ قابل پرداخت|کد ملی/);
+    fireEvent.click(pencil);
+    expect(screen.getByText('بیمهٔ تکمیلی')).toBeTruthy();
+  });
+
+  it('insurance picker: the whole supplementary catalog with logos and a search box; the merged base insurer is one tile', async () => {
+    render(<PatientInsuranceLine slug="dr-pick" userId="u-pick" selected />);
+    await act(async () => {});
+    fireEvent.click(screen.getByText('ثبت بیمه'));
+    const picker = screen.getByTestId('insurance-picker');
+    const options = within(picker).getAllByRole('option');
+    // «ندارم» + 43 insurers
+    expect(options).toHaveLength(44);
+    expect(within(picker).queryByText('خدمات درمانی')).toBeNull();
+    expect(within(picker).getByText('بیمه سلامت')).toBeTruthy();
+    const logo = within(picker).getByText('بیمه پارسیان').parentElement!.querySelector('img')!;
+    expect(logo.getAttribute('src')).toBe('https://bimehnama.s3.ir-thr-at1.arvanstorage.ir/insurances%2Fparsian-insurance.svg');
+    fireEvent.change(within(picker).getByLabelText('جست‌وجوی بیمهٔ تکمیلی'), { target: { value: 'ملت' } });
+    expect(within(picker).getAllByRole('option').map(o => o.textContent)).toEqual(['بیمه بانک ملت', 'بیمه ملت']);
   });
 
   it('one card per person: the rows sit inside the card; edit can be a pencil only', () => {
@@ -296,34 +307,30 @@ describe('booking steps (preview on)', () => {
     expect(src).not.toMatch(/BookingPriceSummary|FactorPricePreview/);
   });
 
-  it('factor: one price line without insurance; notes in one grey box, one short line each; long texts behind «جزئیات»', async () => {
+  it('factor: one amount; everything else behind one «جزئیات» — breakdown, cancellation (doctor-cancels first), small print', async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const p = sampleVisitPrice(slug)!;
     window.localStorage.setItem('visit_price_preview_ins', '{}');
-    render(<FactorPricePreview slug={slug} rules={['<b>همراه داشتن مدارک قبلی الزامی است</b>', 'قانون دوم مطب']} />);
+    render(<FactorPricePreview slug={slug} rules={['<b>همراه داشتن مدارک قبلی الزامی است</b>']} />);
     await act(async () => {});
     const box = screen.getByTestId('visit-price-factor');
-    expect(box.textContent).toMatch(/هزینهٔ ویزیت/);
-    expect(box.textContent).not.toMatch(/مبلغ قابل پرداخت/);
+    expect(box.textContent).toMatch(/^مبلغ قابل پرداخت/);
+    expect(box.textContent).toContain(fa(p.price));
+    expect(box.textContent).not.toMatch(/لغو کنید|مبلغ نمونه|غیرفعال|مدارک/);
+    expect(screen.queryByTestId('visit-price-notes')).toBeNull();
+    fireEvent.click(screen.getByTestId('visit-price-more'));
     const notes = screen.getByTestId('visit-price-notes');
-    const lines = Array.from(notes.querySelectorAll('li')).map(li => (li.querySelector('span.flex-1')!.textContent ?? '').trim());
-    expect(lines[0]).toBe('تسویه کامل (بدون پرداخت در مطب)');
-    expect(lines[1]).toMatch(/^شرایط لغو: بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت$/);
-    expect(notes.querySelectorAll('li')[1].querySelector('b')!.textContent).toMatch(/^بازگشت وجه تا/);
-    expect(lines[2]).toBe('همراه داشتن مدارک قبلی الزامی است');
-    // short lines: the owner's two examples (six words each, «۲۴» counted) set the bar
-    expect(lines[0].split(/\s+/).length <= 6).toBe(true);
-    expect(box.textContent).not.toMatch(/بیعانه|پیش.?پرداخت|به انتخاب شما|قانون دوم مطب/);
-    expect(box.querySelectorAll('input[type="radio"]')).toHaveLength(0);
-    fireEvent.click(screen.getAllByText('جزئیات')[1]);
-    await act(async () => {});
-    expect(document.body.textContent).toMatch(/قانون دوم مطب/);
+    expect(notes.textContent).toMatch(/ویزیت آزاد/);
+    const cancel = within(screen.getByTestId('visit-price-cancel')).getAllByRole('listitem').map(li => li.textContent);
+    expect(cancel[0]).toBe('• اگر پزشک لغو کند یا نیاید: کل مبلغ برمی‌گردد');
+    expect(cancel[1]).toMatch(/^• تا [۰-۹]+ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد$/);
+    expect(notes.textContent).toMatch(/اگر در مطب خدمت دیگری بگیرید، هزینه‌اش جداست\./);
+    expect(notes.textContent).toMatch(/همراه داشتن مدارک قبلی الزامی است/);
+    expect(notes.textContent).not.toMatch(/وجه|بازگشت وجه/);
   });
 
-  it('factor: with an insurance, the cover and the amount to pay are shown', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(
-      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
-    )!;
-    // the patient picked on the booking page, with Tamin, for this same doctor
+  it("factor: with an insurance, the details show its share and the patient's own share", async () => {
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" selected />);
     await act(async () => {});
     fireEvent.click(screen.getByText('ثبت بیمه'));
@@ -332,9 +339,10 @@ describe('booking steps (preview on)', () => {
     setSelectedPatient('k', slug);
     render(<FactorPricePreview slug={slug} />);
     await act(async () => {});
-    const box = screen.getByTestId('visit-price-factor');
-    expect(box.textContent).toMatch(/پوشش تامین اجتماعی/);
-    expect(box.textContent).toMatch(/مبلغ قابل پرداخت/);
+    fireEvent.click(screen.getByTestId('visit-price-more'));
+    const notes = screen.getByTestId('visit-price-notes');
+    expect(notes.textContent).toMatch(/سهم تامین اجتماعی/);
+    expect(notes.textContent).toMatch(/سهم شما/);
   });
 
   it('search: a compact insurance chip (no row of its own); changing it reprices with strike-through', async () => {
@@ -390,10 +398,8 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBeNull();
   });
 
-  it("factor: the patient's accepted insurance shows as a cover row and lowers the amount to pay", async () => {
-    const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(
-      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
-    )!;
+  it("factor: the patient's accepted insurance lowers the amount to pay", async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     const p = sampleVisitPrice(slug)!;
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" selected />);
     await act(async () => {});
@@ -413,12 +419,11 @@ describe('booking steps (preview on)', () => {
       </>,
     );
     await act(async () => {});
-    const box = screen.getByTestId('visit-price-factor');
-    expect(box.textContent).toMatch(/پوشش تامین اجتماعی/);
+    expect(screen.getByTestId('visit-price-factor').textContent).toContain(fa(p.price - p.baseCover));
     expect(amount).toBe(p.price - p.baseCover);
   });
 
-  it('factor: a doctor paid in the office still reaches the factor in the real flow — the new invoice says nothing is paid here', async () => {
+  it('factor, paid in the office: the amount is paid there; no payment methods, the button only books', async () => {
     const slug = Array.from({ length: 200 }, (_, i) => `dr-office-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     let amount: number | null = -1;
     const Probe = () => {
@@ -428,16 +433,21 @@ describe('booking steps (preview on)', () => {
     render(<Probe />);
     render(<FactorPricePreview slug={slug} />);
     await act(async () => {});
-    expect(amount).toBe(0);
+    expect(amount).toBe(sampleVisitPrice(slug)!.price);
     const box = screen.getByTestId('visit-price-factor');
-    expect(box.textContent).toMatch(/پرداخت در مطب \(اینجا پرداختی ندارید\)/);
-    expect(box.textContent).not.toMatch(/تسویه کامل|شرایط لغو/);
+    expect(box.textContent).toMatch(/^پرداخت در مطب، روز ویزیت/);
+    fireEvent.click(screen.getByTestId('visit-price-more'));
+    expect(screen.getByTestId('visit-price-notes').textContent).toMatch(/اینجا پرداختی ندارید/);
+    expect(screen.queryByTestId('visit-price-cancel')).toBeNull();
+    const factor = fs.readFileSync(path.join(__dirname, '../booking/views/factor/factor.tsx'), 'utf8');
+    expect(factor).toMatch(/\{!previewOffice && \(\s*<PaymentMethods/);
+    const wrapper = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
+    expect(wrapper).toMatch(/previewOffice\s*\?\s*'ثبت نوبت'/);
+    expect(wrapper).toMatch(/if \(previewOffice\) return void \(window\.location\.href = `\/receipt\//);
   });
 
-  it('profile box: the payment place in a full sentence and, with an insurance, what it does to the price', async () => {
-    const slug = Array.from({ length: 200 }, (_, i) => `dr-pr-${i}`).find(
-      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
-    )!;
+  it('profile box: no payment or cancellation line (both come on the factor)', async () => {
+    const slug = 'dr-pr-1';
     let out: { lines: string[] } | null = null;
     const Probe = () => {
       out = usePresenceBoxPreview(slug);
@@ -445,21 +455,14 @@ describe('booking steps (preview on)', () => {
     };
     render(<Probe />);
     await act(async () => {});
-    expect(out!.lines[0]).toMatch(/پرداخت: <strong>آنلاین، هنگام گرفتن نوبت<\/strong>/);
-    expect(out!.lines[1]).toMatch(/^شرایط لغو: <strong>بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت<\/strong>$/);
-    expect(out!.lines.join(' ')).not.toMatch(/تامین/);
-    render(<SearchInsuranceChip />);
-    await act(async () => {});
-    fireEvent.click(screen.getByTestId('search-insurance-chip'));
-    await act(async () => {});
-    fireEvent.click(screen.getByText('تامین اجتماعی'));
-    await act(async () => {});
-    // the insurance sentence moved into the price's «i»: no body line
-    expect(out!.lines.join(' ')).not.toMatch(/پوشش می‌دهد|قرارداد ندارد/);
+    expect(out!.lines).toEqual([]);
+    const presence = fs.readFileSync(path.join(__dirname, '../profile/views/services/presence.tsx'), 'utf8');
+    expect(presence).toMatch(/`میانگین زمان انتظار مراجعین قبلی: <strong/);
+    expect(presence).not.toMatch(/طبق نظر مراجعین قبلی/);
   });
 
-  it('the «i» also sits on the profile price and on the patient card price', async () => {
-    const slug = Array.from({ length: 200 }, (_, i) => `dr-tip-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+  it('the «i» sits on the profile price and on the amount next to «ادامه»', async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-tip-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     let out: { hint?: React.ReactNode } | null = null;
     const Probe = () => {
       out = usePresenceBoxPreview(slug);
@@ -468,19 +471,25 @@ describe('booking steps (preview on)', () => {
     render(<Probe />);
     render(<PatientInsuranceLine slug={slug} userId="u-tip" nationalCode="0012345678" isHolder selected />);
     await act(async () => {});
-    // the holder may already carry an insurance from the search page
-    fireEvent.click(screen.getByText(/^(ثبت بیمه|تغییر بیمه)$/));
+    fireEvent.click(screen.queryByText('ثبت بیمه') ?? screen.getByLabelText('تغییر بیمه'));
     fireEvent.click(screen.getByRole('button', { name: 'تامین اجتماعی' }));
     fireEvent.click(screen.getByText('تأیید'));
+    setSelectedPatient('u-tip', slug, true);
+    const bar = render(<SelectStepPayable slug={slug} />);
     await act(async () => {});
-    // patient card price
-    expect(screen.getAllByLabelText('توضیح مبلغ ویزیت').length).toBeGreaterThanOrEqual(1);
-    // profile price (the holder's insurance prices the profile too)
+    expect(within(bar.container).getByTestId('select-step-payable').textContent).toMatch(/^مبلغ قابل پرداخت/);
+    expect(within(bar.container).getByLabelText('توضیح مبلغ ویزیت')).toBeTruthy();
     const prof = render(<div>{out!.hint}</div>);
     fireEvent.click(within(prof.container).getByLabelText('توضیح مبلغ ویزیت'));
     expect(within(prof.container).getByRole('tooltip').textContent).toMatch(/پوشش می‌دهد/);
-    // the profile box already has its payment line: the «i» there does not repeat it
     expect(within(prof.container).getByRole('tooltip').textContent).not.toMatch(/می‌پردازید/);
+  });
+
+  it('select step: the amount waits until someone is chosen, for this doctor', async () => {
+    setSelectedPatient(undefined, 'dr-other');
+    const r = render(<SelectStepPayable slug="dr-bar" />);
+    await act(async () => {});
+    expect(r.container.innerHTML).toBe('');
   });
 
   it('?vpp_place=online|office forces the sample payment place for this tab; ?vpp_place=0 drops it', () => {
@@ -494,25 +503,28 @@ describe('booking steps (preview on)', () => {
     setUrl('');
   });
 
-  it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
+  it('factor wrapper: the pay button is disabled while the online preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
-    expect(src).toMatch(/disabled=\{disabled \|\| previewAmount !== null/);
+    expect(src).toMatch(/disabled=\{disabled \|\| \(previewAmount !== null && !previewOffice\)/);
   });
 
-  it('receipt and «نوبت‌های من»: one quiet line says whether anything is left to pay in the office', async () => {
+  it('receipt and «نوبت‌های من»: one quiet line; the receipt adds the full-refund deadline as a date and a way to report a second payment', async () => {
     setUrl('?visit_price_preview=1');
     const slugs = Array.from({ length: 200 }, (_, i) => `dr-rc-${i}`);
     const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     const on = render(<VisitPaidNote slug={online} />);
-    const full = render(<VisitPaidNote slug={online} full />);
+    const full = render(<VisitPaidNote slug={online} full bookTime={1794147300} bookId="fb02fd9f-db58" />);
     const off = render(<VisitPaidNote slug={office} full />);
     await act(async () => {});
     const note = (r: ReturnType<typeof render>) => within(r.container).getByTestId('visit-paid-note').textContent;
     // the toman sign is an icon (aria-label «تومان»), so the text has the digits only
-    expect(note(on)).toMatch(/^✓ [۰-۹٬]+ پرداخت شد؛ در مطب پرداختی ندارید$/);
-    expect(note(full)).toMatch(/شرایط لغو: بازگشت وجه تا [۰-۹]+ ساعت قبل از نوبت$/);
+    expect(note(on)).toMatch(/^✓ [۰-۹٬]+ آنلاین پرداخت شد؛ در مطب چیزی برای ویزیت پرداخت نمی‌کنید\.$/);
+    expect(within(full.container).getByTestId('visit-paid-deadline').textContent).toMatch(/^تا [۰-۹]+ آبان، ساعت [۰-۹]{2}:[۰-۹]{2} لغو کنید، کل مبلغ برمی‌گردد\.$/);
     expect(note(off)).toBe(`پرداخت در مطب، روز ویزیت: ${fa(sampleVisitPrice(office)!.price)}`);
+    fireEvent.click(within(full.container).getByText('در مطب جدا برای ویزیت پول گرفتند؟'));
+    fireEvent.click(screen.getByText('ثبت گزارش'));
+    expect(within(full.container).getByTestId('visit-paid-reported')).toBeTruthy();
   });
 
   it('receipt and «نوبت‌های من»: nothing for a visitor who did not opt in', async () => {
@@ -530,7 +542,7 @@ describe('booking steps (preview on)', () => {
     expect(turn).toMatch(/centerType !== CenterType\.consult && !isDelete && status === BookStatus\.notVisited && <VisitPaidNote/);
   });
 
-  it("factor: today's generic refund and «paid online» lines never sit under the doctor's own cancellation terms", async () => {
+  it("factor: today's generic refund, «paid online» and extra-services lines are replaced by the plain ones", async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     render(
       <FactorPricePreview
@@ -543,9 +555,10 @@ describe('booking steps (preview on)', () => {
       />,
     );
     await act(async () => {});
+    fireEvent.click(screen.getByTestId('visit-price-more'));
     const notes = screen.getByTestId('visit-price-notes').textContent ?? '';
-    expect(notes).not.toMatch(/5 ساعت|استرداد|به‌صورت آنلاین پرداخت/);
-    expect(notes).toMatch(/خدمات اضافی/);
+    expect(notes).not.toMatch(/5 ساعت|استرداد|به‌صورت آنلاین پرداخت|درصورتی‌که/);
+    expect(notes).toMatch(/هزینه‌اش جداست/);
   });
 
   it('factor wrapper: in the preview a deleted book still shows the sample invoice (payment stays disabled)', () => {
@@ -554,21 +567,35 @@ describe('booking steps (preview on)', () => {
     expect(src).toMatch(/\(isBookDeleted && !previewOverDeleted\)/);
   });
 
-  it('booking flow: in the preview an online-paid sample goes on to the factor; office-paid and opted-out visitors keep the receipt', () => {
+  it('booking flow: in the preview every in-person sample goes on to its factor; opted-out visitors keep the receipt', () => {
     const slugs = Array.from({ length: 200 }, (_, i) => `dr-flow-${i}`);
     const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
     setUrl('?visit_price_preview=1');
-    expect(previewPaysOnline(online)).toBe(true);
-    expect(previewPaysOnline(office)).toBe(false);
+    expect(previewOpensFactor(online)).toBe(true);
+    expect(previewOpensFactor(office)).toBe(true);
     setUrl('?visit_price_preview=0');
-    expect(previewPaysOnline(online)).toBe(false);
+    expect(previewOpensFactor(online)).toBe(false);
     setUrl('');
     const flow = fs.readFileSync(path.join(__dirname, '../booking/views/index.tsx'), 'utf8');
     expect(flow).toMatch(
-      /if \(center\.server_id === 1 && center\.id !== CENTERS\.CONSULT && previewPaysOnline\(slug\)\) \{\s*return router\.replace\(`\/factor\/\$\{center\.id\}\/\$\{data\.book_info\.id\}`\);\s*\}\s*router\.replace\(`\/receipt\//,
+      /if \(center\.server_id === 1 && center\.id !== CENTERS\.CONSULT && previewOpensFactor\(slug\)\) \{\s*return router\.replace\(`\/factor\/\$\{center\.id\}\/\$\{data\.book_info\.id\}`\);\s*\}\s*router\.replace\(`\/receipt\//,
     );
-    const wrapper = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
-    expect(wrapper).toMatch(/previewAmount !== null && !isBookDeleted && bookId && \(/);
   });
+
+  it('search card: the in-person button goes straight to booking, skipping the profile', async () => {
+    const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+    const fn = cardActionPrice(undefined, 'دکتر-نمونه', true)!;
+    const r = render(
+      <div className="vpp-box">
+        {fn({ title: 'نوبت‌دهی', url: '/dr/دکتر-نمونه/' })}
+        <a href="/dr/دکتر-نمونه/">نوبت‌دهی</a>
+      </div>,
+    );
+    await act(async () => {});
+    fireEvent.click(within(r.container).getByRole('link'));
+    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-نمونه')}/`);
+    push.mockRestore();
+  });
+
 });

@@ -24,6 +24,8 @@ import Modal from '@/common/components/atom/modal/modal';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { compactTopTitle } from '@/modules/search/components/productCard/topTitle';
 import Text from '@/common/components/atom/text/text';
+import EditIcon from '@/common/components/icons/edit';
+import Router from 'next/router';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'visit_price_preview';
@@ -88,17 +90,75 @@ export function useClientFlag() {
 /* ---------- sample data ---------- */
 
 export type PayPlace = 'online' | 'office';
-export type BaseIns = 'none' | 'tamin' | 'salamat' | 'khadamat' | 'mosalah';
-export type SuppIns = 'none' | 'dey' | 'iran' | 'atieh';
+// «خدمات درمانی» merged into «بیمه سلامت» (owner 2026-11-08): one base insurer
+export type BaseIns = 'none' | 'tamin' | 'salamat' | 'mosalah';
+/**
+ * Supplementary insurers: the catalog of the insurance service (Biko, src/modules/insurance/catalog.js, 2026-10-05)
+ * — key, name, logo file type. Logos are that service's public files.
+ */
+const SUPP_CATALOG: [string, string, 'svg' | 'jpg'][] = [
+  ['atieh-sazan-hafez', 'بیمه آتیه سازان حافظ', 'svg'],
+  ['arman', 'بیمه آرمان', 'svg'],
+  ['asmari', 'بیمه آسماری', 'svg'],
+  ['asia', 'بیمه آسیا', 'svg'],
+  ['alborz', 'بیمه البرز', 'svg'],
+  ['iran', 'بیمه ایران', 'svg'],
+  ['iran-moein', 'بیمه ایران معین', 'svg'],
+  ['baran', 'بیمه باران', 'svg'],
+  ['bank-tejarat', 'بیمه بانک تجارت', 'jpg'],
+  ['refah-kargaran', 'بیمه بانک رفاه', 'jpg'],
+  ['bank-sepah', 'بیمه بانک سپه', 'jpg'],
+  ['bank-saderat', 'بیمه بانک صادرات', 'jpg'],
+  ['sanat-va-madan', 'بیمه بانک صنعت و معدن', 'jpg'],
+  ['bank-markazi', 'بیمه بانک مرکزی', 'jpg'],
+  ['bank-maskan', 'بیمه بانک مسکن', 'jpg'],
+  ['bank-melat', 'بیمه بانک ملت', 'jpg'],
+  ['bank-meli', 'بیمه بانک ملی', 'jpg'],
+  ['bank-keshavarzi', 'بیمه بانک کشاورزی', 'jpg'],
+  ['tejaratno', 'بیمه تجارت نو', 'svg'],
+  ["ta'avon", 'بیمه تعاون', 'svg'],
+  ['toseeh', 'بیمه توسعه', 'svg'],
+  ['bimeh-tosse-taeavon', 'بیمه تکمیلی بانک توسعه و تعاون', 'jpg'],
+  ['hafez', 'بیمه حافظ', 'svg'],
+  ['hekmat-saba', 'بیمه حکمت صبا', 'svg'],
+  ['khavarmianeh', 'بیمه خاورمیانه', 'svg'],
+  ['dana', 'بیمه دانا', 'svg'],
+  ['day', 'بیمه دی', 'svg'],
+  ['shahrdari', 'بیمه دفترچه شهرداری', 'jpg'],
+  ['razi', 'بیمه رازی', 'svg'],
+  ['saman', 'بیمه سامان', 'svg'],
+  ['sarmad', 'بیمه سرمد', 'svg'],
+  ['sina', 'بیمه سینا', 'svg'],
+  ['naft-shaghelin', 'بیمه شرکت نفت', 'jpg'],
+  ['ma', 'بیمه ما', 'svg'],
+  ['moallem', 'بیمه معلم', 'svg'],
+  ['mellat', 'بیمه ملت', 'svg'],
+  ['mihan', 'بیمه میهن', 'svg'],
+  ['novin', 'بیمه نوین', 'svg'],
+  ['parsian', 'بیمه پارسیان', 'svg'],
+  ['pasargad', 'بیمه پاسارگاد', 'svg'],
+  ['karafarin', 'بیمه کارآفرین', 'svg'],
+  ['kosar', 'بیمه کوثر', 'svg'],
+  ['sos', 'بیمه SOS', 'jpg'],
+];
+export type SuppIns = string; // 'none' or a catalog key
 
 export const BASE_LABEL: Record<BaseIns, string> = {
   none: 'بیمه آزاد',
   tamin: 'تامین اجتماعی',
-  salamat: 'سلامت ایرانیان',
-  khadamat: 'خدمات درمانی',
+  salamat: 'بیمه سلامت',
   mosalah: 'نیروهای مسلح',
 };
-export const SUPP_LABEL: Record<SuppIns, string> = { none: 'ندارد', dey: 'بیمه دی', iran: 'بیمه ایران', atieh: 'آتیه‌سازان حافظ' };
+export const SUPP_LABEL: Record<SuppIns, string> = { none: 'ندارد', ...Object.fromEntries(SUPP_CATALOG.map(([k, n]) => [k, n])) };
+const LOGO_BUCKET = 'https://bimehnama.s3.ir-thr-at1.arvanstorage.ir/';
+const BASE_LOGO: Partial<Record<BaseIns, string>> = { tamin: 'tamin', salamat: 'salamat', mosalah: 'niruhaye-mosalah' };
+export const baseLogo = (k: BaseIns) => (BASE_LOGO[k] ? `${LOGO_BUCKET}base%2F${BASE_LOGO[k]}-insurance.svg` : undefined);
+export const suppLogo = (k: SuppIns) => {
+  const row = SUPP_CATALOG.find(r => r[0] === k);
+  return row ? `${LOGO_BUCKET}insurances%2F${encodeURIComponent(row[0])}-insurance.${row[2]}` : undefined;
+};
+/* keys this preview saved before the catalog */
+const OLD_SUPP: Record<string, SuppIns> = { dey: 'day', atieh: 'atieh-sazan-hafez' };
 
 export interface CancelRule {
   text: string;
@@ -110,7 +170,7 @@ export interface VisitPrice {
   base: BaseIns[]; // accepted basic insurances
   supp: SuppIns[]; // accepted supplementary insurances
   baseCover: number; // toman the accepted basic insurance pays
-  cancel: { short: string; tip: string; rules: string[] };
+  cancel: { hours: number; rules: string[] };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -135,16 +195,16 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
+// plain, human wording (owner 2026-11-08); the doctor-cancels line comes first, it reassures
+const DOCTOR_CANCELS = 'اگر پزشک لغو کند یا نیاید: کل مبلغ برمی‌گردد';
 const CANCEL_POLICIES = [
   {
-    short: 'بازگشت وجه تا ۲۴ ساعت قبل از نوبت',
-    tip: 'اگر نوبت را تا ۲۴ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد.',
-    rules: ['تا ۲۴ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'کمتر از ۲۴ ساعت: نصف مبلغ برمی‌گردد', 'نیامدن بیمار: مبلغ برنمی‌گردد'],
+    hours: 24,
+    rules: ['تا ۲۴ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد', 'دیرتر لغو کنید: نصف مبلغ برمی‌گردد', 'اگر نیایید: مبلغ برنمی‌گردد'],
   },
   {
-    short: 'بازگشت وجه تا ۳ ساعت قبل از نوبت',
-    tip: 'اگر نوبت را تا ۳ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد.',
-    rules: ['تا ۳ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'بعد از آن یا نیامدن بیمار: مبلغ برنمی‌گردد'],
+    hours: 3,
+    rules: ['تا ۳ ساعت قبل از نوبت لغو کنید: کل مبلغ برمی‌گردد', 'دیرتر لغو کنید یا نیایید: مبلغ برنمی‌گردد'],
   },
 ];
 
@@ -170,8 +230,17 @@ export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   const price = 300_000 + (h % 13) * 50_000;
   // the doctor sets one payment place (owner 2026-11-07: never the patient's choice)
   const placeSets: PayPlace[][] = [['online'], ['office']];
-  const baseSets: BaseIns[][] = [['tamin', 'salamat'], ['tamin', 'salamat', 'khadamat', 'mosalah'], [], ['tamin']];
-  const suppSets: SuppIns[][] = [['dey', 'iran'], ['atieh'], [], ['dey', 'iran', 'atieh']];
+  // a doctor usually takes the base insurers and only some supplementary ones (owner 2026-11-08)
+  const baseSets: BaseIns[][] = [
+    ['tamin', 'salamat', 'mosalah'],
+    ['tamin', 'salamat'],
+  ];
+  const suppSets: SuppIns[][] = [
+    ['day', 'iran', 'asia'],
+    ['atieh-sazan-hafez', 'dana'],
+    ['day', 'iran', 'atieh-sazan-hafez', 'parsian', 'alborz'],
+    ['sina', 'razi', 'saman'],
+  ];
   return {
     price,
     places: (o => (o ? [o] : placeSets[(h >>> 4) % placeSets.length]))(placeOverride()),
@@ -205,7 +274,13 @@ function load() {
   if (typeof window === 'undefined') return;
   try {
     const v = JSON.parse(window.localStorage.getItem(LS_INS) || '{}');
-    store = { ...store, ins: v && typeof v === 'object' && !Array.isArray(v) ? v : {} };
+    const ins: Record<string, PersonIns> = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    // entries saved before the merge of «خدمات درمانی» into «بیمه سلامت»
+    Object.values(ins).forEach(i => {
+      if ((i?.base as string) === 'khadamat') i.base = 'salamat';
+      if (i && OLD_SUPP[i.supp]) i.supp = OLD_SUPP[i.supp];
+    });
+    store = { ...store, ins };
   } catch {
     /* ignore */
   }
@@ -247,10 +322,13 @@ function usePreviewStore(): Store {
   );
 }
 /** The patient picked on the booking page, and that doctor — read again by the factor (payment) page. */
-export const setSelectedPatient = (id: unknown, slug?: unknown) => {
+export const setSelectedPatient = (id: unknown, slug?: unknown, isHolder?: boolean) => {
   if (!isVisitPricePreviewOn()) return;
   const s = normaliseSlug(slug);
-  emit({ ...store, selected: id == null ? undefined : String(id), ...(s ? { slug: s } : {}) });
+  const key = id == null ? undefined : String(id);
+  // the account holder starts from the insurance chosen on the search page, everywhere after this step too
+  const ins = key && isHolder && !store.ins[key] && store.ins[SELF] ? { ...store.ins, [key]: store.ins[SELF] } : store.ins;
+  emit({ ...store, ins, selected: key, ...(s ? { slug: s } : {}) });
 };
 
 /** What this person pays with their own insurance at this doctor (estimate). */
@@ -363,11 +441,12 @@ function BookingTapMark({ slug }: { slug: unknown }) {
     if (!box) return;
     const onTap = (e: Event) => {
       if (!(e.target as Element)?.closest?.('a')) return;
-      try {
-        sessionStorage.setItem(SS_TO_PRESENCE, normaliseSlug(slug));
-      } catch {
-        /* storage off: the profile simply opens at the top */
-      }
+      const s = normaliseSlug(slug);
+      if (!s) return;
+      // the in-person button goes straight to booking; the profile is skipped (owner 2026-11-08)
+      e.preventDefault();
+      e.stopPropagation();
+      Router.push(`/booking/${encodeURIComponent(s)}/`);
     };
     box.addEventListener('click', onTap, true);
     return () => box.removeEventListener('click', onTap, true);
@@ -491,7 +570,8 @@ function insuranceNote(p: VisitPrice, ins: PersonIns) {
 /** How the in-person fee is paid, for whoever wants to know (owner 2026-11-08: in the «i», not on the card). */
 function payNote(p: VisitPrice): string[] {
   if (p.places[0] === 'office') return ['مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.'];
-  return ['مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.', p.cancel.tip];
+  // no cancellation terms this early (owner 2026-11-08): they come on the factor
+  return ['مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.'];
 }
 
 /**
@@ -637,21 +717,14 @@ export function cardActionPrice(
   };
 }
 
-/** «شرایط لغو: …» with its policy in bold, the same shape as the payment line (owner 2026-11-08). */
-export const cancelLine = (p: VisitPrice) => `شرایط لغو: <strong>${p.cancel.short}</strong>`;
-
 export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
   const on = useClientFlag();
   const ins = useViewerIns();
   if (!on) return null;
   const p = sampleVisitPrice(slug);
   if (!p) return null;
-  // the insurance's effect lives in the «i» next to the price (owner 2026-11-08), not as a body line
-  const lines = [
-    p.places[0] === 'online' ? 'پرداخت: <strong>آنلاین، هنگام گرفتن نوبت</strong>' : 'پرداخت: <strong>در مطب، روز ویزیت</strong>',
-  ];
-  if (p.places[0] === 'online') lines.push(cancelLine(p));
-  return { hint: <BookingPrice p={p} ins={ins} anchored />, lines };
+  // no payment or cancellation line on the profile (owner 2026-11-08): the patient meets both on the factor
+  return { hint: <BookingPrice p={p} ins={ins} anchored />, lines: [] };
 }
 
 /* ---------- factor (payment) page: everything about money, insurance and cancellation ---------- */
@@ -675,17 +748,26 @@ export function useFactorPreviewAmount(slugLike: unknown): number | null {
   const st = usePreviewStore();
   const { p, ins, office } = factorContext(st, slugLike);
   if (!on || !p) return null;
-  // paid in the office: nothing is paid on this page
-  return office ? 0 : personShare(p, ins).share;
+  return personShare(p, ins).share;
+}
+
+/** The factor page's sample: 'online' (paid here now), 'office' (paid in the office; the button only books), or null. */
+export function useFactorPreviewMode(slugLike: unknown): 'online' | 'office' | null {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const { p, office } = factorContext(st, slugLike);
+  if (!on || !p) return null;
+  return office ? 'office' : 'online';
 }
 
 /**
- * Booking flow, right after the book is made: in the preview a doctor whose sample is paid online goes on to the
- * factor (as the proposal would), even when today the doctor takes no online payment and the flow would skip it.
+ * Booking flow, right after the book is made: in the preview every in-person sample goes on to the factor, even
+ * when today the doctor takes no online payment and the flow would skip it — online-paid to pay, office-paid to
+ * a factor whose button only books (owner 2026-11-08: «لینک ویژهٔ حالت حضوری»).
  */
-export function previewPaysOnline(slugLike: unknown): boolean {
+export function previewOpensFactor(slugLike: unknown): boolean {
   if (!isVisitPricePreviewOn()) return false;
-  return sampleVisitPrice(slugLike)?.places[0] === 'online';
+  return !!sampleVisitPrice(slugLike);
 }
 
 /** Hook for the factor page: true when the preview invoice replaces the current one. */
@@ -699,115 +781,127 @@ const plainText = (html: string) => {
   return text.replace(/\s+/g, ' ').trim();
 };
 
-function Note({ icon, children, onMore }: { icon: 'check' | 'info'; children: React.ReactNode; onMore?: () => void }) {
-  return (
-    <li className="flex items-start gap-2">
-      <span aria-hidden className="w-4 font-bold text-center shrink-0">
-        {icon === 'check' ? '✓' : 'ⓘ'}
-      </span>
-      <span className="flex-1 min-w-0 line-clamp-1">{children}</span>
-      {onMore && (
-        <button type="button" className="font-medium shrink-0 text-primary" onClick={onMore}>
-          جزئیات
-        </button>
-      )}
-    </li>
-  );
-}
+/** Today's generic factor lines this invoice replaces (refunds, «paid online», extra services: said below in plain words). */
+const GENERIC_RULE = /لغو|استرداد|به‌صورت آنلاین پرداخت|بیعانه|خدمات اضافی/;
+const EXTRA_SERVICES = 'اگر در مطب خدمت دیگری بگیرید، هزینه‌اش جداست.';
 
 /**
- * The preview invoice: the visit price (and the insurance cover when there is one), then every note in one quiet
- * grey box — one colour, one size, at most one short line each; the long texts open in a bottom sheet.
+ * The preview invoice: one amount, then one quiet «جزئیات» that opens in place — how the amount is made up,
+ * what happens if the visit is cancelled, and the rest of the small print (owner 2026-11-08: none of it in the
+ * patient's eye until asked for).
  */
 export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { slug?: unknown; rules?: string[] }) {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const [sheet, setSheet] = useState<'cancel' | 'rules' | null>(null);
+  const [more, setMore] = useState(false);
   const { p, ins, office } = factorContext(st, slugLike);
   if (!on || !p) return null;
   const { share, used } = personShare(p, ins);
-  // today's generic factor lines on refunds and «paid online» are what the doctor's own terms above replace:
-  // kept, they would contradict them (e.g. «۵ ساعت» under «۳ ساعت»)
-  const rules = allRules.filter(r => !/لغو|استرداد|به‌صورت آنلاین پرداخت|بیعانه/.test(plainText(r)));
+  const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
     <div className={`flex items-center justify-between gap-2 ${cls}`}>
-      <Text fontSize="sm">{label}</Text>
-      <Text fontSize="sm" className="whitespace-nowrap">
-        {value}
-      </Text>
+      <span>{label}</span>
+      <span className="whitespace-nowrap">{value}</span>
     </div>
   );
-  const close = () => setSheet(null);
   return (
     <div className="flex flex-col px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card" data-testid="visit-price-factor">
-      {row('هزینهٔ ویزیت', <TomanPrice>{fa(p.price)}</TomanPrice>)}
-      {/* the payable line only when an insurance changed the amount; otherwise the sticky bar already shows it */}
-      {used.length > 0 && (
-        <>
-          {row(
-            `پوشش ${used.join(' و ')}`,
-            <>
-              − <TomanPrice>{fa(p.price - share)}</TomanPrice>
-            </>,
-            'text-green-700',
+      <div className="flex items-center justify-between gap-2">
+        <Text fontSize="sm" fontWeight="medium">
+          {office ? 'پرداخت در مطب، روز ویزیت' : 'مبلغ قابل پرداخت'}
+        </Text>
+        <Text fontSize="base" fontWeight="bold" className="whitespace-nowrap">
+          <TomanPrice>{fa(share)}</TomanPrice>
+        </Text>
+      </div>
+      <button
+        type="button"
+        aria-expanded={more}
+        className="flex items-center gap-1 text-xs font-medium self-start text-primary"
+        onClick={() => setMore(!more)}
+        data-testid="visit-price-more"
+      >
+        {office ? 'جزئیات مبلغ' : 'جزئیات مبلغ و لغو نوبت'}
+        <span aria-hidden className={`transition-transform ${more ? 'rotate-180' : ''}`}>
+          ⌄
+        </span>
+      </button>
+      {more && (
+        <div className="p-3 space-y-3 text-xs leading-5 rounded-lg bg-[#F8F9FA] text-slate-700" data-testid="visit-price-notes">
+          <div className="space-y-1">
+            {row('ویزیت آزاد', <TomanPrice>{fa(p.price)}</TomanPrice>)}
+            {used.length > 0 && (
+              <>
+                {row(
+                  `سهم ${used.join(' و ')}`,
+                  <>
+                    − <TomanPrice>{fa(p.price - share)}</TomanPrice>
+                  </>,
+                  'text-green-700',
+                )}
+                {row(
+                  <b>سهم شما</b>,
+                  <b>
+                    <TomanPrice>{fa(share)}</TomanPrice>
+                  </b>,
+                )}
+              </>
+            )}
+          </div>
+          {office ? (
+            <p>اینجا پرداختی ندارید؛ مبلغ را روز ویزیت در مطب می‌پردازید.</p>
+          ) : (
+            <div className="space-y-1" data-testid="visit-price-cancel">
+              <p className="font-bold">اگر نوبت را لغو کنید</p>
+              <ul className="space-y-1">
+                {[DOCTOR_CANCELS, ...p.cancel.rules].map((r, i) => (
+                  <li key={r} className={i === 0 ? 'text-green-700' : ''}>
+                    • {r}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-          {row(
-            <b>{office ? 'مبلغ ویزیت شما' : 'مبلغ قابل پرداخت'}</b>,
-            <b>
-              <TomanPrice>{fa(share)}</TomanPrice>
-            </b>,
-          )}
-        </>
+          <ul className="space-y-1">
+            {[EXTRA_SERVICES, ...rules].map(r => (
+              <li key={r}>• {r}</li>
+            ))}
+          </ul>
+        </div>
       )}
-      <ul className="p-3 space-y-2 text-xs leading-5 rounded-lg bg-[#F8F9FA] text-slate-700" data-testid="visit-price-notes">
-        {office ? (
-          <Note icon="check">پرداخت در مطب (اینجا پرداختی ندارید)</Note>
-        ) : (
-          <>
-            <Note icon="check">تسویه کامل (بدون پرداخت در مطب)</Note>
-            <Note icon="info" onMore={() => setSheet('cancel')}>
-              شرایط لغو: <b>{p.cancel.short}</b>
-            </Note>
-          </>
-        )}
-        {rules.length > 0 && (
-          <Note icon="info" onMore={() => setSheet('rules')}>
-            {plainText(rules[0])}
-          </Note>
-        )}
-        <Note icon="info">مبلغ نمونه؛ پرداخت غیرفعال</Note>
-      </ul>
-      <Modal name="vpp-cancel" title="شرایط لغو" isOpen={sheet === 'cancel'} onClose={close}>
-        <ul className="pb-4 space-y-2 text-sm text-slate-700">
-          {[...p.cancel.rules, 'پزشک نیامد یا خودش لغو کرد: کل مبلغ برمی‌گردد'].map(r => (
-            <li key={r}>• {r}</li>
-          ))}
-        </ul>
-      </Modal>
-      <Modal name="vpp-rules" title="نکات مطب" isOpen={sheet === 'rules'} onClose={close}>
-        <ul className="pb-4 space-y-3 text-sm text-slate-700">
-          {rules.map((r, i) => (
-            <li key={i} dangerouslySetInnerHTML={{ __html: `• ${r}` }} />
-          ))}
-        </ul>
-      </Modal>
     </div>
   );
 }
 
 /* ---------- after booking: receipt and «نوبت‌های من» ---------- */
 
+/** The full-refund deadline as a real date and time («۱۷ آبان، ساعت ۱۴:۴۵»), or null without a visit time. */
+function refundDeadline(bookTime: unknown, hours: number): string | null {
+  const t = Number(bookTime);
+  if (!Number.isFinite(t) || t <= 0) return null;
+  const d = new Date((t < 1e12 ? t * 1000 : t) - hours * 3600_000);
+  try {
+    const day = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' }).format(d);
+    const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tehran' }).format(d);
+    return `${day}، ساعت ${time}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One quiet line on a booked in-person visit: whether anything is left to pay in the office. `full` (the receipt)
- * adds the cancellation terms of an online-paid visit. Priced like the factor: the insurance counts only when it
- * was picked for this same doctor.
+ * adds, for an online-paid visit, until when a cancellation returns the whole amount (as a date), and a way to
+ * say the office asked for money again. Priced like the factor: the patient's own share.
  */
-export function VisitPaidNote({ slug, full }: { slug?: unknown; full?: boolean }) {
+export function VisitPaidNote({ slug, full, bookTime, bookId }: { slug?: unknown; full?: boolean; bookTime?: unknown; bookId?: unknown }) {
   const on = useClientFlag();
   const st = usePreviewStore();
+  const [report, setReport] = useState<'closed' | 'open' | 'sent'>('closed');
   const { p, ins, office } = factorContext(st, slug);
   if (!on || !p) return null;
   const amount = <TomanPrice>{fa(personShare(p, ins).share)}</TomanPrice>;
+  const deadline = full && !office ? refundDeadline(bookTime, p.cancel.hours) : null;
   return (
     <div className="flex flex-col gap-1 w-full p-3 px-4 text-sm leading-6 rounded-md bg-gray" data-testid="visit-paid-note">
       {office ? (
@@ -817,17 +911,56 @@ export function VisitPaidNote({ slug, full }: { slug?: unknown; full?: boolean }
       ) : (
         <>
           <span>
-            ✓ {amount} پرداخت شد؛ <b>در مطب پرداختی ندارید</b>
+            ✓ {amount} آنلاین پرداخت شد؛ <b>در مطب چیزی برای ویزیت پرداخت نمی‌کنید.</b>
           </span>
-          {full && <span dangerouslySetInnerHTML={{ __html: cancelLine(p) }} />}
+          {deadline && (
+            <span className="text-slate-600" data-testid="visit-paid-deadline">
+              تا {deadline} لغو کنید، کل مبلغ برمی‌گردد.
+            </span>
+          )}
+          {full && report !== 'sent' && (
+            <button type="button" className="self-start text-xs font-medium text-primary" onClick={() => setReport('open')}>
+              در مطب جدا برای ویزیت پول گرفتند؟
+            </button>
+          )}
+          {report === 'sent' && (
+            <span className="text-xs font-medium text-green-700" data-testid="visit-paid-reported">
+              ثبت شد. پشتیبانی پیگیری می‌کند و نتیجه را خبر می‌دهد.
+            </span>
+          )}
         </>
       )}
+      <Modal name="vpp-report" title="پرداخت دوباره در مطب" isOpen={report === 'open'} onClose={() => setReport('closed')}>
+        <div className="flex flex-col gap-3 pb-4 text-sm leading-6 text-slate-700">
+          <p>
+            مبلغ ویزیت ({amount}) را آنلاین پرداخت کرده‌اید. اگر مطب دوباره پول ویزیت گرفت، گزارش دهید تا پشتیبانی همین حالا پیگیری کند.
+          </p>
+          <p className="text-xs text-slate-500">
+            همراه گزارش: شمارهٔ نوبت{bookId ? <bdi dir="ltr"> {String(bookId).slice(0, 8)}…</bdi> : null}، مبلغ پرداخت‌شده و نام پزشک.
+          </p>
+          {/* preview only: nothing is sent yet (no support endpoint takes this report today) */}
+          <Button block onClick={() => setReport('sent')}>
+            ثبت گزارش
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }
 
 /* ---------- insurance picker: search page and the select-patient step ---------- */
 
+function InsLogo({ src }: { src?: string }) {
+  const [bad, setBad] = useState(false);
+  if (!src || bad) return <span aria-hidden className="w-7 h-7 rounded-full shrink-0 bg-slate-100" />;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" loading="lazy" className="object-contain w-7 h-7 shrink-0" onError={() => setBad(true)} />;
+}
+
+/**
+ * Base insurer as four logo tiles; the supplementary one from the whole catalog — a search box over a short
+ * scrolling list of logo rows, the chosen one on top (owner 2026-11-08: the full list, easy to pick).
+ */
 function InsurancePicker({
   value,
   onChange,
@@ -839,31 +972,98 @@ function InsurancePicker({
   onDone: () => void;
   onClear?: () => void;
 }) {
-  const chip = (active: boolean) =>
-    `px-2 py-1 rounded-full border text-xs ${active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white'}`;
+  const [q, setQ] = useState('');
+  const norm = (t: string) =>
+    t
+      .replace(/ي/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/^بیمه\s*/, '')
+      .trim();
+  const rows = SUPP_CATALOG.filter(([, n]) => !q.trim() || norm(n).includes(norm(q))).sort(
+    (x, y) => Number(y[0] === value.supp) - Number(x[0] === value.supp),
+  );
+  const tile = (active: boolean) =>
+    `flex flex-col items-center justify-center gap-1 p-2 text-[11px] leading-4 text-center border border-solid rounded-lg ${
+      active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white text-slate-700'
+    }`;
+  const row = (active: boolean) =>
+    `flex items-center w-full gap-2 px-2 py-2 text-sm rounded-lg text-start ${active ? 'bg-primary/10 text-primary font-bold' : ''}`;
   return (
-    <div className="pt-1 space-y-2">
-      <div className="flex flex-wrap items-center gap-1">
-        <Text fontSize="xs" className="ml-1">
-          پایه:
+    <div className="pt-1 space-y-3" data-testid="insurance-picker">
+      <div>
+        <Text fontSize="xs" fontWeight="bold" className="block mb-1">
+          بیمهٔ پایه
         </Text>
-        {(Object.keys(BASE_LABEL) as BaseIns[]).map(k => (
-          <button key={k} type="button" className={chip(value.base === k)} onClick={() => onChange({ ...value, base: k })}>
-            {BASE_LABEL[k]}
-          </button>
-        ))}
+        <div className="grid grid-cols-4 gap-1">
+          {(Object.keys(BASE_LABEL) as BaseIns[]).map(k => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={value.base === k}
+              className={tile(value.base === k)}
+              onClick={() => onChange({ ...value, base: k })}
+            >
+              {k === 'none' ? (
+                <span aria-hidden className="flex items-center justify-center w-7 h-7 text-base">
+                  —
+                </span>
+              ) : (
+                <InsLogo src={baseLogo(k)} />
+              )}
+              <span>{k === 'none' ? 'ندارم' : BASE_LABEL[k]}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <Text fontSize="xs" className="ml-1">
-          تکمیلی:
+      <div>
+        <Text fontSize="xs" fontWeight="bold" className="block mb-1">
+          بیمهٔ تکمیلی
         </Text>
-        {(Object.keys(SUPP_LABEL) as SuppIns[]).map(k => (
-          <button key={k} type="button" className={chip(value.supp === k)} onClick={() => onChange({ ...value, supp: k })}>
-            {SUPP_LABEL[k]}
-          </button>
-        ))}
+        <input
+          type="search"
+          value={q}
+          onChange={e => setQ(e.target.value)}
+          placeholder="جست‌وجوی نام بیمه"
+          aria-label="جست‌وجوی بیمهٔ تکمیلی"
+          className="w-full px-3 py-2 mb-1 text-sm border border-solid rounded-lg outline-none border-slate-200 focus:border-primary"
+        />
+        <div className="overflow-y-auto max-h-[220px] -mx-1 px-1" role="listbox" aria-label="بیمهٔ تکمیلی">
+          {!q.trim() && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={value.supp === 'none'}
+              className={row(value.supp === 'none')}
+              onClick={() => onChange({ ...value, supp: 'none' })}
+            >
+              <span aria-hidden className="flex items-center justify-center w-7 h-7 text-base shrink-0">
+                —
+              </span>
+              <span>ندارم</span>
+            </button>
+          )}
+          {rows.map(([k, n]) => (
+            <button
+              key={k}
+              type="button"
+              role="option"
+              aria-selected={value.supp === k}
+              className={row(value.supp === k)}
+              onClick={() => onChange({ ...value, supp: k })}
+            >
+              <InsLogo src={suppLogo(k)} />
+              <span className="flex-1">{n}</span>
+              {value.supp === k && <span aria-hidden>✓</span>}
+            </button>
+          ))}
+          {rows.length === 0 && (
+            <Text fontSize="xs" className="block py-3 text-center text-slate-500">
+              بیمه‌ای با این نام پیدا نشد.
+            </Text>
+          )}
+        </div>
       </div>
-      <div className="flex gap-2 pt-2">
+      <div className="flex gap-2 pt-1">
         <Button size="sm" block onClick={onDone}>
           تأیید
         </Button>
@@ -884,7 +1084,6 @@ const BASE_SHORT: Record<BaseIns, string> = {
   none: 'بیمه آزاد',
   tamin: 'تامین',
   salamat: 'سلامت',
-  khadamat: 'خدمات درمانی',
   mosalah: 'نیروهای مسلح',
 };
 const shortIns = (ins?: PersonIns) =>
@@ -957,12 +1156,6 @@ export function SearchInsuranceChip() {
 
 /* ---------- select-patient step: who the visit is for, and their insurance — nothing else ---------- */
 
-const maskNc = (nc?: string) => {
-  const d = String(nc ?? '').trim();
-  if (d.length < 4) return d ? '•••' : '—';
-  return `•••••••${d.slice(-3)}`;
-};
-
 /**
  * Rows inside the patient's own card (one card, no grey box under it). Every card: national code and insurance
  * name. The selected card only: each insurance with whether this doctor accepts it, the change button with its
@@ -997,25 +1190,16 @@ export function PatientInsuranceLine({
   if (p && ins && ins.supp !== 'none') items.push({ label: SUPP_LABEL[ins.supp], accepted: p.supp.includes(ins.supp) });
   return (
     <div className="flex flex-col" data-testid="patient-insurance">
-      <div className="px-4 pb-3 -mt-2 ps-12">
-        <Text fontSize="xs" className="text-slate-500">
-          کد ملی: <bdi dir="ltr">{maskNc(nationalCode)}</bdi>
-          {/* the selected card lists its insurances right below; the name is not repeated here */}
-          {!selected && (
-            <>
-              {' · '}
-              <span className="font-medium text-slate-700">{insText(ins)}</span>
-            </>
-          )}
-        </Text>
-      </div>
+      {/* no national code here (owner 2026-11-08); the selected card lists its insurances right below */}
+      {!selected && (
+        <div className="px-4 pb-3 -mt-2 ps-12">
+          <Text fontSize="xs" className="font-medium text-slate-700">
+            {insText(ins)}
+          </Text>
+        </div>
+      )}
       {selected && (
         <div className="px-4 pt-3 pb-4 mx-0 space-y-3 border-t border-slate-100" onClick={e => e.stopPropagation()}>
-          {items.length > 0 && (
-            <Text fontSize="xs" className="block -mb-2 text-slate-500">
-              وضعیت پوشش بیمه نزد این پزشک:
-            </Text>
-          )}
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap gap-1">
               {items.length ? (
@@ -1040,22 +1224,45 @@ export function PatientInsuranceLine({
                 </Text>
               )}
             </div>
-            <button type="button" className="text-xs font-bold shrink-0 text-primary" onClick={() => setOpen(!open)}>
-              {ins ? 'تغییر بیمه' : 'ثبت بیمه'}
-            </button>
+            {ins ? (
+              <button
+                type="button"
+                aria-label="تغییر بیمه"
+                className="relative flex items-center justify-center w-6 h-6 shrink-0 text-primary before:absolute before:-inset-2 before:content-['']"
+                onClick={() => setOpen(!open)}
+              >
+                <EditIcon width={18} height={18} />
+              </button>
+            ) : (
+              <button type="button" className="text-xs font-bold shrink-0 text-primary" onClick={() => setOpen(!open)}>
+                ثبت بیمه
+              </button>
+            )}
           </div>
           {open && <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />}
-          {p && (
-            <div className="flex items-center justify-between gap-2">
-              <Text fontSize="sm">مبلغ قابل پرداخت:</Text>
-              <Text fontSize="sm" fontWeight="bold">
-                <BookingPrice p={p} ins={ins} anchored />
-              </Text>
-            </div>
-          )}
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Select-patient step: the amount for the chosen person sits next to «ادامه» at the bottom, as on the factor
+ * (owner 2026-11-08). Null when the preview is off or nobody is chosen yet.
+ */
+export function SelectStepPayable({ slug }: { slug?: unknown }) {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const p = sampleVisitPrice(slug);
+  if (!on || !p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
+  const ins = st.ins[st.selected];
+  return (
+    <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
+      <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
+      <span className="text-base font-bold text-slate-900">
+        <BookingPrice p={p} ins={ins} />
+      </span>
+    </span>
   );
 }
 

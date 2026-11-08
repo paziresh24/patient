@@ -56,7 +56,7 @@ import SelectUserWrapper from '@/modules/booking/views/selectUser/wrapper';
 import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
-import { useFactorPreviewAmount } from '@/modules/visitPricePreview/visitPricePreview';
+import { useFactorPreviewAmount, useFactorPreviewMode } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface FactorWrapperProps {
   disabled?: boolean;
@@ -90,6 +90,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // opt-in visit-price preview only: the amount its invoice shows (null for everyone else)
   const previewAmountRaw = useFactorPreviewAmount(previewSlug);
   const previewAmount = centerId === CENTERS.CONSULT ? null : previewAmountRaw;
+  // paid in the office (preview): the button only confirms the booking, which is already made — it opens the receipt
+  const previewOffice = useFactorPreviewMode(previewSlug) === 'office' && previewAmount !== null;
   // A/B (decided once by the page, see useFactorTrustUiGroup): the trust UI's CTA only for its half.
   const isTrustUi = !!props.isTrustUi;
   const createActionGuard = useFactorActionGuard(disabled, `${centerId}/${userCenterId}/${serviceId}/${bookId}`);
@@ -708,9 +710,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </Alert>
       )}
       {/* a live book in the preview: the invoice is a sample that cannot be paid, so the way on is the receipt */}
-      {previewAmount !== null && !isBookDeleted && bookId && (
+      {previewAmount !== null && !previewOffice && !isBookDeleted && bookId && (
         <Alert severity="info" className="p-3 flex items-center justify-between gap-2">
-          <Text fontSize="sm">فاکتور نمونه است و پرداخت ندارد.</Text>
+          <Text fontSize="sm">پرداخت در پیش‌نمایش فعال نیست.</Text>
           <a href={`/receipt/${centerId}/${bookId}/`} className="text-sm font-medium shrink-0 text-primary">
             رسید نوبت
           </a>
@@ -816,7 +818,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           aria-live="polite"
           aria-atomic="true"
         >
-          <span className="text-xs text-slate-500">مبلغ قابل پرداخت</span>
+          <span className="text-xs text-slate-500">{previewOffice ? 'پرداخت در مطب' : 'مبلغ قابل پرداخت'}</span>
           {previewAmount !== null ? (
             <span className="inline-flex items-center gap-1 text-slate-900">
               <strong className="text-base sm:text-lg font-bold tabular-nums">{addCommas(previewAmount)}</strong>
@@ -833,8 +835,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </button>
         <Button
           // the opt-in visit-price preview shows a sample invoice: never charge the real amount under it
-          disabled={disabled || previewAmount !== null || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
+          disabled={disabled || (previewAmount !== null && !previewOffice) || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
           onClick={() => {
+            if (previewOffice) return void (window.location.href = `/receipt/${centerId}/${bookId}/`);
             // «ویزیت آنلاین سازمانی» is shown to one account but not wired to a backend yet: nothing is booked.
             if (selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) {
               toast.error('پرداخت با اعتبار سازمانی هنوز فعال نیست. لطفاً روش پرداخت دیگری انتخاب کنید.');
@@ -880,7 +883,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         >
           {sessionWordingFor(
             isPsychologistExpertiseName(groupExpertise),
-            pendingPayment
+            previewOffice
+              ? 'ثبت نوبت'
+              : pendingPayment
               ? 'ادامهٔ پرداخت'
               : selectedPaymentMethod === CORPORATE_PAYMENT_METHOD
               ? 'شروع ویزیت'

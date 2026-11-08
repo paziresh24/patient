@@ -110,7 +110,7 @@ export const SelectUser = (props: SelectUserProps) => {
 
   const handleSelectUser = (user: UserInfo, messengerType?: string) => {
     setUserSelected(user.id);
-    setSelectedPatient(user.id, router.query?.slug);
+    setSelectedPatient(user.id, router.query?.slug, user.id === userInfo.id);
     onSelect({ ...user, ...(messengerType && { messengerType }) });
   };
 

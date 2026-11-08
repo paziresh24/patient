@@ -286,7 +286,8 @@ export const Presence = memo((props: PresenceProps) => {
           description: [
             'امکان دریافت زودترین نوبت',
             mainCenterWaitingTime?.waiting_time_title &&
-            `طبق نظر مراجعین قبلی، میانگین زمان انتظار${isPsychologistProfile(expertises) ? '' : ' ویزیت'}: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
+            // shorter wording (owner 2026-11-08)
+            `میانگین زمان انتظار مراجعین قبلی: <strong style="white-space:nowrap">${mainCenterWaitingTime?.waiting_time_title}</strong>`,
             ...(pricePreview?.lines ?? []),
           ].filter(Boolean),
         }}
