@@ -124,7 +124,10 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   }, []);
   // Paid already — the invoice must not come back (patient choice, booking, retry). The return
   // params stay in the URL until booking succeeds, so a reload lands here again.
-  const hideInvoice = topupResume !== 'idle' || topupReturning || isBookDeleted;
+  // the opt-in preview still shows its sample invoice on a deleted book (nothing can be paid under it), so the
+  // design can be seen from any earlier booking without booking again
+  const previewOverDeleted = isBookDeleted && previewAmount !== null;
+  const hideInvoice = topupResume !== 'idle' || topupReturning || (isBookDeleted && !previewOverDeleted);
 
   // TEMP: measure how often factor users hit "no price" / booking errors. Remove after analysis.
   const logFactorIssue = (reason: string, extra: Record<string, unknown> = {}) => {
@@ -698,10 +701,15 @@ const FactorWrapper = (props: FactorWrapperProps) => {
 
   return (
     <div className="flex flex-col w-full space-y-6">
-      {isBookDeleted && (
+      {isBookDeleted && !previewOverDeleted && (
         <Alert severity="warning" className="p-4 flex flex-col gap-1">
           <Text fontWeight="bold">این فاکتور منقضی شده است.</Text>
           <Text fontSize="sm">نوبت موردنظر حذف شده و امکان پرداخت آن وجود ندارد.</Text>
+        </Alert>
+      )}
+      {previewOverDeleted && (
+        <Alert severity="info" className="p-3">
+          <Text fontSize="sm">این نوبت حذف شده؛ فاکتور فقط برای دیدن طرح تازه است.</Text>
         </Alert>
       )}
       <fieldset disabled={disabled} className={`min-w-0 w-full ${hideInvoice ? 'hidden' : ''}`}>

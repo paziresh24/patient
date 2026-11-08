@@ -3,7 +3,9 @@ import omit from 'lodash/omit';
 import useTranslation from 'next-translate/useTranslation';
 import { useMemo } from 'react';
 import { useRefundReceipt } from '../../hooks/useRefundReceipt';
+import { VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
 import { BookStatus } from '../../types/bookStatus';
+import { CenterType } from '../../types/centerType';
 import { PaymentStatus } from '../../types/paymentStatus';
 import { RefundReceiptStrip } from '../refundReceiptCard/refundReceiptCard';
 import TurnBody from './body';
@@ -101,6 +103,8 @@ export const Turn: React.FC<TurnProps> = props => {
       />
 
       <RefundReceiptStrip receipt={refundReceipt} />
+      {/* opt-in visit-price preview only: an upcoming in-person visit says whether anything is paid in the office */}
+      {centerType !== CenterType.consult && !isDelete && status === BookStatus.notVisited && <VisitPaidNote slug={doctorInfo.slug} />}
 
       <TurnFooter
         id={id}

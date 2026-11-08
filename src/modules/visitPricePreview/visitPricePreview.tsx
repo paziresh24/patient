@@ -110,7 +110,7 @@ export interface VisitPrice {
   base: BaseIns[]; // accepted basic insurances
   supp: SuppIns[]; // accepted supplementary insurances
   baseCover: number; // toman the accepted basic insurance pays
-  cancel: { short: string; rules: string[] };
+  cancel: { short: string; tip: string; rules: string[] };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -137,11 +137,13 @@ function hash(s: string): number {
 
 const CANCEL_POLICIES = [
   {
-    short: 'لغو رایگان تا ۲۴ ساعت قبل',
+    short: 'بازگشت وجه تا ۲۴ ساعت قبل از نوبت',
+    tip: 'اگر نوبت را تا ۲۴ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد.',
     rules: ['تا ۲۴ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'کمتر از ۲۴ ساعت: نصف مبلغ برمی‌گردد', 'نیامدن بیمار: مبلغ برنمی‌گردد'],
   },
   {
-    short: 'لغو رایگان تا ۳ ساعت قبل',
+    short: 'بازگشت وجه تا ۳ ساعت قبل از نوبت',
+    tip: 'اگر نوبت را تا ۳ ساعت قبل لغو کنید، کل مبلغ برمی‌گردد.',
     rules: ['تا ۳ ساعت قبل از نوبت: کل مبلغ برمی‌گردد', 'بعد از آن یا نیامدن بیمار: مبلغ برنمی‌گردد'],
   },
 ];
@@ -486,7 +488,21 @@ function insuranceNote(p: VisitPrice, ins: PersonIns) {
   return `این پزشک با ${mine} قرارداد ندارد؛ ویزیت آزاد ${fa(p.price)} تومان است.`;
 }
 
-export function BookingPrice({ p, ins, anchored }: { p: VisitPrice; ins?: PersonIns; anchored?: boolean }) {
+/** How the in-person fee is paid, for whoever wants to know (owner 2026-11-08: in the «i», not on the card). */
+function payNote(p: VisitPrice): string[] {
+  if (p.places[0] === 'office') return ['مبلغ ویزیت را روز ویزیت در مطب می‌پردازید؛ موقع گرفتن نوبت پرداختی ندارید.'];
+  return [
+    'مبلغ ویزیت را موقع گرفتن نوبت آنلاین می‌پردازید و در مطب پرداختی ندارید.',
+    p.cancel.tip,
+  ];
+}
+
+/**
+ * The in-person fee with its «i». `explainPay` (search card): the «i» also says how and when it is paid, so the
+ * card itself keeps one short line; elsewhere the payment already has its own line and the «i» only explains
+ * the insurance.
+ */
+export function BookingPrice({ p, ins, anchored, explainPay }: { p: VisitPrice; ins?: PersonIns; anchored?: boolean; explainPay?: boolean }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -496,11 +512,12 @@ export function BookingPrice({ p, ins, anchored }: { p: VisitPrice; ins?: Person
     return () => document.removeEventListener('pointerdown', close, true);
   }, [open]);
   const hasIns = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
+  const notes = [...(hasIns && ins ? [insuranceNote(p, ins)] : []), ...(explainPay ? payNote(p) : [])];
   return (
     // anchored: the tooltip sits on this price itself (profile, patient card); on the search card it spans the box
     <span className={`inline-flex items-center gap-1 ${anchored ? 'relative' : ''}`}>
       <PriceTag p={p} ins={ins} />
-      {hasIns && (
+      {notes.length > 0 && (
         <button
           type="button"
           aria-label="توضیح مبلغ ویزیت"
@@ -516,7 +533,7 @@ export function BookingPrice({ p, ins, anchored }: { p: VisitPrice; ins?: Person
           <InfoIcon />
         </button>
       )}
-      {open && ins && (
+      {open && notes.length > 0 && (
         <span
           role="tooltip"
           className={`absolute end-0 z-10 w-[220px] p-2 text-[11px] font-normal leading-5 text-white rounded-lg shadow-lg bg-slate-800 whitespace-normal ${
@@ -524,7 +541,11 @@ export function BookingPrice({ p, ins, anchored }: { p: VisitPrice; ins?: Person
             anchored ? 'top-full mt-1' : 'bottom-full mb-1'
           }`}
         >
-          {insuranceNote(p, ins)}
+          {notes.map(n => (
+            <span key={n} className="block [&+&]:mt-1">
+              {n}
+            </span>
+          ))}
         </span>
       )}
     </span>
@@ -598,7 +619,7 @@ export function cardActionPrice(
         <ActionBox
           kind="office"
           badge={badge}
-          price={<BookingPrice p={p} ins={ins} />}
+          price={<BookingPrice p={p} ins={ins} explainPay />}
           terms={placesText(p.places)}
           legacy={legacy}
           slug={slug}
@@ -607,6 +628,9 @@ export function cardActionPrice(
     return badge ? <BoxBadge html={badge} /> : null;
   };
 }
+
+/** «شرایط لغو: …» with its policy in bold, the same shape as the payment line (owner 2026-11-08). */
+export const cancelLine = (p: VisitPrice) => `شرایط لغو: <strong>${p.cancel.short}</strong>`;
 
 export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
   const on = useClientFlag();
@@ -618,7 +642,7 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
   const lines = [
     p.places[0] === 'online' ? 'پرداخت: <strong>آنلاین، هنگام گرفتن نوبت</strong>' : 'پرداخت: <strong>در مطب، روز ویزیت</strong>',
   ];
-  if (p.places[0] === 'online') lines.push(`قوانین لغو: ${p.cancel.short}`);
+  if (p.places[0] === 'online') lines.push(cancelLine(p));
   return { hint: <BookingPrice p={p} ins={ins} anchored />, lines };
 }
 
@@ -678,13 +702,16 @@ function Note({ icon, children, onMore }: { icon: 'check' | 'info'; children: Re
  * The preview invoice: the visit price (and the insurance cover when there is one), then every note in one quiet
  * grey box — one colour, one size, at most one short line each; the long texts open in a bottom sheet.
  */
-export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unknown; rules?: string[] }) {
+export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { slug?: unknown; rules?: string[] }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [sheet, setSheet] = useState<'cancel' | 'rules' | null>(null);
   const { p, ins, office } = factorContext(st, slugLike);
   if (!on || !p) return null;
   const { share, used } = personShare(p, ins);
+  // today's generic factor lines on refunds and «paid online» are what the doctor's own terms above replace:
+  // kept, they would contradict them (e.g. «۵ ساعت» under «۳ ساعت»)
+  const rules = allRules.filter(r => !/لغو|استرداد|به‌صورت آنلاین پرداخت|بیعانه/.test(plainText(r)));
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
     <div className={`flex items-center justify-between gap-2 ${cls}`}>
       <Text fontSize="sm">{label}</Text>
@@ -722,7 +749,7 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
           <>
             <Note icon="check">تسویه کامل (بدون پرداخت در مطب)</Note>
             <Note icon="info" onMore={() => setSheet('cancel')}>
-              {p.cancel.short}
+              شرایط لغو: <b>{p.cancel.short}</b>
             </Note>
           </>
         )}
@@ -733,7 +760,7 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
         )}
         <Note icon="info">مبلغ نمونه؛ پرداخت غیرفعال</Note>
       </ul>
-      <Modal name="vpp-cancel" title="قوانین لغو" isOpen={sheet === 'cancel'} onClose={close}>
+      <Modal name="vpp-cancel" title="شرایط لغو" isOpen={sheet === 'cancel'} onClose={close}>
         <ul className="pb-4 space-y-2 text-sm text-slate-700">
           {[...p.cancel.rules, 'پزشک نیامد یا خودش لغو کرد: کل مبلغ برمی‌گردد'].map(r => (
             <li key={r}>• {r}</li>
@@ -747,6 +774,37 @@ export function FactorPricePreview({ slug: slugLike, rules = [] }: { slug?: unkn
           ))}
         </ul>
       </Modal>
+    </div>
+  );
+}
+
+/* ---------- after booking: receipt and «نوبت‌های من» ---------- */
+
+/**
+ * One quiet line on a booked in-person visit: whether anything is left to pay in the office. `full` (the receipt)
+ * adds the cancellation terms of an online-paid visit. Priced like the factor: the insurance counts only when it
+ * was picked for this same doctor.
+ */
+export function VisitPaidNote({ slug, full }: { slug?: unknown; full?: boolean }) {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const { p, ins, office } = factorContext(st, slug);
+  if (!on || !p) return null;
+  const amount = <TomanPrice>{fa(personShare(p, ins).share)}</TomanPrice>;
+  return (
+    <div className="flex flex-col gap-1 w-full p-3 px-4 text-sm leading-6 rounded-md bg-gray" data-testid="visit-paid-note">
+      {office ? (
+        <span>
+          پرداخت در مطب، روز ویزیت: <b>{amount}</b>
+        </span>
+      ) : (
+        <>
+          <span>
+            ✓ {amount} پرداخت شد؛ <b>در مطب پرداختی ندارید</b>
+          </span>
+          {full && <span dangerouslySetInnerHTML={{ __html: cancelLine(p) }} />}
+        </>
+      )}
     </div>
   );
 }
@@ -987,8 +1045,12 @@ export function PatientInsuranceLine({
 /* ---------- floating switch: today vs proposed ---------- */
 
 export function VisitPricePreviewBar() {
-  const [state, setState] = useState<{ on: boolean; shown: boolean } | null>(null);
-  useEffect(() => setState({ on: isVisitPricePreviewOn(), shown: readMode() !== null || isPreviewBuild() }), []);
+  const [state, setState] = useState<{ on: boolean; shown: boolean; factor?: string } | null>(null);
+  useEffect(() => {
+    // on a receipt: a way to the same booking's factor, which the booking flow opens only for online-paid doctors
+    const m = window.location.pathname.match(/^\/receipt\/([^/]+)\/([^/]+)/);
+    setState({ on: isVisitPricePreviewOn(), shown: readMode() !== null || isPreviewBuild(), factor: m ? `/factor/${m[1]}/${m[2]}/` : undefined });
+  }, []);
   if (!state || !state.shown) return null;
   const on = state.on;
   const set = (v: boolean | null) => {
@@ -1015,6 +1077,11 @@ export function VisitPricePreviewBar() {
       <button className={btn(!!on)} onClick={() => set(true)}>
         پیشنهادی
       </button>
+      {on && state.factor && (
+        <a href={state.factor} className="px-2 text-xs font-bold text-white underline">
+          فاکتور
+        </a>
+      )}
       {!isPreviewBuild() && (
         <button className="px-2 text-xs text-slate-300" aria-label="خروج از پیش‌نمایش" onClick={() => set(null)}>
           ✕
