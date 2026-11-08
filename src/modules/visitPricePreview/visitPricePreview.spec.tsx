@@ -1,3 +1,4 @@
+import React from 'react';
 /**
  * The visit-price preview must stay invisible to every visitor who did not opt in, on production too.
  */
@@ -62,19 +63,28 @@ describe('visit price preview flag', () => {
 
   it('card boxes: header, badge, price and payment terms, right-aligned in each box; the other buttons keep only their badge', () => {
     const slug = Array.from({ length: 80 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
-    const fn = cardActionPrice(<>ویزیت آنلاین: <span>۶۰۰٬۰۰۰</span></>, slug, true)!;
+    const fn = cardActionPrice(
+      <>
+        ویزیت آنلاین: <span>۶۰۰٬۰۰۰</span>
+      </>,
+      slug,
+      true,
+    )!;
     const online = render(<div>{fn({ title: 'ویزیت آنلاین', url: '/x', top_title: 'آنلاین: <b>یک ربع پیش</b>' })}</div>);
     expect(online.container.querySelector('[data-vpp-box-header]')!.textContent).toBe('ویزیت آنلاین');
     expect(online.container.querySelector('[data-vpp-badge]')!.textContent).toBe('آنلاین: یک ربع پیش');
     expect(online.container.querySelector('[data-vpp-badge] b')!.className).toBe('');
-    expect(online.container.textContent).toMatch(/۶۰۰٬۰۰۰پرداخت آنلاین$/);
+    // the online visit is always paid online: its box carries no payment line (owner 2026-11-08)
+    expect(online.container.textContent).toMatch(/۶۰۰٬۰۰۰$/);
     const booking = render(<div>{fn({ title: 'نوبت‌دهی', url: '/booking/x', top_title: 'نوبت: <b>فردا</b>' })}</div>);
     expect(booking.container.querySelector('[data-vpp-box-header]')!.textContent).toBe('ویزیت حضوری');
     expect(booking.container.textContent).toMatch(/نوبت: فردا/);
     expect(booking.container.textContent).toMatch(/پرداخت در مطب/);
     expect(booking.container.textContent).toMatch(/[۰-۹]{3}/);
     expect(render(<div>{fn({ title: 'تماس', url: 'tel:1' })}</div>).container.textContent).toBe('');
-    expect(render(<div>{fn({ title: 'تماس', url: 'tel:1', top_title: 'پاسخ: <b>سریع</b>' })}</div>).container.textContent).toBe('پاسخ: سریع');
+    expect(render(<div>{fn({ title: 'تماس', url: 'tel:1', top_title: 'پاسخ: <b>سریع</b>' })}</div>).container.textContent).toBe(
+      'پاسخ: سریع',
+    );
   });
 
   it('card boxes: a missing badge or online price keeps its row, so both boxes stay level', () => {
@@ -101,7 +111,9 @@ describe('visit price preview flag', () => {
     const fn = cardActionPrice(undefined, slug, true, { base: 'tamin', supp: 'none' })!;
     const r = render(<div>{fn({ title: 'نوبت‌دهی', url: '/b' })}</div>);
     fireEvent.click(r.getByLabelText('توضیح مبلغ ویزیت'));
-    expect(r.getByRole('tooltip').textContent).toMatch(/^ویزیت آزاد [۰-۹٬]+ تومان است که [۰-۹٬]+ تومان آن را بیمه تامین اجتماعی پوشش می‌دهد\.$/);
+    expect(r.getByRole('tooltip').textContent).toMatch(
+      /^ویزیت آزاد [۰-۹٬]+ تومان است که [۰-۹٬]+ تومان آن را بیمه تامین اجتماعی پوشش می‌دهد\.$/,
+    );
     expect(r.getByRole('tooltip').textContent).not.toMatch(/قیمت پزشک/);
     expect(r.getByRole('tooltip').textContent).toContain(fa(p.price));
     const none = render(<div>{cardActionPrice(undefined, slug, true)!({ title: 'نوبت‌دهی', url: '/b' })}</div>);
@@ -134,9 +146,19 @@ describe('visit price preview flag', () => {
     expect(ok.price).toBeUndefined();
     expect(ok.actionPrice).toBeDefined();
     // no button titled online → the row stays
-    expect(cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'گفتگو با پزشک' }, { title: 'نوبت‌دهی' }] }, 'dr-1', true).price).toBe('ویزیت آنلاین: ۱۰۰ تومان');
+    expect(
+      cardPreviewProps(
+        { price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'گفتگو با پزشک' }, { title: 'نوبت‌دهی' }] },
+        'dr-1',
+        true,
+      ).price,
+    ).toBe('ویزیت آنلاین: ۱۰۰ تومان');
     // one outline button without a badge (the card may show its «risman» button instead) → no boxes, row stays
-    const risman = cardPreviewProps({ price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین', outline: true }] }, 'dr-1', true);
+    const risman = cardPreviewProps(
+      { price: 'ویزیت آنلاین: ۱۰۰ تومان', actionButtons: [{ title: 'ویزیت آنلاین', outline: true }] },
+      'dr-1',
+      true,
+    );
     expect(risman).toEqual({ price: 'ویزیت آنلاین: ۱۰۰ تومان' });
     // chatbot / no doctor → nothing changes
     expect(cardPreviewProps({ price: 'x', actionButtons: two, recordType: 'application.chatbot' }, 'dr-1', true)).toEqual({ price: 'x' });
@@ -198,7 +220,9 @@ describe('booking steps (preview on)', () => {
   });
 
   it('patient card, selected: one row of ✓/✕ insurance tags with the change link, a short price label, no name repeated', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin') && !sampleVisitPrice(s)!.supp.includes('dey'))!;
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(
+      s => sampleVisitPrice(s)!.base.includes('tamin') && !sampleVisitPrice(s)!.supp.includes('dey'),
+    )!;
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
     await act(async () => {});
     fireEvent.click(screen.getByText('ثبت بیمه'));
@@ -224,7 +248,16 @@ describe('booking steps (preview on)', () => {
   it('one card per person: the rows sit inside the card; edit can be a pencil only', () => {
     const Select = require('../booking/components/select/select').default;
     const { container } = render(
-      <Select selected={false} onSelect={() => {}} title="مریم قانع" actionText="ویرایش" actionIcon={<i data-testid="pencil" />} actionIconOnly action={() => {}} footer={<div data-testid="rows" />} />,
+      <Select
+        selected={false}
+        onSelect={() => {}}
+        title="مریم قانع"
+        actionText="ویرایش"
+        actionIcon={<i data-testid="pencil" />}
+        actionIconOnly
+        action={() => {}}
+        footer={<div data-testid="rows" />}
+      />,
     );
     const card = container.firstElementChild!;
     expect(card.querySelector('[data-testid="rows"]')).not.toBeNull();
@@ -233,7 +266,7 @@ describe('booking steps (preview on)', () => {
     expect(edit.querySelector('[data-testid="pencil"]')).not.toBeNull();
   });
 
-  it('the preview bar stays under the site\'s modals (edit user form)', () => {
+  it("the preview bar stays under the site's modals (edit user form)", () => {
     const src = fs.readFileSync(path.join(__dirname, 'visitPricePreview.tsx'), 'utf8');
     const z = Number(src.match(/position: 'fixed',\s*bottom: 72,\s*right: 12,\s*zIndex: (\d+)/)![1]);
     // the mobile edit form is a bottom sheet (DsDrawer, z from 900); desktop is a modal (999)
@@ -268,7 +301,9 @@ describe('booking steps (preview on)', () => {
   });
 
   it('factor: with an insurance, the cover and the amount to pay are shown', async () => {
-    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(
+      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
+    )!;
     // the patient picked on the booking page, with Tamin, for this same doctor
     render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" selected />);
     await act(async () => {});
@@ -316,8 +351,10 @@ describe('booking steps (preview on)', () => {
       expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).toMatch(/<SearchInsuranceChip \/>/);
   });
 
-  it('factor: another doctor\'s patient insurance is never used, and no doctor means no preview', async () => {
-    const slugs = Array.from({ length: 120 }, (_, i) => `dr-${i}`).filter(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'));
+  it("factor: another doctor's patient insurance is never used, and no doctor means no preview", async () => {
+    const slugs = Array.from({ length: 120 }, (_, i) => `dr-${i}`).filter(
+      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
+    );
     const [a, b] = slugs;
     window.localStorage.setItem('visit_price_preview_ins', JSON.stringify({ kid: { base: 'tamin', supp: 'none' } }));
     setSelectedPatient('kid', a);
@@ -334,9 +371,10 @@ describe('booking steps (preview on)', () => {
     expect(amount).toBeNull();
   });
 
-
-  it('factor: the patient\'s accepted insurance shows as a cover row and lowers the amount to pay', async () => {
-    const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
+  it("factor: the patient's accepted insurance shows as a cover row and lowers the amount to pay", async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(
+      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
+    )!;
     const p = sampleVisitPrice(slug)!;
     const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" selected />);
     await act(async () => {});
@@ -378,7 +416,9 @@ describe('booking steps (preview on)', () => {
   });
 
   it('profile box: the payment place in a full sentence and, with an insurance, what it does to the price', async () => {
-    const slug = Array.from({ length: 200 }, (_, i) => `dr-pr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'))!;
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-pr-${i}`).find(
+      s => sampleVisitPrice(s)!.places[0] === 'online' && sampleVisitPrice(s)!.base.includes('tamin'),
+    )!;
     let out: { lines: string[] } | null = null;
     const Probe = () => {
       out = usePresenceBoxPreview(slug);
@@ -397,9 +437,42 @@ describe('booking steps (preview on)', () => {
     expect(out!.lines.join(' ')).toMatch(/پوشش می‌دهد/);
   });
 
+  it('the «i» also sits on the profile price and on the patient card price', async () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-tip-${i}`).find(s => sampleVisitPrice(s)!.base.includes('tamin'))!;
+    let out: { hint?: React.ReactNode } | null = null;
+    const Probe = () => {
+      out = usePresenceBoxPreview(slug);
+      return null;
+    };
+    render(<Probe />);
+    render(<PatientInsuranceLine slug={slug} userId="u-tip" nationalCode="0012345678" isHolder selected />);
+    await act(async () => {});
+    // the holder may already carry an insurance from the search page
+    fireEvent.click(screen.getByText(/^(ثبت بیمه|تغییر بیمه)$/));
+    fireEvent.click(screen.getByRole('button', { name: 'تامین اجتماعی' }));
+    fireEvent.click(screen.getByText('تأیید'));
+    await act(async () => {});
+    // patient card price
+    expect(screen.getAllByLabelText('توضیح مبلغ ویزیت').length).toBeGreaterThanOrEqual(1);
+    // profile price (the holder's insurance prices the profile too)
+    const prof = render(<div>{out!.hint}</div>);
+    fireEvent.click(within(prof.container).getByLabelText('توضیح مبلغ ویزیت'));
+    expect(within(prof.container).getByRole('tooltip').textContent).toMatch(/پوشش می‌دهد/);
+  });
+
+  it('?vpp_place=online|office forces the sample payment place for this tab; ?vpp_place=0 drops it', () => {
+    const slug = Array.from({ length: 200 }, (_, i) => `dr-pl-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    setUrl('?visit_price_preview=1&vpp_place=online');
+    expect(sampleVisitPrice(slug)!.places[0]).toBe('online');
+    setUrl('');
+    expect(sampleVisitPrice(slug)!.places[0]).toBe('online');
+    setUrl('?vpp_place=0');
+    expect(sampleVisitPrice(slug)!.places[0]).toBe('office');
+    setUrl('');
+  });
+
   it('factor wrapper: the pay button is disabled while the preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     expect(src).toMatch(/disabled=\{disabled \|\| previewAmount !== null/);
   });
 });
-
