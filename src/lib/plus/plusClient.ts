@@ -147,3 +147,50 @@ export async function requirePlusUpgrade(): Promise<boolean> {
   await plus.openPaywall();
   return Boolean((await plus.getStatus()).active);
 }
+
+export type MyPlusSubscription = {
+  active: boolean;
+  /** null when this account never had Plus. */
+  subscription: {
+    id: string;
+    /** active | ended | deactivated | refunded */
+    state: 'active' | 'ended' | 'deactivated' | 'refunded';
+    free: boolean;
+    months: number | null;
+    paid_amount: number | null;
+    /** unix seconds */
+    started: number;
+    ends: number;
+    remaining_days: number;
+    auto_renew: boolean;
+    receipt_id: string | null;
+  } | null;
+  features: Array<{ title: string; description: string }>;
+};
+
+/**
+ * The doctor's own Plus subscription (for the «اشتراک پلاس» page and its menu row). Null when Plus can't be reached
+ * or the account has none — the page then simply has no row.
+ */
+export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | null> {
+  try {
+    const sdk = (await ensurePlusHostReady()) as PlusSdk & {
+      getStatus?: () => Promise<{ active?: boolean; customerId?: string }>;
+      getProduct?: () => Promise<{ id: string }>;
+    };
+    if (!sdk.getStatus || !sdk.getProduct) return null;
+    const status = await sdk.getStatus();
+    if (!status.active || !status.customerId) return null;
+    const product = await sdk.getProduct();
+    const base = PLUS_BASE_URL.replace(/\/$/, '');
+    const response = await fetch(
+      `${base}/v1/subscriptions/mine?customer=${encodeURIComponent(status.customerId)}&product=${encodeURIComponent(product.id)}`,
+      { credentials: 'include', headers: { Accept: 'application/json' } },
+    );
+    if (!response.ok) return null;
+    const data = (await response.json()) as MyPlusSubscription;
+    return data?.active ? data : null;
+  } catch {
+    return null;
+  }
+}

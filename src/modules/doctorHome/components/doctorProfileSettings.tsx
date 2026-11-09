@@ -9,6 +9,7 @@ import {
   SettingsBarActionHost,
   SettingsRow,
   SettingsSection,
+  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -65,6 +66,7 @@ import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
 import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
+import { plusRowSubtitle, usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
 
 /**
  * Doctor «پروفایل» tab of the new app's floating nav (/_/profile), laid out like Telegram's
@@ -158,12 +160,17 @@ const SCREENS = {
   },
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
+  plus: {
+    title: 'اشتراک پلاس',
+    Component: dynamic(() => import('./profileSettings/PlusSubscriptionPanel')) as ComponentType<ScreenProps>,
+  },
   rules: {
     title: 'قوانین پذیرش۲۴ برای پزشکان',
     Component: dynamic(() => import('./profileSettings/DoctorRulesPanel')) as ComponentType<ScreenProps>,
   },
 };
 type ScreenId = keyof typeof SCREENS;
+const PlusMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const isScreenId = (value: unknown): value is ScreenId => typeof value === 'string' && value in SCREENS;
 
 const DOCTOR_PROFILE_FRAME_SRC = 'https://providers.paziresh24.com/app/profile';
@@ -442,6 +449,9 @@ export const DoctorProfileSettings = () => {
     router.replace({ query }, undefined, { shallow: true, scroll: false });
   };
 
+  // Shown only while a Plus subscription is running; no row (and no request error) otherwise.
+  const plusSubscription = usePlusSubscription().data;
+
   const fullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const slug = user.provider?.slug;
   const profileUrl = slug ? `https://www.paziresh24.com/dr/${slug}/` : null;
@@ -693,6 +703,15 @@ export const DoctorProfileSettings = () => {
           {!acting && (
             <>
           <SettingsSection dividers={false}>
+            {plusSubscription?.subscription && (
+              <SettingsRow
+                icon={PlusMarkIcon}
+                iconColor="bg-[#fff4d9]"
+                title="اشتراک پلاس"
+                subtitle={plusRowSubtitle(plusSubscription.subscription)}
+                onClick={() => openScreen('plus')}
+              />
+            )}
             <SettingsRow
               icon={UserRound}
               iconColor="bg-blue-500"
