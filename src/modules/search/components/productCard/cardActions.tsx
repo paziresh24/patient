@@ -40,7 +40,7 @@ const useSavedSlugs = () => {
 
 const buttonClass = 'flex items-center justify-center w-8 h-8 rounded-full text-slate-500 active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500';
 
-export const CardActions = ({ slug, title }: { slug: string; title?: string }) => {
+export const useCardActionHandlers = (slug: string, title?: string) => {
   const { customize } = useCustomize();
   const { isLogin, saved } = useSavedSlugs();
   const { handleOpenLoginModal } = useLoginModalContext();
@@ -76,6 +76,12 @@ export const CardActions = ({ slug, title }: { slug: string; title?: string }) =
     const result = await share({ title: title ?? '', text: `${title ?? 'پزشک'} در پذیرش۲۴`, url });
     send('share_click', { slug, share_method: result });
   };
+
+  return { customize, isSaved, handleBookmark, handleShare };
+};
+
+export const CardActions = ({ slug, title }: { slug: string; title?: string }) => {
+  const { customize, isSaved, handleBookmark, handleShare } = useCardActionHandlers(slug, title);
 
   return (
     <div data-card-actions="" className="absolute z-10 flex items-center gap-0.5 top-2 left-2">

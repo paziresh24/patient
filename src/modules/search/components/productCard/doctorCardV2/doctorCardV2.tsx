@@ -1,0 +1,932 @@
+import useCustomize from '@/common/hooks/useCustomize';
+import type { DoctorPresenceState } from '@/modules/search/hooks/useDoctorPresence';
+import { viewPageLink } from '@/modules/search/functions/viewPageLink';
+import { personShare, sampleVisitPrice, type PersonIns } from '@/modules/visitPricePreview/visitPricePreview';
+import {
+  Award,
+  Bookmark,
+  Building2,
+  ChevronLeft,
+  Clock,
+  ExternalLink,
+  Info,
+  MapPin,
+  MessageSquare,
+  MessagesSquare,
+  Phone,
+  Share2,
+  Smile,
+  Star,
+  User,
+} from 'lucide-react';
+import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { compactTopTitle } from '../topTitle';
+import type { DoctorCardV2Variant } from './config';
+import {
+  inPersonCenters,
+  isExpertName,
+  isOnline,
+  type DoctorCardV2Action,
+  type DoctorCardV2Center,
+  type DoctorCardV2Kind,
+  type RismanDoctor,
+} from './gate';
+
+/**
+ * کارتِ تازه‌ی پزشک در نتایجِ جستجو، خط به خط از طرحِ محمد (`code_artifact (4).tsx`، 2026-11-08)، با همه‌ی حالت‌های
+ * نوعِ خدمت (۱ تا ۷ِ طرح). کلاس‌ها همان کلاس‌های طرح‌اند با دو تفاوتِ ناگزیر:
+ *  - رنگ‌ها hex نوشته شده‌اند، همان رنگِ sRGBِ پالتِ Tailwind 4ِ طرح (`slate-500` = `#62748e`، `blue-500` = `#2b7fff`):
+ *    در این ریپو `slate` به خاکستریِ خنثی بازتعریف شده (tailwind.config.js) و `oklch` را مرورگرهای قدیمیِ موبایل نمی‌شناسند؛
+ *  - کلاس‌هایی که Tailwind 3ِ این ریپو ندارد (`w-18`، `p-4.5`، `w-4.5`، `shadow-xs`، `shadow-2xs`، `leading-4.5`،
+ *    `no-scrollbar`) با مقدارِ دقیقشان نوشته شده‌اند.
+ * اصلاح‌های محمد روی طرح (2026-11-08): ستاره‌ی امتیاز هم‌ترازِ عدد؛ آیکونِ «ویزیت آنلاین» گفتگو، نه گوشی‌ِ پزشکی
+ * («شبیه لوگو دکترتو هست»)؛ ردیف‌های اسکرولیِ تخصص و کلیدواژه با سایه‌ی محوِ ته وقتی ادامه دارند.
+ * قیمتِ ویزیتِ حضوری و سهمِ بیمه هنوز داده‌ی واقعی ندارند (پزشک نمی‌تواند قیمتِ حضوری بگذارد): ردیفشان فقط در
+ * «پیش‌نمایشِ قیمت» (`visitPricePreview`) و با همان عددهای نمونه‌ی آن‌جا می‌آید.
+ */
+
+const NO_SCROLLBAR = '[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden';
+const SHADOW_SM = 'shadow-[0_1px_3px_0_rgb(0_0_0_/_0.1),0_1px_2px_-1px_rgb(0_0_0_/_0.1)]';
+const SHADOW_XS = 'shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]';
+const SHADOW_2XS = 'shadow-[0_1px_rgb(0_0_0_/_0.05)]';
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+// ذخیره و اشتراک همان منطقِ کارتِ فعلی را دارند (لاگین، API، رویدادِ Splunk) و مثلِ آن فقط سمتِ کلاینت بار می‌شوند.
+// تا وقتی بار نشده‌اند، همان دو آیکون بی‌کلیک سرِ جایشان هستند تا چیزی جابه‌جا نشود.
+const StaticActions = () => {
+  const { customize } = useCustomize();
+  return (
+    <div className="flex items-center gap-2 text-[#90a1b9] shrink-0 pt-0.5">
+      {customize.bookMark && <Bookmark className="w-4 h-4" strokeWidth={1.75} />}
+      <Share2 className="w-4 h-4" strokeWidth={1.75} />
+    </div>
+  );
+};
+const CardActionsV2 = dynamic<{ slug: string; title?: string }>(() => import('./cardActionsV2').then(m => m.CardActionsV2), {
+  ssr: false,
+  loading: StaticActions,
+});
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+export const toFaDigits = (value: string) => value.replace(/\d/g, d => FA_DIGITS[Number(d)]);
+/** «۷۵۰٬۰۰۰»: رقمِ فارسی با «٬»، دستی تا Node و مرورگر یکی بسازند. */
+const faMoney = (n: number) => toFaDigits(String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '٬'));
+
+/** همان عددی که کارتِ فعلی از درصدِ رضایت می‌سازد (PlasmicProductCard: درصد ÷ ۲۰، یک رقمِ اعشار). */
+export const ratingText = (satisfactionPercent?: number) => {
+  const p = Number(satisfactionPercent);
+  if (!Number.isFinite(p) || satisfactionPercent == null) return '';
+  const value = p % 20 === 0 ? p / 20 : Math.round((p / 20) * 10) / 10;
+  return toFaDigits(String(value));
+};
+
+type TraitIcon = 'award' | 'smile' | 'clock';
+const TRAITS: Array<{ match: RegExp; text: string; icon: TraitIcon }> = [
+  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'award' },
+  { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'smile' },
+  { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'clock' },
+];
+
+export const traitsFromBadges = (badges?: Array<{ title?: string }>) =>
+  TRAITS.filter(trait => (badges ?? []).some(badge => trait.match.test(badge?.title ?? '')));
+
+const plain = (html?: string | null) =>
+  String(html ?? '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** «<span>اولین نوبت: <b>کمتر از سه ساعت دیگر</b></span>» → { label: «اولین نوبت: », value: «تا ۳ ساعت دیگر» } */
+export const splitTopTitle = (html?: string | null) => {
+  const text = plain(compactTopTitle(html ?? ''));
+  if (!text) return null;
+  const match = text.match(/^([^:]+):\s*(.+)$/);
+  return match ? { label: `${match[1]}: `, value: match[2] } : { label: '', value: text };
+};
+
+/** «حدود ۴ ساعت پیش آنلاین بوده» → «۴ ساعت پیش» (همان کوتاه‌سازیِ topTitle.formatLastSeenTopTitle). */
+export const lastSeenValue = (lastSeen?: string | null) => {
+  const raw = String(lastSeen ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!raw) return null;
+  if (!/پیش|دیروز/.test(raw)) return { label: '', value: raw };
+  return {
+    label: 'آنلاین: ',
+    value: raw
+      .replace(/حدود\s+/g, '')
+      .replace(/\s*آنلاین بوده\s*$/, '')
+      .trim(),
+  };
+};
+
+/** متنِ داخلِ یک ReactNode (برچسبِ قیمتِ «ویزیت آنلاین: <TomanPrice>۶۱۸٬۰۰۰</TomanPrice>»). */
+export const nodeText = (node: React.ReactNode): string => {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join('');
+  if (React.isValidElement(node)) return nodeText((node.props as { children?: React.ReactNode }).children);
+  return '';
+};
+
+/** فقط عددِ مبلغ («۶۱۸٬۰۰۰»)؛ اگر برچسب عدد ندارد (مثلاً قیمتِ سازمانی)، null. */
+export const priceAmount = (price: React.ReactNode) => {
+  const match = nodeText(price).match(/[\d۰-۹][\d۰-۹٬,.]*/);
+  return match ? toFaDigits(match[0]) : null;
+};
+
+/** «تهران,بلوار …» (شهر و آدرس با ویرگولِ لاتین از جستجو) → «تهران، بلوار …» مثلِ طرح. */
+export const displayAddress = (address?: string | null) =>
+  String(address ?? '')
+    .trim()
+    .replace(/^([^,،]+?)\s*,\s*/, '$1، ');
+
+/**
+ * محمد 2026-11-09: «ادرس ها … هیچ کجا … نباید کامل باشن و یه تیکه این حتی دراز ها». یک تکه‌ی کوتاه تا مرزِ کلمه؛ کاملش در تولتیپ.
+ */
+export const shortAddress = (address: string, max = 28) => {
+  const text = address.trim();
+  if (text.length <= max) return { text, cut: false };
+  const head = text.slice(0, max);
+  const lastSpace = head.lastIndexOf(' ');
+  return { text: (lastSpace > max * 0.6 ? head.slice(0, lastSpace) : head).replace(/[\s،,.-]+$/, ''), cut: true };
+};
+
+const cleanLink = (url?: string) => (url?.startsWith('/center/https') ? url.slice(8, -1) : url) ?? '#';
+
+/** عکسِ پیش‌فرضِ جستجو («noimage») یعنی پزشک عکس ندارد: آواتارِ خاکستریِ طرح. */
+const realAvatar = (src?: string) => (src && !/noimage/i.test(src) ? src : undefined);
+
+export {
+  cardKind,
+  isExpertName,
+  mayBeExternal,
+  useRisman,
+  type DoctorCardV2Action,
+  type DoctorCardV2Center,
+  type DoctorCardV2Kind,
+  type RismanDoctor,
+} from './gate';
+
+export const rismanBridgeLink = (d: RismanDoctor) =>
+  'https://risman-bridge.paziresh24.com/?source=search&provide=page&display_name=' +
+  d.fullName +
+  '&uri=' +
+  encodeURIComponent(d.destination?.url ?? '') +
+  '&platform=' +
+  d.destination?.platform +
+  '&doctor_id=' +
+  d.doctorId;
+
+/** «نوبت‌دهی در دکترتو» → «دکترتو». */
+export const platformName = (btnText?: string) =>
+  String(btnText ?? '')
+    .replace(/^\s*نوبت[\s‌]*دهی\s*در\s*/, '')
+    .trim();
+
+/* ---------- ردیفِ اسکرولی با سایه‌ی ته ---------- */
+
+/**
+ * محمد 2026-11-08: «اون اسکرول کشویی تخصص خوب نیست طبیعی نیست … یکم به تهش سایه بده تا معلوم باشه». ردیف همان چیدمانِ
+ * طرح است؛ وقتی متن ادامه دارد، تهِ ردیف (سمتِ چپ در راست‌به‌چپ) با سایه‌ی سفید محو می‌شود و با رسیدن به ته برمی‌دارد.
+ */
+const ScrollRow = ({ className, children }: { className: string; children: React.ReactNode }) => {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [more, setMore] = useState(false);
+  const measure = () => {
+    const el = ref.current;
+    if (!el) return;
+    // RTL: scrollLeft is 0 at the start and goes negative (Chrome/Safari/Firefox today)
+    setMore(el.scrollWidth - el.clientWidth - Math.abs(el.scrollLeft) > 1);
+  };
+  useIsoLayoutEffect(measure);
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined' || !ref.current) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div className="relative min-w-0">
+      <div ref={ref} onScroll={measure} className={`${className} overflow-x-auto overscroll-x-contain ${NO_SCROLLBAR} whitespace-nowrap`}>
+        {children}
+      </div>
+      {more && (
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-white to-transparent" />
+      )}
+    </div>
+  );
+};
+
+/**
+ * A short address piece that still does not fit (a narrow box on a small phone) fades out at its end, like the scroll
+ * rows, instead of a cut letter or a «…» right before the «⋯» chip. RTL: the text ends on the left, so the fade is on the left.
+ */
+const FitText = ({ text }: { text: string }) => {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [cut, setCut] = useState(false);
+  useIsoLayoutEffect(() => {
+    const el = ref.current;
+    if (el) setCut(el.scrollWidth > el.clientWidth + 1);
+  });
+  return (
+    <span
+      ref={ref}
+      className={`overflow-hidden whitespace-nowrap min-w-0 ${
+        cut
+          ? '[mask-image:linear-gradient(to_right,transparent,#000_14px)] [-webkit-mask-image:linear-gradient(to_right,transparent,#000_14px)]'
+          : ''
+      }`}
+    >
+      {text}
+    </span>
+  );
+};
+
+/* ---------- کارت ---------- */
+
+export interface DoctorCardV2Props {
+  variant: DoctorCardV2Variant;
+  kind: DoctorCardV2Kind;
+  rootRef?: React.Ref<HTMLDivElement>;
+  slug: string;
+  title?: string;
+  subTitle?: string;
+  url?: { destination?: string; title?: string; openInNewTab?: string };
+  avatarSrc?: string;
+  avatarAltText?: string;
+  avatarVerifiedTick?: boolean;
+  rateCount?: number;
+  satisfactionPercent?: number;
+  badges?: Array<{ title?: string }>;
+  keywordTags?: { user_priority_1?: string[] };
+  address?: string;
+  centers?: DoctorCardV2Center[];
+  price?: React.ReactNode;
+  actionButtons: DoctorCardV2Action[];
+  presence?: DoctorPresenceState;
+  inPersonView?: boolean;
+  /** «پیش‌نمایشِ قیمت» روشن است: ردیفِ قیمتِ حضوری با عددهای نمونه و بیمه‌ی خودِ بیننده */
+  pricePreview?: boolean;
+  viewerIns?: PersonIns;
+  /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
+  external?: RismanDoctor;
+  /** ریسمان هنوز جواب نداده: جای باکس‌ها نگه داشته می‌شود */
+  boxesLoading?: boolean;
+  eventTrigger?: (elementName: string, elementContent: string) => void;
+}
+
+export const DoctorCardV2 = (props: DoctorCardV2Props) => {
+  const { variant, slug, actionButtons, kind } = props;
+  const [openTip, setOpenTip] = useState<string | null>(null);
+
+  // طرح: کلیک هر جای صفحه تولتیپِ باز را می‌بندد.
+  // iOS Safari sends no document «click» for a tap on a plain element, so a press anywhere outside a tooltip or its
+  // trigger closes it too (the trigger toggles it itself).
+  const ownRoot = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!openTip) return;
+    const close = () => setOpenTip(null);
+    const closeOutside = (event: Event) => {
+      const tip = event.target instanceof Element ? event.target.closest('[data-card-tip]') : null;
+      if (!tip || !ownRoot.current?.contains(tip)) setOpenTip(null);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && setOpenTip(null);
+    document.addEventListener('click', close);
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [openTip]);
+  const { rootRef } = props;
+  const setRoot = useCallback(
+    (node: HTMLDivElement | null) => {
+      ownRoot.current = node;
+      if (typeof rootRef === 'function') rootRef(node);
+      else if (rootRef) (rootRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+    },
+    [rootRef],
+  );
+
+  const toggleTip = (key: string) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setOpenTip(current => (current === key ? null : key));
+  };
+  const keepTip = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const toggleTipByKey = (key: string) => (event: React.KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpenTip(current => (current === key ? null : key));
+  };
+
+  const online = actionButtons.find(isOnline);
+  const inPerson = actionButtons.find(a => !isOnline(a));
+  const isIconOnlyTraits = variant === 'icon';
+  const traits = traitsFromBadges(props.badges);
+  const hasRating = !!Number(props.rateCount) && ratingText(props.satisfactionPercent) !== '';
+  const specialties = String(props.subTitle ?? '')
+    .split(/\s*[,،]\s*/)
+    .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
+  const keywords = props.keywordTags?.user_priority_1 ?? [];
+  const onlineTime = props.inPersonView ? null : lastSeenValue(props.presence?.presence?.last_seen);
+  const inPersonTime = splitTopTitle(inPerson?.top_title);
+  const amount = priceAmount(props.price);
+  const profileHref = cleanLink(props.url?.destination);
+  const avatar = realAvatar(props.avatarSrc);
+  const isExpert = isExpertName(props.avatarAltText, props.url?.title, slug);
+  const name = isExpert && props.title ? `${props.title} (کارشناس)` : props.title;
+
+  // حالتِ ۴: آدرسِ داخلِ کادر نامِ بیمارستان است
+  const hospital = kind === 'hospital' ? inPersonCenters(props.centers)[0] : undefined;
+  const address = hospital?.name ? [hospital.city_name, hospital.name].filter(Boolean).join('، ') : displayAddress(props.address);
+
+  const go = (a?: DoctorCardV2Action) => () => props.eventTrigger?.('action-button', a?.title ?? '');
+
+  /* ----- تکه‌های مشترکِ طرح ----- */
+
+  // آدرس: یک تکه‌ی کوتاه + «⋯» که معلوم باشد لمس‌شدنی است؛ لمس = تولتیپِ آدرسِ کامل (طرح). `end`: در ستونِ چپِ باکسِ تک.
+  const renderInlineAddress = (keySuffix: string, opts: { end?: boolean; inline?: boolean; max?: number } = {}) => {
+    if (!address) return null;
+    const tipKey = `addr-${keySuffix}`;
+    const short = shortAddress(address, opts.max);
+    return (
+      <div className={`relative min-w-0 ${opts.inline ? '' : 'mt-1 px-0.5'}`}>
+        <span
+          role="button"
+          tabIndex={0}
+          aria-label={`آدرس کامل: ${address}`}
+          aria-expanded={openTip === tipKey}
+          data-card-tip=""
+          onClick={toggleTip(tipKey)}
+          onKeyDown={toggleTipByKey(tipKey)}
+          title="کلیک برای مشاهده کامل آدرس"
+          className="flex items-center gap-1 text-[10.5px] text-[#62748e] hover:text-[#314158] transition-colors cursor-pointer min-w-0"
+        >
+          <MapPin className="w-3 h-3 text-[#90a1b9] shrink-0" strokeWidth={1.75} />
+          <FitText text={short.text} />
+          {short.cut && (
+            <span
+              aria-hidden
+              className="shrink-0 inline-flex items-center justify-center h-3.5 px-1 rounded-full bg-[#f1f5f9] text-[#62748e] text-[10px] leading-none tracking-[1px]"
+            >
+              ⋯
+            </span>
+          )}
+        </span>
+
+        {openTip === tipKey && (
+          <div
+            data-card-tip=""
+            onClick={keepTip}
+            className={`absolute bottom-6 ${
+              opts.end ? 'left-0' : 'right-0'
+            } w-56 bg-[#0f172b] text-white rounded-xl p-2.5 text-[10.5px] leading-[18px] shadow-xl z-50 text-right border border-[#314158] whitespace-normal`}
+          >
+            <div className="flex items-start gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#51a2ff] shrink-0 mt-0.5" />
+              <span>{address}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // طرح: قیمتِ آزادِ خط‌خورده + «i» (تعرفه آزاد / سهم بیمه) + مبلغِ این بیمار. فقط در «پیش‌نمایشِ قیمت» داده دارد.
+  const sample = props.pricePreview ? sampleVisitPrice(slug) : null;
+  const renderInPersonPriceFooter = (borderClass: string, priceColor: string) => {
+    if (!sample) return null;
+    const { share } = personShare(sample, props.viewerIns);
+    const insured = share < sample.price;
+    const tipKey = 'price';
+    return (
+      <div className={`mt-2 pt-1.5 border-t ${borderClass} flex items-center justify-between px-0.5`}>
+        <div className="flex items-center gap-1 relative">
+          {insured && (
+            <>
+              <span className="relative inline-flex items-center text-[11px] text-[#90a1b9] font-normal px-0.5 select-none tracking-tight">
+                <span>{faMoney(sample.price)}</span>
+                <span aria-hidden="true" className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1px] bg-[#62748e] pointer-events-none" />
+              </span>
+              <button
+                type="button"
+                data-card-tip=""
+                onClick={toggleTip(tipKey)}
+                title="جزئیات کسر بیمه"
+                aria-label="جزئیات کسر بیمه"
+                className="text-[#90a1b9] hover:text-[#2563EB] flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Info className="w-3 h-3" strokeWidth={2} />
+              </button>
+              {openTip === tipKey && (
+                <div
+                  data-card-tip=""
+                  onClick={keepTip}
+                  className="absolute bottom-6 left-0 w-48 bg-[#0f172b] text-white rounded-xl p-2 text-[10.5px] leading-4 shadow-xl z-50 text-right border border-[#314158]"
+                >
+                  <div className="flex items-center justify-between text-[#cad5e2] border-b border-[#314158] pb-1 mb-1">
+                    <span>تعرفه آزاد:</span>
+                    <span className="font-bold text-white">{faMoney(sample.price)} تومان</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#00d492] font-bold">
+                    <span>سهم بیمه:</span>
+                    <span>{faMoney(sample.price - share)}- تومان</span>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="flex items-baseline gap-1">
+          <span className={`font-black ${priceColor} text-[13.5px] tracking-tight`}>{faMoney(share)}</span>
+          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+        </div>
+      </div>
+    );
+  };
+
+  // باکسِ تکِ حضوری: قیمت در همان ردیفِ تیتر (فقط پیش‌نمایشِ قیمت)
+  const inlineInPersonPrice = (() => {
+    if (!sample) return null;
+    const { share } = personShare(sample, props.viewerIns);
+    return (
+      <span className="flex items-baseline gap-1 shrink-0">
+        {share < sample.price && <s className="text-[10.5px] text-[#90a1b9] font-normal">{faMoney(sample.price)}</s>}
+        <span className="font-black text-[#0f172b] text-[13px] tracking-tight">{faMoney(share)}</span>
+        <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+      </span>
+    );
+  })();
+
+  const chevronFilled = (
+    <div
+      className={`w-5 h-5 rounded-full bg-[#2563EB] text-white flex items-center justify-center shrink-0 ${SHADOW_XS} group-hover:scale-105 transition-transform`}
+    >
+      <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
+    </div>
+  );
+  const chevronPlain = (hover: string) => (
+    <div className={`w-5 h-5 flex items-center justify-center shrink-0 text-[#90a1b9] ${hover} transition-colors`}>
+      <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.25} />
+    </div>
+  );
+  const chatCall = (
+    <div className="flex items-center gap-2 text-[10px] text-[#62748e]">
+      <span className="inline-flex items-center gap-1">
+        <MessageSquare className="w-3 h-3 text-[#2563ebcc]" strokeWidth={1.75} />
+        <span>چت</span>
+      </span>
+      <span className="text-[#cad5e2]">•</span>
+      <span className="inline-flex items-center gap-1">
+        <Phone className="w-2.5 h-2.5 text-[#2563ebcc]" strokeWidth={1.75} />
+        <span>تماس</span>
+      </span>
+    </div>
+  );
+  const onlineTitle = (
+    <div className="flex items-center justify-between gap-1">
+      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-black text-[#0f172b] whitespace-nowrap min-w-0">
+        <MessagesSquare className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
+        <span>ویزیت آنلاین</span>
+      </div>
+      {chevronFilled}
+    </div>
+  );
+  const onlinePriceRow = props.price ? (
+    <div className="mt-2 pt-1.5 border-t border-[#bedaff99] flex items-baseline justify-end gap-1 px-0.5">
+      {amount ? (
+        <>
+          <span className="font-black text-[#1E3A8A] text-[13.5px] tracking-tight">{amount}</span>
+          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+        </>
+      ) : (
+        <span className="font-black text-[#1E3A8A] text-[13.5px] tracking-tight">{props.price}</span>
+      )}
+    </div>
+  ) : null;
+  const onlinePriceInline = props.price ? (
+    <span className="flex items-baseline gap-1 shrink-0">
+      {amount ? (
+        <>
+          <span className="font-black text-[#1E3A8A] text-[13px] tracking-tight">{amount}</span>
+          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+        </>
+      ) : (
+        <span className="font-black text-[#1E3A8A] text-[13px] tracking-tight">{props.price}</span>
+      )}
+    </span>
+  ) : null;
+  const onlineTimeText = onlineTime && (
+    <span className="text-[11px] text-[#62748e] truncate">
+      {onlineTime.label && <span>{onlineTime.label}</span>}
+      <strong className="text-[#314158] font-semibold">{onlineTime.value}</strong>
+    </span>
+  );
+  const titleLabel = (icon: React.ReactNode, label: string) => (
+    <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-black text-[#0f172b] whitespace-nowrap min-w-0">
+      {icon}
+      <span>{label}</span>
+    </div>
+  );
+  const firstTurn = inPersonTime && (
+    <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+      {inPersonTime.label && (
+        <span>
+          {/^اولین\s/.test(inPersonTime.label) ? (
+            <>
+              <span className="[@media(max-width:359px)]:hidden">اولین </span>
+              {inPersonTime.label.replace(/^اولین\s/, '')}
+            </>
+          ) : (
+            inPersonTime.label
+          )}
+        </span>
+      )}
+      <strong className="text-[#2563EB] font-bold">{inPersonTime.value}</strong>
+    </div>
+  );
+  const inPersonTitle = (label: string, chevron: React.ReactNode) => (
+    <div className="flex items-center justify-between gap-1">
+      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-black text-[#0f172b] whitespace-nowrap min-w-0">
+        <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
+        <span>{label}</span>
+      </div>
+      {chevron}
+    </div>
+  );
+
+  /* ----- باکس‌ها بر اساسِ حالت ----- */
+
+  const onlineBox = (
+    <Link
+      href={cleanLink(online?.url)}
+      onClick={go(online)}
+      className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+    >
+      <div>
+        {onlineTitle}
+        {onlineTime && (
+          <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+            {onlineTime.label && <span>{onlineTime.label}</span>}
+            <strong className="text-[#314158] font-semibold">{onlineTime.value}</strong>
+          </div>
+        )}
+        <div className="mt-1 px-0.5">{chatCall}</div>
+      </div>
+      {onlinePriceRow}
+    </Link>
+  );
+
+  const gap = 'grid grid-cols-2 gap-2 md:gap-3 mt-2.5';
+  let boxes: React.ReactNode = null;
+
+  if (kind === 'both' || kind === 'expert_both') {
+    boxes = (
+      <div className={gap}>
+        {onlineBox}
+        {kind === 'expert_both' ? (
+          <Link
+            href={cleanLink(inPerson?.url)}
+            onClick={go(inPerson)}
+            className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+          >
+            <div>
+              {inPersonTitle('ویزیت حضوری', chevronFilled)}
+              {firstTurn}
+              {renderInlineAddress('expert-inperson', { max: 17, end: true })}
+            </div>
+            {renderInPersonPriceFooter('border-[#bedaff99]', 'text-[#1E3A8A]')}
+          </Link>
+        ) : (
+          <Link
+            href={cleanLink(inPerson?.url)}
+            onClick={go(inPerson)}
+            className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}`}
+          >
+            <div>
+              {inPersonTitle('ویزیت حضوری', chevronPlain('group-hover:text-[#155dfc]'))}
+              {firstTurn}
+              {renderInlineAddress('inperson', { max: 17, end: true })}
+            </div>
+            {renderInPersonPriceFooter('border-[#f1f5f9]', 'text-[#0f172b]')}
+          </Link>
+        )}
+      </div>
+    );
+  } else if (kind === 'online_only') {
+    // محمد 2026-11-09: کوتاه‌تر؛ «چت و تماس» سمتِ راستِ کادر. ردیف ۱: تیتر … قیمت + دکمه. ردیف ۲: چت/تماس … «آنلاین: …».
+    boxes = (
+      <div className="mt-2.5">
+        <Link
+          href={cleanLink(online?.url)}
+          onClick={go(online)}
+          className={`block rounded-2xl px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            {titleLabel(
+              <MessagesSquare className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
+              'ویزیت آنلاین',
+            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {onlinePriceInline}
+              {chevronFilled}
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-2 mt-1.5 px-0.5">
+            {chatCall}
+            {onlineTimeText}
+          </div>
+        </Link>
+      </div>
+    );
+  } else if (kind === 'clinic' || kind === 'hospital') {
+    // محمد 2026-11-09: بیمارستان همان «ویزیت حضوری» است (فقط آدرسش نامِ بیمارستان)؛ و کوتاه‌تر:
+    // ردیف ۱: تیتر … (قیمت در پیش‌نمایش) + دکمه. ردیف ۲: اولین نوبت … آدرسِ کوتاه.
+    boxes = (
+      <div className="mt-2.5">
+        <Link
+          href={cleanLink(inPerson?.url)}
+          onClick={go(inPerson)}
+          className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            {titleLabel(
+              <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
+              'ویزیت حضوری',
+            )}
+            <div className="flex items-center gap-2 shrink-0">
+              {inlineInPersonPrice}
+              <div className="w-5 h-5 rounded-full bg-[#e2e8f0cc] text-[#45556c] group-hover:bg-[#2563EB] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
+              </div>
+            </div>
+          </div>
+          {(inPersonTime || address) && (
+            <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
+              {inPersonTime ? (
+                <span className="text-[11px] text-[#62748e] truncate shrink-0 max-w-[55%]">
+                  {inPersonTime.label && <span>{inPersonTime.label}</span>}
+                  <strong className="text-[#2563EB] font-bold">{inPersonTime.value}</strong>
+                </span>
+              ) : (
+                <span />
+              )}
+              {renderInlineAddress('in-person-only', { end: true, inline: true })}
+            </div>
+          )}
+        </Link>
+      </div>
+    );
+  } else if (kind === 'external' && props.external) {
+    // محمد 2026-11-09: «مشاهده صفحه» با آدرس زیرش، «نوبت‌دهی در دکترتو» با «اولین نوبت» زیرش؛ متن‌های دیگر حذف.
+    const ext = props.external;
+    const btnText = ext.destination?.['btn-text'] || 'نوبت‌دهی در سایت دیگر';
+    const firstAppointment = String(ext.destination?.['first-appointment'] ?? '').trim();
+    boxes = (
+      <div className={gap}>
+        <Link
+          href={viewPageLink({ slug, url: props.url }) ?? profileHref}
+          target="_blank"
+          onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
+          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            {titleLabel(<User className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:419px)]:hidden" strokeWidth={2} />, 'مشاهده صفحه')}
+            {chevronPlain('group-hover:text-[#45556c]')}
+          </div>
+          {renderInlineAddress('external-page', { max: 17 })}
+        </Link>
+
+        <a
+          href={rismanBridgeLink(ext)}
+          target="_blank"
+          rel="noopener"
+          onClick={() => props.eventTrigger?.('action-button', `risman_${btnText}`)}
+          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] font-black text-[#0f172b] min-w-0">
+              <ExternalLink className="w-3.5 h-3.5 text-[#2563EB] shrink-0 [@media(max-width:419px)]:hidden" strokeWidth={2} />
+              <span className="truncate [@media(max-width:359px)]:text-[11.5px]">{btnText}</span>
+            </div>
+            <span className="contents [@media(max-width:359px)]:hidden">{chevronPlain('group-hover:text-[#155dfc]')}</span>
+          </div>
+          {firstAppointment && (
+            <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+              <span>اولین نوبت: </span>
+              <strong className="text-[#2563EB] font-bold">{firstAppointment.replace(/^\s*اولین نوبت\s*:?\s*/, '')}</strong>
+            </div>
+          )}
+        </a>
+      </div>
+    );
+  } else if (kind === 'no_booking') {
+    const info = actionButtons[0];
+    boxes = (
+      <div className="mt-2.5">
+        <Link
+          href={cleanLink(info?.url)}
+          onClick={go(info)}
+          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] flex flex-col justify-between transition-colors cursor-pointer group ${SHADOW_2XS}`}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[13px] font-black text-[#1d293d]">
+              <Info className="w-3.5 h-3.5 text-[#62748e]" strokeWidth={2} />
+              <span>آدرس و اطلاعات بیشتر</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <span className="text-[10.5px] text-[#90a1b9]">تلفن و ساعت کاری</span>
+              {chevronPlain('group-hover:text-[#45556c]')}
+            </div>
+          </div>
+          {renderInlineAddress('nobooking-addr')}
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={setRoot}
+      dir="rtl"
+      data-doctor-slug={slug}
+      data-doctor-card-v2={variant}
+      data-doctor-card-v2-kind={kind}
+      className={`w-full bg-white rounded-3xl p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+    >
+      {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
+      <div className="relative">
+        <div className="flex items-start gap-3 min-w-0">
+          {/* آواتار پزشک */}
+          <Link
+            href={profileHref}
+            title={props.url?.title}
+            target={props.url?.openInNewTab}
+            // same call as the current card: element name only
+            onClick={() => (props.eventTrigger as ((name: string) => void) | undefined)?.('avatar')}
+            className="relative shrink-0 block"
+          >
+            <div
+              className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
+                props.avatarVerifiedTick
+                  ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
+                  : 'border border-[#e2e8f0] bg-[#f8fafc]'
+              }`}
+            >
+              {avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatar}
+                  alt={props.avatarAltText ?? ''}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full rounded-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#90a1b9]">
+                  <User className="w-7 h-7" strokeWidth={1.5} />
+                </div>
+              )}
+            </div>
+
+            {/* تیک آبی فقط برای پزشک تأییدشده */}
+            {props.avatarVerifiedTick && (
+              <span
+                className={`absolute bottom-0 left-0 w-4 h-4 rounded-full bg-[#3861FB] text-white flex items-center justify-center text-[9px] border-2 border-white ${SHADOW_XS}`}
+              >
+                ✓
+              </span>
+            )}
+          </Link>
+
+          {/* نام، تخصص و سطر امتیاز */}
+          <div className="min-w-0 flex-1">
+            <Link
+              href={profileHref}
+              title={props.url?.title}
+              target={props.url?.openInNewTab}
+              onClick={() => props.eventTrigger?.('title', props.title ?? '')}
+              className="block"
+            >
+              <h3 className="font-extrabold text-[#0f172b] text-[15px] md:text-[16px] leading-tight truncate pl-14">{name}</h3>
+            </Link>
+
+            {specialties.length > 1 ? (
+              <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] text-[#45556c] font-medium">
+                <span>{specialties[0]}</span>
+                {specialties.slice(1).map((specialty, index) => (
+                  <React.Fragment key={`${specialty}-${index}`}>
+                    <span className="text-[#cad5e2] shrink-0">•</span>
+                    <span className="text-[#62748e] shrink-0">{specialty}</span>
+                  </React.Fragment>
+                ))}
+              </ScrollRow>
+            ) : specialties.length === 1 ? (
+              <p className="text-[11.5px] text-[#45556c] font-medium mt-1 truncate">{specialties[0]}</p>
+            ) : null}
+
+            {/* سطر امتیاز و ویژگی‌ها */}
+            {(hasRating || traits.length > 0) && (
+              <div className="relative mt-1.5">
+                <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
+                  {hasRating && (
+                    <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
+                      {/* محمد: «اون ستاره … یکم پایینه». خطِ ۱۶px + ۱٫۵px بالا: مرکزِ ستاره تا ۰٫۱۳px روی مرکزِ رقم‌ها (موبایل و دسکتاپ، سنجیده) */}
+                      <Star className="w-3 h-3 text-[#EAB308] -translate-y-[1.5px]" fill="#EAB308" />
+                      <span className="text-[#0f172b] font-extrabold text-[11px]">{ratingText(props.satisfactionPercent)}</span>
+                      <span className="text-[#62748e] font-normal text-[10px]">({toFaDigits(String(props.rateCount))} نظر)</span>
+                    </div>
+                  )}
+
+                  {traits.map((trait, index) => {
+                    const tipKey = `trait-${index}`;
+                    return (
+                      <React.Fragment key={trait.text}>
+                        {(hasRating || index > 0) && <span className="text-[#cad5e2] shrink-0">•</span>}
+
+                        {isIconOnlyTraits ? (
+                          <button
+                            type="button"
+                            aria-label={trait.text}
+                            data-card-tip=""
+                            onClick={toggleTip(tipKey)}
+                            className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0cc] text-[#45556c] shrink-0 transition-colors cursor-pointer"
+                          >
+                            {trait.icon === 'award' ? (
+                              <Award className="w-3 h-3" strokeWidth={2} />
+                            ) : trait.icon === 'smile' ? (
+                              <Smile className="w-3.5 h-3.5" strokeWidth={2} />
+                            ) : (
+                              <Clock className="w-3.5 h-3.5" strokeWidth={2} />
+                            )}
+                          </button>
+                        ) : (
+                          <span className="text-[#62748e] font-medium shrink-0">{trait.text}</span>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </ScrollRow>
+
+                {isIconOnlyTraits &&
+                  traits.map((trait, index) =>
+                    openTip === `trait-${index}` ? (
+                      <div
+                        key={trait.text}
+                        data-card-tip=""
+                        onClick={event => event.stopPropagation()}
+                        className="absolute bottom-6 right-16 bg-[#0f172b] text-white rounded-lg px-2.5 py-1 text-[10px] font-medium shadow-lg z-50 whitespace-nowrap border border-[#314158]"
+                      >
+                        {trait.text}
+                      </div>
+                    ) : null,
+                  )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
+        <div className="absolute top-0 left-0">
+          <CardActionsV2 slug={slug} title={props.title} />
+        </div>
+      </div>
+
+      {/* ۲. تگ‌های علائم و خدمات */}
+      {keywords.length > 0 && (
+        <div className="mt-2.5">
+          <ScrollRow className="flex items-center gap-1">
+            {keywords.map((keyword, index) => (
+              <span
+                key={`${keyword}-${index}`}
+                className="px-2.5 py-0.5 rounded-lg bg-[#f1f5f9] text-[10px] text-[#314158] font-medium shrink-0"
+              >
+                {keyword}
+              </span>
+            ))}
+          </ScrollRow>
+        </div>
+      )}
+
+      {/* ۳. باکس‌های نوبت‌دهی بر اساسِ نوعِ خدمت */}
+      {props.boxesLoading ? <DoctorCardV2BoxesSkeleton /> : boxes}
+    </div>
+  );
+};
+
+/** While risman answers, the boxes' place is held (the current card shows a shimmer there too). */
+export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-2xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
+
+export default DoctorCardV2;

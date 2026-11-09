@@ -1,0 +1,434 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { DOCTOR_CARD_V2_SLUGS, doctorCardV2Variant, readDoctorCardV2Flag } from './config';
+import {
+  DoctorCardV2,
+  cardKind,
+  isExpertName,
+  mayBeExternal,
+  useRisman,
+  platformName,
+  rismanBridgeLink,
+  displayAddress,
+  shortAddress,
+  lastSeenValue,
+  priceAmount,
+  ratingText,
+  splitTopTitle,
+  traitsFromBadges,
+} from './doctorCardV2';
+
+jest.mock('next/dynamic', () => ({
+  __esModule: true,
+  default: (_loader: unknown, opts: { loading: () => unknown }) => opts.loading,
+}));
+
+const BOTH = [
+  {
+    title: 'ویزیت آنلاین',
+    outline: false,
+    top_title: '<span>پاسخ: <b>آنلاین و آماده مشاوره</b></span>',
+    url: 'https://www.paziresh24.com/factor/v2/dr-a/s1/',
+  },
+  { title: 'نوبت‌دهی', outline: true, top_title: '<span>اولین نوبت: <b>کمتر از سه ساعت دیگر</b></span>', url: '/dr/dr-a/' },
+];
+
+const baseProps = {
+  variant: 'text' as const,
+  kind: 'both' as const,
+  slug: 'dr-a',
+  title: 'ایوب صالحی',
+  subTitle: 'فلوشیپ اقدامات مداخله‌ای قلب بزرگسال, متخصص قلب و عروق',
+  url: { destination: '/dr/dr-a/', title: 'دکتر ایوب صالحی' },
+  avatarSrc: 'https://pic.example/1',
+  avatarVerifiedTick: true,
+  rateCount: 537,
+  satisfactionPercent: 95,
+  badges: [{ title: 'خوش برخورد' }, { title: 'کمترین معطلی' }],
+  keywordTags: { user_priority_1: ['آنژیوگرافی', 'درد قلب', 'تنظیم فشار خون'] },
+  address: 'تهران، بلوار مرزداران، از غرب به شرق',
+  price: 'ویزیت آنلاین: ۶۱۸٬۰۰۰ تومان',
+  actionButtons: BOTH,
+  presence: { resolved: true, presence: { slug: 'dr-a', online: false, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } },
+};
+
+describe('doctorCardV2 config', () => {
+  it('no doctor is on for everyone (private preview only)', () => {
+    expect(DOCTOR_CARD_V2_SLUGS).toEqual({});
+    expect(doctorCardV2Variant('دکتر-ایوب-صالحی-0')).toBeUndefined();
+    expect(doctorCardV2Variant('/dr/دکتر-سیده-لیلا-عمادیان-رضوی-0/')).toBeUndefined();
+    expect(doctorCardV2Variant('toString')).toBeUndefined();
+    expect(doctorCardV2Variant(undefined)).toBeUndefined();
+  });
+
+  it('design state from the card data; unknown shapes keep the current card', () => {
+    const office = { title: 'نوبت‌دهی', outline: true, top_title: 'اولین نوبت: فردا', url: '/dr/x/' };
+    const clinic = [{ id: 'c1', center_type: 1 }];
+    const hospital = [
+      { id: 'h1', center_type: 2, name: 'بیمارستان شهید رجایی', city_name: 'تهران' },
+      { id: '5532', center_type: 3 },
+    ];
+    expect(cardKind(BOTH)).toBe('both');
+    // live data: «نوبت‌دهی» is filled (outline false) for many doctors too; the expert state comes from the name
+    expect(cardKind([BOTH[0], { ...BOTH[1], outline: false }])).toBe('both');
+    expect(isExpertName('کارشناس سارا محمدی تغذیه')).toBe(true);
+    expect(isExpertName('دکتر ایوب صالحی قلب', 'کارشناس x')).toBe(false);
+    expect(isExpertName(undefined, 'کارشناس سارا محمدی')).toBe(true);
+    // live: «کارشناس-محمدمهدی-خاتمی» has no prefix in the search item
+    expect(isExpertName(' محمدمهدی خاتمی گفتاردرمانی', undefined, 'کارشناس-محمدمهدی-خاتمی')).toBe(true);
+    expect(isExpertName(' محمدمهدی خاتمی', undefined, encodeURIComponent('کارشناس-محمدمهدی-خاتمی'))).toBe(true);
+    expect(isExpertName('دکتر علی', undefined, 'دکتر-علی-کارشناس')).toBe(false);
+    expect(cardKind([BOTH[0]])).toBe('online_only');
+    expect(cardKind([office], clinic)).toBe('clinic');
+    expect(cardKind([office], hospital)).toBe('hospital');
+    expect(cardKind([{ title: 'آدرس و اطلاعات بیشتر', outline: true, url: '/dr/x/' }])).toBe('no_booking');
+    expect(cardKind([{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/x/' }])).toBeNull();
+    expect(cardKind([{ title: 'مشاهده صفحه', url: '/x' }, BOTH[1]])).toBeNull();
+    expect(cardKind([{ ...BOTH[0], url: '' }])).toBeNull();
+    expect(cardKind(undefined)).toBeNull();
+  });
+
+  it('external booking is asked exactly when the current card asks risman', () => {
+    expect(mayBeExternal([{ title: 'نوبت دهی تلفنی', outline: true, url: '/x' }])).toBe(true);
+    expect(mayBeExternal([{ title: 'نوبت‌دهی', outline: true, top_title: 'اولین نوبت: فردا', url: '/x' }])).toBe(false);
+    expect(mayBeExternal(BOTH)).toBe(false);
+    // the current card asks whenever the FIRST button is outlined without text above it, whatever the count
+    expect(mayBeExternal([{ title: 'ویزیت آنلاین', outline: true, url: '/x' }, BOTH[1]])).toBe(true);
+    expect(platformName('نوبت‌دهی در دکترتو')).toBe('دکترتو');
+    expect(
+      rismanBridgeLink({ doctorId: '7', fullName: 'الف', destination: { url: 'https://doctoreto.com/a', platform: 'doctoreto' } }),
+    ).toBe(
+      'https://risman-bridge.paziresh24.com/?source=search&provide=page&display_name=الف&uri=https%3A%2F%2Fdoctoreto.com%2Fa&platform=doctoreto&doctor_id=7',
+    );
+  });
+
+  it('a broken parameter or a failing storage never throws (off), so no page can be broken by the URL', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    expect(() => readDoctorCardV2Flag('?doctor_card_v2=%E0', storage)).not.toThrow();
+    expect(readDoctorCardV2Flag('?doctor_card_v2=%', storage)).toBeNull();
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => undefined,
+    };
+    expect(readDoctorCardV2Flag('?doctor_card_v2=1', full)).toBeNull();
+  });
+
+  it('?doctor_card_v2= turns the card on for this browser only, and off', () => {
+    const store: Record<string, string> = {};
+    const storage = {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => void (store[k] = v),
+      removeItem: (k: string) => void delete store[k],
+    };
+    expect(readDoctorCardV2Flag('', storage)).toBeNull();
+    expect(readDoctorCardV2Flag('?doctor_card_v2=icon', storage)).toBe('icon');
+    expect(readDoctorCardV2Flag('?q=1', storage)).toBe('icon');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('text');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=0', storage)).toBeNull();
+  });
+});
+
+describe('doctorCardV2 data helpers', () => {
+  it('rating is the same number the current card shows', () => {
+    expect(ratingText(95)).toBe('۴.۸');
+    expect(ratingText(100)).toBe('۵');
+    // same as the current card: reviews without a percent show 0
+    expect(ratingText(0)).toBe('۰');
+    expect(ratingText(undefined)).toBe('');
+  });
+  it('traits keep the design order and wording', () => {
+    expect(traitsFromBadges([{ title: 'کمترین معطلی' }, { title: 'منتخب پذیرش24' }, { title: 'خوش برخورد' }]).map(t => t.text)).toEqual([
+      'منتخب پذیرش۲۴',
+      'خوش‌برخورد',
+      'کمترین معطلی',
+    ]);
+    expect(traitsFromBadges([{ title: 'فعال شدن نوبت از فردا' }])).toEqual([]);
+  });
+  it('first-appointment and last-seen texts are shortened like today', () => {
+    expect(splitTopTitle(BOTH[1].top_title)).toEqual({ label: 'اولین نوبت: ', value: 'تا ۳ ساعت دیگر' });
+    expect(lastSeenValue('حدود ۴ ساعت پیش آنلاین بوده')).toEqual({ label: 'آنلاین: ', value: '۴ ساعت پیش' });
+    expect(lastSeenValue(null)).toBeNull();
+  });
+  it('address: city comma becomes the Persian comma of the design', () => {
+    expect(displayAddress('تهران,بلوار مرزداران، از غرب به شرق')).toBe('تهران، بلوار مرزداران، از غرب به شرق');
+    expect(displayAddress('تهران، بلوار مرزداران')).toBe('تهران، بلوار مرزداران');
+    expect(displayAddress(undefined)).toBe('');
+  });
+  it('address: never whole — a short piece at a word boundary, the whole one in the tooltip', () => {
+    const long = 'تهران، بلوار مرزداران، از غرب به شرق، بعد از خیابان سرسبز، پلاک ۴۲';
+    const s = shortAddress(long);
+    expect(s.cut).toBe(true);
+    expect(s.text.length).toBeLessThanOrEqual(28);
+    expect(long.startsWith(s.text)).toBe(true);
+    expect(shortAddress('تهران، بلوار مرزداران')).toEqual({ text: 'تهران، بلوار مرزداران', cut: false });
+  });
+  it('price keeps only the amount', () => {
+    expect(priceAmount('ویزیت آنلاین: ۶۱۸٬۰۰۰ تومان')).toBe('۶۱۸٬۰۰۰');
+    expect(
+      priceAmount(
+        <>
+          ویزیت آنلاین: <span>618,000</span>
+        </>,
+      ),
+    ).toBe('۶۱۸,۰۰۰');
+    expect(priceAmount('')).toBeNull();
+  });
+});
+
+describe('DoctorCardV2', () => {
+  it('text variant (1-الف): name, both specialties, rating, traits as text, keywords, both boxes', () => {
+    render(<DoctorCardV2 {...baseProps} />);
+    expect(screen.getByText('ایوب صالحی')).toBeInTheDocument();
+    expect(screen.getByText('فلوشیپ اقدامات مداخله‌ای قلب بزرگسال')).toBeInTheDocument();
+    expect(screen.getByText('متخصص قلب و عروق')).toBeInTheDocument();
+    expect(screen.getByText('۴.۸')).toBeInTheDocument();
+    expect(screen.getByText('(۵۳۷ نظر)')).toBeInTheDocument();
+    expect(screen.getByText('خوش‌برخورد')).toBeInTheDocument();
+    expect(screen.getByText('کمترین معطلی')).toBeInTheDocument();
+    expect(screen.getByText('آنژیوگرافی')).toBeInTheDocument();
+    expect(screen.getByText('ویزیت آنلاین').closest('a')).toHaveAttribute('href', BOTH[0].url);
+    expect(screen.getByText('ویزیت حضوری').closest('a')?.getAttribute('href')).toMatch(/^\/dr\/dr-a\/?$/);
+    expect(screen.getByText('۴ ساعت پیش')).toBeInTheDocument();
+    expect(screen.getByText('تا ۳ ساعت دیگر')).toBeInTheDocument();
+    expect(screen.getByText('۶۱۸٬۰۰۰')).toBeInTheDocument();
+    // no invented data: the design's in-person price and insurance share are not in search data
+    expect(screen.queryByText(/سهم بیمه/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'خوش‌برخورد' })).toBeNull();
+  });
+
+  it('icon variant (1-ب): traits are icons; a tap shows the name', () => {
+    render(<DoctorCardV2 {...baseProps} variant="icon" />);
+    expect(screen.queryByText('خوش‌برخورد')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'خوش‌برخورد' }));
+    expect(screen.getByText('خوش‌برخورد')).toBeInTheDocument();
+    fireEvent.click(document.body);
+    expect(screen.queryByText('خوش‌برخورد')).toBeNull();
+  });
+
+  it('missing data hides its row instead of inventing it', () => {
+    render(
+      <DoctorCardV2
+        {...baseProps}
+        rateCount={0}
+        badges={[]}
+        keywordTags={{ user_priority_1: [] }}
+        address=""
+        price=""
+        presence={{ resolved: true, presence: null }}
+        avatarVerifiedTick={false}
+        avatarSrc={undefined}
+      />,
+    );
+    expect(screen.queryByText(/نظر\)/)).toBeNull();
+    expect(screen.queryByText('آنژیوگرافی')).toBeNull();
+    expect(screen.queryByText('تومان')).toBeNull();
+    expect(screen.queryByText(/آنلاین:/)).toBeNull();
+    expect(screen.queryByText('✓')).toBeNull();
+  });
+
+  it('in-person view hides «آنلاین: …» like the current card', () => {
+    render(<DoctorCardV2 {...baseProps} inPersonView />);
+    expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
+  });
+
+  it('clicks report the same events as the current card', () => {
+    const eventTrigger = jest.fn();
+    render(<DoctorCardV2 {...baseProps} eventTrigger={eventTrigger} />);
+    fireEvent.click(screen.getByText('ویزیت آنلاین'));
+    fireEvent.click(screen.getByText('ویزیت حضوری'));
+    fireEvent.click(screen.getByText('ایوب صالحی'));
+    expect(eventTrigger.mock.calls).toEqual([
+      ['action-button', 'ویزیت آنلاین'],
+      ['action-button', 'نوبت‌دهی'],
+      ['title', 'ایوب صالحی'],
+    ]);
+  });
+});
+
+describe('DoctorCardV2 states', () => {
+  const office = { title: 'نوبت‌دهی', outline: true, top_title: '<span>اولین نوبت: <b>فردا ۹ صبح</b></span>', url: '/dr/dr-a/' };
+
+  it('state 2 (online only): one online box with price, no in-person box', () => {
+    render(<DoctorCardV2 {...baseProps} kind="online_only" actionButtons={[BOTH[0]]} />);
+    expect(screen.getByText('ویزیت آنلاین').closest('a')).toHaveAttribute('href', BOTH[0].url);
+    expect(screen.queryByText('ویزیت حضوری')).toBeNull();
+    expect(screen.getByText('۶۱۸٬۰۰۰')).toBeInTheDocument();
+  });
+
+  it('state 3 (clinic): in-person box with first turn and address; no price without data', () => {
+    render(<DoctorCardV2 {...baseProps} kind="clinic" actionButtons={[office]} />);
+    expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
+    expect(screen.getByText('فردا ۹ صبح')).toBeInTheDocument();
+    expect(screen.queryByText('ویزیت آنلاین')).toBeNull();
+    expect(screen.queryByText('تومان')).toBeNull();
+  });
+
+  it('in-person price row appears only in the price preview, from its sample values', () => {
+    render(<DoctorCardV2 {...baseProps} kind="clinic" actionButtons={[office]} pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />);
+    expect(screen.getAllByText('تومان').length).toBeGreaterThan(0);
+  });
+
+  it('state 4 (hospital): the hospital name is the address', () => {
+    render(
+      <DoctorCardV2
+        {...baseProps}
+        kind="hospital"
+        actionButtons={[office]}
+        centers={[{ id: 'h', center_type: 2, name: 'بیمارستان شهید رجایی', city_name: 'تهران' }]}
+      />,
+    );
+    // owner 2026-11-09: a hospital is the same «ویزیت حضوری» box; only its address is the hospital
+    expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
+    expect(screen.queryByText('نوبت‌دهی حضوری (بیمارستان)')).toBeNull();
+    expect(screen.getByText('تهران، بیمارستان شهید رجایی')).toBeInTheDocument();
+  });
+
+  it('state 5 (external): profile box and the platform box with the bridge link', () => {
+    const external = {
+      doctorId: '7',
+      fullName: 'ایوب صالحی',
+      destination: {
+        'url': 'https://doctoreto.com/a',
+        'platform': 'doctoreto',
+        'btn-text': 'نوبت‌دهی در دکترتو',
+        'first-appointment': 'امروز',
+      },
+    };
+    render(
+      <DoctorCardV2
+        {...baseProps}
+        kind="external"
+        actionButtons={[{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/dr-a/' }]}
+        external={external}
+      />,
+    );
+    expect(screen.getByText('مشاهده صفحه').closest('a')).toHaveAttribute('href', 'https://paziresh24.com/dr/dr-a');
+    expect(screen.getByText('نوبت‌دهی در دکترتو').closest('a')?.getAttribute('href')).toContain('risman-bridge.paziresh24.com');
+    // owner 2026-11-09: under the platform only «اولین نوبت»; the other texts are gone
+    expect(screen.getByText('امروز')).toBeInTheDocument();
+    expect(screen.queryByText(/سامانه دکترتو|انتقال به وب‌سایت خارجی|بیوگرافی و نظرات بیماران/)).toBeNull();
+  });
+
+  it('state 6 (no booking): one info box', () => {
+    render(
+      <DoctorCardV2
+        {...baseProps}
+        kind="no_booking"
+        actionButtons={[{ title: 'آدرس و اطلاعات بیشتر', outline: true, url: '/dr/dr-a/' }]}
+      />,
+    );
+    expect(screen.getByText('آدرس و اطلاعات بیشتر')).toBeInTheDocument();
+    expect(screen.getByText('تلفن و ساعت کاری')).toBeInTheDocument();
+  });
+
+  it('state 7 (expert): both boxes, name marked «کارشناس»', () => {
+    render(
+      <DoctorCardV2
+        {...baseProps}
+        kind="expert_both"
+        avatarAltText="کارشناس سارا محمدی تغذیه"
+        actionButtons={[BOTH[0], { ...BOTH[1], outline: false }]}
+      />,
+    );
+    expect(screen.getByText('ایوب صالحی (کارشناس)')).toBeInTheDocument();
+    expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
+  });
+
+  it('while risman answers the boxes keep their place', () => {
+    const { container } = render(
+      <DoctorCardV2
+        {...baseProps}
+        kind="no_booking"
+        boxesLoading
+        actionButtons={[{ title: 'نوبت دهی تلفنی', outline: true, url: '/x' }]}
+      />,
+    );
+    expect(container.querySelector('.animate-pulse')).not.toBeNull();
+    expect(screen.queryByText('آدرس و اطلاعات بیشتر')).toBeNull();
+  });
+
+  it('a search placeholder photo shows the grey avatar', () => {
+    const { container } = render(<DoctorCardV2 {...baseProps} avatarSrc="https://www.paziresh24.com/images/noimage.png" />);
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
+
+describe('useRisman', () => {
+  const Probe = ({ enabled, onRender }: { enabled: boolean; onRender: () => void }) => {
+    onRender();
+    useRisman('id-1', enabled);
+    return null;
+  };
+
+  it('off (every card of every other user): no request and no extra render', async () => {
+    const fetchSpy = jest.fn();
+    (global as unknown as { fetch: unknown }).fetch = fetchSpy;
+    const onRender = jest.fn();
+    render(<Probe enabled={false} onRender={onRender} />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(onRender).toHaveBeenCalledTimes(1);
+  });
+
+  it('on, but not on a paziresh24 host (the current card asks only there): no request', async () => {
+    const fetchSpy = jest.fn();
+    (global as unknown as { fetch: unknown }).fetch = fetchSpy;
+    render(<Probe enabled onRender={() => undefined} />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('tailwind variants', () => {
+  it('no max-[…] variant: this repo has a raw «pwa» screen, so Tailwind 3 never generates max-* (use [@media(max-width:…)])', () => {
+    const src = readFileSync(join(__dirname, 'doctorCardV2.tsx'), 'utf8');
+    expect(src).not.toMatch(/\smax-\[\d+px\]:/);
+    expect(src).toMatch(/\[@media\(max-width:359px\)\]:hidden/);
+  });
+});
+
+describe('address tooltip', () => {
+  it('a tap on the short address opens the whole address and does not follow the box link', () => {
+    const long = 'تهران، بلوار مرزداران، از غرب به شرق، بعد از خیابان سرسبز، پلاک ۴۲';
+    render(<DoctorCardV2 {...baseProps} address={long} />);
+    expect(screen.queryByText(long)).toBeNull();
+    const row = screen.getByRole('button', { name: `آدرس کامل: ${long}` });
+    // fireEvent returns false when the handler called preventDefault (the box link is not followed)
+    expect(fireEvent.click(row)).toBe(false);
+    expect(screen.getByText(long)).toBeInTheDocument();
+  });
+
+  it('keyboard: Enter opens it; a press outside closes it (iOS sends no document click for a plain tap)', () => {
+    const long = 'تهران، بلوار مرزداران، از غرب به شرق، بعد از خیابان سرسبز، پلاک ۴۲';
+    render(<DoctorCardV2 {...baseProps} address={long} />);
+    const row = screen.getByRole('button', { name: `آدرس کامل: ${long}` });
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(screen.getByText(long)).toBeInTheDocument();
+    // a press inside the tooltip keeps it
+    fireEvent.pointerDown(screen.getByText(long));
+    expect(screen.getByText(long)).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByText(long)).toBeNull();
+  });
+});
+
+describe('specialties', () => {
+  it('every specialty is shown (three in a row), not only the first two', () => {
+    render(<DoctorCardV2 {...baseProps} subTitle="متخصص قلب و عروق, فلوشیپ اکو, فلوشیپ آنژیوپلاستی" />);
+    for (const s of ['متخصص قلب و عروق', 'فلوشیپ اکو', 'فلوشیپ آنژیوپلاستی']) expect(screen.getByText(s)).toBeInTheDocument();
+  });
+
+  it('a specialty repeated in the data is shown once', () => {
+    render(<DoctorCardV2 {...baseProps} subTitle="فوق تخصص آلرژی, فوق تخصص آلرژی, متخصص کودکان" />);
+    expect(screen.getAllByText('فوق تخصص آلرژی')).toHaveLength(1);
+  });
+});

@@ -15,10 +15,27 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
 import dynamic from "next/dynamic";
+import { useFeatureValue } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
+import { doctorCardV2Variant, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
+import {
+  cardKind,
+  isExpertName,
+  mayBeExternal,
+  useRisman,
+  type DoctorCardV2Action,
+  type DoctorCardV2Center,
+  type DoctorCardV2Kind,
+} from "@/modules/search/components/productCard/doctorCardV2/gate";
+import type { DoctorCardV2Props } from "@/modules/search/components/productCard/doctorCardV2/doctorCardV2";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
+// کارتِ تازه (doctorCardV2) فقط در مرورگری که ?doctor_card_v2= را روشن کرده رندر می‌شود؛ chunkِ جدا تا برای بقیه هیچ بایتی بارگیری نشود.
+const DoctorCardV2 = dynamic<DoctorCardV2Props>(() => import("@/modules/search/components/productCard/doctorCardV2/doctorCardV2").then((m) => m.DoctorCardV2), {
+  ssr: false,
+  loading: () => <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />,
+});
 
 /** Rendered card height on mobile (measured 2026-09-26); keeps scroll position stable. */
 const CARD_PLACEHOLDER_HEIGHT = 325;
@@ -38,6 +55,15 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
   const pricePreviewOn = useClientFlag();
   const viewerIns = useViewerIns();
+  // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2= (off for everyone else).
+  // Every hook runs here, before the early returns below.
+  const v2Flag = useDoctorCardV2Flag();
+  const v2Variant = doctorCardV2Variant(slug) ?? v2Flag;
+  const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
+  const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
+  const v2Kind = cardKind(v2Actions, v2Centers);
+  const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
+  const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal);
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -76,6 +102,52 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
   }
 
+  // کارتِ تازه (طرحِ 2026-11-08، همه‌ی حالت‌های نوعِ خدمت): فقط برای پزشک‌های doctorCardV2/config.ts یا مرورگری که
+  // ?doctor_card_v2= را روشن کرده، و فقط وقتی داده‌ی کارت یکی از حالت‌های طرح است. کارتِ پیشنهادیِ بالا، کارتِ چت‌بات
+  // و هر شکلِ دیگر همان کارتِ قبلی است.
+  // Same test PlasmicProductCard uses for the promoted layout: a badge entry exists, even with a null title.
+  const topBadge = (props as { topBadge?: Array<{ title?: string | null }> }).topBadge;
+  const isTopSuggested = Array.isArray(topBadge) && topBadge[0]?.title !== undefined;
+  const isChatbot = (props as { recordType?: string }).recordType === "application.chatbot";
+  const v2Names = props as { avatarAltText?: string; url?: { title?: string } };
+  // risman: a card the design covers waits for it (boxes hold their place); a card it does not cover (e.g. «نوبت دهی
+  // تلفنی») stays the current card unless risman says external. With more than one button the current card shows
+  // both its buttons and the risman ones, which the design has no state for: that card stays the current card.
+  const externalKind = risman.data ? (v2Actions?.length === 1 ? "external" : null) : undefined;
+  const kind: DoctorCardV2Kind | null =
+    externalKind !== undefined
+      ? externalKind
+      : v2Kind === "both" && isExpertName(v2Names.avatarAltText, v2Names.url?.title, slug)
+        ? "expert_both"
+        : v2Kind;
+  const hasOnlineBox = kind === "both" || kind === "expert_both" || kind === "online_only";
+  const waitingRisman = v2MayBeExternal && risman.loading && !!v2Kind && v2Actions?.length === 1;
+  if (v2Variant && slug && !isTopSuggested && !isChatbot && kind) {
+    const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
+    return (
+      <DoctorCardV2OrCurrent slug={slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard}>
+      <DoctorCardV2
+        {...p}
+        variant={v2Variant}
+        kind={kind}
+        boxesLoading={waitingRisman}
+        external={risman.data}
+        rootRef={setRefs}
+        slug={slug}
+        actionButtons={v2Actions as DoctorCardV2Action[]}
+        centers={v2Centers}
+        presence={presence}
+        inPersonView={inPersonView}
+        pricePreview={pricePreviewOn}
+        viewerIns={viewerIns}
+      />
+      </DoctorCardV2OrCurrent>
+    );
+  }
+
+  return renderCurrentCard();
+
+  function renderCurrentCard() {
   // Preview on: the price row in the middle of the card goes, and each service's price sits in its own box at the
   // bottom (badge → price → payment terms → its button). Off: the very same props as before.
   const { price, actionPrice } = cardPreviewProps(props, slug, pricePreviewOn, viewerIns);
@@ -88,6 +160,18 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
       <CardActions slug={slug} title={props.title} />
     </div>
   );
+  }
+}
+
+/**
+ * Mounted only in a browser that turned on ?doctor_card_v2= (so nobody else reads this GrowthBook value or re-renders
+ * on it). Doctors whose online-visit button opens the factor modal on mobile (PlasmicProductCard empties that link for
+ * them) keep the current card, since the new card does not open that modal.
+ */
+function DoctorCardV2OrCurrent({ slug, hasOnlineBox, current, children }: { slug: string; hasOnlineBox: boolean; current: () => React.ReactElement; children: React.ReactElement }) {
+  const factorModalSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
+  const opensFactorModal = hasOnlineBox && Array.isArray(factorModalSlugs) && factorModalSlugs.includes(slug);
+  return opensFactorModal ? current() : children;
 }
 
 const ProductCard = React.forwardRef(ProductCard_);

@@ -1,0 +1,169 @@
+import ProductCard from '.plasmic/ProductCard';
+import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPresence';
+import { DOCTOR_CARD_V2_SLUGS, __resetDoctorCardV2Flag } from './config';
+import { render, waitFor } from '@testing-library/react';
+import React from 'react';
+import { TextDecoder, TextEncoder } from 'util';
+
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
+let mockFactorModal: string[] | null = null;
+const mockFeatureReads: string[] = [];
+jest.mock('@growthbook/growthbook-react', () => ({
+  ...jest.requireActual('@growthbook/growthbook-react'),
+  useFeatureValue: (id: string, fallback: unknown) => {
+    mockFeatureReads.push(id);
+    return id === 'search-online-visit-factor-modal' ? mockFactorModal : fallback;
+  },
+}));
+
+const BOTH = [
+  { title: 'ویزیت آنلاین', top_title: 'پاسخ: آنلاین', url: 'https://www.paziresh24.com/factor/v2/x/97a1e2e8-adfa-4f56-9271-4c0c8b481777/' },
+  { title: 'نوبت‌دهی', top_title: '<span>اولین نوبت: <b>فردا</b></span>', url: '/dr/x/' },
+];
+const SALEHI = 'دکتر-ایوب-صالحی-0';
+const EMADIAN = 'دکتر-سیده-لیلا-عمادیان-رضوی-0';
+
+beforeEach(() => {
+  mockFactorModal = null;
+  mockFeatureReads.length = 0;
+  window.localStorage.clear();
+  __resetDoctorCardV2Flag();
+  __resetDoctorPresenceCache();
+  (global as unknown as { fetch: unknown }).fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => [] });
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      dispatchEvent: () => false,
+      onchange: null,
+    }),
+  });
+});
+
+const v2 = (c: HTMLElement) => c.querySelector('[data-doctor-card-v2]')?.getAttribute('data-doctor-card-v2') ?? null;
+const rendered = async (ui: React.ReactElement) => {
+  const { container } = render(ui);
+  await waitFor(() => expect(container.querySelector('[data-doctor-slug]')).not.toBeNull());
+  return container;
+};
+const kindOf = (c: HTMLElement) => c.querySelector('[data-doctor-card-v2-kind]')?.getAttribute('data-doctor-card-v2-kind') ?? null;
+/** the new card is a separate chunk (next/dynamic): wait for it */
+const renderedV2 = async (ui: React.ReactElement) => {
+  const { container } = render(ui);
+  await waitFor(() => expect(container.querySelector('[data-doctor-card-v2]')).not.toBeNull());
+  return container;
+};
+const setSearch = (search: string) => window.history.replaceState(null, '', `/s/${search}`);
+const on = (variant: 'text' | 'icon' = 'text') => window.localStorage.setItem('doctor_card_v2', variant);
+const settle = () => new Promise(r => setTimeout(r, 50));
+
+describe('ProductCard → new card gate (private: ?doctor_card_v2, off for everyone)', () => {
+  afterEach(() => setSearch(''));
+
+  it('no doctor is on for everyone: without the flag every card, the two trial doctors included, is the current card', async () => {
+    expect(Object.keys(DOCTOR_CARD_V2_SLUGS)).toEqual([]);
+    for (const slug of [SALEHI, EMADIAN, 'dr-other']) {
+      const c = await rendered(<ProductCard slug={slug} title="دیگری" actionButtons={BOTH} />);
+      await settle();
+      expect(v2(c)).toBeNull();
+    }
+    expect(window.localStorage.getItem('doctor_card_v2')).toBeNull();
+  });
+
+  it('?doctor_card_v2=1 turns it on, it stays on without the parameter, and ?doctor_card_v2=0 turns it off for good', async () => {
+    setSearch('?doctor_card_v2=1');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('text');
+    expect(window.localStorage.getItem('doctor_card_v2')).toBe('text');
+
+    __resetDoctorCardV2Flag();
+    setSearch('');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('text');
+
+    __resetDoctorCardV2Flag();
+    setSearch('?doctor_card_v2=0');
+    const off = await rendered(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
+    await settle();
+    expect(v2(off)).toBeNull();
+    expect(window.localStorage.getItem('doctor_card_v2')).toBeNull();
+  });
+
+  it('?doctor_card_v2=icon picks the icon variant', async () => {
+    on('icon');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
+  });
+
+  it('flag off: no risman request and the current card exactly as before', async () => {
+    const outlined = [{ title: 'نوبت‌دهی', outline: true, url: '/dr/x/' }];
+    const c = await rendered(<ProductCard slug="dr-other" title="دیگری" actionButtons={outlined} searchCardId="123" />);
+    await settle();
+    expect(v2(c)).toBeNull();
+    const calls = ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0]));
+    expect(calls.filter(u => u.includes('risman'))).toEqual([]);
+  });
+
+  it('flag off: the card does not read the factor-modal GrowthBook value (no new subscription, no re-render for anyone)', async () => {
+    const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />);
+    await settle();
+    expect(v2(c)).toBeNull();
+    expect(mockFeatureReads).not.toContain('search-online-visit-factor-modal');
+  });
+
+  it('server render is the same with or without the flag (no SSR or hydration difference)', () => {
+    Object.assign(global, { TextEncoder, TextDecoder });
+    const { renderToString } = require('react-dom/server') as typeof import('react-dom/server');
+    const ui = <ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />;
+    const off = renderToString(ui);
+    on();
+    setSearch('?doctor_card_v2=1');
+    expect(renderToString(ui)).toBe(off);
+    expect(off).not.toContain('data-doctor-card-v2');
+  });
+
+  it('expert state comes from the «کارشناس» name, not from a filled booking button', async () => {
+    on();
+    const filled = [BOTH[0], { ...BOTH[1], outline: false }];
+    expect(
+      kindOf(await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" avatarAltText="دکتر ایوب صالحی قلب" actionButtons={filled} />)),
+    ).toBe('both');
+    expect(
+      kindOf(await renderedV2(<ProductCard slug={EMADIAN} title="لیلا" avatarAltText="کارشناس لیلا تغذیه" actionButtons={BOTH} />)),
+    ).toBe('expert_both');
+  });
+
+  it('with the flag, a card gets the design state its data asks for; unknown shapes keep the current card', async () => {
+    on();
+    expect(kindOf(await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={[BOTH[1]]} />))).toBe('clinic');
+    const other = await rendered(
+      <ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={[{ title: 'مشاهده صفحه', url: '/x' }, BOTH[1]]} />,
+    );
+    await settle();
+    expect(v2(other)).toBeNull();
+  });
+
+  it('chatbot cards keep the current card', async () => {
+    on();
+    const { container } = render(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} recordType="application.chatbot" />);
+    await settle();
+    expect(v2(container)).toBeNull();
+  });
+
+  it('the promoted card keeps its layout, even with a null badge title', async () => {
+    on();
+    const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: null }]} />);
+    await settle();
+    expect(v2(c)).toBeNull();
+  });
+
+  it('a doctor listed for the online-visit factor modal keeps the current card', async () => {
+    on();
+    mockFactorModal = [SALEHI];
+    const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />);
+    await settle();
+    expect(v2(c)).toBeNull();
+  });
+});
