@@ -3,6 +3,7 @@ import { join } from 'path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DOCTOR_CARD_V2_SLUGS, doctorCardV2Variant, readDoctorCardV2Flag } from './config';
 import {
+  tooltipShift,
   DoctorCardV2,
   cardKind,
   isExpertName,
@@ -380,11 +381,11 @@ describe('DoctorCardV2 states', () => {
 
   it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آخرین بازدید: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
-    const boxes = Array.from(container.querySelectorAll('a.block.rounded-xl')).map(a => a.textContent ?? '');
+    const boxes = Array.from(container.querySelectorAll('a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
-    const row2 = container.querySelector('a.block.rounded-xl')!.children[1];
+    const row2 = container.querySelector('a.block.rounded-\\[10px\\]')!.children[1];
     expect(row2.firstElementChild!.textContent).toContain('آخرین بازدید:');
     expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
@@ -394,15 +395,15 @@ describe('DoctorCardV2 states', () => {
   it('design 3 (wide): on desktop the details and a fixed booking panel sit side by side; boxes stacked inside it', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="wide" />);
     expect(container.querySelector('.md\\:w-\\[340px\\]')).not.toBeNull();
-    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-xl')).map(a => a.textContent ?? '');
+    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
 
-  it('design 1 keeps online and in-person side by side (in a 440px booking column on desktop)', () => {
+  it('design 1 keeps online and in-person side by side (in a 430px booking column on desktop)', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="icon" />);
-    expect(container.querySelector('.md\\:w-\\[440px\\] .grid-cols-2')).not.toBeNull();
+    expect(container.querySelector('.md\\:w-\\[430px\\] .grid-cols-2')).not.toBeNull();
   });
 
   it('state 6 (no booking): one info box', () => {
@@ -517,5 +518,19 @@ describe('specialties', () => {
   it('a specialty repeated in the data is shown once', () => {
     render(<DoctorCardV2 {...baseProps} subTitle="فوق تخصص آلرژی, فوق تخصص آلرژی, متخصص کودکان" />);
     expect(screen.getAllByText('فوق تخصص آلرژی')).toHaveLength(1);
+  });
+});
+
+describe('round 7 (2026-11-09)', () => {
+  it('the doctor name is the only black-weight text: prices are lighter', () => {
+    const { container } = render(<DoctorCardV2 {...baseProps} />);
+    const black = Array.from(container.querySelectorAll('.font-black')).map(el => el.tagName);
+    expect(black).toEqual(['H3']);
+  });
+
+  it('a trait tooltip is centred on its icon, pushed inside the row near an edge', () => {
+    expect(tooltipShift(150, 300)).toBe('-50%');
+    expect(tooltipShift(20, 300)).toBe('-14px');
+    expect(tooltipShift(290, 300)).toBe('calc(-100% + 4px)');
   });
 });
