@@ -12,6 +12,7 @@
 // Component: ZuA2HO8MLBhh
 
 import { viewPageLink } from "@/modules/search/functions/viewPageLink";
+import { searchActionTitleFor } from "@/modules/profile/utils/psychologistWording";
 import { tomanSign } from '@/common/components/atom/toman/toman';
 import * as React from "react";
 
@@ -2742,7 +2743,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                       <React.Fragment>
                                         {(() => {
                                           try {
-                                            return actionButton.title;
+                                            return searchActionTitleFor(actionButton.title, $props.certificates);
                                           } catch (e) {
                                             if (
                                               e instanceof TypeError ||
@@ -2799,7 +2800,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                               "action-button",
                                               (() => {
                                                 try {
-                                                  return actionButton.title;
+                                                  return searchActionTitleFor(actionButton.title, $props.certificates);
                                                 } catch (e) {
                                                   if (
                                                     e instanceof TypeError ||
@@ -3315,7 +3316,7 @@ function PlasmicProductCard__RenderFunc(props: {
                             <React.Fragment>
                               {(() => {
                                 try {
-                                  return actionButton.title;
+                                  return searchActionTitleFor(actionButton.title, $props.certificates);
                                 } catch (e) {
                                   if (
                                     e instanceof TypeError ||
@@ -3413,7 +3414,7 @@ function PlasmicProductCard__RenderFunc(props: {
                                       "action-button",
                                       (() => {
                                         try {
-                                          return actionButton.title;
+                                          return searchActionTitleFor(actionButton.title, $props.certificates);
                                         } catch (e) {
                                           if (
                                             e instanceof TypeError ||

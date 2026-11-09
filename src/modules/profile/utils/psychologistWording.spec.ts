@@ -1,4 +1,11 @@
-import { isPsychologistExpertiseName, isPsychologistProfile, sessionWordingFor, toSessionWording } from './psychologistWording';
+import {
+  isPsychologistExpertiseName,
+  isPsychologistProfile,
+  isPsychologistSearchExpertises,
+  searchActionTitleFor,
+  sessionWordingFor,
+  toSessionWording,
+} from './psychologistWording';
 
 describe('psychologistWording', () => {
   it('detects a psychologist in the profile shape and in the booking shape', () => {
@@ -29,5 +36,32 @@ describe('psychologistWording', () => {
   it('leaves doctors untouched', () => {
     expect(sessionWordingFor(false, 'شروع ویزیت با دکتر')).toBe('شروع ویزیت با دکتر');
     expect(sessionWordingFor(true, 'شروع ویزیت با دکتر')).toBe('شروع جلسه با دکتر');
+  });
+
+  describe('search result card button', () => {
+    const psychologist = { expertises: [{ expertise_groups: [{ name: 'روانشناسی' }] }] };
+    const doctor = { expertises: [{ expertise_groups: [{ name: 'پوست و مو' }] }] };
+    const psychiatrist = { expertises: [{ expertise_groups: [{ name: 'روانپزشکی' }] }] };
+
+    it('detects a psychologist from the group name (the search API has no slug)', () => {
+      expect(isPsychologistSearchExpertises(psychologist)).toBe(true);
+      expect(isPsychologistSearchExpertises(psychologist.expertises)).toBe(true);
+      expect(isPsychologistSearchExpertises({ expertises: [{ expertise_groups: [{ en_slug: 'psychology' }] }] })).toBe(true);
+    });
+
+    it('does not match doctors, psychiatrists or missing data', () => {
+      expect(isPsychologistSearchExpertises(doctor)).toBe(false);
+      expect(isPsychologistSearchExpertises(psychiatrist)).toBe(false);
+      expect(isPsychologistSearchExpertises(undefined)).toBe(false);
+      expect(isPsychologistSearchExpertises({})).toBe(false);
+    });
+
+    it('renames only the online-visit button, only for a psychologist', () => {
+      expect(searchActionTitleFor('ویزیت آنلاین', psychologist)).toBe('جلسه آنلاین');
+      expect(searchActionTitleFor('نوبت‌دهی', psychologist)).toBe('نوبت‌دهی');
+      expect(searchActionTitleFor('ویزیت آنلاین', doctor)).toBe('ویزیت آنلاین');
+      expect(searchActionTitleFor('ویزیت آنلاین', psychiatrist)).toBe('ویزیت آنلاین');
+      expect(searchActionTitleFor('ویزیت آنلاین', undefined)).toBe('ویزیت آنلاین');
+    });
   });
 });

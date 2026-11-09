@@ -13,7 +13,7 @@ type AnyExpertises = {
 
 const PSYCHOLOGY_SLUG = 'psychology';
 
-const groupsOfExpertiseList = (list: unknown): Array<{ en_slug?: string | null }> => {
+const groupsOfExpertiseList = (list: unknown): Array<{ en_slug?: string | null; name?: string | null }> => {
   if (!Array.isArray(list)) return [];
   return list.flatMap(item => {
     const groups = (item as any)?.expertise_groups ?? (item as any)?.groups;
@@ -31,6 +31,21 @@ export const isPsychologistProfile = (expertises?: AnyExpertises | any): boolean
   const list = Array.isArray(expertises) ? expertises : expertises.expertises;
   return groupsOfExpertiseList(list).some(group => group?.en_slug === PSYCHOLOGY_SLUG);
 };
+
+const PSYCHOLOGY_GROUP_NAME = 'روانشناسی';
+
+/**
+ * Search result cards: the doctor's expertise groups carry only the Persian name (no `en_slug`).
+ * Accepts the `expertises` array or `{ expertises }`. «روانپزشکی» is a different group and is not matched.
+ */
+export const isPsychologistSearchExpertises = (expertises?: unknown): boolean => {
+  const list = Array.isArray(expertises) ? expertises : (expertises as { expertises?: unknown } | null | undefined)?.expertises;
+  return groupsOfExpertiseList(list).some(group => group?.en_slug === PSYCHOLOGY_SLUG || group?.name === PSYCHOLOGY_GROUP_NAME);
+};
+
+/** The online-visit button of a search card reads «جلسه آنلاین» for a psychologist; every other title is unchanged. */
+export const searchActionTitleFor = (title: string, expertises?: unknown): string =>
+  title === 'ویزیت آنلاین' && isPsychologistSearchExpertises(expertises) ? 'جلسه آنلاین' : title;
 
 /**
  * Last resort for screens that only carry the expertise's display name (the invoice).
