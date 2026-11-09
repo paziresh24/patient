@@ -1,0 +1,83 @@
+import { render, screen } from '@testing-library/react';
+import { readDoctorCardLiveFlag } from './config';
+import { DoctorCardV2 } from './doctorCardV2';
+
+jest.mock('next/dynamic', () => ({
+  __esModule: true,
+  default: (_loader: unknown, opts?: { loading?: () => unknown }) => opts?.loading ?? (() => null),
+}));
+
+const online = { title: 'ویزیت آنلاین', outline: false, top_title: '', url: 'https://www.paziresh24.com/factor/v2/dr-a/s1/' };
+const office = (top_title: string) => ({ title: 'نوبت‌دهی', outline: true, top_title, url: '/dr/dr-a/' });
+const base = {
+  variant: 'icon' as const,
+  kind: 'both' as const,
+  slug: 'dr-a',
+  title: 'ایوب صالحی',
+  subTitle: 'متخصص قلب و عروق',
+  url: { destination: '/dr/dr-a/', title: 'دکتر ایوب صالحی' },
+  avatarSrc: 'https://pic.example/1',
+  rateCount: 10,
+  satisfactionPercent: 90,
+  badges: [],
+  address: 'تهران، ولیعصر',
+  price: 'ویزیت آنلاین: ۶۱۸٬۰۰۰ تومان',
+  presence: { resolved: true, presence: null },
+  live: true,
+};
+
+describe('real-data card (?doctor_card_live=)', () => {
+  const store = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  };
+
+  it('own flag, separate from doctor_card_v2: 1 = design 1, 2 = design 2, 0 = off, stays on without the param', () => {
+    const s = store();
+    expect(readDoctorCardLiveFlag('', s)).toBeNull();
+    expect(readDoctorCardLiveFlag('?doctor_card_v2=2', s)).toBeNull();
+    expect(readDoctorCardLiveFlag('?doctor_card_live=1', s)).toBe('icon');
+    expect(readDoctorCardLiveFlag('', s)).toBe('icon');
+    expect(readDoctorCardLiveFlag('?x=1&doctor_card_live=2', s)).toBe('stack');
+    expect(readDoctorCardLiveFlag('?doctor_card_live=0', s)).toBeNull();
+    expect(readDoctorCardLiveFlag('?doctor_card_live=%', s)).toBeNull();
+  });
+
+  it('in-person with a free slot: the search text «اولین نوبت: …»', () => {
+    const { container } = render(<DoctorCardV2 {...base} actionButtons={[online, office('<span>اولین نوبت: <b>فردا 9 صبح</b></span>')]} />);
+    expect(container.textContent).toContain('نوبت:');
+    expect(screen.getByText(/فردا/)).toBeInTheDocument();
+  });
+
+  it('in-person without a free slot: no «اولین نوبت» row and never «نامشخص» for in-person', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      for (const [kind, actions] of [
+        ['both', [online, office('')]],
+        ['clinic', [office('')]],
+        ['hospital', [office('')]],
+      ] as const) {
+        const { container, unmount } = render(
+          <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={actions as never} centers={kind === 'hospital' ? [{ id: 'h', center_type: 2 }] : undefined} />,
+        );
+        expect(container.textContent).not.toContain('اولین نوبت');
+        // the only «نامشخص» left is the online box's «آخرین بازدید» (kept on purpose)
+        const unknowns = (container.textContent?.match(/نامشخص/g) ?? []).length;
+        expect(unknowns).toBe(kind === 'both' ? 1 : 0);
+        unmount();
+      }
+    }
+  });
+
+  it('no sample in-person price, no struck-through price, no «i»; the online price is the real one', () => {
+    const { container } = render(<DoctorCardV2 {...base} actionButtons={[online, office('اولین نوبت: فردا')]} viewerIns={{ base: 'tamin', supp: 'none' }} />);
+    expect(container.querySelector('s')).toBeNull();
+    expect(container.querySelector('.line-through')).toBeNull();
+    expect(container.textContent).toContain('۶۱۸٬۰۰۰');
+    expect(container.textContent).not.toMatch(/۴۵۰|۶۵۰/);
+  });
+
+  it('without live the preview card keeps «اولین نوبت: نامشخص» (nothing removed from the existing designs)', () => {
+    const { container } = render(<DoctorCardV2 {...base} live={false} actionButtons={[online, office('')]} />);
+    expect(container.textContent).toContain('اولین نوبت');
+  });
+});

@@ -1,0 +1,19 @@
+import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, ensureDesktopGrid } from './desktopGrid';
+
+describe('desktop two-per-row grid of the new card', () => {
+  afterEach(() => document.getElementById(DESKTOP_GRID_STYLE_ID)?.remove());
+
+  it('adds the rule once, however many cards mount', () => {
+    ensureDesktopGrid();
+    ensureDesktopGrid();
+    expect(document.querySelectorAll(`#${DESKTOP_GRID_STYLE_ID}`)).toHaveLength(1);
+  });
+
+  it('only touches desktop, only a results list that holds a new card, and never reorders results', () => {
+    expect(DESKTOP_GRID_CSS.startsWith('@media (min-width: 768px)')).toBe(true);
+    expect(DESKTOP_GRID_CSS).toContain('[data-plasmic-name="resultCardsVerticalStack2"]:has([data-doctor-card-v2])');
+    expect(DESKTOP_GRID_CSS).not.toMatch(/dense|order\s*:/);
+    // any row without the new card (current card, top suggestion, chatbot, placeholder) spans the full width
+    expect(DESKTOP_GRID_CSS).toContain('> * { grid-column: 1 / -1;');
+  });
+});

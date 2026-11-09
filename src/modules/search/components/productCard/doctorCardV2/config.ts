@@ -93,3 +93,52 @@ export const useDoctorCardV2Flag = (): DoctorCardV2Variant | null => {
 export const __resetDoctorCardV2Flag = () => {
   cachedFlag = undefined;
 };
+
+/**
+ * نسخه‌ی واقعیِ کارت برای rollout (محمد 2026-11-09: «دوتا جدید میاری بالا که انگار واقعی هست … روی یه کوکی دیگه … جدا از
+ * کنونی‌ها»): `?doctor_card_live=1` طرحِ اول، `=2` طرحِ دوم، `=0` خاموش. کلیدِ جدا از `doctor_card_v2`؛ وقتی روشن است بر آن و بر
+ * پیش‌نمایشِ قیمتِ آقای قانع مقدم است و همه‌چیز فقط از داده‌ی خودِ جستجو می‌آید. مثلِ بقیه فقط بعد از mount خوانده می‌شود.
+ */
+const LIVE_KEY = 'doctor_card_live';
+
+export const readDoctorCardLiveFlag = (
+  search: string,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
+): DoctorCardV2Variant | null => {
+  try {
+    const m = search.match(/[?&]doctor_card_live=([^&#]*)/);
+    if (m && storage) {
+      const v = decodeURIComponent(m[1]);
+      if (v === '0' || v === 'off') storage.removeItem(LIVE_KEY);
+      else storage.setItem(LIVE_KEY, v === '2' || v === 'stack' ? 'stack' : 'icon');
+    }
+    const stored = storage?.getItem(LIVE_KEY);
+    return stored === 'icon' || stored === 'stack' ? stored : null;
+  } catch {
+    return null;
+  }
+};
+
+let cachedLive: DoctorCardV2Variant | null | undefined;
+
+export const useDoctorCardLiveFlag = (): DoctorCardV2Variant | null => {
+  const [flag, setFlag] = useState<DoctorCardV2Variant | null>(null);
+  useEffect(() => {
+    if (cachedLive === undefined || window.location.search.includes('doctor_card_live=')) {
+      let storage: Storage | null = null;
+      try {
+        storage = window.localStorage;
+      } catch {
+        storage = null;
+      }
+      cachedLive = readDoctorCardLiveFlag(window.location.search, storage);
+    }
+    if (cachedLive) setFlag(cachedLive);
+  }, []);
+  return flag;
+};
+
+/** tests only */
+export const __resetDoctorCardLiveFlag = () => {
+  cachedLive = undefined;
+};

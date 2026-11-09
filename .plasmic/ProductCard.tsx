@@ -17,7 +17,7 @@ import styles from "@/modules/search/components/productCard/productCardCompact.m
 import dynamic from "next/dynamic";
 import { useFeatureValue } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
-import { doctorCardV2Variant, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
+import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
 import {
   cardKind,
   isExpertName,
@@ -53,13 +53,17 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const inPersonView = isInPersonView(useRouter()?.query?.turn_type);
   const presence = useDoctorPresence(inPersonView ? undefined : slug);
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
-  const pricePreviewOn = useClientFlag();
+  const pricePreviewFlag = useClientFlag();
+  // The real-data version of the new card (?doctor_card_live=, Mohammad 2026-11-09): only search data, so the
+  // visit-price preview is off for this browser while it is on.
+  const liveFlag = useDoctorCardLiveFlag();
+  const pricePreviewOn = pricePreviewFlag && !liveFlag;
   const viewerIns = useViewerIns();
   // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2=, or Mr. Ghane's visit-price preview
   // (?visit_price_preview=1, icon variant; Mohammad 2026-11-09: «نسخه با آیکون رو بفرست روی لینک اون»). Off for everyone else.
   // Every hook runs here, before the early returns below.
   const v2Flag = useDoctorCardV2Flag();
-  const v2Variant = doctorCardV2Variant(slug) ?? v2Flag ?? (pricePreviewOn ? "icon" : null);
+  const v2Variant = liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag ?? (pricePreviewOn ? "icon" : null);
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
@@ -140,6 +144,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         presence={presence}
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
+        live={!!liveFlag}
         viewerIns={viewerIns}
       />
       </DoctorCardV2OrCurrent>

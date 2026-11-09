@@ -392,18 +392,22 @@ describe('DoctorCardV2 states', () => {
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
 
-  it('design 3 (wide): on desktop the details and a fixed booking panel sit side by side; boxes stacked inside it', () => {
-    const { container } = render(<DoctorCardV2 {...baseProps} variant="wide" />);
-    expect(container.querySelector('.md\\:w-\\[340px\\]')).not.toBeNull();
-    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
-    expect(boxes).toHaveLength(2);
-    expect(boxes[0]).toContain('ویزیت آنلاین');
-    expect(container.querySelector('.grid-cols-2')).toBeNull();
+  it('design 2/3 (stack, wide): online and in-person boxes stacked, on desktop too (square card, two per row)', () => {
+    for (const variant of ['stack', 'wide'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...baseProps} variant={variant} />);
+      expect(container.querySelector('.grid-cols-2:not(.md\\:grid-cols-1)')).toBeNull();
+      expect(container.querySelector('.md\\:w-\\[430px\\], .md\\:w-\\[340px\\]')).toBeNull();
+      const boxes = Array.from(container.querySelectorAll('a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
+      expect(boxes.length).toBeGreaterThanOrEqual(2);
+      expect(boxes[0]).toContain('ویزیت آنلاین');
+      unmount();
+    }
   });
 
-  it('design 1 keeps online and in-person side by side (in a 430px booking column on desktop)', () => {
+  it('design 1 keeps online and in-person side by side on desktop too; no side booking column any more', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="icon" />);
-    expect(container.querySelector('.md\\:w-\\[430px\\] .grid-cols-2')).not.toBeNull();
+    expect(container.querySelector('.grid-cols-2')?.className).not.toContain('md:grid-cols-1');
+    expect(container.querySelector('.md\\:w-\\[430px\\], .md\\:w-\\[340px\\]')).toBeNull();
   });
 
   it('state 6 (no booking): one info box', () => {
