@@ -23,7 +23,7 @@ const PLUS_BASE_URL =
 
 const PLUS_SDK_URL =
   process.env.NEXT_PUBLIC_PLUS_SDK_URL?.trim() ||
-  `${PLUS_BASE_URL.replace(/\/$/, "")}/sdk/plus.js?v=sheet-54-iframe-host`;
+  `${PLUS_BASE_URL.replace(/\/$/, "")}/sdk/plus.js?v=sheet-55-free-promo`;
 
 function resolveAuthMeUrl(): string {
   const { publicRuntimeConfig } = getConfig() ?? {};
