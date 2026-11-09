@@ -364,6 +364,8 @@ export interface DoctorCardV2Props {
 
 export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const { variant, slug, actionButtons, kind } = props;
+  // desktop grid before the first paint, so the list never paints one column and then two
+  useIsoLayoutEffect(() => ensureDesktopGrid(), []);
   const [openTip, setOpenTip] = useState<string | null>(null);
   const [traitTip, setTraitTip] = useState({ x: 0, w: 0 });
 
@@ -371,7 +373,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // iOS Safari sends no document «click» for a tap on a plain element, so a press anywhere outside a tooltip or its
   // trigger closes it too (the trigger toggles it itself).
   const ownRoot = useRef<HTMLDivElement | null>(null);
-  useEffect(() => ensureDesktopGrid(), []);
   useEffect(() => {
     if (!openTip) return;
     const close = () => setOpenTip(null);
@@ -731,6 +732,21 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-09: «وقتی میزنم روش دیگه این صفحه نمیره … تا ضربدر نزدم نمیره … دیگه نمیتونم مطبه رو انتخاب کنم». پنجره‌ی
   // «انتخاب مرکز درمانی» در درختِ React داخلِ لینکِ همین کادر است: کلیکِ هر مرکز به onClickِ لینک هم می‌رسید و Next به پروفایل
   // می‌رفت و رفتن به نوبت‌گیری را قطع می‌کرد (دکمه‌ها هم «مشغول» می‌ماندند). کلیک‌های پنجره همین‌جا می‌ایستند؛ کدِ آقای قانع دست نخورده.
+  // With the booking tap (Mr. Ghane's `BookingTapMark`) the box's own click never runs: his native capture listener stops
+  // it before the link. The card's click event (`search_click_position` through eventTrigger, the CTR) is
+  // then sent in React's capture phase, which runs before it — once per tap on the box itself, not for its tooltips
+  // («…», «i») and not for the centre sheet, which sits inside this link only in React's tree.
+  const inPersonClick = bookingTap
+    ? {
+        onClickCapture: (event: React.MouseEvent<HTMLElement>) => {
+          const target = event.target as Element;
+          if (!event.currentTarget.contains(target) || target.closest?.('[data-card-tip]')) return;
+          // a tap the booking tap ignores (it is already taking the visitor to booking) is not a click in the numbers
+          if ((event.currentTarget as Element).closest?.('[data-tap-busy]')) return;
+          go(inPerson)();
+        },
+      }
+    : { onClick: go(inPerson) };
   const inPersonTap = bookingTap ? (
     <span className="contents" onClick={event => event.stopPropagation()}>
       <BookingTapMark slug={slug} />
@@ -768,7 +784,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const inPersonRow = (
     <Link
       href={cleanLink(inPerson?.url)}
-      onClick={go(inPerson)}
+      {...inPersonClick}
       className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
     >
       {inPersonTap}
@@ -814,7 +830,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {kind === 'expert_both' ? (
           <Link
             href={cleanLink(inPerson?.url)}
-            onClick={go(inPerson)}
+            {...inPersonClick}
             className={`rounded-lg px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
@@ -828,7 +844,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         ) : (
           <Link
             href={cleanLink(inPerson?.url)}
-            onClick={go(inPerson)}
+            {...inPersonClick}
             className={`rounded-lg px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
             {inPersonTap}

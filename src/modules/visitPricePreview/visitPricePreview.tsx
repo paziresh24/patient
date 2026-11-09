@@ -477,6 +477,7 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [centers, setCenters] = useState<TapCenter[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const tapping = useRef(false);
   const go = async (s: string, c: TapCenter) => {
     setBusy(true);
     Router.push(await bookingHref(s, c));
@@ -492,10 +493,38 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
       if (!s) return;
       e.preventDefault();
       e.stopPropagation();
-      const { getDoctorCenters } = await import('@/common/apis/services/doctor/getDoctorCenters');
-      const list = (await getDoctorCenters(s)).filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
-      if (list.length === 0) return void Router.push(`/booking/${encodeURIComponent(s)}`);
-      if (list.length === 1) return void go(s, list[0]);
+      // one tap at a time: a second tap while the centres load does nothing (no double events, no double sheet)
+      if (tapping.current) return;
+      const lock = (on: boolean) => {
+        tapping.current = on;
+        if (on) box.setAttribute('data-tap-busy', '');
+        else box.removeAttribute('data-tap-busy');
+      };
+      lock(true);
+      let list: TapCenter[];
+      try {
+        const { getDoctorCenters } = await import('@/common/apis/services/doctor/getDoctorCenters');
+        list = (await getDoctorCenters(s)).filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+      } catch {
+        list = [];
+      }
+      // leaving for booking: further taps wait until the page has changed (or failed to), then the box works again —
+      // also when the visitor comes Back to this kept-alive page
+      const leave = (to: Promise<unknown> | unknown) => {
+        const release = () => {
+          lock(false);
+          Router.events.off('routeChangeComplete', release);
+          Router.events.off('routeChangeError', release);
+        };
+        Router.events.on('routeChangeComplete', release);
+        Router.events.on('routeChangeError', release);
+        window.setTimeout(release, 10000); // never locked for good
+        return to;
+      };
+      // no centre read (or the request failed): the booking page asks for the centre itself — never a dead tap
+      if (list.length === 0) return void leave(Router.push(`/booking/${encodeURIComponent(s)}`));
+      if (list.length === 1) return void leave(go(s, list[0]));
+      lock(false);
       setCenters(list);
     };
     box.addEventListener('click', onTap, true);

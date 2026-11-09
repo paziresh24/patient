@@ -50,6 +50,9 @@ describe('live card: «انتخاب مرکز درمانی» sheet (Mr. Ghane Boo
       fireEvent.click(within(box).getByText('ویزیت حضوری'));
     });
     const sheet = await screen.findByTestId('vpp-centers');
+    // the card's click event (search_click_position, the CTR of each arm) is sent for the box tap, once
+    expect(eventTrigger).toHaveBeenCalledTimes(1);
+    expect(eventTrigger).toHaveBeenCalledWith('action-button', 'نوبت‌دهی');
     eventTrigger.mockClear();
     await act(async () => {
       fireEvent.click(within(sheet).getByText('بیمارستان دو'));
@@ -74,15 +77,68 @@ describe('live card: «انتخاب مرکز درمانی» sheet (Mr. Ghane Boo
     push.mockRestore();
   });
 
+  it('the centres cannot be read (network, 5xx): the tap still goes to the booking page, never a dead tap', async () => {
+    mockCenters.mockRejectedValue(new Error('502'));
+    const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+    const { container } = render(<DoctorCardV2 {...props} />);
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}`);
+    push.mockRestore();
+  });
+
+  it('a second tap while the centres load does nothing (one request, one sheet)', async () => {
+    let release: (v: unknown) => void = () => undefined;
+    mockCenters.mockReset();
+    mockCenters.mockReturnValue(new Promise(r => (release = r)));
+    const { container } = render(<DoctorCardV2 {...props} />);
+    const btn = within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری');
+    await act(async () => {
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+    });
+    await act(async () => release([{ id: 'c1', name: 'مطب یک' }, { id: 'c2', name: 'مطب دو' }]));
+    expect(mockCenters).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('vpp-centers')).toBeTruthy();
+  });
+
+  it('after leaving for booking, the box works again once the page has changed (Back to the kept-alive search)', async () => {
+    mockCenters.mockReset();
+    mockCenters.mockResolvedValue([]);
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => Promise.resolve(true));
+    const { container } = render(<DoctorCardV2 {...props} />);
+    const box = container.querySelector('.vpp-box') as HTMLElement;
+    await act(async () => {
+      fireEvent.click(within(box).getByText('ویزیت حضوری'));
+    });
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(box.hasAttribute('data-tap-busy')).toBe(true);
+    await act(async () => {
+      fireEvent.click(within(box).getByText('ویزیت حضوری'));
+    });
+    expect(push).toHaveBeenCalledTimes(1); // still leaving: ignored
+    act(() => Router.events.emit('routeChangeComplete', '/booking/x'));
+    expect(box.hasAttribute('data-tap-busy')).toBe(false);
+    await act(async () => {
+      fireEvent.click(within(box).getByText('ویزیت حضوری'));
+    });
+    expect(push).toHaveBeenCalledTimes(2);
+    push.mockRestore();
+  });
+
   it('the address «…» opens the tooltip and does not book; the address text is part of the box', async () => {
     mockCenters.mockClear();
     const long = 'تهران، بلوار فرحزادی، جنب مسجد جامع شهرک غرب، کلینیک امام علی، طبقه‌ی دوم، واحد ۴';
-    const { container } = render(<DoctorCardV2 {...props} address={long} />);
+    const eventTrigger = jest.fn();
+    const { container } = render(<DoctorCardV2 {...props} address={long} eventTrigger={eventTrigger} />);
     const more = container.querySelector('.vpp-box [data-address-more]') as HTMLElement;
     await act(async () => {
       fireEvent.click(more);
     });
     expect(mockCenters).not.toHaveBeenCalled();
+    expect(eventTrigger).not.toHaveBeenCalled(); // a tooltip is not a click on the card
     expect(container.textContent).toContain(long);
   });
 });

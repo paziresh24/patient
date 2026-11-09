@@ -90,27 +90,62 @@ export interface RismanDoctor {
 const onPaziresh24 = () => typeof window !== 'undefined' && /paziresh24\.com|plasmic\.app/.test(window.location.hostname);
 
 const OFF: { loading: boolean; data?: RismanDoctor } = { loading: false };
+/** The longest a card waits for risman (the rollout's failsafe is 4s for the whole list). */
+export const RISMAN_WAIT_MS = 2500;
+const LOADING: { loading: boolean; data?: RismanDoctor } = { loading: true };
+
+/**
+ * Answers already read on this page load, per doctor: Back and the next search draw that doctor's card at once and in
+ * the same shape as before (no box that loads again, no card that changes design between two views).
+ */
+const rismanSeen = new Map<string, RismanDoctor | undefined>();
+/** tests only */
+export const __resetRismanCache = () => rismanSeen.clear();
 
 /** Same request and same answer the current card uses (`rismanActionBtn` in PlasmicProductCard). */
 export const useRisman = (searchCardId: string | undefined, enabled: boolean) => {
   const active = enabled && !!searchCardId;
-  const [state, setState] = useState<{ loading: boolean; data?: RismanDoctor }>(() => ({ loading: active }));
+  // `for`: the card the state answers. A card turned on after its first render (the arm is known only after hydration)
+  // reads «loading» until its own request runs, never a stale «not loading» for one frame.
+  const seen = (id?: string) => (id && rismanSeen.has(id) ? { loading: false, data: rismanSeen.get(id), for: id } : null);
+  const [state, setState] = useState<{ loading: boolean; data?: RismanDoctor; for?: string }>(
+    () => seen(searchCardId) ?? { loading: active, for: active ? searchCardId : undefined },
+  );
   useEffect(() => {
     // off (every card of every other user): nothing at all — no request, no state update, so no extra render
     if (!active) return;
     if (!onPaziresh24()) {
-      setState(s => (s.loading || s.data ? { loading: false } : s));
+      setState(s => (s.for === searchCardId && !s.loading && !s.data ? s : { loading: false, for: searchCardId }));
+      return;
+    }
+    const known = seen(searchCardId);
+    if (known) {
+      setState(s => (s.for === searchCardId && !s.loading ? s : known));
       return;
     }
     let alive = true;
-    setState(s => (s.loading && !s.data ? s : { loading: true }));
-    fetch(`https://apigw.paziresh24.com/v1/risman/doctors/?doctor_id=${searchCardId}`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(body => alive && setState({ loading: false, data: body?.data?.doctorId ? body.data : undefined }))
-      .catch(() => alive && setState({ loading: false }));
+    setState(s => (s.for === searchCardId && s.loading && !s.data ? s : { loading: true, for: searchCardId }));
+    // a slow or hanging answer is «not external» after this wait (not kept: asked again next time), so a card never
+    // waits for good
+    const abort = typeof AbortController === 'undefined' ? null : new AbortController();
+    const giveUp = setTimeout(() => {
+      abort?.abort();
+      if (alive) setState({ loading: false, for: searchCardId });
+    }, RISMAN_WAIT_MS);
+    fetch(`https://apigw.paziresh24.com/v1/risman/doctors/?doctor_id=${searchCardId}`, abort ? { signal: abort.signal } : undefined)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`risman ${r.status}`))))
+      .then(body => {
+        clearTimeout(giveUp);
+        const data = body?.data?.doctorId ? (body.data as RismanDoctor) : undefined;
+        if (searchCardId) rismanSeen.set(searchCardId, data); // only a real answer is kept; a failed request is asked again
+        if (alive) setState({ loading: false, data, for: searchCardId });
+      })
+      .catch(() => alive && setState({ loading: false, for: searchCardId }));
     return () => {
       alive = false;
+      clearTimeout(giveUp);
     };
   }, [searchCardId, active]);
-  return active ? state : OFF;
+  if (!active) return OFF;
+  return state.for === searchCardId ? state : seen(searchCardId) ?? LOADING;
 };
