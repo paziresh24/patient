@@ -221,6 +221,31 @@ const ScrollRow = ({ className, children }: { className: string; children: React
   );
 };
 
+/**
+ * A short address piece that still does not fit (a narrow box on a small phone) fades out at its end, like the scroll
+ * rows, instead of a cut letter or a «…» right before the «⋯» chip.
+ */
+const FitText = ({ text }: { text: string }) => {
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const [cut, setCut] = useState(false);
+  useIsoLayoutEffect(() => {
+    const el = ref.current;
+    if (el) setCut(el.scrollWidth > el.clientWidth + 1);
+  });
+  return (
+    <span
+      ref={ref}
+      className={`overflow-hidden whitespace-nowrap min-w-0 ${
+        cut
+          ? '[mask-image:linear-gradient(to_left,transparent,#000_14px)] [-webkit-mask-image:linear-gradient(to_left,transparent,#000_14px)]'
+          : ''
+      }`}
+    >
+      {text}
+    </span>
+  );
+};
+
 /* ---------- کارت ---------- */
 
 export interface DoctorCardV2Props {
@@ -312,7 +337,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const hasRating = !!Number(props.rateCount) && ratingText(props.satisfactionPercent) !== '';
   const specialties = String(props.subTitle ?? '')
     .split(/\s*[,،]\s*/)
-    .filter(Boolean);
+    .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
   const keywords = props.keywordTags?.user_priority_1 ?? [];
   const onlineTime = props.inPersonView ? null : lastSeenValue(props.presence?.presence?.last_seen);
   const inPersonTime = splitTopTitle(inPerson?.top_title);
@@ -349,7 +374,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           className="flex items-center gap-1 text-[10.5px] text-[#62748e] hover:text-[#314158] transition-colors cursor-pointer min-w-0"
         >
           <MapPin className="w-3 h-3 text-[#90a1b9] shrink-0" strokeWidth={1.75} />
-          <span className="overflow-hidden text-ellipsis whitespace-nowrap min-w-0">{short.text}</span>
+          <FitText text={short.text} />
           {short.cut && (
             <span
               aria-hidden
@@ -694,9 +719,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] font-black text-[#0f172b] min-w-0">
               <ExternalLink className="w-3.5 h-3.5 text-[#2563EB] shrink-0 [@media(max-width:419px)]:hidden" strokeWidth={2} />
-              <span className="truncate">{btnText}</span>
+              <span className="truncate [@media(max-width:359px)]:text-[11.5px]">{btnText}</span>
             </div>
-            {chevronPlain('group-hover:text-[#155dfc]')}
+            <span className="contents [@media(max-width:359px)]:hidden">{chevronPlain('group-hover:text-[#155dfc]')}</span>
           </div>
           {firstAppointment && (
             <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">

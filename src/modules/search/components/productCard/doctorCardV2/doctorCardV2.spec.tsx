@@ -426,4 +426,9 @@ describe('specialties', () => {
     render(<DoctorCardV2 {...baseProps} subTitle="متخصص قلب و عروق, فلوشیپ اکو, فلوشیپ آنژیوپلاستی" />);
     for (const s of ['متخصص قلب و عروق', 'فلوشیپ اکو', 'فلوشیپ آنژیوپلاستی']) expect(screen.getByText(s)).toBeInTheDocument();
   });
+
+  it('a specialty repeated in the data is shown once', () => {
+    render(<DoctorCardV2 {...baseProps} subTitle="فوق تخصص آلرژی, فوق تخصص آلرژی, متخصص کودکان" />);
+    expect(screen.getAllByText('فوق تخصص آلرژی')).toHaveLength(1);
+  });
 });
