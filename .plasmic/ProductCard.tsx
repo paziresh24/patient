@@ -180,7 +180,9 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
  * them) keep the current card, since the new card does not open that modal.
  */
 function DoctorCardV2OrCurrent({ slug, hasOnlineBox, current, children }: { slug: string; hasOnlineBox: boolean; current: () => React.ReactElement; children: React.ReactElement }) {
-  const factorModalSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
+  const liveSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
+  // decided once, when the card is drawn: a value that arrives or changes later never turns a card on screen into another
+  const [factorModalSlugs] = React.useState(liveSlugs);
   const opensFactorModal = hasOnlineBox && Array.isArray(factorModalSlugs) && factorModalSlugs.includes(slug);
   return opensFactorModal ? current() : children;
 }
