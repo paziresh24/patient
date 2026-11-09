@@ -17,10 +17,12 @@ import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumb
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -50,6 +52,32 @@ const QUERY_KEY = 'sms';
 
 /** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
 const SMS_PRICE_TOMAN = '۷۵۰';
+
+/**
+ * Turning an appointment SMS on is a Plus feature. While Plus is free (until Yalda) the paywall is a single
+ * «فعال‌سازی رایگان» button; once prices exist the same gate asks for payment. GrowthBook `plus-sms-gate` set to
+ * false is the kill switch (a missing flag means the gate is on).
+ */
+export const PLUS_SMS_GATE_FLAG = 'plus-sms-gate';
+
+/**
+ * Resolves true when the doctor has Plus (or just took it in the paywall), false when they closed the paywall.
+ * Plus itself being unreachable never blocks the doctor: they are let through. Switching a message OFF is never gated.
+ */
+const usePlusGate = () => {
+  const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
+  const hasPlus = useRef(false);
+  return async (): Promise<boolean> => {
+    if (!gateOn || hasPlus.current) return true;
+    try {
+      const ok = await requirePlusUpgrade();
+      if (ok) hasPlus.current = true;
+      return ok;
+    } catch {
+      return true;
+    }
+  };
+};
 
 const useSmsData = () => {
   const userId = useUserInfoStore(state => state.info?.id);
@@ -85,6 +113,7 @@ const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
 export const AppointmentSmsSection = () => {
   const router = useRouter();
   const { userId, rules } = useSmsData();
+  const ensurePlus = usePlusGate();
   const [costSheetOpen, setCostSheetOpen] = useState(false);
   // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
   const costNoteShown = useRef(false);
@@ -106,7 +135,8 @@ export const AppointmentSmsSection = () => {
     }
   };
 
-  const requestToggle = (event: string, receiver: string, on: boolean) => {
+  const requestToggle = async (event: string, receiver: string, on: boolean) => {
+    if (on && !(await ensurePlus())) return;
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
@@ -211,6 +241,7 @@ export default AppointmentSmsSection;
 const AppointmentSmsEditor = () => {
   const router = useRouter();
   const { userId, rules, catalog } = useSmsData();
+  const ensurePlus = usePlusGate();
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
   const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
@@ -265,7 +296,9 @@ const AppointmentSmsEditor = () => {
   const [saveError, setSaveError] = useState('');
   // Both close the screen at once with the list already updated; the server is told in the background.
   const save = {
-    mutate: () => {
+    mutate: async () => {
+      // A new message switches an SMS on, so it needs Plus; changing the text of one already on does not.
+      if (!editing && !(await ensurePlus())) return;
       wantSms(userId as string | number, event, receiver, { on: true, content: content.trim(), tokens });
       close();
     },

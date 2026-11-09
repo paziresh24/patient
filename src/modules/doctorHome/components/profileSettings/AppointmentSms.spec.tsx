@@ -9,11 +9,17 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 let mockQuery: Record<string, string> = {};
 let mockRulesNow: unknown[] | null = null;
+const mockRequirePlus = jest.fn();
+let mockGateFlag: boolean | undefined;
 
 const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
 ];
 
+jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockRequirePlus() }));
+jest.mock('@growthbook/growthbook-react', () => ({
+  useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
+}));
 jest.mock('../../utils/settingsSyncHandlers', () => ({ syncSecretaryNumber: jest.fn() }));
 jest.mock('next/router', () => ({
   useRouter: () => ({ query: mockQuery, push: mockPush, back: mockBack }),
@@ -63,6 +69,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockQuery = {};
   mockRulesNow = null;
+  mockGateFlag = undefined;
+  mockRequirePlus.mockResolvedValue(true);
   resetSmsSync();
 });
 
@@ -169,4 +177,81 @@ test('switches already on stay on when the server briefly returns a shorter list
   // The save settles, the list is read again and comes back without the secretary's rule.
   await new Promise(resolve => setTimeout(resolve, 500));
   expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'true');
+});
+
+describe('Plus gate on switching an SMS on', () => {
+  const chip = () => screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
+
+  test('without Plus (paywall closed) the switch stays off and nothing is saved', async () => {
+    mockRequirePlus.mockResolvedValue(false);
+    renderSection();
+    fireEvent.click(await chip());
+    await waitFor(() => expect(mockRequirePlus).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('after taking Plus in the paywall the message is switched on and saved', async () => {
+    renderSection();
+    fireEvent.click(await chip());
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'assistant' })));
+  });
+
+  test('once the doctor has Plus the paywall is not asked again on the next switch', async () => {
+    renderSection();
+    fireEvent.click(await chip());
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByLabelText('ثبت نوبت، پیامک نوبت به بیمار'));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
+    expect(mockRequirePlus).toHaveBeenCalledTimes(1);
+  });
+
+  test('switching a message OFF is never gated', async () => {
+    mockRequirePlus.mockResolvedValue(false);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
+    await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
+    expect(mockRequirePlus).not.toHaveBeenCalled();
+  });
+
+  test('a new message from the editor needs Plus; closing the paywall keeps the editor open', async () => {
+    mockRequirePlus.mockResolvedValue(false);
+    mockQuery = { sms: 'new' };
+    renderSection();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByText('یادآور نوبت'));
+    fireEvent.click(within(dialog).getByLabelText('ذخیره'));
+    await waitFor(() => expect(mockRequirePlus).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  test('changing the text of a message that is already on does not ask for Plus', async () => {
+    mockRequirePlus.mockResolvedValue(false);
+    mockQuery = { sms: '0' };
+    renderSection();
+    const text = await screen.findByDisplayValue('نوبت شما لغو شد');
+    fireEvent.change(text, { target: { value: 'نوبت شما لغو شد، ببخشید' } });
+    fireEvent.click(screen.getByLabelText('ذخیره'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockRequirePlus).not.toHaveBeenCalled();
+  });
+
+  test('Plus being unreachable never blocks the doctor', async () => {
+    mockRequirePlus.mockRejectedValue(new Error('plus down'));
+    renderSection();
+    fireEvent.click(await chip());
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+  });
+
+  test('the GrowthBook switch plus-sms-gate=false turns the gate off', async () => {
+    mockGateFlag = false;
+    mockRequirePlus.mockResolvedValue(false);
+    renderSection();
+    fireEvent.click(await chip());
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    expect(mockRequirePlus).not.toHaveBeenCalled();
+  });
 });
