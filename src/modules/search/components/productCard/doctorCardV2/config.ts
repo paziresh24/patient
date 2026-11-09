@@ -11,7 +11,9 @@ import { useEffect, useState } from 'react';
  */
 // 'icon' = طرحِ اول (ویزیت آنلاین و حضوری کنارِ هم)، 'stack' = طرحِ دوم (دو کارتِ افقیِ زیرِ هم)؛ هر دو با برچسبِ آیکونی.
 // 'text' = طرحِ اول با برچسبِ متنی. محمد 2026-11-09: «پیشفرض بج هارو … همون ایکون ها … دوتا طرح … کاملا جدا».
-export type DoctorCardV2Variant = 'text' | 'icon' | 'stack';
+// 'wide' = طرحِ سوم (محمد 2026-11-09: «یه دیزاین … کاملا متفاوت و زیبا برای دکستاپ»): در دسکتاپ دو ستون — مشخصات در راست،
+// پنلِ نوبت‌گیری با عرضِ ثابت در چپ؛ در موبایل مثلِ طرحِ دوم.
+export type DoctorCardV2Variant = 'text' | 'icon' | 'stack' | 'wide';
 
 // محمد 2026-11-09: «هیچکسی این رو نبینه … فقط خودمون و هرکسی که بخواد» — هیچ پزشکی برای همه روشن نیست؛ فقط فلگِ مرورگر.
 // روشن‌کردن برای یک پزشک (همه‌ی بازدیدکننده‌هایش می‌بینند) تصمیمِ جدای محمد است.
@@ -53,10 +55,14 @@ export const readDoctorCardV2Flag = (
     if (m && storage) {
       const v = decodeURIComponent(m[1]);
       if (v === '0' || v === 'off') storage.removeItem(FLAG_KEY);
-      else storage.setItem(FLAG_KEY, v === 'text' ? 'text' : v === '2' || v === 'stack' ? 'stack' : 'icon');
+      else
+        storage.setItem(
+          FLAG_KEY,
+          v === 'text' ? 'text' : v === '2' || v === 'stack' ? 'stack' : v === '3' || v === 'wide' ? 'wide' : 'icon',
+        );
     }
     const stored = storage?.getItem(FLAG_KEY);
-    return stored === 'icon' || stored === 'text' || stored === 'stack' ? stored : null;
+    return stored === 'icon' || stored === 'text' || stored === 'stack' || stored === 'wide' ? stored : null;
   } catch {
     return null;
   }
