@@ -473,7 +473,7 @@ async function bookingHref(slug: string, center: TapCenter): Promise<string> {
  * one in-person centre → straight to booking at that centre (and its service when it has one); several → the
  * same «انتخاب مرکز درمانی» sheet first. The online-visit centre never counts.
  */
-function BookingTapMark({ slug }: { slug: unknown }) {
+export function BookingTapMark({ slug }: { slug: unknown }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [centers, setCenters] = useState<TapCenter[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -485,6 +485,8 @@ function BookingTapMark({ slug }: { slug: unknown }) {
     const box = ref.current?.closest('.vpp-box');
     if (!box) return;
     const onTap = async (e: Event) => {
+      // the new search card's own tooltips (address, insurance) sit inside its box link: a tap on them is not a booking
+      if ((e.target as Element)?.closest?.('[data-card-tip]')) return;
       if (!(e.target as Element)?.closest?.('a')) return;
       const s = normaliseSlug(slug);
       if (!s) return;

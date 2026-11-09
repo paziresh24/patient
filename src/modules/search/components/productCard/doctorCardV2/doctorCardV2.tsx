@@ -1,7 +1,7 @@
 import useCustomize from '@/common/hooks/useCustomize';
 import type { DoctorPresenceState } from '@/modules/search/hooks/useDoctorPresence';
 import { viewPageLink } from '@/modules/search/functions/viewPageLink';
-import { personShare, sampleVisitPrice, type PersonIns } from '@/modules/visitPricePreview/visitPricePreview';
+import { BookingTapMark, personShare, sampleVisitPrice, type PersonIns } from '@/modules/visitPricePreview/visitPricePreview';
 import {
   Award,
   Bookmark,
@@ -378,9 +378,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {short.cut && (
             <span
               aria-hidden
-              className="shrink-0 inline-flex items-center justify-center h-3.5 px-1 rounded-full bg-[#f1f5f9] text-[#62748e] text-[10px] leading-none tracking-[1px]"
+              // محمد 2026-11-09: «سه نقطه مینی‌مال تر و بهتر، الان یکم کجه». سه نقطه‌ی هندسی (نه نویسه‌ی «⋯» که در فونتِ سایت
+              // بالاتر از وسط می‌نشیند)، دقیقاً وسطِ یک قرصِ کمرنگ.
+              data-address-more=""
+              className="shrink-0 inline-flex items-center justify-center gap-[2px] h-3 px-[4px] rounded-full bg-[#f1f5f9] text-[#90a1b9] group-hover:text-[#62748e] transition-colors"
             >
-              ⋯
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
             </span>
           )}
         </span>
@@ -590,6 +595,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
 
   const gap = 'grid grid-cols-2 gap-2 md:gap-3 mt-2.5';
+  // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
+  // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
+  const inPersonTap = props.pricePreview ? <BookingTapMark slug={slug} /> : null;
+  const vppBox = props.pricePreview ? ' vpp-box' : '';
   let boxes: React.ReactNode = null;
 
   if (kind === 'both' || kind === 'expert_both') {
@@ -600,8 +609,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+            className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
+            {inPersonTap}
             <div>
               {inPersonTitle('ویزیت حضوری', chevronFilled)}
               {firstTurn}
@@ -613,8 +623,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}`}
+            className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
+            {inPersonTap}
             <div>
               {inPersonTitle('ویزیت حضوری', chevronPlain('group-hover:text-[#155dfc]'))}
               {firstTurn}
@@ -651,23 +662,34 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         </Link>
       </div>
     );
-  } else if (kind === 'clinic' || kind === 'hospital') {
+  } else if (kind === 'clinic' || kind === 'hospital' || kind === 'phone') {
     // محمد 2026-11-09: بیمارستان همان «ویزیت حضوری» است (فقط آدرسش نامِ بیمارستان)؛ و کوتاه‌تر:
     // ردیف ۱: تیتر … (قیمت در پیش‌نمایش) + دکمه. ردیف ۲: اولین نوبت … آدرسِ کوتاه.
+    // «نوبت‌دهی تلفنی» (محمد 2026-11-09: «سناریو نوبت دهی تلفنی رو درست نکردی»): همان باکسِ تک، با تیتر و آیکونِ تلفن و
+    // دکمه‌ی خودِ کارت؛ بی‌قیمتِ نمونه و بی‌پرشِ نوبت‌گیریِ پیش‌نمایش (نوبتش تلفنی است).
+    const phone = kind === 'phone';
     boxes = (
       <div className="mt-2.5">
         <Link
           href={cleanLink(inPerson?.url)}
           onClick={go(inPerson)}
-          className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}`}
+          className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${
+            phone ? '' : vppBox
+          }`}
         >
+          {phone ? null : inPersonTap}
           <div className="flex items-center justify-between gap-2">
-            {titleLabel(
-              <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
-              'ویزیت حضوری',
-            )}
+            {phone
+              ? titleLabel(
+                  <Phone className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
+                  'نوبت‌دهی تلفنی',
+                )
+              : titleLabel(
+                  <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
+                  'ویزیت حضوری',
+                )}
             <div className="flex items-center gap-2 shrink-0">
-              {inlineInPersonPrice}
+              {phone ? null : inlineInPersonPrice}
               <div className="w-5 h-5 rounded-full bg-[#e2e8f0cc] text-[#45556c] group-hover:bg-[#2563EB] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
                 <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
               </div>
