@@ -17,6 +17,7 @@ import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPayme
 import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
 import { useCorporateMember } from '@/modules/corporate/rollout';
 import { FactorPricePreview, useFactorPreviewMode, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { invoiceLabels } from './invoiceLabels';
 
 interface FactorProps {
   bookId: string;
@@ -47,6 +48,8 @@ interface FactorProps {
   onPayableAmountChange?: (amount?: number) => void;
   /** Doctor slug — only the opt-in visit-price preview reads it. */
   previewSlug?: string;
+  /** Psychologist: «مبلغ جلسه» / «درمانگر پرداخت کرده» instead of «مبلغ ویزیت» / «پزشک پرداخت کرده». */
+  isPsychologist?: boolean;
 }
 export const Factor = (props: FactorProps) => {
   const {
@@ -70,6 +73,7 @@ export const Factor = (props: FactorProps) => {
     onExtraWalletTopupTomanChange,
     onPayableAmountChange,
     previewSlug,
+    isPsychologist = false,
   } = props;
 
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(propSelectedPaymentMethod || '');
@@ -215,9 +219,7 @@ export const Factor = (props: FactorProps) => {
       )}
       <div className={clsx('flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card', { hidden: visitPricePreview })}>
         <Invoice
-          serviceFeeText={centerId === CENTERS.CONSULT ? 'کارمزد خدمات آنلاین' : 'مالیات و کارمزد خدمات آنلاین'}
-          serviceFee={centerId === CENTERS.CONSULT ? 'پزشک پرداخت کرده' : 'رایگان'}
-          priceText={centerId === CENTERS.CONSULT || !useKatibePaymentForEarnestFactor ? 'مبلغ ویزیت' : 'پیش پرداخت حق ویزیت (بیعانه)'}
+          {...invoiceLabels({ isConsult: centerId === CENTERS.CONSULT, isPsychologist, useKatibePaymentForEarnestFactor })}
           price={price}
           totalPrice={isCorporateSelected ? '0' : totalPrice}
           creditRows={isCorporateSelected && totalPriceRial > 0 ? [{ label: 'کسر اعتبار سازمانی', amountRial: totalPriceRial }] : undefined}

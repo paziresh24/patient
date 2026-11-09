@@ -18,6 +18,8 @@ export const CenterCard = (props: CenterCardProps) => {
   const { onClick, isPsychologist = false, ...center } = props;
   const { id, isDisable, disableReason, name, type, address, freeturn, phoneNumbers, availableTime, isAvailable = true, waitingTimeInfo } = center;
   const isClickable = !isDisable && isAvailable;
+  // a psychologist holds «جلسه», not «ویزیت»: the online center is named «جلسه آنلاین»
+  const displayName = isPsychologist && name === 'ویزیت آنلاین' ? 'جلسه آنلاین' : name;
   const service = center.services?.[0];
 
   return (
@@ -37,7 +39,7 @@ export const CenterCard = (props: CenterCardProps) => {
         >
           <div className="flex items-center w-full">
             <div className={classNames('flex justify-between items-center w-full text-sm')}>
-              <Text className={classNames('line-clamp-1 font-semibold', { 'text-primary': isClickable })}>{name}</Text>
+              <Text className={classNames('line-clamp-1 font-semibold', { 'text-primary': isClickable })}>{displayName}</Text>
               {isClickable && <ChevronIcon dir="left" className="min-w-2" />}
             </div>
           </div>
