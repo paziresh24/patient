@@ -1,21 +1,27 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const handleChange = jest.fn();
 const removeFilter = jest.fn();
-const changeRoute = jest.fn();
 let selected: Record<string, string> = {};
 
 jest.mock('next/dynamic', () => () => () => null);
 jest.mock('next/link', () => ({ children, href, ...rest }: any) => <a href={href}>{children}</a>);
 jest.mock('@/modules/search/hooks/useFilterChange', () => ({ useFilterChange: () => ({ handleChange, removeFilter, filters: selected }) }));
-jest.mock('@/modules/search/hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute }) }));
 jest.mock('@/modules/search/hooks/useSearch', () => ({
   useSearch: () => ({
     total: 1075,
     isLoading: false,
     selectedCategory: undefined,
     selectedSubCategory: undefined,
-    categories: [{ title: 'پوست و مو', value: 'dermatology', url: '/s/tehran/dermatology/' }],
+    categories: [
+      {
+        title: 'پوست و مو',
+        value: 'dermatology',
+        url: '/s/tehran/dermatology/',
+        sub_categories: [{ title: 'بیماریهای پوست', value: 'exp-skin-diseases', url: '/s/tehran/exp-skin-diseases/' }],
+      },
+      { title: 'قلب و عروق', value: 'cardiovascular', url: '/s/tehran/cardiovascular/', sub_categories: [] },
+    ],
     filters: [
       { name: 'result_type', type: 'radio', title: 'نوع نتایج', items: [{ title: 'پزشکان مطبی', value: 'پزشکان مطبی', count: 930 }] },
       { name: 'gender', type: 'radio', title: 'جنسیت پزشک', items: [{ title: 'خانم', value: 'female' }] },
@@ -57,13 +63,35 @@ describe('MobileFilterSheet', () => {
     expect(removeFilter).toHaveBeenCalledWith('gender');
   });
 
-  it('picks a real specialty through the router and wires the footer buttons', () => {
+  it('opens a specialty to list its sub-specialties right under it, then links to the real page', () => {
+    const onClose = jest.fn();
+    render(<MobileFilterSheet onClose={onClose} onRemoveAll={jest.fn()} />);
+    fireEvent.click(screen.getByText(/انتخاب کنید/));
+    expect(screen.getByText('قلب و عروق')).toBeTruthy();
+    expect(screen.queryByText('بیماریهای پوست')).toBeNull();
+    fireEvent.click(screen.getByText('پوست و مو'));
+    const link = screen.getByText('بیماریهای پوست').closest('a') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('/s/tehran/exp-skin-diseases/');
+    expect((screen.getByText('همه پوست و مو').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/s/tehran/dermatology/');
+  });
+
+  it('a tapped top chip scrolls the sheet to its section', () => {
+    jest.useFakeTimers();
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} focus={{ name: 'gender', n: 1 }} />);
+    act(() => {
+      jest.advanceTimersByTime(400);
+    });
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect((scrollIntoView.mock.instances[0] as HTMLElement).id).toBe('fs-gender');
+    jest.useRealTimers();
+  });
+
+  it('wires the footer buttons', () => {
     const onClose = jest.fn();
     const onRemoveAll = jest.fn();
     render(<MobileFilterSheet onClose={onClose} onRemoveAll={onRemoveAll} />);
-    fireEvent.click(screen.getByText('انتخاب کنید'));
-    fireEvent.click(screen.getByText('پوست و مو'));
-    expect(changeRoute).toHaveBeenCalledWith({ params: { category: 'dermatology' }, query: {}, previousQueries: true });
     fireEvent.click(screen.getByText(/مشاهده/));
     expect(onClose).toHaveBeenCalled();
     fireEvent.click(screen.getByText('حذف تمام فیلترها'));

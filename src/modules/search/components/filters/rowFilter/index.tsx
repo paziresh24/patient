@@ -12,7 +12,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
-import MobileFilterSheet from '../mobileFilterSheet';
+import MobileFilterSheet, { SheetFocus } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
@@ -101,6 +101,12 @@ export const MobileRowFilter = () => {
   const { changeRoute } = useSearchRouting();
   // personal preview: only a browser that opened ?filter_sheet_navid=1 gets the redesigned sheet; everyone else keeps the old one
   const newFilterSheet = useFilterSheetPreview();
+  const [sheetFocus, setSheetFocus] = useState<SheetFocus | undefined>();
+  // new sheet: every chip opens the same sheet, scrolled to its own section (no separate small pop-ups)
+  const openSheetAt = (name?: string) => {
+    setSheetFocus(name ? { name, n: Date.now() } : undefined);
+    handleOpenFiltersModal();
+  };
 
   const { filters, handleChange: changeFilter } = useFilterChange();
 
@@ -196,14 +202,14 @@ export const MobileRowFilter = () => {
         </svg>
       ),
       isActive: hasFilter,
-      handleClick: handleOpenFiltersModal,
+      handleClick: newFilterSheet ? () => openSheetAt() : handleOpenFiltersModal,
       name: 'filters',
     };
 
     const categoryChip = {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
-      handleClick: handleOpenCategoryModal,
+      handleClick: newFilterSheet ? () => openSheetAt('category') : handleOpenCategoryModal,
       name: 'category',
     };
 
@@ -218,6 +224,7 @@ export const MobileRowFilter = () => {
           const handleClick = () => {
             if (type === 'switch' && !isActive) changeFilter(name, 'true');
             else if (type === 'radio') {
+              if (newFilterSheet) return openSheetAt(name);
               setSelectedFilter(filterOptions);
               handleOpen();
             }
@@ -235,7 +242,7 @@ export const MobileRowFilter = () => {
       item => !item.isActive,
     );
     return [filterChip, ...dynamicFilters];
-  }, [filters]);
+  }, [filters, newFilterSheet]);
 
   if (isLanding) {
     return (
@@ -263,7 +270,7 @@ export const MobileRowFilter = () => {
       </div>
       <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} />
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} focus={sheetFocus} />
         ) : (
             <div className="space-y-3 pb-36">
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
