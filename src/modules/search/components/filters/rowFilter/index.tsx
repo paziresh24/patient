@@ -11,6 +11,8 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
+import MobileFilterSheet from '../mobileFilterSheet';
+import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
 import { freeturnItems } from '../sort';
@@ -96,6 +98,8 @@ export const MobileRowFilter = () => {
   const { handleOpen: handleOpenCategoryModal, handleClose: handleCloseCategoryModal, modalProps: categoryModalProps } = useModal();
   const { handleOpen, handleClose, modalProps } = useModal();
   const { changeRoute } = useSearchRouting();
+  // personal preview: only a browser that opened ?filter_sheet_navid=1 gets the redesigned sheet; everyone else keeps the old one
+  const newFilterSheet = useFilterSheetPreview();
 
   const { filters, handleChange: changeFilter } = useFilterChange();
 
@@ -253,26 +257,30 @@ export const MobileRowFilter = () => {
         ))}
       </div>
       <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
-        <div className="space-y-3 pb-36">
-          <div className="flex justify-between" onClick={handleOpenCategoryModal}>
-            <Text fontSize="sm" fontWeight="bold">
-              تخصص ها
-            </Text>
-            <Text fontSize="sm" className="w-40 text-left line-clamp-1">
-              {selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب کنید'}
-            </Text>
-          </div>
-          <Divider />
-          <AdvancedSearch className="!p-0 !shadow-none" />
-          <div className="fixed bottom-0 right-0 flex w-full p-4 bg-white border-t md:static border-slate-200 space-s-3">
-            <Button block loading={isLoading} onClick={handleCloseFiltersModal}>
-              مشاهده {addCommas(total)} نتیجه
-            </Button>
-            <Button block variant="secondary" onClick={handleRemoveAllFilters}>
-              حذف تمام فیلترها
-            </Button>
-          </div>
-        </div>
+        {newFilterSheet ? (
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} />
+        ) : (
+            <div className="space-y-3 pb-36">
+              <div className="flex justify-between" onClick={handleOpenCategoryModal}>
+                <Text fontSize="sm" fontWeight="bold">
+                  تخصص ها
+                </Text>
+                <Text fontSize="sm" className="w-40 text-left line-clamp-1">
+                  {selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب کنید'}
+                </Text>
+              </div>
+              <Divider />
+              <AdvancedSearch className="!p-0 !shadow-none" />
+              <div className="fixed bottom-0 right-0 flex w-full p-4 bg-white border-t md:static border-slate-200 space-s-3">
+                <Button block loading={isLoading} onClick={handleCloseFiltersModal}>
+                  مشاهده {addCommas(total)} نتیجه
+                </Button>
+                <Button block variant="secondary" onClick={handleRemoveAllFilters}>
+                  حذف تمام فیلترها
+                </Button>
+              </div>
+            </div>
+        )}
       </Modal>
       <Modal name="filter-2" title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'} {...categoryModalProps} fullScreen>
         <div className="pb-36">
