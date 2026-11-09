@@ -639,7 +639,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`rounded-xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div>
         {onlineTitle}
@@ -669,7 +669,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-2xl px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-xl px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -696,7 +696,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(inPerson?.url)}
       onClick={go(inPerson)}
-      className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+      className={`block rounded-xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
     >
       {inPersonTap}
       <div className="flex items-center justify-between gap-2">
@@ -742,7 +742,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
+            className={`rounded-xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -756,7 +756,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+            className={`rounded-xl px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -784,7 +784,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           href={viewPageLink({ slug, url: props.url }) ?? profileHref}
           target="_blank"
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
-          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
             {titleLabel(<User className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:419px)]:hidden" strokeWidth={2} />, 'مشاهده صفحه')}
@@ -798,7 +798,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           target="_blank"
           rel="noopener"
           onClick={() => props.eventTrigger?.('action-button', `risman_${btnText}`)}
-          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] min-w-0">
@@ -825,7 +825,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         <Link
           href={cleanLink(info?.url)}
           onClick={go(info)}
-          className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
+          className={`block rounded-xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-2">
             {titleLabel(
@@ -855,7 +855,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full -my-0.5 [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-3xl p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-[18px] p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
@@ -1046,6 +1046,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 };
 
 /** While risman answers, the boxes' place is held (the current card shows a shimmer there too). */
-export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-2xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
+export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
 
 export default DoctorCardV2;

@@ -380,11 +380,11 @@ describe('DoctorCardV2 states', () => {
 
   it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آخرین بازدید: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
-    const boxes = Array.from(container.querySelectorAll('a.block.rounded-2xl')).map(a => a.textContent ?? '');
+    const boxes = Array.from(container.querySelectorAll('a.block.rounded-xl')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
-    const row2 = container.querySelector('a.block.rounded-2xl')!.children[1];
+    const row2 = container.querySelector('a.block.rounded-xl')!.children[1];
     expect(row2.firstElementChild!.textContent).toContain('آخرین بازدید:');
     expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
@@ -394,7 +394,7 @@ describe('DoctorCardV2 states', () => {
   it('design 3 (wide): on desktop the details and a fixed booking panel sit side by side; boxes stacked inside it', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="wide" />);
     expect(container.querySelector('.md\\:w-\\[340px\\]')).not.toBeNull();
-    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-2xl')).map(a => a.textContent ?? '');
+    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-xl')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
