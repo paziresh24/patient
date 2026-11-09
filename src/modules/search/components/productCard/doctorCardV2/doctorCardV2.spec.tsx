@@ -159,7 +159,11 @@ describe('doctorCardV2 data helpers', () => {
       'خوش‌برخورد',
       'کمترین معطلی',
     ]);
-    expect(traitsFromBadges([{ title: 'فعال شدن نوبت از فردا' }])).toEqual([]);
+    // other Paziresh24 badges are kept, with the icon type search sends (Mohammad 2026-11-09: «اونارم در نظر بگیر»)
+    expect(traitsFromBadges([{ title: 'فعال شدن نوبت از فردا', icon: 'forbidden-icon' }])).toEqual([
+      { text: 'فعال شدن نوبت از فردا', icon: 'closed', known: false },
+    ]);
+    expect(traitsFromBadges([{ title: 'x', icon: null }, { title: '' }])).toEqual([{ text: 'x', icon: 'star', known: false }]);
   });
   it('first-appointment and last-seen texts are shortened like today', () => {
     expect(splitTopTitle(BOTH[1].top_title)).toEqual({ label: 'اولین نوبت: ', value: 'تا ۳ ساعت دیگر' });
@@ -381,11 +385,11 @@ describe('DoctorCardV2 states', () => {
 
   it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آخرین بازدید: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
-    const boxes = Array.from(container.querySelectorAll('a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
+    const boxes = Array.from(container.querySelectorAll('a.block.rounded-lg')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
-    const row2 = container.querySelector('a.block.rounded-\\[10px\\]')!.children[1];
+    const row2 = container.querySelector('a.block.rounded-lg')!.children[1];
     expect(row2.firstElementChild!.textContent).toContain('آخرین بازدید:');
     expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
@@ -397,7 +401,7 @@ describe('DoctorCardV2 states', () => {
       const { container, unmount } = render(<DoctorCardV2 {...baseProps} variant={variant} />);
       expect(container.querySelector('.grid-cols-2:not(.md\\:grid-cols-1)')).toBeNull();
       expect(container.querySelector('.md\\:w-\\[430px\\], .md\\:w-\\[340px\\]')).toBeNull();
-      const boxes = Array.from(container.querySelectorAll('a.block.rounded-\\[10px\\]')).map(a => a.textContent ?? '');
+      const boxes = Array.from(container.querySelectorAll('a.block.rounded-lg')).map(a => a.textContent ?? '');
       expect(boxes.length).toBeGreaterThanOrEqual(2);
       expect(boxes[0]).toContain('ویزیت آنلاین');
       unmount();

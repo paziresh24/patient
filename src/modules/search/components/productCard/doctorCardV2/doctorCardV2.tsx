@@ -47,7 +47,8 @@ import {
  */
 
 const NO_SCROLLBAR = '[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden';
-const SHADOW_SM = 'shadow-[0_1px_3px_0_rgb(0_0_0_/_0.1),0_1px_2px_-1px_rgb(0_0_0_/_0.1)]';
+// محمد 2026-11-09: «یه شدویی … پشت کارت‌های هر پزشک … یکم کمترش کن» (فقط سایه‌ی کارتِ پزشک).
+const SHADOW_SM = 'shadow-[0_1px_2px_0_rgb(0_0_0_/_0.06),0_1px_1px_-1px_rgb(0_0_0_/_0.05)]';
 const SHADOW_XS = 'shadow-[0_1px_2px_0_rgb(0_0_0_/_0.05)]';
 const SHADOW_2XS = 'shadow-[0_1px_rgb(0_0_0_/_0.05)]';
 
@@ -82,15 +83,37 @@ export const ratingText = (satisfactionPercent?: number) => {
   return toFaDigits(String(value));
 };
 
-type TraitIcon = 'award' | 'friendly' | 'fast';
+type TraitIcon = 'award' | 'friendly' | 'fast' | 'star' | 'closed';
 const TRAITS: Array<{ match: RegExp; text: string; icon: TraitIcon }> = [
   { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'award' },
   { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'friendly' },
   { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'fast' },
 ];
+/**
+ * محمد 2026-11-09: «ما یه سری دیگه بج هم داریم تو پذیرش24 اونارم در نظر بگیر». کارتِ فعلی (PlasmicProductCard) هر برچسبِ جستجو
+ * را با `icon`ِ خودش نشان می‌دهد: smile-icon، clock-icon، forbidden-icon (تقویم) و star-icon/null (ستاره). برچسبی که عنوانش این‌جا
+ * نیست با همان نوعِ آیکون و عنوانِ خودش می‌آید، نه این‌که حذف شود.
+ */
+const ICON_OF: Record<string, TraitIcon> = { 'smile-icon': 'friendly', 'clock-icon': 'fast', 'forbidden-icon': 'closed', 'star-icon': 'star' };
 
-export const traitsFromBadges = (badges?: Array<{ title?: string }>) =>
-  TRAITS.filter(trait => (badges ?? []).some(badge => trait.match.test(badge?.title ?? '')));
+export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string | null }>) => {
+  const out: Array<{ text: string; icon: TraitIcon; known: boolean }> = [];
+  for (const badge of badges ?? []) {
+    const title = String(badge?.title ?? '').trim();
+    if (!title) continue;
+    const known = TRAITS.find(trait => trait.match.test(title));
+    const trait = known
+      ? { text: known.text, icon: known.icon, known: true }
+      : { text: title, icon: ICON_OF[String(badge?.icon)] ?? 'star', known: false };
+    if (!out.some(t => t.text === trait.text)) out.push(trait);
+  }
+  // ترتیبِ ثابتِ طرح برای سه برچسبِ آشنا، بقیه پشتِ سرشان به ترتیبِ جستجو
+  const rank = (t: { text: string }) => {
+    const i = TRAITS.findIndex(k => k.text === t.text);
+    return i === -1 ? TRAITS.length : i;
+  };
+  return out.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+};
 
 /**
  * محمد 2026-11-09: «ایکون ها هنوز خوب نیستن». آیکون‌های خطیِ ۱۲px در دایره‌ی ۲۰px نازک و شلوغ دیده می‌شدند؛ این سه
@@ -108,12 +131,20 @@ const TraitGlyph = ({ icon }: { icon: TraitIcon }) => (
         <path d="M8.2 12.2l2.6 2.5 5-5.2" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
       </>
     ) : icon === 'friendly' ? (
-      // چهره‌ی خندان، توپُر و ساده
+      // محمد 2026-11-09: «ایکون خوش برخورد یکم بهتر بشه». چهره‌ی خندانِ گرم: چشم‌های خندان (کمان) و لبخندِ پهن و پُر
       <>
         <circle cx="12" cy="12" r="10.2" fill="currentColor" />
-        <circle cx="8.7" cy="9.9" r="1.35" fill="#fff" />
-        <circle cx="15.3" cy="9.9" r="1.35" fill="#fff" />
-        <path d="M7.9 13.8c.9 1.9 2.4 2.9 4.1 2.9s3.2-1 4.1-2.9" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+        <path d="M7.4 10.4c.5-1 1.6-1 2.1 0M14.5 10.4c.5-1 1.6-1 2.1 0" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+        <path d="M7.3 13.2h9.4c-.3 2.6-2.3 4.4-4.7 4.4s-4.4-1.8-4.7-4.4z" fill="#fff" />
+      </>
+    ) : icon === 'star' ? (
+      <path d="M12 2.6l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" strokeLinejoin="round" />
+    ) : icon === 'closed' ? (
+      // تقویم با ضربدر (همان forbidden-icon/CalendarIcon کارتِ فعلی)
+      <>
+        <rect x="3" y="4.5" width="18" height="16.5" rx="3" fill="currentColor" />
+        <path d="M8 2.8v3.4M16 2.8v3.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        <path d="M9.6 12.1l4.8 4.8M14.4 12.1l-4.8 4.8" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
       </>
     ) : (
       // برق با گوشه‌های گرد: «سریع»، نه ساعت (ساعت «دیر» را می‌رساند)
@@ -300,7 +331,7 @@ export interface DoctorCardV2Props {
   avatarVerifiedTick?: boolean;
   rateCount?: number;
   satisfactionPercent?: number;
-  badges?: Array<{ title?: string }>;
+  badges?: Array<{ title?: string; icon?: string | null }>;
   keywordTags?: { user_priority_1?: string[] };
   address?: string;
   centers?: DoctorCardV2Center[];
@@ -457,7 +488,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             onClick={keepTip}
             className={`absolute bottom-6 ${
               opts.end ? 'left-0' : 'right-0'
-            } w-56 bg-[#0f172b] text-white rounded-[10px] p-2.5 text-[10.5px] leading-[18px] shadow-xl z-50 text-right border border-[#314158] whitespace-normal`}
+            } w-56 bg-[#0f172b] text-white rounded-lg p-2.5 text-[10.5px] leading-[18px] shadow-xl z-50 text-right border border-[#314158] whitespace-normal`}
           >
             <div className="flex items-start gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#51a2ff] shrink-0 mt-0.5" />
@@ -500,7 +531,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           onClick={keepTip}
           className={`absolute bottom-6 ${
             tipSide === 'left' ? 'left-0' : 'right-0'
-          } w-48 bg-[#0f172b] text-white rounded-[10px] p-2 text-[10.5px] leading-4 shadow-xl z-50 text-right border border-[#314158] font-normal`}
+          } w-48 bg-[#0f172b] text-white rounded-lg p-2 text-[10.5px] leading-4 shadow-xl z-50 text-right border border-[#314158] font-normal`}
         >
           <i
             aria-hidden
@@ -661,7 +692,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`rounded-[10px] px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`rounded-lg px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div>
         {onlineTitle}
@@ -686,14 +717,21 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
   const bookingTap = props.pricePreview || props.live;
-  const inPersonTap = bookingTap ? <BookingTapMark slug={slug} /> : null;
+  // محمد 2026-11-09: «وقتی میزنم روش دیگه این صفحه نمیره … تا ضربدر نزدم نمیره … دیگه نمیتونم مطبه رو انتخاب کنم». پنجره‌ی
+  // «انتخاب مرکز درمانی» در درختِ React داخلِ لینکِ همین کادر است: کلیکِ هر مرکز به onClickِ لینک هم می‌رسید و Next به پروفایل
+  // می‌رفت و رفتن به نوبت‌گیری را قطع می‌کرد (دکمه‌ها هم «مشغول» می‌ماندند). کلیک‌های پنجره همین‌جا می‌ایستند؛ کدِ آقای قانع دست نخورده.
+  const inPersonTap = bookingTap ? (
+    <span className="contents" onClick={event => event.stopPropagation()}>
+      <BookingTapMark slug={slug} />
+    </span>
+  ) : null;
   const vppBox = bookingTap ? ' vpp-box' : '';
   // محمد 2026-11-09: کوتاه‌تر؛ «چت و تماس» سمتِ راستِ کادر. ردیف ۱: تیتر … قیمت + دکمه. ردیف ۲: چت/تماس … «آنلاین: …».
   const renderOnlineRow = (timeUnderTitle: boolean) => (
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-[10px] px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-lg px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -720,7 +758,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(inPerson?.url)}
       onClick={go(inPerson)}
-      className={`block rounded-[10px] px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+      className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
     >
       {inPersonTap}
       <div className="flex items-center justify-between gap-2">
@@ -766,7 +804,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-[10px] px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
+            className={`rounded-lg px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -780,7 +818,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-[10px] px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+            className={`rounded-lg px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -808,7 +846,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           href={viewPageLink({ slug, url: props.url }) ?? profileHref}
           target="_blank"
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
-          className={`rounded-[10px] p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-lg p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
             {titleLabel(<User className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:419px)]:hidden" strokeWidth={2} />, 'مشاهده صفحه')}
@@ -822,7 +860,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           target="_blank"
           rel="noopener"
           onClick={() => props.eventTrigger?.('action-button', `risman_${btnText}`)}
-          className={`rounded-[10px] p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-lg p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
             <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] min-w-0">
@@ -849,7 +887,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         <Link
           href={cleanLink(info?.url)}
           onClick={go(info)}
-          className={`block rounded-[10px] px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
+          className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-2">
             {titleLabel(
@@ -879,7 +917,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-[14px] p-3.5 md:h-full ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
@@ -924,9 +962,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   )}
                 </div>
 
-                {/* تیک آبی فقط برای پزشک تأییدشده */}
+                {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
+                    مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
                 {props.avatarVerifiedTick && (
-                  <span className="absolute bottom-0 left-0 w-4 h-4 rounded-full bg-[#2b7fff] text-white flex items-center justify-center border-2 border-white">
+                  <span className="absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full bg-[#2b7fff] text-white flex items-center justify-center border-2 border-white">
                     {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                     <svg
                       viewBox="0 0 12 12"
@@ -977,8 +1016,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                     <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
                       {hasRating && (
                         <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
-                          {/* محمد: «اون ستاره … یکم پایینه». خطِ ۱۶px + ۱٫۵px بالا: مرکزِ ستاره تا ۰٫۱۳px روی مرکزِ رقم‌ها (موبایل و دسکتاپ، سنجیده) */}
-                          <Star className="w-3 h-3 text-[#EAB308] -translate-y-[1.5px]" fill="#EAB308" />
+                          {/* محمد: «اون ستاره … یکم پایینه» (دوباره 2026-11-09). مرکزِ جرمِ جوهرِ ستاره در برابرِ بدنه‌ی رقم‌ها (بی «٫»)،
+                              سنجیده با پیکسل (`_cardcmp/starink.cjs`): با ۱٫۵px ستاره ۱٫۱px (موبایل) و ۰٫۵px (دسکتاپ) پایین‌تر بود. */}
+                          <Star className="w-3 h-3 text-[#EAB308] -translate-y-[2.5px] md:-translate-y-[2px]" fill="#EAB308" />
                           <span className="text-[#0f172b] font-extrabold text-[11px] md:text-[12px]">{ratingText(props.satisfactionPercent)}</span>
                           <span className="text-[#62748e] font-normal text-[10px] md:text-[11px]">({toFaDigits(String(props.rateCount))} نظر)</span>
                         </div>
@@ -990,7 +1030,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                           <React.Fragment key={trait.text}>
                             {(hasRating || index > 0) && <span className="text-[#cad5e2] shrink-0">•</span>}
 
-                            {isIconOnlyTraits ? (
+                            {/* برچسبِ ناآشنا (مثلاً «فعال شدن نوبت از فردا») معنایش از آیکون پیدا نیست: آیکون + متن */}
+                            {isIconOnlyTraits && trait.known ? (
                               <button
                                 type="button"
                                 aria-label={trait.text}
@@ -1004,9 +1045,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                   if (row) setTraitTip({ x: own.left + own.width / 2 - row.left, w: row.width });
                                   toggleTip(tipKey)(event);
                                 }}
-                                // محمد 2026-11-09: «رنگ بج هارو بردار بدون رنگ باشه ولی ایکون ها درست باشن». همان سه نشانه
-                                // (مدال، لبخند، برق)، همه خاکستریِ خنثی.
-                                className="inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors cursor-pointer ring-1 ring-inset bg-[#f1f5f9] text-[#62748e] ring-[#e2e8f0] hover:bg-[#e2e8f0] hover:text-[#314158]"
+                                // محمد 2026-11-09: «رنگ بج هارو بردار بدون رنگ باشه ولی ایکون ها درست باشن» و «بج ها بک گراند
+                                // دارن بکگراندشو پاک کن». فقط خودِ نشانه، خاکستریِ خنثی؛ سطحِ لمس بزرگ‌تر از آیکون.
+                                className="relative inline-flex items-center justify-center w-4 h-5 shrink-0 transition-colors cursor-pointer text-[#62748e] hover:text-[#314158] before:absolute before:-inset-1.5 before:content-['']"
                               >
                                 <TraitGlyph icon={trait.icon} />
                               </button>
@@ -1082,6 +1123,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 };
 
 /** While risman answers, the boxes' place is held (the current card shows a shimmer there too). */
-export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-[10px] bg-[#f1f5f9] animate-pulse" aria-hidden />;
+export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-lg bg-[#f1f5f9] animate-pulse" aria-hidden />;
 
 export default DoctorCardV2;
