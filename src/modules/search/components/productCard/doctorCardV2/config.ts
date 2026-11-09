@@ -9,7 +9,9 @@ import { useEffect, useState } from 'react';
  *   icon = «حالت ۱ - ب»: همان برچسب‌ها فقط با آیکون (لمس = نامِ برچسب)
  * هر پزشکی که این‌جا نیست، یا کارتش دو دکمه‌ی «ویزیت آنلاین» + «نوبت‌دهی» ندارد، همان کارتِ قبلی را می‌بیند.
  */
-export type DoctorCardV2Variant = 'text' | 'icon';
+// 'icon' = طرحِ اول (ویزیت آنلاین و حضوری کنارِ هم)، 'stack' = طرحِ دوم (دو کارتِ افقیِ زیرِ هم)؛ هر دو با برچسبِ آیکونی.
+// 'text' = طرحِ اول با برچسبِ متنی. محمد 2026-11-09: «پیشفرض بج هارو … همون ایکون ها … دوتا طرح … کاملا جدا».
+export type DoctorCardV2Variant = 'text' | 'icon' | 'stack';
 
 // محمد 2026-11-09: «هیچکسی این رو نبینه … فقط خودمون و هرکسی که بخواد» — هیچ پزشکی برای همه روشن نیست؛ فقط فلگِ مرورگر.
 // روشن‌کردن برای یک پزشک (همه‌ی بازدیدکننده‌هایش می‌بینند) تصمیمِ جدای محمد است.
@@ -35,8 +37,8 @@ export const doctorCardV2Variant = (slug?: string | null): DoctorCardV2Variant |
 };
 
 /**
- * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=text` (or `icon`, or
- * `1` = text) on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
+ * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=1` (= `icon`, design 1),
+ * `=2` (= `stack`, design 2) or `=text` on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
  * after mount, so the server render and everyone else's page stay exactly as before.
  */
 const FLAG_KEY = 'doctor_card_v2';
@@ -51,10 +53,10 @@ export const readDoctorCardV2Flag = (
     if (m && storage) {
       const v = decodeURIComponent(m[1]);
       if (v === '0' || v === 'off') storage.removeItem(FLAG_KEY);
-      else storage.setItem(FLAG_KEY, v === 'icon' ? 'icon' : 'text');
+      else storage.setItem(FLAG_KEY, v === 'text' ? 'text' : v === '2' || v === 'stack' ? 'stack' : 'icon');
     }
     const stored = storage?.getItem(FLAG_KEY);
-    return stored === 'icon' || stored === 'text' ? stored : null;
+    return stored === 'icon' || stored === 'text' || stored === 'stack' ? stored : null;
   } catch {
     return null;
   }

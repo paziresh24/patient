@@ -77,12 +77,12 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
 
   it('?doctor_card_v2=1 turns it on, it stays on without the parameter, and ?doctor_card_v2=0 turns it off for good', async () => {
     setSearch('?doctor_card_v2=1');
-    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('text');
-    expect(window.localStorage.getItem('doctor_card_v2')).toBe('text');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
+    expect(window.localStorage.getItem('doctor_card_v2')).toBe('icon');
 
     __resetDoctorCardV2Flag();
     setSearch('');
-    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('text');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
 
     __resetDoctorCardV2Flag();
     setSearch('?doctor_card_v2=0');

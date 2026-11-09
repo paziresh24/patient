@@ -135,7 +135,10 @@ describe('doctorCardV2 config', () => {
     expect(readDoctorCardV2Flag('', storage)).toBeNull();
     expect(readDoctorCardV2Flag('?doctor_card_v2=icon', storage)).toBe('icon');
     expect(readDoctorCardV2Flag('?q=1', storage)).toBe('icon');
-    expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('text');
+    // owner 2026-11-09: icons by default; «2» is the second design (stacked boxes); «text» stays available
+    expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('icon');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=2', storage)).toBe('stack');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=text', storage)).toBe('text');
     expect(readDoctorCardV2Flag('?doctor_card_v2=0', storage)).toBeNull();
   });
 });
@@ -321,14 +324,29 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByText(/سامانه دکترتو|انتقال به وب‌سایت خارجی|بیوگرافی و نظرات بیماران/)).toBeNull();
   });
 
-  it('phone booking: one box «نوبت‌دهی تلفنی» with the card own link, first turn and short address; no sample price', () => {
-    const phone = [{ title: 'نوبت دهی تلفنی', outline: true, top_title: '<span>اولین نوبت: <b>فردا</b></span>', url: '/dr/dr-a/' }];
+  it('phone booking shows the «more info» box (owner: it will go away), with the card own link; no sample price', () => {
+    const phone = [{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/dr-a/' }];
     const { container } = render(<DoctorCardV2 {...baseProps} kind="phone" actionButtons={phone} pricePreview />);
-    expect(screen.getByText('نوبت‌دهی تلفنی')).toBeInTheDocument();
+    expect(screen.getByText('آدرس و اطلاعات بیشتر')).toBeInTheDocument();
+    expect(screen.getByText('تلفن و ساعت کاری')).toBeInTheDocument();
     expect(screen.queryByText('ویزیت حضوری')).toBeNull();
-    expect(screen.getByText('فردا')).toBeInTheDocument();
-    expect(container.querySelector('a[href="/dr/dr-a/"].vpp-box')).toBeNull();
+    expect(container.querySelector('a[href^="/dr/dr-a"]')).not.toBeNull();
+    expect(container.querySelector('.vpp-box')).toBeNull();
     expect(screen.queryByText('تومان')).toBeNull();
+  });
+
+  it('design 2 (stack): online and in-person are two separate full-width boxes, online first', () => {
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
+    const boxes = Array.from(container.querySelectorAll('a.block.rounded-2xl')).map(a => a.textContent ?? '');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toContain('ویزیت آنلاین');
+    expect(boxes[1]).toContain('ویزیت حضوری');
+    expect(container.querySelector('.grid-cols-2')).toBeNull();
+  });
+
+  it('design 1 keeps online and in-person side by side', () => {
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="icon" />);
+    expect(container.querySelector('.grid-cols-2')).not.toBeNull();
   });
 
   it('state 6 (no booking): one info box', () => {
