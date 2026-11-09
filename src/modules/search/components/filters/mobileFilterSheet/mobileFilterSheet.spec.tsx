@@ -1,8 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 
 const handleChange = jest.fn();
 const removeFilter = jest.fn();
 let selected: Record<string, string> = {};
+let mockSelectedCategory: any;
 
 jest.mock('next/dynamic', () => () => () => null);
 jest.mock('next/link', () => ({ children, href, ...rest }: any) => <a href={href}>{children}</a>);
@@ -11,7 +12,9 @@ jest.mock('@/modules/search/hooks/useSearch', () => ({
   useSearch: () => ({
     total: 1075,
     isLoading: false,
-    selectedCategory: undefined,
+    get selectedCategory() {
+      return mockSelectedCategory;
+    },
     selectedSubCategory: undefined,
     categories: [
       {
@@ -128,5 +131,19 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
     expect(singleFilterTitle('category')).toBe('تخصص‌ها');
     expect(singleFilterTitle('freeturn')).toBe('اولین نوبت خالی');
     expect(singleFilterTitle('gender', [{ name: 'gender', title: 'جنسیت پزشک' }])).toBe('جنسیت پزشک');
+  });
+
+  it('scrolls the current specialty into view so its sub-specialties are visible', () => {
+    jest.useFakeTimers();
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    mockSelectedCategory = { title: 'پوست و مو', value: 'dermatology', url: '/s/tehran/dermatology/' };
+    render(<MobileFilterSingle name="category" onClose={jest.fn()} />);
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect((scrollIntoView.mock.instances[0] as HTMLElement).id).toBe('fs-cat-dermatology');
+    mockSelectedCategory = undefined;
+    jest.useRealTimers();
   });
 });
