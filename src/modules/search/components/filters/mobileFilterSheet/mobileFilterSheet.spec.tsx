@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 const handleChange = jest.fn();
 const removeFilter = jest.fn();
@@ -31,7 +31,7 @@ jest.mock('@/modules/search/hooks/useSearch', () => ({
   }),
 }));
 
-import MobileFilterSheet from './index';
+import MobileFilterSheet, { MobileFilterSingle, singleFilterTitle } from './index';
 
 describe('MobileFilterSheet', () => {
   beforeEach(() => {
@@ -75,19 +75,6 @@ describe('MobileFilterSheet', () => {
     expect((screen.getByText('همه پوست و مو').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/s/tehran/dermatology/');
   });
 
-  it('a tapped top chip scrolls the sheet to its section', () => {
-    jest.useFakeTimers();
-    const scrollIntoView = jest.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} focus={{ name: 'gender', n: 1 }} />);
-    act(() => {
-      jest.advanceTimersByTime(400);
-    });
-    expect(scrollIntoView).toHaveBeenCalled();
-    expect((scrollIntoView.mock.instances[0] as HTMLElement).id).toBe('fs-gender');
-    jest.useRealTimers();
-  });
-
   it('wires the footer buttons', () => {
     const onClose = jest.fn();
     const onRemoveAll = jest.fn();
@@ -96,5 +83,50 @@ describe('MobileFilterSheet', () => {
     expect(onClose).toHaveBeenCalled();
     fireEvent.click(screen.getByText('حذف تمام فیلترها'));
     expect(onRemoveAll).toHaveBeenCalled();
+  });
+});
+
+describe('MobileFilterSingle (what a top chip opens)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    selected = {};
+  });
+
+  it('shows only the tapped filter, not the whole list', () => {
+    render(<MobileFilterSingle name="gender" onClose={jest.fn()} />);
+    expect(screen.getByText('پزشک خانم')).toBeTruthy();
+    expect(screen.queryByText('همه درجات')).toBeNull();
+    expect(screen.queryByText('فلوشیپ')).toBeNull();
+    expect(screen.queryByTestId('mobile-filter-sheet')).toBeNull();
+  });
+
+  it('a choice applies the filter and closes the small sheet', () => {
+    const onClose = jest.fn();
+    render(<MobileFilterSingle name="degree" onClose={onClose} />);
+    fireEvent.click(screen.getByText('فلوشیپ'));
+    expect(handleChange).toHaveBeenCalledWith('degree', 'فلوشیپ');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('«همه» clears the filter and closes', () => {
+    const onClose = jest.fn();
+    selected = { turn_type: 'consult' };
+    render(<MobileFilterSingle name="turn_type" onClose={onClose} />);
+    fireEvent.click(screen.getByText('همه خدمات'));
+    expect(removeFilter).toHaveBeenCalledWith('turn_type');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('specialty chip lists every specialty right away and opens sub-specialties under the tapped one', () => {
+    render(<MobileFilterSingle name="category" onClose={jest.fn()} />);
+    expect(screen.getByText('قلب و عروق')).toBeTruthy();
+    fireEvent.click(screen.getByText('پوست و مو'));
+    expect(screen.getByText('بیماریهای پوست')).toBeTruthy();
+  });
+
+  it('titles the small sheet', () => {
+    expect(singleFilterTitle('category')).toBe('تخصص‌ها');
+    expect(singleFilterTitle('freeturn')).toBe('اولین نوبت خالی');
+    expect(singleFilterTitle('gender', [{ name: 'gender', title: 'جنسیت پزشک' }])).toBe('جنسیت پزشک');
   });
 });
