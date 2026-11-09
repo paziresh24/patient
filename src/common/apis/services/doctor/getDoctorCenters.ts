@@ -39,19 +39,20 @@ export type GetDoctorCentersOptions = {
   onlyBookable?: boolean;
 };
 
-/** `center.type_id` of hospitals / clinics (offices are 1, the online-visit center is 3). */
-const HOSPITAL_TYPE_ID = 2;
+/** `center.type_id`: 1 = office (مطب), 2 = hospital, 3 = clinic. Offices are never hidden by this rule. */
+const HIDEABLE_CENTER_TYPE_IDS = [2, 3];
+/** The online-visit center (type 3 too) has its own visibility logic; it is never hidden by this rule. */
+const ONLINE_VISIT_CENTER_ID = '5532';
 
 /** drprofile answers 404 with this message when a center has no visit types (user_center_service rows) at all. */
 const NO_VISIT_TYPES_MESSAGE = 'No services found';
 
 /**
- * True only when drprofile confirms the doctor has NO visit types in this center.
- * Anything else — visit types that exist but are not bookable, a timeout, a 5xx, a malformed
- * body — is "not sure", and the center stays on the profile.
+ * Answer 1 (fresh, per center): drprofile says this center has NO visit types.
+ * Anything else — visit types that exist but are not bookable, a timeout, a 5xx, a malformed body — is "not sure".
  * A 404 here is an expected answer, so it must not reach the client's error logger.
  */
-const hasNoVisitTypes = async (slug: string, centerId: string): Promise<boolean> => {
+const centerHasNoVisitTypes = async (slug: string, centerId: string): Promise<boolean> => {
   try {
     const { status, data } = await drProfileClient.get(
       `/api/doctors/${encodeURIComponent(slug)}/centers/${encodeURIComponent(centerId)}/services`,
@@ -65,28 +66,51 @@ const hasNoVisitTypes = async (slug: string, centerId: string): Promise<boolean>
 };
 
 /**
- * A hospital / clinic the doctor has removed every visit type from must leave the profile.
- * Offices (type 1), the online center (type 3), and hospitals that still have any visit type
- * (bookable or not) or no work hours are never touched.
- *
- * Safety control: the "no visit types" answer is only believed when the lookup is proven to work for
- * this doctor, i.e. at least one of their centers does report bookable visit types. If none does, the
- * lookup may be broken for this profile (e.g. center ids that do not match user_center rows), and
- * hiding would wrongly empty the page — so nothing is hidden.
+ * Answer 2 (independent source): the ids of every center in which the doctor still has a visit type,
+ * read from drprofile's legacy services list (plain SQL by user_info, it does not share the center-id
+ * mapping of answer 1). null = not sure. The edge caches this URL for 24h, so a fresh query string is sent.
  */
-export const dropHospitalsWithoutVisitTypes = async (
+const centerIdsWithVisitTypes = async (slug: string): Promise<Set<string> | null> => {
+  try {
+    const { data } = await drProfileClient.get(`/api/doctors/${encodeURIComponent(slug)}/services-legacy`, {
+      timeout: 2000,
+      params: { x: Date.now().toString(36) },
+    });
+    if (!Array.isArray(data)) return null;
+    return new Set(data.map((row: any) => String(row?.center_id)));
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A hospital / clinic the doctor has removed every visit type from must leave the profile.
+ * Offices, the online-visit center, centers that still have any visit type (bookable or not),
+ * and centers without work hours are never touched. A center is hidden only when BOTH answers agree
+ * that it has no visit types; any doubt keeps it (= how the profile behaved before this rule).
+ */
+export const dropCentersWithoutVisitTypes = async (
   slug: string,
   centers: DoctorCentersResponse[],
 ): Promise<DoctorCentersResponse[]> => {
-  const candidates = centers.filter(center => center.type_id === HOSPITAL_TYPE_ID && center.has_bookable_services === false);
+  const candidates = centers.filter(
+    center =>
+      HIDEABLE_CENTER_TYPE_IDS.includes(center.type_id) &&
+      String(center.id) !== ONLINE_VISIT_CENTER_ID &&
+      center.has_bookable_services === false,
+  );
   if (candidates.length === 0) return centers;
-  if (!centers.some(center => center.has_bookable_services === true)) return centers;
 
-  const checks = await Promise.all(candidates.map(async center => ((await hasNoVisitTypes(slug, center.id)) ? center.id : null)));
-  const emptyCenterIds = new Set(checks.filter((id): id is string => id !== null));
+  const [verdicts, idsWithVisitTypes] = await Promise.all([
+    Promise.all(candidates.map(async center => ({ id: String(center.id), empty: await centerHasNoVisitTypes(slug, center.id) }))),
+    centerIdsWithVisitTypes(slug),
+  ]);
+  if (!idsWithVisitTypes) return centers;
+
+  const emptyCenterIds = new Set(verdicts.filter(v => v.empty && !idsWithVisitTypes.has(v.id)).map(v => v.id));
   if (emptyCenterIds.size === 0) return centers;
 
-  return centers.filter(center => !emptyCenterIds.has(center.id));
+  return centers.filter(center => !emptyCenterIds.has(String(center.id)));
 };
 
 export const getDoctorCenters = async (
@@ -110,7 +134,7 @@ export const getDoctorCenters = async (
     });
 
     if (!onlyBookable) {
-      return Array.isArray(data) ? dropHospitalsWithoutVisitTypes(slug, data) : [];
+      return Array.isArray(data) ? dropCentersWithoutVisitTypes(slug, data) : [];
     }
 
     return (Array.isArray(data) ? data : []).filter(center => center.has_bookable_services === true);
