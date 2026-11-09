@@ -73,6 +73,15 @@ async function loadPlusSdk(): Promise<PlusSdk> {
   return sdkLoadPromise;
 }
 
+/**
+ * The user id in an apigw `/v1/auth/me` answer. The real shape is `{ users: [{ id, ... }] }`; the flat shapes are
+ * kept for older gateways. Without the `users[0]` case every doctor looked logged out to Plus.
+ */
+export function userIdFromAuthMe(payload: any): string | null {
+  const id = payload?.users?.[0]?.id ?? payload?.id ?? payload?.user_id ?? payload?.user?.id ?? null;
+  return id == null || id === "" ? null : String(id);
+}
+
 async function resolveUserId(): Promise<string | null> {
   try {
     const response = await fetch(resolveAuthMeUrl(), {
@@ -80,9 +89,7 @@ async function resolveUserId(): Promise<string | null> {
       headers: { Accept: "application/json" }
     });
     if (!response.ok) return null;
-    const payload = await response.json();
-    const id = payload?.id ?? payload?.user_id ?? payload?.user?.id ?? null;
-    return id == null ? null : String(id);
+    return userIdFromAuthMe(await response.json());
   } catch {
     return null;
   }
