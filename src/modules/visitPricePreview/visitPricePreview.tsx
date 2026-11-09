@@ -941,6 +941,19 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
 
 /* ---------- after booking: receipt and «نوبت‌های من» ---------- */
 
+/**
+ * The receipt's «قوانین» list, preview only: the same refund lines the factor's «جزئیات» showed before paying
+ * (owner's wording), first, then the rules the receipt already had. Office-paid: only the extra-services line.
+ */
+export function useReceiptPreviewRules(slug: unknown, rules: string[] | undefined): string[] | undefined {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const { p, office } = factorContext(st, slug);
+  if (!on || !p) return rules;
+  const mine = office ? [EXTRA_SERVICES] : [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES];
+  return [...mine, ...(rules ?? [])];
+}
+
 /** The full-refund deadline as a real date and time («۱۷ آبان، ساعت ۱۴:۴۵»), or null without a visit time. */
 function refundDeadline(bookTime: unknown, hours: number): string | null {
   const t = Number(bookTime);

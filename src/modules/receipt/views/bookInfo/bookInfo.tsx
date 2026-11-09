@@ -3,7 +3,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import useCustomize from '@/common/hooks/useCustomize';
 import BaseRow from '@/modules/booking/components/baseRow/baseRow';
 import { CenterType } from '@/modules/myTurn/types/centerType';
-import { VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
+import { useReceiptPreviewRules, VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { VisitChannels } from '../../constants/onlineVisitChannels';
 import { turnDetailsData } from './turnDetails';
@@ -34,6 +34,8 @@ export const BookInfo = (props: PaymentDetailsProps) => {
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
   const messengerButtonType = useFeatureValue('receipt:messenger-button-type', 'OUTLINE');
   const isConsultReceipt = centerId === '5532';
+  // opt-in visit-price preview only: the factor's refund lines lead the in-person receipt's «قوانین»
+  const bookNotices = useReceiptPreviewRules(isConsultReceipt || turnData?.is_online_visit ? undefined : turnData?.doctor?.slug, turnData?.book_notices);
   const { customize } = useCustomize();
   const useChatLifecycleDuration = useFeatureIsOn('online-visit-chat-lifecycle-duration');
   // Prefer page-resolved doctor user_id; else bookId → appointment doctor; else slug (may be non-canonical).
@@ -142,7 +144,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
                           'در زمان نوبت با شما<b> تماس تلفنی</b> برقرار خواهد شد.',
                           ' در صورت نیاز، مستندات (آزمایش، نسخه، سونوگرافی) خود را در <b>پیام رسان مورد نظر پزشک</b> ارسال نمایید.',
                         ]
-                  : turnData.book_notices,
+                  : bookNotices,
               }),
             },
             centerType: turnData.is_online_visit ? CenterType.consult : CenterType.clinic,
