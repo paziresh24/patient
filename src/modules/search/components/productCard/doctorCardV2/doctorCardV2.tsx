@@ -22,6 +22,7 @@ import Link from 'next/link';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { compactTopTitle } from '../topTitle';
 import type { DoctorCardV2Variant } from './config';
+import { ensureDesktopGrid } from './desktopGrid';
 import {
   inPersonCenters,
   isExpertName,
@@ -326,6 +327,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // iOS Safari sends no document «click» for a tap on a plain element, so a press anywhere outside a tooltip or its
   // trigger closes it too (the trigger toggles it itself).
   const ownRoot = useRef<HTMLDivElement | null>(null);
+  useEffect(() => ensureDesktopGrid(), []);
   useEffect(() => {
     if (!openTip) return;
     const close = () => setOpenTip(null);
@@ -871,14 +873,16 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-[14px] p-3.5 md:p-3 ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-[14px] p-3.5 md:h-full ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
           ستونِ مشخصات (راست) + ستونِ نوبت‌گیری (چپ، عرضِ ثابت، خطِ جداکننده)؛ چیدمانِ کادرها در هر طرح همان خودش (کنارِ هم / زیرِ هم).
           `md:w-0`: ستونِ نتایجِ سایت عرضش را از حداقلِ محتوا می‌گیرد؛ بی آن، ردیف‌های یک‌خطیِ این ستون + ستونِ ۴۴۰px کلِ صفحه را پهن‌تر از دسکتاپ می‌کرد. */}
-      <div className="md:flex md:items-stretch md:gap-4">
-        <div className="md:w-0 md:flex-1 md:min-w-0 md:flex md:flex-col md:justify-center md:py-1 md:pl-1">
+      {/* محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم … هر ردیف 2 تا پزشک …
+          دیزاینش تقریبا مثل موبایل». در دسکتاپ کارت همان چیدمانِ موبایل را دارد و فهرستِ نتایج دوستونه می‌شود (`desktopGrid.ts`). */}
+      <div className="md:flex md:flex-col md:h-full">
+        <div className="min-w-0">
           {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
           <div className="relative">
             <div className="flex items-start gap-3 min-w-0">
@@ -1065,9 +1069,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {/* ۳. باکس‌های نوبت‌دهی بر اساسِ نوعِ خدمت */}
         <div
           className={
-            // محمد 2026-11-09: «دکستاپ هنوزم دیزاینش افتضاحه». به‌جای خطِ جداکننده و کادرهای معلق: یک پنلِ نوبت‌گیریِ یکپارچه
-            // (پس‌زمینه‌ی ملایم، تمامِ ارتفاعِ کارت) که کادرها رویش می‌نشینند؛ چیدمانِ کادرها همان طرحِ خودش (کنارِ هم / زیرِ هم).
-            `${stacked ? 'md:w-[340px]' : 'md:w-[430px]'} md:shrink-0 md:rounded-[10px] md:bg-[#f6f8fb] md:p-2.5 md:flex md:flex-col md:justify-center md:[&>div]:mt-0`
+            // در کارتِ مربعیِ دسکتاپ کادرها پایینِ کارت می‌نشینند تا دو کارتِ یک ردیف هم‌تراز باشند.
+            'md:mt-auto'
           }
         >
           {props.boxesLoading ? <DoctorCardV2BoxesSkeleton /> : boxes}
