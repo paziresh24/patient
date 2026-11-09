@@ -378,9 +378,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {short.cut && (
             <span
               aria-hidden
-              className="shrink-0 inline-flex items-center justify-center h-3.5 px-1 rounded-full bg-[#f1f5f9] text-[#62748e] text-[10px] leading-none tracking-[1px]"
+              // محمد 2026-11-09: «سه نقطه مینی‌مال تر و بهتر، الان یکم کجه». سه نقطه‌ی هندسی (نه نویسه‌ی «⋯» که در فونتِ سایت
+              // بالاتر از وسط می‌نشیند)، دقیقاً وسطِ یک قرصِ کمرنگ.
+              data-address-more=""
+              className="shrink-0 inline-flex items-center justify-center gap-[2px] h-3 px-[4px] rounded-full bg-[#f1f5f9] text-[#90a1b9] group-hover:text-[#62748e] transition-colors"
             >
-              ⋯
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
+              <i className="block w-[3px] h-[3px] rounded-full bg-current" />
             </span>
           )}
         </span>
