@@ -310,6 +310,8 @@ export interface DoctorCardV2Props {
   inPersonView?: boolean;
   /** «پیش‌نمایشِ قیمت» روشن است: ردیفِ قیمتِ حضوری با عددهای نمونه و بیمه‌ی خودِ بیننده */
   pricePreview?: boolean;
+  /** نسخه‌ی واقعی برای rollout: فقط داده‌ی جستجو؛ بی قیمتِ نمونه، بی تخفیف، بی «اولین نوبت: نامشخص». */
+  live?: boolean;
   viewerIns?: PersonIns;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
@@ -391,7 +393,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     : props.presence?.presence?.online
     ? { label: '', value: LIVE }
     : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آخرین بازدید: ', value: props.presence?.resolved ? UNKNOWN : '…' };
-  const inPersonTime = splitTopTitle(inPerson?.top_title) ?? { label: 'اولین نوبت: ', value: UNKNOWN };
+  // نسخه‌ی واقعی (`?doctor_card_live=`، محمد 2026-11-09): «چیزی به نام نامشخص نداریم … برای ویزیت حضوری». نوبتِ خالی هست ⇒
+  // همان «اولین نوبت: …» جستجو؛ نیست ⇒ ردیف اصلاً نیست. «تکمیل نوبت» نمی‌آید: در داده‌ی جستجو پزشکی که نوبتش پر شده
+  // با پزشکی که نوبت‌دهیِ اینترنتیِ حضوری ندارد یکی است (هر دو top_title خالی و presence_freeturn=null) و API تازه‌ای صدا نمی‌زنیم.
+  const inPersonTime = splitTopTitle(inPerson?.top_title) ?? (props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
   const timeValueClass = (value: string, known: string) =>
     value === UNKNOWN || value === '…' ? 'text-[#90a1b9] font-medium' : value === LIVE ? 'text-[#059669] font-semibold' : known;
   // نقطه‌ی سبز فقط وقتی پزشک همین حالا آنلاین است
