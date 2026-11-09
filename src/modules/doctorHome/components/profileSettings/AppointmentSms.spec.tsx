@@ -109,6 +109,15 @@ test('switching a message on saves its default text; off deletes it', async () =
   await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
 });
 
+test('switching a message on shows no price note (the SMS is free for the doctor now)', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
+  await waitFor(() => expect(mockSave).toHaveBeenCalled());
+  expect(screen.queryByText(/هزینهٔ هر پیامک/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/تومان/)).not.toBeInTheDocument();
+  expect(screen.queryByText('پیامک فعال شد')).not.toBeInTheDocument();
+});
+
 test('a new rule saves event, receiver, text and attachments', async () => {
   mockQuery = { sms: 'new' };
   renderSection();
