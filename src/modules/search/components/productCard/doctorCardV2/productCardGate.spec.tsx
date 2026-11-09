@@ -124,6 +124,23 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(off).not.toContain('data-doctor-card-v2');
   });
 
+  it("Mr. Ghane's visit-price preview link (?visit_price_preview=1) shows the new card, icon variant; without it nothing changes", async () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
+    window.localStorage.removeItem('visit_price_preview');
+    document.cookie = 'visit_price_preview=; path=/; max-age=0';
+    const c = await rendered(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
+    await settle();
+    expect(v2(c)).toBeNull();
+  });
+
+  it('in the preview the in-person box keeps the preview booking tap (skips the profile)', async () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    const c = await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
+    expect(c.querySelectorAll('.vpp-box')).toHaveLength(1);
+    window.localStorage.removeItem('visit_price_preview');
+  });
+
   it('expert state comes from the «کارشناس» name, not from a filled booking button', async () => {
     on();
     const filled = [BOTH[0], { ...BOTH[1], outline: false }];

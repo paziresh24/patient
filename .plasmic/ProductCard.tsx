@@ -55,10 +55,11 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
   const pricePreviewOn = useClientFlag();
   const viewerIns = useViewerIns();
-  // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2= (off for everyone else).
+  // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2=, or Mr. Ghane's visit-price preview
+  // (?visit_price_preview=1, icon variant; Mohammad 2026-11-09: «نسخه با آیکون رو بفرست روی لینک اون»). Off for everyone else.
   // Every hook runs here, before the early returns below.
   const v2Flag = useDoctorCardV2Flag();
-  const v2Variant = doctorCardV2Variant(slug) ?? v2Flag;
+  const v2Variant = doctorCardV2Variant(slug) ?? v2Flag ?? (pricePreviewOn ? "icon" : null);
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);

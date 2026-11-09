@@ -21,8 +21,8 @@ export interface DoctorCardV2Center {
 
 /* ---------- کدام حالتِ طرح ---------- */
 
-/** حالت‌های طرح: ۱ both · ۲ online_only · ۳ clinic · ۴ hospital · ۵ external · ۶ no_booking · ۷ expert_both. */
-export type DoctorCardV2Kind = 'both' | 'expert_both' | 'online_only' | 'clinic' | 'hospital' | 'external' | 'no_booking';
+/** حالت‌های طرح: ۱ both · ۲ online_only · ۳ clinic · ۴ hospital · ۵ external · ۶ no_booking · ۷ expert_both · phone (نوبت‌دهیِ تلفنی، وقتی ریسمان پزشک را در سامانه‌ی دیگری نمی‌شناسد). */
+export type DoctorCardV2Kind = 'both' | 'expert_both' | 'online_only' | 'clinic' | 'hospital' | 'phone' | 'external' | 'no_booking';
 
 const ONLINE_TITLE = 'ویزیت آنلاین';
 export const isOnline = (a?: DoctorCardV2Action) => a?.title === ONLINE_TITLE;
@@ -60,6 +60,7 @@ export const cardKind = (
   if (isOnline(a)) return 'online_only';
   if (isInfoOnly(a)) return 'no_booking';
   if (isInPersonBooking(a)) return isHospitalOnly(centers) ? 'hospital' : 'clinic';
+  if (isPhoneBooking(a)) return 'phone';
   return null;
 };
 

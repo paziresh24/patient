@@ -21,7 +21,7 @@ import {
 
 jest.mock('next/dynamic', () => ({
   __esModule: true,
-  default: (_loader: unknown, opts: { loading: () => unknown }) => opts.loading,
+  default: (_loader: unknown, opts?: { loading?: () => unknown }) => opts?.loading ?? (() => null),
 }));
 
 const BOTH = [
@@ -83,10 +83,13 @@ describe('doctorCardV2 config', () => {
     expect(cardKind([office], clinic)).toBe('clinic');
     expect(cardKind([office], hospital)).toBe('hospital');
     expect(cardKind([{ title: 'آدرس و اطلاعات بیشتر', outline: true, url: '/dr/x/' }])).toBe('no_booking');
-    expect(cardKind([{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/x/' }])).toBeNull();
     expect(cardKind([{ title: 'مشاهده صفحه', url: '/x' }, BOTH[1]])).toBeNull();
     expect(cardKind([{ ...BOTH[0], url: '' }])).toBeNull();
     expect(cardKind(undefined)).toBeNull();
+  });
+
+  it('phone booking (risman does not know the doctor) is its own state', () => {
+    expect(cardKind([{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/x/' }])).toBe('phone');
   });
 
   it('external booking is asked exactly when the current card asks risman', () => {
@@ -316,6 +319,16 @@ describe('DoctorCardV2 states', () => {
     // owner 2026-11-09: under the platform only «اولین نوبت»; the other texts are gone
     expect(screen.getByText('امروز')).toBeInTheDocument();
     expect(screen.queryByText(/سامانه دکترتو|انتقال به وب‌سایت خارجی|بیوگرافی و نظرات بیماران/)).toBeNull();
+  });
+
+  it('phone booking: one box «نوبت‌دهی تلفنی» with the card own link, first turn and short address; no sample price', () => {
+    const phone = [{ title: 'نوبت دهی تلفنی', outline: true, top_title: '<span>اولین نوبت: <b>فردا</b></span>', url: '/dr/dr-a/' }];
+    const { container } = render(<DoctorCardV2 {...baseProps} kind="phone" actionButtons={phone} pricePreview />);
+    expect(screen.getByText('نوبت‌دهی تلفنی')).toBeInTheDocument();
+    expect(screen.queryByText('ویزیت حضوری')).toBeNull();
+    expect(screen.getByText('فردا')).toBeInTheDocument();
+    expect(container.querySelector('a[href="/dr/dr-a/"].vpp-box')).toBeNull();
+    expect(screen.queryByText('تومان')).toBeNull();
   });
 
   it('state 6 (no booking): one info box', () => {
