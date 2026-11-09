@@ -603,7 +603,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </Link>
   );
 
-  const gap = 'grid grid-cols-2 gap-2 md:gap-3 mt-2';
+  const wide = variant === 'wide';
+  // طرحِ سوم: در پنلِ باریکِ دسکتاپ دو باکسِ نوبتِ خارجی هم زیرِ هم
+  const gap = `grid grid-cols-2 gap-2 md:gap-3 mt-2${wide ? ' md:grid-cols-1 md:gap-2' : ''}`;
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   const inPersonTap = props.pricePreview ? <BookingTapMark slug={slug} /> : null;
@@ -667,7 +669,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   let boxes: React.ReactNode = null;
 
-  if ((kind === 'both' || kind === 'expert_both') && variant === 'stack') {
+  if ((kind === 'both' || kind === 'expert_both') && (variant === 'stack' || wide)) {
     // طرحِ دوم (محمد 2026-11-09): دو کارتِ افقیِ جدا، اول ویزیت آنلاین و زیرش ویزیت حضوری — همان باکس‌های تکِ طرحِ اول
     boxes = (
       <div className="mt-2 flex flex-col gap-2">
@@ -798,175 +800,188 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-card-v2-kind={kind}
       className={`w-full bg-white rounded-3xl p-3 md:p-4 ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
-      {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
-      <div className="relative">
-        <div className="flex items-start gap-3 min-w-0">
-          {/* آواتار پزشک */}
-          <Link
-            href={profileHref}
-            title={props.url?.title}
-            target={props.url?.openInNewTab}
-            // same call as the current card: element name only
-            onClick={() => (props.eventTrigger as ((name: string) => void) | undefined)?.('avatar')}
-            className="relative shrink-0 block"
-          >
-            <div
-              className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
-                props.avatarVerifiedTick
-                  ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
-                  : 'border border-[#e2e8f0] bg-[#f8fafc]'
-              }`}
-            >
-              {avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatar}
-                  alt={props.avatarAltText ?? ''}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-full h-full rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#90a1b9]">
-                  <User className="w-7 h-7" strokeWidth={1.5} />
-                </div>
-              )}
-            </div>
-
-            {/* تیک آبی فقط برای پزشک تأییدشده */}
-            {props.avatarVerifiedTick && (
-              <span
-                className={`absolute bottom-0 left-0 w-[18px] h-[18px] md:w-5 md:h-5 rounded-full bg-[#2b7fff] text-white flex items-center justify-center ring-2 ring-white ${SHADOW_XS}`}
+      {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
+      <div className={wide ? 'md:flex md:items-stretch md:gap-5' : ''}>
+        <div className={wide ? 'md:flex-1 md:min-w-0 md:flex md:flex-col md:justify-center md:py-1' : ''}>
+          {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
+          <div className="relative">
+            <div className="flex items-start gap-3 min-w-0">
+              {/* آواتار پزشک */}
+              <Link
+                href={profileHref}
+                title={props.url?.title}
+                target={props.url?.openInNewTab}
+                // same call as the current card: element name only
+                onClick={() => (props.eventTrigger as ((name: string) => void) | undefined)?.('avatar')}
+                className="relative shrink-0 block"
               >
-                {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
-                <svg
-                  viewBox="0 0 12 12"
-                  className="w-2.5 h-2.5 md:w-[11px] md:h-[11px]"
-                  aria-hidden
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+                <div
+                  className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
+                    props.avatarVerifiedTick
+                      ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
+                      : 'border border-[#e2e8f0] bg-[#f8fafc]'
+                  }`}
                 >
-                  <path d="M2.5 6.3l2.3 2.2 4.7-4.9" />
-                </svg>
-              </span>
-            )}
-          </Link>
-
-          {/* نام، تخصص و سطر امتیاز */}
-          <div className="min-w-0 flex-1">
-            <Link
-              href={profileHref}
-              title={props.url?.title}
-              target={props.url?.openInNewTab}
-              onClick={() => props.eventTrigger?.('title', props.title ?? '')}
-              className="block"
-            >
-              <h3 className="font-black text-[#0f172b] text-[15px] md:text-[16px] leading-tight truncate pl-14">{name}</h3>
-            </Link>
-
-            {specialties.length > 1 ? (
-              <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] text-[#45556c] font-medium">
-                <span>{specialties[0]}</span>
-                {specialties.slice(1).map((specialty, index) => (
-                  <React.Fragment key={`${specialty}-${index}`}>
-                    <span className="text-[#cad5e2] shrink-0">•</span>
-                    <span className="text-[#62748e] shrink-0">{specialty}</span>
-                  </React.Fragment>
-                ))}
-              </ScrollRow>
-            ) : specialties.length === 1 ? (
-              <p className="text-[11.5px] text-[#45556c] font-medium mt-1 truncate">{specialties[0]}</p>
-            ) : null}
-
-            {/* سطر امتیاز و ویژگی‌ها */}
-            {(hasRating || traits.length > 0) && (
-              <div className="relative mt-1.5">
-                <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
-                  {hasRating && (
-                    <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
-                      {/* محمد: «اون ستاره … یکم پایینه». خطِ ۱۶px + ۱٫۵px بالا: مرکزِ ستاره تا ۰٫۱۳px روی مرکزِ رقم‌ها (موبایل و دسکتاپ، سنجیده) */}
-                      <Star className="w-3 h-3 text-[#EAB308] -translate-y-[1.5px]" fill="#EAB308" />
-                      <span className="text-[#0f172b] font-extrabold text-[11px]">{ratingText(props.satisfactionPercent)}</span>
-                      <span className="text-[#62748e] font-normal text-[10px]">({toFaDigits(String(props.rateCount))} نظر)</span>
+                  {avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={avatar}
+                      alt={props.avatarAltText ?? ''}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#90a1b9]">
+                      <User className="w-7 h-7" strokeWidth={1.5} />
                     </div>
                   )}
+                </div>
 
-                  {traits.map((trait, index) => {
-                    const tipKey = `trait-${index}`;
-                    return (
-                      <React.Fragment key={trait.text}>
-                        {(hasRating || index > 0) && <span className="text-[#cad5e2] shrink-0">•</span>}
+                {/* تیک آبی فقط برای پزشک تأییدشده */}
+                {props.avatarVerifiedTick && (
+                  <span
+                    className={`absolute bottom-0 left-0 w-[18px] h-[18px] md:w-5 md:h-5 rounded-full bg-[#2b7fff] text-white flex items-center justify-center ring-2 ring-white ${SHADOW_XS}`}
+                  >
+                    {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
+                    <svg
+                      viewBox="0 0 12 12"
+                      className="w-2.5 h-2.5 md:w-[11px] md:h-[11px]"
+                      aria-hidden
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M2.5 6.3l2.3 2.2 4.7-4.9" />
+                    </svg>
+                  </span>
+                )}
+              </Link>
 
-                        {isIconOnlyTraits ? (
-                          <button
-                            type="button"
-                            aria-label={trait.text}
-                            data-card-tip=""
-                            onClick={toggleTip(tipKey)}
-                            className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0cc] text-[#45556c] shrink-0 transition-colors cursor-pointer"
-                          >
-                            {trait.icon === 'award' ? (
-                              <Award className="w-3 h-3" strokeWidth={2} />
-                            ) : trait.icon === 'friendly' ? (
-                              // محمد 2026-11-09: آیکون باید معنا را برساند؛ ساعت یعنی «معطلی/دیر». خوش‌برخورد = دستِ قلب‌دار، کمترین معطلی = برق (سریع)
-                              <HeartHandshake className="w-3 h-3" strokeWidth={2} />
-                            ) : (
-                              <Zap className="w-3 h-3" strokeWidth={2} />
-                            )}
-                          </button>
-                        ) : (
-                          <span className="text-[#62748e] font-medium shrink-0">{trait.text}</span>
-                        )}
+              {/* نام، تخصص و سطر امتیاز */}
+              <div className="min-w-0 flex-1">
+                <Link
+                  href={profileHref}
+                  title={props.url?.title}
+                  target={props.url?.openInNewTab}
+                  onClick={() => props.eventTrigger?.('title', props.title ?? '')}
+                  className="block"
+                >
+                  <h3 className="font-black text-[#0f172b] text-[15px] md:text-[16px] leading-tight truncate pl-14">{name}</h3>
+                </Link>
+
+                {specialties.length > 1 ? (
+                  <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] text-[#45556c] font-medium">
+                    <span>{specialties[0]}</span>
+                    {specialties.slice(1).map((specialty, index) => (
+                      <React.Fragment key={`${specialty}-${index}`}>
+                        <span className="text-[#cad5e2] shrink-0">•</span>
+                        <span className="text-[#62748e] shrink-0">{specialty}</span>
                       </React.Fragment>
-                    );
-                  })}
-                </ScrollRow>
+                    ))}
+                  </ScrollRow>
+                ) : specialties.length === 1 ? (
+                  <p className="text-[11.5px] text-[#45556c] font-medium mt-1 truncate">{specialties[0]}</p>
+                ) : null}
 
-                {isIconOnlyTraits &&
-                  traits.map((trait, index) =>
-                    openTip === `trait-${index}` ? (
-                      <div
-                        key={trait.text}
-                        data-card-tip=""
-                        onClick={event => event.stopPropagation()}
-                        className="absolute bottom-6 right-16 bg-[#0f172b] text-white rounded-lg px-2.5 py-1 text-[10px] font-medium shadow-lg z-50 whitespace-nowrap border border-[#314158]"
-                      >
-                        {trait.text}
-                      </div>
-                    ) : null,
-                  )}
+                {/* سطر امتیاز و ویژگی‌ها */}
+                {(hasRating || traits.length > 0) && (
+                  <div className="relative mt-1.5">
+                    <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
+                      {hasRating && (
+                        <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
+                          {/* محمد: «اون ستاره … یکم پایینه». خطِ ۱۶px + ۱٫۵px بالا: مرکزِ ستاره تا ۰٫۱۳px روی مرکزِ رقم‌ها (موبایل و دسکتاپ، سنجیده) */}
+                          <Star className="w-3 h-3 text-[#EAB308] -translate-y-[1.5px]" fill="#EAB308" />
+                          <span className="text-[#0f172b] font-extrabold text-[11px]">{ratingText(props.satisfactionPercent)}</span>
+                          <span className="text-[#62748e] font-normal text-[10px]">({toFaDigits(String(props.rateCount))} نظر)</span>
+                        </div>
+                      )}
+
+                      {traits.map((trait, index) => {
+                        const tipKey = `trait-${index}`;
+                        return (
+                          <React.Fragment key={trait.text}>
+                            {(hasRating || index > 0) && <span className="text-[#cad5e2] shrink-0">•</span>}
+
+                            {isIconOnlyTraits ? (
+                              <button
+                                type="button"
+                                aria-label={trait.text}
+                                data-card-tip=""
+                                onClick={toggleTip(tipKey)}
+                                className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0cc] text-[#45556c] shrink-0 transition-colors cursor-pointer"
+                              >
+                                {trait.icon === 'award' ? (
+                                  <Award className="w-3 h-3" strokeWidth={2} />
+                                ) : trait.icon === 'friendly' ? (
+                                  // محمد 2026-11-09: آیکون باید معنا را برساند؛ ساعت یعنی «معطلی/دیر». خوش‌برخورد = دستِ قلب‌دار، کمترین معطلی = برق (سریع)
+                                  <HeartHandshake className="w-3 h-3" strokeWidth={2} />
+                                ) : (
+                                  <Zap className="w-3 h-3" strokeWidth={2} />
+                                )}
+                              </button>
+                            ) : (
+                              <span className="text-[#62748e] font-medium shrink-0">{trait.text}</span>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </ScrollRow>
+
+                    {isIconOnlyTraits &&
+                      traits.map((trait, index) =>
+                        openTip === `trait-${index}` ? (
+                          <div
+                            key={trait.text}
+                            data-card-tip=""
+                            onClick={event => event.stopPropagation()}
+                            className="absolute bottom-6 right-16 bg-[#0f172b] text-white rounded-lg px-2.5 py-1 text-[10px] font-medium shadow-lg z-50 whitespace-nowrap border border-[#314158]"
+                          >
+                            {trait.text}
+                          </div>
+                        ) : null,
+                      )}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+
+            {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
+            <div className="absolute top-0 left-0">
+              <CardActionsV2 slug={slug} title={props.title} />
+            </div>
           </div>
+
+          {/* ۲. تگ‌های علائم و خدمات */}
+          {keywords.length > 0 && (
+            <div className="mt-2">
+              <ScrollRow className="flex items-center gap-1">
+                {keywords.map((keyword, index) => (
+                  <span
+                    key={`${keyword}-${index}`}
+                    className="px-2.5 py-0.5 rounded-lg bg-[#f1f5f9] text-[10px] text-[#314158] font-medium shrink-0"
+                  >
+                    {keyword}
+                  </span>
+                ))}
+              </ScrollRow>
+            </div>
+          )}
         </div>
 
-        {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
-        <div className="absolute top-0 left-0">
-          <CardActionsV2 slug={slug} title={props.title} />
+        {/* ۳. باکس‌های نوبت‌دهی بر اساسِ نوعِ خدمت */}
+        <div
+          className={
+            wide
+              ? 'md:w-[316px] md:shrink-0 md:border-r md:border-[#eef2f6] md:pr-5 md:flex md:flex-col md:justify-center md:[&>div]:mt-0'
+              : ''
+          }
+        >
+          {props.boxesLoading ? <DoctorCardV2BoxesSkeleton /> : boxes}
         </div>
       </div>
-
-      {/* ۲. تگ‌های علائم و خدمات */}
-      {keywords.length > 0 && (
-        <div className="mt-2">
-          <ScrollRow className="flex items-center gap-1">
-            {keywords.map((keyword, index) => (
-              <span
-                key={`${keyword}-${index}`}
-                className="px-2.5 py-0.5 rounded-lg bg-[#f1f5f9] text-[10px] text-[#314158] font-medium shrink-0"
-              >
-                {keyword}
-              </span>
-            ))}
-          </ScrollRow>
-        </div>
-      )}
-
-      {/* ۳. باکس‌های نوبت‌دهی بر اساسِ نوعِ خدمت */}
-      {props.boxesLoading ? <DoctorCardV2BoxesSkeleton /> : boxes}
     </div>
   );
 };

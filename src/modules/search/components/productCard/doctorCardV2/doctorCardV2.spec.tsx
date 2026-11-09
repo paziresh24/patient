@@ -138,6 +138,7 @@ describe('doctorCardV2 config', () => {
     // owner 2026-11-09: icons by default; «2» is the second design (stacked boxes); «text» stays available
     expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('icon');
     expect(readDoctorCardV2Flag('?doctor_card_v2=2', storage)).toBe('stack');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=3', storage)).toBe('wide');
     expect(readDoctorCardV2Flag('?doctor_card_v2=text', storage)).toBe('text');
     expect(readDoctorCardV2Flag('?doctor_card_v2=0', storage)).toBeNull();
   });
@@ -341,6 +342,15 @@ describe('DoctorCardV2 states', () => {
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     expect(boxes[1]).toContain('ویزیت حضوری');
+    expect(container.querySelector('.grid-cols-2')).toBeNull();
+  });
+
+  it('design 3 (wide): on desktop the details and a fixed booking panel sit side by side; boxes stacked inside it', () => {
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="wide" />);
+    expect(container.querySelector('.md\\:w-\\[316px\\]')).not.toBeNull();
+    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[316px\\] a.block.rounded-2xl')).map(a => a.textContent ?? '');
+    expect(boxes).toHaveLength(2);
+    expect(boxes[0]).toContain('ویزیت آنلاین');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
 
