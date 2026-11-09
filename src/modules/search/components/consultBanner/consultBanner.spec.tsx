@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import ConsultBanner from './consultBanner';
 
 let mockLive: {
@@ -61,16 +61,16 @@ describe('ConsultBanner hold (docs/performance.md §۳.۲۱)', () => {
   });
 });
 
-describe('ConsultBanner slim bar + dismiss (2026-10-31)', () => {
+describe('ConsultBanner slim bar, no close button (owner 2026-11-09)', () => {
   beforeEach(() => {
     document.cookie = 'closeConsultBanner=; max-age=0; path=/';
   });
 
-  it('is one slim line with the 2-minute promise and a close button', () => {
+  it('is one slim line with the 2-minute promise and no close button', () => {
     mockLive = { selectedCategory: heart, isConsult: false };
     render(<ConsultBanner />);
     expect(text()).toContain('گفتگوی فوری با پزشک در ۲ دقیقه');
-    expect(screen.getByRole('button', { name: 'بستن' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'بستن' })).toBeNull();
     expect(document.querySelector('img')).toBeNull();
   });
 
@@ -90,18 +90,10 @@ describe('ConsultBanner slim bar + dismiss (2026-10-31)', () => {
     expect(bar.className).toContain('border');
   });
 
-  it('the close button hides it and remembers for two months in a cookie, without opening the banner', () => {
+  it('shows again for a visitor who closed it under the old two-month cookie', () => {
+    document.cookie = 'closeConsultBanner=1; path=/';
     mockLive = { selectedCategory: heart, isConsult: false };
     render(<ConsultBanner />);
-    fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
-    expect(screen.queryByTestId('consult-banner')).toBeNull();
-    expect(document.cookie).toContain('closeConsultBanner=1');
-  });
-
-  it('does not show for a visitor who closed it before', () => {
-    document.cookie = 'closeConsultBanner=1; path=/';
-    mockLive = { selectedCategory: undefined, isConsult: false };
-    render(<ConsultBanner />);
-    expect(screen.queryByTestId('consult-banner')).toBeNull();
+    expect(screen.getByTestId('consult-banner')).toBeTruthy();
   });
 });

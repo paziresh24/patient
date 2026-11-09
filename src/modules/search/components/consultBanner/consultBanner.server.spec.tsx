@@ -19,7 +19,7 @@ describe('ConsultBanner on the server (DR-08 §۱۸ — it is an LCP candidate)'
     const html = renderToString(<ConsultBanner />);
     expect(html).toContain('data-testid="consult-banner"');
     expect(html).toContain('گفتگوی فوری با پزشک در ۲ دقیقه');
-    // the close state comes from a cookie that only exists in the browser: the server always renders the bar
-    expect(html).toContain('aria-label="بستن"');
+    // no close button since 2026-11-09 (owner): the bar cannot be hidden
+    expect(html).not.toContain('aria-label="بستن"');
   });
 });

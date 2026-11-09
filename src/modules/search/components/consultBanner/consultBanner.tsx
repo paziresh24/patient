@@ -10,8 +10,7 @@ import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import random from 'lodash/random';
-import { MouseEvent, useMemo, useRef } from 'react';
-import { useConsultBannerDismiss } from '../../hooks/useConsultBannerDismiss';
+import { useMemo, useRef } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
@@ -23,8 +22,9 @@ import { CONSULT_BANNER_COLORS } from './consultBannerColors';
  * with the list; otherwise it grew from the no-category shape by ~75px under the skeleton
  * (docs/performance.md §۳.۲۱).
  *
- * طراحی (۲۰۲۶-۱۰-۳۱): یک نوار باریک سبز با دکمهٔ «بستن»؛ بعد از بستن، دو ماه (کوکی) نشان داده نمی‌شود.
- * عکس گروه پزشکان و دو SVG بزرگ تلفن حذف شدند — ارتفاع از ~۱۳۰px به ~۴۰px رسید.
+ * طراحی (۲۰۲۶-۱۰-۳۱): یک نوار باریک سبز؛ عکس گروه پزشکان و دو SVG بزرگ تلفن حذف شدند — ارتفاع از ~۱۳۰px به ~۴۰px رسید.
+ * دکمهٔ «بستن» (کوکی دوماههٔ closeConsultBanner) ۲۰۲۶-۱۱-۰۹ به خواست owner برداشته شد: روزی ~۲هزار نفر می‌بستند
+ * (بیشتر از کسانی که رویش می‌زدند) و ورود به فهرستِ ویزیت آنلاین هفته‌ای ۵٪ افت کرد. کوکیِ قدیمی دیگر خوانده نمی‌شود.
  */
 export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const live = useSearchUtils();
@@ -36,7 +36,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const { isConsult, isInPersonView } = live;
   const { changeRoute } = useSearchRouting();
   const { handleOpen, handleClose, modalProps } = useModal();
-  const { dismissed, dismiss } = useConsultBannerDismiss();
 
   const categorySlug = selectedSubCategory?.value ?? selectedCategory?.value;
 
@@ -70,15 +69,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     handleOpen();
   };
 
-  const handleDismiss = (event: MouseEvent) => {
-    event.stopPropagation();
-    splunkInstance('search').sendEvent({
-      group: 'search_consult_banner',
-      type: 'search_consult_banner-dismiss',
-    });
-    dismiss();
-  };
-
   const handleClickDcotorCardDoctor = ({ url, doctor }: { url: string; doctor?: any }) => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
@@ -99,7 +89,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     handleClick();
   };
 
-  if (isConsult || isInPersonView || !shown.current || dismissed) return null;
+  if (isConsult || isInPersonView || !shown.current) return null;
 
   const hasCategory = !!selectedCategory?.title;
   const open = hasCategory ? handleOpenSubstituteDoctorModal : handleClick;
@@ -115,11 +105,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         style={{ color: CONSULT_BANNER_COLORS.text, backgroundColor: CONSULT_BANNER_COLORS.background, borderColor: CONSULT_BANNER_COLORS.border }}
         className="flex items-center gap-1.5 px-2 py-1.5 overflow-hidden border rounded-lg cursor-pointer"
       >
-        <button type="button" aria-label="بستن" onClick={handleDismiss} className="flex items-center justify-center w-6 h-6 shrink-0">
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-          </svg>
-        </button>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0">
           <path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.3A8.5 8.5 0 1 1 21 11.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
         </svg>
