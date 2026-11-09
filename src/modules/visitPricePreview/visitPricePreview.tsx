@@ -719,7 +719,7 @@ export function onlinePriceAmount(line: unknown): React.ReactNode {
     const m = line.match(TOMAN_RE);
     if (m) return <TomanPrice>{m[2]}</TomanPrice>;
     // an explicit price without «تومان»: its text as it was, without the label
-    const rest = line.replace(/^\s*ویزیت آنلاین:\s*/, '').trim();
+    const rest = line.replace(/^\s*(?:ویزیت|جلسه) آنلاین:\s*/, '').trim();
     return rest || null;
   }
   if (React.isValidElement(line as React.ReactNode)) {

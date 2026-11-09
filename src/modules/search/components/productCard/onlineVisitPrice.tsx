@@ -1,5 +1,6 @@
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { withOnlineVisitVat, withOnlineVisitVatText } from '@/common/utils/onlineVisitPriceWithVat';
+import { isPsychologistSearchExpertises } from '@/modules/profile/utils/psychologistWording';
 import React from 'react';
 
 /**
@@ -11,12 +12,14 @@ import React from 'react';
  * `price` alone, so it showed no price while the cards below it did (2026-10-16, «درد قفسه سینه» Tehran).
  */
 export function onlineVisitPriceLabel(
-  item: { price?: unknown; consult_services?: Array<{ free_price?: unknown }> } | undefined,
+  item: { price?: unknown; consult_services?: Array<{ free_price?: unknown }>; expertises?: unknown } | undefined,
   includeVat: boolean,
 ): React.ReactNode {
+  // a psychologist holds «جلسه», not «ویزیت» (same wording as the card's button)
+  const label = isPsychologistSearchExpertises(item?.expertises) ? 'جلسه آنلاین' : 'ویزیت آنلاین';
   const explicitPrice = item?.price;
   if (explicitPrice) {
-    return 'ویزیت آنلاین: ' + withOnlineVisitVatText(String(explicitPrice), includeVat);
+    return label + ': ' + withOnlineVisitVatText(String(explicitPrice), includeVat);
   }
   // Read only on the fallback path: on the server `window` is undefined, the TypeError reaches the
   // caller's catch (no price line), while an explicit `price` above still renders on the server.
@@ -33,7 +36,7 @@ export function onlineVisitPriceLabel(
     const freePriceRial = parseInt(String(freePriceRaw), 10);
     return (
       <>
-        ویزیت آنلاین: <TomanPrice>{Math.floor(withOnlineVisitVat(freePriceRial, includeVat) / 10).toLocaleString('fa-IR')}</TomanPrice>
+        {label}: <TomanPrice>{Math.floor(withOnlineVisitVat(freePriceRial, includeVat) / 10).toLocaleString('fa-IR')}</TomanPrice>
       </>
     );
   }
