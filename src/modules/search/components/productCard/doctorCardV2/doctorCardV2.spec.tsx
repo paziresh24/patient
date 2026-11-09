@@ -162,7 +162,7 @@ describe('doctorCardV2 data helpers', () => {
   });
   it('first-appointment and last-seen texts are shortened like today', () => {
     expect(splitTopTitle(BOTH[1].top_title)).toEqual({ label: 'اولین نوبت: ', value: 'تا ۳ ساعت دیگر' });
-    expect(lastSeenValue('حدود ۴ ساعت پیش آنلاین بوده')).toEqual({ label: 'آنلاین: ', value: '۴ ساعت پیش' });
+    expect(lastSeenValue('حدود ۴ ساعت پیش آنلاین بوده')).toEqual({ label: 'آخرین بازدید: ', value: '۴ ساعت پیش' });
     expect(lastSeenValue(null)).toBeNull();
   });
   it('address: city comma becomes the Persian comma of the design', () => {
@@ -237,20 +237,35 @@ describe('DoctorCardV2', () => {
     );
     expect(screen.queryByText(/نظر\)/)).toBeNull();
     expect(screen.queryByText('آنژیوگرافی')).toBeNull();
-    expect(screen.queryByText('تومان')).toBeNull();
+    expect(screen.queryByLabelText('تومان')).toBeNull();
     expect(screen.queryByText('✓')).toBeNull();
   });
 
-  it('«آنلاین: …» and «اولین نوبت: …» are always there: «نامشخص» without data, «…» while presence loads', () => {
+  it('«آخرین بازدید: …» and «اولین نوبت: …» are always there: «نامشخص» without data, «…» while presence loads', () => {
     const noTurn = [BOTH[0], { ...BOTH[1], top_title: '' }];
     const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: true, presence: null }} />);
-    expect(screen.getByText('آنلاین:')).toBeInTheDocument();
+    expect(screen.getByText('آخرین بازدید:')).toBeInTheDocument();
     expect(screen.getAllByText('نامشخص')).toHaveLength(2);
     rerender(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: false, presence: null }} />);
     expect(screen.getByText('…')).toBeInTheDocument();
   });
 
-  it('in-person view hides «آنلاین: …» like the current card', () => {
+  it('a doctor online right now: only «آنلاین و آماده مشاوره», no «آخرین بازدید»', () => {
+    render(<DoctorCardV2 {...baseProps} presence={{ resolved: true, presence: { slug: 'x', online: true, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } }} />);
+    expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
+    expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
+    expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
+  });
+
+  it('online visit says «متنی» and «تلفنی», not «چت» and «تماس»', () => {
+    render(<DoctorCardV2 {...baseProps} />);
+    expect(screen.getByText('متنی')).toBeInTheDocument();
+    expect(screen.getByText('تلفنی')).toBeInTheDocument();
+    expect(screen.queryByText('چت')).toBeNull();
+    expect(screen.queryByText('تماس')).toBeNull();
+  });
+
+  it('in-person view hides «آخرین بازدید: …» like the current card', () => {
     render(<DoctorCardV2 {...baseProps} inPersonView />);
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
   });
@@ -284,12 +299,31 @@ describe('DoctorCardV2 states', () => {
     expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
     expect(screen.getByText('فردا ۹ صبح')).toBeInTheDocument();
     expect(screen.queryByText('ویزیت آنلاین')).toBeNull();
-    expect(screen.queryByText('تومان')).toBeNull();
+    expect(screen.queryByLabelText('تومان')).toBeNull();
   });
 
   it('in-person price row appears only in the price preview, from its sample values', () => {
     render(<DoctorCardV2 {...baseProps} kind="clinic" actionButtons={[office]} pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />);
-    expect(screen.getAllByText('تومان').length).toBeGreaterThan(0);
+    expect(screen.getAllByLabelText('تومان').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/تومان/)).toBeNull();
+  });
+
+  it('every discounted price has the «i», right of the struck price (single box, design 1 and design 2)', () => {
+    const cases = [
+      <DoctorCardV2 key="c" {...baseProps} kind="clinic" actionButtons={[office]} pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
+      <DoctorCardV2 key="i" {...baseProps} variant="icon" pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
+      <DoctorCardV2 key="s" {...baseProps} variant="stack" pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
+    ];
+    for (const card of cases) {
+      const { container, unmount } = render(card);
+      const struck = container.querySelector('s')!;
+      expect(struck).not.toBeNull();
+      // RTL: the element before it in the row is drawn on its right
+      expect(struck.previousElementSibling?.getAttribute('aria-label')).toBe('جزئیات کسر بیمه');
+      fireEvent.click(screen.getByLabelText('جزئیات کسر بیمه'));
+      expect(screen.getByText('سهم بیمه:')).toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('state 4 (hospital): the hospital name is the address', () => {
@@ -341,18 +375,18 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByText('ویزیت حضوری')).toBeNull();
     expect(container.querySelector('a[href^="/dr/dr-a"]')).not.toBeNull();
     expect(container.querySelector('.vpp-box')).toBeNull();
-    expect(screen.queryByText('تومان')).toBeNull();
+    expect(screen.queryByLabelText('تومان')).toBeNull();
   });
 
-  it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آنلاین: …» under the title', () => {
+  it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آخرین بازدید: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
     const boxes = Array.from(container.querySelectorAll('a.block.rounded-2xl')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
     const row2 = container.querySelector('a.block.rounded-2xl')!.children[1];
-    expect(row2.firstElementChild!.textContent).toContain('آنلاین:');
-    expect(row2.lastElementChild!.textContent).toContain('چت');
+    expect(row2.firstElementChild!.textContent).toContain('آخرین بازدید:');
+    expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
