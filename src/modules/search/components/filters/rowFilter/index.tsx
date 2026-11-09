@@ -12,7 +12,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
-import MobileFilterSheet, { SheetFocus } from '../mobileFilterSheet';
+import MobileFilterSheet, { MobileFilterSingle, singleFilterTitle } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
@@ -101,11 +101,12 @@ export const MobileRowFilter = () => {
   const { changeRoute } = useSearchRouting();
   // personal preview: only a browser that opened ?filter_sheet_navid=1 gets the redesigned sheet; everyone else keeps the old one
   const newFilterSheet = useFilterSheetPreview();
-  const [sheetFocus, setSheetFocus] = useState<SheetFocus | undefined>();
-  // new sheet: every chip opens the same sheet, scrolled to its own section (no separate small pop-ups)
-  const openSheetAt = (name?: string) => {
-    setSheetFocus(name ? { name, n: Date.now() } : undefined);
-    handleOpenFiltersModal();
+  // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
+  const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
+  const [singleName, setSingleName] = useState<string>('');
+  const openSingle = (name: string) => {
+    setSingleName(name);
+    handleOpenSingle();
   };
 
   const { filters, handleChange: changeFilter } = useFilterChange();
@@ -202,14 +203,14 @@ export const MobileRowFilter = () => {
         </svg>
       ),
       isActive: hasFilter,
-      handleClick: newFilterSheet ? () => openSheetAt() : handleOpenFiltersModal,
+      handleClick: handleOpenFiltersModal,
       name: 'filters',
     };
 
     const categoryChip = {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
-      handleClick: newFilterSheet ? () => openSheetAt('category') : handleOpenCategoryModal,
+      handleClick: newFilterSheet ? () => openSingle('category') : handleOpenCategoryModal,
       name: 'category',
     };
 
@@ -224,7 +225,7 @@ export const MobileRowFilter = () => {
           const handleClick = () => {
             if (type === 'switch' && !isActive) changeFilter(name, 'true');
             else if (type === 'radio') {
-              if (newFilterSheet) return openSheetAt(name);
+              if (newFilterSheet) return openSingle(name);
               setSelectedFilter(filterOptions);
               handleOpen();
             }
@@ -270,7 +271,7 @@ export const MobileRowFilter = () => {
       </div>
       <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} focus={sheetFocus} />
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} />
         ) : (
             <div className="space-y-3 pb-36">
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
@@ -294,6 +295,13 @@ export const MobileRowFilter = () => {
             </div>
         )}
       </Modal>
+      {newFilterSheet && (
+        <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} {...singleModalProps}>
+          <div className="pb-4">
+            <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
+          </div>
+        </Modal>
+      )}
       <Modal
         name="filter-2"
         title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
