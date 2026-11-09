@@ -52,6 +52,8 @@ interface TurnDetailsDataParam {
     selectedChannel?: any;
     isDeleted?: boolean;
     doctorName?: string;
+    /** Psychologist: «نام درمانگر» instead of «نام پزشک». */
+    isPsychologist?: boolean;
     channels?: Record<string, any>[],
     service?: any
   };
@@ -314,7 +316,7 @@ export const turnDetailsData = ({ data, centerType, metaData }: TurnDetailsDataP
     },
     {
       id: 6,
-      name: 'نام پزشک',
+      name: data.isPsychologist ? 'نام درمانگر' : 'نام پزشک',
       value: doctorName,
       shouldShow: centerType !== CenterType.consult,
       type: 'Text',

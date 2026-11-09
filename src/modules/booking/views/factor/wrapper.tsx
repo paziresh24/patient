@@ -727,6 +727,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       <Factor
         {...invoice}
         {...discount}
+        isPsychologist={isPsychologistExpertiseName(groupExpertise)}
         centerId={centerId}
         bookId={bookId ?? ''}
         loading={isLoading || !invoice.price}

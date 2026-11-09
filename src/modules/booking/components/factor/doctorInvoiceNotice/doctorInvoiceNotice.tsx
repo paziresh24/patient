@@ -21,6 +21,7 @@ import { chatLifecycleHoursToDisplayDays, useChatLifecycleAutoCloseHours } from 
 import { useDoctorOnlineChannels } from '@/common/apis/services/doctor/getDoctorOnlineChannels';
 import { getRateDetailsData, mapRateDetailsToCardRate, PROFILE_VISIBLE_RATE_MIN_COUNT, RateDetails } from '@/modules/profile/functions/getRateDetailsData';
 import { findSearchDoctor } from '@/modules/profile/utils/seedPiecesFromSearch';
+import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 import { priorDoctorData } from '@/modules/booking/hooks/factor/priorDoctorData';
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import getConfig from 'next/config';
@@ -121,6 +122,7 @@ export const DoctorInvoiceNotice = ({
     : getImageUrl(doctorImage?.image, publicRuntimeConfig.CDN_BASE_URL) || undefined;
 
   const primaryExpertise = expertises?.[0];
+  const isPsychologist = isPsychologistProfile(expertises);
   const expertiseGroupId = Number((primaryExpertise as any)?.groups?.[0]?.id);
   const isDurationRowExpertise = expertiseGroupId === 21 || expertiseGroupId === 47;
   const visitDays = isDurationRowExpertise || chatLifecycleHours == null ? null : chatLifecycleHoursToDisplayDays(chatLifecycleHours);
@@ -202,7 +204,7 @@ export const DoctorInvoiceNotice = ({
             <Text className="text-primary" fontWeight="semiBold">
               {legacyFreeturnText}
             </Text>{' '}
-            شما را آنلاین ویزیت خواهم کرد.
+            {isPsychologist ? 'جلسهٔ آنلاین با شما خواهم داشت.' : 'شما را آنلاین ویزیت خواهم کرد.'}
           </Text>
         </div>
       )}

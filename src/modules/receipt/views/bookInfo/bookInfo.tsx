@@ -7,6 +7,7 @@ import { VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { VisitChannels } from '../../constants/onlineVisitChannels';
 import { turnDetailsData } from './turnDetails';
+import { isPsychologistExpertiseName } from '@/modules/profile/utils/psychologistWording';
 
 interface PaymentDetailsProps {
   loading: boolean;
@@ -103,6 +104,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
               durationConversationLoading: isChatLifecycleDurationPending || hideLegacyDurationWhileResolving,
               useDoctorAccompanimentLabel: useChatLifecycleDuration,
               doctorName: turnData?.doctor?.display_name,
+              isPsychologist: isPsychologistExpertiseName(turnData?.doctor?.display_expertise),
               doctorPhone: turnData.selected_online_visit_channel?.type
                 ? turnData.selected_online_visit_channel.channel
                 : turnData.doctor?.online_visit_channels?.[0]?.channel,
