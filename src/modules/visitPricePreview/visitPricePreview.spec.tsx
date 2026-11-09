@@ -26,6 +26,7 @@ import {
   useFactorPreviewAmount,
   usePresenceBoxPreview,
   VisitPaidNote,
+  useReceiptPreviewRules,
   inquiredIns,
   BASE_LABEL,
 } from './visitPricePreview';
@@ -712,5 +713,26 @@ describe('booking steps (preview on)', () => {
     });
     expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}?centerId=c2`);
     push.mockRestore();
+  });
+
+  it('receipt «قوانین»: the factor refund lines lead the list for an online-paid sample; office-paid gets only the extra-services line', async () => {
+    setUrl('?visit_price_preview=1');
+    const slugs = Array.from({ length: 200 }, (_, i) => `dr-rr-${i}`);
+    const online = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
+    const office = slugs.find(s => sampleVisitPrice(s)!.places[0] === 'office')!;
+    let a: string[] | undefined, b: string[] | undefined, c: string[] | undefined;
+    const Probe = () => {
+      a = useReceiptPreviewRules(online, ['قانون مطب']);
+      b = useReceiptPreviewRules(office, ['قانون مطب']);
+      c = useReceiptPreviewRules(undefined, ['قانون مطب']);
+      return null;
+    };
+    render(<Probe />);
+    await act(async () => {});
+    expect(a![0]).toBe('بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.');
+    expect(a![1]).toMatch(/^بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا [۰-۹]+ ساعت قبل از زمان نوبت\.$/);
+    expect(a!.slice(2)).toEqual(['خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.', 'قانون مطب']);
+    expect(b).toEqual(['خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.', 'قانون مطب']);
+    expect(c).toEqual(['قانون مطب']);
   });
 });
