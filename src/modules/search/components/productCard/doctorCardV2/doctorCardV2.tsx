@@ -223,7 +223,7 @@ const ScrollRow = ({ className, children }: { className: string; children: React
 
 /**
  * A short address piece that still does not fit (a narrow box on a small phone) fades out at its end, like the scroll
- * rows, instead of a cut letter or a «…» right before the «⋯» chip.
+ * rows, instead of a cut letter or a «…» right before the «⋯» chip. RTL: the text ends on the left, so the fade is on the left.
  */
 const FitText = ({ text }: { text: string }) => {
   const ref = useRef<HTMLSpanElement | null>(null);
@@ -237,7 +237,7 @@ const FitText = ({ text }: { text: string }) => {
       ref={ref}
       className={`overflow-hidden whitespace-nowrap min-w-0 ${
         cut
-          ? '[mask-image:linear-gradient(to_left,transparent,#000_14px)] [-webkit-mask-image:linear-gradient(to_left,transparent,#000_14px)]'
+          ? '[mask-image:linear-gradient(to_right,transparent,#000_14px)] [-webkit-mask-image:linear-gradient(to_right,transparent,#000_14px)]'
           : ''
       }`}
     >
