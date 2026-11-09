@@ -3,7 +3,7 @@ import { Category, useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ComponentType, ReactNode, useState } from 'react';
+import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { freeturnItems } from '../sort';
 import {
   RefIconAllGenders,
@@ -119,6 +119,13 @@ export const SpecialtySection = ({ onDone, hideTitle, defaultOpen }: SectionProp
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
   const [open, setOpen] = useState(!!defaultOpen);
   const [openCategory, setOpenCategory] = useState<string | undefined>(selectedCategory?.value);
+  // the list opens with the current specialty already expanded: bring it into view so its sub-specialties are not cut off below the fold
+  const listVisible = hideTitle || open;
+  useEffect(() => {
+    if (!listVisible || !selectedCategory?.value) return;
+    const t = setTimeout(() => document.getElementById(`fs-cat-${selectedCategory.value}`)?.scrollIntoView?.({ block: 'start' }), 120);
+    return () => clearTimeout(t);
+  }, [listVisible, selectedCategory?.value]);
   if (!categories?.length) return null;
   const label = selectedSubCategory?.title ?? selectedCategory?.title;
 
@@ -143,7 +150,7 @@ export const SpecialtySection = ({ onDone, hideTitle, defaultOpen }: SectionProp
             const isOpen = openCategory === item.value;
             const isCurrent = selectedCategory?.value === item.value;
             return (
-              <li key={item.value}>
+              <li key={item.value} id={`fs-cat-${item.value}`}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
