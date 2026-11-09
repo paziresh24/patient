@@ -1,23 +1,21 @@
+import { Toman } from '@/common/components/atom/toman/toman';
 import useCustomize from '@/common/hooks/useCustomize';
 import type { DoctorPresenceState } from '@/modules/search/hooks/useDoctorPresence';
 import { viewPageLink } from '@/modules/search/functions/viewPageLink';
 import { BookingTapMark, personShare, sampleVisitPrice, type PersonIns } from '@/modules/visitPricePreview/visitPricePreview';
 import {
-  Award,
   Bookmark,
   Building2,
   ChevronLeft,
   ExternalLink,
   Info,
   MapPin,
-  MessageSquare,
+  MessageCircleMore,
   MessagesSquare,
   Phone,
   Share2,
-  Smile,
   Star,
   User,
-  Zap,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -93,6 +91,34 @@ const TRAITS: Array<{ match: RegExp; text: string; icon: TraitIcon }> = [
 export const traitsFromBadges = (badges?: Array<{ title?: string }>) =>
   TRAITS.filter(trait => (badges ?? []).some(badge => trait.match.test(badge?.title ?? '')));
 
+/**
+ * محمد 2026-11-09: «ایکون ها هنوز خوب نیستن». آیکون‌های خطیِ ۱۲px در دایره‌ی ۲۰px نازک و شلوغ دیده می‌شدند؛ این سه
+ * نشانه‌ی توپُر برای همین اندازه کشیده شده‌اند: منتخب = مدال با ستاره، خوش‌برخورد = لبخند، کمترین معطلی = برق.
+ */
+const TraitGlyph = ({ icon }: { icon: TraitIcon }) => (
+  <svg viewBox="0 0 24 24" className="w-3 h-3 md:w-[13px] md:h-[13px]" aria-hidden>
+    {icon === 'award' ? (
+      <>
+        <path d="M7.6 13.4 6.2 21.2l5.8-2.7 5.8 2.7-1.4-7.8" fill="currentColor" opacity="0.7" />
+        <circle cx="12" cy="9" r="7" fill="currentColor" />
+        <path
+          d="m12 5.3 1.1 2.25 2.48.36-1.79 1.75.42 2.47L12 10.96l-2.21 1.17.42-2.47-1.79-1.75 2.48-.36z"
+          fill="#fff"
+        />
+      </>
+    ) : icon === 'friendly' ? (
+      <>
+        <circle cx="12" cy="12" r="10" fill="currentColor" />
+        <circle cx="8.6" cy="9.6" r="1.45" fill="#fff" />
+        <circle cx="15.4" cy="9.6" r="1.45" fill="#fff" />
+        <path d="M7.6 13.9c1 1.75 2.5 2.6 4.4 2.6s3.4-.85 4.4-2.6" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+      </>
+    ) : (
+      <path d="M13.6 1.8 4.4 13.6h6.4l-1.4 8.6 9.2-11.8h-6.4z" fill="currentColor" strokeLinejoin="round" />
+    )}
+  </svg>
+);
+
 const plain = (html?: string | null) =>
   String(html ?? '')
     .replace(/<[^>]+>/g, '')
@@ -107,7 +133,10 @@ export const splitTopTitle = (html?: string | null) => {
   return match ? { label: `${match[1]}: `, value: match[2] } : { label: '', value: text };
 };
 
-/** «حدود ۴ ساعت پیش آنلاین بوده» → «۴ ساعت پیش» (همان کوتاه‌سازیِ topTitle.formatLastSeenTopTitle). */
+/**
+ * «حدود ۴ ساعت پیش آنلاین بوده» → «آخرین بازدید: ۴ ساعت پیش» (همان کوتاه‌سازیِ topTitle.formatLastSeenTopTitle).
+ * محمد 2026-11-09: «برای واژه انلاین بنویس اخرین بازدید : فلان».
+ */
 export const lastSeenValue = (lastSeen?: string | null) => {
   const raw = String(lastSeen ?? '')
     .replace(/\s+/g, ' ')
@@ -115,7 +144,7 @@ export const lastSeenValue = (lastSeen?: string | null) => {
   if (!raw) return null;
   if (!/پیش|دیروز/.test(raw)) return { label: '', value: raw };
   return {
-    label: 'آنلاین: ',
+    label: 'آخرین بازدید: ',
     value: raw
       .replace(/حدود\s+/g, '')
       .replace(/\s*آنلاین بوده\s*$/, '')
@@ -343,11 +372,20 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-09: «آنلاین: …» و «اولین نوبت: …» همیشه هستند؛ اگر داده نیست «نامشخص» (چیدمان به هم نمی‌ریزد).
   // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
   const UNKNOWN = 'نامشخص';
+  // محمد 2026-11-09: «اگر پزشک انلاین و اماده مشاوره بود هم فقط همین جمله رو باید بنویسی بدون اخرین بازدید».
+  const LIVE = 'آنلاین و آماده مشاوره';
   const onlineTime = props.inPersonView
     ? null
-    : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آنلاین: ', value: props.presence?.resolved ? UNKNOWN : '…' };
+    : props.presence?.presence?.online
+    ? { label: '', value: LIVE }
+    : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آخرین بازدید: ', value: props.presence?.resolved ? UNKNOWN : '…' };
   const inPersonTime = splitTopTitle(inPerson?.top_title) ?? { label: 'اولین نوبت: ', value: UNKNOWN };
-  const timeValueClass = (value: string, known: string) => (value === UNKNOWN || value === '…' ? 'text-[#90a1b9] font-medium' : known);
+  const timeValueClass = (value: string, known: string) =>
+    value === UNKNOWN || value === '…' ? 'text-[#90a1b9] font-medium' : value === LIVE ? 'text-[#059669] font-semibold' : known;
+  // نقطه‌ی سبز فقط وقتی پزشک همین حالا آنلاین است
+  const liveDot = onlineTime?.value === LIVE && (
+    <i aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-[#10b981] ml-1 align-middle ring-2 ring-[#d1fae5]" />
+  );
   const amount = priceAmount(props.price);
   const profileHref = cleanLink(props.url?.destination);
   const avatar = realAvatar(props.avatarSrc);
@@ -378,7 +416,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           onClick={toggleTip(tipKey)}
           onKeyDown={toggleTipByKey(tipKey)}
           title="کلیک برای مشاهده کامل آدرس"
-          className="flex items-center gap-1 text-[10.5px] text-[#62748e] hover:text-[#314158] transition-colors cursor-pointer min-w-0"
+          className="flex items-center gap-1 text-[10.5px] md:text-[11.5px] text-[#62748e] hover:text-[#314158] transition-colors cursor-pointer min-w-0"
         >
           <MapPin className="w-3 h-3 text-[#90a1b9] shrink-0" strokeWidth={1.75} />
           <FitText text={short.text} />
@@ -415,59 +453,69 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     );
   };
 
+  // محمد 2026-11-09: «هرجا که تخفیف هست باید یه i مینیمال و بهتر باشه» و «سمت راست قیمت خط خورده بزارش» — در همه‌ی طرح‌ها،
+  // هم پاورقیِ طرحِ اول هم قیمتِ هم‌ردیفِ تیتر (تکی‌ها و طرحِ دوم). ترتیبِ راست‌به‌چپ: i، قیمتِ خط‌خورده، مبلغ، تومان.
+  const PRICE_TIP = 'price';
+  const discountInfo = (amountFree: number, share: number, tipSide: 'left' | 'right') => (
+    <>
+      <button
+        type="button"
+        data-card-tip=""
+        onClick={toggleTip(PRICE_TIP)}
+        title="جزئیات کسر بیمه"
+        aria-label="جزئیات کسر بیمه"
+        aria-expanded={openTip === PRICE_TIP}
+        className="relative shrink-0 w-[13px] h-[13px] md:w-[14px] md:h-[14px] rounded-full border border-[#cad5e2] text-[#90a1b9] hover:border-[#2563EB] hover:text-[#2563EB] flex items-center justify-center transition-colors cursor-pointer before:absolute before:-inset-2 before:content-['']"
+      >
+        {/* «i» از دو شکلِ هندسی، دقیقاً وسطِ دایره */}
+        <svg viewBox="0 0 8 8" width="6" height="6" aria-hidden fill="currentColor">
+          <circle cx="4" cy="1.1" r="1" />
+          <rect x="3.25" y="2.9" width="1.5" height="5" rx="0.75" />
+        </svg>
+      </button>
+      <s className="text-[10.5px] md:text-[11.5px] text-[#90a1b9] font-normal tracking-tight line-through decoration-[#62748e] [text-decoration-thickness:1px]">
+        {faMoney(amountFree)}
+      </s>
+      {openTip === PRICE_TIP && (
+        <div
+          data-card-tip=""
+          onClick={keepTip}
+          className={`absolute bottom-6 ${
+            tipSide === 'left' ? 'left-0' : 'right-0'
+          } w-48 bg-[#0f172b] text-white rounded-xl p-2 text-[10.5px] leading-4 shadow-xl z-50 text-right border border-[#314158] font-normal`}
+        >
+          <div className="flex items-center justify-between text-[#cad5e2] border-b border-[#314158] pb-1 mb-1">
+            <span>تعرفه آزاد:</span>
+            <span className="font-bold text-white inline-flex items-center gap-0.5">
+              {faMoney(amountFree)}
+              <Toman />
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[#00d492] font-bold">
+            <span>سهم بیمه:</span>
+            <span className="inline-flex items-center gap-0.5">
+              {faMoney(amountFree - share)}-
+              <Toman />
+            </span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+  // نشانه‌ی رسمیِ تومانِ پذیرش۲۴ (`atom/toman`)، نه واژه‌ی «تومان» — محمد 2026-11-09
+  const tomanSign = <Toman className="text-[11px] md:text-[12px] text-[#90a1b9]" />;
+
   // طرح: قیمتِ آزادِ خط‌خورده + «i» (تعرفه آزاد / سهم بیمه) + مبلغِ این بیمار. فقط در «پیش‌نمایشِ قیمت» داده دارد.
   const sample = props.pricePreview ? sampleVisitPrice(slug) : null;
   const renderInPersonPriceFooter = (borderClass: string, priceColor: string) => {
     if (!sample) return null;
     const { share } = personShare(sample, props.viewerIns);
-    const insured = share < sample.price;
-    const tipKey = 'price';
     return (
       <div className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}>
-        <div className="flex items-center gap-1 relative">
-          {insured && (
-            <>
-              {/* محمد 2026-11-09: «خط باید وسطش باشه». سنجیده: line-throughِ مرورگر روی بدنه‌ی رقم‌های فارسیِ این فونت است؛ خطِ دستیِ top-1/2 حدودِ ۱px پایین می‌افتاد */}
-              <span className="text-[11px] text-[#90a1b9] font-normal px-0.5 select-none tracking-tight line-through decoration-[#62748e] [text-decoration-thickness:1px]">
-                {faMoney(sample.price)}
-              </span>
-              <button
-                type="button"
-                data-card-tip=""
-                onClick={toggleTip(tipKey)}
-                title="جزئیات کسر بیمه"
-                aria-label="جزئیات کسر بیمه"
-                className="relative w-4 h-4 rounded-full bg-[#eef2f7] text-[#62748e] hover:bg-[#dbeafe] hover:text-[#2563EB] flex items-center justify-center transition-colors cursor-pointer before:absolute before:-inset-2 before:content-['']"
-              >
-                {/* «i» از دو شکلِ هندسی، دقیقاً وسطِ دایره */}
-                <svg viewBox="0 0 8 8" width="8" height="8" aria-hidden fill="currentColor">
-                  <circle cx="4" cy="1.4" r="0.95" />
-                  <rect x="3.2" y="3" width="1.6" height="4.4" rx="0.8" />
-                </svg>
-              </button>
-              {openTip === tipKey && (
-                <div
-                  data-card-tip=""
-                  onClick={keepTip}
-                  className="absolute bottom-6 left-0 w-48 bg-[#0f172b] text-white rounded-xl p-2 text-[10.5px] leading-4 shadow-xl z-50 text-right border border-[#314158]"
-                >
-                  <div className="flex items-center justify-between text-[#cad5e2] border-b border-[#314158] pb-1 mb-1">
-                    <span>تعرفه آزاد:</span>
-                    <span className="font-bold text-white">{faMoney(sample.price)} تومان</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[#00d492] font-bold">
-                    <span>سهم بیمه:</span>
-                    <span>{faMoney(sample.price - share)}- تومان</span>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="flex items-baseline gap-1">
-          <span className={`font-black ${priceColor} text-[12.5px] tracking-tight`}>{faMoney(share)}</span>
-          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+        <div className="flex items-center gap-1 relative">{share < sample.price && discountInfo(sample.price, share, 'right')}</div>
+        <div className="flex items-center gap-1">
+          <span className={`font-black ${priceColor} text-[12.5px] md:text-[14px] tracking-tight`}>{faMoney(share)}</span>
+          {tomanSign}
         </div>
       </div>
     );
@@ -478,14 +526,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     if (!sample) return null;
     const { share } = personShare(sample, props.viewerIns);
     return (
-      <span className="flex items-baseline gap-1 shrink-0">
-        {share < sample.price && (
-          <s className="text-[10.5px] text-[#90a1b9] font-normal line-through decoration-[#62748e] [text-decoration-thickness:1px]">
-            {faMoney(sample.price)}
-          </s>
-        )}
-        <span className="font-black text-[#0f172b] text-[12px] tracking-tight">{faMoney(share)}</span>
-        <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+      <span className="relative flex items-center gap-1 shrink-0">
+        {share < sample.price && discountInfo(sample.price, share, 'left')}
+        <span className="font-black text-[#0f172b] text-[12px] md:text-[13.5px] tracking-tight">{faMoney(share)}</span>
+        {tomanSign}
       </span>
     );
   })();
@@ -503,21 +547,22 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </div>
   );
   const chatCall = (
-    <div className="flex items-center gap-2 text-[10px] text-[#62748e]">
+    // محمد 2026-11-09: «عبارت چت و تماس خوب نیست … بنویس متنی تلفنی ایکون چتش رو بهتر کن»
+    <div className="flex items-center gap-2 text-[10.5px] md:text-[11.5px] text-[#62748e] shrink-0">
       <span className="inline-flex items-center gap-1">
-        <MessageSquare className="w-3 h-3 text-[#2563ebcc]" strokeWidth={1.75} />
-        <span>چت</span>
+        <MessageCircleMore className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#2563EB]" strokeWidth={2} />
+        <span>متنی</span>
       </span>
       <span className="text-[#cad5e2]">•</span>
       <span className="inline-flex items-center gap-1">
-        <Phone className="w-2.5 h-2.5 text-[#2563ebcc]" strokeWidth={1.75} />
-        <span>تماس</span>
+        <Phone className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#2563EB]" strokeWidth={2} />
+        <span>تلفنی</span>
       </span>
     </div>
   );
   const onlineTitle = (
     <div className="flex items-center justify-between gap-1">
-      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
         <MessagesSquare className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
         <span>ویزیت آنلاین</span>
       </div>
@@ -525,43 +570,44 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </div>
   );
   const onlinePriceRow = props.price ? (
-    <div className="mt-1.5 pt-1 border-t border-[#bedaff99] flex items-baseline justify-end gap-1 px-0.5">
+    <div className="mt-1.5 pt-1 border-t border-[#bedaff99] flex items-center justify-end gap-1 px-0.5">
       {amount ? (
         <>
-          <span className="font-black text-[#1E3A8A] text-[12.5px] tracking-tight">{amount}</span>
-          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+          <span className="font-black text-[#1E3A8A] text-[12.5px] md:text-[14px] tracking-tight">{amount}</span>
+          {tomanSign}
         </>
       ) : (
-        <span className="font-black text-[#1E3A8A] text-[12.5px] tracking-tight">{props.price}</span>
+        <span className="font-black text-[#1E3A8A] text-[12.5px] md:text-[14px] tracking-tight">{props.price}</span>
       )}
     </div>
   ) : null;
   const onlinePriceInline = props.price ? (
-    <span className="flex items-baseline gap-1 shrink-0">
+    <span className="flex items-center gap-1 shrink-0">
       {amount ? (
         <>
-          <span className="font-black text-[#1E3A8A] text-[12px] tracking-tight">{amount}</span>
-          <span className="text-[8.5px] text-[#90a1b9] font-normal">تومان</span>
+          <span className="font-black text-[#1E3A8A] text-[12px] md:text-[13.5px] tracking-tight">{amount}</span>
+          {tomanSign}
         </>
       ) : (
-        <span className="font-black text-[#1E3A8A] text-[12px] tracking-tight">{props.price}</span>
+        <span className="font-black text-[#1E3A8A] text-[12px] md:text-[13.5px] tracking-tight">{props.price}</span>
       )}
     </span>
   ) : null;
   const onlineTimeText = onlineTime && (
-    <span className="text-[11px] text-[#62748e] truncate">
+    <span className="text-[11px] md:text-[12px] text-[#62748e] truncate">
+      {liveDot}
       {onlineTime.label && <span>{onlineTime.label}</span>}
       <strong className={timeValueClass(onlineTime.value, 'text-[#314158] font-semibold')}>{onlineTime.value}</strong>
     </span>
   );
   const titleLabel = (icon: React.ReactNode, label: string) => (
-    <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+    <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
       {icon}
       <span>{label}</span>
     </div>
   );
   const firstTurn = inPersonTime && (
-    <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+    <div className="text-right text-[11px] md:text-[12px] text-[#62748e] mt-1 px-0.5 truncate">
       {inPersonTime.label && (
         <span>
           {/^اولین\s/.test(inPersonTime.label) ? (
@@ -579,7 +625,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
   const inPersonTitle = (label: string, chevron: React.ReactNode) => (
     <div className="flex items-center justify-between gap-1">
-      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
         <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
         <span>{label}</span>
       </div>
@@ -593,12 +639,13 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`rounded-xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div>
         {onlineTitle}
         {onlineTime && (
-          <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+          <div className="text-right text-[11px] md:text-[12px] text-[#62748e] mt-1 px-0.5 truncate">
+            {liveDot}
             {onlineTime.label && <span>{onlineTime.label}</span>}
             <strong className={timeValueClass(onlineTime.value, 'text-[#314158] font-semibold')}>{onlineTime.value}</strong>
           </div>
@@ -622,7 +669,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-2xl px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-xl px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -649,7 +696,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(inPerson?.url)}
       onClick={go(inPerson)}
-      className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+      className={`block rounded-xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
     >
       {inPersonTap}
       <div className="flex items-center justify-between gap-2">
@@ -664,7 +711,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       {(inPersonTime || address) && (
         <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
           {inPersonTime ? (
-            <span className="text-[11px] text-[#62748e] truncate shrink-0 max-w-[55%]">
+            <span className="text-[11px] md:text-[12px] text-[#62748e] truncate shrink-0 max-w-[55%]">
               {inPersonTime.label && <span>{inPersonTime.label}</span>}
               <strong className={timeValueClass(inPersonTime.value, 'text-[#2563EB] font-bold')}>{inPersonTime.value}</strong>
             </span>
@@ -695,7 +742,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
+            className={`rounded-xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -709,7 +756,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+            className={`rounded-xl px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -737,7 +784,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           href={viewPageLink({ slug, url: props.url }) ?? profileHref}
           target="_blank"
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
-          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
             {titleLabel(<User className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:419px)]:hidden" strokeWidth={2} />, 'مشاهده صفحه')}
@@ -751,17 +798,17 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           target="_blank"
           rel="noopener"
           onClick={() => props.eventTrigger?.('action-button', `risman_${btnText}`)}
-          className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
+          className={`rounded-xl p-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-1">
-            <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] font-semibold text-[#314158] min-w-0">
+            <div className="flex items-center gap-1 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] min-w-0">
               <ExternalLink className="w-3.5 h-3.5 text-[#2563EB] shrink-0 [@media(max-width:419px)]:hidden" strokeWidth={2} />
               <span className="truncate [@media(max-width:359px)]:text-[11.5px]">{btnText}</span>
             </div>
             <span className="contents [@media(max-width:359px)]:hidden">{chevronPlain('group-hover:text-[#155dfc]')}</span>
           </div>
           {firstAppointment && (
-            <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
+            <div className="text-right text-[11px] md:text-[12px] text-[#62748e] mt-1 px-0.5 truncate">
               <span>اولین نوبت: </span>
               <strong className="text-[#2563EB] font-bold">{firstAppointment.replace(/^\s*اولین نوبت\s*:?\s*/, '')}</strong>
             </div>
@@ -778,7 +825,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         <Link
           href={cleanLink(info?.url)}
           onClick={go(info)}
-          className={`block rounded-2xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
+          className={`block rounded-xl px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
         >
           <div className="flex items-center justify-between gap-2">
             {titleLabel(
@@ -790,7 +837,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#62748e] shrink-0">
+            <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
               <Phone className="w-3 h-3 text-[#90a1b9]" strokeWidth={1.75} />
               <span>تلفن و ساعت کاری</span>
             </span>
@@ -808,7 +855,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full -my-0.5 [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-3xl p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-[18px] p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
@@ -829,7 +876,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="relative shrink-0 block"
               >
                 <div
-                  className={`w-16 h-16 md:w-[72px] md:h-[72px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
+                  className={`w-16 h-16 md:w-20 md:h-20 rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                     props.avatarVerifiedTick
                       ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
                       : 'border border-[#e2e8f0] bg-[#f8fafc]'
@@ -880,11 +927,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   onClick={() => props.eventTrigger?.('title', props.title ?? '')}
                   className="block"
                 >
-                  <h3 className="font-black text-[#0f172b] text-[15px] md:text-[16px] leading-tight truncate pl-14">{name}</h3>
+                  <h3 className="font-black text-[#0f172b] text-[15px] md:text-[17px] leading-tight truncate pl-14">{name}</h3>
                 </Link>
 
                 {specialties.length > 1 ? (
-                  <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] text-[#45556c] font-medium">
+                  <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium md:flex-wrap md:whitespace-normal md:gap-y-0.5">
                     <span>{specialties[0]}</span>
                     {specialties.slice(1).map((specialty, index) => (
                       <React.Fragment key={`${specialty}-${index}`}>
@@ -894,19 +941,19 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                     ))}
                   </ScrollRow>
                 ) : specialties.length === 1 ? (
-                  <p className="text-[11.5px] text-[#45556c] font-medium mt-1 truncate">{specialties[0]}</p>
+                  <p className="text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium mt-1 truncate">{specialties[0]}</p>
                 ) : null}
 
                 {/* سطر امتیاز و ویژگی‌ها */}
                 {(hasRating || traits.length > 0) && (
-                  <div className="relative mt-1.5">
+                  <div className="relative mt-1.5 md:mt-2">
                     <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
                       {hasRating && (
                         <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
                           {/* محمد: «اون ستاره … یکم پایینه». خطِ ۱۶px + ۱٫۵px بالا: مرکزِ ستاره تا ۰٫۱۳px روی مرکزِ رقم‌ها (موبایل و دسکتاپ، سنجیده) */}
                           <Star className="w-3 h-3 text-[#EAB308] -translate-y-[1.5px]" fill="#EAB308" />
-                          <span className="text-[#0f172b] font-extrabold text-[11px]">{ratingText(props.satisfactionPercent)}</span>
-                          <span className="text-[#62748e] font-normal text-[10px]">({toFaDigits(String(props.rateCount))} نظر)</span>
+                          <span className="text-[#0f172b] font-extrabold text-[11px] md:text-[12px]">{ratingText(props.satisfactionPercent)}</span>
+                          <span className="text-[#62748e] font-normal text-[10px] md:text-[11px]">({toFaDigits(String(props.rateCount))} نظر)</span>
                         </div>
                       )}
 
@@ -932,13 +979,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                     : 'bg-[#dbeafe] text-[#1d4ed8] hover:bg-[#bfdbfe]'
                                 }`}
                               >
-                                {trait.icon === 'award' ? (
-                                  <Award className="w-3 h-3" strokeWidth={2.25} />
-                                ) : trait.icon === 'friendly' ? (
-                                  <Smile className="w-3 h-3" strokeWidth={2.25} />
-                                ) : (
-                                  <Zap className="w-3 h-3" strokeWidth={2} fill="currentColor" />
-                                )}
+                                <TraitGlyph icon={trait.icon} />
                               </button>
                             ) : (
                               <span className="text-[#62748e] font-medium shrink-0">{trait.text}</span>
@@ -979,7 +1020,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 {keywords.map((keyword, index) => (
                   <span
                     key={`${keyword}-${index}`}
-                    className="px-2.5 py-0.5 rounded-lg bg-[#f1f5f9] text-[10px] text-[#314158] font-medium shrink-0"
+                    className="px-2.5 py-0.5 rounded-lg bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0"
                   >
                     {keyword}
                   </span>
@@ -1005,6 +1046,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 };
 
 /** While risman answers, the boxes' place is held (the current card shows a shimmer there too). */
-export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-2xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
+export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
 
 export default DoctorCardV2;
