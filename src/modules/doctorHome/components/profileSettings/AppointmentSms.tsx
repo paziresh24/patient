@@ -12,15 +12,16 @@ import {
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
-import { DsDrawer } from '../DsDrawer';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Check, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -48,8 +49,31 @@ const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-boo
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
 const QUERY_KEY = 'sms';
 
-/** Per-SMS price the notifications service bills; the invoice is issued to the doctor at month end (opium-dashboard's notifications page says the same). */
-const SMS_PRICE_TOMAN = '۷۵۰';
+/**
+ * Turning an appointment SMS on is a Plus feature. While Plus is free (until Yalda) the paywall is a single
+ * «فعال‌سازی رایگان» button; once prices exist the same gate asks for payment. GrowthBook `plus-sms-gate` set to
+ * false is the kill switch (a missing flag means the gate is on).
+ */
+export const PLUS_SMS_GATE_FLAG = 'plus-sms-gate';
+
+/**
+ * Resolves true when the doctor has Plus (or just took it in the paywall), false when they closed the paywall.
+ * Plus itself being unreachable never blocks the doctor: they are let through. Switching a message OFF is never gated.
+ */
+const usePlusGate = () => {
+  const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
+  const hasPlus = useRef(false);
+  return async (): Promise<boolean> => {
+    if (!gateOn || hasPlus.current) return true;
+    try {
+      const ok = await requirePlusUpgrade();
+      if (ok) hasPlus.current = true;
+      return ok;
+    } catch {
+      return true;
+    }
+  };
+};
 
 const useSmsData = () => {
   const userId = useUserInfoStore(state => state.info?.id);
@@ -85,9 +109,7 @@ const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
 export const AppointmentSmsSection = () => {
   const router = useRouter();
   const { userId, rules } = useSmsData();
-  const [costSheetOpen, setCostSheetOpen] = useState(false);
-  // The price is told once per visit to this page: switching several SMS on in a row never stops the doctor again.
-  const costNoteShown = useRef(false);
+  const ensurePlus = usePlusGate();
   // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
@@ -99,14 +121,10 @@ export const AppointmentSmsSection = () => {
   // The chip flips at once; the change is sent in the background (see utils/smsSync).
   const setOn = (event: string, receiver: string, on: boolean) => {
     wantSms(userId as string | number, event, receiver, { on });
-    // Turning an SMS on costs money: say so — once per visit.
-    if (on && !costNoteShown.current) {
-      costNoteShown.current = true;
-      setCostSheetOpen(true);
-    }
   };
 
-  const requestToggle = (event: string, receiver: string, on: boolean) => {
+  const requestToggle = async (event: string, receiver: string, on: boolean) => {
+    if (on && !(await ensurePlus())) return;
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
@@ -170,28 +188,6 @@ export const AppointmentSmsSection = () => {
           })}
         </>
       )}
-      <DsDrawer open={costSheetOpen} onOpenChange={setCostSheetOpen} title="هزینهٔ پیامک" description="هزینهٔ ارسال پیامک نوبت">
-        <div className="px-5 pb-5 pt-1">
-          <div className="flex items-center gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-              <Check size={22} strokeWidth={2.6} aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold leading-6 text-[#222]">پیامک فعال شد</p>
-              <p className="text-[13px] leading-6 text-[#6b6b6b]">
-                هزینهٔ هر پیامک <b className="text-[#222]">{SMS_PRICE_TOMAN} تومان</b>؛ پایان هر ماه با فاکتور حساب می‌شود.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setCostSheetOpen(false)}
-            className="mt-4 h-11 w-full rounded-[12px] bg-primary text-[15px] font-semibold text-white active:opacity-90"
-          >
-            متوجه شدم
-          </button>
-        </div>
-      </DsDrawer>
       <SecretaryNumberSheet
         open={secretarySheet.open}
         onOpenChange={open => setSecretarySheet(prev => ({ ...prev, open }))}
@@ -211,6 +207,7 @@ export default AppointmentSmsSection;
 const AppointmentSmsEditor = () => {
   const router = useRouter();
   const { userId, rules, catalog } = useSmsData();
+  const ensurePlus = usePlusGate();
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheetOpen, setSecretarySheetOpen] = useState(false);
   const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
@@ -265,7 +262,9 @@ const AppointmentSmsEditor = () => {
   const [saveError, setSaveError] = useState('');
   // Both close the screen at once with the list already updated; the server is told in the background.
   const save = {
-    mutate: () => {
+    mutate: async () => {
+      // A new message switches an SMS on, so it needs Plus; changing the text of one already on does not.
+      if (!editing && !(await ensurePlus())) return;
       wantSms(userId as string | number, event, receiver, { on: true, content: content.trim(), tokens });
       close();
     },
