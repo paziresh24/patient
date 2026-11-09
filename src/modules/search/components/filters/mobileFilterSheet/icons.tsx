@@ -403,3 +403,36 @@ export const RefIconResetFilters = ({ size = 15, className = '' }: RefIconProps)
     />
   </svg>
 );
+
+// ۷. آیکون «مرکز درمانی و کلینیک‌ها»
+export const RefIconMedicalCenter = ({ size = 32, className = '' }: RefIconProps) => (
+  <svg
+    width={size}
+    height={size}
+    style={{ width: size, height: size }}
+    viewBox="0 0 64 64"
+    fill="none"
+    className={`shrink-0 ${className}`}
+  >
+    <rect x="14" y="25" width="9" height="26" rx="1.5" fill="#BCE3E8" />
+    <rect x="41" y="25" width="9" height="26" rx="1.5" fill="#BCE3E8" />
+    <path d="M25 14h14v5h4v32H21V19h4v-5Z" fill="#14B8A6" />
+    <path
+      d="M32 20.5v7M28.5 24h7"
+      stroke="#FFFFFF"
+      strokeWidth="3"
+      strokeLinecap="round"
+    />
+    <rect x="28.5" y="39" width="7" height="12" rx="1" fill="#0B3B60" />
+    <ellipse cx="12" cy="41" rx="4.5" ry="6" fill="#0E7490" />
+    <path d="M12 45v6" stroke="#0B3B60" strokeWidth="2.2" />
+    <ellipse cx="52" cy="41" rx="4.5" ry="6" fill="#14B8A6" />
+    <path d="M52 45v6" stroke="#0B3B60" strokeWidth="2.2" />
+    <path
+      d="M7 51.5h50"
+      stroke="#0B3B60"
+      strokeWidth="3"
+      strokeLinecap="round"
+    />
+  </svg>
+);
