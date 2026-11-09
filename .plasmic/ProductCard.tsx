@@ -128,7 +128,10 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         : v2Kind;
   const hasOnlineBox = kind === "both" || kind === "expert_both" || kind === "online_only";
   const waitingRisman = v2MayBeExternal && risman.loading && !!v2Kind && v2Actions?.length === 1;
-  if (v2Variant && slug && !isTopSuggested && !isChatbot && kind) {
+  // Mohammad 2026-11-09: «کارت‌هایی که در قالبِ پیشنهادِ ویزیت آنلاین پذیرش۲۴ میاد اصلاً دیزاین کاردها رو نمی‌گیره». The promoted
+  // card gets the new card too, with its label on top (the badge title search sends, or the promoted card's own wording).
+  const v2TopLabel = isTopSuggested ? String(topBadge?.[0]?.title ?? "").trim() || "پیشنهاد ویزیت آنلاین پذیرش۲۴" : undefined;
+  if (v2Variant && slug && !isChatbot && kind) {
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
       <DoctorCardV2OrCurrent slug={slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard}>
@@ -146,6 +149,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
         live={!!liveFlag}
+        topLabel={v2TopLabel}
         viewerIns={viewerIns}
       />
       </DoctorCardV2OrCurrent>

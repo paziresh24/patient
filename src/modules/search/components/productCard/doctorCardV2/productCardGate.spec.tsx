@@ -161,11 +161,14 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(v2(container)).toBeNull();
   });
 
-  it('the promoted card keeps its layout, even with a null badge title', async () => {
+  it('the promoted «پیشنهاد ویزیت آنلاین» card gets the new card too, with its label (default wording when the title is null)', async () => {
     on();
-    const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: null }]} />);
-    await settle();
-    expect(v2(c)).toBeNull();
+    const c = await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: null }]} />);
+    expect(c.querySelector('[data-doctor-card-v2-promoted]')?.textContent).toContain('پیشنهاد ویزیت آنلاین پذیرش۲۴');
+    const own = await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: 'پیشنهاد ویژه' }]} />);
+    expect(own.querySelector('[data-doctor-card-v2-promoted]')?.textContent).toContain('پیشنهاد ویژه');
+    const plain = await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />);
+    expect(plain.querySelector('[data-doctor-card-v2-promoted]')).toBeNull();
   });
 
   it('a doctor listed for the online-visit factor modal keeps the current card', async () => {

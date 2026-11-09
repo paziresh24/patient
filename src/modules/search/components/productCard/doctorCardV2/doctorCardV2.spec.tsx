@@ -161,9 +161,30 @@ describe('doctorCardV2 data helpers', () => {
     ]);
     // other Paziresh24 badges are kept, with the icon type search sends (Mohammad 2026-11-09: «اونارم در نظر بگیر»)
     expect(traitsFromBadges([{ title: 'فعال شدن نوبت از فردا', icon: 'forbidden-icon' }])).toEqual([
-      { text: 'فعال شدن نوبت از فردا', icon: 'closed', known: false },
+      { text: 'فعال شدن نوبت از فردا', icon: 'closed', known: false, tone: 'neutral', iconOnly: false },
     ]);
-    expect(traitsFromBadges([{ title: 'x', icon: null }, { title: '' }])).toEqual([{ text: 'x', icon: 'star', known: false }]);
+    expect(traitsFromBadges([{ title: 'x', icon: null }, { title: '' }])).toEqual([
+      { text: 'x', icon: 'star', known: false, tone: 'neutral', iconOnly: false },
+    ]);
+    // «قبلاً نوبت …» (personal): soft-blue star with its own words; «منتخب»: its own soft-blue rosette — never the same icon
+    const t = traitsFromBadges([{ title: 'منتخب پذیرش24' }, { title: 'قبلاً نوبت گرفته‌اید', icon: 'star-icon' }, { title: 'خوش برخورد' }]);
+    expect(t.map(x => [x.text, x.icon, x.tone, x.iconOnly])).toEqual([
+      ['منتخب پذیرش۲۴', 'award', 'blue', true],
+      ['خوش‌برخورد', 'friendly', 'neutral', true],
+      ['قبلاً نوبت گرفته‌اید', 'star', 'blue', false],
+    ]);
+    const icons = t.map(x => x.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+  });
+
+  it('the personal «قبلاً نوبت» badge shows a star and its text; unknown badges show their icon and text', () => {
+    const { container } = render(
+      <DoctorCardV2 {...baseProps} variant="icon" badges={[{ title: 'قبلا نوبت گرفته‌اید' }, { title: 'فعال شدن نوبت از فردا', icon: 'forbidden-icon' }]} />,
+    );
+    const row = container.querySelector('[data-trait-row]')!;
+    expect(row.textContent).toContain('قبلا نوبت گرفته‌اید');
+    expect(row.textContent).toContain('فعال شدن نوبت از فردا');
+    expect(row.querySelectorAll('svg').length).toBeGreaterThanOrEqual(3); // rating star + one icon per badge
   });
   it('first-appointment and last-seen texts are shortened like today', () => {
     expect(splitTopTitle(BOTH[1].top_title)).toEqual({ label: 'اولین نوبت: ', value: 'تا ۳ ساعت دیگر' });
