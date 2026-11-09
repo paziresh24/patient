@@ -11,7 +11,7 @@ describe('desktop two-per-row grid of the new card', () => {
 
   it('only touches desktop, only a results list that holds a new card, and never reorders results', () => {
     expect(DESKTOP_GRID_CSS.startsWith('@media (min-width: 768px)')).toBe(true);
-    expect(DESKTOP_GRID_CSS).toContain('[data-plasmic-name="resultCardsVerticalStack2"]:has([data-doctor-card-v2])');
+    expect(DESKTOP_GRID_CSS).toContain('[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])');
     expect(DESKTOP_GRID_CSS).not.toMatch(/dense|order\s*:/);
     // any row without the new card (current card, top suggestion, chatbot, placeholder) spans the full width
     expect(DESKTOP_GRID_CSS).toContain('> * { grid-column: 1 / -1;');

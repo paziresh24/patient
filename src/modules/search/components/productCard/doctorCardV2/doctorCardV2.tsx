@@ -424,26 +424,25 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     const short = shortAddress(address, opts.max);
     return (
       <div className={`relative min-w-0 ${opts.inline ? '' : 'mt-1 px-0.5'}`}>
-        <span
-          role="button"
-          tabIndex={0}
-          aria-label={`آدرس کامل: ${address}`}
-          aria-expanded={openTip === tipKey}
-          data-card-tip=""
-          onClick={toggleTip(tipKey)}
-          onKeyDown={toggleTipByKey(tipKey)}
-          title="کلیک برای مشاهده کامل آدرس"
-          className="flex items-center gap-1 text-[10.5px] md:text-[11.5px] text-[#62748e] hover:text-[#314158] transition-colors cursor-pointer min-w-0"
-        >
+        {/* محمد 2026-11-09: «فقط در صورتی که روی سه نقطه کلیک میشه باید اون تولتیپه باز بشه؛ اگر روی متن زده بشه باید بره داخل
+            بخش مورد نظر». متنِ آدرس تولتیپ نیست و لمسش به همان مقصدِ کادر می‌رود؛ فقط «…» تولتیپ را باز می‌کند. */}
+        <span className="flex items-center gap-1 text-[10.5px] md:text-[11.5px] text-[#62748e] min-w-0">
           <MapPin className="w-3 h-3 text-[#90a1b9] shrink-0" strokeWidth={1.75} />
           <FitText text={short.text} />
           {short.cut && (
             <span
-              aria-hidden
+              role="button"
+              tabIndex={0}
+              aria-label={`آدرس کامل: ${address}`}
+              aria-expanded={openTip === tipKey}
+              data-card-tip=""
+              onClick={toggleTip(tipKey)}
+              onKeyDown={toggleTipByKey(tipKey)}
+              title="مشاهده کامل آدرس"
               // محمد 2026-11-09: «سه نقطه مینی‌مال تر و بهتر، الان یکم کجه». سه نقطه‌ی هندسی (نه نویسه‌ی «⋯» که در فونتِ سایت
-              // بالاتر از وسط می‌نشیند)، دقیقاً وسطِ یک قرصِ کمرنگ.
+              // بالاتر از وسط می‌نشیند)، دقیقاً وسطِ یک قرصِ کمرنگ. سطحِ لمس بزرگ‌تر از خودِ قرص.
               data-address-more=""
-              className="shrink-0 inline-flex items-center justify-center gap-[2px] h-3 px-[4px] rounded-full bg-[#f1f5f9] text-[#90a1b9] group-hover:text-[#62748e] transition-colors"
+              className="relative shrink-0 inline-flex items-center justify-center gap-[2px] h-3 px-[4px] rounded-full bg-[#f1f5f9] text-[#90a1b9] hover:text-[#314158] hover:bg-[#e2e8f0] transition-colors cursor-pointer before:absolute before:-inset-2 before:content-['']"
             >
               <i className="block w-[3px] h-[3px] rounded-full bg-current" />
               <i className="block w-[3px] h-[3px] rounded-full bg-current" />
@@ -685,8 +684,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const gap = `grid grid-cols-2 gap-2 md:gap-3 mt-2.5${stacked ? ' md:grid-cols-1 md:gap-2' : ''}`;
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
-  const inPersonTap = props.pricePreview ? <BookingTapMark slug={slug} /> : null;
-  const vppBox = props.pricePreview ? ' vpp-box' : '';
+  // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
+  const bookingTap = props.pricePreview || props.live;
+  const inPersonTap = bookingTap ? <BookingTapMark slug={slug} /> : null;
+  const vppBox = bookingTap ? ' vpp-box' : '';
   // محمد 2026-11-09: کوتاه‌تر؛ «چت و تماس» سمتِ راستِ کادر. ردیف ۱: تیتر … قیمت + دکمه. ردیف ۲: چت/تماس … «آنلاین: …».
   const renderOnlineRow = (timeUnderTitle: boolean) => (
     <Link
@@ -901,7 +902,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="relative shrink-0 block"
               >
                 <div
-                  className={`w-[68px] h-[68px] md:w-[84px] md:h-[84px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
+                  className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                     props.avatarVerifiedTick
                       ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
                       : 'border border-[#e2e8f0] bg-[#f8fafc]'
@@ -952,7 +953,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   onClick={() => props.eventTrigger?.('title', props.title ?? '')}
                   className="block"
                 >
-                  <h3 className="font-black text-[#0f172b] text-[15px] md:text-[17px] leading-tight truncate pl-14">{name}</h3>
+                  {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
+                  <h3 className="font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate pl-14 mt-1">{name}</h3>
                 </Link>
 
                 {specialties.length > 1 ? (
@@ -1002,15 +1004,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                   if (row) setTraitTip({ x: own.left + own.width / 2 - row.left, w: row.width });
                                   toggleTip(tipKey)(event);
                                 }}
-                                // محمد 2026-11-09: «اینا قراره بره تو ذهن طرف که بفهمه این چیه». هر برچسب یک رنگ و یک نشانه‌ی آشنا:
-                                // منتخب = مدالِ طلایی، خوش‌برخورد = لبخندِ سبز، کمترین معطلی = برقِ آبی (سریع؛ ساعت «دیر» را می‌رساند).
-                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors cursor-pointer ring-1 ring-inset ${
-                                  trait.icon === 'award'
-                                    ? 'bg-[#fff7e0] text-[#d97706] ring-[#fde68a] hover:bg-[#fef3c7]'
-                                    : trait.icon === 'friendly'
-                                    ? 'bg-[#ecfdf3] text-[#16a34a] ring-[#bbf7d0] hover:bg-[#dcfce7]'
-                                    : 'bg-[#eff6ff] text-[#2563eb] ring-[#bfdbfe] hover:bg-[#dbeafe]'
-                                }`}
+                                // محمد 2026-11-09: «رنگ بج هارو بردار بدون رنگ باشه ولی ایکون ها درست باشن». همان سه نشانه
+                                // (مدال، لبخند، برق)، همه خاکستریِ خنثی.
+                                className="inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors cursor-pointer ring-1 ring-inset bg-[#f1f5f9] text-[#62748e] ring-[#e2e8f0] hover:bg-[#e2e8f0] hover:text-[#314158]"
                               >
                                 <TraitGlyph icon={trait.icon} />
                               </button>

@@ -76,6 +76,15 @@ describe('real-data card (?doctor_card_live=)', () => {
     expect(container.textContent).not.toMatch(/۴۵۰|۶۵۰/);
   });
 
+  it('in-person tap follows Mr. Ghane booking steps (his BookingTapMark on the in-person box), in both designs', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
+      expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
+      expect(container.querySelector('.vpp-box')?.textContent).toContain('ویزیت حضوری');
+      unmount();
+    }
+  });
+
   it('without live the preview card keeps «اولین نوبت: نامشخص» (nothing removed from the existing designs)', () => {
     const { container } = render(<DoctorCardV2 {...base} live={false} actionButtons={[online, office('')]} />);
     expect(container.textContent).toContain('اولین نوبت');
