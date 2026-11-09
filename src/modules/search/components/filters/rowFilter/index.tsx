@@ -12,12 +12,17 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
-import MobileFilterSheet, { MobileFilterSingle, singleFilterTitle } from '../mobileFilterSheet';
+import dynamic from 'next/dynamic';
+import { singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
 import { freeturnItems } from '../sort';
 import sortBy from 'lodash/sortBy';
+
+// the redesigned sheets are opt-in (?filter_sheet_navid=1): everybody else never downloads their code
+const MobileFilterSheet = dynamic(() => import('../mobileFilterSheet'));
+const MobileFilterSingle = dynamic(() => import('../mobileFilterSheet').then(m => m.MobileFilterSingle));
 
 export interface FilterProps {
   title?: string;
