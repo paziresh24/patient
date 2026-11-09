@@ -238,8 +238,16 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByText(/نظر\)/)).toBeNull();
     expect(screen.queryByText('آنژیوگرافی')).toBeNull();
     expect(screen.queryByText('تومان')).toBeNull();
-    expect(screen.queryByText(/آنلاین:/)).toBeNull();
     expect(screen.queryByText('✓')).toBeNull();
+  });
+
+  it('«آنلاین: …» and «اولین نوبت: …» are always there: «نامشخص» without data, «…» while presence loads', () => {
+    const noTurn = [BOTH[0], { ...BOTH[1], top_title: '' }];
+    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: true, presence: null }} />);
+    expect(screen.getByText('آنلاین:')).toBeInTheDocument();
+    expect(screen.getAllByText('نامشخص')).toHaveLength(2);
+    rerender(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: false, presence: null }} />);
+    expect(screen.getByText('…')).toBeInTheDocument();
   });
 
   it('in-person view hides «آنلاین: …» like the current card', () => {
@@ -336,27 +344,31 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByText('تومان')).toBeNull();
   });
 
-  it('design 2 (stack): online and in-person are two separate full-width boxes, online first', () => {
+  it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آنلاین: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
     const boxes = Array.from(container.querySelectorAll('a.block.rounded-2xl')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
+    // RTL: the first child of the second row sits on the right, under the title
+    const row2 = container.querySelector('a.block.rounded-2xl')!.children[1];
+    expect(row2.firstElementChild!.textContent).toContain('آنلاین:');
+    expect(row2.lastElementChild!.textContent).toContain('چت');
     expect(boxes[1]).toContain('ویزیت حضوری');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
 
   it('design 3 (wide): on desktop the details and a fixed booking panel sit side by side; boxes stacked inside it', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="wide" />);
-    expect(container.querySelector('.md\\:w-\\[316px\\]')).not.toBeNull();
-    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[316px\\] a.block.rounded-2xl')).map(a => a.textContent ?? '');
+    expect(container.querySelector('.md\\:w-\\[340px\\]')).not.toBeNull();
+    const boxes = Array.from(container.querySelectorAll('.md\\:w-\\[340px\\] a.block.rounded-2xl')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     expect(container.querySelector('.grid-cols-2')).toBeNull();
   });
 
-  it('design 1 keeps online and in-person side by side', () => {
+  it('design 1 keeps online and in-person side by side (in a 440px booking column on desktop)', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="icon" />);
-    expect(container.querySelector('.grid-cols-2')).not.toBeNull();
+    expect(container.querySelector('.md\\:w-\\[440px\\] .grid-cols-2')).not.toBeNull();
   });
 
   it('state 6 (no booking): one info box', () => {
