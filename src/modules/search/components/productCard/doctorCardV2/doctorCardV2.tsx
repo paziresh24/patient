@@ -84,10 +84,17 @@ export const ratingText = (satisfactionPercent?: number) => {
 };
 
 type TraitIcon = 'award' | 'friendly' | 'fast' | 'star' | 'closed';
-const TRAITS: Array<{ match: RegExp; text: string; icon: TraitIcon }> = [
-  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'award' },
-  { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'friendly' },
-  { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'fast' },
+type TraitTone = 'blue' | 'neutral';
+/**
+ * محمد 2026-11-09: «همه بج‌ها رو نذاشتی مثلاً قبلاً نوبت گرفتید؛ باید یه ستاره باشه … رنگشم همون یکم آبی … منتخب هم همینطور».
+ * منتخب و «قبلاً نوبت …» (برچسبِ شخصیِ جستجو برای کاربرِ واردشده) ستاره‌ی آبیِ ملایم؛ بقیه خاکستری. «قبلاً نوبت» با متنِ خودش
+ * می‌آید، چون یک ستاره‌ی تنها معنای آن را نمی‌رساند.
+ */
+const TRAITS: Array<{ match: RegExp; text?: string; icon: TraitIcon; tone: TraitTone; iconOnly: boolean }> = [
+  { match: /قبل(ا|اً)[\s‌]*نوبت/, icon: 'star', tone: 'blue', iconOnly: false },
+  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'star', tone: 'blue', iconOnly: true },
+  { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'friendly', tone: 'neutral', iconOnly: true },
+  { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'fast', tone: 'neutral', iconOnly: true },
 ];
 /**
  * محمد 2026-11-09: «ما یه سری دیگه بج هم داریم تو پذیرش24 اونارم در نظر بگیر». کارتِ فعلی (PlasmicProductCard) هر برچسبِ جستجو
@@ -97,19 +104,19 @@ const TRAITS: Array<{ match: RegExp; text: string; icon: TraitIcon }> = [
 const ICON_OF: Record<string, TraitIcon> = { 'smile-icon': 'friendly', 'clock-icon': 'fast', 'forbidden-icon': 'closed', 'star-icon': 'star' };
 
 export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string | null }>) => {
-  const out: Array<{ text: string; icon: TraitIcon; known: boolean }> = [];
+  const out: Array<{ text: string; icon: TraitIcon; known: boolean; tone: TraitTone; iconOnly: boolean }> = [];
   for (const badge of badges ?? []) {
     const title = String(badge?.title ?? '').trim();
     if (!title) continue;
     const known = TRAITS.find(trait => trait.match.test(title));
     const trait = known
-      ? { text: known.text, icon: known.icon, known: true }
-      : { text: title, icon: ICON_OF[String(badge?.icon)] ?? 'star', known: false };
+      ? { text: known.text ?? title, icon: known.icon, known: true, tone: known.tone, iconOnly: known.iconOnly }
+      : { text: title, icon: ICON_OF[String(badge?.icon)] ?? 'star', known: false, tone: 'neutral' as TraitTone, iconOnly: false };
     if (!out.some(t => t.text === trait.text)) out.push(trait);
   }
   // ترتیبِ ثابتِ طرح برای سه برچسبِ آشنا، بقیه پشتِ سرشان به ترتیبِ جستجو
   const rank = (t: { text: string }) => {
-    const i = TRAITS.findIndex(k => k.text === t.text);
+    const i = TRAITS.findIndex(k => k.match.test(t.text));
     return i === -1 ? TRAITS.length : i;
   };
   return out.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
@@ -343,6 +350,8 @@ export interface DoctorCardV2Props {
   pricePreview?: boolean;
   /** نسخه‌ی واقعی برای rollout: فقط داده‌ی جستجو؛ بی قیمتِ نمونه، بی تخفیف، بی «اولین نوبت: نامشخص». */
   live?: boolean;
+  /** «پیشنهاد ویزیت آنلاین پذیرش۲۴»: برچسبِ بالای کارتِ پیشنهادی (کارتِ عادی ندارد). */
+  topLabel?: string;
   viewerIns?: PersonIns;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
@@ -917,7 +926,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border ${
+        props.topLabel ? 'border-[#bfdbfe]' : 'border-[#e2e8f0e6]'
+      } relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
@@ -926,6 +938,16 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       {/* محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم … هر ردیف 2 تا پزشک …
           دیزاینش تقریبا مثل موبایل». در دسکتاپ کارت همان چیدمانِ موبایل را دارد و فهرستِ نتایج دوستونه می‌شود (`desktopGrid.ts`). */}
       <div className="md:flex md:flex-col md:h-full">
+        {props.topLabel && (
+          <div className="flex mb-2.5 -mt-0.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF4FF] text-[#2563EB] px-2 py-[3px] text-[11px] md:text-[11.5px] font-semibold leading-4">
+              <svg viewBox="0 0 24 24" className="w-3 h-3" aria-hidden fill="currentColor">
+                <path d="M12 2.5l1.9 5.3 5.3 1.9-5.3 1.9L12 16.9l-1.9-5.3-5.3-1.9 5.3-1.9zM18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" />
+              </svg>
+              {props.topLabel}
+            </span>
+          </div>
+        )}
         <div className="min-w-0">
           {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
           <div className="relative">
@@ -1031,7 +1053,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                             {(hasRating || index > 0) && <span className="text-[#cad5e2] shrink-0">•</span>}
 
                             {/* برچسبِ ناآشنا (مثلاً «فعال شدن نوبت از فردا») معنایش از آیکون پیدا نیست: آیکون + متن */}
-                            {isIconOnlyTraits && trait.known ? (
+                            {isIconOnlyTraits && trait.iconOnly ? (
                               <button
                                 type="button"
                                 aria-label={trait.text}
@@ -1047,12 +1069,24 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                 }}
                                 // محمد 2026-11-09: «رنگ بج هارو بردار بدون رنگ باشه ولی ایکون ها درست باشن» و «بج ها بک گراند
                                 // دارن بکگراندشو پاک کن». فقط خودِ نشانه، خاکستریِ خنثی؛ سطحِ لمس بزرگ‌تر از آیکون.
-                                className="relative inline-flex items-center justify-center w-4 h-5 shrink-0 transition-colors cursor-pointer text-[#62748e] hover:text-[#314158] before:absolute before:-inset-1.5 before:content-['']"
+                                className={`relative inline-flex items-center justify-center w-4 h-5 shrink-0 transition-colors cursor-pointer before:absolute before:-inset-1.5 before:content-[''] ${
+                                  trait.tone === 'blue' ? 'text-[#5b8def] hover:text-[#2563EB]' : 'text-[#62748e] hover:text-[#314158]'
+                                }`}
                               >
                                 <TraitGlyph icon={trait.icon} />
                               </button>
                             ) : (
-                              <span className="text-[#62748e] font-medium shrink-0">{trait.text}</span>
+                              // متن + همان نشانه (برچسبِ شخصی، برچسب‌های ناآشنا، و همه در نسخه‌ی متنی)
+                              <span
+                                className={`inline-flex items-center gap-1 font-medium shrink-0 ${
+                                  trait.tone === 'blue' ? 'text-[#3b6fd6]' : 'text-[#62748e]'
+                                }`}
+                              >
+                                <span className={trait.tone === 'blue' ? 'text-[#5b8def]' : 'text-[#90a1b9]'}>
+                                  <TraitGlyph icon={trait.icon} />
+                                </span>
+                                {trait.text}
+                              </span>
                             )}
                           </React.Fragment>
                         );
