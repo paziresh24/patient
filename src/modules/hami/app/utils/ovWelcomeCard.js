@@ -3,6 +3,7 @@
  * پیام ۲ از ۴، ۲۲ مهر ۱۴۰۵). همه‌چیز به وقت Asia/Tehran و با ساعت دستگاه حساب می‌شود.
  */
 import { toPersianDigits } from "./persianDate";
+import { clipSlotsToWindow } from "./ovWelcomeWindow";
 
 const JALALI_MONTHS = [
   "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور",
@@ -104,18 +105,20 @@ export function splitLocalIso(iso) {
   return m ? { date: m[1], time: m[2] } : null;
 }
 
-/** روزهای گذشته حذف، و در روز جاری بازه‌هایی که ساعت پایانشان گذشته حذف می‌شوند. */
-export function filterFutureSchedule(schedule, now = new Date()) {
+/**
+ * روزهای گذشته حذف؛ ساعت هر روز به «شروع مؤثر» بریده می‌شود: دیرترِ شروع شیفت، الان و زمان نوبت
+ * (visitAt = card.visit.at، ISO تهران). بازه‌ای که پایانش گذشته حذف می‌شود.
+ */
+export function filterFutureSchedule(schedule, now = new Date(), visitAt = null) {
   const todayStr = tehranTodayDateStr(now);
   const nowTime = tehranNowTimeStr(now);
+  const visit = visitAt ? splitLocalIso(visitAt) : null;
   return (Array.isArray(schedule) ? schedule : [])
     .filter((day) => day && dateStrToUtcMidnight(day.date) >= dateStrToUtcMidnight(todayStr))
-    .map((day) => {
-      if (day.date !== todayStr) return day;
-      const slots = (day.slots || []).filter((slot) => slot.to > nowTime);
-      return { ...day, slots };
-    })
-    .filter((day) => day.on_leave || (day.slots || []).length > 0);
+    // روزِ قبل از روز نوبت پاسخی ندارد (حتی «در مرخصی» هم نمایش داده نمی‌شود)
+    .filter((day) => !visit || day.date >= visit.date)
+    .map((day) => ({ ...day, slots: clipSlotsToWindow(day, todayStr, nowTime, visit) }))
+    .filter((day) => day.on_leave || day.slots.length > 0);
 }
 
 /**
