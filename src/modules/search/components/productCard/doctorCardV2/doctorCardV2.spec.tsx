@@ -166,13 +166,15 @@ describe('doctorCardV2 data helpers', () => {
     expect(traitsFromBadges([{ title: 'x', icon: null }, { title: '' }])).toEqual([
       { text: 'x', icon: 'star', known: false, tone: 'neutral', iconOnly: false },
     ]);
-    // «قبلاً نوبت …» (personal) and «منتخب»: a soft-blue star; the personal one keeps its own words beside the star
+    // «قبلاً نوبت …» (personal): soft-blue star with its own words; «منتخب»: its own soft-blue rosette — never the same icon
     const t = traitsFromBadges([{ title: 'منتخب پذیرش24' }, { title: 'قبلاً نوبت گرفته‌اید', icon: 'star-icon' }, { title: 'خوش برخورد' }]);
     expect(t.map(x => [x.text, x.icon, x.tone, x.iconOnly])).toEqual([
-      ['قبلاً نوبت گرفته‌اید', 'star', 'blue', false],
-      ['منتخب پذیرش۲۴', 'star', 'blue', true],
+      ['منتخب پذیرش۲۴', 'award', 'blue', true],
       ['خوش‌برخورد', 'friendly', 'neutral', true],
+      ['قبلاً نوبت گرفته‌اید', 'star', 'blue', false],
     ]);
+    const icons = t.map(x => x.icon);
+    expect(new Set(icons).size).toBe(icons.length);
   });
 
   it('the personal «قبلاً نوبت» badge shows a star and its text; unknown badges show their icon and text', () => {

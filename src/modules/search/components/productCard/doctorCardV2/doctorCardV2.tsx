@@ -87,12 +87,13 @@ type TraitIcon = 'award' | 'friendly' | 'fast' | 'star' | 'closed';
 type TraitTone = 'blue' | 'neutral';
 /**
  * محمد 2026-11-09: «همه بج‌ها رو نذاشتی مثلاً قبلاً نوبت گرفتید؛ باید یه ستاره باشه … رنگشم همون یکم آبی … منتخب هم همینطور».
- * منتخب و «قبلاً نوبت …» (برچسبِ شخصیِ جستجو برای کاربرِ واردشده) ستاره‌ی آبیِ ملایم؛ بقیه خاکستری. «قبلاً نوبت» با متنِ خودش
- * می‌آید، چون یک ستاره‌ی تنها معنای آن را نمی‌رساند.
+ * «قبلاً نوبت …» (برچسبِ شخصیِ جستجو برای کاربرِ واردشده) ستاره‌ی آبیِ ملایم با متنِ خودش؛ منتخب روزتِ آبی؛ بقیه خاکستری.
  */
 const TRAITS: Array<{ match: RegExp; text?: string; icon: TraitIcon; tone: TraitTone; iconOnly: boolean }> = [
   { match: /قبل(ا|اً)[\s‌]*نوبت/, icon: 'star', tone: 'blue', iconOnly: false },
-  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'star', tone: 'blue', iconOnly: true },
+  // محمد 2026-11-09: «چرا منتخب و قبلاً نوبت گرفته‌اید آیکونش یه جور … می‌خوام دوتاش درست باشه». منتخب نشانِ خودش (روزتِ
+  // تیک‌دار) را دارد، «قبلاً نوبت» ستاره؛ هر دو آبیِ ملایم.
+  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'award', tone: 'blue', iconOnly: true },
   { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'friendly', tone: 'neutral', iconOnly: true },
   { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'fast', tone: 'neutral', iconOnly: true },
 ];
@@ -114,10 +115,11 @@ export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string 
       : { text: title, icon: ICON_OF[String(badge?.icon)] ?? 'star', known: false, tone: 'neutral' as TraitTone, iconOnly: false };
     if (!out.some(t => t.text === trait.text)) out.push(trait);
   }
-  // ترتیبِ ثابتِ طرح برای سه برچسبِ آشنا، بقیه پشتِ سرشان به ترتیبِ جستجو
-  const rank = (t: { text: string }) => {
+  // ترتیب: اول آیکون‌های تنها (منتخب، خوش‌برخورد، کمترین معطلی، به ترتیبِ طرح)، بعد برچسب‌های با متن («قبلاً نوبت …»، ناآشناها).
+  // ردیف اسکرولی است: متنِ بلند اگر اول بیاید آیکون‌ها را از لبه بیرون می‌برد (در پیش‌نمایش دیده شد، 2026-11-09).
+  const rank = (t: { text: string; iconOnly: boolean }) => {
     const i = TRAITS.findIndex(k => k.match.test(t.text));
-    return i === -1 ? TRAITS.length : i;
+    return (t.iconOnly ? 0 : 100) + (i === -1 ? TRAITS.length : i);
   };
   return out.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
 };
