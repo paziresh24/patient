@@ -8,13 +8,13 @@ import {
   Building2,
   ChevronLeft,
   ExternalLink,
-  HeartHandshake,
   Info,
   MapPin,
   MessageSquare,
   MessagesSquare,
   Phone,
   Share2,
+  Smile,
   Star,
   User,
   Zap,
@@ -340,8 +340,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     .split(/\s*[,،]\s*/)
     .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
   const keywords = props.keywordTags?.user_priority_1 ?? [];
-  const onlineTime = props.inPersonView ? null : lastSeenValue(props.presence?.presence?.last_seen);
-  const inPersonTime = splitTopTitle(inPerson?.top_title);
+  // محمد 2026-11-09: «آنلاین: …» و «اولین نوبت: …» همیشه هستند؛ اگر داده نیست «نامشخص» (چیدمان به هم نمی‌ریزد).
+  // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
+  const UNKNOWN = 'نامشخص';
+  const onlineTime = props.inPersonView
+    ? null
+    : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آنلاین: ', value: props.presence?.resolved ? UNKNOWN : '…' };
+  const inPersonTime = splitTopTitle(inPerson?.top_title) ?? { label: 'اولین نوبت: ', value: UNKNOWN };
+  const timeValueClass = (value: string, known: string) => (value === UNKNOWN || value === '…' ? 'text-[#90a1b9] font-medium' : known);
   const amount = priceAmount(props.price);
   const profileHref = cleanLink(props.url?.destination);
   const avatar = realAvatar(props.avatarSrc);
@@ -417,7 +423,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     const insured = share < sample.price;
     const tipKey = 'price';
     return (
-      <div className={`mt-2 pt-1.5 border-t ${borderClass} flex items-center justify-between px-0.5`}>
+      <div className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}>
         <div className="flex items-center gap-1 relative">
           {insured && (
             <>
@@ -519,7 +525,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </div>
   );
   const onlinePriceRow = props.price ? (
-    <div className="mt-2 pt-1.5 border-t border-[#bedaff99] flex items-baseline justify-end gap-1 px-0.5">
+    <div className="mt-1.5 pt-1 border-t border-[#bedaff99] flex items-baseline justify-end gap-1 px-0.5">
       {amount ? (
         <>
           <span className="font-black text-[#1E3A8A] text-[12.5px] tracking-tight">{amount}</span>
@@ -545,7 +551,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const onlineTimeText = onlineTime && (
     <span className="text-[11px] text-[#62748e] truncate">
       {onlineTime.label && <span>{onlineTime.label}</span>}
-      <strong className="text-[#314158] font-semibold">{onlineTime.value}</strong>
+      <strong className={timeValueClass(onlineTime.value, 'text-[#314158] font-semibold')}>{onlineTime.value}</strong>
     </span>
   );
   const titleLabel = (icon: React.ReactNode, label: string) => (
@@ -568,7 +574,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
         </span>
       )}
-      <strong className="text-[#2563EB] font-bold">{inPersonTime.value}</strong>
+      <strong className={timeValueClass(inPersonTime.value, 'text-[#2563EB] font-bold')}>{inPersonTime.value}</strong>
     </div>
   );
   const inPersonTitle = (label: string, chevron: React.ReactNode) => (
@@ -587,14 +593,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div>
         {onlineTitle}
         {onlineTime && (
           <div className="text-right text-[11px] text-[#62748e] mt-1 px-0.5 truncate">
             {onlineTime.label && <span>{onlineTime.label}</span>}
-            <strong className="text-[#314158] font-semibold">{onlineTime.value}</strong>
+            <strong className={timeValueClass(onlineTime.value, 'text-[#314158] font-semibold')}>{onlineTime.value}</strong>
           </div>
         )}
         <div className="mt-1 px-0.5">{chatCall}</div>
@@ -604,14 +610,15 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
 
   const wide = variant === 'wide';
-  // طرحِ سوم: در پنلِ باریکِ دسکتاپ دو باکسِ نوبتِ خارجی هم زیرِ هم
-  const gap = `grid grid-cols-2 gap-2 md:gap-3 mt-2${wide ? ' md:grid-cols-1 md:gap-2' : ''}`;
+  // طرحِ دوم و سوم: خدمت‌ها زیرِ هم؛ در ستونِ نوبت‌گیریِ دسکتاپ دو باکسِ نوبتِ خارجی هم زیرِ هم
+  const stacked = variant === 'stack' || wide;
+  const gap = `grid grid-cols-2 gap-2 md:gap-3 mt-2.5${stacked ? ' md:grid-cols-1 md:gap-2' : ''}`;
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   const inPersonTap = props.pricePreview ? <BookingTapMark slug={slug} /> : null;
   const vppBox = props.pricePreview ? ' vpp-box' : '';
   // محمد 2026-11-09: کوتاه‌تر؛ «چت و تماس» سمتِ راستِ کادر. ردیف ۱: تیتر … قیمت + دکمه. ردیف ۲: چت/تماس … «آنلاین: …».
-  const onlineRow = (
+  const renderOnlineRow = (timeUnderTitle: boolean) => (
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
@@ -628,11 +635,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 mt-1.5 px-0.5">
-        {chatCall}
-        {onlineTimeText}
+        {timeUnderTitle ? onlineTimeText ?? <span /> : chatCall}
+        {timeUnderTitle ? chatCall : onlineTimeText}
       </div>
     </Link>
   );
+  // تکی (فقط آنلاین): محمد 2026-11-09 «چت و تلفنی … سمت راست». طرحِ دوم (هر دو خدمت زیرِ هم): محمد 2026-11-09 «انلاینی رو ببره زیر
+  // اون تیتر» و چت/تماس سمتِ چپ، همان‌جا که آدرسِ ویزیت حضوری است.
+  const onlineRow = renderOnlineRow(false);
   // محمد 2026-11-09: بیمارستان همان «ویزیت حضوری» است (فقط آدرسش نامِ بیمارستان)؛ ردیف ۱: تیتر … (قیمت در پیش‌نمایش) + دکمه.
   // ردیف ۲: اولین نوبت … آدرسِ کوتاه.
   const inPersonRow = (
@@ -656,7 +666,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {inPersonTime ? (
             <span className="text-[11px] text-[#62748e] truncate shrink-0 max-w-[55%]">
               {inPersonTime.label && <span>{inPersonTime.label}</span>}
-              <strong className="text-[#2563EB] font-bold">{inPersonTime.value}</strong>
+              <strong className={timeValueClass(inPersonTime.value, 'text-[#2563EB] font-bold')}>{inPersonTime.value}</strong>
             </span>
           ) : (
             <span />
@@ -669,11 +679,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   let boxes: React.ReactNode = null;
 
-  if ((kind === 'both' || kind === 'expert_both') && (variant === 'stack' || wide)) {
+  if ((kind === 'both' || kind === 'expert_both') && stacked) {
     // طرحِ دوم (محمد 2026-11-09): دو کارتِ افقیِ جدا، اول ویزیت آنلاین و زیرش ویزیت حضوری — همان باکس‌های تکِ طرحِ اول
     boxes = (
-      <div className="mt-2 flex flex-col gap-2">
-        {onlineRow}
+      <div className="mt-2.5 flex flex-col gap-2">
+        {renderOnlineRow(true)}
         {inPersonRow}
       </div>
     );
@@ -685,7 +695,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl p-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
+            className={`rounded-2xl px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -699,7 +709,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             onClick={go(inPerson)}
-            className={`rounded-2xl p-2.5 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+            className={`rounded-2xl px-2.5 py-2 border border-[#e2e8f0] bg-white flex flex-col justify-between hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -713,9 +723,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'online_only') {
-    boxes = <div className="mt-2">{onlineRow}</div>;
+    boxes = <div className="mt-2.5">{onlineRow}</div>;
   } else if (kind === 'clinic' || kind === 'hospital') {
-    boxes = <div className="mt-2">{inPersonRow}</div>;
+    boxes = <div className="mt-2.5">{inPersonRow}</div>;
   } else if (kind === 'external' && props.external) {
     // محمد 2026-11-09: «مشاهده صفحه» با آدرس زیرش، «نوبت‌دهی در دکترتو» با «اولین نوبت» زیرش؛ متن‌های دیگر حذف.
     const ext = props.external;
@@ -764,7 +774,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     // ردیف ۱: «آدرس و اطلاعات بیشتر» … دکمه. ردیف ۲: «تلفن و ساعت کاری» … آدرسِ کوتاه. دکمه‌ی خودِ کارت.
     const info = actionButtons[0];
     boxes = (
-      <div className="mt-2">
+      <div className="mt-2.5">
         <Link
           href={cleanLink(info?.url)}
           onClick={go(info)}
@@ -798,11 +808,13 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
       data-doctor-card-v2-kind={kind}
-      className={`w-full bg-white rounded-3xl p-3 md:p-4 ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      className={`w-full -my-0.5 [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-3xl p-3.5 md:p-[18px] ${SHADOW_SM} border border-[#e2e8f0e6] relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
-      <div className={wide ? 'md:flex md:items-stretch md:gap-5' : ''}>
-        <div className={wide ? 'md:flex-1 md:min-w-0 md:flex md:flex-col md:justify-center md:py-1' : ''}>
+      {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
+          ستونِ مشخصات (راست) + ستونِ نوبت‌گیری (چپ، عرضِ ثابت، خطِ جداکننده)؛ چیدمانِ کادرها در هر طرح همان خودش (کنارِ هم / زیرِ هم). */}
+      <div className="md:flex md:items-stretch md:gap-5">
+        <div className="md:flex-1 md:min-w-0 md:flex md:flex-col md:justify-center md:py-1">
           {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
           <div className="relative">
             <div className="flex items-start gap-3 min-w-0">
@@ -840,17 +852,15 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
                 {/* تیک آبی فقط برای پزشک تأییدشده */}
                 {props.avatarVerifiedTick && (
-                  <span
-                    className={`absolute bottom-0 left-0 w-[18px] h-[18px] md:w-5 md:h-5 rounded-full bg-[#2b7fff] text-white flex items-center justify-center ring-2 ring-white ${SHADOW_XS}`}
-                  >
+                  <span className="absolute bottom-0 left-0 w-4 h-4 rounded-full bg-[#2b7fff] text-white flex items-center justify-center border-2 border-white">
                     {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                     <svg
                       viewBox="0 0 12 12"
-                      className="w-2.5 h-2.5 md:w-[11px] md:h-[11px]"
+                      className="w-2 h-2"
                       aria-hidden
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth="2.2"
+                      strokeWidth="2.6"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
@@ -911,15 +921,22 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                 aria-label={trait.text}
                                 data-card-tip=""
                                 onClick={toggleTip(tipKey)}
-                                className="inline-flex items-center justify-center w-[18px] h-[18px] rounded-full bg-[#f1f5f9] hover:bg-[#e2e8f0cc] text-[#45556c] shrink-0 transition-colors cursor-pointer"
+                                // محمد 2026-11-09: «اینا قراره بره تو ذهن طرف که بفهمه این چیه». هر برچسب یک رنگ و یک نشانه‌ی آشنا:
+                                // منتخب = مدالِ طلایی، خوش‌برخورد = لبخندِ سبز، کمترین معطلی = برقِ آبی (سریع؛ ساعت «دیر» را می‌رساند).
+                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full shrink-0 transition-colors cursor-pointer ${
+                                  trait.icon === 'award'
+                                    ? 'bg-[#fef3c7] text-[#b45309] hover:bg-[#fde68a]'
+                                    : trait.icon === 'friendly'
+                                    ? 'bg-[#dcfce7] text-[#15803d] hover:bg-[#bbf7d0]'
+                                    : 'bg-[#dbeafe] text-[#1d4ed8] hover:bg-[#bfdbfe]'
+                                }`}
                               >
                                 {trait.icon === 'award' ? (
-                                  <Award className="w-3 h-3" strokeWidth={2} />
+                                  <Award className="w-3 h-3" strokeWidth={2.25} />
                                 ) : trait.icon === 'friendly' ? (
-                                  // محمد 2026-11-09: آیکون باید معنا را برساند؛ ساعت یعنی «معطلی/دیر». خوش‌برخورد = دستِ قلب‌دار، کمترین معطلی = برق (سریع)
-                                  <HeartHandshake className="w-3 h-3" strokeWidth={2} />
+                                  <Smile className="w-3 h-3" strokeWidth={2.25} />
                                 ) : (
-                                  <Zap className="w-3 h-3" strokeWidth={2} />
+                                  <Zap className="w-3 h-3" strokeWidth={2} fill="currentColor" />
                                 )}
                               </button>
                             ) : (
@@ -956,7 +973,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
           {/* ۲. تگ‌های علائم و خدمات */}
           {keywords.length > 0 && (
-            <div className="mt-2">
+            <div className="mt-2.5">
               <ScrollRow className="flex items-center gap-1">
                 {keywords.map((keyword, index) => (
                   <span
@@ -974,9 +991,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {/* ۳. باکس‌های نوبت‌دهی بر اساسِ نوعِ خدمت */}
         <div
           className={
-            wide
-              ? 'md:w-[316px] md:shrink-0 md:border-r md:border-[#eef2f6] md:pr-5 md:flex md:flex-col md:justify-center md:[&>div]:mt-0'
-              : ''
+            stacked
+              ? 'md:w-[340px] md:shrink-0 md:border-r md:border-[#eef2f6] md:pr-5 md:flex md:flex-col md:justify-center md:[&>div]:mt-0'
+              : 'md:w-[440px] md:shrink-0 md:border-r md:border-[#eef2f6] md:pr-5 md:flex md:flex-col md:justify-center md:[&>div]:mt-0'
           }
         >
           {props.boxesLoading ? <DoctorCardV2BoxesSkeleton /> : boxes}
@@ -987,6 +1004,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 };
 
 /** While risman answers, the boxes' place is held (the current card shows a shimmer there too). */
-export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2 h-[72px] rounded-2xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
+export const DoctorCardV2BoxesSkeleton = () => <div className="mt-2.5 h-[72px] rounded-2xl bg-[#f1f5f9] animate-pulse" aria-hidden />;
 
 export default DoctorCardV2;
