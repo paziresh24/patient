@@ -526,10 +526,24 @@ describe('specialties', () => {
 });
 
 describe('round 7 (2026-11-09)', () => {
-  it('the doctor name is the only black-weight text: prices are lighter', () => {
+  it('the doctor name is the one headline: heavier than every price, and no longer black (900)', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} />);
-    const black = Array.from(container.querySelectorAll('.font-black')).map(el => el.tagName);
-    expect(black).toEqual(['H3']);
+    expect(container.querySelectorAll('.font-black')).toHaveLength(0);
+    expect(container.querySelector('h3')?.className).toContain('font-extrabold');
+    const prices = Array.from(container.querySelectorAll('span')).filter(el => /^[۰-۹٬,]+$/.test(el.textContent ?? ''));
+    expect(prices.length).toBeGreaterThan(0);
+    prices.forEach(el => expect(el.className).not.toMatch(/font-(extrabold|black)/));
+  });
+
+  it('address: only the «…» opens the full-address tooltip; the text itself is not a tooltip trigger', () => {
+    const long = 'تهران، خیابان ولیعصر، بالاتر از پارک ساعی، کوچه‌ی نهم، ساختمان پزشکان، طبقه‌ی سوم، واحد ۱۲';
+    const { container } = render(<DoctorCardV2 {...baseProps} address={long} />);
+    const more = container.querySelector('[data-address-more]');
+    expect(more?.getAttribute('data-card-tip')).toBe('');
+    expect(more?.getAttribute('role')).toBe('button');
+    const text = more?.parentElement;
+    expect(text?.hasAttribute('data-card-tip')).toBe(false);
+    expect(text?.getAttribute('role')).toBeNull();
   });
 
   it('a trait tooltip is centred on its icon, pushed inside the row near an edge', () => {

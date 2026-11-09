@@ -7,7 +7,9 @@
  */
 export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
-const LIST = '[data-plasmic-name="resultCardsVerticalStack2"]:has([data-doctor-card-v2])';
+// Plasmic در صفحه‌ی واقعی `data-plasmic-name` را در DOM نمی‌گذارد (روی سایت دیده شد، 2026-11-09)؛ فقط کلاسِ CSS-moduleِ
+// خوانا می‌ماند: `PlasmicSearchResults_resultCardsVerticalStack2__<hash>`.
+const LIST = '[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])';
 
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
 ${LIST} { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 12px; align-items: stretch !important; }
