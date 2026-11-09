@@ -63,7 +63,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // (?visit_price_preview=1, icon variant; Mohammad 2026-11-09: «نسخه با آیکون رو بفرست روی لینک اون»). Off for everyone else.
   // Every hook runs here, before the early returns below.
   const v2Flag = useDoctorCardV2Flag();
-  const v2Variant = liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag ?? (pricePreviewOn ? "icon" : null);
+  // Mohammad 2026-11-09: our own links only, not part of Mr. Ghane's preview rollout (his link shows his own card again).
+  const v2Variant = liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag;
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
