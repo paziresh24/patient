@@ -11,6 +11,19 @@ import {
 
 afterEach(() => __resetOnlineChannels());
 
+// The real shared reader (getDoctorOnlineChannels + its normalizer) runs; only drProfileClient's network hop is replaced by
+// `global.fetch` stubs below, with axios's behaviour: a non-2xx answer rejects with `response.status`.
+jest.mock('@/common/apis/client', () => ({
+  drProfileClient: {
+    get: (url: string) =>
+      Promise.resolve((global as unknown as { fetch: (u: string) => unknown }).fetch(url)).then(async (r: unknown) => {
+        const res = r as { ok?: boolean; status?: number; json?: () => Promise<unknown> } | undefined;
+        if (!res) throw new Error('no response');
+        if (!res.ok) throw Object.assign(new Error(`status ${res.status}`), { response: { status: res.status } });
+        return { data: await res.json!() };
+      }),
+  },
+}));
 jest.mock('next/dynamic', () => ({ __esModule: true, default: () => () => null }));
 
 const online = { title: 'ویزیت آنلاین', top_title: '', url: '/factor/v2/x/1' };
@@ -50,8 +63,8 @@ describe('«متنی» always, «تلفنی» only when the doctor takes calls (
     expect(screen.queryByText('تلفنی')).toBeNull();
   });
 
-  it('error, 404 or an unreadable answer: no «تلفنی» (never a false claim), and it is asked again next time', async () => {
-    for (const f of [jest.fn().mockRejectedValue(new Error('net')), answer({ message: 'x' }, false), answer({ weird: 1 })]) {
+  it('unreadable answer, 5xx or network error: no «تلفنی» (never a false claim), and a failure is asked again next time', async () => {
+    for (const f of [answer({ weird: 1 }), answer({ message: 'x' }, false), jest.fn().mockRejectedValue(new Error('net'))]) {
       __resetOnlineChannels();
       (global as unknown as { fetch: unknown }).fetch = f;
       const { unmount } = render(card('dr-x'));
@@ -130,8 +143,7 @@ describe('«متنی» always, «تلفنی» only when the doctor takes calls (
       const f = jest.fn().mockImplementation(() => new Promise(() => undefined)); // never answers
       (global as unknown as { fetch: unknown }).fetch = f;
       const all = Array.from({ length: 12 }, (_, i) => fetchPhoneCall(`dr-hang-${i}`));
-      await Promise.resolve();
-      await Promise.resolve();
+      await jest.advanceTimersByTimeAsync(1); // let the lazily loaded reader start
       expect(f).toHaveBeenCalledTimes(ONLINE_CHANNELS_MAX_IN_FLIGHT);
       await jest.advanceTimersByTimeAsync(ONLINE_CHANNELS_WAIT_MS + 10);
       await jest.advanceTimersByTimeAsync(ONLINE_CHANNELS_WAIT_MS + 10);
@@ -147,17 +159,14 @@ describe('«متنی» always, «تلفنی» only when the doctor takes calls (
     }
   });
 
-  it('no AbortController: the 3-second limit still holds', async () => {
+  it('a request that hangs: the card stops waiting after 3 seconds', async () => {
     jest.useFakeTimers();
-    const saved = global.AbortController;
     try {
-      (global as unknown as { AbortController: unknown }).AbortController = undefined;
       (global as unknown as { fetch: unknown }).fetch = jest.fn().mockImplementation(() => new Promise(() => undefined));
-      const p = fetchPhoneCall('dr-old-browser');
+      const p = fetchPhoneCall('dr-slow');
       await jest.advanceTimersByTimeAsync(ONLINE_CHANNELS_WAIT_MS + 10);
       expect(await p).toBeNull();
     } finally {
-      global.AbortController = saved;
       jest.useRealTimers();
     }
   });

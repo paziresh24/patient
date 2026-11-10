@@ -4,19 +4,18 @@
  *
  * پروفایل کانال‌ها را از `onlineVisit.channels` می‌خواند (روی سایت دیده شد: دکتر آرش امیری `["whatsapp","secure_call"]`، دکتر
  * خلعتبری بی `secure_call`)؛ همان داده در drprofile `GET /api/doctors/<slug>/online-channels` است (همانی که فاکتور می‌خواند).
- * خروجیِ جستجو کانال ندارد. پس:
+ * خروجیِ جستجو کانال ندارد. همان تابعِ مشترکِ سایت (`getDoctorOnlineChannels`، که پروفایل و فاکتور هم می‌خوانند) صدا زده
+ * می‌شود؛ این فایل فقط نوبت و نگه‌داشتن را اضافه می‌کند. پس:
  * - فقط برای کارتی که کادرِ ویزیت آنلاین دارد و روی صفحه آمده، یک بار برای هر پزشک تا بارگذاریِ دوباره‌ی صفحه (جابه‌جایی داخلِ
  *   سایت هم همان نگه‌داشته را می‌خواند؛ درخواست‌های هم‌زمان یکی‌اند)؛
  * - حداکثر ۳ ثانیه؛ خطا، تأخیر یا پاسخِ نامعلوم ⇒ «تلفنی» نمی‌آید (هرگز ادعای نادرست)، و پاسخِ ناموفق نگه داشته نمی‌شود.
  */
-const ENDPOINT = 'https://drprofile.paziresh24.com/api/doctors/';
 export const ONLINE_CHANNELS_WAIT_MS = 3000;
 
-const NOT_FOUND = Symbol('not-found');
 const known = new Map<string, boolean>();
 const pending = new Map<string, Promise<boolean | null>>();
 /**
- * Circuit breaker: after this many failed or slow answers in a row (network, timeout, 5xx, unreadable body; not a 404), no
+ * Circuit breaker: after this many failed or slow answers in a row (network, timeout, 5xx; not a 404), no
  * card asks again until the page is reloaded. If the edge cache is ever off (every request reaching drprofile), a busy page stops adding load to it.
  */
 export const ONLINE_CHANNELS_MAX_FAILURES = 3;
@@ -52,7 +51,7 @@ export const __resetOnlineChannels = () => {
   waiting.length = 0;
 };
 
-/** A slug that arrives already percent-encoded is the same doctor as the plain one: one key, one request, encoded once. */
+/** A slug that arrives already percent-encoded is the same doctor as the plain one: one key, one request, encoded once (by the shared reader). */
 const plainSlug = (slug: string) => {
   try {
     return decodeURIComponent(slug);
@@ -63,57 +62,32 @@ const plainSlug = (slug: string) => {
 
 export const knownPhoneCall = (slug: string): boolean | undefined => known.get(plainSlug(slug));
 
-const channelsOf = (payload: unknown): string[] | null => {
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray((payload as { data?: unknown })?.data)
-      ? (payload as { data: unknown[] }).data
-      : Array.isArray((payload as { online_visit_channel_types?: unknown })?.online_visit_channel_types)
-        ? (payload as { online_visit_channel_types: unknown[] }).online_visit_channel_types
-        : null;
-  return list ? list.filter((x): x is string => typeof x === 'string') : null;
-};
+const isNotFound = (e: unknown) => (e as { response?: { status?: number } })?.response?.status === 404;
 
 const ask = (key: string): Promise<boolean | null> => {
   // a request that waited its turn while the breaker tripped is not sent
   if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
-  const abort = typeof AbortController === 'undefined' ? null : new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // the wait is bounded even where AbortController does not exist (the request is then left to finish on its own)
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      abort?.abort();
-      reject(new Error('online-channels timeout'));
-    }, ONLINE_CHANNELS_WAIT_MS);
+    timer = setTimeout(() => reject(new Error('online-channels timeout')), ONLINE_CHANNELS_WAIT_MS);
   });
-  // never throws into the card, whatever fetch does (a polyfill, a stub): any failure is «unknown»
-  const answer = Promise.resolve()
-    .then(() => fetch(`${ENDPOINT}${encodeURIComponent(key)}/online-channels`, abort ? { signal: abort.signal } : undefined))
-    .then(r => {
-      if (!r) throw new Error('no response');
-      // 404 «User not found» is a fact about that one doctor (no channels to show, so no «تلفنی»), not the service failing:
-      // remembered like any answer (404s are not edge-cached), and it neither counts toward the breaker nor resets it
-      if (r.status === 404) return NOT_FOUND;
-      if (!r.ok) throw new Error(`online-channels ${r.status}`);
-      return r.json();
-    });
+  // the site's shared reader (drProfileClient + its normalizer); whatever it does, the card only ever gets true/false/null
+  // loaded on first use: a card that never asks never pulls the API client in
+  const answer = import('@/common/apis/services/doctor/getDoctorOnlineChannels').then(m => m.getDoctorOnlineChannels(key));
   return Promise.race([answer, timeout])
-    .then(body => {
-      if (body === NOT_FOUND) {
-        known.set(key, false);
-        return false;
-      }
-      const list = channelsOf(body);
-      if (!list) {
-        failuresInRow++;
-        return null;
-      }
+    .then(list => {
       failuresInRow = 0;
-      const phone = list.includes('secure_call');
+      const phone = Array.isArray(list) && list.includes('secure_call');
       known.set(key, phone);
       return phone;
     })
-    .catch(() => {
+    .catch(e => {
+      // 404 «User not found» is a fact about that one doctor (no channels, so no «تلفنی»), not the service failing:
+      // remembered (404s are not edge-cached), and it neither counts toward the breaker nor resets it
+      if (isNotFound(e)) {
+        known.set(key, false);
+        return false;
+      }
       failuresInRow++;
       return null;
     })
@@ -126,7 +100,7 @@ export const fetchPhoneCall = (slug: string): Promise<boolean | null> => {
   if (known.has(key)) return Promise.resolve(known.get(key)!);
   const already = pending.get(key);
   if (already) return already;
-  if (typeof fetch === 'undefined' || failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
+  if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
   const p = takeSlot()
     .then(() => ask(key))
     .finally(() => {
