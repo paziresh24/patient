@@ -56,7 +56,7 @@ const changedTitles: { [key: string]: string } = {
   turn_type: 'نوع خدمت',
 };
 
-/** Redesigned chip (only with ?filter_sheet_navid=1): the app's colour-tile icon, ▾ when it opens a sheet, press feedback. */
+/** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
   const { handleClick = () => {}, removable, name, title, isActive, opens, iconSrc } = props;
   const { removeFilter } = useFilterChange();
@@ -73,7 +73,7 @@ const ModernChip = (props: FilterProps) => {
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      <FilterIcon name={name} src={iconSrc} size="sm" />
+      <FilterIcon name={name} src={iconSrc} size="sm" plain className={isActive ? '!text-primary' : undefined} />
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (

@@ -28,8 +28,8 @@ const SIZE = { sm: { box: 'h-6 w-6 rounded-[7px]', glyph: 15 }, md: { box: 'h-7 
 
 export const hasFilterIcon = (name: string) => !!FILTER_ICON[name];
 
-/** `src` swaps the glyph for a picture (the chosen specialty's own image) in the same-size box. Renders nothing for a filter without an icon. */
-export const FilterIcon = ({ name, src, size = 'md', className }: { name: string; src?: string; size?: 'sm' | 'md'; className?: string }) => {
+/** `plain` drops the colour tile. `src` swaps the glyph for a picture (the chosen specialty's own image) in the same-size box. Renders nothing for a filter without an icon. */
+export const FilterIcon = ({ name, src, size = 'md', plain, className }: { name: string; src?: string; size?: 'sm' | 'md'; plain?: boolean; className?: string }) => {
   const s = SIZE[size];
   if (src) {
     return (
@@ -42,6 +42,14 @@ export const FilterIcon = ({ name, src, size = 'md', className }: { name: string
   const def = FILTER_ICON[name];
   if (!def) return null;
   const Glyph = def.icon;
+  // plain: just the outline glyph in a quiet colour (top chips, so the row does not shout); the tile is for the lists
+  if (plain) {
+    return (
+      <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center">
+        <Glyph size={19} strokeWidth={1.9} className={classNames('text-[#6d7883]', className)} />
+      </span>
+    );
+  }
   return (
     <span
       aria-hidden
