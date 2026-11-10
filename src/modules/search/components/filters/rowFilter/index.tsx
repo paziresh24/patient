@@ -10,9 +10,12 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
+import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
+import type { LucideIcon } from 'lucide-react';
+import { ArrowDownUp, Building2, CalendarCheck, CalendarClock, ChevronDown, FileText, GraduationCap, MapPin, SlidersHorizontal, Star, Stethoscope, ThumbsUp, Timer, Users } from 'lucide-react';
 import { singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
@@ -28,11 +31,17 @@ export interface FilterProps {
   title?: string;
   type?: string;
   icon?: ReactNode;
+  /** a picture for this chip (e.g. the chosen specialty's icon) instead of the standard one */
+  iconSrc?: string;
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
   name: string;
   items?: FilterItems[];
+  /** redesigned look (only with ?filter_sheet_navid=1) */
+  modern?: boolean;
+  /** the chip opens a sheet: shows ▾ so it reads as a button */
+  opens?: boolean;
 }
 
 type FilterItems = {
@@ -47,7 +56,92 @@ const changedTitles: { [key: string]: string } = {
   turn_type: 'نوع خدمت',
 };
 
-export const FilterChip = (props: FilterProps) => {
+const MODERN_ICON: Record<string, LucideIcon> = {
+  filters: SlidersHorizontal,
+  sortBy: ArrowDownUp,
+  category: Stethoscope,
+  freeturn: CalendarClock,
+  area: MapPin,
+  result_type: Building2,
+  gender: Users,
+  turn_type: CalendarCheck,
+  degree: GraduationCap,
+  good_behave_doctor: ThumbsUp,
+  popular_doctor: Star,
+  less_waiting_time_doctor: Timer,
+  has_prescription: FileText,
+};
+
+/** Names that have a designed picture in public/images/filter-icons (others fall back to line icons). */
+const PHOTO_ICON = new Set([
+  'filters',
+  'sortBy',
+  'category',
+  'freeturn',
+  'area',
+  'result_type',
+  'gender',
+  'turn_type',
+  'degree',
+  'good_behave_doctor',
+  'popular_doctor',
+  'less_waiting_time_doctor',
+  'has_prescription',
+  'work_time_frames',
+  'hospital_affiliation',
+]);
+
+/** Redesigned chip (only with ?filter_sheet_navid=1): reads as a button — site-blue icon, ▾ when it opens a sheet, raised edge, press feedback. */
+const ModernChip = (props: FilterProps) => {
+  const { handleClick = () => {}, removable, name, title, isActive, opens, iconSrc } = props;
+  const { removeFilter } = useFilterChange();
+  const Icon = MODERN_ICON[name];
+  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={handleClick}
+      onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
+      className={`shrink-0 h-10 ps-3 pe-3 rounded-lg border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+        isActive
+          ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
+          : 'text-slate-800 border-slate-300 bg-white font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] active:bg-slate-100'
+      }`}
+    >
+      {/* every icon sits in the same 28px box so no chip looks heavier than another */}
+      <span aria-hidden className="w-7 h-7 shrink-0 flex items-center justify-center">
+        {iconSrc || PHOTO_ICON.has(name) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={iconSrc ?? `/images/filter-icons/${name}.png`} alt="" className="max-w-full max-h-full object-contain" />
+        ) : (
+          Icon && <Icon size={20} strokeWidth={2} className="text-primary" />
+        )}
+      </span>
+      <span>{title}</span>
+      {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
+      {removable ? (
+        <button
+          type="button"
+          aria-label={typeof title === 'string' ? `حذف ${title}` : undefined}
+          onClick={ev => {
+            ev.stopPropagation();
+            removeFilter(name);
+          }}
+          className="w-5 h-5 rounded-full bg-primary/15 text-primary flex items-center justify-center"
+        >
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <path d="m2 2 6 6M8 2 2 8" />
+          </svg>
+        </button>
+      ) : (
+        opens && <ChevronDown size={15} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
+      )}
+    </div>
+  );
+};
+
+const LegacyChip = (props: FilterProps) => {
   const { handleClick = () => {}, removable, name, title, icon, isActive } = props;
   // نقطهٔ سبز کنار «فقط پزشکان آنلاین»: همان نشانهٔ حضور آنلاین روی کارت‌ها.
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
@@ -95,6 +189,8 @@ export const FilterChip = (props: FilterProps) => {
     </Chips>
   );
 };
+
+export const FilterChip = (props: FilterProps) => (props.modern ? <ModernChip {...props} /> : <LegacyChip {...props} />);
 
 export const MobileRowFilter = () => {
   const { total, isLoading, isLanding, orderItems, searchCity, selectedCategory, selectedSubCategory, filters: filterItems } = useSearch();
@@ -182,7 +278,7 @@ export const MobileRowFilter = () => {
         </svg>
       ),
       isActive: !!selectedSort,
-      handleClick: handleOpenSortsModal,
+      handleClick: newFilterSheet ? () => openSingle('sortBy') : handleOpenSortsModal,
       name: 'sortBy',
     };
     const showFilters = filterItems.filter(item => ['switch', 'radio'].includes(item.type));
@@ -215,7 +311,8 @@ export const MobileRowFilter = () => {
     const categoryChip = {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
-      handleClick: newFilterSheet ? () => openSingle('category') : handleOpenCategoryModal,
+      handleClick: handleOpenCategoryModal,
+      iconSrc: getSpecialtyIcon(selectedCategory?.url),
       name: 'category',
     };
 
@@ -238,6 +335,7 @@ export const MobileRowFilter = () => {
 
           return {
             name,
+            type,
             title: type === 'switch' || !isActive ? changedTitles[name] ?? title : items?.find(item => item.value === filters[name])?.title,
             isActive,
             removable: isActive,
@@ -247,7 +345,10 @@ export const MobileRowFilter = () => {
       ],
       item => !item.isActive,
     );
-    return [filterChip, ...dynamicFilters];
+    const all: FilterProps[] = [filterChip, ...dynamicFilters];
+    if (!newFilterSheet) return all;
+    // redesigned look only; same chips, same order, same behaviour
+    return all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
   }, [filters, newFilterSheet]);
 
   if (isLanding) {
@@ -265,7 +366,13 @@ export const MobileRowFilter = () => {
 
   return (
     <>
-      <div className="px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll">
+      <div
+        className={
+          newFilterSheet
+            ? 'px-3 py-3 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
+        }
+      >
         {navFilters.map((item, index) => (
           <Fragment key={index}>
             <FilterChip {...item} />
@@ -276,7 +383,7 @@ export const MobileRowFilter = () => {
       </div>
       <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} />
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} onOpenSpecialty={handleOpenCategoryModal} />
         ) : (
             <div className="space-y-3 pb-36">
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
@@ -314,7 +421,7 @@ export const MobileRowFilter = () => {
         fullScreen
       >
         <div className="pb-36">
-          <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} />
+          <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} modern={newFilterSheet} />
         </div>
       </Modal>
       <Modal name="filter-3" title="مرتب سازی" {...sortsModalProps}>

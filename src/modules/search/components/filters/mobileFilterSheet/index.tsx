@@ -7,9 +7,11 @@ import {
   GenderSection,
   HANDLED_FILTERS,
   OtherFilterSection,
+  OptionListSection,
   ResultTypeSection,
   Section,
-  SpecialtySection,
+  SortSection,
+  SpecialtyRow,
   TurnTypeSection,
   faNum,
 } from './sections';
@@ -19,10 +21,12 @@ export { singleFilterTitle } from './singleFilterTitle';
 interface MobileFilterSheetProps {
   onClose: () => void;
   onRemoveAll: () => void;
+  /** the «تخصص‌ها» row opens the specialty list, as before */
+  onOpenSpecialty: () => void;
 }
 
 /** The full «فیلترها» sheet: every section in one scrolling list (opened by the «فیلترها» chip only). */
-export const MobileFilterSheet = ({ onClose, onRemoveAll }: MobileFilterSheetProps) => {
+export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: MobileFilterSheetProps) => {
   const { filters: backendFilters, selectedCategory, total, isLoading } = useSearch();
   const { filters: selected } = useFilterChange();
 
@@ -36,20 +40,20 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll }: MobileFilterSheetPro
         {activeCount > 0 && (
           <span className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg text-xs font-bold bg-[#EEF2FF] text-primary">{faNum(activeCount)} فیلتر فعال</span>
         )}
-        <SpecialtySection />
+        <SpecialtyRow onOpen={onOpenSpecialty} />
         <ResultTypeSection />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
         <FreeturnSection />
-        {others.length > 0 && (
-          <Section id="others" title="سایر فیلترها">
-            <div className="space-y-3">
-              {others.map((item: any) => (
-                <OtherFilterSection key={item.name} filter={item} />
-              ))}
-            </div>
-          </Section>
+        {others.map((item: any) =>
+          item.type === 'radio' ? (
+            <Section key={item.name} id={item.name} icon={item.name === 'area' ? 'area' : undefined} title={item.title}>
+              <OptionListSection filter={item} />
+            </Section>
+          ) : (
+            <OtherFilterSection key={item.name} filter={item} />
+          ),
         )}
       </div>
 
@@ -70,7 +74,7 @@ export const MobileFilterSingle = ({ name, onClose }: { name: string; onClose: (
   const { filters: backendFilters } = useSearch();
   const common = { onDone: onClose, hideTitle: true };
 
-  if (name === 'category') return <SpecialtySection {...common} />;
+  if (name === 'sortBy') return <SortSection {...common} />;
   if (name === 'result_type') return <ResultTypeSection {...common} />;
   if (name === 'gender') return <GenderSection {...common} />;
   if (name === 'turn_type') return <TurnTypeSection {...common} />;

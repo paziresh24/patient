@@ -3,9 +3,90 @@ import { MenuItem, MenuList } from '@/common/components/atom/menu';
 import ChevronIcon from '@/common/components/icons/chevron';
 import { Category, useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
+import Link from 'next/link';
+import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Fragment, useState } from 'react';
 
-export const MobileCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
+const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className={classNames('shrink-0 text-slate-400', dir === 'right' && 'rotate-180')}>
+    <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** The specialty's curated picture (same files as the search landing); a quiet placeholder where a group has none, so rows stay aligned. */
+const SpecialtyImage = ({ url }: { url?: string }) => {
+  const src = getSpecialtyIcon(url);
+  return (
+    <span aria-hidden className="w-9 h-9 shrink-0 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {src && <img src={src} alt="" className="w-8 h-8 object-contain" />}
+    </span>
+  );
+};
+
+/** Redesigned look of the same two-step list (specialties → its sub-specialties); links and state are unchanged. */
+const ModernCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
+  const { categories, selectedCategory, selectedSubCategory } = useSearch();
+  const [showSubCategory, setShowSubCategory] = useState<Category | undefined>(selectedCategory);
+  const row = 'w-full px-4 h-[52px] flex items-center justify-between gap-3 text-right active:bg-slate-50';
+
+  return (
+    <div className={classNames('bg-white', className)}>
+      {!showSubCategory && (
+        <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+          {categories?.map(item => (
+            <li key={item.title}>
+              <button type="button" onClick={() => setShowSubCategory(item ?? [])} className={classNames(row, selectedCategory?.value === item.value && 'bg-[#EEF2FF]')}>
+                <span className="flex items-center gap-3 min-w-0">
+                  <SpecialtyImage url={item.url} />
+                  <span className={classNames('text-sm', selectedCategory?.value === item.value ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{item.title}</span>
+                </span>
+                <Chevron dir="left" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {showSubCategory && (
+        <div className="space-y-3">
+          <button type="button" onClick={() => setShowSubCategory(undefined)} className="flex items-center gap-1.5 text-sm font-bold text-primary px-1 h-9">
+            <Chevron dir="right" />
+            بازگشت به تخصص ها
+          </button>
+          <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+            {showSubCategory.sub_categories?.map(sub => (
+              <li key={sub.title}>
+                <Link href={sub.url} prefetch={false} shallow onClick={() => onClickSubCategory && onClickSubCategory()} className={classNames(row, selectedSubCategory?.value === sub.value && 'bg-[#EEF2FF]')}>
+                  <span className={classNames('text-sm', selectedSubCategory?.value === sub.value ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{sub.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href={showSubCategory.url ?? '#'}
+            prefetch={false}
+            shallow
+            onClick={() => onClickSubCategory && onClickSubCategory()}
+            className="flex items-center justify-center h-12 rounded-xl border border-primary/40 text-primary text-sm font-bold active:bg-primary/5"
+          >
+            <span className="inline-flex items-center gap-2">
+              <SpecialtyImage url={showSubCategory.url} />
+              همه تخصص های {showSubCategory.title}
+            </span>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export const MobileCategories = ({ className, onClickSubCategory, modern }: { className?: string; onClickSubCategory?: () => void; modern?: boolean }) => {
+  if (modern) return <ModernCategories className={className} onClickSubCategory={onClickSubCategory} />;
+  return <LegacyCategories className={className} onClickSubCategory={onClickSubCategory} />;
+};
+
+const LegacyCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
   const [showSubCategory, setShowSubCategory] = useState<Category | undefined>(selectedCategory);
 

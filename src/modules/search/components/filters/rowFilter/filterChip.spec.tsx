@@ -32,4 +32,29 @@ describe('FilterChip', () => {
     fireEvent.click(screen.getByRole('button', { name: 'حذف فقط پزشکان آنلاین' }));
     expect(removeFilter).toHaveBeenCalledWith('online');
   });
+
+  it('modern look: same content (label, ✕ removes the filter), taller shape', () => {
+    const { rerender } = render(<FilterChip modern name="gender" title="جنسیت" />);
+    expect(screen.getByText('جنسیت').closest('[role="button"]')?.className).toContain('h-10');
+    rerender(<FilterChip modern name="gender" title="آقا" isActive removable />);
+    fireEvent.click(screen.getByRole('button', { name: 'حذف آقا' }));
+    expect(removeFilter).toHaveBeenCalledWith('gender');
+  });
+
+  it('modern chip runs the click handler (also from the keyboard)', () => {
+    const handleClick = jest.fn();
+    render(<FilterChip modern name="sortBy" title="مرتب سازی" handleClick={handleClick} />);
+    fireEvent.click(screen.getByText('مرتب سازی'));
+    fireEvent.keyDown(screen.getByText('مرتب سازی').closest('[role="button"]') as HTMLElement, { key: 'Enter' });
+    expect(handleClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('modern chip looks like a button: own icon, ▾ when it opens a sheet, none for a plain toggle', () => {
+    const { container, rerender } = render(<FilterChip modern name="gender" title="جنسیت" opens />);
+    expect(container.querySelectorAll('img[src="/images/filter-icons/gender.png"]').length).toBe(1); // picture icon
+    expect(container.querySelectorAll('svg').length).toBe(1); // ▾
+    rerender(<FilterChip modern name="good_behave_doctor" title="خوش برخورد" />);
+    expect(container.querySelectorAll('img').length).toBe(1); // picture icon only
+    expect(container.querySelectorAll('svg').length).toBe(0); // no ▾ for a plain toggle
+  });
 });
