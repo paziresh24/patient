@@ -6,7 +6,8 @@ const sendEvent = jest.fn();
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent, sendBatchEvent: jest.fn() }) }));
 
 import { CARD_READY_ATTR, CARD_TIMEOUT_ATTR, __resetCardArm } from './experiment';
-import { trackCardArmError, trackCardArmView } from './cardExperimentClient';
+import { cardArmTag, trackCardArmError, trackCardArmView } from './cardExperimentClient';
+import { CARD_ARM_ATTR, __setCardExpStart } from './experiment';
 
 const events = (type: string) => sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === type);
 const flushFrames = () => new Promise(r => setTimeout(r, 30));
@@ -78,6 +79,28 @@ describe('card rollout events', () => {
     expect(events('card_exp_error')).toHaveLength(0);
     for (let i = 0; i < 15; i++) trackCardArmError('design1', { where: 'window_error', message: `e${i}` });
     expect(events('card_exp_error')).toHaveLength(10);
+  });
+
+  it('the arm tag on views and clicks is the assigned arm, held or not (held is read from card_exp_view / card_exp_ready)', () => {
+    __setCardExpStart('2026-11-10T10:00:00+03:30');
+    jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-10T10:30:00+03:30'));
+    window.history.replaceState({}, '', '/s/tehran/');
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    expect(cardArmTag()).toBe('design1');
+    document.documentElement.setAttribute('data-dcard-qa', '');
+    expect(cardArmTag()).toBe('qa_design1');
+    document.documentElement.removeAttribute('data-dcard-qa');
+    jest.restoreAllMocks();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('card_exp_held-free view still says held, and the ready event the wait from this search’s view', async () => {
+    trackCardArmView('design2', { query_id: 'q6', held: true });
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    await flushFrames();
+    expect(events('card_exp_view')[0].event.held).toBe(true);
+    expect(typeof events('card_exp_ready')[0].event.ms_since_view).toBe('number');
   });
 
   it('a Splunk client that throws never breaks the page', () => {

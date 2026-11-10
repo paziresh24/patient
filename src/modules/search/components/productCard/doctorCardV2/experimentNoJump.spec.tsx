@@ -17,10 +17,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
+// GrowthBook loaded (factor-modal list []) unless a test makes it «still loading» (value null, not ready)
+let gbLoaded = true;
+const mockGbLoaded = () => gbLoaded;
 jest.mock('@growthbook/growthbook-react', () => ({
   ...jest.requireActual('@growthbook/growthbook-react'),
-  useFeatureValue: (id: string, fallback: unknown) => (id === 'search-online-visit-factor-modal' ? [] : fallback),
-  useGrowthBook: () => ({ ready: true, getApiInfo: () => ['https://gb', 'key'] }),
+  useFeatureValue: (id: string, fallback: unknown) => (id === 'search-online-visit-factor-modal' ? (mockGbLoaded() ? [] : null) : fallback),
+  useGrowthBook: () => ({ ready: mockGbLoaded(), getApiInfo: () => ['https://gb', 'key'] }),
 }));
 
 // online first and outlined, no top_title (⇒ risman is asked), then in-person booking: kind «both»
@@ -34,6 +37,7 @@ const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 let answerRisman: (body: unknown) => void = () => undefined;
 beforeEach(() => {
+  gbLoaded = true;
   __resetRismanCache();
   window.localStorage.clear();
   __resetDoctorCardV2Flag();
@@ -95,6 +99,41 @@ describe('rollout: no card changes design on screen', () => {
     await settle();
     expect(container.querySelector('[data-doctor-card-v2]')).toBeNull();
     expect(container.querySelector(`[${CARD_PENDING_ATTR}]`)).toBeNull();
+  });
+
+  it('a card risman cannot change (two buttons, no design state) is never held for it: today’s card at once', async () => {
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    const phoneSecond = [BOTH_RISMAN[0], { title: 'نوبت دهی تلفنی', top_title: '', url: 'tel:02100000000' }];
+    const { container } = render(<ProductCard slug="dr-p" searchCardId="321" title="دکتر پی" actionButtons={phoneSecond} />);
+    await settle();
+    expect(container.querySelector(`[${CARD_PENDING_ATTR}]`)).toBeNull();
+    expect(container.querySelector('[data-doctor-card-v2]')).toBeNull();
+    expect(container.querySelector('[data-doctor-slug="dr-p"]')).not.toBeNull();
+  });
+
+  it('a card without an online box never waits for GrowthBook', async () => {
+    gbLoaded = false;
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    const clinic = [{ title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: '/dr/c/' }];
+    const { container } = render(<ProductCard slug="dr-c" title="دکتر سی" actionButtons={clinic} />);
+    await settle();
+    expect(container.querySelector('[data-doctor-card-v2]')).not.toBeNull();
+  });
+
+  it('after the list is shown, a card with an online box mounted later never stays a blank box while GrowthBook loads', async () => {
+    gbLoaded = false;
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
+    // the search's first card (no online box) is drawn and shows the list
+    const clinic = [{ title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: '/dr/c/' }];
+    render(<ProductCard slug="dr-first" title="دکتر اول" actionButtons={clinic} />);
+    await settle();
+    expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
+    // a card of the same search mounted later (progressive mount / more results), GrowthBook still not loaded
+    const online = [{ title: 'ویزیت آنلاین', top_title: 'پاسخ: آنلاین', url: 'https://www.paziresh24.com/factor/v2/o/97a1e2e8-adfa-4f56-9271-4c0c8b481777/' }];
+    const { container } = render(<ProductCard slug="dr-o" title="دکتر او" actionButtons={online} />);
+    await settle();
+    expect(container.querySelector(`[${CARD_PENDING_ATTR}]`)).toBeNull();
+    expect(container.querySelector('[data-doctor-card-v2]')).not.toBeNull();
   });
 
   it('nobody outside an arm: no pending box, today’s card (our code asks risman for nobody)', async () => {

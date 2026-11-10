@@ -19,7 +19,7 @@ import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_PENDING_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_PENDING_ATTR, CARD_READY_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   isExpertName,
@@ -181,7 +181,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // Measured rollout: while risman may still change this card (external booking, or a two-button card it turns back into
   // today's card), a design arm draws a pending box instead of either card — before the reveal the list waits for it,
   // after it (a card mounted later) the box simply fills in. A card on screen never changes design.
-  const armHold = !!armVariant && !liveFlag && v2MayBeExternal && !!v2Slug && !isChatbot;
+  // (a card of no design state with two or more buttons stays today's card whatever risman says: nothing to wait for)
+  const armHold = !!armVariant && !liveFlag && v2MayBeExternal && (!!v2Kind || v2Actions?.length === 1) && !!v2Slug && !isChatbot;
   if (armHold && risman.loading) return <PendingNewCard />;
   const v2TopLabel = isTopSuggested ? String(topBadge?.[0]?.title ?? "").trim() || "پیشنهاد ویزیت آنلاین پذیرش۲۴" : undefined;
   // Mohammad 2026-11-10: «کاردهای پیشنهاد ویزیت آنلاین پذیرش۲۴ نباید دکمه ویزیت حضوری داشته باشن به هیچ وجه». The promoted card
@@ -195,7 +196,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
       <CardErrorBoundary arm={cardArm} slug={v2Slug} fallback={renderCurrentCard}>
-      <DoctorCardV2OrCurrent slug={v2Slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard} waitForValue={!!armVariant && !liveFlag}>
+      <DoctorCardV2OrCurrent slug={v2Slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard} waitForValue={!!armVariant && !liveFlag && hasOnlineBox}>
       <DoctorCardV2
         {...p}
         variant={v2Variant}
@@ -274,7 +275,9 @@ function DoctorCardV2OrCurrent({
   // another. Not loaded yet (null): the rollout waits (its failsafe keeps today's card if it never comes); the
   // preview links decide with what they have, as before.
   const decided = React.useRef<string[] | null | undefined>(undefined);
-  if (decided.current === undefined && (!loading || !waitForValue)) decided.current = liveSlugs;
+  // never a box left blank: once the list is shown (a card mounted later, GrowthBook never answering) it decides now
+  const revealed = typeof document !== "undefined" && document.documentElement.hasAttribute(CARD_READY_ATTR);
+  if (decided.current === undefined && (!loading || !waitForValue || revealed)) decided.current = liveSlugs;
   if (decided.current === undefined) return <PendingNewCard />;
   const factorModalSlugs = decided.current;
   const opensFactorModal = hasOnlineBox && Array.isArray(factorModalSlugs) && factorModalSlugs.includes(slug);
