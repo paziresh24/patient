@@ -54,16 +54,6 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
         </div>
       </section>
 
-      <SettingsSection dividers={false}>
-        <SettingsRow icon={CalendarDays} iconColor="bg-blue-500" title="شروع" value={planDay(sub.started)} />
-        <SettingsRow icon={CalendarCheck} iconColor="bg-orange-500" title="پایان" value={planDay(sub.ends, true)} />
-        {!sub.free && <SettingsRow icon={BadgeCheck} iconColor="bg-amber-500" title="نوع اشتراک" value={planKind(sub)} />}
-        {!sub.free && <SettingsRow icon={RefreshCw} iconColor="bg-green-500" title="تمدید خودکار" value={sub.auto_renew ? 'روشن' : 'خاموش'} />}
-        {!sub.free && sub.paid_amount != null && (
-          <SettingsRow icon={Wallet} iconColor="bg-violet-500" title="مبلغ پرداخت‌شده" value={`${digits.format(sub.paid_amount)} تومان`} />
-        )}
-      </SettingsSection>
-
       {data.features.length > 0 && (
         <SettingsSection title="امکانات شما" dividers={false}>
           {data.features.map(feature => (
@@ -79,6 +69,16 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
           ))}
         </SettingsSection>
       )}
+
+      <SettingsSection title="اطلاعات اشتراک" dividers={false}>
+        <SettingsRow icon={CalendarDays} iconColor="bg-blue-500" title="شروع" value={planDay(sub.started)} />
+        <SettingsRow icon={CalendarCheck} iconColor="bg-orange-500" title="پایان" value={planDay(sub.ends, true)} />
+        {!sub.free && <SettingsRow icon={BadgeCheck} iconColor="bg-amber-500" title="نوع اشتراک" value={planKind(sub)} />}
+        {!sub.free && <SettingsRow icon={RefreshCw} iconColor="bg-green-500" title="تمدید خودکار" value={sub.auto_renew ? 'روشن' : 'خاموش'} />}
+        {!sub.free && sub.paid_amount != null && (
+          <SettingsRow icon={Wallet} iconColor="bg-violet-500" title="مبلغ پرداخت‌شده" value={`${digits.format(sub.paid_amount)} تومان`} />
+        )}
+      </SettingsSection>
     </div>
   );
 };
