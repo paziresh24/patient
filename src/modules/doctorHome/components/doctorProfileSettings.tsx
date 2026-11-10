@@ -754,6 +754,7 @@ export const DoctorProfileSettings = () => {
                 icon={PlusMarkIcon}
                 iconColor="bg-[#fff4d9]"
                 title="اشتراک پلاس"
+                subtitle="مشاهده اشتراک و امکانات پلاس"
                 onClick={() => openScreen('plus')}
               />
             )}
