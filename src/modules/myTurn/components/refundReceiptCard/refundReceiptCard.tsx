@@ -54,7 +54,7 @@ const IdRow = ({ title, value, small }: { title: string; value: string; small: b
 const RefundIds = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => {
   if (receipt.walletHoldsRefund) {
     return (
-      <Button variant="secondary" size={small ? 'sm' : 'md'} block onClick={() => window.location.assign(SETTLEMENT_URL)} data-testid="refund-settlement-button">
+      <Button variant="primary" size={small ? 'sm' : 'md'} block onClick={() => window.location.assign(SETTLEMENT_URL)} data-testid="refund-settlement-button">
         درخواست تسویه
       </Button>
     );
