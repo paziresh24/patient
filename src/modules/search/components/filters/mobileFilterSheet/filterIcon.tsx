@@ -26,21 +26,17 @@ const FILTER_ICON: Record<string, LucideIcon> = {
 
 export const hasFilterIcon = (name: string) => !!FILTER_ICON[name];
 
-/** `src` swaps the glyph for a picture (the chosen specialty's own image) in the same-size box. `size`: sm = top chips, md = sheet rows. Renders nothing for a filter without an icon. */
-export const FilterIcon = ({ name, src, size = 'md', className }: { name: string; src?: string; size?: 'sm' | 'md'; className?: string }) => {
-  if (src) {
-    return (
-      <span aria-hidden className={classNames('flex shrink-0 items-center justify-center', size === 'sm' ? 'h-7 w-7' : 'h-8 w-8', className)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt="" className="max-h-full max-w-full object-contain" />
-      </span>
-    );
-  }
-  const Glyph = FILTER_ICON[name];
+/**
+ * `glyph` swaps the standard glyph for another outline one (the chosen specialty's own). `size`: sm = top chips, md = sheet rows.
+ * Colour: the chips row is a touch lighter than the sheet so the row stays calm; the sheet uses the site's text colour.
+ * Renders nothing for a filter without an icon.
+ */
+export const FilterIcon = ({ name, glyph, size = 'md', className }: { name: string; glyph?: LucideIcon; size?: 'sm' | 'md'; className?: string }) => {
+  const Glyph = glyph ?? FILTER_ICON[name];
   if (!Glyph) return null;
   return (
     <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center">
-      <Glyph size={size === 'sm' ? 19 : 21} strokeWidth={1.8} className={classNames('text-[#6d7883]', className)} />
+      <Glyph size={size === 'sm' ? 19 : 21} strokeWidth={1.8} className={classNames(size === 'sm' ? 'text-[#3d4651]' : 'text-[#222]', className)} />
     </span>
   );
 };

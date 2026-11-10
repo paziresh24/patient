@@ -11,7 +11,8 @@ import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
-import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
+import type { LucideIcon } from 'lucide-react';
+import { getSpecialtyGlyph } from '../mobileFilterSheet/specialtyLineIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
@@ -31,8 +32,8 @@ export interface FilterProps {
   title?: string;
   type?: string;
   icon?: ReactNode;
-  /** a picture for this chip (e.g. the chosen specialty's icon) instead of the standard one */
-  iconSrc?: string;
+  /** an outline glyph for this chip (the chosen specialty's) instead of the standard one */
+  iconGlyph?: LucideIcon;
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
@@ -58,7 +59,7 @@ const changedTitles: { [key: string]: string } = {
 
 /** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, isActive, opens, iconSrc } = props;
+  const { handleClick = () => {}, removable, name, title, isActive, opens, iconGlyph } = props;
   const { removeFilter } = useFilterChange();
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
@@ -73,7 +74,7 @@ const ModernChip = (props: FilterProps) => {
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      <FilterIcon name={name} src={iconSrc} size="sm" className={isActive ? '!text-primary' : undefined} />
+      <FilterIcon name={name} glyph={iconGlyph} size="sm" className={isActive ? '!text-primary' : undefined} />
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
@@ -268,7 +269,7 @@ export const MobileRowFilter = () => {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
       handleClick: handleOpenCategoryModal,
-      iconSrc: getSpecialtyIcon(selectedCategory?.url),
+      iconGlyph: getSpecialtyGlyph(selectedCategory?.url),
       name: 'category',
     };
 
@@ -325,7 +326,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 -mt-1.5 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
