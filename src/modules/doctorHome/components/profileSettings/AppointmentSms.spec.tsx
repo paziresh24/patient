@@ -248,11 +248,14 @@ describe('Plus gate on switching an SMS on', () => {
     expect(mockRequirePlus).not.toHaveBeenCalled();
   });
 
-  test('Plus being unreachable never blocks the doctor', async () => {
+  test('if the Plus check fails for any reason the message stays off: no Plus, no SMS', async () => {
     mockRequirePlus.mockRejectedValue(new Error('plus down'));
     renderSection();
     fireEvent.click(await chip());
-    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockRequirePlus).toHaveBeenCalledTimes(1));
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('the GrowthBook switch plus-sms-gate=false turns the gate off', async () => {
