@@ -16,6 +16,13 @@ import {
   readCardView,
   variantOfArm,
   CARD_TIMEOUT_ATTR,
+  CARD_ENTRY_ATTR,
+  CARD_LEAK_ATTR,
+  CARD_SSR_ATTR,
+  CARD_EXP_SEED_MS,
+  CDN_KEYS_ARM_COOKIE,
+  parseArmCookie,
+  ssrCardArm,
 } from './experiment';
 import { landingBucket } from '../../landingV0/landingVariant';
 
@@ -23,8 +30,8 @@ import { landingBucket } from '../../landingV0/landingVariant';
 const TEST_START = '2026-11-10T10:00:00+03:30';
 __setCardExpStart(TEST_START);
 const CARD_EXP_START = Date.parse(TEST_START);
-const CARD_EXP_END = CARD_EXP_START + 2 * 60 * 60 * 1000;
-const IN = CARD_EXP_START + 60 * 60 * 1000;
+const CARD_EXP_END = CARD_EXP_START + 1 * 60 * 60 * 1000;
+const IN = CARD_EXP_START + 30 * 60 * 1000;
 const base = { now: IN, host: 'www.paziresh24.com', isApp: false, doctorDevice: false, preview: false, phone: true };
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `t-${i}-${(i * 2654435761) >>> 0}`);
 
@@ -41,8 +48,8 @@ describe('card rollout: shipped unscheduled', () => {
 });
 
 describe('card rollout: who is in which arm', () => {
-  it('the window is exactly two hours', () => {
-    expect(cardExpWindow().end - cardExpWindow().start).toBe(2 * 60 * 60 * 1000);
+  it('the window is exactly one hour (owner 2026-11-10)', () => {
+    expect(cardExpWindow().end - cardExpWindow().start).toBe(1 * 60 * 60 * 1000);
     expect(cardExpWindow().start).toBe(CARD_EXP_START);
   });
 
@@ -105,7 +112,8 @@ const runScript = ({
   standalone = false,
   mobile = true,
   referrer = '',
-  listHasCard = true,
+  search = '',
+  ssr,
 }: {
   terminalId?: string;
   now?: number;
@@ -117,14 +125,35 @@ const runScript = ({
   /** the viewport matches the site's mobile layout (< 768px) */
   mobile?: boolean;
   referrer?: string;
-  listHasCard?: boolean;
+  search?: string;
+  /** the marker the server draws for a page drawn in an arm */
+  ssr?: { arm: string; qa?: boolean };
 }) => {
   const attrs: Record<string, string> = {};
   const timers: Array<() => void> = [];
+  const jar = new Map<string, string>();
+  const writes: string[] = [];
+  if (terminalId) jar.set('terminal_id', encodeURIComponent(terminalId));
+  cookie
+    .split('; ')
+    .filter(Boolean)
+    .forEach(c => jar.set(c.slice(0, c.indexOf('=')), c.slice(c.indexOf('=') + 1)));
   const fakeDocument = {
-    cookie: [terminalId ? `terminal_id=${encodeURIComponent(terminalId)}` : '', cookie].filter(Boolean).join('; '),
+    get cookie() {
+      return Array.from(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+    },
+    set cookie(v: string) {
+      writes.push(v);
+      const [pair] = v.split('; ');
+      const k = pair.slice(0, pair.indexOf('='));
+      if (/max-age=0(;|$)/.test(v)) jar.delete(k);
+      else jar.set(k, pair.slice(pair.indexOf('=') + 1));
+    },
     referrer,
-    querySelector: () => (listHasCard ? {} : null),
+    querySelector: (sel: string) =>
+      sel.includes(CARD_SSR_ATTR) && ssr
+        ? { getAttribute: () => ssr.arm, hasAttribute: (k: string) => k === 'data-dcard-ssr-qa' && !!ssr.qa }
+        : null,
     documentElement: {
       hasAttribute: (k: string) => k in attrs,
       setAttribute: (k: string, v: string) => {
@@ -141,7 +170,7 @@ const runScript = ({
   new Function('document', 'window', 'location', 'navigator', 'setTimeout', cardArmScript())(
     fakeDocument,
     fakeWindow,
-    { hostname: host, search: '' },
+    { hostname: host, search, protocol: 'https:' },
     { userAgent: ua },
     (fn: () => void) => timers.push(fn),
   );
@@ -152,6 +181,10 @@ const runScript = ({
     ready: () => (timers.forEach(fn => fn()), CARD_READY_ATTR in attrs),
     window: fakeWindow,
     timedOut: () => CARD_TIMEOUT_ATTR in attrs,
+    attrs,
+    armCookie: jar.get('dcard_arm') ?? null,
+    writes,
+    timers,
   };
 };
 
@@ -207,13 +240,14 @@ describe('pre-paint script', () => {
     expect(runScript({ terminalId: 'x', now: CARD_EXP_START - 1 }).ran).toBe(true);
   });
 
-  it('a design arm always gets its list back: a timer shows it after 4s whatever happens, marked as a time-out', () => {
+  it('hides nothing: the list is shown at once, no timer runs, and a page load not drawn by the server is an entry', () => {
     const t = ids(200000).find(x => cardArmFor({ ...base, terminalId: x }) === 'design2')!;
     const r = runScript({ terminalId: t });
-    expect(r.ready()).toBe(true);
-    expect(r.timedOut()).toBe(true);
-    const c = ids(200000).find(x => cardArmFor({ ...base, terminalId: x }) === 'control')!;
-    expect(runScript({ terminalId: c }).ready()).toBe(false); // control hides nothing
+    expect(r.arm).toBe('design2');
+    expect(CARD_READY_ATTR in r.attrs).toBe(true);
+    expect(r.timers).toHaveLength(0);
+    expect(CARD_ENTRY_ATTR in r.attrs).toBe(true); // today's card for this page load, reported as entry_design2
+    expect(r.timedOut()).toBe(false);
   });
 
   it('the CSS hides only the result list, only for the two design arms, only until ready', () => {
@@ -227,31 +261,121 @@ describe('pre-paint script', () => {
   });
 });
 
-describe('pre-paint script: who is «held»', () => {
-  it('a page with no doctor card in the list (no results, an error) is shown, and nobody is held', () => {
-    const t = ids(200000).find(x => cardArmFor({ ...base, terminalId: x }) === 'design1')!;
-    const r = runScript({ terminalId: t, listHasCard: false });
-    expect(r.arm).toBe('design1');
-    expect(r.ready()).toBe(true);
-    expect(r.timedOut()).toBe(false);
+describe('pre-paint script: the arm cookie (what the server reads)', () => {
+  const inArm = (arm: string) => ids(200000).find(x => cardArmFor({ ...base, terminalId: x }) === arm)!;
+
+  it('a visitor in an arm gets the cookie until the end of the window; nobody else ever gets one', () => {
+    const r = runScript({ terminalId: inArm('design1') });
+    expect(r.armCookie).toBe('design1');
+    const w = r.writes.find(x => x.startsWith('dcard_arm=design1'))!;
+    expect(w).toContain(`max-age=${Math.ceil((CARD_EXP_END - IN) / 1000)}`);
+    expect(w).toContain('path=/');
+    expect(w).toContain('secure');
+    expect(runScript({ terminalId: inArm('control') }).armCookie).toBe('control');
+    const out = ids(3000).filter(x => !cardArmFor({ ...base, terminalId: x }));
+    for (const t of out.slice(0, 300)) expect(runScript({ terminalId: t }).writes).toEqual([]);
   });
 
-  it('a later search hidden by the page stands the script’s timer down (it can no longer mark that search held)', () => {
-    const t = ids(200000).find(x => cardArmFor({ ...base, terminalId: x }) === 'design2')!;
-    const r = runScript({ terminalId: t });
-    r.window.__dcardGen = 1; // set by the page's own hide (hideUntilDrawn)
-    expect(r.ready()).toBe(false);
-    expect(r.timedOut()).toBe(false);
+  it('written from a day before the start (nothing drawn, no arm on the page), never earlier, never after the end', () => {
+    const before = runScript({ terminalId: inArm('design2'), now: CARD_EXP_START - CARD_EXP_SEED_MS + 1000 });
+    expect(before.armCookie).toBe('design2');
+    expect(before.arm).toBeNull(); // before the start: today's page, not even an entry
+    expect(CARD_ENTRY_ATTR in before.attrs).toBe(false);
+    expect(runScript({ terminalId: inArm('design2'), now: CARD_EXP_START - CARD_EXP_SEED_MS - 1 }).writes).toEqual([]);
+    expect(runScript({ terminalId: inArm('design2'), now: CARD_EXP_END }).writes).toEqual([]);
+  });
+
+  it('removed when the browser is out: a doctor device, a preview, the app, a desktop, after the end', () => {
+    const t = inArm('design1');
+    const gone = (o: Parameters<typeof runScript>[0]) => runScript({ terminalId: t, cookie: 'dcard_arm=design1', ...o }).armCookie;
+    expect(gone({ storage: { 'doctor-home-device': '1' } })).toBeNull();
+    expect(gone({ storage: { doctor_card_live: 'icon' } })).toBeNull();
+    expect(gone({ standalone: true })).toBeNull();
+    expect(gone({ mobile: false })).toBeNull();
+    expect(gone({ now: CARD_EXP_END + 1 })).toBeNull();
+    expect(gone({})).toBe('design1');
+  });
+
+  it('a page the server drew in an arm: that arm, shown at once, marked as drawn by the server, not an entry', () => {
+    const t = inArm('design1');
+    const r = runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' } });
+    expect(r.arm).toBe('design1');
+    expect(r.attrs[CARD_SSR_ATTR]).toBe('design1');
+    expect(CARD_READY_ATTR in r.attrs).toBe(true);
+    expect(CARD_ENTRY_ATTR in r.attrs).toBe(false);
+    expect(CARD_LEAK_ATTR in r.attrs).toBe(false);
+    expect(r.writes).toEqual([]);
+  });
+
+  it('a server-drawn page on a doctor device or a preview browser: the page stays, the cookie goes (next page load is out)', () => {
+    const t = inArm('design1');
+    const r = runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { 'doctor-home-device': '1' } });
+    expect(r.arm).toBe('design1');
+    expect(r.armCookie).toBeNull();
+    expect(runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { doctor_card_live: 'icon' } }).armCookie).toBeNull();
+    expect(runScript({ terminalId: t, cookie: 'dcard_arm=qa_design1', ssr: { arm: 'design1', qa: true }, storage: { 'doctor-home-device': '1' } }).armCookie).toBe('qa_design1');
+  });
+
+  it('a server-drawn arm this browser is not in (a CDN copy for someone else) is marked as a leak, never switched', () => {
+    const r = runScript({ terminalId: 'out', ssr: { arm: 'design2' } });
+    expect(r.arm).toBe('design2'); // the page keeps what it shows: no switch on screen
+    expect(r.attrs[CARD_LEAK_ATTR]).toBe('none');
+    expect(runScript({ terminalId: 'x', cookie: 'dcard_arm=design1', ssr: { arm: 'design2' } }).attrs[CARD_LEAK_ATTR]).toBe('design1');
   });
 });
 
 describe('QA look (?dcard_qa=1|2|c): the same path as a visitor in that arm, marked, any time', () => {
-  it('the script takes the QA arm outside the window and the share, marks it, and still reveals the list', () => {
-    const r = runScript({ terminalId: 'not-in-any-arm', now: CARD_EXP_START - 86400000, cookie: 'dcard_qa=2' });
-    expect(r.arm).toBe('design2');
-    expect(r.ready()).toBe(true);
-    expect(runScript({ cookie: 'dcard_qa=c' }).arm).toBe('control');
-    expect(runScript({ cookie: 'dcard_qa=x', now: CARD_EXP_START - 1 }).arm).toBeNull();
+  it('?dcard_qa= writes a QA cookie for a day, ?dcard_qa=0 removes it', () => {
+    const r = runScript({ search: '?dcard_qa=2', now: CARD_EXP_START - 10 * 86400000 });
+    expect(r.armCookie).toBe('qa_design2');
+    expect(r.writes[0]).toContain('max-age=86400');
+    expect(runScript({ search: '?dcard_qa=0', cookie: 'dcard_arm=qa_design1' }).armCookie).toBeNull();
+  });
+
+  it('with the server’s QA page: drawn, marked QA, no leak', () => {
+    const r = runScript({ search: '?dcard_qa=1', ssr: { arm: 'design1', qa: true } });
+    expect(r.arm).toBe('design1');
+    expect('data-dcard-qa' in r.attrs).toBe(true);
+    expect(CARD_LEAK_ATTR in r.attrs).toBe(false);
+    expect(CARD_ENTRY_ATTR in r.attrs).toBe(false);
+  });
+
+  it('a QA cookie on a page the server did not draw: exactly what an entry visitor sees (today’s card), marked QA', () => {
+    const r = runScript({ cookie: 'dcard_arm=qa_control', now: CARD_EXP_START - 1 });
+    expect(r.arm).toBe('control');
+    expect('data-dcard-qa' in r.attrs).toBe(true);
+    expect(CARD_ENTRY_ATTR in r.attrs).toBe(true);
+    expect(r.armCookie).toBe('qa_control'); // never removed by the window
+  });
+});
+
+describe('ssrCardArm: what the server draws', () => {
+  const at = { host: 'www.paziresh24.com', now: IN };
+  it('?dcard_qa= is drawn at any time (it is in the URL, so the CDN keeps the page apart)', () => {
+    expect(ssrCardArm({ ...at, qaParam: '1', now: 0 })).toEqual({ arm: 'design1', qa: true });
+    expect(ssrCardArm({ ...at, qaParam: 'c' })).toEqual({ arm: 'control', qa: true });
+    expect(ssrCardArm({ ...at, qaParam: '0' })).toBeNull();
+    expect(ssrCardArm({ ...at, qaParam: '1', host: 'partner.example.com' })).toBeNull();
+  });
+  it('a start time is never set while the server cannot read the cookie (every page would be an entry)', () => {
+    if (CARD_EXP_START_AT !== null) expect(CDN_KEYS_ARM_COOKIE).toBe(true);
+  });
+  it('a preview link is never drawn in an arm', () => {
+    expect(ssrCardArm({ ...at, qaParam: '1', query: { dcard_qa: '1', visit_price_preview: '1' } })).toBeNull();
+  });
+  it('as committed, the cookie is never read: the CDN does not key /s/* on it yet', () => {
+    expect(CDN_KEYS_ARM_COOKIE).toBe(false);
+    expect(ssrCardArm({ ...at, cookie: 'design1' })).toBeNull();
+  });
+  it('once the CDN keys on it: a real arm only inside the window; QA any time; junk never', () => {
+    const k = { ...at, cdnKeysCookie: true };
+    expect(ssrCardArm({ ...k, cookie: 'design2' })).toEqual({ arm: 'design2', qa: false });
+    expect(ssrCardArm({ ...k, cookie: 'design2', now: CARD_EXP_START - 1 })).toBeNull();
+    expect(ssrCardArm({ ...k, cookie: 'design2', now: CARD_EXP_END })).toBeNull();
+    expect(ssrCardArm({ ...k, cookie: 'qa_design1', now: 0 })).toEqual({ arm: 'design1', qa: true });
+    expect(ssrCardArm({ ...k, cookie: 'design3' })).toBeNull();
+    expect(ssrCardArm({ ...k, cookie: undefined })).toBeNull();
+    expect(parseArmCookie('qa_control')).toEqual({ arm: 'control', qa: true });
   });
 });
 
@@ -261,7 +385,7 @@ describe('readCardArm: one arm per page view', () => {
   beforeEach(() => go('/s/tehran/'));
   afterEach(() => {
     __resetCardArm();
-    [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_TIMEOUT_ATTR, 'data-dcard-qa'].forEach(a => document.documentElement.removeAttribute(a));
+    [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_TIMEOUT_ATTR, CARD_ENTRY_ATTR, CARD_SSR_ATTR, 'data-dcard-qa'].forEach(a => document.documentElement.removeAttribute(a));
     jest.restoreAllMocks();
     go('/');
   });
@@ -316,19 +440,19 @@ describe('readCardArm: one arm per page view', () => {
     jest.spyOn(Date, 'now').mockReturnValue(IN);
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
     document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
-    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true });
+    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true, entry: false });
     go('/s/mashhad/');
-    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true });
+    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true, entry: false });
   });
 
   it('held arriving after hydration (failsafe at 4s on a page that already read its arm) is seen by the next read', () => {
     jest.spyOn(Date, 'now').mockReturnValue(IN);
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
     const before = readCardView(env(null));
-    expect(before).toEqual({ arm: 'design2', held: false });
+    expect(before).toEqual({ arm: 'design2', held: false, entry: false });
     expect(readCardView(env(null))).toBe(before); // same object: no re-render while nothing changed
     document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
-    expect(readCardView(env(null))).toEqual({ arm: 'design2', held: true });
+    expect(readCardView(env(null))).toEqual({ arm: 'design2', held: true, entry: false });
   });
 
   it('«more results» (?page=N) is the same search: no switch, not after the window ends either', () => {
@@ -348,7 +472,7 @@ describe('readCardArm: one arm per page view', () => {
     try {
       jest.spyOn(Date, 'now').mockReturnValue(IN);
       // no pre-paint mark (a search reached from the home page); QA design 2 takes the very same path as a visitor in it
-      const qaEnv = () => ({ terminalId: 'x', isApp: false, doctorDevice: false, preview: false, phone: false, qa: '2' }); // a QA look works on any device
+      const qaEnv = () => ({ terminalId: 'x', isApp: false, doctorDevice: false, preview: false, phone: false, armCookie: 'qa_design2' }); // a QA look works on any device
       // the page asks first (before its results): nothing hidden yet, no failsafe running
       expect(readCardArm(qaEnv)).toBe('design2');
       jest.advanceTimersByTime(5000);
@@ -382,5 +506,67 @@ describe('readCardArm: one arm per page view', () => {
     expect(readCardArm(env(null))).toBeNull();
     go('/s/tehran/');
     expect(readCardArm(env(null))).toBe('design1'); // Back to the page seen before
+  });
+
+  it('an entry page load: the arm is reported, today’s card is drawn, nothing is hidden', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(IN);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_ENTRY_ATTR, '');
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: true });
+    expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
+    go('/s/mashhad/'); // the next search of that page load too: never switched within the page load
+    expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: true });
+    expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
+  });
+
+  it('the search the server drew stays in the arm whatever: a doctor found, the window’s end (never switched on screen)', () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(CARD_EXP_END + 5);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
+    expect(readCardView(env(null, true), true)).toEqual({ arm: 'design1', held: false, entry: false });
+    go('/s/mashhad/'); // a new search after the end, by a doctor: out
+    expect(readCardView(env(null, true), true).arm).toBeNull();
+    now.mockRestore();
+  });
+
+  it('a later search held by the failsafe never makes the server-drawn search «held» (Back shows the same cards)', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(IN);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
+    expect(readCardView(env(null), true).held).toBe(false);
+    go('/s/mashhad/');
+    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    expect(readCardView(env(null), true).held).toBe(true);
+    go('/s/tehran/');
+    expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: false });
+  });
+
+  it('a leaked page (the server drew an arm this browser is not in): that page stays, every later search is out', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(IN);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
+    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design2');
+    document.documentElement.setAttribute(CARD_LEAK_ATTR, 'none');
+    expect(readCardView(env(null), true).arm).toBe('design2');
+    go('/s/mashhad/');
+    expect(readCardView(env(null), true).arm).toBeNull();
+    document.documentElement.removeAttribute(CARD_LEAK_ATTR);
+  });
+
+  it('a page the server drew: its own search is never hidden; a later search inside the app is, until drawn', () => {
+    jest.useFakeTimers();
+    try {
+      jest.spyOn(Date, 'now').mockReturnValue(IN);
+      document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
+      document.documentElement.setAttribute(CARD_SSR_ATTR, 'design2');
+      document.documentElement.setAttribute(CARD_READY_ATTR, '');
+      expect(readCardView(env(null), true)).toEqual({ arm: 'design2', held: false, entry: false });
+      expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
+      go('/s/mashhad/');
+      readCardView(env(null), true);
+      expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

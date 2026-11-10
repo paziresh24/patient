@@ -18,8 +18,8 @@ import dynamic from "next/dynamic";
 import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
-import { CardErrorBoundary, CardsReadyMark, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_PENDING_ATTR, CARD_READY_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CardErrorBoundary, CardsReadyMark, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
+import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   isExpertName,
@@ -30,12 +30,19 @@ import {
   type DoctorCardV2Kind,
 } from "@/modules/search/components/productCard/doctorCardV2/gate";
 import type { DoctorCardV2Props } from "@/modules/search/components/productCard/doctorCardV2/doctorCardV2";
+import { phoneCallOf, presenceOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
 // کارتِ تازه (doctorCardV2) فقط در مرورگری که ?doctor_card_v2= را روشن کرده رندر می‌شود؛ chunkِ جدا تا برای بقیه هیچ بایتی بارگیری نشود.
 const DoctorCardV2 = dynamic<DoctorCardV2Props>(() => import("@/modules/search/components/productCard/doctorCardV2/doctorCardV2").then((m) => m.DoctorCardV2), {
   ssr: false,
+  loading: () => <PendingNewCard />,
+});
+// The same card drawn by the server, for a page the server drew in a rollout arm only (doctorCardV2/experiment.ts,
+// `ssrCardArm`): its HTML already holds the new cards, and Next loads this chunk before hydrating that page. Nobody else's
+// page ever renders it, so nobody else loads a byte of it.
+const DoctorCardV2Ssr = dynamic<DoctorCardV2Props>(() => import("@/modules/search/components/productCard/doctorCardV2/doctorCardV2").then((m) => m.DoctorCardV2), {
   loading: () => <PendingNewCard />,
 });
 
@@ -84,8 +91,13 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // 1% design 1, 1% design 2, by terminal, mobile only, for a fixed window. A design arm gets the real-data card,
   // exactly as on our preview links (the promoted card included).
   // `held`: the list was revealed by the failsafe before the new card could be drawn ⇒ this view keeps today's card.
-  const { arm: cardArm, held: cardHeld } = useCardView();
-  const armVariant = cardHeld ? null : variantOfArm(cardArm);
+  const { arm: cardArm, held: cardHeld, entry: cardEntry } = useCardView();
+  // an entry page load (the server did not draw it in the arm) keeps today's card throughout: nothing switches on screen
+  const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm);
+  // the server drew this page in the arm: draw with its answers (risman, GrowthBook), so the browser draws the same
+  const cardSsr = useCardSsr();
+  // only the search the server drew: a later search of the same visit reads fresh answers in the browser
+  const ssrDrawn = !!cardSsr && !!armVariant && isServerDrawnSearch();
   // The promoted card's slug from its link: on our preview links any card without one; in a rollout arm only the promoted
   // card (its own topBadge), never the DR-56 landing rows (same ProductCard, no slug, outside the hidden list: they
   // keep today's card, so nothing there is held or switches on screen).
@@ -111,7 +123,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
-  const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal);
+  const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -193,11 +205,18 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
       ? "online_only"
       : null;
   if (v2Variant && v2Slug && !isChatbot && shownKind) {
+    const Card = ssrDrawn && !liveFlag ? DoctorCardV2Ssr : DoctorCardV2;
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
       <CardErrorBoundary arm={cardArm} slug={v2Slug} fallback={renderCurrentCard}>
-      <DoctorCardV2OrCurrent slug={v2Slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard} waitForValue={!!armVariant && !liveFlag && hasOnlineBox}>
-      <DoctorCardV2
+      <DoctorCardV2OrCurrent
+        slug={v2Slug}
+        hasOnlineBox={hasOnlineBox}
+        current={renderCurrentCard}
+        waitForValue={!!armVariant && !liveFlag && hasOnlineBox}
+        known={ssrDrawn && !liveFlag ? cardSsr?.factorModalSlugs : undefined}
+      >
+      <Card
         {...p}
         variant={v2Variant}
         kind={shownKind}
@@ -207,11 +226,12 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         slug={v2Slug}
         actionButtons={v2Actions as DoctorCardV2Action[]}
         centers={v2Centers}
-        presence={presence}
+        presence={(ssrDrawn && !liveFlag && !inPersonView ? presenceOf(cardSsr?.presence, v2Slug) : undefined) ?? presence}
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
         live={!!liveFlag || !!armVariant}
         topLabel={v2TopLabel}
+        phoneCall={ssrDrawn && !liveFlag ? phoneCallOf(cardSsr?.phoneCall, v2Slug) : undefined}
         viewerIns={viewerIns}
       />
       </DoctorCardV2OrCurrent>
@@ -252,6 +272,7 @@ function DoctorCardV2OrCurrent({
   hasOnlineBox,
   current,
   waitForValue,
+  known,
   children,
 }: {
   slug: string;
@@ -259,6 +280,8 @@ function DoctorCardV2OrCurrent({
   current: () => React.ReactElement;
   /** measured rollout: hold the card (pending, list hidden) until GrowthBook has answered, then decide once */
   waitForValue: boolean;
+  /** the value the server read for this page (a page drawn in an arm on the server): decided with it, never waited for */
+  known?: string[];
   children: React.ReactElement;
 }) {
   const liveSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
@@ -277,6 +300,7 @@ function DoctorCardV2OrCurrent({
   const decided = React.useRef<string[] | null | undefined>(undefined);
   // never a box left blank: once the list is shown (a card mounted later, GrowthBook never answering) it decides now
   const revealed = typeof document !== "undefined" && document.documentElement.hasAttribute(CARD_READY_ATTR);
+  if (decided.current === undefined && known) decided.current = known;
   if (decided.current === undefined && (!loading || !waitForValue || revealed)) decided.current = liveSlugs;
   if (decided.current === undefined) return <PendingNewCard />;
   const factorModalSlugs = decided.current;

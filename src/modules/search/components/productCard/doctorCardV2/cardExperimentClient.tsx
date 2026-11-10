@@ -2,10 +2,16 @@ import { splunkInstance } from '@/common/services/splunk';
 import { isNativeWebView } from '@/common/utils/isNativeWebView';
 import { isPWA } from '@/common/utils/isPwa';
 import { getCookie } from 'cookies-next';
-import React, { useSyncExternalStore } from 'react';
+import React, { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import {
+  CARD_ARM_COOKIE,
   CARD_ARM_CSS,
+  CARD_ENTRY_ATTR,
+  CARD_LEAK_ATTR,
   CARD_READY_ATTR,
+  CARD_SSR_ATTR,
+  CARD_SSR_QA_ATTR,
+  type CardView,
   CARD_TIMEOUT_ATTR,
   type CardArm,
   DOCTOR_DEVICE_KEY,
@@ -18,10 +24,34 @@ import {
   cardExpWindow,
   NONE,
   isQaView,
+  isServerDrawnSearch,
   isSearchPath,
   markCardsReady,
   readCardView,
+  viewOf,
+  writeArmCookie,
 } from './experiment';
+import type { RismanDoctor } from './gate';
+import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
+
+/**
+ * What the server decided for this page load (`getServerSideProps` of /s/*, only for a page drawn in an arm): the arm,
+ * and the two answers the card would otherwise wait for in the browser — risman per search card (`null` = not external,
+ * as after a slow answer) and the factor-modal list from GrowthBook. The browser draws with the very same answers, so
+ * nothing on the page changes after hydration. Absent (null) for everyone else.
+ */
+export interface CardSsr {
+  arm: CardArm;
+  qa: boolean;
+  risman: Record<string, RismanDoctor | null>;
+  factorModalSlugs: string[];
+  /** «تلفنی» per doctor (plain slug), read by the server; false when it could not be known */
+  phoneCall: Record<string, boolean>;
+  /** presence per doctor (plain slug), read by the server; null = none / no answer («نامشخص») */
+  presence: Record<string, DoctorPresence | null>;
+}
+export const CardSsrContext = createContext<CardSsr | null>(null);
+export const useCardSsr = () => useContext(CardSsrContext);
 
 /** What the browser knows about this visitor, for a page reached inside the app (the pre-paint script read the same). */
 export const cardArmEnv = () => {
@@ -47,23 +77,21 @@ export const cardArmEnv = () => {
   } catch {
     // an old browser without matchMedia: leave it out
   }
-  const qaParam = window.location.search.match(/[?&]dcard_qa=([^&#]*)/)?.[1];
-  if (qaParam !== undefined) {
-    document.cookie =
-      qaParam === '0' ? 'dcard_qa=; path=/; max-age=0; samesite=lax' : `dcard_qa=${encodeURIComponent(qaParam)}; path=/; max-age=86400; samesite=lax`;
-  }
+  const armCookie = getCookie(CARD_ARM_COOKIE);
+  // a doctor found during the visit, or a preview opened: out of the arm from the next page load on (cookie removed)
+  if ((doctorDevice || preview) && armCookie) writeArmCookie(null, armCookie, Date.now());
   return {
     terminalId: (getCookie('terminal_id') as string | undefined) ?? null,
     isApp,
     doctorDevice,
     preview,
     phone,
-    qa: getCookie('dcard_qa'),
+    armCookie,
   };
 };
 
 /** Never throws: the measurement must not be able to break the page (any failure ⇒ not in an arm). */
-export const currentCardView = (fromCard = false): { arm: CardArm | null; held: boolean } => {
+export const currentCardView = (fromCard = false): CardView => {
   try {
     return readCardView(cardArmEnv, fromCard);
   } catch {
@@ -79,9 +107,12 @@ export const currentCardArm = (): CardArm | null => currentCardView().arm;
  * compares assigned arms (intention to treat), never only the views that drew the design.
  */
 export const cardArmTag = (): string | null => {
-  const { arm } = currentCardView();
+  const { arm, entry } = currentCardView();
   if (!arm) return null;
-  return isQaView() ? `qa_${arm}` : arm;
+  // an entry page load (today's card: the server did not draw it in the arm) and a leaked page (the server drew an arm
+  // this browser is not in) are never counted as the arm
+  const leak = typeof document !== 'undefined' && document.documentElement.hasAttribute(CARD_LEAK_ATTR);
+  return `${isQaView() ? 'qa_' : ''}${leak ? 'leak_' : ''}${entry ? 'entry_' : ''}${arm}`;
 };
 
 const listeners = new Set<() => void>();
@@ -116,15 +147,19 @@ const subscribe = (onChange: () => void) => {
     listeners.delete(onChange);
   };
 };
-const serverView = () => NONE;
 const cardSnapshot = () => currentCardView(true);
-/** Nobody in an arm on the server and while hydrating (same HTML for everyone); this page view's arm right after. */
-export const useCardView = (): { arm: CardArm | null; held: boolean } => {
+/**
+ * On the server and while hydrating: the arm the server drew this page in (`CardSsrContext`), else nobody; this page
+ * view's arm right after (the pre-paint script took the server's arm, so the two agree and nothing redraws).
+ */
+export const useCardView = (): CardView => {
+  const ssr = useCardSsr();
+  const serverView = useCallback(() => (ssr ? viewOf(ssr.arm, false, false) : NONE), [ssr]);
   const view = useSyncExternalStore(subscribe, cardSnapshot, serverView);
   // a kept-alive search page re-rendering while another page is shown (/dr/...) keeps the view it was drawn with;
   // a card never drawn on a search page (home page) stays outside (NONE)
   const drawn = React.useRef(NONE);
-  const onSearch = typeof window !== 'undefined' && isSearchPath(window.location.pathname);
+  const onSearch = typeof window === 'undefined' || isSearchPath(window.location.pathname);
   if (onSearch) drawn.current = view;
   return onSearch ? view : drawn.current;
 };
@@ -137,12 +172,17 @@ export const CardsReadyMark = () => {
 };
 
 /** The pre-paint decision: an inline script plus the CSS that keeps a design arm's list hidden until its cards are drawn. */
-export const CardExperimentPrePaint = () => (
-  <>
-    <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
-    <script dangerouslySetInnerHTML={{ __html: cardArmScript() }} />
-  </>
-);
+export const CardExperimentPrePaint = () => {
+  const ssr = useCardSsr();
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
+      {/* before the script: it reads the arm the server drew this page in */}
+      {ssr ? <span {...{ [CARD_SSR_ATTR]: ssr.arm, ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }) }} /> : null}
+      <script dangerouslySetInnerHTML={{ __html: cardArmScript() }} />
+    </>
+  );
+};
 
 const send = (type: string, event: Record<string, unknown>) => {
   try {
@@ -229,6 +269,11 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       ua: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : null,
       logged_in: !!getCookie('token'),
       doctor_device: doctorDevice,
+      // drawn by the server in the arm (no wait, no switch) / an entry page load (today's card) / the server drew an arm
+      // this browser is not in (the CDN served someone else's copy): the leak is what to watch for
+      ssr: isServerDrawnSearch(),
+      entry: document.documentElement.hasAttribute(CARD_ENTRY_ATTR),
+      leak: document.documentElement.getAttribute(CARD_LEAK_ATTR),
       ...event,
     });
     trackCardArmReady(arm, event.query_id);

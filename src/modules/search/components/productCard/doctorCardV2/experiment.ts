@@ -28,10 +28,11 @@ export type CardArm = 'control' | 'design1' | 'design2';
 /**
  * The start, Tehran time, e.g. '2026-11-10T10:00:00+03:30'. `null` = not scheduled: nobody is ever in an arm, whatever
  * is merged or deployed (Mohammad 2026-11-09: «تا من دستور ندادم … اصلاً نباید بره بالا»). Set only on his word, to an
- * hour after the deploy has landed; END is exactly two hours later and needs no one to turn it off.
+ * hour after the deploy has landed; END is exactly one hour later and needs no one to turn it off
+ * (Mohammad 2026-11-10: «ساعت 1 ساعت باشه ها»).
  */
 export const CARD_EXP_START_AT: string | null = null;
-export const CARD_EXP_DURATION_MS = 2 * 60 * 60 * 1000;
+export const CARD_EXP_DURATION_MS = 1 * 60 * 60 * 1000;
 const parseStart = (at: string | null) => {
   const t = at ? Date.parse(at) : NaN;
   return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY; // unscheduled or unreadable ⇒ never starts
@@ -53,6 +54,76 @@ export const MOBILE_QUERY = '(max-width: 767px)';
 export const isPhoneUserAgent = (ua: unknown) => /Mobi/i.test(String(ua ?? ''));
 
 export const CARD_EXP_HOSTS = ['www.paziresh24.com'];
+
+/**
+ * Owner 2026-11-10: «نمیخوام این پرشه … داشته باشیم … تا میتونی کمش کن و درستش کن این تاخیر رو». A card drawn in the browser
+ * comes only after the page has hydrated (~4-5s on a phone, measured on the live site: hydration is one long task, then
+ * React #418 makes it redraw the whole page), so a visitor in a design arm either waited for the list or saw today's card
+ * turn into the new one. The arm is therefore decided on the SERVER, from a cookie, and the new cards are in the HTML
+ * itself, exactly like today's card for everyone else: no wait, no switch.
+ *
+ * `dcard_arm` = `control` | `design1` | `design2`, or `qa_<arm>` for a QA look. Written by the browser (same split as
+ * before, by `terminal_id`), only for a visitor in an arm; nobody else ever has it. The HTML of /s/* is shared by the CDN,
+ * so the server may read the cookie only once the CDN rule for /s/* keys its cache on it (as it does on `token` for
+ * DR-02): `CDN_KEYS_ARM_COOKIE` stays false until that is verified live (one value MISS then HIT, another value MISS,
+ * no cookie HIT as before). Until then only `?dcard_qa=` (in the URL, so in the cache key) is drawn on the server.
+ */
+export const CARD_ARM_COOKIE = 'dcard_arm';
+export const CDN_KEYS_ARM_COOKIE = false;
+/** The cookie is written from a day before the start, so most visitors of the hour already carry it on their first page. */
+export const CARD_EXP_SEED_MS = 24 * 60 * 60 * 1000;
+/** On the hidden marker the server draws before the pre-paint script: the arm it drew the cards in (`-qa` for QA). */
+export const CARD_SSR_ATTR = 'data-dcard-ssr';
+export const CARD_SSR_QA_ATTR = 'data-dcard-ssr-qa';
+/**
+ * On <html>: a visitor in an arm whose page was not drawn in that arm on the server (first page before the cookie, or a
+ * cached page). That whole page load keeps today's card — nothing is hidden, nothing switches — and is reported as an
+ * entry (`entry_<arm>`), not as the arm.
+ */
+export const CARD_ENTRY_ATTR = 'data-dcard-entry';
+/** On <html>: the server drew an arm this browser is not in (a CDN copy served to the wrong visitor). Reported at once. */
+export const CARD_LEAK_ATTR = 'data-dcard-leak';
+
+const ARM_OF_QA: Record<string, CardArm> = { '1': 'design1', '2': 'design2', c: 'control' };
+/** `dcard_arm` cookie value → arm (and whether it is a QA look); anything else → null. */
+export const parseArmCookie = (raw: unknown): { arm: CardArm; qa: boolean } | null => {
+  const v = String(raw ?? '');
+  const qa = v.startsWith('qa_');
+  const arm = qa ? v.slice(3) : v;
+  return arm === 'control' || arm === 'design1' || arm === 'design2' ? { arm, qa } : null;
+};
+
+/**
+ * The arm the server draws this page in, or null (today's page, as for everyone). `?dcard_qa=1|2|c` is always honoured
+ * (it is part of the URL, so the CDN keeps that page apart); the cookie only once the CDN keys on it, and a real arm only
+ * inside the window.
+ */
+export const ssrCardArm = ({
+  host,
+  qaParam,
+  cookie,
+  now,
+  query,
+  cdnKeysCookie = CDN_KEYS_ARM_COOKIE,
+}: {
+  host?: string | null;
+  qaParam?: unknown;
+  cookie?: unknown;
+  now: number;
+  /** the page's query: a preview link (`doctor_card_live`, `doctor_card_v2`, `visit_price_preview`) is never drawn in an arm */
+  query?: Record<string, unknown>;
+  cdnKeysCookie?: boolean;
+}): { arm: CardArm; qa: boolean } | null => {
+  if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+  if (query && ['doctor_card_live', 'doctor_card_v2', 'visit_price_preview'].some(k => k in query)) return null;
+  if (typeof qaParam === 'string') return ARM_OF_QA[qaParam] ? { arm: ARM_OF_QA[qaParam], qa: true } : null;
+  if (!cdnKeysCookie) return null;
+  const parsed = parseArmCookie(cookie);
+  if (!parsed) return null;
+  if (parsed.qa) return parsed;
+  const { start, end } = cardExpWindow();
+  return now >= start && now < end ? parsed : null;
+};
 
 /** `<html data-dcard-arm>`: set before the first paint by the inline script; `data-dcard-ready` once the cards are drawn. */
 export const CARD_ARM_ATTR = 'data-dcard-arm';
@@ -123,6 +194,7 @@ export const cardArmFor = ({
   doctorDevice,
   preview,
   phone,
+  seed = false,
 }: {
   terminalId?: string | null;
   now: number;
@@ -132,9 +204,11 @@ export const cardArmFor = ({
   preview: boolean;
   /** a phone on the mobile layout (see `isPhoneUserAgent`, `MOBILE_QUERY`); anything else is never in an arm */
   phone: boolean;
+  /** the cookie only: from `CARD_EXP_SEED_MS` before the start (nobody is drawn before the start) */
+  seed?: boolean;
 }): CardArm | null => {
   const { start, end } = cardExpWindow();
-  if (!(now >= start && now < end)) return null;
+  if (!(now >= (seed ? start - CARD_EXP_SEED_MS : start) && now < end)) return null;
   if (!terminalId || isApp || doctorDevice || preview || !phone) return null;
   if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
   return armOfBucket(cardBucket(String(terminalId)));
@@ -145,15 +219,22 @@ export const variantOfArm = (arm: CardArm | null): 'icon' | 'stack' | null =>
   arm === 'design1' ? 'icon' : arm === 'design2' ? 'stack' : null;
 
 /**
- * The inline script that runs before the first paint (same decision as `cardArmFor`, kept in sync by a test). For a
- * design arm it hides the result list until the new cards are drawn (`data-dcard-ready`), so the visitor never sees
- * today's card turn into the new one; a timer reveals the list anyway after 4s, whatever happens.
+ * The inline script that runs before the first paint (same split as `cardArmFor`, kept in sync by a test). It hides
+ * nothing (the server drew the page):
+ * - a page the server drew in an arm (marker `data-dcard-ssr`): that arm, list shown at once; if this browser's cookie
+ *   says otherwise, the page is marked as a leak (reported, never switched);
+ * - otherwise a visitor in an arm gets the cookie (from a day before the start, until the end) and, inside the window,
+ *   this page load is an entry: today's card, reported as `entry_<arm>`. Out of the arm (doctor device, app, preview,
+ *   desktop…) the cookie is removed.
+ * `?dcard_qa=1|2|c` writes a QA cookie for a day (`?dcard_qa=0` removes it).
  */
 export const cardArmScript = (): string => {
   const { start, end } = cardExpWindow();
   const hosts = JSON.stringify(CARD_EXP_HOSTS);
   const keys = JSON.stringify(PREVIEW_STORAGE_KEYS);
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var R=function(){if(d.hasAttribute('${CARD_READY_ATTR}')||window.${GEN_KEY})return;var L=document.querySelector(${JSON.stringify(CARD_IN_LIST)});if(!L){d.setAttribute('${CARD_READY_ATTR}','');return;}d.setAttribute('${CARD_TIMEOUT_ATTR}','');var S=function(){d.setAttribute('${CARD_READY_ATTR}','');};if(window.${HELD_HOOK}){try{window.${HELD_HOOK}();}catch(e){}setTimeout(S,${CARD_HELD_BACKSTOP_MS});}else S();};var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/);if(q){document.cookie=q[1]==='0'?'${CARD_QA_COOKIE}=; path=/; max-age=0; samesite=lax':'${CARD_QA_COOKIE}='+encodeURIComponent(q[1])+'; path=/; max-age=86400; samesite=lax';}var c=document.cookie.match(/(?:^|; )${CARD_QA_COOKIE}=([^;]*)/),qa=c?({'1':'design1','2':'design2','c':'control'})[c[1]]:'';if(qa){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');if(qa!=='control')setTimeout(R,${CARD_READY_TIMEOUT_MS});return;}var n=Date.now();if(!(n>=${start}&&n<${end}))return;if(${hosts}.indexOf(location.hostname)<0)return;var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return;var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return;if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return;var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return;}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return;if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return;var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return;if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return;var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a)return;d.setAttribute('${CARD_ARM_ATTR}',a);if(a!=='control')setTimeout(R,${CARD_READY_TIMEOUT_MS});}catch(e){}})();`;
+  const seedFrom = Number.isFinite(start) ? start - CARD_EXP_SEED_MS : 'Infinity';
+  const ck = CARD_ARM_COOKIE;
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}');d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -179,14 +260,18 @@ export const searchKeyOf = (pathname: string, search: string) => {
 let docArm: CardArm | null | undefined;
 /** The arm was decided here (no pre-paint script on this page load): nothing was hidden before the first paint. */
 let jsDecided = false;
+/** The search the server drew in the arm (the page load's own): it stays in the arm whatever happens later. */
+let ssrKey: string | undefined;
 /** Per search: shown in the arm or not (frozen, so the window's end never changes cards on screen). */
 const frozen = new Map<string, boolean>();
-const views = new Map<string, { arm: CardArm | null; held: boolean }>();
-const viewOf = (arm: CardArm | null, held: boolean) => {
+export type CardView = { arm: CardArm | null; held: boolean; entry: boolean };
+const views = new Map<string, CardView>();
+/** One frozen object per (arm, held, entry): useSyncExternalStore renders again only on a real change. */
+export const viewOf = (arm: CardArm | null, held: boolean, entry = false): CardView => {
   if (!arm) return NONE;
-  const k = `${arm}:${held}`;
+  const k = `${arm}:${held}:${entry}`;
   let v = views.get(k);
-  if (!v) views.set(k, (v = Object.freeze({ arm, held })));
+  if (!v) views.set(k, (v = Object.freeze({ arm, held, entry })));
   return v; // same object while nothing changed: useSyncExternalStore renders again only on a real change
 };
 
@@ -231,19 +316,23 @@ let lastCardKey: string | undefined;
  * Client only.
  */
 export const readCardView = (
-  env: () => { isApp: boolean; doctorDevice: boolean; preview: boolean; phone: boolean; terminalId?: string | null; qa?: unknown },
+  env: () => { isApp: boolean; doctorDevice: boolean; preview: boolean; phone: boolean; terminalId?: string | null; armCookie?: unknown },
   fromCard = false,
-): { arm: CardArm | null; held: boolean } => {
+): CardView => {
   if (typeof document === 'undefined') return NONE;
   if (!isSearchPath(window.location.pathname)) return NONE;
   const root = document.documentElement;
   if (docArm === undefined) {
     const attr = root.getAttribute(CARD_ARM_ATTR);
     if (attr === null) {
+      // a search reached inside the app (the page load was another page): drawn here, in the browser, from the start
       const e = env();
-      const qa = qaArmOf(e.qa);
-      const arm = qa ?? cardArmFor({ ...e, now: Date.now(), host: window.location.hostname });
+      const cookie = parseArmCookie(e.armCookie);
+      const qa = cookie?.qa ? cookie.arm : null;
+      const now = Date.now();
+      const arm = qa ?? cardArmFor({ ...e, now, host: window.location.hostname });
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
+      else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
       root.setAttribute(CARD_ARM_ATTR, arm ?? '');
       // a design arm's list is hidden by the first card that asks (below), not here: the page may ask long before
       // its results arrive, and a slow search must not make the visitor «held»
@@ -258,27 +347,57 @@ export const readCardView = (
     }
   }
   const key = searchKeyOf(window.location.pathname, window.location.search);
+  // the page load's own search, drawn by the server in the arm: stays in the arm, whatever (window's end, a doctor
+  // found, a leak, a later search held) — the cards on screen never switch
+  noteSsrKey();
   let on = frozen.get(key);
   if (on === undefined) {
-    // a doctor found since the page load (logged in on this device) gets no arm for a new search; the one on screen stays
-    on = !!docArm && (root.hasAttribute(CARD_QA_ATTR) || (Date.now() < cardExpWindow().end && !env().doctorDevice));
+    // a doctor found since the page load (logged in on this device) gets no arm for a new search; the one on screen stays.
+    // A leaked page (the server drew an arm this browser is not in) gets no arm for any later search either.
+    on =
+      key === ssrKey ||
+      (!!docArm &&
+        !root.hasAttribute(CARD_LEAK_ATTR) &&
+        (root.hasAttribute(CARD_QA_ATTR) || (Date.now() < cardExpWindow().end && !env().doctorDevice)));
     frozen.set(key, on);
   }
-  const held = root.hasAttribute(CARD_TIMEOUT_ATTR);
-  if (fromCard && on && (docArm === 'design1' || docArm === 'design2') && !held && key !== lastCardKey) {
+  const held = key !== ssrKey && root.hasAttribute(CARD_TIMEOUT_ATTR);
+  // a page load the server did not draw in the arm: today's card for the whole page load (reported as an entry)
+  const entry = root.hasAttribute(CARD_ENTRY_ATTR);
+  if (fromCard && on && !entry && (docArm === 'design1' || docArm === 'design2') && !held && key !== lastCardKey) {
     // a card of a search not drawn just before (the first one inside the app, a new search, Back): its list is hidden
-    // until its cards are drawn. The first search of a page load was hidden by the pre-paint script already.
-    const prePainted = lastCardKey === undefined && !jsDecided && root.getAttribute(CARD_ARM_ATTR) !== null && !root.hasAttribute(CARD_READY_ATTR);
-    if (!prePainted) hideUntilDrawn(root);
+    // until its cards are drawn. The search of the page load itself was drawn by the server: nothing to hide.
+    if (key !== ssrKey) hideUntilDrawn(root);
   }
   // a design arm's document drawing a search outside the arm (window over, a doctor found): its list hides nothing
   if (fromCard && !on && !pendingHide && !root.hasAttribute(CARD_READY_ATTR) && (docArm === 'design1' || docArm === 'design2')) {
     root.setAttribute(CARD_READY_ATTR, '');
   }
   if (fromCard) lastCardKey = key;
-  return on ? viewOf(docArm ?? null, held) : NONE;
+  return on ? viewOf(docArm ?? null, held, entry) : NONE;
 };
-export const NONE: { arm: CardArm | null; held: boolean } = Object.freeze({ arm: null, held: false });
+export const NONE: CardView = Object.freeze({ arm: null, held: false, entry: false });
+
+/**
+ * Keeps the `dcard_arm` cookie in step with the browser's arm (a search reached inside the app; the pre-paint script
+ * does the same on a page load): written until the window's end, removed when the browser is out (a QA cookie is left).
+ */
+export const writeArmCookie = (arm: CardArm | null, current: unknown, now: number) => {
+  try {
+    const cur = String(current ?? '');
+    if (cur.startsWith('qa_')) return;
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    if (!arm) {
+      if (cur) document.cookie = `${CARD_ARM_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+      return;
+    }
+    if (cur === arm) return;
+    const ttl = Math.ceil((cardExpWindow().end - now) / 1000);
+    if (ttl > 0) document.cookie = `${CARD_ARM_COOKIE}=${arm}; path=/; max-age=${ttl}; samesite=lax${secure}`;
+  } catch {
+    // never breaks the page
+  }
+};
 
 export const readCardArm = (env: Parameters<typeof readCardView>[0]): CardArm | null => readCardView(env).arm;
 
@@ -287,10 +406,28 @@ export const __resetCardArm = () => {
   frozen.clear();
   docArm = undefined;
   jsDecided = false;
+  ssrKey = undefined;
   lastCardKey = undefined;
   hideGen++;
   pendingHide = 0;
   delete (window as unknown as Record<string, unknown>)[GEN_KEY];
+};
+
+/** The first search read on a page the server drew in an arm is that page's own search (read during hydration). */
+const noteSsrKey = () => {
+  if (ssrKey === undefined && !jsDecided && document.documentElement.hasAttribute(CARD_SSR_ATTR)) {
+    ssrKey = searchKeyOf(window.location.pathname, window.location.search);
+  }
+};
+/**
+ * The search on screen is the one the server drew in the arm (not a later search drawn in the browser). On the server:
+ * true (it is drawing that search). Safe to call first during hydration: it records the page's own search itself.
+ */
+export const isServerDrawnSearch = () => {
+  if (typeof window === 'undefined') return true;
+  if (!isSearchPath(window.location.pathname)) return false;
+  noteSsrKey();
+  return ssrKey !== undefined && searchKeyOf(window.location.pathname, window.location.search) === ssrKey;
 };
 
 export const isQaView = () => typeof document !== 'undefined' && document.documentElement.hasAttribute(CARD_QA_ATTR);
