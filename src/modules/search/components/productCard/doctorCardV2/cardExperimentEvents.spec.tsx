@@ -74,6 +74,21 @@ describe('card rollout events', () => {
     expect(events('card_exp_ready')[0].event).toMatchObject({ arm: 'control', v2_cards: 0 });
   });
 
+  it('the ready event says how fast the page reached the visitor, for every arm (control too), never failing', async () => {
+    // jsdom has no navigation/paint entries: give the page the browser's records
+    const perf = performance as unknown as Record<string, unknown>;
+    const saved = { byType: perf.getEntriesByType, byName: perf.getEntriesByName };
+    perf.getEntriesByType = (t: string) => (t === 'navigation' ? [{ responseStart: 412.4, type: 'navigate' }] : []);
+    perf.getEntriesByName = (n: string) => (n === 'first-contentful-paint' ? [{ startTime: 1180.6 }] : []);
+    document.documentElement.setAttribute('data-dcard-arm', 'control');
+    trackCardArmView('control', { held: false, query_id: 'q9' });
+    await flushFrames();
+    expect(events('card_exp_ready')[0].event).toMatchObject({ arm: 'control', ttfb_ms: 412, fcp_ms: 1181, nav_type: 'navigate', server_drawn: false });
+    expect(events('card_exp_ready')[0].event).toHaveProperty('lcp_ms');
+    perf.getEntriesByType = saved.byType;
+    perf.getEntriesByName = saved.byName;
+  });
+
   it('errors are sent for a visitor in an arm only, at most ten per page load', () => {
     trackCardArmError(null, { where: 'x' });
     expect(events('card_exp_error')).toHaveLength(0);

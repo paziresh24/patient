@@ -199,6 +199,42 @@ const countCards = () => {
 };
 
 /**
+ * How fast this page load reached the visitor, the same for every arm (control included), so the arms compare on speed
+ * too: time to first byte, first paint, largest paint (the cards on a search page) and how the page was opened. Read
+ * from the browser's own records; any missing value is null. Never throws.
+ */
+let lcpSeen: number | null = null;
+let lcpWatching = false;
+const watchLcp = () => {
+  if (lcpWatching) return;
+  lcpWatching = true;
+  try {
+    new PerformanceObserver(list => {
+      const last = list.getEntries().pop();
+      if (last) lcpSeen = Math.round(last.startTime);
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch {
+    // an old browser: no LCP
+  }
+};
+export const pageTimings = () => {
+  try {
+    watchLcp();
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const fcp = performance.getEntriesByName('first-contentful-paint')[0];
+    return {
+      ttfb_ms: nav ? Math.round(nav.responseStart) : null,
+      fcp_ms: fcp ? Math.round(fcp.startTime) : null,
+      lcp_ms: lcpSeen,
+      nav_type: nav?.type ?? null,
+      server_drawn: isServerDrawnSearch(),
+    };
+  } catch {
+    return {};
+  }
+};
+
+/**
  * Once per search view of a visitor in an arm, when its list is shown: how long the visitor waited (ms since the page
  * started loading), how many new cards and today's cards were on the page then, and whether the failsafe showed it.
  * Lets the numbers say whether a design arm waited longer or fell back, per page view.
@@ -226,6 +262,7 @@ const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
         timed_out: root.hasAttribute(CARD_TIMEOUT_ATTR),
         pathname: window.location.pathname,
         ...countCards(),
+        ...pageTimings(),
       });
     };
     // control hides nothing; a design arm's list may still be hidden here (it waits for its cards)
@@ -259,6 +296,7 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
     } catch {
       // storage blocked
     }
+    watchLcp();
     send('card_exp_view', {
       arm,
       bucket: terminalId ? cardBucket(terminalId) : null,
