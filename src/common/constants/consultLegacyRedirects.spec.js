@@ -1,4 +1,4 @@
-const { consultLegacyRedirects, GROUP_SLUG_BY_ID, TOPIC_TARGET } = require('./consultLegacyRedirects');
+const { consultLegacyRedirects, consultRetiredRedirects, GROUP_SLUG_BY_ID, TOPIC_TARGET } = require('./consultLegacyRedirects');
 
 describe('consultLegacyRedirects', () => {
   const rules = consultLegacyRedirects();
@@ -37,5 +37,18 @@ describe('consultLegacyRedirects', () => {
   it('url-encodes Persian text-search targets', () => {
     expect(byFrom['/consult/marriage/']).toBe(`/s/ir/${encodeURIComponent('q-ازدواج')}/?turn_type=consult`);
     expect(Object.keys(TOPIC_TARGET).length).toBeGreaterThan(15);
+  });
+
+  it('sends the retired /consult/ sections where the old origin did, never to an empty listing', () => {
+    const retired = consultRetiredRedirects();
+    const r = Object.fromEntries(retired.map((x) => [x.source, x]));
+    expect(r['/consult/vip/'].destination).toBe('/');
+    expect(r['/consult/vip/:path*/'].destination).toBe('/');
+    ['educational', 'medicine', 'testresults'].forEach((s) => {
+      expect(r[`/consult/${s}/`].destination).toBe('/s/?turn_type=consult');
+    });
+    // none of them is shadowed by a specialty rule with the same source
+    const specialty = new Set(rules.map((x) => x.source));
+    retired.forEach((x) => expect(specialty.has(x.source)).toBe(false));
   });
 });

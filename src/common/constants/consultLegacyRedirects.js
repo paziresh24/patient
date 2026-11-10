@@ -101,6 +101,21 @@ const to = (slug) => `${SEARCH_BASE}/${encodeURIComponent(slug)}/${CONSULT_QUERY
 const ADD = (rules, from, slug, permanent) =>
   rules.push({ source: `/consult/${from}/`, destination: to(slug), permanent });
 
+// Old /consult/ sections that were never specialties: the legacy nginx sent `vip` (and anything
+// under it) to the home page; `educational`, `medicine` and `testresults` were proxied to backends
+// that are gone (2026-11-10: timeout / 503 on the old origin). The generic rule would send them to an
+// empty `/s/ir/<slug>/` listing (404), so they go to the general online-visit listing instead.
+const RETIRED_SECTIONS = ['educational', 'medicine', 'testresults'];
+
+/** Non-specialty /consult/ paths; they must come before the specialty rules and the generic one. */
+function consultRetiredRedirects() {
+  return [
+    { source: '/consult/vip/', destination: '/', permanent: true },
+    { source: '/consult/vip/:path*/', destination: '/', permanent: true },
+    ...RETIRED_SECTIONS.map((from) => ({ source: `/consult/${from}/`, destination: '/s/?turn_type=consult', permanent: false })),
+  ];
+}
+
 /** Specific legacy redirects, most specific first; the generic `/consult/:slug/` rule goes after these. */
 function consultLegacyRedirects() {
   const rules = [];
@@ -113,4 +128,4 @@ function consultLegacyRedirects() {
   return rules;
 }
 
-module.exports = { consultLegacyRedirects, GROUP_SLUG_BY_ID, EXPERTISE_SLUGS, TOPIC_TARGET };
+module.exports = { consultLegacyRedirects, consultRetiredRedirects, RETIRED_SECTIONS, GROUP_SLUG_BY_ID, EXPERTISE_SLUGS, TOPIC_TARGET };
