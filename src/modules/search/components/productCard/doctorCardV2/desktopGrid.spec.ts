@@ -1,6 +1,6 @@
 import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, DESKTOP_LIST_MAX, ensureDesktopGrid } from './desktopGrid';
 
-describe('desktop list of the new card: one per row, narrower, centred', () => {
+describe('desktop list of the new card: one per row, narrower, next to the filters', () => {
   afterEach(() => document.getElementById(DESKTOP_GRID_STYLE_ID)?.remove());
 
   it('adds the rule once, however many cards mount', () => {
@@ -18,6 +18,7 @@ describe('desktop list of the new card: one per row, narrower, centred', () => {
     expect(DESKTOP_GRID_CSS).not.toMatch(/display:\s*grid|grid-template-columns|zoom|data-dcard-desk/);
     expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
     expect(DESKTOP_LIST_MAX).toBeLessThan(884);
-    expect(DESKTOP_GRID_CSS).toMatch(/margin-left: auto !important; margin-right: auto !important/);
+    // next to the filters (right, RTL), not centred (Mohammad 2026-11-10)
+    expect(DESKTOP_GRID_CSS).toMatch(/margin-right: 0 !important; margin-left: auto !important/);
   });
 });

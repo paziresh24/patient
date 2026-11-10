@@ -3,7 +3,8 @@
  * (جایگزینِ دوستونه‌ی 2026-11-09؛ محمد 2026-11-10 از میانِ چند نسخه همین را برای هر دو طرح انتخاب کرد: «همان که روی سایت می‌رود».)
  *
  * فقط در مرورگری که کارتِ تازه را روشن کرده (این فایل در chunkِ کارتِ تازه است و برای بقیه بارگیری نمی‌شود): در دسکتاپ
- * (≥768px) فهرستِ نتایج تک‌ستونه می‌ماند ولی باریک‌تر و وسطِ ستونِ نتایج، تا دو طرفش فضای خالی باشد. همه‌ی ردیف‌های همان
+ * (≥768px) فهرستِ نتایج تک‌ستونه می‌ماند ولی باریک‌تر، چسبیده به سمتِ فیلترها (راست؛ محمد 2026-11-10: «کارت‌ها اومدن وسطِ صفحه
+ * بیخودی، باید حداقل برن اون نزدیکِ فیلترها»)؛ فضای خالی سمتِ چپ می‌ماند. همه‌ی ردیف‌های همان
  * فهرست (کارتِ قبلی، پیشنهادی، جانگهدار) هم همان عرض را می‌گیرند تا لبه‌ها یک‌خط بمانند؛ ترتیبِ نتایج عوض نمی‌شود.
  */
 export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
@@ -18,7 +19,7 @@ const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([
 export const DESKTOP_LIST_MAX = 700;
 
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
-${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-left: auto !important; margin-right: auto !important; }
+${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
 ${LIST} { row-gap: 14px; }
 ${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
 ${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
