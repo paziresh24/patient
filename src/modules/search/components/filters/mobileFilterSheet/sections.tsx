@@ -139,8 +139,8 @@ export const GenderSection = ({ onDone, hideTitle }: SectionProps) => {
   const group = useGroup('gender');
   if (!group?.items?.length) return null;
   return (
-    <Section id="gender" icon="gender" title={group.title || 'جنسیت پزشک'} hideTitle={hideTitle}>
-      <PillChoices name="gender" group={group} allLabel="همه" labels={item => `پزشک ${item.title}`} onDone={onDone} />
+    <Section id="gender" icon="gender" title="جنسیت" hideTitle={hideTitle}>
+      <PillChoices name="gender" group={group} allLabel="همه" onDone={onDone} />
     </Section>
   );
 };

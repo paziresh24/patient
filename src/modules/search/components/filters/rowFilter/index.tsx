@@ -73,7 +73,7 @@ const ModernChip = (props: FilterProps) => {
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      <FilterIcon name={name} src={iconSrc} size="sm" plain className={isActive ? '!text-primary' : undefined} />
+      <FilterIcon name={name} src={iconSrc} size="sm" className={isActive ? '!text-primary' : undefined} />
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (

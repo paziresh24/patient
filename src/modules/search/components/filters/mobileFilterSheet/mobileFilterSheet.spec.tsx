@@ -52,14 +52,14 @@ describe('MobileFilterSheet', () => {
 
   it('renders only the real backend options', () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
-    expect(screen.getByText('پزشک خانم')).toBeTruthy();
+    expect(screen.getByText('خانم')).toBeTruthy();
     expect(screen.getByText('فلوشیپ')).toBeTruthy();
     expect(screen.queryByText('بیمه طرف قرارداد')).toBeNull();
   });
 
   it('selecting a gender / service / degree sends the real filter value', () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
-    fireEvent.click(screen.getByText('پزشک خانم'));
+    fireEvent.click(screen.getByText('خانم'));
     expect(handleChange).toHaveBeenCalledWith('gender', 'female');
     fireEvent.click(screen.getByText('ویزیت آنلاین'));
     expect(handleChange).toHaveBeenCalledWith('turn_type', 'consult');
@@ -93,7 +93,7 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
 
   it('shows only the tapped filter, not the whole list', () => {
     render(<MobileFilterSingle name="gender" onClose={jest.fn()} />);
-    expect(screen.getByText('پزشک خانم')).toBeTruthy();
+    expect(screen.getByText('خانم')).toBeTruthy();
     expect(screen.queryByText('همه درجات')).toBeNull();
     expect(screen.queryByText('فلوشیپ')).toBeNull();
     expect(screen.queryByTestId('mobile-filter-sheet')).toBeNull();
@@ -118,7 +118,7 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
 
   it('titles the small sheet', () => {
     expect(singleFilterTitle('freeturn')).toBe('اولین نوبت خالی');
-    expect(singleFilterTitle('gender', [{ name: 'gender', title: 'جنسیت پزشک' }])).toBe('جنسیت پزشک');
+    expect(singleFilterTitle('gender', [{ name: 'gender', title: 'جنسیت پزشک' }])).toBe('جنسیت');
   });
 
   it('sort sheet: shows every backend order with its hint, marks the default, applies and closes', () => {
