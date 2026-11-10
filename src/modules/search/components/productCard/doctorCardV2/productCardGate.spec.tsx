@@ -171,6 +171,24 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(plain.querySelector('[data-doctor-card-v2-promoted]')).toBeNull();
   });
 
+  it('the promoted card at the top of the list (no `slug` prop, as PlasmicSearchResults draws it) gets the new card on our links', async () => {
+    on();
+    const top = await renderedV2(
+      <ProductCard title="کامران گلشن پور" actionButtons={BOTH} topBadge={[{ title: 'پیشنهاد ویزیت آنلاین پذیرش24' }]} url={{ destination: `/dr/${SALEHI}/`, title: 'x' } as never} />,
+    );
+    expect(top.querySelector('[data-doctor-card-v2-promoted]')?.getAttribute('data-doctor-slug')).toBe(SALEHI);
+  });
+
+  it('without our flag the top card stays exactly as today: no slug read, no save/share added', async () => {
+    const { container: c } = render(
+      <ProductCard title="کامران گلشن پور" actionButtons={BOTH} topBadge={[{ title: 'پیشنهاد ویزیت آنلاین پذیرش24' }]} url={{ destination: `/dr/${SALEHI}/`, title: 'x' } as never} />,
+    );
+    await settle();
+    expect(c.textContent).toContain('کامران گلشن پور'); // today's card is drawn
+    expect(v2(c)).toBeNull();
+    expect(c.querySelector('[data-doctor-slug]')?.getAttribute('data-doctor-slug') ?? null).toBeNull();
+  });
+
   it('a doctor listed for the online-visit factor modal keeps the current card', async () => {
     on();
     mockFactorModal = [SALEHI];

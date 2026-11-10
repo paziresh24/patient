@@ -42,6 +42,17 @@ const CARD_PLACEHOLDER_HEIGHT = 325;
 
 export interface ProductCardProps extends DefaultProductCardProps {}
 
+/** `/dr/<slug>/…` (relative or absolute) → `<slug>`; anything else → undefined. */
+export const slugFromProfileLink = (href: unknown): string | undefined => {
+  const m = /(?:^|\/\/[^/]+)\/dr\/([^/?#]+)/.exec(String(href ?? ""));
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]) || undefined;
+  } catch {
+    return m[1];
+  }
+};
+
 function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // حضورِ پزشک (نقطه‌ی سبز + «X پیش آنلاین بوده») تا امروز با یک اسکریپتِ تزریقیِ خارجی روی
   // DOMِ همین کارت می‌نشست. حالا بومی است: داده batch گرفته می‌شود و فقط روی ریشه‌ی همین کارت
@@ -51,18 +62,24 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // «آنلاین: N پیش» and the green dot describe online visit. On the «نوبت حضوری» view
   // (functions/inPersonView.ts) the card neither fetches nor shows them; every other page is unchanged.
   const inPersonView = isInPersonView(useRouter()?.query?.turn_type);
-  const presence = useDoctorPresence(inPersonView ? undefined : slug);
+  // Our preview links only (Mohammad 2026-11-10: «پزشکانی که توی پیشنهاد ویزیت آنلاین پذیرش24 قرار می‌گیرن هنوز دیزاین قبلی دارن»):
+  // the promoted card at the top of the list gets no `slug` from PlasmicSearchResults, so the new card read it from its
+  // profile link. Everyone else: `slug` exactly as passed (no save/share, no presence request on that card).
+  const earlyLive = useDoctorCardLiveFlag();
+  const earlyV2 = useDoctorCardV2Flag();
+  const v2Slug = slug ?? (earlyLive || earlyV2 ? slugFromProfileLink(props.url?.destination) : undefined);
+  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
   const pricePreviewFlag = useClientFlag();
   // The real-data version of the new card (?doctor_card_live=, Mohammad 2026-11-09): only search data, so the
   // visit-price preview is off for this browser while it is on.
-  const liveFlag = useDoctorCardLiveFlag();
+  const liveFlag = earlyLive;
   const pricePreviewOn = pricePreviewFlag && !liveFlag;
   const viewerIns = useViewerIns();
   // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2=, or Mr. Ghane's visit-price preview
   // (?visit_price_preview=1, icon variant; Mohammad 2026-11-09: «نسخه با آیکون رو بفرست روی لینک اون»). Off for everyone else.
   // Every hook runs here, before the early returns below.
-  const v2Flag = useDoctorCardV2Flag();
+  const v2Flag = earlyV2;
   // Mohammad 2026-11-09: our own links only, not part of Mr. Ghane's preview rollout (his link shows his own card again).
   const v2Variant = liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag;
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
@@ -123,7 +140,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const kind: DoctorCardV2Kind | null =
     externalKind !== undefined
       ? externalKind
-      : v2Kind === "both" && isExpertName(v2Names.avatarAltText, v2Names.url?.title, slug)
+      : v2Kind === "both" && isExpertName(v2Names.avatarAltText, v2Names.url?.title, v2Slug)
         ? "expert_both"
         : v2Kind;
   const hasOnlineBox = kind === "both" || kind === "expert_both" || kind === "online_only";
@@ -131,10 +148,10 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // Mohammad 2026-11-09: «کارت‌هایی که در قالبِ پیشنهادِ ویزیت آنلاین پذیرش۲۴ میاد اصلاً دیزاین کاردها رو نمی‌گیره». The promoted
   // card gets the new card too, with its label on top (the badge title search sends, or the promoted card's own wording).
   const v2TopLabel = isTopSuggested ? String(topBadge?.[0]?.title ?? "").trim() || "پیشنهاد ویزیت آنلاین پذیرش۲۴" : undefined;
-  if (v2Variant && slug && !isChatbot && kind) {
+  if (v2Variant && v2Slug && !isChatbot && kind) {
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
-      <DoctorCardV2OrCurrent slug={slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard}>
+      <DoctorCardV2OrCurrent slug={v2Slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard}>
       <DoctorCardV2
         {...p}
         variant={v2Variant}
@@ -142,7 +159,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         boxesLoading={waitingRisman}
         external={risman.data}
         rootRef={setRefs}
-        slug={slug}
+        slug={v2Slug}
         actionButtons={v2Actions as DoctorCardV2Action[]}
         centers={v2Centers}
         presence={presence}
