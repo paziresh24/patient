@@ -194,15 +194,19 @@ const viewOf = (arm: CardArm | null, held: boolean) => {
 export const isSearchPath = (pathname: string) => pathname === '/s' || pathname.startsWith('/s/');
 
 let hideGen = 0;
+/** The generation of a hide whose failsafe has not run yet (0: none pending). */
+let pendingHide = 0;
 /**
  * Hides a design arm's list (JS side: a search reached inside the app, a new search, Back) and starts its failsafe.
  * Only the latest hide's timer acts. The pre-paint script hides the first search of a page load with its own timer.
  */
 const hideUntilDrawn = (root: HTMLElement) => {
   const gen = ++hideGen;
+  pendingHide = gen;
   (window as unknown as Record<string, number>)[GEN_KEY] = gen;
   root.removeAttribute(CARD_READY_ATTR);
   window.setTimeout(() => {
+    if (pendingHide === gen) pendingHide = 0;
     if (gen !== hideGen || root.hasAttribute(CARD_READY_ATTR)) return;
     if (!document.querySelector(CARD_IN_LIST)) return void root.setAttribute(CARD_READY_ATTR, '');
     root.setAttribute(CARD_TIMEOUT_ATTR, '');
@@ -245,7 +249,8 @@ export const readCardView = (
       // its results arrive, and a slow search must not make the visitor «held»
       if (arm !== 'design1' && arm !== 'design2') root.setAttribute(CARD_READY_ATTR, '');
       // and if no card ever asks (a list with no card in it), the list is shown anyway: never hidden for good
-      else window.setTimeout(() => lastCardKey === undefined && root.setAttribute(CARD_READY_ATTR, ''), 2 * CARD_READY_TIMEOUT_MS);
+      // (or a card asked for a search outside the arm): whatever happened, a list no hide is waiting on is shown
+      else window.setTimeout(() => !pendingHide && root.setAttribute(CARD_READY_ATTR, ''), 2 * CARD_READY_TIMEOUT_MS);
       docArm = arm;
       jsDecided = true;
     } else {
@@ -266,6 +271,10 @@ export const readCardView = (
     const prePainted = lastCardKey === undefined && !jsDecided && root.getAttribute(CARD_ARM_ATTR) !== null && !root.hasAttribute(CARD_READY_ATTR);
     if (!prePainted) hideUntilDrawn(root);
   }
+  // a design arm's document drawing a search outside the arm (window over, a doctor found): its list hides nothing
+  if (fromCard && !on && !pendingHide && !root.hasAttribute(CARD_READY_ATTR) && (docArm === 'design1' || docArm === 'design2')) {
+    root.setAttribute(CARD_READY_ATTR, '');
+  }
   if (fromCard) lastCardKey = key;
   return on ? viewOf(docArm ?? null, held) : NONE;
 };
@@ -280,6 +289,7 @@ export const __resetCardArm = () => {
   jsDecided = false;
   lastCardKey = undefined;
   hideGen++;
+  pendingHide = 0;
   delete (window as unknown as Record<string, unknown>)[GEN_KEY];
 };
 

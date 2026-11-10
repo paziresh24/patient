@@ -288,6 +288,14 @@ describe('readCardArm: one arm per page view', () => {
     expect(readCardArm(env(null, true))).toBeNull();
   });
 
+  it('a design arm’s page drawing a search outside the arm (a doctor found) never leaves its list hidden', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(IN);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
+    document.documentElement.removeAttribute(CARD_READY_ATTR);
+    expect(readCardView(env(null, true), true).arm).toBeNull(); // the first card asks; the doctor flag is already set
+    expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
+  });
+
   it('only search pages: the same card on the home page is never in an arm', () => {
     jest.spyOn(Date, 'now').mockReturnValue(IN);
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');

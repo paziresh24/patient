@@ -19,7 +19,7 @@ import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_PENDING_ATTR, CARD_READY_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_PENDING_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   isExpertName,
@@ -86,7 +86,13 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // `held`: the list was revealed by the failsafe before the new card could be drawn ⇒ this view keeps today's card.
   const { arm: cardArm, held: cardHeld } = useCardView();
   const armVariant = cardHeld ? null : variantOfArm(cardArm);
-  const v2Slug = slug ?? (earlyLive || earlyV2 || armVariant ? slugFromProfileLink(props.url?.destination) : undefined);
+  // The promoted card's slug from its link: on our preview links any card without one; in a rollout arm only the promoted
+  // card (its own topBadge), never the DR-56 landing rows (same ProductCard, no slug, outside the hidden list: they
+  // keep today's card, so nothing there is held or switches on screen).
+  const earlyBadge = (props as { topBadge?: Array<{ title?: string | null }> }).topBadge;
+  const promoted = Array.isArray(earlyBadge) && earlyBadge[0]?.title !== undefined; // same test as isTopSuggested below
+  const v2Slug =
+    slug ?? (earlyLive || earlyV2 || (armVariant && promoted) ? slugFromProfileLink(props.url?.destination) : undefined);
   const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
   const pricePreviewFlag = useClientFlag();
@@ -106,7 +112,6 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Kind = cardKind(v2Actions, v2Centers);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal);
-  const keepCurrent = React.useRef(false);
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -147,7 +152,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   }
   if (!mounted) {
     // a design arm's hidden list waits for these too (one per frame), so it is shown with every card in place
-    if (armVariant && !liveFlag) return <PendingNewCard />;
+    if (armVariant && !liveFlag && v2Slug && (props as { recordType?: string }).recordType !== "application.chatbot") return <PendingNewCard />;
     return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
   }
 
@@ -173,16 +178,11 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const waitingRisman = v2MayBeExternal && risman.loading && !!v2Kind && v2Actions?.length === 1;
   // Mohammad 2026-11-09: «کارت‌هایی که در قالبِ پیشنهادِ ویزیت آنلاین پذیرش۲۴ میاد اصلاً دیزاین کاردها رو نمی‌گیره». The promoted
   // card gets the new card too, with its label on top (the badge title search sends, or the promoted card's own wording).
-  // Measured rollout: while risman may still turn this card into another shape, a design arm holds a box instead of
-  // drawing either card, so a card on screen never changes shape (today's ↔ new) once the list is shown.
-  // Only a card whose shape risman decides (no state of the design without it: today's card or «external»). Once the
-  // list is shown such a card is not held: it stays today's card for good, so it never turns into another on screen.
-  const armHold = !!armVariant && !liveFlag && v2MayBeExternal && !v2Kind && !!v2Slug && !isChatbot;
-  if (armHold && risman.loading && !keepCurrent.current) {
-    if (typeof document !== "undefined" && document.documentElement.hasAttribute(CARD_READY_ATTR)) keepCurrent.current = true;
-    else return <PendingNewCard />;
-  }
-  if (armHold && keepCurrent.current) return renderCurrentCard();
+  // Measured rollout: while risman may still change this card (external booking, or a two-button card it turns back into
+  // today's card), a design arm draws a pending box instead of either card — before the reveal the list waits for it,
+  // after it (a card mounted later) the box simply fills in. A card on screen never changes design.
+  const armHold = !!armVariant && !liveFlag && v2MayBeExternal && !!v2Slug && !isChatbot;
+  if (armHold && risman.loading) return <PendingNewCard />;
   const v2TopLabel = isTopSuggested ? String(topBadge?.[0]?.title ?? "").trim() || "پیشنهاد ویزیت آنلاین پذیرش۲۴" : undefined;
   // Mohammad 2026-11-10: «کاردهای پیشنهاد ویزیت آنلاین پذیرش۲۴ نباید دکمه ویزیت حضوری داشته باشن به هیچ وجه». The promoted card
   // shows its online-visit box only; a promoted card with no online visit at all keeps today's card (never an in-person box).

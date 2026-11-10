@@ -72,13 +72,16 @@ export const currentCardView = (fromCard = false): { arm: CardArm | null; held: 
 };
 export const currentCardArm = (): CardArm | null => currentCardView().arm;
 
-/** The arm as written on the search events (`doctor_card_arm`): `qa_<arm>` for a QA look, so no report counts it. */
+/**
+ * The arm as written on the search events (`doctor_card_arm`): always the assigned arm (`qa_<arm>` for a QA look, so no
+ * report counts it), the same on a view and on its clicks. Whether that view was held (today's card after the
+ * failsafe) is on `card_exp_view` / `card_exp_ready` (`held`, `timed_out`), joined by query_id or terminal; the analysis
+ * compares assigned arms (intention to treat), never only the views that drew the design.
+ */
 export const cardArmTag = (): string | null => {
-  const { arm, held } = currentCardView();
+  const { arm } = currentCardView();
   if (!arm) return null;
-  // held: in a design arm but shown today's card (the failsafe) — counted apart, never as the design
-  const tag = held && arm !== 'control' ? `${arm}_held` : arm;
-  return isQaView() ? `qa_${tag}` : tag;
+  return isQaView() ? `qa_${arm}` : arm;
 };
 
 const listeners = new Set<() => void>();
@@ -94,7 +97,7 @@ const onHeld = () => {
     if (arm && !heldSent) {
       heldSent = true;
       // the moment a page load (or a search) gave up on the new card: the view event may already have said held: false
-      send('card_exp_held', { arm, pathname: window.location.pathname, viewport_width: window.innerWidth });
+      send('card_exp_held', { arm, pathname: window.location.pathname, viewport_width: window.innerWidth, query_id: lastQueryId });
       (window as unknown as { clarity?: (...a: unknown[]) => void }).clarity?.('set', 'doctor_card_arm', `${isQaView() ? 'qa_' : ''}${arm}_held`);
     }
   } catch {
@@ -161,12 +164,15 @@ const countCards = () => {
  * Lets the numbers say whether a design arm waited longer or fell back, per page view.
  */
 let stopReadyWatch: (() => void) | null = null;
+let lastQueryId: unknown = null;
 const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
   try {
     // a new search view: the previous one's watch (if its list was never shown) never reports this one's reveal
     stopReadyWatch?.();
     stopReadyWatch = null;
+    lastQueryId = query_id ?? null;
     const root = document.documentElement;
+    const viewAt = performance.now();
     let sent = false;
     const fire = () => {
       if (sent) return;
@@ -175,6 +181,8 @@ const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
         arm,
         query_id: query_id ?? null,
         ms_since_load: Math.round(performance.now()),
+        // a search made inside the app: the wait from this search's view, not from the page load
+        ms_since_view: Math.round(performance.now() - viewAt),
         timed_out: root.hasAttribute(CARD_TIMEOUT_ATTR),
         pathname: window.location.pathname,
         ...countCards(),
