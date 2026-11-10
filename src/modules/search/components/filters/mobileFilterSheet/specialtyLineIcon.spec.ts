@@ -1,20 +1,22 @@
-import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
+import fs from 'fs';
+import path from 'path';
 import { getSpecialtyGlyph } from './specialtyLineIcon';
 
-const slugs = [
-  'orthopedics', 'obstetrics-gynecology', 'ophthalmology', 'gastroenterology', 'urology', 'endocrinology', 'cardiovascular', 'internal', 'dental-oral', 'dermatology',
-  'surgery', 'pediatrics', 'psychiatry', 'pulmonology', 'otorhinolaryngology', 'anesthesia-and-intensive-care', 'oncology', 'laboratory-and-imaging', 'general-practitioner', 'nutrition',
-  'psychology', 'genetics', 'emergency-medicine', 'palliative-care', 'infectious', 'neurology', 'traditional-medicine', 'rehabilitation', 'corona-virus', 'pharmacology',
-  'sexual-health', 'beauty', 'allergies', 'diabetes', 'imaging',
-];
+const slugs = fs
+  .readdirSync(path.join(process.cwd(), 'public/specialties'))
+  .filter(f => f.endsWith('.webp'))
+  .map(f => f.replace(/\.webp$/, ''));
 
 describe('getSpecialtyGlyph', () => {
-  it('has an outline glyph for every specialty that has a curated picture', () => {
-    for (const slug of slugs) {
-      const url = `/s/tehran/${slug}/`;
-      expect(getSpecialtyIcon(url)).toBeTruthy();
-      expect(getSpecialtyGlyph(url)).toBeTruthy();
-    }
+  it('every specialty that has a curated picture has an outline glyph for the chip', () => {
+    expect(slugs.length).toBeGreaterThan(30);
+    for (const slug of slugs) expect(getSpecialtyGlyph(`/s/tehran/${slug}/`)).toBeTruthy();
+  });
+
+  it('the specialties that had a misleading glyph now use the agreed ones', () => {
+    const glyph = (slug: string) => getSpecialtyGlyph(`/s/tehran/${slug}/`);
+    const distinct = ['orthopedics', 'allergies', 'neurology', 'psychiatry', 'psychology', 'sexual-health', 'corona-virus', 'gastroenterology'].map(glyph);
+    expect(new Set(distinct).size).toBe(distinct.length);
   });
 
   it('gives nothing for a non-specialty route (the standard glyph is used then)', () => {

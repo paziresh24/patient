@@ -1,5 +1,6 @@
 import classNames from '@/common/utils/classNames';
 import type { LucideIcon } from 'lucide-react';
+import type { OutlineGlyph } from './specialtyExtraIcons';
 import { ArrowDownUp, Building2, CalendarCheck, CalendarClock, Clock, FileText, GraduationCap, Heart, MapPin, SlidersHorizontal, Smile, Stethoscope, Timer, Users } from 'lucide-react';
 
 /**
@@ -31,7 +32,7 @@ export const hasFilterIcon = (name: string) => !!FILTER_ICON[name];
  * Colour: the chips row is a touch lighter than the sheet so the row stays calm; the sheet uses the site's text colour.
  * Renders nothing for a filter without an icon.
  */
-export const FilterIcon = ({ name, glyph, size = 'md', className }: { name: string; glyph?: LucideIcon; size?: 'sm' | 'md'; className?: string }) => {
+export const FilterIcon = ({ name, glyph, size = 'md', className }: { name: string; glyph?: OutlineGlyph; size?: 'sm' | 'md'; className?: string }) => {
   const Glyph = glyph ?? FILTER_ICON[name];
   if (!Glyph) return null;
   return (

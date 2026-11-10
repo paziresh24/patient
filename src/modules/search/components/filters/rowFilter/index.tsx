@@ -11,7 +11,7 @@ import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
-import type { LucideIcon } from 'lucide-react';
+import type { OutlineGlyph } from '../mobileFilterSheet/specialtyExtraIcons';
 import { getSpecialtyGlyph } from '../mobileFilterSheet/specialtyLineIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
@@ -33,7 +33,7 @@ export interface FilterProps {
   type?: string;
   icon?: ReactNode;
   /** an outline glyph for this chip (the chosen specialty's) instead of the standard one */
-  iconGlyph?: LucideIcon;
+  iconGlyph?: OutlineGlyph;
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
