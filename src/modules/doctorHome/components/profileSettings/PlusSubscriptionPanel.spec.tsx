@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { PlusSubscriptionView, plusRowSubtitle } from './PlusSubscriptionPanel';
+import { PlusSubscriptionView } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -25,15 +25,15 @@ const data = (over = {}, features = [{ title: 'پیام اطلاع‌رسانی 
   features,
 });
 
-test('a free subscription: days left, the last free day, no price rows, the free note', () => {
+test('a free subscription: days left, start and last day, no price rows, no extra notes', () => {
   render(<PlusSubscriptionView data={data()} now={now} />);
   expect(screen.getByText('فعال')).toBeInTheDocument();
   expect(screen.getByText('۴۳')).toBeInTheDocument();
   expect(screen.getAllByText(/۳۰ آذر ۱۴۰۵/).length).toBeGreaterThan(0);
-  expect(screen.getByText('رایگان')).toBeInTheDocument();
   expect(screen.queryByText('مبلغ پرداخت‌شده')).not.toBeInTheDocument();
   expect(screen.queryByText('تمدید خودکار')).not.toBeInTheDocument();
-  expect(screen.getByText(/هزینه‌ای از شما کم نمی‌شود/)).toBeInTheDocument();
+  expect(screen.queryByText(/هزینه‌ای از شما کم نمی‌شود/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/رایگان است/)).not.toBeInTheDocument();
 });
 
 test('a paid subscription shows plan, price and auto-renew', () => {
@@ -42,17 +42,12 @@ test('a paid subscription shows plan, price and auto-renew', () => {
   expect(screen.getByText('مبلغ پرداخت‌شده')).toBeInTheDocument();
   expect(screen.getByText(/۱٬۳۵۰٬۰۰۰ تومان/)).toBeInTheDocument();
   expect(screen.getByText('روشن')).toBeInTheDocument();
-  expect(screen.queryByText(/هزینه‌ای از شما کم نمی‌شود/)).not.toBeInTheDocument();
 });
 
 test('lists what the subscription includes, and nothing when the product shows none', () => {
   const { rerender } = render(<PlusSubscriptionView data={data()} now={now} />);
   expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
+  expect(screen.getByText('ارسال پیامک برای نوبت')).toBeInTheDocument();
   rerender(<PlusSubscriptionView data={data({}, [])} now={now} />);
   expect(screen.queryByText('امکانات شما')).not.toBeInTheDocument();
-});
-
-test('the menu row subtitle', () => {
-  expect(plusRowSubtitle(sub())).toBe('رایگان تا ۳۰ آذر ۱۴۰۵');
-  expect(plusRowSubtitle(sub({ free: false, months: 3 }))).toBe('فعال تا ۳۰ آذر ۱۴۰۵');
 });
