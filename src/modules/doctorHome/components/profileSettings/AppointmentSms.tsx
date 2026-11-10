@@ -57,8 +57,8 @@ const QUERY_KEY = 'sms';
 export const PLUS_SMS_GATE_FLAG = 'plus-sms-gate';
 
 /**
- * Resolves true when the doctor has Plus (or just took it in the paywall), false when they closed the paywall.
- * Plus itself being unreachable never blocks the doctor: they are let through. Switching a message OFF is never gated.
+ * Resolves true only when the doctor has Plus (or just took it in the paywall). Closing the paywall, or any failure
+ * while checking, resolves false: no Plus, no SMS. Switching a message OFF is never gated.
  */
 const usePlusGate = () => {
   const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
@@ -70,7 +70,7 @@ const usePlusGate = () => {
       if (ok) hasPlus.current = true;
       return ok;
     } catch {
-      return true;
+      return false;
     }
   };
 };
