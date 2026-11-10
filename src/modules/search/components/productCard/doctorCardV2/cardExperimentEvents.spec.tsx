@@ -1,0 +1,90 @@
+/**
+ * What the measured rollout sends to Splunk (index `search`, group `search_card_experiment`): every field the analysis
+ * needs per arm is on the events, and measurement can never break the page.
+ */
+const sendEvent = jest.fn();
+jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent, sendBatchEvent: jest.fn() }) }));
+
+import { CARD_READY_ATTR, CARD_TIMEOUT_ATTR, __resetCardArm } from './experiment';
+import { trackCardArmError, trackCardArmView } from './cardExperimentClient';
+
+const events = (type: string) => sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === type);
+const flushFrames = () => new Promise(r => setTimeout(r, 30));
+
+describe('card rollout events', () => {
+  beforeEach(() => {
+    sendEvent.mockClear();
+    document.cookie = 'terminal_id=term-1; path=/';
+    document.cookie = 'token=abc; path=/';
+    window.localStorage.removeItem('doctor-home-device');
+    [CARD_READY_ATTR, CARD_TIMEOUT_ATTR, 'data-dcard-arm'].forEach(a => document.documentElement.removeAttribute(a));
+    document.body.innerHTML = '';
+  });
+  afterEach(() => __resetCardArm());
+
+  it('card_exp_view carries the arm, bucket, window, device, login and doctor flags, and the page fields', () => {
+    trackCardArmView('design1', { held: false, query_id: 'q1', user_type: 'normal-user', user_id: 7, pathname: '/s/tehran/' });
+    const [view] = events('card_exp_view');
+    expect(view.group).toBe('search_card_experiment');
+    expect(view.event).toMatchObject({
+      experiment: 'doctor_card_v2_live',
+      arm: 'design1',
+      held: false,
+      query_id: 'q1',
+      user_type: 'normal-user',
+      user_id: 7,
+      logged_in: true,
+      doctor_device: false,
+      pathname: '/s/tehran/',
+    });
+    expect(typeof view.event.bucket).toBe('number');
+    expect(typeof view.event.viewport_width).toBe('number');
+    expect(typeof view.event.ua).toBe('string');
+  });
+
+  it('card_exp_ready is sent once, when a design arm’s list is shown, with how many new and today’s cards were on it', async () => {
+    document.body.innerHTML =
+      '<div data-doctor-slug="a" data-doctor-card-v2="icon"></div><div data-doctor-slug="b" data-doctor-card-v2="icon"></div><div data-doctor-slug="c"></div>';
+    trackCardArmView('design2', { query_id: 'q2' });
+    await flushFrames();
+    expect(events('card_exp_ready')).toHaveLength(0); // list still hidden
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    await flushFrames();
+    document.documentElement.removeAttribute(CARD_READY_ATTR);
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    await flushFrames();
+    const ready = events('card_exp_ready');
+    expect(ready).toHaveLength(1);
+    expect(ready[0].event).toMatchObject({ arm: 'design2', query_id: 'q2', v2_cards: 2, current_cards: 1, timed_out: false });
+    expect(typeof ready[0].event.ms_since_load).toBe('number');
+  });
+
+  it('the failsafe is visible in the numbers: timed_out on the ready event', async () => {
+    trackCardArmView('design1', { query_id: 'q3' });
+    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    await flushFrames();
+    expect(events('card_exp_ready')[0].event.timed_out).toBe(true);
+  });
+
+  it('control hides nothing: its ready event goes at once', async () => {
+    trackCardArmView('control', { query_id: 'q4' });
+    await flushFrames();
+    expect(events('card_exp_ready')[0].event).toMatchObject({ arm: 'control', v2_cards: 0 });
+  });
+
+  it('errors are sent for a visitor in an arm only, at most ten per page load', () => {
+    trackCardArmError(null, { where: 'x' });
+    expect(events('card_exp_error')).toHaveLength(0);
+    for (let i = 0; i < 15; i++) trackCardArmError('design1', { where: 'window_error', message: `e${i}` });
+    expect(events('card_exp_error')).toHaveLength(10);
+  });
+
+  it('a Splunk client that throws never breaks the page', () => {
+    sendEvent.mockImplementation(() => {
+      throw new Error('down');
+    });
+    expect(() => trackCardArmView('design1', { query_id: 'q5' })).not.toThrow();
+    sendEvent.mockReset();
+  });
+});

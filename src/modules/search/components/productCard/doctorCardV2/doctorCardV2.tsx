@@ -24,6 +24,7 @@ import { compactTopTitle } from '../topTitle';
 import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
+import { markCardsReady } from './experiment';
 import {
   inPersonCenters,
   isExpertName,
@@ -387,8 +388,14 @@ export interface DoctorCardV2Props {
 
 export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const { variant, slug, actionButtons, kind } = props;
-  // desktop grid before the first paint, so the list never paints one column and then two
+  // measured rollout: the list a design arm hid before the first paint is shown once a new card is really drawn
+  // desktop grid first, in the same frame, so a revealed list never paints one column and then two
   useIsoLayoutEffect(() => ensureDesktopGrid(), []);
+  // a card whose boxes still wait for risman is pending (CARD_PENDING_ATTR on its root): the list waits for it
+  // every commit: a new search re-hides the list while this very card may stay mounted (same position in the list)
+  useIsoLayoutEffect(() => {
+    if (!props.boxesLoading) markCardsReady();
+  });
   const [openTip, setOpenTip] = useState<string | null>(null);
   const [traitTip, setTraitTip] = useState({ x: 0, w: 0 });
 
@@ -804,7 +811,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // «انتخاب مرکز درمانی» در درختِ React داخلِ لینکِ همین کادر است: کلیکِ هر مرکز به onClickِ لینک هم می‌رسید و Next به پروفایل
   // می‌رفت و رفتن به نوبت‌گیری را قطع می‌کرد (دکمه‌ها هم «مشغول» می‌ماندند). کلیک‌های پنجره همین‌جا می‌ایستند؛ کدِ آقای قانع دست نخورده.
   // With the booking tap (Mr. Ghane's `BookingTapMark`) the box's own click never runs: his native capture listener stops
-  // it before the link. The card's click event (`search_click_position` through eventTrigger, the CTR) is
+  // it before the link. The card's click event (`search_click_position` through eventTrigger, the CTR of every arm) is
   // then sent in React's capture phase, which runs before it — once per tap on the box itself, not for its tooltips
   // («…», «i») and not for the centre sheet, which sits inside this link only in React's tree.
   const inPersonClick = bookingTap
@@ -1014,6 +1021,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       dir="rtl"
       data-doctor-slug={slug}
       data-doctor-card-v2={variant}
+      data-dcard-pending={props.boxesLoading ? '' : undefined}
       data-doctor-card-v2-kind={kind}
       data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
       className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border ${
