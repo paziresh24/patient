@@ -28,10 +28,11 @@ export type CardArm = 'control' | 'design1' | 'design2';
 /**
  * The start, Tehran time, e.g. '2026-11-10T10:00:00+03:30'. `null` = not scheduled: nobody is ever in an arm, whatever
  * is merged or deployed (Mohammad 2026-11-09: «تا من دستور ندادم … اصلاً نباید بره بالا»). Set only on his word, to an
- * hour after the deploy has landed; END is exactly two hours later and needs no one to turn it off.
+ * hour after the deploy has landed; END is exactly one hour later and needs no one to turn it off
+ * (Mohammad 2026-11-10: «ساعت 1 ساعت باشه ها»).
  */
 export const CARD_EXP_START_AT: string | null = null;
-export const CARD_EXP_DURATION_MS = 2 * 60 * 60 * 1000;
+export const CARD_EXP_DURATION_MS = 1 * 60 * 60 * 1000;
 const parseStart = (at: string | null) => {
   const t = at ? Date.parse(at) : NaN;
   return Number.isFinite(t) ? t : Number.POSITIVE_INFINITY; // unscheduled or unreadable ⇒ never starts

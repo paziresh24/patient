@@ -23,8 +23,8 @@ import { landingBucket } from '../../landingV0/landingVariant';
 const TEST_START = '2026-11-10T10:00:00+03:30';
 __setCardExpStart(TEST_START);
 const CARD_EXP_START = Date.parse(TEST_START);
-const CARD_EXP_END = CARD_EXP_START + 2 * 60 * 60 * 1000;
-const IN = CARD_EXP_START + 60 * 60 * 1000;
+const CARD_EXP_END = CARD_EXP_START + 1 * 60 * 60 * 1000;
+const IN = CARD_EXP_START + 30 * 60 * 1000;
 const base = { now: IN, host: 'www.paziresh24.com', isApp: false, doctorDevice: false, preview: false, phone: true };
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `t-${i}-${(i * 2654435761) >>> 0}`);
 
@@ -41,8 +41,8 @@ describe('card rollout: shipped unscheduled', () => {
 });
 
 describe('card rollout: who is in which arm', () => {
-  it('the window is exactly two hours', () => {
-    expect(cardExpWindow().end - cardExpWindow().start).toBe(2 * 60 * 60 * 1000);
+  it('the window is exactly one hour (owner 2026-11-10)', () => {
+    expect(cardExpWindow().end - cardExpWindow().start).toBe(1 * 60 * 60 * 1000);
     expect(cardExpWindow().start).toBe(CARD_EXP_START);
   });
 
