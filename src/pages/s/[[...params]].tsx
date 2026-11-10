@@ -10,6 +10,7 @@ import {
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import { searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
+import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -602,6 +603,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let listingSeoRoutes: Array<string | null> = [];
     // null unless the server's GrowthBook really loaded: a page is never drawn in an arm on a guessed value
     let factorModalSlugs: unknown = null;
+    // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
+    let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
 
     const host = getHost(context.req.headers as unknown as HeaderBag);
     const path = context.resolvedUrl;
@@ -621,6 +624,16 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
       // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts)
       if (growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
+      // card rollout: the arm GrowthBook gives a logged-in phone visitor (doctorCardV2/gbArm.ts); off in GrowthBook ⇒ null, nothing asked
+      if (Array.isArray(factorModalSlugs)) {
+        cardGbArm = gbCardArm({
+          growthbook,
+          host,
+          userAgent: context.req.headers['user-agent'],
+          cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+          query: rawQuery,
+        });
+      }
     } catch (error) {
       console.error(error);
     }
@@ -685,6 +698,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
         searchData,
         factorModalSlugs,
+        gb: await cardGbArm,
       });
 
       return {

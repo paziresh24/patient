@@ -11,6 +11,7 @@ import {
   CARD_READY_ATTR,
   CARD_SSR_ATTR,
   CARD_SSR_QA_ATTR,
+  CARD_SSR_GB_ATTR,
   type CardView,
   CARD_TIMEOUT_ATTR,
   type CardArm,
@@ -49,6 +50,12 @@ export interface CardSsr {
   phoneCall: Record<string, boolean>;
   /** presence per doctor (plain slug), read by the server; null = none / no answer («نامشخص») */
   presence: Record<string, DoctorPresence | null>;
+  /** drawn in the arm GrowthBook gave this logged-in visitor on the server (no cookie) */
+  gb?: true;
+  /** that visitor's user id (only on a GrowthBook arm: the page is cached for this login cookie only) */
+  uid?: string;
+  /** GrowthBook's record of the assignment, the server's user-lookup time and when the server drew the page (a CDN copy is older) */
+  gbInfo?: { experiment: string | null; variation: number | null; hash: number | null; meMs: number; drawnAt: number };
 }
 export const CardSsrContext = createContext<CardSsr | null>(null);
 export const useCardSsr = () => useContext(CardSsrContext);
@@ -174,11 +181,17 @@ export const CardsReadyMark = () => {
 /** The pre-paint decision: an inline script plus the CSS that keeps a design arm's list hidden until its cards are drawn. */
 export const CardExperimentPrePaint = () => {
   const ssr = useCardSsr();
+  // the page load's own server facts (one per document; a later search inside the app keeps them)
+  if (typeof window !== 'undefined' && ssr?.gb && gbInfo === null && ssr.gbInfo) gbInfo = { ...ssr.gbInfo, uid: ssr.uid ?? null };
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
       {/* before the script: it reads the arm the server drew this page in */}
-      {ssr ? <span {...{ [CARD_SSR_ATTR]: ssr.arm, ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }) }} /> : null}
+      {ssr ? (
+        <span
+          {...{ [CARD_SSR_ATTR]: ssr.arm, ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }), ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }) }}
+        />
+      ) : null}
       <script dangerouslySetInnerHTML={{ __html: cardArmScript() }} />
     </>
   );
@@ -196,6 +209,42 @@ const countCards = () => {
   const all = document.querySelectorAll('[data-doctor-slug]');
   const v2 = document.querySelectorAll('[data-doctor-card-v2]').length;
   return { v2_cards: v2, current_cards: Math.max(0, all.length - v2) };
+};
+
+/**
+ * How fast this page load reached the visitor, the same for every arm (control included), so the arms compare on speed
+ * too: time to first byte, first paint, largest paint (the cards on a search page) and how the page was opened. Read
+ * from the browser's own records; any missing value is null. Never throws.
+ */
+let lcpSeen: number | null = null;
+let lcpWatching = false;
+const watchLcp = () => {
+  if (lcpWatching) return;
+  lcpWatching = true;
+  try {
+    new PerformanceObserver(list => {
+      const last = list.getEntries().pop();
+      if (last) lcpSeen = Math.round(last.startTime);
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch {
+    // an old browser: no LCP
+  }
+};
+export const pageTimings = () => {
+  try {
+    watchLcp();
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    const fcp = performance.getEntriesByName('first-contentful-paint')[0];
+    return {
+      ttfb_ms: nav ? Math.round(nav.responseStart) : null,
+      fcp_ms: fcp ? Math.round(fcp.startTime) : null,
+      lcp_ms: lcpSeen,
+      nav_type: nav?.type ?? null,
+      server_drawn: isServerDrawnSearch(),
+    };
+  } catch {
+    return {};
+  }
 };
 
 /**
@@ -226,6 +275,7 @@ const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
         timed_out: root.hasAttribute(CARD_TIMEOUT_ATTR),
         pathname: window.location.pathname,
         ...countCards(),
+        ...pageTimings(),
       });
     };
     // control hides nothing; a design arm's list may still be hidden here (it waits for its cards)
@@ -248,6 +298,15 @@ const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
   }
 };
 
+/** A GrowthBook arm's server facts (from the page load's props, kept by `CardExperimentPrePaint`); null otherwise. */
+let gbInfo: (NonNullable<CardSsr['gbInfo']> & { uid: string | null }) | null = null;
+const isAppNow = () => {
+  try {
+    return isPWA() || isNativeWebView();
+  } catch {
+    return null;
+  }
+};
 /** Once per search page view of a visitor in an arm: which arm, and what the page held. Also tags the Clarity session. */
 export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) => {
   try {
@@ -259,6 +318,7 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
     } catch {
       // storage blocked
     }
+    watchLcp();
     send('card_exp_view', {
       arm,
       bucket: terminalId ? cardBucket(terminalId) : null,
@@ -274,6 +334,17 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       ssr: isServerDrawnSearch(),
       entry: document.documentElement.hasAttribute(CARD_ENTRY_ATTR),
       leak: document.documentElement.getAttribute(CARD_LEAK_ATTR),
+      // who decided the arm: GrowthBook on the server (logged-in phone), or the QA link
+      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : 'terminal',
+      gb_user_id: gbInfo?.uid ?? null,
+      gb_experiment: gbInfo?.experiment ?? null,
+      gb_variation: gbInfo?.variation ?? null,
+      gb_hash: gbInfo?.hash ?? null,
+      gb_me_ms: gbInfo?.meMs ?? null,
+      // when the server drew this page: a page served from the CDN copy is older than this view
+      gb_drawn_at: gbInfo?.drawnAt ?? null,
+      // the Android app / an installed PWA (shares Chrome's login, so the same arm): tagged, not excluded
+      is_app: isAppNow(),
       ...event,
     });
     trackCardArmReady(arm, event.query_id);

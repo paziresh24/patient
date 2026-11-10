@@ -84,6 +84,15 @@ describe('presence and limits', () => {
   });
 });
 
+const gbOf = (arm: 'control' | 'design1' | 'design2') => ({
+  arm,
+  userId: '42',
+  experiment: 'doctor-card-rollout',
+  variation: ['control', 'design1', 'design2'].indexOf(arm),
+  hash: 0.004,
+  meMs: 80,
+});
+
 describe('cardSsrFor', () => {
   const get = jest.fn(async () => null);
   const noNet = { channels: async () => [], presence: async () => [] };
@@ -113,6 +122,29 @@ describe('cardSsrFor', () => {
     const r = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: 'c' }, searchData, factorModalSlugs: [], now: IN, get, ...noNet });
     expect(r).toEqual({ arm: 'control', qa: true, risman: {}, factorModalSlugs: [], phoneCall: {}, presence: {} });
     expect(get).toHaveBeenCalledTimes(2); // a and p, as for design 1 and 2
+  });
+
+  it('a GrowthBook arm: drawn with the same reads, marked gb with the user id; control sends none of the answers', async () => {
+    const d = await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: [], gb: { ...gbOf('design1') }, now: IN, get, ...noNet });
+    expect(d).toMatchObject({ arm: 'design1', qa: false, gb: true, uid: '42', risman: { a: null, p: null } });
+    const c = await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: [], gb: { ...gbOf('control') }, now: IN, get, ...noNet });
+    expect(c).toEqual({
+      arm: 'control',
+      qa: false,
+      risman: {},
+      factorModalSlugs: [],
+      phoneCall: {},
+      presence: {},
+      gb: true,
+      uid: '42',
+      gbInfo: { experiment: 'doctor-card-rollout', variation: 0, hash: 0.004, meMs: 80, drawnAt: IN },
+    });
+    // GrowthBook did not load on the server: never drawn
+    expect(await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: null, gb: { ...gbOf('design1') }, now: IN, get })).toBeNull();
+    // the QA link wins over GrowthBook and is not marked gb
+    const q = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: '2' }, searchData, factorModalSlugs: [], gb: { ...gbOf('design1') }, now: IN, get, ...noNet });
+    expect(q).toMatchObject({ arm: 'design2', qa: true });
+    expect(q && 'gb' in q).toBe(false);
   });
 
   it('never throws: anything wrong ⇒ today’s page', async () => {
