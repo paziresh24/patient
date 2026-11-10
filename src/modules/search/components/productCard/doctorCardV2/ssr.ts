@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { ssrCardArm } from './experiment';
+import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
@@ -211,6 +212,7 @@ export const cardSsrFor = async ({
   cookies,
   searchData,
   factorModalSlugs,
+  gb,
   now = Date.now(),
   get,
   channels,
@@ -222,13 +224,15 @@ export const cardSsrFor = async ({
   searchData: unknown;
   /** the factor-modal list from the server's GrowthBook; null/undefined when GrowthBook did not load */
   factorModalSlugs: unknown;
+  /** the arm GrowthBook gave this logged-in phone visitor (`gbCardArm`), or null */
+  gb?: GbArm | null;
   now?: number;
   get?: RismanGet;
   channels?: ChannelsGet;
   presence?: PresenceGet;
 }): Promise<CardSsr | null> => {
   try {
-    const decided = ssrCardArm({ host, qaParam: query?.dcard_qa, cookie: cookies?.dcard_arm, now, query });
+    const decided = ssrCardArm({ host, qaParam: query?.dcard_qa, cookie: cookies?.dcard_arm, now, query, gbArm: gb?.arm ?? null });
     if (!decided) return null;
     if (!Array.isArray(factorModalSlugs)) return null;
     const slugs = factorModalSlugs.filter((s): s is string => typeof s === 'string');
@@ -238,8 +242,18 @@ export const cardSsrFor = async ({
       readPresence(cardSlugs(searchData), presence),
     ]);
     // control draws today's card: the answers are read (the same wait as the design arms) and not sent
-    if (decided.arm === 'control') return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {} };
-    return { arm: decided.arm, qa: decided.qa, risman, factorModalSlugs: slugs, phoneCall, presence: presenceBySlug };
+    // a GrowthBook arm carries its user id (the page is this user's own: the CDN keys it on the login cookie)
+    const viaGb =
+      decided.gb && gb
+        ? {
+            gb: true as const,
+            uid: gb.userId,
+            gbInfo: { experiment: gb.experiment, variation: gb.variation, hash: gb.hash, meMs: gb.meMs, drawnAt: now },
+          }
+        : {};
+    if (decided.arm === 'control')
+      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb };
+    return { arm: decided.arm, qa: decided.qa, risman, factorModalSlugs: slugs, phoneCall, presence: presenceBySlug, ...viaGb };
   } catch {
     return null;
   }

@@ -1,0 +1,203 @@
+import axios from 'axios';
+import { hasDoctorIdentity, type DoctorIdentityUser } from '@/common/utils/doctorIdentity';
+import { CARD_EXP_HOSTS, PREVIEW_STORAGE_KEYS, isPhoneUserAgent, type CardArm } from './experiment';
+
+/**
+ * The rollout arm decided on the SERVER by GrowthBook, for a logged-in phone visitor only (owner 2026-11-10: «رول اوت رو
+ * ببریم داخل گروس بوک و سمت سرورش … سمت مرورگر نبری … افرادی که لاگین هستند»).
+ *
+ * Why only logged-in: the CDN (Arvan, rule /s/*) keys the cached HTML on the login cookies (`token`, `gozargah_token`;
+ * measured live 2026-11-10: token=a MISS→HIT, token=b MISS, other cookies do not change the key). A page drawn in an arm
+ * for one token is therefore only ever served to that token. A visitor without a login cookie shares the cached page
+ * with everyone, so they are never drawn in an arm.
+ *
+ * Known by design (the CDN key has no device part): the Android app window shares Chrome's cookies, so a user in an arm
+ * sees the same design in the app and in Chrome on that phone (consistent; the view event says `is_app`). A phone in
+ * «desktop site» mode with the same token may get the phone page from the CDN for its 15 minutes.
+ *
+ * GrowthBook feature `search:doctor-card-rollout` (string): `control` | `design1` | `design2`, anything else = out.
+ * The split (1% / 1% / 1%), the hash attribute (`user_id`) and the on/off live in GrowthBook. While the feature has no
+ * rule (off), nothing extra is asked: no user lookup, the page exactly as before.
+ */
+export const CARD_ROLLOUT_FEATURE = 'search:doctor-card-rollout';
+/** The user lookup's own deadline: a slow answer leaves the visitor out (today's page), never waits longer. */
+export const ME_WAIT_MS = 400;
+
+type FeatureResultLike = {
+  value?: unknown;
+  /** the experiment rule that assigned the value (its `key` is the experiment's tracking key) */
+  experiment?: { key?: unknown } | null;
+  /** the assignment itself (`key` there is the variation's key, not the experiment's) */
+  experimentResult?: { variationId?: unknown; bucket?: unknown } | null;
+};
+type MinimalGrowthBook = {
+  ready?: boolean;
+  getFeatures?: () => Record<string, { rules?: unknown[] } | undefined>;
+  getAttributes?: () => Record<string, unknown>;
+  setAttributes?: (attrs: Record<string, unknown>) => unknown;
+  evalFeature?: (key: string) => FeatureResultLike;
+  getFeatureValue?: <T>(key: string, fallback: T) => T;
+};
+
+export type MeUser = DoctorIdentityUser & { id?: number | string | null };
+/** The user, or null when the login cookie is not a valid login (401/403). Throws on a network error / 5xx / timeout. */
+export type MeGet = (token: string, timeoutMs: number) => Promise<MeUser | null>;
+
+/** The same request the site makes for the logged-in user (`getMe`: /v1/auth/me, first user), with the server's deadline. */
+const meGet: MeGet = async (token, timeoutMs) => {
+  const base = process.env.API_GATEWAY_BASE_URL || 'https://apigw.paziresh24.com';
+  try {
+    const { data } = await axios.get(`${base}/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: timeoutMs });
+    return (data?.users?.[0] as MeUser | undefined) ?? null;
+  } catch (e) {
+    const status = (e as { response?: { status?: number } })?.response?.status;
+    if (status === 400 || status === 401 || status === 403) return null; // not a login: not a failure of the service
+    throw e;
+  }
+};
+
+/** Per process: after this many failed lookups in a row, nobody NEW is looked up for a minute (a sick service is left alone). */
+const ME_BREAKER_FAILURES = 10;
+const ME_BREAKER_MS = 60_000;
+let meFailures = 0;
+let meBreakerUntil = 0;
+
+/**
+ * Per process: the last answer per login cookie, so one visitor's arm never flips between two page loads because of a
+ * slow or failed lookup (a known visitor is decided from here, also while the breaker is open). Bounded in size and time.
+ */
+type Known = { user: { id: string; doctor: boolean } | null; until: number };
+const ME_CACHE_MAX = 20_000;
+const ME_CACHE_MS = 30 * 60_000;
+const ME_CACHE_NOT_LOGGED_IN_MS = 5 * 60_000;
+const known = new Map<string, Known>();
+/** The memory key of a login cookie: its last 64 characters (a JWT's signature part; unique per login, small in memory). */
+const keyOf = (token: string) => token.slice(-64);
+const remember = (token: string, user: Known['user'], now: number) => {
+  if (known.size >= ME_CACHE_MAX) known.delete(known.keys().next().value as string);
+  known.set(keyOf(token), { user, until: now + (user ? ME_CACHE_MS : ME_CACHE_NOT_LOGGED_IN_MS) });
+};
+
+/** tests only */
+export const __resetMeBreaker = () => {
+  meFailures = 0;
+  meBreakerUntil = 0;
+  known.clear();
+};
+
+/** The phone apps' old web views are not in the rollout (the same test the site uses, `isNativeWebView`). */
+export const isAppWebViewUserAgent = (ua: unknown) => {
+  const u = String(ua ?? '').toLowerCase();
+  return (u.includes('android') && u.includes('wv')) || (u.includes('iphone') && !u.includes('safari'));
+};
+
+const PREVIEW_QUERY = [...PREVIEW_STORAGE_KEYS, 'dcard_qa'];
+
+export type GbArm = {
+  arm: CardArm;
+  userId: string;
+  /** GrowthBook's own record of the assignment (`hash` = the user's bucket 0..1; a changed split re-buckets users) */
+  experiment: string | null;
+  variation: number | null;
+  hash: number | null;
+  /** how long the user lookup took on this render (0 when known from this process) */
+  meMs: number;
+};
+
+/** Who this login cookie is: from this process's memory, else one lookup within `waitMs`. undefined = unknown (out). */
+const whoIs = async (token: string, me: MeGet, waitMs: number): Promise<{ user: Known['user'] | undefined; ms: number }> => {
+  const now = Date.now();
+  const hit = known.get(keyOf(token));
+  if (hit && hit.until > now) return { user: hit.user, ms: 0 };
+  if (now < meBreakerUntil) return { user: undefined, ms: 0 };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('timeout')), waitMs)));
+  const started = Date.now();
+  try {
+    const found = await Promise.race([me(token, waitMs), late]);
+    meFailures = 0;
+    const id = found?.id;
+    const user = id === undefined || id === null || String(id) === '' ? null : { id: String(id), doctor: hasDoctorIdentity(found) };
+    remember(token, user, Date.now());
+    return { user, ms: Date.now() - started };
+  } catch {
+    if (++meFailures >= ME_BREAKER_FAILURES) {
+      meBreakerUntil = Date.now() + ME_BREAKER_MS;
+      meFailures = 0;
+      // once per opening (at most once a minute per pod): the rollout quietly shrinks while it is open
+      console.warn('[doctor-card-rollout] /v1/auth/me failing: user lookups paused for 60s on this pod');
+    }
+    return { user: undefined, ms: Date.now() - started };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/**
+ * The arm GrowthBook gives this visitor, or null (today's page, as for everyone). Never throws, never waits more than
+ * `ME_WAIT_MS`. Meant to run alongside the search request (it does not add to the page's time unless the lookup is
+ * slower than the search).
+ */
+export const gbCardArm = async ({
+  growthbook: growthbookIn,
+  host,
+  userAgent,
+  cookies,
+  query,
+  me = meGet,
+  waitMs = ME_WAIT_MS,
+}: {
+  /** the request's own GrowthBook instance (only the methods in `MinimalGrowthBook` are used) */
+  growthbook: unknown;
+  host?: string | null;
+  userAgent?: unknown;
+  cookies?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+  me?: MeGet;
+  waitMs?: number;
+}): Promise<GbArm | null> => {
+  try {
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    // off in GrowthBook (no rule): nothing is looked up for anyone
+    const rules = growthbook.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules;
+    if (!Array.isArray(rules) || rules.length === 0) return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && PREVIEW_QUERY.some(k => k in query)) return null;
+    // a browser that opened the price preview keeps it in a cookie (in this login's own CDN copy): never in the rollout
+    if (cookies?.visit_price_preview === 'on') return null;
+    // phones only: desktop and tablets never see the new card (an iPad / Android tablet has no «Mobi»)
+    if (!isPhoneUserAgent(userAgent) || isAppWebViewUserAgent(userAgent)) return null;
+    // logged in only: the CDN keeps a page drawn for this login cookie apart from everyone else's
+    const token = cookies?.token;
+    if (!token) return null;
+
+    const { user, ms } = await whoIs(token, me, waitMs);
+    // unknown (slow, failed, breaker), not a login, or a doctor: never in
+    if (!user || user.doctor) return null;
+
+    growthbook.setAttributes?.({
+      ...(growthbook.getAttributes?.() ?? {}),
+      id: user.id,
+      user_id: Number.isFinite(Number(user.id)) ? Number(user.id) : user.id,
+      logged_in: true,
+      is_doctor: false,
+      device: 'mobile',
+    });
+    const result = growthbook.evalFeature?.(CARD_ROLLOUT_FEATURE);
+    const value = result ? result.value : growthbook.getFeatureValue?.<unknown>(CARD_ROLLOUT_FEATURE, 'off');
+    if (value !== 'control' && value !== 'design1' && value !== 'design2') return null;
+    const exp = result?.experimentResult;
+    const expKey = result?.experiment?.key;
+    return {
+      arm: value,
+      userId: user.id,
+      experiment: expKey !== undefined && expKey !== null ? String(expKey) : null,
+      variation: typeof exp?.variationId === 'number' ? exp.variationId : null,
+      hash: typeof exp?.bucket === 'number' ? exp.bucket : null,
+      meMs: ms,
+    };
+  } catch {
+    return null;
+  }
+};

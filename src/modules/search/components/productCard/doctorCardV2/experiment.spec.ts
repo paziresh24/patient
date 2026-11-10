@@ -23,6 +23,7 @@ import {
   CDN_KEYS_ARM_COOKIE,
   parseArmCookie,
   ssrCardArm,
+  CARD_SSR_GB_ATTR,
 } from './experiment';
 import { landingBucket } from '../../landingV0/landingVariant';
 
@@ -127,7 +128,7 @@ const runScript = ({
   referrer?: string;
   search?: string;
   /** the marker the server draws for a page drawn in an arm */
-  ssr?: { arm: string; qa?: boolean };
+  ssr?: { arm: string; qa?: boolean; gb?: boolean };
 }) => {
   const attrs: Record<string, string> = {};
   const timers: Array<() => void> = [];
@@ -152,7 +153,10 @@ const runScript = ({
     referrer,
     querySelector: (sel: string) =>
       sel.includes(CARD_SSR_ATTR) && ssr
-        ? { getAttribute: () => ssr.arm, hasAttribute: (k: string) => k === 'data-dcard-ssr-qa' && !!ssr.qa }
+        ? {
+            getAttribute: () => ssr.arm,
+            hasAttribute: (k: string) => (k === 'data-dcard-ssr-qa' && !!ssr.qa) || (k === 'data-dcard-ssr-gb' && !!ssr.gb),
+          }
         : null,
     documentElement: {
       hasAttribute: (k: string) => k in attrs,
@@ -567,6 +571,106 @@ describe('readCardArm: one arm per page view', () => {
       expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(false);
     } finally {
       jest.useRealTimers();
+    }
+  });
+});
+
+describe('GrowthBook arm (a logged-in phone visitor, decided on the server)', () => {
+  it('ssrCardArm draws the GrowthBook arm on www only, never on a preview link; the QA link still wins', () => {
+    const now = Date.now();
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: 'design2' })).toEqual({ arm: 'design2', qa: false, gb: true });
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: 'control' })).toEqual({ arm: 'control', qa: false, gb: true });
+    expect(ssrCardArm({ host: 'p24-patient.darkube.app', now, gbArm: 'design1' })).toBeNull();
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: 'design1', query: { doctor_card_live: '1' } })).toBeNull();
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: 'design1', qaParam: 'c' })).toEqual({ arm: 'control', qa: true });
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: null })).toBeNull();
+    expect(ssrCardArm({ host: 'www.paziresh24.com', now, gbArm: 'other' as never })).toBeNull();
+  });
+
+  it('the shipped code keeps the cookie path and the terminal split off: only GrowthBook or the QA link draw an arm', () => {
+    expect(CARD_EXP_START_AT).toBeNull();
+    expect(CDN_KEYS_ARM_COOKIE).toBe(false);
+  });
+
+  it('pre-paint: a GrowthBook page is that arm at once, marked, no cookie needed, never a leak, nothing written', () => {
+    const r = runScript({ terminalId: 'anyone', ssr: { arm: 'design1', gb: true }, now: Date.parse('2027-01-01T00:00:00Z') });
+    expect(r.arm).toBe('design1');
+    expect(CARD_SSR_GB_ATTR in r.attrs).toBe(true);
+    expect(CARD_READY_ATTR in r.attrs).toBe(true);
+    expect(CARD_LEAK_ATTR in r.attrs).toBe(false);
+    expect(CARD_ENTRY_ATTR in r.attrs).toBe(false);
+    expect(r.writes).toEqual([]);
+    // the same page without the GrowthBook mark (a cookie arm) and no cookie is still a leak, as before
+    expect(runScript({ terminalId: 'anyone', ssr: { arm: 'design1' } }).attrs[CARD_LEAK_ATTR]).toBe('none');
+  });
+});
+
+describe('GrowthBook arm: later searches of the same page load', () => {
+  const env = (doctorDevice = false) => () => ({ terminalId: null, isApp: false, doctorDevice, preview: false, phone: true });
+  const go = (path: string) => window.history.replaceState({}, '', path);
+  const root = document.documentElement;
+  const drawn = (arm: string) => {
+    root.setAttribute(CARD_ARM_ATTR, arm);
+    root.setAttribute(CARD_SSR_ATTR, arm);
+    root.setAttribute(CARD_SSR_GB_ATTR, '');
+    root.setAttribute(CARD_READY_ATTR, '');
+  };
+  beforeEach(() => go('/s/tehran/psychiatry/'));
+  afterEach(() => {
+    __resetCardArm();
+    [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_TIMEOUT_ATTR, CARD_ENTRY_ATTR, CARD_SSR_ATTR, CARD_SSR_GB_ATTR, CARD_LEAK_ATTR].forEach(a =>
+      root.removeAttribute(a),
+    );
+    jest.restoreAllMocks();
+    go('/');
+  });
+
+  it('the page itself and a later search inside the app stay in the arm (no code window: GrowthBook decides)', () => {
+    __setCardExpStart(null);
+    try {
+      drawn('design2');
+      expect(readCardView(env(), true)).toEqual({ arm: 'design2', held: false, entry: false });
+      go('/s/mashhad/');
+      expect(readCardView(env(), true).arm).toBe('design2');
+    } finally {
+      __setCardExpStart(TEST_START);
+    }
+  });
+
+  it('a doctor found during the visit: the page on screen stays, the next search is today’s card', () => {
+    __setCardExpStart(null);
+    try {
+      drawn('design1');
+      expect(readCardView(env(true), true).arm).toBe('design1');
+      go('/s/mashhad/');
+      expect(readCardView(env(true), true).arm).toBeNull();
+    } finally {
+      __setCardExpStart(TEST_START);
+    }
+  });
+
+  it('a preview opened during the visit: the page on screen stays, the next search is today’s card', () => {
+    __setCardExpStart(null);
+    try {
+      drawn('design2');
+      const previewEnv = () => ({ terminalId: null, isApp: false, doctorDevice: false, preview: true, phone: true });
+      expect(readCardView(previewEnv, true).arm).toBe('design2');
+      go('/s/mashhad/');
+      expect(readCardView(previewEnv, true).arm).toBeNull();
+    } finally {
+      __setCardExpStart(TEST_START);
+    }
+  });
+
+  it('control: today’s card everywhere, still tagged as control', () => {
+    __setCardExpStart(null);
+    try {
+      drawn('control');
+      expect(readCardView(env(), true).arm).toBe('control');
+      go('/s/mashhad/');
+      expect(readCardView(env(), true).arm).toBe('control');
+    } finally {
+      __setCardExpStart(TEST_START);
     }
   });
 });
