@@ -23,6 +23,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { compactTopTitle } from '../topTitle';
 import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
+import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import {
   inPersonCenters,
   isExpertName,
@@ -368,6 +369,11 @@ export interface DoctorCardV2Props {
   viewerIns?: PersonIns;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
+  /**
+   * پزشک تماسِ تلفنیِ ویزیت آنلاین (`secure_call`) دارد. داده نشده ⇒ کارت خودش از کانال‌های پزشک می‌خواند (onlineChannels.ts)؛
+   * «تلفنی» فقط وقتی می‌آید که آن داده بگوید دارد (۶ از ۴۵ پزشکِ آنلاین ندارند). «متنی» را همه دارند.
+   */
+  phoneCall?: boolean;
   /** ریسمان هنوز جواب نداده: جای باکس‌ها نگه داشته می‌شود */
   boxesLoading?: boolean;
   eventTrigger?: (elementName: string, elementContent: string) => void;
@@ -384,6 +390,41 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // iOS Safari sends no document «click» for a tap on a plain element, so a press anywhere outside a tooltip or its
   // trigger closes it too (the trigger toggles it itself).
   const ownRoot = useRef<HTMLDivElement | null>(null);
+  // «تلفنی» only from the doctor's own channels (onlineChannels.ts): read once the card with an online box is on screen
+  const hasOnlineVisit = kind === 'both' || kind === 'expert_both' || kind === 'online_only';
+  // keyed by the doctor: a card reused for another doctor (the promoted top card on a new search) never keeps the old answer
+  const [phoneRead, setPhoneRead] = useState<{ slug: string; phone: boolean } | null>(null);
+  const phoneFromData = !slug ? undefined : phoneRead?.slug === slug ? phoneRead.phone : knownPhoneCall(slug);
+  useEffect(() => {
+    if (props.phoneCall !== undefined || !hasOnlineVisit || !slug || phoneFromData !== undefined) return;
+    const node = ownRoot.current;
+    let alive = true;
+    const read = () =>
+      void fetchPhoneCall(slug).then(v => {
+        if (alive && v !== null) setPhoneRead({ slug, phone: v });
+      });
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      read();
+      return () => {
+        alive = false;
+      };
+    }
+    const io = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          io.disconnect();
+          read();
+        }
+      },
+      { rootMargin: '300px 0px' },
+    );
+    io.observe(node);
+    return () => {
+      alive = false;
+      io.disconnect();
+    };
+  }, [slug, hasOnlineVisit, props.phoneCall, phoneFromData]);
+  const phoneCall = props.phoneCall ?? phoneFromData === true;
   useEffect(() => {
     if (!openTip) return;
     const close = () => setOpenTip(null);
@@ -629,11 +670,18 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         <MessageCircleMore className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#2563EB]" strokeWidth={2} />
         <span>متنی</span>
       </span>
-      <span className="text-[#cad5e2]">•</span>
-      <span className="inline-flex items-center gap-1">
-        <Phone className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#2563EB]" strokeWidth={2} />
-        <span>تلفنی</span>
-      </span>
+      {/* محمد 2026-11-10: «برای همه تلفنی رو نشون می‌دیم … همه تلفنی ندارن». نمونه‌ی ۴۵ پزشکِ ویزیت آنلاین (drprofile
+          online-channels): ۳۹ نفر `secure_call` داشتند و ۶ نفر نه؛ پیام‌رسان (متنی) را همه. داده‌ی جستجو کانال ندارد و خواندنش برای
+          هر کارت درخواستِ تازه است (قاعده: بی API تازه)؛ پس «تلفنی» فقط وقتی می‌آید که `phoneCall` واقعاً از داده برسد. */}
+      {phoneCall && (
+        <>
+          <span className="text-[#cad5e2]">•</span>
+          <span className="inline-flex items-center gap-1">
+            <Phone className="w-3 h-3 md:w-3.5 md:h-3.5 text-[#2563EB]" strokeWidth={2} />
+            <span>تلفنی</span>
+          </span>
+        </>
+      )}
     </div>
   );
   const onlineTitle = (

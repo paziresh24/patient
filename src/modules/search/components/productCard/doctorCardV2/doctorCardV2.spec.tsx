@@ -284,13 +284,18 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
   });
 
-  it('online visit says «متنی» and «تلفنی», not «چت» and «تماس»', () => {
-    render(<DoctorCardV2 {...baseProps} />);
+  it('online visit says «متنی» (every doctor has it); «تلفنی» only when the data says the doctor takes calls', () => {
+    const { unmount } = render(<DoctorCardV2 {...baseProps} />);
     expect(screen.getByText('متنی')).toBeInTheDocument();
-    expect(screen.getByText('تلفنی')).toBeInTheDocument();
+    // Mohammad 2026-11-10: «همه تلفنی ندارن» — 6 of 45 online doctors have no secure_call; search does not send it
+    expect(screen.queryByText('تلفنی')).toBeNull();
     expect(screen.queryByText('چت')).toBeNull();
     expect(screen.queryByText('تماس')).toBeNull();
+    unmount();
+    render(<DoctorCardV2 {...baseProps} phoneCall />);
+    expect(screen.getByText('تلفنی')).toBeInTheDocument();
   });
+
 
   it('in-person view hides «آخرین بازدید: …» like the current card', () => {
     render(<DoctorCardV2 {...baseProps} inPersonView />);
