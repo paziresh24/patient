@@ -56,6 +56,7 @@ describe('toRefundReceipt', () => {
       reference: '778899',
       rrn: '225223421977',
       snappId: null,
+      walletHoldsRefund: false,
       final: true,
     });
     expect(r?.label).not.toMatch(/چند ساعت آینده/);
@@ -63,6 +64,12 @@ describe('toRefundReceipt', () => {
 
   it('Snapp payment: carries the Snapp Pay id', () => {
     expect(toRefundReceipt(invoice({ snapp_payment_id: '15617061' }))?.snappId).toBe('15617061');
+  });
+
+  it('card refund failed, money in wallet: walletHoldsRefund follows Katibe wallet_holds_refund (absent = false)', () => {
+    expect(toRefundReceipt(invoice({ state: 'original_rail_failed', wallet_holds_refund: true }))?.walletHoldsRefund).toBe(true);
+    expect(toRefundReceipt(invoice({ state: 'original_rail_failed', wallet_holds_refund: false }))?.walletHoldsRefund).toBe(false);
+    expect(toRefundReceipt(invoice({ state: 'original_rail_failed' }))?.walletHoldsRefund).toBe(false);
   });
 
   it('older Katibe without receipt texts: no card (the SMS sentence is not reused)', () => {

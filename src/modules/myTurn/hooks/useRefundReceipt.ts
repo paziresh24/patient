@@ -30,6 +30,8 @@ export interface BookingRefundInvoice {
     final: boolean;
     destination_label: string | null;
     refund_reference_id: string | null;
+    /** The card refund failed and the money is still in the wallet (older Katibe: absent). */
+    wallet_holds_refund?: boolean;
     /** Snapp Pay transaction id (what the Snapp app shows); only for a Snapp payment. */
     snapp_payment_id?: string | null;
     refunded_at?: string | null;
@@ -60,6 +62,8 @@ export interface RefundReceipt {
   rrn: string | null;
   /** شناسهٔ پرداخت اسنپ‌پی; replaces شماره مرجع for a Snapp payment. */
   snappId: string | null;
+  /** Card refund failed, money still in the wallet: the ids are useless, show «درخواست تسویه» instead. */
+  walletHoldsRefund: boolean;
   final: boolean;
 }
 
@@ -77,6 +81,7 @@ export const toRefundReceipt = (invoice: BookingRefundInvoice | null | undefined
     reference: refund.refund_reference_id || null,
     rrn: refund.state.startsWith('original_rail') ? invoice!.payment?.rrn || null : null,
     snappId: refund.snapp_payment_id || null,
+    walletHoldsRefund: refund.wallet_holds_refund === true,
     final: refund.final,
   };
 };

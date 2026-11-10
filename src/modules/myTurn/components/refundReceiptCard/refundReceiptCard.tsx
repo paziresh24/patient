@@ -1,7 +1,11 @@
+import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
 import { RefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
 
 const LRM = '‎';
+
+/** Katibe «تراکنش‌ها» page: the wallet and the settlement request live there. */
+export const SETTLEMENT_URL = 'https://www.paziresh24.com/dashboard/apps/katibe/bills/';
 
 /** Receipt page, under the booking details: where the money of this canceled booking went. */
 export const RefundReceiptCard = ({ receipt }: { receipt: RefundReceipt | null }) => {
@@ -42,8 +46,23 @@ const IdRow = ({ title, value, small }: { title: string; value: string; small: b
   </div>
 );
 
-/** شناسهٔ پیگیری استرداد (the refund) and شماره مرجع (the original card payment) or the Snapp Pay id, when known. */
-const RefundIds = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => (
+/**
+ * شناسهٔ پیگیری استرداد (the refund) and شماره مرجع (the original card payment) or the Snapp Pay id, when known.
+ * When the card refund failed and the money sits in the wallet, those ids mean nothing to the patient:
+ * show the «درخواست تسویه» button (to the transactions page) instead.
+ */
+const RefundIds = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => {
+  if (receipt.walletHoldsRefund) {
+    return (
+      <Button variant="secondary" size={small ? 'sm' : 'md'} block onClick={() => window.location.assign(SETTLEMENT_URL)} data-testid="refund-settlement-button">
+        درخواست تسویه
+      </Button>
+    );
+  }
+  return <RefundIdRows receipt={receipt} small={small} />;
+};
+
+const RefundIdRows = ({ receipt, small = false }: { receipt: RefundReceipt; small?: boolean }) => (
   <>
     {receipt.reference && <IdRow title="شناسهٔ پیگیری استرداد" value={receipt.reference} small={small} />}
     {receipt.snappId ? (
