@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
-const { consultLegacyRedirects } = require('./src/common/constants/consultLegacyRedirects');
+const { consultLegacyRedirects, consultRetiredRedirects } = require('./src/common/constants/consultLegacyRedirects');
 
 const isProduction = process.env.NODE_ENV === 'production';
 // Public profiles-api host (health: https://profile.p24cloud.ir/api/health).
@@ -374,12 +374,14 @@ const nextConfig = {
       },
       // `/consult` (no slash) is redirected by the CDN, but trailingSlash:true turns every
       // `/consult/…` request into the slashed form, which has no page and 404s. Same target
-      // the CDN uses; temporary, like the CDN rule.
+      // the CDN uses. Permanent: the old origin answered this path with a 301 for years, and a
+      // temporary redirect does not pass the page's search ranking on to the listing.
       {
         source: '/consult/',
         destination: '/s/?turn_type=consult',
-        permanent: false,
+        permanent: true,
       },
+      ...consultRetiredRedirects(),
       // Old online-visit landings `/consult/<specialty-slug>` (blog buttons, Google). They used to
       // reach a legacy origin through the CDN rule `*www.paziresh24.com/consult*`, which is gone;
       // since then the slashed form 404ed. Same target the old redirect used. Uptime Kuma #124.
