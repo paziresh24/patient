@@ -3,7 +3,7 @@ import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
-import { ReactNode } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 
@@ -256,6 +256,92 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
         );
       })}
     </ul>
+  );
+};
+
+
+const chevron = (open: boolean) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className={classNames('shrink-0 text-slate-400 transition-transform duration-200', open && 'rotate-180')}>
+    <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/**
+ * What the user has chosen, as removable chips at the top of the full sheet (replaces the old «N فیلتر فعال» counter):
+ * you see the actual choices («خانم»، «ویزیت آنلاین»، «ونک») and drop one with its ×. The specialty is not repeated here,
+ * its row right below already shows it.
+ */
+export const SelectedSummary = () => {
+  const { filters: groups } = useSearch();
+  const { filters: selected, removeFilter } = useFilterChange();
+  const entries = useMemo(() => {
+    const out: { name: string; label: string }[] = [];
+    for (const g of (groups ?? []) as any[]) {
+      if (!['radio', 'switch'].includes(g.type)) continue;
+      const value = selected?.[g.name];
+      if (!value) continue;
+      if (g.type === 'switch') {
+        if (value === 'true' || value === true) out.push({ name: g.name, label: g.title });
+        continue;
+      }
+      const item = g.items?.find((i: any) => i.value === value);
+      if (!item || value === 'all') continue;
+      out.push({ name: g.name, label: g.name === 'turn_type' ? TURN_TYPE_LABEL[item.value] ?? item.title : item.title });
+    }
+    const fv = selected?.freeturn as string | undefined;
+    if (fv && fv !== 'all' && freeturnItems[fv as keyof typeof freeturnItems]) out.push({ name: 'freeturn', label: freeturnItems[fv as keyof typeof freeturnItems] });
+    return out;
+  }, [groups, selected]);
+  if (!entries.length) return null;
+  return (
+    <div className="mb-5" data-testid="selected-summary">
+      <p className="mb-2 text-xs font-medium text-slate-500">انتخاب‌های شما</p>
+      <ul className="flex flex-wrap gap-2">
+        {entries.map(e => (
+          <li key={e.name}>
+            <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[#EEF2FF] ps-3 pe-1 text-[13px] font-bold text-primary">
+              {e.label}
+              <button
+                type="button"
+                aria-label={`حذف ${e.label}`}
+                onClick={() => removeFilter(e.name)}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-primary/70 transition-colors active:bg-primary/15"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                  <path d="m2.5 2.5 7 7M9.5 2.5l-7 7" />
+                </svg>
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/** A long list (neighbourhood, …) folded into one row: title + the current choice; a tap opens the list, a pick closes it again. */
+export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: string }) => {
+  const [open, setOpen] = useState(false);
+  const { filters: selected } = useFilterChange();
+  const current = filter.items?.find((i: any) => i.value === selected?.[filter.name]);
+  return (
+    <section id={`fs-${filter.name}`} className="border-t border-slate-100 py-1">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
+        <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
+          {icon && <FilterIcon name={icon} />}
+          {filter.title}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={classNames('line-clamp-1 text-sm', current ? 'font-bold text-primary' : 'text-slate-400')}>{current ? current.title : 'همه'}</span>
+          {chevron(open)}
+        </span>
+      </button>
+      <div className={classNames('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="overflow-hidden">
+          <div className="pb-2">{open && <OptionListSection filter={filter} onDone={() => setOpen(false)} />}</div>
+        </div>
+      </div>
+    </section>
   );
 };
 

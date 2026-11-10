@@ -325,7 +325,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 -mt-0.5 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 -mt-1.5 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
