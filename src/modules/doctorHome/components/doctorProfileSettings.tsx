@@ -66,7 +66,7 @@ import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
 import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
-import { plusRowSubtitle, usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
+import { usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
 
 /**
  * Doctor «پروفایل» tab of the new app's floating nav (/_/profile), laid out like Telegram's
@@ -754,7 +754,6 @@ export const DoctorProfileSettings = () => {
                 icon={PlusMarkIcon}
                 iconColor="bg-[#fff4d9]"
                 title="اشتراک پلاس"
-                subtitle={plusRowSubtitle(plusSubscription.subscription)}
                 onClick={() => openScreen('plus')}
               />
             )}

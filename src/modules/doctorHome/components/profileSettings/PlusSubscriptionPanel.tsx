@@ -24,10 +24,6 @@ export const planDay = (unix: number, isEnd = false) =>
     new Date((isEnd ? unix - 1 : unix) * 1000),
   );
 
-/** Short line for the menu row under «اشتراک پلاس». */
-export const plusRowSubtitle = (sub: NonNullable<MyPlusSubscription['subscription']>) =>
-  sub.free ? `رایگان تا ${planDay(sub.ends, true)}` : `فعال تا ${planDay(sub.ends, true)}`;
-
 const planKind = (sub: NonNullable<MyPlusSubscription['subscription']>) =>
   sub.free ? 'رایگان' : sub.months ? `${digits.format(sub.months)} ماهه` : 'پلاس';
 

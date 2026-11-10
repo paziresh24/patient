@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { PlusSubscriptionView, plusRowSubtitle } from './PlusSubscriptionPanel';
+import { PlusSubscriptionView } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -50,9 +50,4 @@ test('lists what the subscription includes, and nothing when the product shows n
   expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
   rerender(<PlusSubscriptionView data={data({}, [])} now={now} />);
   expect(screen.queryByText('امکانات شما')).not.toBeInTheDocument();
-});
-
-test('the menu row subtitle', () => {
-  expect(plusRowSubtitle(sub())).toBe('رایگان تا ۳۰ آذر ۱۴۰۵');
-  expect(plusRowSubtitle(sub({ free: false, months: 3 }))).toBe('فعال تا ۳۰ آذر ۱۴۰۵');
 });
