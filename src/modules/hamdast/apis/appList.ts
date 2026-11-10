@@ -2,7 +2,7 @@ import axios from 'axios';
 import { useQuery } from '@tanstack/react-query';
 import { doctorHomeQueryDefaults } from '@/modules/doctorHome/utils/doctorHomeQuery';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { filterInstalledOnlyApps } from '@/modules/hamdast/apis/appAccess';
+import { filterDisabledApps } from '@/modules/hamdast/apis/appAccess';
 
 export interface HamdastCatalogCategory {
   key: string;
@@ -18,6 +18,8 @@ export interface HamdastCatalogApp {
   badges?: string[];
   functions?: string[];
   category?: HamdastCatalogCategory;
+  disabled?: boolean;
+  redirect_url?: string;
 }
 
 export interface CatalogCategoryGroup {
@@ -85,7 +87,7 @@ export const useHamdastAppCatalog = (options?: { enabled?: boolean }) => {
 
   return useQuery({
     queryKey: ['hamdast-app-catalog', user?.id],
-    queryFn: async () => filterInstalledOnlyApps(await getHamdastAppCatalog({})),
+    queryFn: async () => filterDisabledApps(await getHamdastAppCatalog({})),
     enabled,
     ...doctorHomeQueryDefaults,
   });

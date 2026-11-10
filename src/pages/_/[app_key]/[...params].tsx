@@ -31,7 +31,7 @@ import { HamdastRasanActivate } from '@/modules/hamdast/components/smsActivate';
 import { HamdastRasanCharge } from '@/modules/hamdast/components/smsCharge';
 import Button from '@/common/components/atom/button';
 import Link from 'next/link';
-import { useHamdastAppAccess } from '@/modules/hamdast/apis/appAccess';
+import { getSafeRedirectUrl, useHamdastAppAccess } from '@/modules/hamdast/apis/appAccess';
 import { loadHamdastAppPageProps } from '@/modules/hamdast/utils/loadHamdastAppPageProps';
 
 // Lives in a module: appFrame used to import these from this page file, which dragged the page's
@@ -56,7 +56,12 @@ const Page = ({ page, app }: any) => {
   const subscriptionPaymentRef = useRef<HamdastSubscriptionPaymentRef>(null);
   const supportRef = useRef<HamdastSupportRef>(null);
   const [showSupportButton, setShowSupportButton] = useState(false);
-  const appAccess = useHamdastAppAccess(app_key as string);
+  const redirectUrl = getSafeRedirectUrl(app?.redirect_url);
+  const appAccess = useHamdastAppAccess(app_key as string, app?.disabled === true);
+
+  useEffect(() => {
+    if (redirectUrl) router.replace(redirectUrl);
+  }, [redirectUrl]);
 
   const embedSrc = useMemo(() => {
     const replaceParameters = page?.embed_src ? replaceKeysInString(page.embed_src, page.parameters ?? [], params?.slice(1) ?? []) : '';
@@ -184,11 +189,11 @@ const Page = ({ page, app }: any) => {
     }
   }, [app_key, isLogin, userPending, params?.[0]]);
 
-  if (appAccess.isLoading || !appAccess.allowed) {
+  if (redirectUrl || appAccess.isLoading || !appAccess.allowed) {
     return (
       <LayoutWithHeaderAndFooter showSearchSuggestionButton={false} shouldShowPromoteApp={false} showHeader={false} showFooter={false}>
         <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-          {appAccess.isLoading ? (
+          {redirectUrl || appAccess.isLoading ? (
             <Loading />
           ) : (
             <>
