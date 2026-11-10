@@ -1,6 +1,7 @@
 import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
 import {
   CardExperimentPrePaint,
+  CardSsrContext,
   cardArmTag,
   currentCardArm,
   currentCardView,
@@ -8,6 +9,7 @@ import {
   trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import { searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -103,7 +105,7 @@ if (typeof window !== 'undefined') {
   loadResultsCode();
 }
 
-const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes }: any) => {
+const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes, cardSsr }: any) => {
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
@@ -386,7 +388,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   }
 
   return (
-    <>
+    // a page the server drew in a card-rollout arm only (doctorCardV2/ssr.ts); null for everyone else
+    <CardSsrContext.Provider value={cardSsr ?? null}>
       <Fragment name="LocationSelectionScript" />
       {experimentSeo ? (
         <Seo
@@ -544,7 +547,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
       <ProfileNavigationOverlay />
       <ProfileNavigationPreview />
-    </>
+    </CardSsrContext.Provider>
   );
 };
 
@@ -597,6 +600,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let showPlasmicSort: boolean = false;
     let showPlasmicConsultBanner: boolean = false;
     let listingSeoRoutes: Array<string | null> = [];
+    // null unless the server's GrowthBook really loaded: a page is never drawn in an arm on a guessed value
+    let factorModalSlugs: unknown = null;
 
     const host = getHost(context.req.headers as unknown as HeaderBag);
     const path = context.resolvedUrl;
@@ -614,6 +619,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
       listingSeoRoutes =
         growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
+      // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts)
+      if (growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
     } catch (error) {
       console.error(error);
     }
@@ -670,8 +677,19 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       // to live here are now made entirely server-side (search-service) and arrive as the
       // `promoted_online_visit` sibling key inside `searchData` itself — no second SSR fetch needed.
 
+      // Card rollout (doctorCardV2/ssr.ts): only for a page drawn in an arm (`?dcard_qa=`, or the arm cookie once the CDN
+      // keys on it); everyone else's props stay exactly as before (no key added).
+      const cardSsr = await cardSsrFor({
+        host,
+        query: rawQuery,
+        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+        searchData,
+        factorModalSlugs,
+      });
+
       return {
         props: {
+          ...(cardSsr && { cardSsr }),
           dehydratedState: dehydrate(queryClient),
           fragmentComponents: {
             showPlasmicSuggestion: isMainSite || showPlasmicSuggestion,

@@ -102,12 +102,24 @@ const rismanSeen = new Map<string, RismanDoctor | undefined>();
 /** tests only */
 export const __resetRismanCache = () => rismanSeen.clear();
 
-/** Same request and same answer the current card uses (`rismanActionBtn` in PlasmicProductCard). */
-export const useRisman = (searchCardId: string | undefined, enabled: boolean) => {
+/**
+ * Same request and same answer the current card uses (`rismanActionBtn` in PlasmicProductCard). `known`: the answers the
+ * server read for a page it drew in a rollout arm (`null` = not external); such a card is never asked again, so the
+ * server's HTML and the browser draw the same card.
+ */
+export const useRisman = (searchCardId: string | undefined, enabled: boolean, known?: Record<string, RismanDoctor | null>) => {
   const active = enabled && !!searchCardId;
+  if (active && known && searchCardId && Object.prototype.hasOwnProperty.call(known, searchCardId) && typeof window !== 'undefined' && !rismanSeen.has(searchCardId)) {
+    rismanSeen.set(searchCardId, known[searchCardId] ?? undefined);
+  }
+  const fromServer =
+    active && known && searchCardId && Object.prototype.hasOwnProperty.call(known, searchCardId)
+      ? { loading: false, data: known[searchCardId] ?? undefined, for: searchCardId }
+      : null;
   // `for`: the card the state answers. A card turned on after its first render (the arm is known only after hydration)
   // reads «loading» until its own request runs, never a stale «not loading» for one frame.
-  const seen = (id?: string) => (id && rismanSeen.has(id) ? { loading: false, data: rismanSeen.get(id), for: id } : null);
+  const seen = (id?: string) =>
+    id && id === fromServer?.for ? fromServer : id && rismanSeen.has(id) ? { loading: false, data: rismanSeen.get(id), for: id } : null;
   const [state, setState] = useState<{ loading: boolean; data?: RismanDoctor; for?: string }>(
     () => seen(searchCardId) ?? { loading: active, for: active ? searchCardId : undefined },
   );
