@@ -302,7 +302,13 @@ const ScrollRow = ({ className, children }: { className: string; children: React
   }, []);
   return (
     <div className="relative min-w-0">
-      <div ref={ref} onScroll={measure} className={`${className} overflow-x-auto overscroll-x-contain ${NO_SCROLLBAR} whitespace-nowrap`}>
+      {/* overflow-x:auto makes overflow-y auto too: the rating row (icons taller than its 16px line) then scrolled 6px up and down
+          under the finger (محمد 2026-11-10: «این بخش اسکرول میخوره … رفت زیر اون»). Sideways only. */}
+      <div
+        ref={ref}
+        onScroll={measure}
+        className={`${className} overflow-x-auto overflow-y-hidden overscroll-x-contain ${NO_SCROLLBAR} whitespace-nowrap`}
+      >
         {children}
       </div>
       {more && (
@@ -841,9 +847,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     </Link>
   );
-  // تکی (فقط آنلاین): محمد 2026-11-09 «چت و تلفنی … سمت راست». طرحِ دوم (هر دو خدمت زیرِ هم): محمد 2026-11-09 «انلاینی رو ببره زیر
-  // اون تیتر» و چت/تماس سمتِ چپ، همان‌جا که آدرسِ ویزیت حضوری است.
-  const onlineRow = renderOnlineRow(false);
+  // تکی (فقط آنلاین) و طرحِ دوم یکسان: «آخرین بازدید» زیرِ تیتر، متنی/تلفنی سمتِ چپ. محمد 2026-11-10 (جای قبلیِ 11-09، سمتِ راست، را
+  // برگرداند): «چرا جای اینو عوض کردی؟ … من میخوام همون متنی و تلفنی سمت چپ خودش باشه».
+  const onlineRow = renderOnlineRow(true);
   // محمد 2026-11-09: بیمارستان همان «ویزیت حضوری» است (فقط آدرسش نامِ بیمارستان)؛ ردیف ۱: تیتر … (قیمت در پیش‌نمایش) + دکمه.
   // ردیف ۲: اولین نوبت … آدرسِ کوتاه.
   const inPersonRow = (
