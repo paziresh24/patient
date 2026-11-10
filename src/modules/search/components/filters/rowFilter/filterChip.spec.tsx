@@ -51,10 +51,8 @@ describe('FilterChip', () => {
 
   it('modern chip looks like a button: own icon, ▾ when it opens a sheet, none for a plain toggle', () => {
     const { container, rerender } = render(<FilterChip modern name="gender" title="جنسیت" opens />);
-    expect(container.querySelectorAll('img[src="/images/filter-icons/gender.png"]').length).toBe(1); // picture icon
-    expect(container.querySelectorAll('svg').length).toBe(1); // ▾
+    expect(container.querySelectorAll('svg').length).toBe(2); // colour-tile glyph + ▾
     rerender(<FilterChip modern name="good_behave_doctor" title="خوش برخورد" />);
-    expect(container.querySelectorAll('img').length).toBe(1); // picture icon only
-    expect(container.querySelectorAll('svg').length).toBe(0); // no ▾ for a plain toggle
+    expect(container.querySelectorAll('svg').length).toBe(1); // glyph only, no ▾ for a plain toggle
   });
 });

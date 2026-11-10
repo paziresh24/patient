@@ -5,7 +5,7 @@ import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
 import { ReactNode } from 'react';
 import { freeturnItems } from '../sort';
-import { PictureIcon } from './pictureIcon';
+import { FilterIcon } from './filterIcon';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -22,8 +22,8 @@ export const faNum = (n: number) => n.toLocaleString('fa-IR');
  */
 const pillClass = (active: boolean) =>
   classNames(
-    'h-10 px-4 rounded-full text-[13px] inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]',
-    active ? 'bg-[#EEF2FF] text-primary font-bold ring-1 ring-inset ring-primary' : 'bg-slate-100 text-slate-700 font-medium active:bg-slate-200',
+    'h-10 px-4 rounded-[10px] text-[14px] inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]',
+    active ? 'bg-[#EEF2FF] text-primary font-bold ring-1 ring-inset ring-primary' : 'bg-[#F2F2F2] text-[#222] font-medium active:bg-slate-200',
   );
 
 const Radio = ({ active }: { active: boolean }) => (
@@ -38,8 +38,8 @@ export const Section = ({ id, title, icon, action, hideTitle, children }: { id: 
     {(!hideTitle || action) && (
       <div className={classNames('flex items-center mb-3', hideTitle ? 'justify-end' : 'justify-between')}>
         {!hideTitle && (
-          <h3 className="text-[15px] font-bold text-slate-900 whitespace-nowrap inline-flex items-center gap-2">
-            {icon && <PictureIcon name={icon} />}
+          <h3 className="text-[15px] font-semibold text-[#222] whitespace-nowrap inline-flex items-center gap-2.5">
+            {icon && <FilterIcon name={icon} />}
             {title}
           </h3>
         )}
@@ -86,7 +86,7 @@ export const SpecialtyRow = ({ onOpen }: { onOpen: () => void }) => {
   if (!categories?.length) return null;
   const label = selectedSubCategory?.title ?? selectedCategory?.title;
   return (
-    <Section id="category" title="تخصص‌ها">
+    <Section id="category" icon="category" title="تخصص‌ها">
       <button type="button" onClick={onOpen} className="w-full h-12 px-4 rounded-xl bg-slate-50 flex items-center justify-between gap-2 transition-colors active:bg-slate-100">
         <span className={classNames('text-sm line-clamp-1 text-right', label ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{label ?? 'انتخاب کنید'}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0 text-slate-400">
@@ -264,7 +264,10 @@ const SwitchRow = ({ title, name }: { title: string; name: string }) => {
   const { handleChange, filters } = useFilterChange();
   return (
     <label className="min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer">
-      <span className="text-sm font-medium text-slate-800">{title}</span>
+      <span className="flex items-center gap-2.5 min-w-0">
+        <FilterIcon name={name} />
+        <span className="text-[15px] text-[#222]">{title}</span>
+      </span>
       <Switch checked={!!filters[name]} onChange={e => handleChange(name, e.target.checked)} />
     </label>
   );
