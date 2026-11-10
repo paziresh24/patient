@@ -281,7 +281,7 @@ export const SelectedSummary = () => {
       const value = selected?.[g.name];
       if (!value) continue;
       if (g.type === 'switch') {
-        if (value === 'true' || value === true) out.push({ name: g.name, label: g.title });
+        if (value === 'true') out.push({ name: g.name, label: g.title });
         continue;
       }
       const item = g.items?.find((i: any) => i.value === value);
