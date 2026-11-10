@@ -126,25 +126,27 @@ export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string 
 
 /**
  * محمد 2026-11-09: «ایکون ها هنوز خوب نیستن». آیکون‌های خطیِ ۱۲px در دایره‌ی ۲۰px نازک و شلوغ دیده می‌شدند؛ این سه
- * نشانه‌ی توپُر برای همین اندازه کشیده شده‌اند: منتخب = مدال با ستاره، خوش‌برخورد = لبخند، کمترین معطلی = برق.
+ * نشانه‌ی توپُر برای همین اندازه کشیده شده‌اند: منتخب = تاج، خوش‌برخورد = حبابِ گفت‌وگو با لبخند، کمترین معطلی = برق.
  */
 const TraitGlyph = ({ icon }: { icon: TraitIcon }) => (
-  <svg viewBox="0 0 24 24" className="w-[13px] h-[13px] md:w-[14px] md:h-[14px]" aria-hidden>
+  <svg viewBox="0 0 24 24" className="block w-[13px] h-[13px] md:w-[14px] md:h-[14px]" aria-hidden>
     {icon === 'award' ? (
-      // روزتِ دندانه‌دار با تیک: «برگزیده و تأییدشده»
+      // محمد 2026-11-10: «ایکون منتخب … زیرش انگار یه چیزی داره … باید بهتر باشه». تاج: «برگزیده»؛ نه ستاره (قبلاً نوبت) و نه تیک
+      // (تیکِ آبیِ تأییدِ کنارِ عکس)، بی هیچ زائده‌ای زیرش
       <>
-        <path
-          d="M12 1.6l2.5 1.9 3.1-.3 1 3 2.7 1.6-.9 3 1.2 2.9-2.5 1.9-.4 3.1-3.1.4L13.7 22H10.3l-1.9-2.5-3.1-.4-.4-3.1L2.4 14.1l1.2-2.9-.9-3 2.7-1.6 1-3 3.1.3z"
-          fill="currentColor"
-        />
-        <path d="M8.2 12.2l2.6 2.5 5-5.2" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3.2 8.6l4.6 3.6L12 5.2l4.2 7 4.6-3.6-1.7 9.2c-.1.6-.6 1-1.2 1H6.1c-.6 0-1.1-.4-1.2-1z" fill="currentColor" strokeLinejoin="round" />
+        <circle cx="3.2" cy="7.4" r="1.7" fill="currentColor" />
+        <circle cx="12" cy="3.9" r="1.7" fill="currentColor" />
+        <circle cx="20.8" cy="7.4" r="1.7" fill="currentColor" />
       </>
     ) : icon === 'friendly' ? (
-      // محمد 2026-11-09: «ایکون خوش برخورد یکم بهتر بشه». چهره‌ی خندانِ گرم: چشم‌های خندان (کمان) و لبخندِ پهن و پُر
+      // محمد 2026-11-10: «الان انگار بقیه ازش خوشحالن و رضایتش بالاست؛ حس خوش برخورد نمیده». خوش‌برخورد رفتارِ پزشک در گفت‌وگوست:
+      // حبابِ گفت‌وگو با لبخند، نه چهره‌ی راضی (که «رضایت» را می‌رساند)
       <>
-        <circle cx="12" cy="12" r="10.2" fill="currentColor" />
-        <path d="M7.4 10.4c.5-1 1.6-1 2.1 0M14.5 10.4c.5-1 1.6-1 2.1 0" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
-        <path d="M7.3 13.2h9.4c-.3 2.6-2.3 4.4-4.7 4.4s-4.4-1.8-4.7-4.4z" fill="#fff" />
+        <path d="M5 3.2h14a3 3 0 0 1 3 3v8.6a3 3 0 0 1-3 3h-6.3l-4.6 3.5c-.5.4-1.2 0-1.2-.6v-2.9H5a3 3 0 0 1-3-3V6.2a3 3 0 0 1 3-3z" fill="currentColor" />
+        <circle cx="9" cy="9.2" r="1.15" fill="#fff" />
+        <circle cx="15" cy="9.2" r="1.15" fill="#fff" />
+        <path d="M8.3 12.2c.9 1.5 2.2 2.2 3.7 2.2s2.8-.7 3.7-2.2" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
       </>
     ) : icon === 'star' ? (
       <path d="M12 2.6l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" strokeLinejoin="round" />
@@ -627,7 +629,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
   const onlineTitle = (
     <div className="flex items-center justify-between gap-1">
-      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+      {/* محمد 2026-11-10: «CTA ویزیت آنلاین یکم قابل‌توجه‌تر، ولی زیاد نشه» — عنوانش آبی، کادرش یک درجه پررنگ‌تر */}
+      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-bold text-[#1D4ED8] whitespace-nowrap min-w-0">
         <MessagesSquare className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
         <span>ویزیت آنلاین</span>
       </div>
@@ -666,7 +669,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </span>
   );
   const titleLabel = (icon: React.ReactNode, label: string) => (
-    <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+    <div
+      className={`flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] whitespace-nowrap min-w-0 ${
+        label === 'ویزیت آنلاین' ? 'font-bold text-[#1D4ED8]' : 'font-semibold text-[#314158]'
+      }`}
+    >
       {icon}
       <span>{label}</span>
     </div>
@@ -685,7 +692,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
         </span>
       )}
-      <strong className={timeValueClass(inPersonTime.value, 'text-[#2563EB] font-bold')}>{inPersonTime.value}</strong>
+      {/* محمد 2026-11-10: «کلمه‌ی تا ۵ ساعت دیگر رو آبی کردی چرا؟» — همان رنگِ «آخرین بازدید»، فقط پررنگ‌تر */}
+      <strong className={timeValueClass(inPersonTime.value, 'text-[#314158] font-semibold')}>{inPersonTime.value}</strong>
     </div>
   );
   const inPersonTitle = (label: string, chevron: React.ReactNode) => (
@@ -704,7 +712,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`rounded-lg px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`rounded-lg px-2.5 py-2 border border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div>
         {onlineTitle}
@@ -758,7 +766,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-lg px-3 py-2.5 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-lg px-3 py-2.5 border border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -802,7 +810,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {inPersonTime ? (
             <span className="text-[11px] md:text-[12px] text-[#62748e] truncate shrink-0 max-w-[55%]">
               {inPersonTime.label && <span>{inPersonTime.label}</span>}
-              <strong className={timeValueClass(inPersonTime.value, 'text-[#2563EB] font-bold')}>{inPersonTime.value}</strong>
+              <strong className={timeValueClass(inPersonTime.value, 'text-[#314158] font-semibold')}>{inPersonTime.value}</strong>
             </span>
           ) : (
             <span />
@@ -831,7 +839,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <Link
             href={cleanLink(inPerson?.url)}
             {...inPersonClick}
-            className={`rounded-lg px-2.5 py-2 border border-[#93C5FD] bg-[#EEF4FF] hover:bg-[#E3EDFF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
+            className={`rounded-lg px-2.5 py-2 border border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] flex flex-col justify-between transition-all cursor-pointer group ${SHADOW_XS}${vppBox}`}
           >
             {inPersonTap}
             <div>
@@ -899,7 +907,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {firstAppointment && (
             <div className="text-right text-[11px] md:text-[12px] text-[#62748e] mt-1 px-0.5 truncate">
               <span>اولین نوبت: </span>
-              <strong className="text-[#2563EB] font-bold">{firstAppointment.replace(/^\s*اولین نوبت\s*:?\s*/, '')}</strong>
+              <strong className="text-[#314158] font-semibold">{firstAppointment.replace(/^\s*اولین نوبت\s*:?\s*/, '')}</strong>
             </div>
           )}
         </a>
@@ -946,7 +954,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-card-v2-kind={kind}
       data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
       className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border ${
-        props.topLabel ? 'border-[#bfdbfe]' : 'border-[#e2e8f0e6]'
+        props.topLabel ? 'border-[#9fdcbc]' : 'border-[#e2e8f0e6]'
       } relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
@@ -956,14 +964,17 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       {/* محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم … هر ردیف 2 تا پزشک …
           دیزاینش تقریبا مثل موبایل». در دسکتاپ کارت همان چیدمانِ موبایل را دارد و فهرستِ نتایج دوستونه می‌شود (`desktopGrid.ts`). */}
       <div className="md:flex md:flex-col md:h-full">
+        {/* محمد 2026-11-10: «تو چشم نیست و خیلی کوچیکه … رنگش یکم تغییر کنه» و «ایکون شیر و بوکمارک میاد پایین … جاش همیشه اون بالاس».
+            برچسبِ سبزِ توپُر (همان رنگِ «پیشنهاد»ِ کارتِ امروز) در ردیفِ اول؛ ذخیره و اشتراک در همان ردیف، همان گوشه. */}
         {props.topLabel && (
-          <div className="flex mb-2.5 -mt-0.5">
-            <span className="inline-flex items-center gap-1 rounded-md bg-[#EEF4FF] text-[#2563EB] px-2 py-[3px] text-[11px] md:text-[11.5px] font-semibold leading-4">
-              <svg viewBox="0 0 24 24" className="w-3 h-3" aria-hidden fill="currentColor">
+          <div className="flex items-center justify-between gap-2 mb-2.5 -mt-0.5 min-h-6">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0EA35A] text-white px-2.5 py-1 text-[12px] md:text-[12.5px] font-bold leading-4 shadow-[0_1px_2px_rgba(14,163,90,0.25)]">
+              <svg viewBox="0 0 24 24" className="block w-3.5 h-3.5" aria-hidden fill="currentColor">
                 <path d="M12 2.5l1.9 5.3 5.3 1.9-5.3 1.9L12 16.9l-1.9-5.3-5.3-1.9 5.3-1.9zM18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" />
               </svg>
               {props.topLabel}
             </span>
+            <CardActionsV2 slug={slug} title={props.title} />
           </div>
         )}
         <div className="min-w-0">
@@ -1100,7 +1111,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                                   trait.tone === 'blue' ? 'text-[#3b6fd6]' : 'text-[#62748e]'
                                 }`}
                               >
-                                <span className={trait.tone === 'blue' ? 'text-[#5b8def]' : 'text-[#90a1b9]'}>
+                                <span className={`inline-flex items-center ${trait.tone === 'blue' ? 'text-[#5b8def]' : 'text-[#90a1b9]'}`}>
                                   <TraitGlyph icon={trait.icon} />
                                 </span>
                                 {trait.text}
@@ -1138,9 +1149,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             </div>
 
             {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
-            <div className="absolute top-0 left-0">
-              <CardActionsV2 slug={slug} title={props.title} />
-            </div>
+            {!props.topLabel && (
+              <div className="absolute top-0 left-0">
+                <CardActionsV2 slug={slug} title={props.title} />
+              </div>
+            )}
           </div>
 
           {/* ۲. تگ‌های علائم و خدمات */}
