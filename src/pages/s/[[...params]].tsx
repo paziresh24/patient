@@ -1,4 +1,13 @@
 import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
+import {
+  CardExperimentPrePaint,
+  cardArmTag,
+  currentCardArm,
+  currentCardView,
+  trackCardArmError,
+  trackCardArmView,
+} from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
+import { searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -141,6 +150,43 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
   const { changeRoute } = useSearchRouting();
   // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۸).
   const resultsRowRef = useRef<HTMLDivElement>(null);
+  // Measured card rollout (doctorCardV2/experiment.ts): one `card_exp_view` per search shown to a visitor in an arm,
+  // and that visitor's script errors on this page, so a broken page in one arm shows up in the numbers.
+  const lastCardArmView = useRef('');
+  useEffect(() => {
+    if (isLoading) return;
+    const { arm, held } = currentCardView();
+    if (!arm) return;
+    // one per search: more results (`?page=N`) and an opened sheet (`?sheets=`) are the same view
+    // keyed on the search, not query_id: «more results» (?page=N) gets a new query_id but is the same view
+    const key = searchKeyOf(window.location.pathname, window.location.search);
+    if (lastCardArmView.current === key) return;
+    lastCardArmView.current = key;
+    trackCardArmView(arm, {
+      held,
+      query_id: search?.query_id ?? null,
+      result_count: result?.length ?? 0,
+      pathname: window.location.pathname,
+      turn_type: typeof queries?.turn_type === 'string' ? queries.turn_type : null,
+      user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
+      user_id: userInfo?.id ?? null,
+      landing_hides_list: listHiddenByLanding(resultsRowRef.current, isNationalTemplate(landingTemplate)),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, search?.query_id, asPath]);
+  useEffect(() => {
+    const arm = currentCardArm();
+    if (!arm) return;
+    const onError = (e: ErrorEvent) => trackCardArmError(arm, { where: 'window_error', message: String(e.message ?? '').slice(0, 300), source: String(e.filename ?? '').slice(0, 200) });
+    const onRejection = (e: PromiseRejectionEvent) =>
+      trackCardArmError(arm, { where: 'unhandled_rejection', message: String((e.reason as Error)?.message ?? e.reason ?? '').slice(0, 300) });
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
   useBookingDwellPrefetch(resultsRowRef, isMobile && !error, asPath);
   const stat = useStat();
   const customize = useCustomize(state => state.customize);
@@ -207,6 +253,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
               query_id: search.query_id,
               user_id: userInfo?.id ?? null,
               user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
+              ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
               ...(responseData?.personalization && { personalization: responseData.personalization }),
@@ -240,6 +287,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
                 rates_count: item.rates_count,
                 satisfaction: item.satisfaction,
               },
+              ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
               filters: selectedFilters,
               result_count: result.length,
               location: city.en_slug,
@@ -373,6 +421,10 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes 
         </div>
       </div>
       <div className="container flex flex-col px-3 pt-2 pb-3 md:!pt-5 mx-auto space-y-2 md:p-0 md:space-y-3">
+        {/* before the results in the HTML: decides the card arm before the first paint (no flash of today's card) */}
+        <div hidden>
+          <CardExperimentPrePaint />
+        </div>
         {landingTemplate && (
           <LandingV0Slot>
             <LandingV0Top />

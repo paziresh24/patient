@@ -1,0 +1,274 @@
+import { splunkInstance } from '@/common/services/splunk';
+import { isNativeWebView } from '@/common/utils/isNativeWebView';
+import { isPWA } from '@/common/utils/isPwa';
+import { getCookie } from 'cookies-next';
+import React, { useSyncExternalStore } from 'react';
+import {
+  CARD_ARM_CSS,
+  CARD_READY_ATTR,
+  CARD_TIMEOUT_ATTR,
+  type CardArm,
+  DOCTOR_DEVICE_KEY,
+  HELD_HOOK,
+  MOBILE_QUERY,
+  isPhoneUserAgent,
+  PREVIEW_STORAGE_KEYS,
+  cardArmScript,
+  cardBucket,
+  cardExpWindow,
+  NONE,
+  isQaView,
+  isSearchPath,
+  markCardsReady,
+  readCardView,
+} from './experiment';
+
+/** What the browser knows about this visitor, for a page reached inside the app (the pre-paint script read the same). */
+export const cardArmEnv = () => {
+  let doctorDevice = false;
+  let preview = false;
+  try {
+    doctorDevice = window.localStorage.getItem(DOCTOR_DEVICE_KEY) === '1';
+    preview = PREVIEW_STORAGE_KEYS.some(k => !!window.localStorage.getItem(k));
+  } catch {
+    // storage blocked: not a doctor device, no preview
+  }
+  if (/(?:^|; )visit_price_preview=on/.test(document.cookie)) preview = true;
+  if (/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(window.location.search)) preview = true;
+  let isApp = true; // unknown ⇒ treated as the app ⇒ left out
+  try {
+    isApp = isPWA() || isNativeWebView();
+  } catch {
+    // an old browser without matchMedia: leave it out
+  }
+  let phone = false; // unknown ⇒ not a phone ⇒ left out
+  try {
+    phone = isPhoneUserAgent(window.navigator.userAgent) && window.matchMedia(MOBILE_QUERY).matches;
+  } catch {
+    // an old browser without matchMedia: leave it out
+  }
+  const qaParam = window.location.search.match(/[?&]dcard_qa=([^&#]*)/)?.[1];
+  if (qaParam !== undefined) {
+    document.cookie =
+      qaParam === '0' ? 'dcard_qa=; path=/; max-age=0; samesite=lax' : `dcard_qa=${encodeURIComponent(qaParam)}; path=/; max-age=86400; samesite=lax`;
+  }
+  return {
+    terminalId: (getCookie('terminal_id') as string | undefined) ?? null,
+    isApp,
+    doctorDevice,
+    preview,
+    phone,
+    qa: getCookie('dcard_qa'),
+  };
+};
+
+/** Never throws: the measurement must not be able to break the page (any failure ⇒ not in an arm). */
+export const currentCardView = (fromCard = false): { arm: CardArm | null; held: boolean } => {
+  try {
+    return readCardView(cardArmEnv, fromCard);
+  } catch {
+    return NONE;
+  }
+};
+export const currentCardArm = (): CardArm | null => currentCardView().arm;
+
+/**
+ * The arm as written on the search events (`doctor_card_arm`): always the assigned arm (`qa_<arm>` for a QA look, so no
+ * report counts it), the same on a view and on its clicks. Whether that view was held (today's card after the
+ * failsafe) is on `card_exp_view` / `card_exp_ready` (`held`, `timed_out`), joined by query_id or terminal; the analysis
+ * compares assigned arms (intention to treat), never only the views that drew the design.
+ */
+export const cardArmTag = (): string | null => {
+  const { arm } = currentCardView();
+  if (!arm) return null;
+  return isQaView() ? `qa_${arm}` : arm;
+};
+
+const listeners = new Set<() => void>();
+/**
+ * The failsafe (pre-paint script or `startFailsafe`) calls window[HELD_HOOK] when the new cards were not drawn in time:
+ * every card re-reads its view and draws today's card under the still-hidden list. Installed only on a search page
+ * of a visitor in a design arm, so nobody else's page gets a listener.
+ */
+let heldSent = false;
+const onHeld = () => {
+  try {
+    const { arm } = currentCardView();
+    if (arm && !heldSent) {
+      heldSent = true;
+      // the moment a page load (or a search) gave up on the new card: the view event may already have said held: false
+      send('card_exp_held', { arm, pathname: window.location.pathname, viewport_width: window.innerWidth, query_id: lastQueryId });
+      (window as unknown as { clarity?: (...a: unknown[]) => void }).clarity?.('set', 'doctor_card_arm', `${isQaView() ? 'qa_' : ''}${arm}_held`);
+    }
+  } catch {
+    // measurement never breaks the page
+  }
+  listeners.forEach(l => l());
+};
+const subscribe = (onChange: () => void) => {
+  listeners.add(onChange);
+  try {
+    if (currentCardView().arm) (window as unknown as Record<string, () => void>)[HELD_HOOK] = onHeld;
+  } catch {
+    // measurement never breaks the page
+  }
+  return () => {
+    listeners.delete(onChange);
+  };
+};
+const serverView = () => NONE;
+const cardSnapshot = () => currentCardView(true);
+/** Nobody in an arm on the server and while hydrating (same HTML for everyone); this page view's arm right after. */
+export const useCardView = (): { arm: CardArm | null; held: boolean } => {
+  const view = useSyncExternalStore(subscribe, cardSnapshot, serverView);
+  // a kept-alive search page re-rendering while another page is shown (/dr/...) keeps the view it was drawn with;
+  // a card never drawn on a search page (home page) stays outside (NONE)
+  const drawn = React.useRef(NONE);
+  const onSearch = typeof window !== 'undefined' && isSearchPath(window.location.pathname);
+  if (onSearch) drawn.current = view;
+  return onSearch ? view : drawn.current;
+};
+
+const useIsoLayoutEffect = typeof window === 'undefined' ? React.useEffect : React.useLayoutEffect;
+/** Drawn with a card the visitor will keep (new or today's): the hidden list can be shown, in the same frame. */
+export const CardsReadyMark = () => {
+  useIsoLayoutEffect(() => markCardsReady()); // every commit: a new search re-hides the list under a mounted card
+  return null;
+};
+
+/** The pre-paint decision: an inline script plus the CSS that keeps a design arm's list hidden until its cards are drawn. */
+export const CardExperimentPrePaint = () => (
+  <>
+    <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
+    <script dangerouslySetInnerHTML={{ __html: cardArmScript() }} />
+  </>
+);
+
+const send = (type: string, event: Record<string, unknown>) => {
+  try {
+    splunkInstance('search').sendEvent({ group: 'search_card_experiment', type, event: { experiment: 'doctor_card_v2_live', qa: isQaView(), ...event } });
+  } catch {
+    // never let measurement break the page
+  }
+};
+
+const countCards = () => {
+  const all = document.querySelectorAll('[data-doctor-slug]');
+  const v2 = document.querySelectorAll('[data-doctor-card-v2]').length;
+  return { v2_cards: v2, current_cards: Math.max(0, all.length - v2) };
+};
+
+/**
+ * Once per search view of a visitor in an arm, when its list is shown: how long the visitor waited (ms since the page
+ * started loading), how many new cards and today's cards were on the page then, and whether the failsafe showed it.
+ * Lets the numbers say whether a design arm waited longer or fell back, per page view.
+ */
+let stopReadyWatch: (() => void) | null = null;
+let lastQueryId: unknown = null;
+const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
+  try {
+    // a new search view: the previous one's watch (if its list was never shown) never reports this one's reveal
+    stopReadyWatch?.();
+    stopReadyWatch = null;
+    lastQueryId = query_id ?? null;
+    const root = document.documentElement;
+    const viewAt = performance.now();
+    let sent = false;
+    const fire = () => {
+      if (sent) return;
+      sent = true;
+      send('card_exp_ready', {
+        arm,
+        query_id: query_id ?? null,
+        ms_since_load: Math.round(performance.now()),
+        // a search made inside the app: the wait from this search's view, not from the page load
+        ms_since_view: Math.round(performance.now() - viewAt),
+        timed_out: root.hasAttribute(CARD_TIMEOUT_ATTR),
+        pathname: window.location.pathname,
+        ...countCards(),
+      });
+    };
+    // control hides nothing; a design arm's list may still be hidden here (it waits for its cards)
+    if (arm === 'control' || root.hasAttribute(CARD_READY_ATTR)) return void requestAnimationFrame(fire);
+    const mo = new MutationObserver(() => {
+      if (!root.hasAttribute(CARD_READY_ATTR)) return;
+      mo.disconnect();
+      requestAnimationFrame(fire);
+    });
+    mo.observe(root, { attributes: true, attributeFilter: [CARD_READY_ATTR] });
+    // never left watching: the failsafe shows every list within seconds
+    const timer = window.setTimeout(() => mo.disconnect(), 15000);
+    stopReadyWatch = () => {
+      sent = true;
+      mo.disconnect();
+      window.clearTimeout(timer);
+    };
+  } catch {
+    // measurement never breaks the page
+  }
+};
+
+/** Once per search page view of a visitor in an arm: which arm, and what the page held. Also tags the Clarity session. */
+export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) => {
+  try {
+    const terminalId = (getCookie('terminal_id') as string | undefined) ?? '';
+    const { start, end } = cardExpWindow();
+    let doctorDevice = false;
+    try {
+      doctorDevice = window.localStorage.getItem(DOCTOR_DEVICE_KEY) === '1';
+    } catch {
+      // storage blocked
+    }
+    send('card_exp_view', {
+      arm,
+      bucket: terminalId ? cardBucket(terminalId) : null,
+      window_start: Number.isFinite(start) ? start : null,
+      window_end: Number.isFinite(end) ? end : null,
+      viewport_width: typeof window !== 'undefined' ? window.innerWidth : null,
+      viewport_height: typeof window !== 'undefined' ? window.innerHeight : null,
+      ua: typeof navigator !== 'undefined' ? navigator.userAgent.slice(0, 300) : null,
+      logged_in: !!getCookie('token'),
+      doctor_device: doctorDevice,
+      ...event,
+    });
+    trackCardArmReady(arm, event.query_id);
+    const clarity = (window as unknown as { clarity?: (...a: unknown[]) => void }).clarity;
+    const tag = cardArmTag() ?? arm;
+    clarity?.('set', 'doctor_card_arm', tag);
+    clarity?.('event', `doctor_card_${arm}`);
+    // keep the recording of every session in the rollout (Clarity samples sessions otherwise)
+    clarity?.('upgrade', 'doctor_card_rollout');
+  } catch {
+    // measurement never breaks the page
+  }
+};
+
+let errorsSent = 0;
+/** A card that failed to draw, or a script error on a page of a visitor in an arm (at most 10 per page load). */
+export const trackCardArmError = (arm: CardArm | null, event: Record<string, unknown>) => {
+  if (!arm || errorsSent >= 10) return;
+  errorsSent++;
+  send('card_exp_error', { arm, ...event });
+  try {
+    (window as unknown as { clarity?: (...a: unknown[]) => void }).clarity?.('event', 'doctor_card_error');
+  } catch {
+    // Clarity not loaded
+  }
+};
+
+/** A new card that throws while drawing falls back to today's card for that doctor, and the error is sent. */
+export class CardErrorBoundary extends React.Component<
+  { arm: CardArm | null; slug?: string; fallback: () => React.ReactElement; children: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    trackCardArmError(this.props.arm, { where: 'card_render', slug: this.props.slug, message: String((error as Error)?.message ?? error).slice(0, 300) });
+  }
+  render() {
+    return this.state.failed ? this.props.fallback() : this.props.children;
+  }
+}
