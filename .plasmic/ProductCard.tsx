@@ -148,14 +148,21 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // Mohammad 2026-11-09: «کارت‌هایی که در قالبِ پیشنهادِ ویزیت آنلاین پذیرش۲۴ میاد اصلاً دیزاین کاردها رو نمی‌گیره». The promoted
   // card gets the new card too, with its label on top (the badge title search sends, or the promoted card's own wording).
   const v2TopLabel = isTopSuggested ? String(topBadge?.[0]?.title ?? "").trim() || "پیشنهاد ویزیت آنلاین پذیرش۲۴" : undefined;
-  if (v2Variant && v2Slug && !isChatbot && kind) {
+  // Mohammad 2026-11-10: «کاردهای پیشنهاد ویزیت آنلاین پذیرش۲۴ نباید دکمه ویزیت حضوری داشته باشن به هیچ وجه». The promoted card
+  // shows its online-visit box only; a promoted card with no online visit at all keeps today's card (never an in-person box).
+  const shownKind: DoctorCardV2Kind | null = !v2TopLabel
+    ? kind
+    : kind === "both" || kind === "expert_both" || kind === "online_only"
+      ? "online_only"
+      : null;
+  if (v2Variant && v2Slug && !isChatbot && shownKind) {
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
       <DoctorCardV2OrCurrent slug={v2Slug} hasOnlineBox={hasOnlineBox} current={renderCurrentCard}>
       <DoctorCardV2
         {...p}
         variant={v2Variant}
-        kind={kind}
+        kind={shownKind}
         boxesLoading={waitingRisman}
         external={risman.data}
         rootRef={setRefs}

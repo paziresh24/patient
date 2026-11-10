@@ -1,22 +1,27 @@
 /**
- * محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم یعنی هر ردیف 2 تا پزشک».
+ * محمد 2026-11-10: «دیزاین رو به همون یه کارت در هر ردیف … فقط عرض‌ها کمتر بشه یعنی تو زوم ۱۰۰ و نرمال فضای خالی داشته باشیم».
+ * (جایگزینِ دوستونه‌ی 2026-11-09؛ محمد 2026-11-10 از میانِ چند نسخه همین را برای هر دو طرح انتخاب کرد: «همان که روی سایت می‌رود».)
  *
  * فقط در مرورگری که کارتِ تازه را روشن کرده (این فایل در chunkِ کارتِ تازه است و برای بقیه بارگیری نمی‌شود): در دسکتاپ
- * (≥768px) فهرستِ نتایج دوستونه می‌شود. هر ردیفِ فهرست که کارتِ تازه ندارد (کارتِ قبلی، کارتِ پیشنهادی، چت‌بات، جانگهدار)
- * تمام‌عرض می‌ماند؛ ترتیبِ نتایج عوض نمی‌شود (بی `dense`).
+ * (≥768px) فهرستِ نتایج تک‌ستونه می‌ماند ولی باریک‌تر و وسطِ ستونِ نتایج، تا دو طرفش فضای خالی باشد. همه‌ی ردیف‌های همان
+ * فهرست (کارتِ قبلی، پیشنهادی، جانگهدار) هم همان عرض را می‌گیرند تا لبه‌ها یک‌خط بمانند؛ ترتیبِ نتایج عوض نمی‌شود.
  */
 export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
 // Plasmic در صفحه‌ی واقعی `data-plasmic-name` را در DOM نمی‌گذارد (روی سایت دیده شد، 2026-11-09)؛ فقط کلاسِ CSS-moduleِ
 // خوانا می‌ماند: `PlasmicSearchResults_resultCardsVerticalStack2__<hash>`.
 const LIST = '[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])';
+// the promoted «پیشنهاد ویزیت آنلاین» card sits above the list in its own stack: same width, so its edges line up
+const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])';
+
+/** Width of the list on desktop; the site's results column is ~884px wide at 1280. */
+export const DESKTOP_LIST_MAX = 700;
 
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
-${LIST} { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; row-gap: 12px; align-items: stretch !important; }
-${LIST} > * { grid-column: 1 / -1; min-width: 0; }
-${LIST} > :has([data-doctor-card-v2]) { grid-column: auto; align-items: stretch !important; }
-${LIST} > :has([data-doctor-card-v2]) > * { flex: 1 1 auto; }
-${LIST} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
+${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-left: auto !important; margin-right: auto !important; }
+${LIST} { row-gap: 14px; }
+${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
+${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
 }`;
 
 /** Adds the grid rule to the page once; a no-op on the server and when it is already there. */

@@ -128,6 +128,73 @@ describe('live card: «انتخاب مرکز درمانی» sheet (Mr. Ghane Boo
     push.mockRestore();
   });
 
+  it('choosing a centre closes the sheet once the booking page is reached; Back finds it closed and usable', async () => {
+    mockCenters.mockReset();
+    mockCenters.mockResolvedValue([{ id: 'c1', name: 'مطب یک' }, { id: 'c2', name: 'مطب دو' }]);
+    mockServices.mockResolvedValue([]);
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => {
+      Router.events.emit('routeChangeStart', '/booking/x');
+      Router.events.emit('routeChangeComplete', '/booking/x');
+      return Promise.resolve(true);
+    });
+    const { container } = render(<DoctorCardV2 {...props} />);
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    expect(screen.getByTestId('vpp-centers')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByText('مطب دو'));
+    });
+    expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}?centerId=c2`);
+    expect(screen.queryByTestId('vpp-centers')).toBeNull(); // not left over the booking page, nor on Back
+    // Back to the kept-alive search page: the tap opens it again, buttons enabled
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    const again = screen.getByText('مطب یک').closest('button') as HTMLButtonElement;
+    expect(again.disabled).toBe(false);
+    push.mockRestore();
+  });
+
+  it('a cancelled navigation (push resolves false, routeChangeError) leaves the sheet usable', async () => {
+    mockCenters.mockReset();
+    mockCenters.mockResolvedValue([{ id: 'c1', name: 'مطب یک' }, { id: 'c2', name: 'مطب دو' }]);
+    mockServices.mockResolvedValue([]);
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => {
+      Router.events.emit('routeChangeStart', '/booking/x');
+      Router.events.emit('routeChangeError', new Error('cancelled'), '/booking/x');
+      return Promise.resolve(false);
+    });
+    const { container } = render(<DoctorCardV2 {...props} />);
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText('مطب دو'));
+    });
+    expect((screen.getByText('مطب یک').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    push.mockRestore();
+  });
+
+  it('a navigation that fails leaves the sheet usable (no forbidden cursor)', async () => {
+    mockCenters.mockReset();
+    mockCenters.mockResolvedValue([{ id: 'c1', name: 'مطب یک' }, { id: 'c2', name: 'مطب دو' }]);
+    mockServices.mockResolvedValue([]);
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => Promise.reject(new Error('cancelled')));
+    const { container } = render(<DoctorCardV2 {...props} />);
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByText('مطب دو'));
+    });
+    expect((screen.getByText('مطب یک').closest('button') as HTMLButtonElement).disabled).toBe(false);
+    push.mockRestore();
+  });
+
   it('the address «…» opens the tooltip and does not book; the address text is part of the box', async () => {
     mockCenters.mockClear();
     const long = 'تهران، بلوار فرحزادی، جنب مسجد جامع شهرک غرب، کلینیک امام علی، طبقه‌ی دوم، واحد ۴';

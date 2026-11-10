@@ -480,8 +480,32 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
   const tapping = useRef(false);
   const go = async (s: string, c: TapCenter) => {
     setBusy(true);
-    Router.push(await bookingHref(s, c));
+    try {
+      await Router.push(await bookingHref(s, c));
+    } catch {
+      // the navigation threw (a cancelled one resolves false and fires routeChangeError instead): the sheet works again
+      setBusy(false);
+    }
   };
+  // Mohammad 2026-11-10: «مودالِ مطب‌ها باز میشه و اگر انتخابش کنیم هنوز می‌مونه». The search page is kept alive (KeepAlivePages)
+  // and the sheet is a portal on <body>: without this it stayed open over the booking page and, on Back, open and disabled.
+  // It closes once the booking page is reached (not at routeChangeStart: on mobile the sheet's own history entry would then
+  // be popped while Next is still moving, which can bounce the visitor back), and it is usable again if that navigation fails.
+  useEffect(() => {
+    const done = () => {
+      setCenters(null);
+      setBusy(false);
+    };
+    const failed = () => setBusy(false);
+    const events = Router.events; // always there in the app; absent only where the router is stubbed
+    if (!events) return;
+    events.on('routeChangeComplete', done);
+    events.on('routeChangeError', failed);
+    return () => {
+      events.off('routeChangeComplete', done);
+      events.off('routeChangeError', failed);
+    };
+  }, []);
   useEffect(() => {
     const box = ref.current?.closest('.vpp-box');
     if (!box) return;
@@ -513,11 +537,11 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
       const leave = (to: Promise<unknown> | unknown) => {
         const release = () => {
           lock(false);
-          Router.events.off('routeChangeComplete', release);
-          Router.events.off('routeChangeError', release);
+          Router.events?.off('routeChangeComplete', release);
+          Router.events?.off('routeChangeError', release);
         };
-        Router.events.on('routeChangeComplete', release);
-        Router.events.on('routeChangeError', release);
+        Router.events?.on('routeChangeComplete', release);
+        Router.events?.on('routeChangeError', release);
         window.setTimeout(release, 10000); // never locked for good
         return to;
       };
