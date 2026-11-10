@@ -703,15 +703,6 @@ export const DoctorProfileSettings = () => {
           {!acting && (
             <>
           <SettingsSection dividers={false}>
-            {plusSubscription?.subscription && (
-              <SettingsRow
-                icon={PlusMarkIcon}
-                iconColor="bg-[#fff4d9]"
-                title="اشتراک پلاس"
-                subtitle={plusRowSubtitle(plusSubscription.subscription)}
-                onClick={() => openScreen('plus')}
-              />
-            )}
             <SettingsRow
               icon={UserRound}
               iconColor="bg-blue-500"
@@ -758,6 +749,15 @@ export const DoctorProfileSettings = () => {
               subtitle="حساب بانکی و تسویهٔ خودکار"
               onClick={() => openScreen('payment')}
             />
+            {plusSubscription?.subscription && (
+              <SettingsRow
+                icon={PlusMarkIcon}
+                iconColor="bg-[#fff4d9]"
+                title="اشتراک پلاس"
+                subtitle={plusRowSubtitle(plusSubscription.subscription)}
+                onClick={() => openScreen('plus')}
+              />
+            )}
           </SettingsSection>
 
           <SettingsSection title="ابزارهای ویزیت" dividers={false}>
