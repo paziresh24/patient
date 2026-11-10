@@ -47,7 +47,7 @@ test('a paid subscription shows plan, price and auto-renew', () => {
 test('lists what the subscription includes, and nothing when the product shows none', () => {
   const { rerender } = render(<PlusSubscriptionView data={data()} now={now} />);
   expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
-  expect(screen.queryByText('ارسال پیامک برای نوبت')).not.toBeInTheDocument();
+  expect(screen.getByText('ارسال پیامک برای نوبت')).toBeInTheDocument();
   rerender(<PlusSubscriptionView data={data({}, [])} now={now} />);
   expect(screen.queryByText('امکانات شما')).not.toBeInTheDocument();
 });

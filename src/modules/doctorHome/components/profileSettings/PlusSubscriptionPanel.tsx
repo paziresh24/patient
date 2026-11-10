@@ -77,35 +77,27 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
             <span className="text-[14px] font-semibold text-[#6b6b6b]">روز مانده</span>
           </div>
         </div>
-
-        <div className="mt-6 grid grid-cols-2 gap-2.5 text-center">
-          <div className="rounded-[14px] border border-[#f1e3b9] bg-white px-3 py-3">
-            <p className="text-[12.5px] text-[#767c86]">شروع</p>
-            <p className="mt-0.5 text-[15px] font-bold text-[#222]">{planDay(sub.started)}</p>
-          </div>
-          <div className="rounded-[14px] border border-[#f1e3b9] bg-white px-3 py-3">
-            <p className="text-[12.5px] text-[#767c86]">پایان</p>
-            <p className="mt-0.5 text-[15px] font-bold text-[#222]">{planDay(sub.ends, true)}</p>
-          </div>
-        </div>
       </section>
 
-      {!sub.free && (
-        <SettingsSection>
-          <SettingsRow title="نوع اشتراک" value={planKind(sub)} />
-          <SettingsRow title="تمدید خودکار" value={sub.auto_renew ? 'روشن' : 'خاموش'} />
-          {sub.paid_amount != null && <SettingsRow title="مبلغ پرداخت‌شده" value={`${digits.format(sub.paid_amount)} تومان`} />}
-        </SettingsSection>
-      )}
+      <SettingsSection>
+        <SettingsRow title="شروع" value={planDay(sub.started)} />
+        <SettingsRow title="پایان" value={planDay(sub.ends, true)} />
+        {!sub.free && <SettingsRow title="نوع اشتراک" value={planKind(sub)} />}
+        {!sub.free && <SettingsRow title="تمدید خودکار" value={sub.auto_renew ? 'روشن' : 'خاموش'} />}
+        {!sub.free && sub.paid_amount != null && <SettingsRow title="مبلغ پرداخت‌شده" value={`${digits.format(sub.paid_amount)} تومان`} />}
+      </SettingsSection>
 
       {data.features.length > 0 && (
         <SettingsSection title="امکانات شما">
           {data.features.map(feature => (
-            <div key={feature.title} className="flex items-center gap-3 px-[18px] py-3.5">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] text-white">
+            <div key={feature.title} className="flex items-start gap-3 px-[18px] py-3.5">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] text-white">
                 <Check size={14} strokeWidth={3} aria-hidden />
               </span>
-              <span className="min-w-0 flex-1 text-[15px] font-semibold leading-6 text-[#222]">{feature.title}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold leading-6 text-[#222]">{feature.title}</span>
+                {feature.description && <span className="mt-0.5 block text-[12.5px] leading-[19px] text-[#767c86]">{feature.description}</span>}
+              </span>
             </div>
           ))}
         </SettingsSection>
