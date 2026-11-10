@@ -530,6 +530,18 @@ describe('readCardArm: one arm per page view', () => {
     now.mockRestore();
   });
 
+  it('a later search held by the failsafe never makes the server-drawn search «held» (Back shows the same cards)', () => {
+    jest.spyOn(Date, 'now').mockReturnValue(IN);
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
+    expect(readCardView(env(null), true).held).toBe(false);
+    go('/s/mashhad/');
+    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    expect(readCardView(env(null), true).held).toBe(true);
+    go('/s/tehran/');
+    expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: false });
+  });
+
   it('a leaked page (the server drew an arm this browser is not in): that page stays, every later search is out', () => {
     jest.spyOn(Date, 'now').mockReturnValue(IN);
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');

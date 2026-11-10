@@ -108,7 +108,14 @@ const hydrate = async (html: string, ssr: CardSsr | null) => {
 };
 
 describe('a page the server drew in a design arm', () => {
+  // jsdom has a window even while «the server» renders: mark <html> as the pre-paint script does in the browser
+  const asDrawnByServer = () => {
+    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
+    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+  };
   it('holds the new cards in its HTML, the external card already in its final shape', () => {
+    asDrawnByServer();
     const html = renderToString(page(SSR));
     const box = document.createElement('div');
     box.innerHTML = html;
@@ -121,11 +128,10 @@ describe('a page the server drew in a design arm', () => {
   });
 
   it('hydrates the same cards: no mismatch, nothing redrawn, no risman request', async () => {
-    const html = renderToString(page(SSR));
     // what the pre-paint script sets on a page the server drew in design 1
-    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
-    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
-    document.documentElement.setAttribute(CARD_READY_ATTR, '');
+    asDrawnByServer();
+    const html = renderToString(page(SSR));
+    __resetCardArm(); // a fresh page load: the browser reads its arm again while hydrating
     const r = await hydrate(html, SSR);
     expect(r.recoverable).toEqual([]);
     expect(r.hydrationErrors).toEqual([]);

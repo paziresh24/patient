@@ -348,8 +348,8 @@ export const readCardView = (
   }
   const key = searchKeyOf(window.location.pathname, window.location.search);
   // the page load's own search, drawn by the server in the arm: stays in the arm, whatever (window's end, a doctor
-  // found, a leak) — the cards on screen never switch
-  if (ssrKey === undefined && !jsDecided && root.hasAttribute(CARD_SSR_ATTR)) ssrKey = key;
+  // found, a leak, a later search held) — the cards on screen never switch
+  noteSsrKey();
   let on = frozen.get(key);
   if (on === undefined) {
     // a doctor found since the page load (logged in on this device) gets no arm for a new search; the one on screen stays.
@@ -361,7 +361,7 @@ export const readCardView = (
         (root.hasAttribute(CARD_QA_ATTR) || (Date.now() < cardExpWindow().end && !env().doctorDevice)));
     frozen.set(key, on);
   }
-  const held = root.hasAttribute(CARD_TIMEOUT_ATTR);
+  const held = key !== ssrKey && root.hasAttribute(CARD_TIMEOUT_ATTR);
   // a page load the server did not draw in the arm: today's card for the whole page load (reported as an entry)
   const entry = root.hasAttribute(CARD_ENTRY_ATTR);
   if (fromCard && on && !entry && (docArm === 'design1' || docArm === 'design2') && !held && key !== lastCardKey) {
@@ -413,9 +413,22 @@ export const __resetCardArm = () => {
   delete (window as unknown as Record<string, unknown>)[GEN_KEY];
 };
 
-/** The search on screen is the one the server drew in the arm (not a later search drawn in the browser). */
-export const isServerDrawnSearch = () =>
-  typeof window !== 'undefined' && ssrKey !== undefined && searchKeyOf(window.location.pathname, window.location.search) === ssrKey;
+/** The first search read on a page the server drew in an arm is that page's own search (read during hydration). */
+const noteSsrKey = () => {
+  if (ssrKey === undefined && !jsDecided && document.documentElement.hasAttribute(CARD_SSR_ATTR)) {
+    ssrKey = searchKeyOf(window.location.pathname, window.location.search);
+  }
+};
+/**
+ * The search on screen is the one the server drew in the arm (not a later search drawn in the browser). On the server:
+ * true (it is drawing that search). Safe to call first during hydration: it records the page's own search itself.
+ */
+export const isServerDrawnSearch = () => {
+  if (typeof window === 'undefined') return true;
+  if (!isSearchPath(window.location.pathname)) return false;
+  noteSsrKey();
+  return ssrKey !== undefined && searchKeyOf(window.location.pathname, window.location.search) === ssrKey;
+};
 
 export const isQaView = () => typeof document !== 'undefined' && document.documentElement.hasAttribute(CARD_QA_ATTR);
 

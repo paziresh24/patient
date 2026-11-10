@@ -19,7 +19,7 @@ import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_PENDING_ATTR, CARD_READY_ATTR, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   isExpertName,
@@ -96,7 +96,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm);
   // the server drew this page in the arm: draw with its answers (risman, GrowthBook), so the browser draws the same
   const cardSsr = useCardSsr();
-  const ssrDrawn = !!cardSsr && !!armVariant;
+  // only the search the server drew: a later search of the same visit reads fresh answers in the browser
+  const ssrDrawn = !!cardSsr && !!armVariant && isServerDrawnSearch();
   // The promoted card's slug from its link: on our preview links any card without one; in a rollout arm only the promoted
   // card (its own topBadge), never the DR-56 landing rows (same ProductCard, no slug, outside the hidden list: they
   // keep today's card, so nothing there is held or switches on screen).
