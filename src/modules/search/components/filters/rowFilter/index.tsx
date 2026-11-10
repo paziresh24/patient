@@ -10,12 +10,12 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
+import { FilterIcon } from '../mobileFilterSheet/filterIcon';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
-import type { LucideIcon } from 'lucide-react';
-import { ArrowDownUp, Building2, CalendarCheck, CalendarClock, ChevronDown, FileText, GraduationCap, MapPin, SlidersHorizontal, Star, Stethoscope, ThumbsUp, Timer, Users } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
@@ -56,46 +56,10 @@ const changedTitles: { [key: string]: string } = {
   turn_type: 'نوع خدمت',
 };
 
-const MODERN_ICON: Record<string, LucideIcon> = {
-  filters: SlidersHorizontal,
-  sortBy: ArrowDownUp,
-  category: Stethoscope,
-  freeturn: CalendarClock,
-  area: MapPin,
-  result_type: Building2,
-  gender: Users,
-  turn_type: CalendarCheck,
-  degree: GraduationCap,
-  good_behave_doctor: ThumbsUp,
-  popular_doctor: Star,
-  less_waiting_time_doctor: Timer,
-  has_prescription: FileText,
-};
-
-/** Names that have a designed picture in public/images/filter-icons (others fall back to line icons). */
-const PHOTO_ICON = new Set([
-  'filters',
-  'sortBy',
-  'category',
-  'freeturn',
-  'area',
-  'result_type',
-  'gender',
-  'turn_type',
-  'degree',
-  'good_behave_doctor',
-  'popular_doctor',
-  'less_waiting_time_doctor',
-  'has_prescription',
-  'work_time_frames',
-  'hospital_affiliation',
-]);
-
-/** Redesigned chip (only with ?filter_sheet_navid=1): reads as a button — site-blue icon, ▾ when it opens a sheet, raised edge, press feedback. */
+/** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
   const { handleClick = () => {}, removable, name, title, isActive, opens, iconSrc } = props;
   const { removeFilter } = useFilterChange();
-  const Icon = MODERN_ICON[name];
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
     <div
@@ -103,21 +67,13 @@ const ModernChip = (props: FilterProps) => {
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
-      className={`shrink-0 h-10 ps-3 pe-3 rounded-lg border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      className={`shrink-0 h-10 ps-3 pe-3 rounded-[10px] border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
-          : 'text-slate-800 border-slate-300 bg-white font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] active:bg-slate-100'
+          : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      {/* every icon sits in the same 28px box so no chip looks heavier than another */}
-      <span aria-hidden className="w-7 h-7 shrink-0 flex items-center justify-center">
-        {iconSrc || PHOTO_ICON.has(name) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={iconSrc ?? `/images/filter-icons/${name}.png`} alt="" className="max-w-full max-h-full object-contain" />
-        ) : (
-          Icon && <Icon size={20} strokeWidth={2} className="text-primary" />
-        )}
-      </span>
+      <FilterIcon name={name} src={iconSrc} size="sm" className={isActive ? '!text-primary' : undefined} />
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
@@ -369,7 +325,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 py-3 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 -mt-1.5 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >

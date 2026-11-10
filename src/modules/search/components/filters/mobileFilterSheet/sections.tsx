@@ -1,49 +1,30 @@
+import Switch from '@/common/components/atom/switch';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
-import { ComponentType, ReactNode } from 'react';
+import { ReactNode, useMemo, useState } from 'react';
 import { freeturnItems } from '../sort';
-import {
-  RefIconAllGenders,
-  RefIconAllServices,
-  RefIconClinic,
-  RefIconFemaleDoctor,
-  RefIconHospital,
-  RefIconInPersonConsult,
-  RefIconMaleDoctor,
-  RefIconMedicalCenter,
-  RefIconOnlineConsult,
-  RefIconProps,
-  RefIconStethoscope,
-} from './icons';
+import { FilterIcon } from './filterIcon';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
-const SwitchFilter = dynamic(() => import('../advancedSearch/sections/switch'));
-
-type Icon = ComponentType<RefIconProps>;
 
 /** Filters drawn by dedicated sections below; any other radio/switch filter of the backend uses <OtherFilterSection />. */
 export const HANDLED_FILTERS = ['result_type', 'gender', 'turn_type', 'degree', 'freeturn'];
 
-const RESULT_TYPE_ICON = (value: string): Icon => {
-  if (value.includes('کلینیک') || value.includes('مراکز')) return RefIconMedicalCenter;
-  if (value.includes('بیمارستانی')) return RefIconHospital;
-  if (value.includes('مطبی')) return RefIconClinic;
-  return RefIconStethoscope;
-};
-const GENDER_ICON: Record<string, Icon> = { male: RefIconMaleDoctor, female: RefIconFemaleDoctor };
-const TURN_TYPE_ICON: Record<string, Icon> = { 'non-consult': RefIconInPersonConsult, consult: RefIconOnlineConsult };
 const TURN_TYPE_LABEL: Record<string, string> = { 'non-consult': 'نوبت حضوری', consult: 'ویزیت آنلاین' };
 
 export const faNum = (n: number) => n.toLocaleString('fa-IR');
 
-// Paziresh24 look: primary #3861fb, 8px radius, neutral greys (same tokens as FilterChip / Button).
-const ACTIVE = 'border-primary bg-[#EEF2FF] text-primary';
-const IDLE = 'border-slate-200 bg-white text-slate-700';
-
-const cardClass = (active: boolean) => classNames('rounded-xl border transition-colors active:bg-slate-50', active ? ACTIVE : IDLE);
-const pillClass = (active: boolean) => classNames('px-3 h-9 rounded-lg border text-xs transition-colors active:bg-slate-50 inline-flex items-center', active ? `${ACTIVE} font-bold` : `${IDLE} font-medium`);
+/*
+ * Flat look, no boxes inside boxes: sections are separated by one hairline, choices are soft pills (no border),
+ * lists are plain rows with hairlines between them. Tokens are the site's: primary #3861fb, slate greys.
+ */
+const pillClass = (active: boolean) =>
+  classNames(
+    'h-10 px-4 rounded-[10px] text-[14px] inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]',
+    active ? 'bg-[#EEF2FF] text-primary font-bold ring-1 ring-inset ring-primary' : 'bg-[#F2F2F2] text-[#222] font-medium active:bg-slate-200',
+  );
 
 const Radio = ({ active }: { active: boolean }) => (
   <span aria-hidden className={classNames('w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0', active ? 'border-primary' : 'border-slate-300')}>
@@ -53,17 +34,12 @@ const Radio = ({ active }: { active: boolean }) => (
 
 /** Heading row + body. In the single-filter sheet the modal header already names the filter, so `hideTitle` drops it. */
 export const Section = ({ id, title, icon, action, hideTitle, children }: { id: string; title: string; icon?: string; action?: ReactNode; hideTitle?: boolean; children: ReactNode }) => (
-  <section id={`fs-${id}`}>
+  <section id={`fs-${id}`} className={classNames(!hideTitle && 'py-5 border-t border-slate-100 first:border-t-0 first:pt-0')}>
     {(!hideTitle || action) && (
-      <div className={classNames('flex items-center mb-3 px-0.5', hideTitle ? 'justify-end' : 'justify-between')}>
+      <div className={classNames('flex items-center mb-3', hideTitle ? 'justify-end' : 'justify-between')}>
         {!hideTitle && (
-          <h3 className="text-sm font-bold text-slate-800 whitespace-nowrap inline-flex items-center gap-2">
-            {icon && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <span aria-hidden className="w-7 h-7 shrink-0 flex items-center justify-center">
-                <img src={`/images/filter-icons/${icon}.png`} alt="" className="max-w-full max-h-full object-contain" />
-              </span>
-            )}
+          <h3 className="text-[15px] font-semibold text-[#222] whitespace-nowrap inline-flex items-center gap-2.5">
+            {icon && <FilterIcon name={icon} />}
             {title}
           </h3>
         )}
@@ -110,9 +86,9 @@ export const SpecialtyRow = ({ onOpen }: { onOpen: () => void }) => {
   if (!categories?.length) return null;
   const label = selectedSubCategory?.title ?? selectedCategory?.title;
   return (
-    <Section id="category" title="تخصص‌ها">
-      <button type="button" onClick={onOpen} className={classNames('w-full px-3.5 h-12 rounded-xl border flex items-center justify-between gap-2 transition-colors', label ? ACTIVE : IDLE)}>
-        <span className={classNames('text-sm line-clamp-1 text-right', label ? 'font-bold' : 'font-medium text-slate-500')}>{label ?? 'انتخاب کنید'}</span>
+    <Section id="category" icon="category" title="تخصص‌ها">
+      <button type="button" onClick={onOpen} className="w-full h-12 px-4 rounded-xl bg-slate-50 flex items-center justify-between gap-2 transition-colors active:bg-slate-100">
+        <span className={classNames('text-sm line-clamp-1 text-right', label ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{label ?? 'انتخاب کنید'}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0 text-slate-400">
           <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -126,20 +102,14 @@ export const ResultTypeSection = ({ onDone, hideTitle }: SectionProps) => {
   const { isOn, toggle } = useSelection(onDone);
   if (!group?.items?.length) return null;
   return (
-    <Section id="result_type" icon="hospital_affiliation" title={group.title || 'نوع نتایج'} hideTitle={hideTitle}>
-      <div className="grid grid-cols-2 gap-2.5">
+    <Section id="result_type" icon="result_type" title={group.title || 'نوع نتایج'} hideTitle={hideTitle}>
+      <div className="flex flex-wrap gap-2">
         {group.items.map((item: any) => {
-          const Illustration = RESULT_TYPE_ICON(item.value);
           const active = isOn('result_type', item.value);
           return (
-            <button key={item.value} type="button" aria-pressed={active} onClick={() => toggle('result_type', item.value)} className={classNames(cardClass(active), 'p-2.5 min-h-[68px] text-right flex items-center gap-2.5')}>
-              <span className="w-10 h-10 rounded-lg bg-white border border-slate-100 flex items-center justify-center shrink-0">
-                <Illustration size={28} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs leading-5 font-bold">{item.title}</span>
-                {item.count ? <span className="block text-[11px] text-slate-400 font-medium">{faNum(item.count)} نتیجه</span> : null}
-              </span>
+            <button key={item.value} type="button" aria-pressed={active} onClick={() => toggle('result_type', item.value)} className={pillClass(active)}>
+              {item.title}
+              {item.count ? <span className={classNames('text-[11px] font-medium', active ? 'text-primary/70' : 'text-slate-400')}>{faNum(item.count)}</span> : null}
             </button>
           );
         })}
@@ -148,29 +118,19 @@ export const ResultTypeSection = ({ onDone, hideTitle }: SectionProps) => {
   );
 };
 
-const ChoiceCards = ({ name, group, all, icons, labels, size, onDone }: { name: string; group: any; all: { label: string; icon: Icon }; icons: Record<string, Icon>; labels?: (item: any) => string; size: number; onDone?: () => void }) => {
+/** «همه» + one pill per option of a single-choice group. */
+const PillChoices = ({ name, group, allLabel, labels, onDone }: { name: string; group: any; allLabel: string; labels?: (item: any) => string; onDone?: () => void }) => {
   const { selected, isOn, clear, toggle } = useSelection(onDone);
-  const AllIcon = all.icon;
   return (
-    <div className="grid grid-cols-3 gap-2.5">
-      <button type="button" aria-pressed={!selected?.[name]} onClick={() => clear(name)} className={classNames(cardClass(!selected?.[name]), 'p-2.5 flex flex-col items-center gap-1.5')}>
-        <span className="w-11 h-11 rounded-lg bg-white border border-slate-100 flex items-center justify-center">
-          <AllIcon size={size} />
-        </span>
-        <span className="text-xs font-bold whitespace-nowrap">{all.label}</span>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" aria-pressed={!selected?.[name]} onClick={() => clear(name)} className={pillClass(!selected?.[name])}>
+        {allLabel}
       </button>
-      {group.items.map((item: any) => {
-        const Illustration = icons[item.value] ?? AllIcon;
-        const active = isOn(name, item.value);
-        return (
-          <button key={item.value} type="button" aria-pressed={active} onClick={() => toggle(name, item.value)} className={classNames(cardClass(active), 'p-2.5 flex flex-col items-center gap-1.5')}>
-            <span className="w-11 h-11 rounded-lg bg-white border border-slate-100 flex items-center justify-center">
-              <Illustration size={size} />
-            </span>
-            <span className="text-xs font-bold whitespace-nowrap">{labels ? labels(item) : item.title}</span>
-          </button>
-        );
-      })}
+      {group.items.map((item: any) => (
+        <button key={item.value} type="button" aria-pressed={isOn(name, item.value)} onClick={() => toggle(name, item.value)} className={pillClass(isOn(name, item.value))}>
+          {labels ? labels(item) : item.title}
+        </button>
+      ))}
     </div>
   );
 };
@@ -179,8 +139,8 @@ export const GenderSection = ({ onDone, hideTitle }: SectionProps) => {
   const group = useGroup('gender');
   if (!group?.items?.length) return null;
   return (
-    <Section id="gender" title={group.title || 'جنسیت پزشک'} hideTitle={hideTitle}>
-      <ChoiceCards name="gender" group={group} all={{ label: 'همه', icon: RefIconAllGenders }} icons={GENDER_ICON} labels={item => `پزشک ${item.title}`} size={32} onDone={onDone} />
+    <Section id="gender" icon="gender" title="جنسیت" hideTitle={hideTitle}>
+      <PillChoices name="gender" group={group} allLabel="همه" onDone={onDone} />
     </Section>
   );
 };
@@ -190,7 +150,7 @@ export const TurnTypeSection = ({ onDone, hideTitle }: SectionProps) => {
   if (!group?.items?.length) return null;
   return (
     <Section id="turn_type" icon="turn_type" title={group.title || 'خدمت'} hideTitle={hideTitle}>
-      <ChoiceCards name="turn_type" group={group} all={{ label: 'همه خدمات', icon: RefIconAllServices }} icons={TURN_TYPE_ICON} labels={item => TURN_TYPE_LABEL[item.value] ?? item.title} size={28} onDone={onDone} />
+      <PillChoices name="turn_type" group={group} allLabel="همه خدمات" labels={item => TURN_TYPE_LABEL[item.value] ?? item.title} onDone={onDone} />
     </Section>
   );
 };
@@ -232,13 +192,12 @@ export const FreeturnSection = ({ onDone, hideTitle }: SectionProps) => {
   const { selected, choose } = useSelection(onDone);
   return (
     <Section id="freeturn" icon="freeturn" title="اولین نوبت خالی" hideTitle={hideTitle}>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="flex flex-wrap gap-2">
         {Object.entries(freeturnItems).map(([value, label]) => {
           const active = selected?.freeturn === value;
           return (
-            <button key={value} type="button" aria-pressed={active} onClick={() => choose('freeturn', value)} className={classNames(cardClass(active), 'px-3 h-12 flex items-center justify-between gap-2 text-right')}>
-              <span className={classNames('text-xs', active ? 'font-bold' : 'font-medium')}>{label}</span>
-              <Radio active={active} />
+            <button key={value} type="button" aria-pressed={active} onClick={() => choose('freeturn', value)} className={pillClass(active)}>
+              {label}
             </button>
           );
         })}
@@ -247,6 +206,9 @@ export const FreeturnSection = ({ onDone, hideTitle }: SectionProps) => {
   );
 };
 
+/** Plain rows with a hairline between them (no outer frame). */
+const rowClass = (active: boolean) => classNames('w-full min-h-[52px] py-2 flex items-center gap-3 text-right active:bg-slate-50', active && 'text-primary');
+
 /** The sort list of the old «مرتب سازی» pop-up: same items, same behaviour, only the look changed. */
 export const SortSection = ({ onDone }: SectionProps) => {
   const { orderItems } = useSearch();
@@ -254,13 +216,13 @@ export const SortSection = ({ onDone }: SectionProps) => {
   const entries = Object.entries(orderItems ?? {}) as [string, string][];
   if (!entries.length) return null;
   return (
-    <ul className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100 overflow-hidden" data-testid="sort-list">
+    <ul className="divide-y divide-slate-100" data-testid="sort-list">
       {entries.map(([value, label]) => {
         const active = selected?.sortBy === value;
         return (
           <li key={value}>
-            <button type="button" aria-pressed={active} onClick={() => choose('sortBy', value)} className={classNames('w-full px-4 h-[52px] flex items-center justify-between gap-3 text-right active:bg-slate-50', active && 'bg-[#EEF2FF]')}>
-              <span className={classNames('text-sm', active ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{label}</span>
+            <button type="button" aria-pressed={active} onClick={() => choose('sortBy', value)} className={classNames(rowClass(active), 'justify-between')}>
+              <span className={classNames('text-sm', active ? 'font-bold' : 'font-medium text-slate-800')}>{label}</span>
               <Radio active={active} />
             </button>
           </li>
@@ -280,14 +242,14 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
     onDone?.();
   };
   return (
-    <ul id={`fs-${filter.name}`} className="max-h-[60vh] overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100" data-testid="option-list">
+    <ul id={`fs-${filter.name}`} className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
       {items.map(item => {
         const active = selected?.[filter.name] === item.value;
         return (
           <li key={item.value}>
-            <button type="button" aria-pressed={active} onClick={() => pick(item)} className={classNames('w-full px-4 h-[52px] flex items-center gap-3 text-right active:bg-slate-50', active && 'bg-[#EEF2FF]')}>
+            <button type="button" aria-pressed={active} onClick={() => pick(item)} className={rowClass(active)}>
               <Radio active={active} />
-              <span className={classNames('flex-1 text-sm', active ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{item.title}</span>
+              <span className={classNames('flex-1 text-sm', active ? 'font-bold' : 'font-medium text-slate-800')}>{item.title}</span>
               {item.count ? <span className="text-[11px] text-slate-400">{faNum(item.count)}</span> : null}
             </button>
           </li>
@@ -297,14 +259,112 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
   );
 };
 
+
+const chevron = (open: boolean) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className={classNames('shrink-0 text-slate-400 transition-transform duration-200', open && 'rotate-180')}>
+    <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/**
+ * What the user has chosen, as removable chips at the top of the full sheet (replaces the old «N فیلتر فعال» counter):
+ * you see the actual choices («خانم»، «ویزیت آنلاین»، «ونک») and drop one with its ×. The specialty is not repeated here,
+ * its row right below already shows it.
+ */
+export const SelectedSummary = () => {
+  const { filters: groups } = useSearch();
+  const { filters: selected, removeFilter } = useFilterChange();
+  const entries = useMemo(() => {
+    const out: { name: string; label: string }[] = [];
+    for (const g of (groups ?? []) as any[]) {
+      if (!['radio', 'switch'].includes(g.type)) continue;
+      const value = selected?.[g.name];
+      if (!value) continue;
+      if (g.type === 'switch') {
+        if (value === 'true' || value === true) out.push({ name: g.name, label: g.title });
+        continue;
+      }
+      const item = g.items?.find((i: any) => i.value === value);
+      if (!item || value === 'all') continue;
+      out.push({ name: g.name, label: g.name === 'turn_type' ? TURN_TYPE_LABEL[item.value] ?? item.title : item.title });
+    }
+    const fv = selected?.freeturn as string | undefined;
+    if (fv && fv !== 'all' && freeturnItems[fv as keyof typeof freeturnItems]) out.push({ name: 'freeturn', label: freeturnItems[fv as keyof typeof freeturnItems] });
+    return out;
+  }, [groups, selected]);
+  if (!entries.length) return null;
+  return (
+    <div className="mb-5" data-testid="selected-summary">
+      <p className="mb-2 text-xs font-medium text-slate-500">انتخاب‌های شما</p>
+      <ul className="flex flex-wrap gap-2">
+        {entries.map(e => (
+          <li key={e.name}>
+            <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[#EEF2FF] ps-3 pe-1 text-[13px] font-bold text-primary">
+              {e.label}
+              <button
+                type="button"
+                aria-label={`حذف ${e.label}`}
+                onClick={() => removeFilter(e.name)}
+                className="flex h-6 w-6 items-center justify-center rounded-full text-primary/70 transition-colors active:bg-primary/15"
+              >
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                  <path d="m2.5 2.5 7 7M9.5 2.5l-7 7" />
+                </svg>
+              </button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/** A long list (neighbourhood, …) folded into one row: title + the current choice; a tap opens the list, a pick closes it again. */
+export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: string }) => {
+  const [open, setOpen] = useState(false);
+  const { filters: selected } = useFilterChange();
+  const current = filter.items?.find((i: any) => i.value === selected?.[filter.name]);
+  return (
+    <section id={`fs-${filter.name}`} className="border-t border-slate-100 py-1">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
+        <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
+          {icon && <FilterIcon name={icon} />}
+          {filter.title}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={classNames('line-clamp-1 text-sm', current ? 'font-bold text-primary' : 'text-slate-400')}>{current ? current.title : 'همه'}</span>
+          {chevron(open)}
+        </span>
+      </button>
+      <div className={classNames('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="overflow-hidden">
+          <div className="pb-2">{open && <OptionListSection filter={filter} onDone={() => setOpen(false)} />}</div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/** The same switch as the old SwitchFilter (checked state and handleChange are identical), drawn as a plain row. */
+const SwitchRow = ({ title, name }: { title: string; name: string }) => {
+  const { handleChange, filters } = useFilterChange();
+  return (
+    <label className="min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer">
+      <span className="flex items-center gap-2.5 min-w-0">
+        <FilterIcon name={name} />
+        <span className="text-[15px] text-[#222]">{title}</span>
+      </span>
+      <Switch checked={!!filters[name]} onChange={e => handleChange(name, e.target.checked)} />
+    </label>
+  );
+};
+
 /** Any other radio/switch filter of the backend (neighbourhood, «خوش برخورد», …): rows in the small sheet, the old components in the full list. */
 export const OtherFilterSection = ({ filter, onDone }: { filter: any; onDone?: () => void }) => (
   <div id={`fs-${filter.name}`}>
     {filter.type === 'radio' && (onDone ? <OptionListSection filter={filter} onDone={onDone} /> : <RadioFilter title={filter.title} items={filter.items} name={filter.name} />)}
     {filter.type === 'switch' && (
-      <div className="px-4 h-[52px] rounded-xl border border-slate-200 bg-white flex flex-col justify-center">
-        <SwitchFilter title={filter.title} name={filter.name} />
-      </div>
+      <SwitchRow title={filter.title} name={filter.name} />
     )}
   </div>
 );

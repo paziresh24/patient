@@ -1,15 +1,14 @@
 import Button from '@/common/components/atom/button';
-import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import {
+  CollapsibleListSection,
   DegreeSection,
   FreeturnSection,
   GenderSection,
   HANDLED_FILTERS,
   OtherFilterSection,
-  OptionListSection,
   ResultTypeSection,
-  Section,
+  SelectedSummary,
   SortSection,
   SpecialtyRow,
   TurnTypeSection,
@@ -27,33 +26,31 @@ interface MobileFilterSheetProps {
 
 /** The full «فیلترها» sheet: every section in one scrolling list (opened by the «فیلترها» chip only). */
 export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: MobileFilterSheetProps) => {
-  const { filters: backendFilters, selectedCategory, total, isLoading } = useSearch();
-  const { filters: selected } = useFilterChange();
+  const { filters: backendFilters, total, isLoading } = useSearch();
 
   const others = (backendFilters ?? []).filter((f: any) => !HANDLED_FILTERS.includes(f.name) && ['radio', 'switch'].includes(f.type));
-  const activeCount =
-    [...HANDLED_FILTERS, ...others.map((f: any) => f.name)].filter(name => !!selected?.[name] && selected[name] !== 'all' && selected[name] !== 'false').length + (selectedCategory ? 1 : 0);
+  const radios = others.filter((f: any) => f.type === 'radio');
+  const switches = others.filter((f: any) => f.type !== 'radio');
 
   return (
     <div className="flex flex-col pb-28" data-testid="mobile-filter-sheet">
-      <div className="space-y-6">
-        {activeCount > 0 && (
-          <span className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg text-xs font-bold bg-[#EEF2FF] text-primary">{faNum(activeCount)} فیلتر فعال</span>
-        )}
+      <SelectedSummary />
+      <div>
         <SpecialtyRow onOpen={onOpenSpecialty} />
         <ResultTypeSection />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
         <FreeturnSection />
-        {others.map((item: any) =>
-          item.type === 'radio' ? (
-            <Section key={item.name} id={item.name} icon={item.name === 'area' ? 'area' : undefined} title={item.title}>
-              <OptionListSection filter={item} />
-            </Section>
-          ) : (
-            <OtherFilterSection key={item.name} filter={item} />
-          ),
+        {radios.map((item: any) => (
+          <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
+        ))}
+        {switches.length > 0 && (
+          <section className="pt-2 border-t border-slate-100 divide-y divide-slate-100">
+            {switches.map((item: any) => (
+              <OtherFilterSection key={item.name} filter={item} />
+            ))}
+          </section>
         )}
       </div>
 
