@@ -4,19 +4,19 @@
  *
  * پروفایل کانال‌ها را از `onlineVisit.channels` می‌خواند (روی سایت دیده شد: دکتر آرش امیری `["whatsapp","secure_call"]`، دکتر
  * خلعتبری بی `secure_call`)؛ همان داده در drprofile `GET /api/doctors/<slug>/online-channels` است (همانی که فاکتور می‌خواند).
- * خروجیِ جستجو کانال ندارد. پس:
+ * خروجیِ جستجو کانال ندارد. همان تابعِ مشترکِ سایت (`getDoctorOnlineChannels`، که پروفایل و فاکتور هم می‌خوانند) صدا زده
+ * می‌شود؛ این فایل فقط نوبت و نگه‌داشتن را اضافه می‌کند. پس:
  * - فقط برای کارتی که کادرِ ویزیت آنلاین دارد و روی صفحه آمده، یک بار برای هر پزشک تا بارگذاریِ دوباره‌ی صفحه (جابه‌جایی داخلِ
  *   سایت هم همان نگه‌داشته را می‌خواند؛ درخواست‌های هم‌زمان یکی‌اند)؛
- * - حداکثر ۳ ثانیه؛ خطا، تأخیر یا پاسخِ نامعلوم ⇒ «تلفنی» نمی‌آید (هرگز ادعای نادرست)، و پاسخِ ناموفق نگه داشته نمی‌شود.
+ * - کارت حداکثر ۳ ثانیه صبر می‌کند؛ خطا، تأخیر یا پاسخی که فهرستِ کانال ندارد ⇒ «تلفنی» نمی‌آید (هرگز ادعای نادرست)؛ خطا و
+ *   تأخیر نگه داشته نمی‌شوند و بارِ بعد دوباره پرسیده می‌شوند.
  */
-const ENDPOINT = 'https://drprofile.paziresh24.com/api/doctors/';
 export const ONLINE_CHANNELS_WAIT_MS = 3000;
 
-const NOT_FOUND = Symbol('not-found');
 const known = new Map<string, boolean>();
 const pending = new Map<string, Promise<boolean | null>>();
 /**
- * Circuit breaker: after this many failed or slow answers in a row (network, timeout, 5xx, unreadable body; not a 404), no
+ * Circuit breaker: after this many failed or slow answers in a row (network, timeout, 5xx; not a 404), no
  * card asks again until the page is reloaded. If the edge cache is ever off (every request reaching drprofile), a busy page stops adding load to it.
  */
 export const ONLINE_CHANNELS_MAX_FAILURES = 3;
@@ -24,24 +24,27 @@ let failuresInRow = 0;
 
 /**
  * At most this many requests at once; the rest wait their turn. With the breaker this bounds what one page can send to a
- * hung drprofile: 3 in flight, at most 5 in all (two queued ones may start as the first timeouts free their slots), then the
- * breaker is open and the rest of the queue is answered «unknown» without a request.
+ * hung drprofile: 3 connections at once (a slot is freed only when its request really ends), then 3 failures open the
+ * breaker and the rest of the queue is answered «unknown» without a request.
  */
 export const ONLINE_CHANNELS_MAX_IN_FLIGHT = 3;
 let inFlight = 0;
-const waiting: (() => void)[] = [];
-const takeSlot = (): Promise<void> => {
+/** each waiter is told `true` (it holds a slot now) or `false` (the breaker opened: do not ask) */
+const waiting: ((go: boolean) => void)[] = [];
+const takeSlot = (): Promise<boolean> => {
   if (inFlight < ONLINE_CHANNELS_MAX_IN_FLIGHT) {
     inFlight++;
-    return Promise.resolve();
+    return Promise.resolve(true);
   }
   return new Promise(resolve => waiting.push(resolve)); // the slot is handed over by giveSlot
 };
 const giveSlot = () => {
   const next = waiting.shift();
-  if (next) next();
+  if (next) next(true);
   else inFlight--;
 };
+/** the breaker just opened: everyone still waiting is answered at once, without a request */
+const releaseWaiting = () => waiting.splice(0).forEach(w => w(false));
 
 /** tests only */
 export const __resetOnlineChannels = () => {
@@ -52,7 +55,7 @@ export const __resetOnlineChannels = () => {
   waiting.length = 0;
 };
 
-/** A slug that arrives already percent-encoded is the same doctor as the plain one: one key, one request, encoded once. */
+/** A slug that arrives already percent-encoded is the same doctor as the plain one: one key, one request, encoded once (by the shared reader). */
 const plainSlug = (slug: string) => {
   try {
     return decodeURIComponent(slug);
@@ -63,58 +66,40 @@ const plainSlug = (slug: string) => {
 
 export const knownPhoneCall = (slug: string): boolean | undefined => known.get(plainSlug(slug));
 
-const channelsOf = (payload: unknown): string[] | null => {
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray((payload as { data?: unknown })?.data)
-      ? (payload as { data: unknown[] }).data
-      : Array.isArray((payload as { online_visit_channel_types?: unknown })?.online_visit_channel_types)
-        ? (payload as { online_visit_channel_types: unknown[] }).online_visit_channel_types
-        : null;
-  return list ? list.filter((x): x is string => typeof x === 'string') : null;
-};
+const isNotFound = (e: unknown) => (e as { response?: { status?: number } })?.response?.status === 404;
 
 const ask = (key: string): Promise<boolean | null> => {
   // a request that waited its turn while the breaker tripped is not sent
-  if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
-  const abort = typeof AbortController === 'undefined' ? null : new AbortController();
+  if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) {
+    giveSlot();
+    return Promise.resolve(null);
+  }
   let timer: ReturnType<typeof setTimeout> | undefined;
-  // the wait is bounded even where AbortController does not exist (the request is then left to finish on its own)
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      abort?.abort();
-      reject(new Error('online-channels timeout'));
-    }, ONLINE_CHANNELS_WAIT_MS);
+    timer = setTimeout(() => reject(new Error('online-channels timeout')), ONLINE_CHANNELS_WAIT_MS);
   });
-  // never throws into the card, whatever fetch does (a polyfill, a stub): any failure is «unknown»
-  const answer = Promise.resolve()
-    .then(() => fetch(`${ENDPOINT}${encodeURIComponent(key)}/online-channels`, abort ? { signal: abort.signal } : undefined))
-    .then(r => {
-      if (!r) throw new Error('no response');
-      // 404 «User not found» is a fact about that one doctor (no channels to show, so no «تلفنی»), not the service failing:
-      // remembered like any answer (404s are not edge-cached), and it neither counts toward the breaker nor resets it
-      if (r.status === 404) return NOT_FOUND;
-      if (!r.ok) throw new Error(`online-channels ${r.status}`);
-      return r.json();
-    });
+  // the site's shared reader (drProfileClient + its normalizer); whatever it does, the card only ever gets true/false/null
+  // loaded on first use: a card that never asks never pulls the API client in
+  const answer = import('@/common/apis/services/doctor/getDoctorOnlineChannels').then(m => m.getDoctorOnlineChannels(key));
+  // the slot is held until the request itself ends (the shared reader's own 5s limit), not when the card stops waiting at
+  // 3s: never more than 3 connections to drprofile at once
+  answer.then(giveSlot, giveSlot);
   return Promise.race([answer, timeout])
-    .then(body => {
-      if (body === NOT_FOUND) {
-        known.set(key, false);
-        return false;
-      }
-      const list = channelsOf(body);
-      if (!list) {
-        failuresInRow++;
-        return null;
-      }
+    .then(list => {
       failuresInRow = 0;
-      const phone = list.includes('secure_call');
+      const phone = Array.isArray(list) && list.includes('secure_call');
       known.set(key, phone);
       return phone;
     })
-    .catch(() => {
+    .catch(e => {
+      // 404 «User not found» is a fact about that one doctor (no channels, so no «تلفنی»), not the service failing:
+      // remembered (404s are not edge-cached), and it neither counts toward the breaker nor resets it
+      if (isNotFound(e)) {
+        known.set(key, false);
+        return false;
+      }
       failuresInRow++;
+      if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) releaseWaiting();
       return null;
     })
     .finally(() => clearTimeout(timer));
@@ -126,13 +111,10 @@ export const fetchPhoneCall = (slug: string): Promise<boolean | null> => {
   if (known.has(key)) return Promise.resolve(known.get(key)!);
   const already = pending.get(key);
   if (already) return already;
-  if (typeof fetch === 'undefined' || failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
+  if (failuresInRow >= ONLINE_CHANNELS_MAX_FAILURES) return Promise.resolve(null);
   const p = takeSlot()
-    .then(() => ask(key))
-    .finally(() => {
-      giveSlot();
-      pending.delete(key);
-    });
+    .then(go => (go ? ask(key) : null))
+    .finally(() => pending.delete(key));
   pending.set(key, p);
   return p;
 };
