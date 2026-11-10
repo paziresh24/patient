@@ -10,6 +10,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
+import { PictureIcon } from '../mobileFilterSheet/pictureIcon';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
@@ -109,15 +110,14 @@ const ModernChip = (props: FilterProps) => {
           : 'text-slate-800 border-slate-300 bg-white font-medium shadow-[0_1px_2px_rgba(16,24,40,0.08)] active:bg-slate-100'
       }`}
     >
-      {/* every icon sits in the same 28px box so no chip looks heavier than another */}
-      <span aria-hidden className="w-7 h-7 shrink-0 flex items-center justify-center">
-        {iconSrc || PHOTO_ICON.has(name) ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={iconSrc ?? `/images/filter-icons/${name}.png`} alt="" className="max-w-full max-h-full object-contain" />
-        ) : (
-          Icon && <Icon size={20} strokeWidth={2} className="text-primary" />
-        )}
-      </span>
+      {/* every icon sits in the same-size box so no chip looks heavier than another */}
+      {iconSrc || PHOTO_ICON.has(name) ? (
+        <PictureIcon name={name} src={iconSrc} />
+      ) : (
+        <span aria-hidden className="w-7 h-7 shrink-0 flex items-center justify-center">
+          {Icon && <Icon size={20} strokeWidth={2} className="text-primary" />}
+        </span>
+      )}
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
@@ -369,7 +369,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 py-3 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 -mt-0.5 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >

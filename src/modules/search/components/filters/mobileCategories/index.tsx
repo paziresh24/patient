@@ -17,7 +17,7 @@ const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
 const SpecialtyImage = ({ url }: { url?: string }) => {
   const src = getSpecialtyIcon(url);
   return (
-    <span aria-hidden className="w-9 h-9 shrink-0 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden">
+    <span aria-hidden className="w-9 h-9 shrink-0 flex items-center justify-center">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {src && <img src={src} alt="" className="w-8 h-8 object-contain" />}
     </span>
@@ -28,15 +28,15 @@ const SpecialtyImage = ({ url }: { url?: string }) => {
 const ModernCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
   const [showSubCategory, setShowSubCategory] = useState<Category | undefined>(selectedCategory);
-  const row = 'w-full px-4 h-[52px] flex items-center justify-between gap-3 text-right active:bg-slate-50';
+  const row = 'w-full px-1 h-[56px] flex items-center justify-between gap-3 text-right active:bg-slate-50';
 
   return (
     <div className={classNames('bg-white', className)}>
       {!showSubCategory && (
-        <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+        <ul className="divide-y divide-slate-100">
           {categories?.map(item => (
             <li key={item.title}>
-              <button type="button" onClick={() => setShowSubCategory(item ?? [])} className={classNames(row, selectedCategory?.value === item.value && 'bg-[#EEF2FF]')}>
+              <button type="button" onClick={() => setShowSubCategory(item ?? [])} className={classNames(row, selectedCategory?.value === item.value && 'bg-[#F5F7FF]')}>
                 <span className="flex items-center gap-3 min-w-0">
                   <SpecialtyImage url={item.url} />
                   <span className={classNames('text-sm', selectedCategory?.value === item.value ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{item.title}</span>
@@ -54,7 +54,7 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
             <Chevron dir="right" />
             بازگشت به تخصص ها
           </button>
-          <ul className="rounded-xl border border-slate-200 divide-y divide-slate-100 overflow-hidden">
+          <ul className="divide-y divide-slate-100">
             {showSubCategory.sub_categories?.map(sub => (
               <li key={sub.title}>
                 <Link href={sub.url} prefetch={false} shallow onClick={() => onClickSubCategory && onClickSubCategory()} className={classNames(row, selectedSubCategory?.value === sub.value && 'bg-[#EEF2FF]')}>
@@ -68,7 +68,7 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
             prefetch={false}
             shallow
             onClick={() => onClickSubCategory && onClickSubCategory()}
-            className="flex items-center justify-center h-12 rounded-xl border border-primary/40 text-primary text-sm font-bold active:bg-primary/5"
+            className="flex items-center justify-center h-12 rounded-xl bg-[#EEF2FF] text-primary text-sm font-bold active:bg-[#E1E8FF]"
           >
             <span className="inline-flex items-center gap-2">
               <SpecialtyImage url={showSubCategory.url} />

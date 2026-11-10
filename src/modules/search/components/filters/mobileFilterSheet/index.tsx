@@ -31,29 +31,36 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: Mob
   const { filters: selected } = useFilterChange();
 
   const others = (backendFilters ?? []).filter((f: any) => !HANDLED_FILTERS.includes(f.name) && ['radio', 'switch'].includes(f.type));
+  const radios = others.filter((f: any) => f.type === 'radio');
+  const switches = others.filter((f: any) => f.type !== 'radio');
   const activeCount =
     [...HANDLED_FILTERS, ...others.map((f: any) => f.name)].filter(name => !!selected?.[name] && selected[name] !== 'all' && selected[name] !== 'false').length + (selectedCategory ? 1 : 0);
 
   return (
     <div className="flex flex-col pb-28" data-testid="mobile-filter-sheet">
-      <div className="space-y-6">
-        {activeCount > 0 && (
+      {activeCount > 0 && (
+        <div className="mb-4">
           <span className="inline-flex items-center gap-1.5 px-3 h-7 rounded-lg text-xs font-bold bg-[#EEF2FF] text-primary">{faNum(activeCount)} فیلتر فعال</span>
-        )}
+        </div>
+      )}
+      <div>
         <SpecialtyRow onOpen={onOpenSpecialty} />
         <ResultTypeSection />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
         <FreeturnSection />
-        {others.map((item: any) =>
-          item.type === 'radio' ? (
-            <Section key={item.name} id={item.name} icon={item.name === 'area' ? 'area' : undefined} title={item.title}>
-              <OptionListSection filter={item} />
-            </Section>
-          ) : (
-            <OtherFilterSection key={item.name} filter={item} />
-          ),
+        {radios.map((item: any) => (
+          <Section key={item.name} id={item.name} icon={item.name === 'area' ? 'area' : undefined} title={item.title}>
+            <OptionListSection filter={item} />
+          </Section>
+        ))}
+        {switches.length > 0 && (
+          <section className="pt-2 border-t border-slate-100 divide-y divide-slate-100">
+            {switches.map((item: any) => (
+              <OtherFilterSection key={item.name} filter={item} />
+            ))}
+          </section>
         )}
       </div>
 
