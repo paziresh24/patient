@@ -168,10 +168,11 @@ describe('doctorCardV2 data helpers', () => {
     ]);
     // «قبلاً نوبت …» (personal): soft-blue star with its own words; «منتخب»: its own soft-blue rosette — never the same icon
     const t = traitsFromBadges([{ title: 'منتخب پذیرش24' }, { title: 'قبلاً نوبت گرفته‌اید', icon: 'star-icon' }, { title: 'خوش برخورد' }]);
+    // Mohammad 2026-11-10: «قبلاً نوبت گرفتید اول باید نشون بده … نه آخرِ کار»
     expect(t.map(x => [x.text, x.icon, x.tone, x.iconOnly])).toEqual([
-      ['منتخب پذیرش۲۴', 'award', 'blue', true],
-      ['خوش‌برخورد', 'friendly', 'neutral', true],
       ['قبلاً نوبت گرفته‌اید', 'star', 'blue', false],
+      ['منتخب پذیرش۲۴', 'award', 'blue', true], // icon only (Mohammad 2026-11-10: «فقط ایکون باشه»), its words in the tooltip
+      ['خوش‌برخورد', 'friendly', 'neutral', true],
     ]);
     const icons = t.map(x => x.icon);
     expect(new Set(icons).size).toBe(icons.length);

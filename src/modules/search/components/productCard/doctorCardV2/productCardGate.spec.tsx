@@ -189,6 +189,22 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(c.querySelector('[data-doctor-slug]')?.getAttribute('data-doctor-slug') ?? null).toBeNull();
   });
 
+  it('the promoted «پیشنهاد ویزیت آنلاین» card never shows an in-person box (online only), wherever it sits', async () => {
+    on();
+    for (const ui of [
+      <ProductCard key="list" slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: null }]} />,
+      <ProductCard key="top" title="ایوب صالحی" actionButtons={BOTH} topBadge={[{ title: 'پیشنهاد ویزیت آنلاین پذیرش24' }]} url={{ destination: `/dr/${SALEHI}/`, title: 'x' } as never} />,
+    ]) {
+      const c = await renderedV2(ui);
+      expect(kindOf(c)).toBe('online_only');
+      expect(c.textContent).toContain('ویزیت آنلاین');
+      expect(c.textContent).not.toContain('ویزیت حضوری');
+      expect(c.querySelector('.vpp-box')).toBeNull();
+    }
+    // the same doctor outside the promotion keeps both boxes
+    expect(kindOf(await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />))).toBe('both');
+  });
+
   it('a doctor listed for the online-visit factor modal keeps the current card', async () => {
     on();
     mockFactorModal = [SALEHI];

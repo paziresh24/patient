@@ -1,6 +1,6 @@
-import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, ensureDesktopGrid } from './desktopGrid';
+import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, DESKTOP_LIST_MAX, ensureDesktopGrid } from './desktopGrid';
 
-describe('desktop two-per-row grid of the new card', () => {
+describe('desktop list of the new card: one per row, narrower, centred', () => {
   afterEach(() => document.getElementById(DESKTOP_GRID_STYLE_ID)?.remove());
 
   it('adds the rule once, however many cards mount', () => {
@@ -13,7 +13,11 @@ describe('desktop two-per-row grid of the new card', () => {
     expect(DESKTOP_GRID_CSS.startsWith('@media (min-width: 768px)')).toBe(true);
     expect(DESKTOP_GRID_CSS).toContain('[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])');
     expect(DESKTOP_GRID_CSS).not.toMatch(/dense|order\s*:/);
-    // any row without the new card (current card, top suggestion, chatbot, placeholder) spans the full width
-    expect(DESKTOP_GRID_CSS).toContain('> * { grid-column: 1 / -1;');
+    // one card per row (no grid), narrower than the ~884px results column, centred: white space on both sides at 100%
+    expect(DESKTOP_GRID_CSS).toContain('[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])');
+    expect(DESKTOP_GRID_CSS).not.toMatch(/display:\s*grid|grid-template-columns|zoom|data-dcard-desk/);
+    expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
+    expect(DESKTOP_LIST_MAX).toBeLessThan(884);
+    expect(DESKTOP_GRID_CSS).toMatch(/margin-left: auto !important; margin-right: auto !important/);
   });
 });
