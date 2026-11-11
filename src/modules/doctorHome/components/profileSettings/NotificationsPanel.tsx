@@ -92,10 +92,11 @@ export const NotificationsPanel = () => {
       ) : (
         <>
           <SettingsSection
+            // Only the actionable case keeps a note under the section.
             footer={
               needsPermission && denied
                 ? 'اندروید اجازهٔ اعلان را نداد. از «باز کردن تنظیمات اندروید» اجازه را بدهید، بعد دوباره این کلید را روشن کنید.'
-                : 'تماس‌ها همیشه می‌رسند. اعلانی که روی گوشی نیاید از بین نمی‌رود و در فهرست اعلان‌ها می‌ماند.'
+                : undefined
             }
           >
             <SettingsRow

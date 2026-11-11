@@ -12,7 +12,6 @@ export const ChatSmsSection = () => {
   return (
     <SettingsSection
       title="پیامک گفت‌وگو با بیمار"
-      footer={sms.data ? 'با پیام تازهٔ بیمار در گفت‌وگو، پیامکی هم برای خودتان می‌آید.' : 'پیام بیمار را فقط داخل اپ می‌بینید.'}
     >
       <SettingsRow
         icon={MessageSquareText}

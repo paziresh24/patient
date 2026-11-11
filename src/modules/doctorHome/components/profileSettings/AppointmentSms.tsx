@@ -230,11 +230,6 @@ export const AppointmentSmsSection = () => {
             </section>
           );
         })}
-      {!rules.isLoading && (
-        <p className="-mt-1 px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
-          روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد یا روی متن، پیامک را عوض کنید.
-        </p>
-      )}
       {pro && (
         <ProFeatureSheet
           open={!!unlock}
