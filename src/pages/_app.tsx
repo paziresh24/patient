@@ -81,8 +81,11 @@ function MyApp(props: AppProps) {
   const [isGtmReady, setIsGtmReady] = useState(false);
   const gtmEnabledRef = useRef(false);
   const gtmId = "GTM-P5RPLDP";
+  // The app's call screens over the lock screen (ringing, lock-screen call) talk to the app's bridge and may use the
+  // microphone: no third-party script runs there.
+  const isAppCallScreen = router.pathname === "/_/calls/ringing" || router.pathname === "/_/calls/lock";
   const isGtmDisabled =
-    String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true";
+    String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true" || isAppCallScreen;
   useEffect(() => {
     void captureFirstTouchAttribution();
     ensureBuildManifest();
@@ -127,6 +130,7 @@ function MyApp(props: AppProps) {
   useEffect(() => {
     let off: (() => void) | undefined;
     // Dynamic so the Elastic RUM SDK stays out of the initial chunk.
+    if (isAppCallScreen) return undefined;
     import("@/common/services/rum/elastic")
       .then(rum => {
         if (!rum.initElasticRum(router.pathname)) return;
@@ -276,9 +280,9 @@ function MyApp(props: AppProps) {
                   }}
                 />
               )}
-              <RismanSurveyScript />
-              <RoutedExternalScripts />
-              <PlusHostBootstrap />
+              {!isAppCallScreen && <RismanSurveyScript />}
+              {!isAppCallScreen && <RoutedExternalScripts />}
+              {!isAppCallScreen && <PlusHostBootstrap />}
             </PlasmicRootProvider>
           </GlobalContextsProvider>
         </Provider>

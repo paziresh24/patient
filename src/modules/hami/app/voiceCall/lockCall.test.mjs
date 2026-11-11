@@ -1,12 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-test("reads the call and the grant; nothing without both", async () => {
-  const { readLockParams } = await import("./lockCall.js");
-  assert.deepEqual(readLockParams("?call=41&ticket=7", "#g=abc.def"), { callId: 41, grant: "abc.def" });
-  assert.equal(readLockParams("?call=41", ""), null);
-  assert.equal(readLockParams("", "#g=abc"), null);
-  assert.equal(readLockParams("?call=x", "#g=abc"), null);
+test("the call comes from the address, the grant only from the app", async () => {
+  const { readCallId, grantFrom, isOver, deviceId } = await import("./lockCall.js");
+  assert.equal(readCallId("?call=41&ticket=7"), 41);
+  assert.equal(readCallId("?call=x"), null);
+  assert.equal(grantFrom({ grant: "abc.def" }), "abc.def");
+  assert.equal(grantFrom({}), null);
+  assert.equal(grantFrom({ grant: "x".repeat(600) }), null);
+  assert.equal(isOver({ state: "ended" }), true);
+  assert.equal(isOver({ state: "ongoing" }), false);
+  assert.match(deviceId(), /^[a-z0-9]{1,24}$/);
 });
 
 test("every request carries the grant and never the cookies", async () => {

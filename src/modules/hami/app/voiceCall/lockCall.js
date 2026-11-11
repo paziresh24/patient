@@ -1,16 +1,32 @@
 /**
  * The call page the Android app opens in its own screen when the phone is locked (/_/calls/lock).
- * Chrome never shows over the lock screen and this screen has no login, so the ring push carries a grant for this
- * one call (in the URL fragment). Every request of this page sends it as X-Call-Grant; the backend accepts it only on
- * that call's own routes. Nothing else of the messenger runs here.
+ * Chrome never shows over the lock screen and this screen has no login, so the ring push carries a short-lived grant
+ * for this one call. The app hands it to this page through its bridge (never in the address, so no script, log or
+ * history sees it). Every request sends it as X-Call-Grant; the backend accepts it only on that call's own routes.
  */
 
-/** call id from ?call=, grant from #g= ; null when either is missing */
-export function readLockParams(search, hash) {
+/** call id from ?call= ; null when missing */
+export function readCallId(search) {
   const callId = Number(new URLSearchParams(search || "").get("call"));
-  const grant = new URLSearchParams(String(hash || "").replace(/^#/, "")).get("g");
-  if (!(callId > 0) || !grant || grant.length > 512) return null;
-  return { callId, grant };
+  return callId > 0 ? callId : null;
+}
+
+/** the grant from the app's bridge state; null when it is not a usable one */
+export function grantFrom(state) {
+  const g = state?.grant;
+  return typeof g === "string" && g.length > 0 && g.length <= 512 ? g : null;
+}
+
+/** the app says the call is over (hung up on the phone, a headset, the notification…) */
+export function isOver(state) {
+  return ["ended", "declined", "missed"].includes(state?.state);
+}
+
+/** LiveKit identity suffix: the backend takes only [a-z0-9]{1,24} */
+export function deviceId(random = Math.random) {
+  let s = "lock";
+  while (s.length < 16) s += Math.floor(random() * 36).toString(36);
+  return s;
 }
 
 /**

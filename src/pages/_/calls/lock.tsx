@@ -1,7 +1,8 @@
 /**
- * تماس روی صفحه‌ی قفل، داخل WebView اپ اندروید (آدرس: /_/calls/lock?call=ID#g=GRANT).
+ * تماس روی صفحه‌ی قفل، داخل WebView اپ اندروید (آدرس: /_/calls/lock?call=ID).
  * Chrome روی صفحه‌ی قفل نمی‌آید، پس اپ وقتی گوشی قفل است این صفحه را در صفحه‌ی خودش باز می‌کند.
- * اینجا ورود نیست: هر درخواست با «مجوز همین تماس» (X-Call-Grant) می‌رود که سرور فقط برای همین یک تماس می‌پذیرد.
+ * اینجا ورود نیست: اپ «مجوز همین تماس» را از راه پل می‌دهد (نه در آدرس) و هر درخواست با X-Call-Grant می‌رود
+ * که سرور فقط برای همین یک تماس و چند دقیقه می‌پذیرد.
  * پل P24Call: hangup (پایان تماس در گوشی)، close (بستن صفحه)، route (بلندگو / گوشی).
  * عمداً مستقل از پیام‌رسان است تا فوری باز شود و چیزی جز همین تماس اجرا نشود.
  */
@@ -9,7 +10,7 @@ import Head from 'next/head';
 import { useEffect, useRef, useState } from 'react';
 import { getApiUrl } from '@/modules/hami/app/api/client';
 import { callRoomOptions } from '@/modules/hami/app/voiceCall/callRoom';
-import { clock, endCall, joinInfo, readLockParams } from '@/modules/hami/app/voiceCall/lockCall';
+import { clock, deviceId, endCall, grantFrom, isOver, joinInfo, readCallId } from '@/modules/hami/app/voiceCall/lockCall';
 import { VOICE_AUDIO_CONSTRAINTS } from '@/modules/hami/app/voiceCall/media';
 
 type Bridge = { postMessage: (m: string) => void; onmessage: ((e: { data: string }) => void) | null };
@@ -85,67 +86,84 @@ export default function LockCallPage() {
     window.setTimeout(() => send({ action: 'close' }), CLOSE_AFTER_MS);
   };
 
+  const join = async (params: { callId: number; grant: string }) => {
+    try {
+      const { Room, RoomEvent, Track } = await import('livekit-client');
+      const info = await joinInfo(api, params.grant, params.callId, deviceId());
+      if (overRef.current) return;
+      const room = new Room(callRoomOptions(VOICE_AUDIO_CONSTRAINTS));
+      roomRef.current = room;
+      room
+        .on(RoomEvent.TrackSubscribed, (track: any) => {
+          if (track.kind !== Track.Kind.Audio) return;
+          const el = track.attach();
+          el.style.display = 'none';
+          document.body.appendChild(el);
+        })
+        .on(RoomEvent.ParticipantConnected, () => window.clearTimeout(goneRef.current))
+        .on(RoomEvent.ParticipantDisconnected, () => {
+          if (room.remoteParticipants.size > 0) return;
+          window.clearTimeout(goneRef.current);
+          goneRef.current = window.setTimeout(() => {
+            if (roomRef.current === room && room.remoteParticipants.size === 0) finish('ended', true);
+          }, PEER_GONE_MS);
+        })
+        .on(RoomEvent.Disconnected, () => {
+          if (roomRef.current === room) finish('ended', false);
+        });
+      await room.connect(info.url, info.token);
+      if (overRef.current) {
+        room.disconnect().catch(() => {});
+        return;
+      }
+      await room.localParticipant.setMicrophoneEnabled(true, VOICE_AUDIO_CONSTRAINTS);
+      if (overRef.current) return;
+      setStartedAt(Date.now());
+      setStatus('active');
+    } catch {
+      finish('failed', false);
+    }
+  };
+
   useEffect(() => {
-    const params = readLockParams(window.location.search, window.location.hash);
-    // the grant stays in memory only, never in the address or the history
-    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    const callId = readCallId(window.location.search);
     const bridge = (window as unknown as { P24Call?: Bridge }).P24Call;
     bridgeRef.current = bridge;
-    if (bridge) {
-      bridge.onmessage = e => {
-        try {
-          const s = JSON.parse(e.data);
-          const who = s?.caller?.name || s?.title;
-          if (who) setName(who);
-        } catch {
-          // ignore
-        }
-      };
-      bridge.postMessage(JSON.stringify({ action: 'getState' }));
-    }
-    if (!params) {
+    if (!callId || !bridge) {
       finish('failed', false);
       return undefined;
     }
-    callRef.current = params;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { Room, RoomEvent, Track } = await import('livekit-client');
-        const device = `lock-${Math.random().toString(36).slice(2, 10)}`;
-        const info = await joinInfo(api, params.grant, params.callId, device);
-        if (cancelled || overRef.current) return;
-        const room = new Room(callRoomOptions(VOICE_AUDIO_CONSTRAINTS));
-        roomRef.current = room;
-        room
-          .on(RoomEvent.TrackSubscribed, (track: any) => {
-            if (track.kind !== Track.Kind.Audio) return;
-            const el = track.attach();
-            el.style.display = 'none';
-            document.body.appendChild(el);
-          })
-          .on(RoomEvent.ParticipantConnected, () => window.clearTimeout(goneRef.current))
-          .on(RoomEvent.ParticipantDisconnected, () => {
-            if (room.remoteParticipants.size > 0) return;
-            window.clearTimeout(goneRef.current);
-            goneRef.current = window.setTimeout(() => {
-              if (roomRef.current === room && room.remoteParticipants.size === 0) finish('ended', true);
-            }, PEER_GONE_MS);
-          })
-          .on(RoomEvent.Disconnected, () => {
-            if (roomRef.current === room) finish('ended', false);
-          });
-        await room.connect(info.url, info.token);
-        await room.localParticipant.setMicrophoneEnabled(true, VOICE_AUDIO_CONSTRAINTS);
-        if (cancelled) return;
-        setStartedAt(Date.now());
-        setStatus('active');
-      } catch {
-        if (!cancelled) finish('failed', false);
+    const onState = (s: any) => {
+      const who = s?.caller?.name || s?.title;
+      if (who) setName(who);
+      // hung up on the phone itself (notification, headset, Bluetooth): leave the room, the microphone goes off
+      if (isOver(s)) {
+        finish('ended', true);
+        return;
       }
-    })();
+      const grant = grantFrom(s);
+      if (grant && !callRef.current) {
+        callRef.current = { callId, grant };
+        join(callRef.current);
+      }
+    };
+    const onEvent = (e: Event) => onState((e as CustomEvent).detail);
+    window.addEventListener('p24callstate', onEvent);
+    bridge.onmessage = e => {
+      try {
+        onState(JSON.parse(e.data));
+      } catch {
+        // ignore
+      }
+    };
+    bridge.postMessage(JSON.stringify({ action: 'getState' }));
+    // the app answers at once; no grant means this page can't join
+    const noGrant = window.setTimeout(() => {
+      if (!callRef.current) finish('failed', false);
+    }, 5000);
     return () => {
-      cancelled = true;
+      window.clearTimeout(noGrant);
+      window.removeEventListener('p24callstate', onEvent);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
