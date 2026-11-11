@@ -223,6 +223,30 @@ export const LandingV0Top = () => {
   const arm = useLandingArm(eligiblePage, isLoading);
   // our own link only (landingRows useLandingMobilePreview); everyone else keeps the page as it is
   const preview = !!useDoctorCardLiveFlag();
+  // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
+  // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
+  const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean }[]>([]);
+  useEffect(() => {
+    if (!preview) return;
+    try {
+      const all = JSON.parse(window.localStorage.getItem('history') ?? '[]');
+      if (!Array.isArray(all)) return;
+      const seen = new Set<string>();
+      const list = all
+        .reverse()
+        .filter(item => {
+          const name = typeof item?.name === 'string' ? item.name.trim() : '';
+          if (!name || seen.has(name)) return false;
+          seen.add(name);
+          return true;
+        })
+        .slice(0, 4)
+        .map(item => ({ name: String(item.name).trim(), url: typeof item.url === 'string' ? item.url : null, absolute_url: !!item.absolute_url }));
+      setRecent(list);
+    } catch {
+      // storage blocked or a broken value: no box
+    }
+  }, [preview]);
   const router = useRouter();
   // general = all Iran without turn_type: no city, so the online rows and a box that asks for the city
   const general = national && !isConsult;
@@ -548,6 +572,32 @@ export const LandingV0Top = () => {
         <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />
       )}
 
+      {/* Our link (review 2026-11-11, «same page for everyone»): a returning visitor picks up where they stopped — their own
+          last searches from this browser, nothing guessed. Absent for a first visit. */}
+      {preview && recent.length > 0 && (
+        <Impression ctx={ctx} blockId="recent_searches" position={0}>
+          <ItemsBox
+            title="جستجوهای اخیر شما"
+            items={recent.map((item, i) => ({
+              id: `${item.name}-${i}`,
+              label: item.name,
+              href:
+                item.url && /^\/(?![/\\])/.test(item.url) && !item.absolute_url
+                  ? item.url
+                  : landingUrl(base, { text: item.name, ...consultParams }, 'recent_searches', i + 1),
+            }))}
+            kind="chips"
+            noAll
+            testId="landing-recent"
+            className={BLEED}
+            onItem={clickOf('recent_searches', 'recent')}
+          />
+        </Impression>
+      )}
+
+      {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
+      {preview && specialtiesBox}
+
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
           title={SYMPTOM_TITLE}
@@ -562,11 +612,19 @@ export const LandingV0Top = () => {
         />
       </Impression>
 
-      {specialtiesBox}
+      {!preview && specialtiesBox}
 
-      {servicesBoxes}
+      {!preview && servicesBoxes}
 
-      <LandingRows national={national} citySlug={citySlug} cityName={cityName} isConsult={isConsult} categories={categories} ctx={ctx} />
+      <LandingRows
+        national={national}
+        citySlug={citySlug}
+        cityName={cityName}
+        isConsult={isConsult}
+        categories={categories}
+        ctx={ctx}
+        afterFirst={preview ? servicesBoxes : undefined}
+      />
     </div>
   );
 };

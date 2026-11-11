@@ -1309,7 +1309,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <div
       className={
         // در کارتِ مربعیِ دسکتاپ کادرها پایینِ کارت می‌نشینند تا دو کارتِ یک ردیف هم‌تراز باشند.
-        desk === 'split' ? 'h-full flex flex-col justify-center' : onLanding ? 'mt-auto' : 'md:mt-auto'
+        desk === 'split' ? 'h-full flex flex-col justify-center' : 'md:mt-auto'
       }
     >
       {props.boxesLoading ? (
@@ -1347,9 +1347,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           `md:w-0`: ستونِ نتایجِ سایت عرضش را از حداقلِ محتوا می‌گیرد؛ بی آن، ردیف‌های یک‌خطیِ این ستون + ستونِ ۴۴۰px کلِ صفحه را پهن‌تر از دسکتاپ می‌کرد. */}
       {/* محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم … هر ردیف 2 تا پزشک …
           دیزاینش تقریبا مثل موبایل». در دسکتاپ کارت همان چیدمانِ موبایل را دارد و فهرستِ نتایج دوستونه می‌شود (`desktopGrid.ts`). */}
-      {/* DR-56 landing strip (mobile review 2026-11-11): a card with fewer boxes than its neighbour keeps them at the bottom, on
-          the same line as the neighbour's, instead of a white gap under them. */}
-      <div className={desk || onLanding ? 'flex flex-col h-full' : 'md:flex md:flex-col md:h-full'}>
+      {/* DR-56 landing strip: boxes from the top like every other card (pinned to the bottom, a card with one box had it far
+          below its neighbour's; review 2026-11-11, second pass). */}
+      <div className={desk ? 'flex flex-col h-full' : 'md:flex md:flex-col md:h-full'}>
         {/* محمد 2026-11-10: «تو چشم نیست و خیلی کوچیکه … رنگش یکم تغییر کنه» و «ایکون شیر و بوکمارک میاد پایین … جاش همیشه اون بالاس».
             برچسبِ سبزِ توپُر (همان رنگِ «پیشنهاد»ِ کارتِ امروز) در ردیفِ اول؛ ذخیره و اشتراک در همان ردیف، همان گوشه. */}
         {props.topLabel && (

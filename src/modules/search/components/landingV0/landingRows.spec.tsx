@@ -448,7 +448,7 @@ describe('DR-56 rows on the in-person landing', () => {
     __resetDoctorCardLiveFlag();
   });
 
-  it('keeps the page as it is for everyone; our link alone moves the neighbourhoods up (mobile redesign 2026-11-11)', async () => {
+  it('keeps the page as it is for everyone; our link alone moves the neighbourhoods above the doctors (mobile redesign 2026-11-11)', async () => {
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     window.localStorage.clear();
     __resetDoctorCardLiveFlag();
@@ -462,12 +462,16 @@ describe('DR-56 rows on the in-person landing', () => {
 
     window.localStorage.setItem('doctor_card_live', 'stack');
     __resetDoctorCardLiveFlag();
-    renderRows();
-    const onHospitals = await screen.findByTestId('landing-row-hospitals');
-    await waitFor(() => expect(before(screen.getByTestId('landing-row-areas'), onHospitals)).toBe(true));
-    expect(before(screen.getByTestId('landing-rows-first'), screen.getByTestId('landing-row-areas'))).toBe(true);
-    window.localStorage.clear();
-    __resetDoctorCardLiveFlag();
+    try {
+      renderRows();
+      const onHospitals = await screen.findByTestId('landing-row-hospitals');
+      await waitFor(() => expect(before(screen.getByTestId('landing-row-areas'), onHospitals)).toBe(true));
+      // our link: neighbourhoods above the first doctor row (review 2026-11-11, second pass)
+      expect(before(screen.getByTestId('landing-row-areas'), screen.getByTestId('landing-rows-first'))).toBe(true);
+    } finally {
+      window.localStorage.clear();
+      __resetDoctorCardLiveFlag();
+    }
   });
 
   it('says where the visitor’s own doctors are, and only there', async () => {
