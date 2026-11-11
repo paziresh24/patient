@@ -1,9 +1,11 @@
+import { DEFAULT_TOKENS, defaultSmsText, smsPreview } from '../../apis/appointmentNotifications';
+
 /**
  * Minimal pictures at the top of the two cards, so the channel is recognised rather than explained:
  * the app's notification banner dropping in, and a text the doctor receives (incoming, so on the left with its tail
  * at the bottom, like iOS Messages) popping in. Same soft background as the event screen's message preview; white cards on it.
  */
-const FRAME = 'flex h-[92px] items-center overflow-hidden border-b border-black/[0.06] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4';
+const FRAME = 'flex min-h-[92px] items-center py-3 overflow-hidden border-b border-black/[0.06] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4';
 
 // One-time entrance, skipped for users who ask for reduced motion.
 const MOTION = `
@@ -13,6 +15,9 @@ const MOTION = `
 .p24-bubble-in { animation: p24-bubble-in .45s cubic-bezier(.2,.8,.3,1) .35s both; transform-origin: bottom left }
 @media (prefers-reduced-motion: reduce) { .p24-banner-in, .p24-bubble-in { animation: none } }
 `;
+
+// The doctor's own new-appointment text, in the exact shape we send (default text + token lines).
+const DOCTOR_SAMPLE = smsPreview(defaultSmsText('submit-book', 'doctor'), DEFAULT_TOKENS, '');
 
 const Motion = () => <style>{MOTION}</style>;
 
@@ -38,8 +43,8 @@ export const AppBannerPreview = () => (
 export const SmsPreview = () => (
   <div aria-hidden className={`${FRAME} justify-end`}>
     <Motion />
-    <span className="p24-bubble-in max-w-[82%] rounded-[18px] rounded-ee-[5px] bg-white px-3.5 py-2 text-[13px] leading-[19px] text-[#1c1c1e]">
-      علی رضایی برای فردا ساعت ۱۰:۳۰ نوبت گرفت
+    <span className="p24-bubble-in max-w-[82%] rounded-[18px] rounded-ee-[5px] bg-white px-3.5 py-2 text-start text-[13px] leading-[21px] whitespace-pre-line text-[#1c1c1e]">
+      {DOCTOR_SAMPLE}
     </span>
   </div>
 );
