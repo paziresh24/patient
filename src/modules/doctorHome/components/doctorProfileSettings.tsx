@@ -9,7 +9,6 @@ import {
   SettingsBarActionHost,
   SettingsRow,
   SettingsSection,
-  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -66,7 +65,7 @@ import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
 import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
-import { usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
+import { PlusPromoCard, usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
 
 /**
  * Doctor «پروفایل» tab of the new app's floating nav (/_/profile), laid out like Telegram's
@@ -161,7 +160,7 @@ const SCREENS = {
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
   plus: {
-    title: 'اشتراک پلاس',
+    title: 'اشتراک پرو',
     Component: dynamic(() => import('./profileSettings/PlusSubscriptionPanel')) as ComponentType<ScreenProps>,
   },
   rules: {
@@ -170,7 +169,6 @@ const SCREENS = {
   },
 };
 type ScreenId = keyof typeof SCREENS;
-const PlusMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const isScreenId = (value: unknown): value is ScreenId => typeof value === 'string' && value in SCREENS;
 
 const DOCTOR_PROFILE_FRAME_SRC = 'https://providers.paziresh24.com/app/profile';
@@ -702,6 +700,8 @@ export const DoctorProfileSettings = () => {
           {/* a secretary's profile has none of the doctor's own settings: account, payment, chat tools, patient menu */}
           {!acting && (
             <>
+          {/* Like Telegram Premium: its own card above the settings, for everyone — members open it, others are invited. */}
+          {plusSubscription && <PlusPromoCard data={plusSubscription} onClick={() => openScreen('plus')} />}
           <SettingsSection dividers={false}>
             <SettingsRow
               icon={UserRound}
@@ -749,15 +749,6 @@ export const DoctorProfileSettings = () => {
               subtitle="حساب بانکی و تسویهٔ خودکار"
               onClick={() => openScreen('payment')}
             />
-            {plusSubscription?.subscription && (
-              <SettingsRow
-                icon={PlusMarkIcon}
-                iconColor="bg-[#fff4d9]"
-                title="اشتراک پلاس"
-                subtitle="مشاهده اشتراک و امکانات پلاس"
-                onClick={() => openScreen('plus')}
-              />
-            )}
           </SettingsSection>
 
           <SettingsSection title="ابزارهای ویزیت" dividers={false}>

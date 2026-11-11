@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { PlusSubscriptionView } from './PlusSubscriptionPanel';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { PlusIntroView, PlusSubscriptionView } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -50,4 +50,37 @@ test('lists what the subscription includes, and nothing when the product shows n
   expect(screen.getByText('ارسال پیامک برای نوبت')).toBeInTheDocument();
   rerender(<PlusSubscriptionView data={data({}, [])} now={now} />);
   expect(screen.queryByText('امکانات شما')).not.toBeInTheDocument();
+});
+
+describe('PlusIntroView (no running subscription)', () => {
+  const intro = (over: Partial<MyPlusSubscription> = {}): MyPlusSubscription => ({
+    active: false,
+    subscription: null,
+    features: [{ title: 'پیام اطلاع‌رسانی نوبت', description: 'ارسال پیامک برای نوبت' }],
+    promo_until: 1797885000,
+    ...over,
+  });
+
+  test('shows what Pro includes and a free-activation button during the free period', () => {
+    const onActivate = jest.fn();
+    render(<PlusIntroView data={intro()} onActivate={onActivate} />);
+    expect(screen.getByText('پذیرش۲۴ پرو')).toBeInTheDocument();
+    expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی رایگان' }));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  test('outside the free period the button asks for the subscription', () => {
+    render(<PlusIntroView data={intro({ promo_until: null })} onActivate={() => {}} />);
+    expect(screen.getByRole('button', { name: 'دریافت اشتراک پرو' })).toBeInTheDocument();
+  });
+
+  test('while activating the button is busy and cannot be tapped again', () => {
+    const onActivate = jest.fn();
+    render(<PlusIntroView data={intro()} onActivate={onActivate} busy />);
+    const button = screen.getByRole('button');
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onActivate).not.toHaveBeenCalled();
+  });
 });

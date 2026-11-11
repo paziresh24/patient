@@ -166,21 +166,24 @@ export type MyPlusSubscription = {
     receipt_id: string | null;
   } | null;
   features: Array<{ title: string; description: string }>;
+  /** End (unix seconds) of the free period while it runs, else null — decides «فعال‌سازی رایگان» vs «دریافت اشتراک». */
+  promo_until?: number | null;
 };
 
 /**
- * The doctor's own Plus subscription (for the «اشتراک پلاس» page and its menu row). Null when Plus can't be reached
- * or the account has none — the page then simply has no row.
+ * The doctor's own Pro (Plus) subscription for the settings row and page. Also answers for someone with none, so the
+ * menu can invite them (the page then shows what Pro includes and an activate button). Null only when the account is
+ * logged out or Plus can't be reached — the row is then simply not shown.
  */
 export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | null> {
   try {
     const sdk = (await ensurePlusHostReady()) as PlusSdk & {
       getStatus?: () => Promise<{ active?: boolean; customerId?: string }>;
-      getProduct?: () => Promise<{ id: string }>;
+      getProduct?: () => Promise<{ id: string; metadata?: Record<string, string> }>;
     };
     if (!sdk.getStatus || !sdk.getProduct) return null;
     const status = await sdk.getStatus();
-    if (!status.active || !status.customerId) return null;
+    if (!status.customerId) return null;
     const product = await sdk.getProduct();
     const base = PLUS_BASE_URL.replace(/\/$/, '');
     const response = await fetch(
@@ -189,7 +192,9 @@ export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | nu
     );
     if (!response.ok) return null;
     const data = (await response.json()) as MyPlusSubscription;
-    return data?.active ? data : null;
+    if (!data || typeof data.active !== 'boolean') return null;
+    const until = Number(product.metadata?.free_until);
+    return { ...data, promo_until: until && until > Date.now() / 1000 ? until : null };
   } catch {
     return null;
   }
