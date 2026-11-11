@@ -17,39 +17,41 @@ jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEven
 jest.mock('@/common/components/atom/modal', () => () => null);
 jest.mock('../card/card', () => () => null);
 
-describe('ConsultBanner on the server (DR-08 §۱۸ — it is an LCP candidate)', () => {
-  it('is in the server-rendered HTML with the marker the e2e SSR guard looks for', () => {
-    const html = renderToString(<ConsultBanner />);
-    expect(html).toContain('data-testid="consult-banner"');
-    expect(html).toContain('گفتگوی فوری با پزشک در ۲ دقیقه');
-    // no close button since 2026-11-09 (owner): the bar cannot be hidden
-    expect(html).not.toContain('aria-label="بستن"');
-  });
-});
+const now = Date.now();
+const abEnv = {
+  CONSULT_BAR_FULL_PCT: '50',
+  CONSULT_BAR_AB_START: new Date(now - 3_600_000).toISOString(),
+  CONSULT_BAR_AB_END: new Date(now + 3_600_000).toISOString(),
+};
 
-describe('ConsultBanner on the server during the consult-bar A/B (owner 2026-11-11)', () => {
+describe('ConsultBanner on the server (DR-08 §۱۸ — it is an LCP candidate)', () => {
   afterEach(() => {
     mockEnv = {};
   });
 
-  it('env off: only today’s bar, no old bar, no pre-paint script', () => {
+  it('is the full (pre-!647) bar in the server-rendered HTML, with the marker the e2e SSR guard looks for (owner 2026-11-11)', () => {
     const html = renderToString(<ConsultBanner />);
-    expect(html).not.toContain('consult-banner-full');
-    expect(html).not.toContain('<script');
-    expect(html).not.toContain('data-consult-bar-variant');
+    expect(html.match(/data-testid="consult-banner"/g)).toHaveLength(1);
+    expect(html).toContain('همین الان با پزشک متخصص');
+    expect(html).toContain('گفت‌وگو با پزشک');
+    expect(html).toContain('alt="ویزیت آنلاین"');
+    // the slim bar of 2026-10-31 is gone
+    expect(html).not.toContain('گفتگوی فوری با پزشک در ۲ دقیقه');
+    // no close button since 2026-11-09 (owner): the bar cannot be hidden
+    expect(html).not.toContain('aria-label="بستن"');
   });
 
-  it('env on: both bars in the shared HTML (the CDN serves one copy to both arms), the CSS that hides one, and the script that picks it before paint', () => {
-    mockEnv = { CONSULT_BAR_FULL_PCT: '50', CONSULT_BAR_AB_START: '2026-11-12T10:00:00+03:30', CONSULT_BAR_AB_END: '2026-11-12T11:00:00+03:30' };
+  it('carries no A/B machinery: no pre-paint script, no CSS switch, no arm attributes', () => {
     const html = renderToString(<ConsultBanner />);
-    expect(html).toContain('data-testid="consult-banner"');
-    expect(html).toContain('data-testid="consult-banner-full"');
-    expect(html).toContain('همین الان با پزشک متخصص');
-    expect(html).toContain('<script');
-    expect(html).toContain('data-consult-bar');
-    // the old bar is hidden unless the browser put this page in the full arm: no flash of it for anyone else
-    expect(html).toMatch(/html:not\(\[data-consult-bar=full\]\) \[data-consult-bar-variant=full\]\{display:none!important\}/);
-    // the script comes before both bars, so the arm is set before they are painted
-    expect(html.indexOf('<script')).toBeLessThan(html.indexOf('consult-banner-full'));
+    expect(html).not.toContain('<script');
+    expect(html).not.toContain('<style');
+    expect(html).not.toContain('data-consult-bar');
+    expect(html).not.toContain('consult-banner-full');
+  });
+
+  it('ignores the A/B env vars while they are still set in gitops: the same HTML as without them', () => {
+    const plain = renderToString(<ConsultBanner />);
+    mockEnv = abEnv;
+    expect(renderToString(<ConsultBanner />)).toBe(plain);
   });
 });

@@ -265,12 +265,6 @@ const nextConfig = {
     // Home search-box hint experiment (ghane, owner 2026-10-31): share (0..100) of web visitors with a terminal_id
     // who enter the 3-arm split (today's hint / «جستجو در پذیرش۲۴» / rotating examples). Unset or invalid ⇒ 0 (off).
     SEARCH_HOME_HINT_PERCENT: process.env.SEARCH_HOME_HINT_PERCENT,
-    // Consult-bar A/B (owner 2026-11-11; src/modules/search/components/consultBanner/consultBarExperiment.ts): share
-    // 0..100 of terminals that see the pre-2026-10-31 bar, inside [START, END) (ISO with offset, or epoch s/ms; ≤ 7 days).
-    // Any of the three unset or invalid ⇒ off, page exactly as today. Read at process start ⇒ restart, no rebuild.
-    CONSULT_BAR_FULL_PCT: process.env.CONSULT_BAR_FULL_PCT,
-    CONSULT_BAR_AB_START: process.env.CONSULT_BAR_AB_START,
-    CONSULT_BAR_AB_END: process.env.CONSULT_BAR_AB_END,
     GROWTHBOOK_API_HOST: process.env.GROWTHBOOK_API_HOST,
     GROWTHBOOK_CLIENT_KEY: process.env.GROWTHBOOK_CLIENT_KEY,
     FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
