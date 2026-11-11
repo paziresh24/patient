@@ -530,7 +530,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
   const UNKNOWN = 'نامشخص';
   // محمد 2026-11-09: «اگر پزشک انلاین و اماده مشاوره بود هم فقط همین جمله رو باید بنویسی بدون اخرین بازدید».
-  const LIVE = 'آنلاین و آماده مشاوره';
+  // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
+  const isStack = variant === 'stack';
+  const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
   const onlineTime = props.inPersonView
     ? null
     : props.presence?.presence?.online
@@ -551,6 +553,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const avatar = realAvatar(props.avatarSrc);
   const isExpert = isExpertName(props.avatarAltText, props.url?.title, slug);
   const name = isExpert && props.title ? `${props.title} (کارشناس)` : props.title;
+  // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
+  // like the site's own weight classes (globals.css), the variable font's axis is set too, so no inherited weight wins.
+  const nameWeight = isStack ? "font-[750] [font-variation-settings:'wght'_750]" : 'font-extrabold';
 
   // حالتِ ۴: آدرسِ داخلِ کادر نامِ بیمارستان است
   const hospital = kind === 'hospital' ? inPersonCenters(props.centers)[0] : undefined;
@@ -888,7 +893,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-lg px-3 py-2.5 border border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-lg ${
+        isStack ? 'px-[11px] py-[9px] border-2' : 'px-3 py-2.5 border'
+      } border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -915,7 +922,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(inPerson?.url)}
       {...inPersonClick}
-      className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+      // محمد 2026-11-11 (طرحِ عمودی): رنگِ پس‌زمینه و سایه‌ی «ویزیت حضوری» برداشته شد؛ فقط همین دکمه.
+      className={
+        isStack
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] hover:border-[#8ec5ff] transition-all cursor-pointer group${vppBox}`
+          : `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`
+      }
     >
       {inPersonTap}
       <div className="flex items-center justify-between gap-2">
@@ -1189,7 +1201,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <div
               className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                 props.avatarVerifiedTick
-                  ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
+                  ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                   : 'border border-[#e2e8f0] bg-[#f8fafc]'
               }`}
             >
@@ -1212,7 +1224,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
             {props.avatarVerifiedTick && (
-              <span className="absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full bg-[#2b7fff] text-white flex items-center justify-center border-2 border-white">
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"
@@ -1242,7 +1254,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   onClick={() => props.eventTrigger?.('title', props.title ?? '')}
                   className="block min-w-0 shrink max-w-[65%]"
                 >
-                  <h3 className="font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate">{name}</h3>
+                  <h3 className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate`}>{name}</h3>
                 </Link>
                 {traitRow}
               </div>
@@ -1255,7 +1267,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="block"
               >
                 {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
-                <h3 className={`font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`}>
+                <h3 className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`}>
                   {name}
                 </h3>
               </Link>
