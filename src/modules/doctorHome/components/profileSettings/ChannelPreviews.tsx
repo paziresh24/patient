@@ -1,32 +1,46 @@
 /**
- * Two tiny pictures that tell the channels apart without any explanatory text (Apple's notification settings show
- * what an alert looks like; Apple's Messages marks SMS in green): an app banner on the phone's screen, and a text
- * message in the phone's SMS app.
+ * Two matched pictures that tell the channels apart without any explanatory text (Apple shows what an alert looks
+ * like; Apple's Messages marks SMS in green): the app's banner on the lock screen, and a text in the SMS app. Same
+ * height, full width at the top of their card.
  */
+/** The app's icon drawn in its own colours (the PNG carries a white margin that shows at small sizes). */
+const AppIcon = ({ size }: { size: number }) => (
+  <span
+    className="flex shrink-0 items-center justify-center rounded-[24%] bg-[#3d3f86] font-black text-white"
+    style={{ width: size, height: size, fontSize: size * 0.4 }}
+  >
+    24
+  </span>
+);
+
+const FRAME = "relative mb-1 h-[132px] overflow-hidden border-b border-black/[0.06]";
+
 export const AppBannerPreview = () => (
-  <div aria-hidden className="mx-4 mt-3 overflow-hidden rounded-[14px] bg-[linear-gradient(135deg,#cfd9f7_0%,#e6dcf5_55%,#f6e2ea_100%)] px-3 pb-3 pt-2.5">
-    <div className="mb-2 text-center text-[11px] font-semibold tracking-wide text-[#1c1c1e]/55">۹:۴۱</div>
-    <div className="flex items-center gap-2.5 rounded-[14px] bg-white/80 px-2.5 py-2 shadow-[0_4px_14px_-6px_rgba(0,0,0,0.25)] backdrop-blur">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-primary text-[12px] font-black text-white">۲۴</span>
+  <div aria-hidden className={`${FRAME} bg-[linear-gradient(160deg,#9fb5f0_0%,#c7b5ec_50%,#efc3d6_100%)]`}>
+    <div className="pt-3 text-center text-[30px] font-light leading-9 tracking-tight text-white/95">۹:۴۱</div>
+    <div className="absolute inset-x-4 bottom-3.5 flex items-center gap-2.5 rounded-[16px] bg-white/75 px-3 py-2.5 shadow-[0_6px_18px_-8px_rgba(40,30,90,0.45)] backdrop-blur-md">
+      <AppIcon size={34} />
       <span className="min-w-0 flex-1 text-start">
-        <span className="flex items-center justify-between text-[11.5px]">
+        <span className="flex items-center justify-between text-[12px]">
           <span className="font-bold text-[#1c1c1e]">پذیرش۲۴</span>
-          <span className="text-[#8e8e93]">الان</span>
+          <span className="text-[#6e6e73]">الان</span>
         </span>
-        <span className="block truncate text-[12.5px] leading-5 text-[#1c1c1e]">نوبت جدید ثبت شد</span>
+        <span className="block truncate text-[13px] leading-5 text-[#1c1c1e]">نوبت جدید ثبت شد</span>
       </span>
     </div>
   </div>
 );
 
 export const SmsPreview = () => (
-  <div aria-hidden className="mx-4 mb-1 mt-2 overflow-hidden rounded-[14px] bg-[#f2f2f7] px-3 pb-3 pt-2.5">
-    <div className="flex flex-col items-center gap-0.5 pb-2">
-      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b9bcc4] text-[10px] font-bold text-white">۲۴</span>
-      <span className="text-[10.5px] text-[#6e6e73]">پذیرش۲۴</span>
+  <div aria-hidden className={`${FRAME} bg-[#fbfbfd]`}>
+    <div className="flex flex-col items-center gap-1 border-b border-black/[0.06] bg-[#f7f7f9] pb-2 pt-3">
+      <AppIcon size={30} />
+      <span className="text-[11px] font-medium text-[#1c1c1e]">پذیرش۲۴</span>
     </div>
-    <div className="flex justify-start">
-      <span className="max-w-[80%] rounded-[16px] rounded-ss-[4px] bg-[#34c759] px-3 py-1.5 text-[12.5px] leading-5 text-white">نوبت شما با موفقیت ثبت شد</span>
+    <div className="flex px-4 pt-3">
+      <span className="max-w-[80%] rounded-[18px] rounded-ss-[5px] bg-[#34c759] px-3.5 py-2 text-[13px] leading-5 text-white">
+        نوبت شما با موفقیت ثبت شد
+      </span>
     </div>
   </div>
 );
