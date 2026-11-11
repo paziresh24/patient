@@ -834,7 +834,8 @@ export default function VoiceCallProvider({ children }) {
       stopRingtone();
       clearRingTimer();
       disconnectRoom();
-      update(IDLE);
+      // the same call comes back: its timer and the phone's speaker route carry over (stateForCall keeps them)
+      update((prev) => ({ ...IDLE, call: prev.call, startedAt: prev.startedAt, speaker: prev.speaker }));
       checkActive({ autoRejoin: true });
     };
     window.addEventListener("beforeunload", onBeforeUnload);
