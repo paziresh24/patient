@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { LandingRows, TrustLine } from './landingRows';
 import { blockPosition, landingBlocks, TRUST_ACTIVE } from './landingContent';
+import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 
 const sendEvent = jest.fn();
 const calls: { route: string; query: Record<string, string> }[] = [];
@@ -43,6 +44,8 @@ jest.mock('.plasmic/ProductCard', () => ({
       data-actions={(p.actionButtons ?? []).map((b: any) => `${b.title}${b.outline ? '(outline)' : ''}`).join('|')}
       data-price={p.price ?? ''}
       data-address={p.address ?? ''}
+      data-design={p.cardDesign ?? ''}
+      data-slug={p.slug ?? ''}
     >
       {p.title}
     </a>
@@ -411,6 +414,38 @@ describe('DR-56 rows on the in-person landing', () => {
     fireEvent.click(screen.getByText('دکتر g2'));
     const click = sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'landing_item_click');
     expect(click.event.cta).toBe('outline');
+  });
+
+  it('design 2 of the new card only in a browser that opened our preview link; everyone else gets today’s card untouched', async () => {
+    user = { isLogin: false, info: {} };
+    const withSlug = (route: string, query: Record<string, string>) => {
+      const res = defaultResponder(route, query);
+      res.search?.result?.forEach((d: any) => d.url?.startsWith?.('/dr/') && (d.slug = d.id));
+      return res;
+    };
+    responder = withSlug;
+    window.localStorage.clear();
+    __resetDoctorCardV2Flag();
+    __resetDoctorCardLiveFlag();
+    const off = renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    const g2Off = screen.getByText('دکتر g2');
+    expect(g2Off.getAttribute('data-design')).toBe('');
+    expect(g2Off.getAttribute('data-slug')).toBe('');
+    expect(g2Off.getAttribute('data-actions')).toBe('ویزیت آنلاین|دریافت نوبت(outline)');
+    off.unmount();
+
+    window.localStorage.setItem('doctor_card_live', 'stack');
+    __resetDoctorCardLiveFlag();
+    renderRows();
+    await screen.findByTestId('landing-row-recommended_gp');
+    await waitFor(() => expect(screen.getByText('دکتر g2').getAttribute('data-design')).toBe('stack'));
+    const g2 = screen.getByText('دکتر g2');
+    expect(g2.getAttribute('data-slug')).toBe('g2');
+    // the search list's own buttons, in its order (the new card decides how to show them)
+    expect(g2.getAttribute('data-actions')).toBe('نوبت‌دهی|ویزیت آنلاین');
+    window.localStorage.clear();
+    __resetDoctorCardLiveFlag();
   });
 
   it('says where the visitor’s own doctors are, and only there', async () => {
