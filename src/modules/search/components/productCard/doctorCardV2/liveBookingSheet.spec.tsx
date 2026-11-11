@@ -209,3 +209,56 @@ describe('live card: «انتخاب مرکز درمانی» sheet (Mr. Ghane Boo
     expect(container.textContent).toContain(long);
   });
 });
+
+describe('live card: leaving for booking leaves a clean Back (owner 2026-11-11)', () => {
+  afterEach(() => {
+    require('@/modules/booking/utils/fromSearchCard').clearFromSearchCard();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('a centre chosen in the phone sheet replaces the sheet entry (Back goes straight to the results, no jump)', async () => {
+    mockCenters.mockResolvedValue([
+      { id: 'c1', name: 'مطب یک' },
+      { id: 'c2', name: 'بیمارستان دو' },
+    ]);
+    mockServices.mockResolvedValue([]);
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => Promise.resolve(true));
+    const replace = jest.spyOn(Router, 'replace').mockImplementation(() => Promise.resolve(true));
+    const { container } = render(<DoctorCardV2 {...props} />);
+    await act(async () => {
+      fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+    });
+    const sheet = await screen.findByTestId('vpp-centers');
+    // the real phone sheet (useSheetHistory) sits on its own history entry
+    window.history.pushState({ __p24sheets: 1 }, '', '/s/tehran/?sheets=vpp-centers');
+    await act(async () => {
+      fireEvent.click(within(sheet).getByText('بیمارستان دو'));
+    });
+    expect(replace).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}?centerId=c2`);
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
+    replace.mockRestore();
+  });
+
+  it('every way to the booking page marks it as reached from the search card (for that doctor)', async () => {
+    const { cameFromSearchCard } = require('@/modules/booking/utils/fromSearchCard');
+    const Router = require('next/router').default;
+    const push = jest.spyOn(Router, 'push').mockImplementation(() => Promise.resolve(true));
+    for (const centers of [[{ id: 'c1', name: 'مطب یک' }], [], null]) {
+      require('@/modules/booking/utils/fromSearchCard').clearFromSearchCard();
+      if (centers === null) mockCenters.mockRejectedValue(new Error('500'));
+      else mockCenters.mockResolvedValue(centers);
+      mockServices.mockResolvedValue([]);
+      const { container, unmount } = render(<DoctorCardV2 {...props} />);
+      expect(cameFromSearchCard('دکتر-چندمرکزی')).toBe(false);
+      await act(async () => {
+        fireEvent.click(within(container.querySelector('.vpp-box') as HTMLElement).getByText('ویزیت حضوری'));
+      });
+      expect(cameFromSearchCard('دکتر-چندمرکزی')).toBe(true);
+      expect(cameFromSearchCard('دکتر-دیگر')).toBe(false);
+      unmount();
+    }
+    push.mockRestore();
+  });
+});

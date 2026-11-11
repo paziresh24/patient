@@ -27,6 +27,7 @@ import Text from '@/common/components/atom/text/text';
 import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { CENTERS } from '@/common/types/centers';
+import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'visit_price_preview';
@@ -481,7 +482,13 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
   const go = async (s: string, c: TapCenter) => {
     setBusy(true);
     try {
-      await Router.push(await bookingHref(s, c));
+      const href = await bookingHref(s, c);
+      markFromSearchCard(s);
+      // Chosen in the sheet on a phone: the sheet's own history entry (`?sheets=vpp-centers`) becomes the booking page, so
+      // Back goes straight to the results where they were. Left behind (push), that entry sat between the two and Back
+      // sometimes landed on it — the list jumped up (owner 2026-11-11: «بک زدیم یکم اسکرول صفحه نتایج سرچ میره بالا»).
+      const onSheetEntry = (new URLSearchParams(window.location.search).get('sheets') ?? '').split(',').includes('vpp-centers');
+      await (onSheetEntry ? Router.replace(href) : Router.push(href));
     } catch {
       // the navigation threw (a cancelled one resolves false and fires routeChangeError instead): the sheet works again
       setBusy(false);
@@ -546,7 +553,10 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
         return to;
       };
       // no centre read (or the request failed): the booking page asks for the centre itself — never a dead tap
-      if (list.length === 0) return void leave(Router.push(`/booking/${encodeURIComponent(s)}`));
+      if (list.length === 0) {
+        markFromSearchCard(s);
+        return void leave(Router.push(`/booking/${encodeURIComponent(s)}`));
+      }
       if (list.length === 1) return void leave(go(s, list[0]));
       lock(false);
       setCenters(list);

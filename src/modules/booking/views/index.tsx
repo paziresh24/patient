@@ -114,6 +114,7 @@ import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
 import { useBookingOpeningFlag } from '../functions/bookingOpeningFlag';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
+import { leaveFullDoctor } from '../utils/fromSearchCard';
 
 // opening countdown (flag `booking-opening-countdown`): only flagged doctors' pages ever load these
 const BookingOpeningPanel = dynamic(() => import('../components/bookingOpening/bookingOpeningPanel'), { ssr: false });
@@ -1399,7 +1400,8 @@ const BookingSteps = (props: BookingStepsProps) => {
         {...recommendModalProps}
         onClose={() => {
           recommendModalProps.onClose();
-          router.replace(`/dr/${slug}`);
+          // reached from the search card: back to the results; from the profile or a direct link: the profile, as before
+          leaveFullDoctor(slug, () => router.replace(`/dr/${slug}`));
         }}
         bodyClassName="bg-slate-100"
         className="bg-slate-100"
