@@ -50,6 +50,7 @@ import {
 import { LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { BLEED, BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
+import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -225,7 +226,8 @@ export const LandingV0Top = () => {
   const preview = !!useDoctorCardLiveFlag();
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
-  const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean }[]>([]);
+  const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
+  const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
     if (!preview) return;
     try {
@@ -241,7 +243,12 @@ export const LandingV0Top = () => {
           return true;
         })
         .slice(0, 4)
-        .map(item => ({ name: String(item.name).trim(), url: typeof item.url === 'string' ? item.url : null, absolute_url: !!item.absolute_url }));
+        .map(item => ({
+          name: String(item.name).trim(),
+          url: typeof item.url === 'string' ? item.url : null,
+          absolute_url: !!item.absolute_url,
+          image: typeof item.image === 'string' && /^https:\/\//.test(item.image) ? item.image : null,
+        }));
       setRecent(list);
     } catch {
       // storage blocked or a broken value: no box
@@ -576,22 +583,57 @@ export const LandingV0Top = () => {
           last searches from this browser, nothing guessed. Absent for a first visit. */}
       {preview && recent.length > 0 && (
         <Impression ctx={ctx} blockId="recent_searches" position={0}>
-          <ItemsBox
-            title="جستجوهای اخیر شما"
-            items={recent.map((item, i) => ({
-              id: `${item.name}-${i}`,
-              label: item.name,
-              href:
-                item.url && /^\/(?![/\\])/.test(item.url) && !item.absolute_url
-                  ? item.url
-                  : landingUrl(base, { text: item.name, ...consultParams }, 'recent_searches', i + 1),
-            }))}
-            kind="chips"
-            noAll
-            testId="landing-recent"
-            className={BLEED}
-            onItem={clickOf('recent_searches', 'recent')}
-          />
+          {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
+          <div className="flex flex-col space-y-2" data-testid="landing-recent">
+            <div className="flex items-center justify-between px-1">
+              <Text fontSize="sm" fontWeight="bold" className="text-slate-700">
+                جستجوهای اخیر شما
+              </Text>
+              <button
+                type="button"
+                className="text-xs font-medium text-slate-500"
+                data-testid="landing-recent-clear"
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem('history');
+                  } catch {
+                    // storage blocked: the strip just goes
+                  }
+                  setRecent([]);
+                  track('landing_item_click', { ...ctx, block_id: 'recent_searches', item_type: 'clear', item_id: 'clear' });
+                }}
+              >
+                پاک کردن
+              </button>
+            </div>
+            <div className="flex pb-1 overflow-x-auto no-scroll space-s-2">
+              {recent.map((item, i) => {
+                const own = !!item.url && /^\/(?![/\\])/.test(item.url) && !item.absolute_url;
+                const href = own ? String(item.url) : landingUrl(base, { text: item.name, ...consultParams }, 'recent_searches', i + 1);
+                const doctor = own && String(item.url).startsWith('/dr/') && !!item.image;
+                return (
+                  <Link
+                    key={`${item.name}-${i}`}
+                    href={href}
+                    shallow={!doctor}
+                    scroll
+                    onClick={() => clickOf('recent_searches', doctor ? 'doctor' : 'recent')({ id: item.name, label: item.name, href }, i + 1, false)}
+                    className="inline-flex items-center gap-1.5 py-1.5 bg-white border rounded-full shrink-0 ps-1.5 pe-3 border-slate-200 text-slate-700"
+                  >
+                    {doctor ? (
+                      <img src={String(item.image)} alt="" width={22} height={22} loading="lazy" className="object-cover rounded-full w-[22px] h-[22px]" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 ms-0.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" strokeLinecap="round" />
+                      </svg>
+                    )}
+                    <span className="text-sm whitespace-nowrap">{item.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         </Impression>
       )}
 
@@ -608,9 +650,28 @@ export const LandingV0Top = () => {
           className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
           chipClass="!bg-white !text-slate-700"
           onItem={clickOf('symptom', 'symptom')}
+          onTap={
+            preview
+              ? item => {
+                  setTriage({ symptom: item.label, href: item.href });
+                  return true;
+                }
+              : undefined
+          }
           onOpenAll={expandOf('symptom')}
         />
       </Impression>
+      {preview && triage && (
+        <TriageSheet
+          symptom={triage.symptom}
+          href={triage.href}
+          route={national ? 'ir' : citySlug}
+          cityName={national ? '' : cityName}
+          ctx={ctx}
+          online={isConsult}
+          onClosed={() => setTriage(null)}
+        />
+      )}
 
       {!preview && specialtiesBox}
 

@@ -20,7 +20,7 @@ export const BLEED =
   '[&_[data-testid=landing-scroller]]:-mx-4 [&_[data-testid=landing-scroller]]:px-4 [&_[data-testid=landing-scroller]]:scroll-px-4 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
 /** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
-const SHEET_CLOSE_MS = 350;
+export const SHEET_CLOSE_MS = 350;
 
 /**
  * One box per block, its «مشاهدهٔ همه» inside the box's own header (owner, 2026-10-29: on desktop a bare «همه»
@@ -296,6 +296,7 @@ export const ItemsBox = ({
   openSignal = 0,
   bare = false,
   noAll = false,
+  onTap,
   onItem,
   onOpenAll,
 }: {
@@ -305,6 +306,8 @@ export const ItemsBox = ({
   bare?: boolean;
   /** A short list shown whole: no «مشاهده همه» (the sheet would repeat it). */
   noAll?: boolean;
+  /** A tap on the strip handled on the page (true: the link is not followed; the href stays for crawlers). */
+  onTap?: (item: BoxItem) => boolean;
   rows?: 1 | 2;
   /** How many the strip shows; the sheet always has them all. */
   visible?: number;
@@ -338,7 +341,12 @@ export const ItemsBox = ({
     >
       {kind === 'list' ? (
         <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
+          {strip.map((item, i) =>
+            one(kind, chipClass, item, event => {
+              onItem(item, i + 1, false);
+              if (onTap?.(item)) event.preventDefault();
+            }),
+          )}
         </div>
       ) : (
         <Scroller
@@ -351,7 +359,12 @@ export const ItemsBox = ({
               : 'flex pb-1 overflow-x-auto no-scroll space-s-2'
           }
         >
-          {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
+          {strip.map((item, i) =>
+            one(kind, chipClass, item, event => {
+              onItem(item, i + 1, false);
+              if (onTap?.(item)) event.preventDefault();
+            }),
+          )}
         </Scroller>
       )}
       <ItemsSheet
