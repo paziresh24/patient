@@ -35,7 +35,8 @@ export const samanDoctorAvailabilityStatus = async (slug: string) => {
 
 /**
  * Saman's clock for the opening countdown (modules/booking/hooks/useBookingOpening). Only read there; cross-origin
- * the header is visible only if Saman lists it in Access-Control-Expose-Headers (today it does not → device clock).
+ * the header is visible because Saman lists `Date, Age` in Access-Control-Expose-Headers (platform-gitops !3382);
+ * without it the countdown falls back to the device clock.
  */
 export const readSamanServerDate = () => lastServerDate;
 
