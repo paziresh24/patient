@@ -11,8 +11,7 @@ import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
-import type { OutlineGlyph } from '../mobileFilterSheet/specialtyExtraIcons';
-import { getSpecialtyGlyph } from '../mobileFilterSheet/specialtyLineIcon';
+import { getSpecialtyLineIcon } from '../mobileFilterSheet/specialtyLineIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
@@ -32,8 +31,8 @@ export interface FilterProps {
   title?: string;
   type?: string;
   icon?: ReactNode;
-  /** an outline glyph for this chip (the chosen specialty's) instead of the standard one */
-  iconGlyph?: OutlineGlyph;
+  /** an outline picture for this chip (the chosen specialty's) instead of the standard glyph */
+  iconMask?: string;
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
@@ -59,7 +58,7 @@ const changedTitles: { [key: string]: string } = {
 
 /** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, isActive, opens, iconGlyph } = props;
+  const { handleClick = () => {}, removable, name, title, isActive, opens, iconMask } = props;
   const { removeFilter } = useFilterChange();
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
@@ -74,7 +73,7 @@ const ModernChip = (props: FilterProps) => {
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      <FilterIcon name={name} glyph={iconGlyph} size="sm" className={isActive ? '!text-primary' : undefined} />
+      <FilterIcon name={name} maskSrc={iconMask} size="sm" className={isActive ? '!text-primary' : undefined} />
       <span>{title}</span>
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
@@ -269,7 +268,7 @@ export const MobileRowFilter = () => {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
       handleClick: handleOpenCategoryModal,
-      iconGlyph: getSpecialtyGlyph(selectedCategory?.url),
+      iconMask: getSpecialtyLineIcon(selectedCategory?.url),
       name: 'category',
     };
 

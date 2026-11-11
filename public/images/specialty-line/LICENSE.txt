@@ -1,0 +1,6 @@
+Specialty outline icons (24x24 grid, 1.5 stroke, one file per specialty slug).
+- Drawn for Paziresh24: free for use in Paziresh24.
+- Taken from lucide (https://lucide.dev, ISC License): ophthalmology, cardiovascular, internal, surgery, pediatrics,
+  otorhinolaryngology, oncology, laboratory-and-imaging, nutrition, genetics, emergency-medicine, palliative-care, neurology,
+  rehabilitation, corona-virus, pharmacology, sexual-health, beauty.
+- Taken from Tabler Icons (https://tabler.io/icons, MIT License): dental-oral, pulmonology.
