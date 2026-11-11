@@ -1,7 +1,12 @@
 import Error from 'next/error';
+import { Smart404Gate } from '@/modules/smart404/Smart404Gate';
 
 const CustomErrorComponent = (props: any) => {
-  return <Error statusCode={props.statusCode} />;
+  return (
+    <Smart404Gate statusCode={props.statusCode} withLayout>
+      <Error statusCode={props.statusCode} />
+    </Smart404Gate>
+  );
 };
 
 CustomErrorComponent.getInitialProps = async (contextData: any) => {
