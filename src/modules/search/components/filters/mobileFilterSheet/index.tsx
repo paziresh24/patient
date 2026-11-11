@@ -37,7 +37,6 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: Mob
       <SelectedSummary />
       <div>
         <SpecialtyRow onOpen={onOpenSpecialty} />
-        <ResultTypeSection />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
@@ -45,6 +44,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: Mob
         {radios.map((item: any) => (
           <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
         ))}
+        <ResultTypeSection />
         {switches.length > 0 && (
           <section className="pt-2 border-t border-slate-100 divide-y divide-slate-100">
             {switches.map((item: any) => (

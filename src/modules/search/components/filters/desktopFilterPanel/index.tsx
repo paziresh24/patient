@@ -55,13 +55,13 @@ export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void })
       </header>
       <SelectedSummary />
       <div>
-        <ResultTypeSection />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
         {radios.map((item: any) => (
           <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
         ))}
+        <ResultTypeSection />
         {switches.length > 0 && (
           <section className="pt-2 border-t border-slate-100 divide-y divide-slate-100">
             {switches.map((item: any) => (

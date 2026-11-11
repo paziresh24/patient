@@ -184,12 +184,21 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
     expect(handleChange).toHaveBeenCalledWith('freeturn', 'all');
   });
 
-  it('neighbourhood rows keep their link behaviour and have no search box', () => {
+  it('neighbourhood rows keep their link behaviour', () => {
     const onClose = jest.fn();
     render(<MobileFilterSingle name="area" onClose={onClose} />);
-    expect(screen.queryByTestId('option-search')).toBeNull();
     fireEvent.click(screen.getByText('سعادت‌آباد'));
     expect(goTo).toHaveBeenCalledWith('/s/tehran/dermatology/a3/');
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('a long list (neighbourhoods) has a search box that narrows the rows, Persian/Arabic letters alike', () => {
+    render(<MobileFilterSingle name="area" onClose={jest.fn()} />);
+    const input = screen.getByTestId('option-search');
+    fireEvent.change(input, { target: { value: 'سعادت' } });
+    expect(screen.getByText('سعادت‌آباد')).toBeTruthy();
+    expect(screen.queryByText('محله 0')).toBeNull();
+    fireEvent.change(input, { target: { value: 'زززز' } });
+    expect(screen.getByText('موردی پیدا نشد')).toBeTruthy();
   });
 });

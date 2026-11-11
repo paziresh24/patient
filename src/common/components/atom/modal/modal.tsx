@@ -1,3 +1,4 @@
+import * as React from 'react';
 import useSheetHistory from '@/common/hooks/useSheetHistory';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import useResponsive from '@/common/hooks/useResponsive';
@@ -30,9 +31,43 @@ export interface ModalProps {
   nested?: boolean;
 }
 
+/** every scrolled box of a sheet: the ones around its body (up to, not including, the page) and the lists scrolling inside it */
+const scrolledBoxes = (body: HTMLElement | null) => {
+  const out: HTMLElement[] = [];
+  for (let el = body; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (el.scrollTop > 0) out.push(el);
+  }
+  body?.querySelectorAll<HTMLElement>('*').forEach(el => {
+    if (el.scrollTop > 0) out.push(el);
+  });
+  return out;
+};
+
+/**
+ * A row you tap that is replaced by other content (province → its cities) leaves the sheet scrolled to where the old list ended,
+ * so the new list opens at its LAST rows. When the tapped row changed or disappeared, send the scrolled boxes back to the top.
+ * A tap that changes nothing in its own row (a checkbox, a pill) never moves the scroll.
+ */
+const useResetScrollOnListSwap = () =>
+  React.useCallback((e: React.MouseEvent<HTMLElement>) => {
+    const body = e.currentTarget;
+    const target = e.target as HTMLElement;
+    // a Plasmic list row is a plain div, so the tapped element itself is the fallback
+    const row = (target.closest?.('li, a, button, [role="button"], [class*="cursor-pointer"]') as HTMLElement | null) ?? target;
+    if (!row || !scrolledBoxes(body).length) return;
+    const before = row.innerText;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (row.isConnected && row.innerText === before) return;
+        scrolledBoxes(body).forEach(el => (el.scrollTop = 0));
+      }),
+    );
+  }, []);
+
 /** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
 const DesktopModal = (props: ModalProps) => {
   const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noLine, noScroll = false } = props;
+  const resetScroll = useResetScrollOnListSwap();
 
   return (
     <ClientOnlyPortal selector="body">
@@ -66,7 +101,7 @@ const DesktopModal = (props: ModalProps) => {
               {props.dismissible !== false && <CloseIcon onClick={onClose} className="cursor-pointer" />}
             </div>
           )}
-          <div className={classNames('p-5 flex-grow overflow-auto no-scroll', bodyClassName, { 'overflow-visible': noScroll })}>
+          <div onClickCapture={resetScroll} className={classNames('p-5 flex-grow overflow-auto no-scroll', bodyClassName, { 'overflow-visible': noScroll })}>
             {children}
           </div>
         </Transition>
@@ -88,6 +123,7 @@ export const Modal = (props: ModalProps) => {
 
 const MobileModal = (props: ModalProps) => {
   const { title, isOpen, onClose, children, fullScreen, bodyClassName, className, noHeader = false, noScroll = false } = props;
+  const resetScroll = useResetScrollOnListSwap();
 
   return (
     <DsDrawer
@@ -119,6 +155,7 @@ const MobileModal = (props: ModalProps) => {
         </div>
       )}
       <div
+        onClickCapture={resetScroll}
         className={classNames(
           'p-5 flex-grow no-scroll pb-[max(1.25rem,env(safe-area-inset-bottom))]',
           noScroll ? 'overflow-visible' : 'overflow-auto',

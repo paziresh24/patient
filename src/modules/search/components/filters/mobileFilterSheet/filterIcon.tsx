@@ -1,6 +1,6 @@
 import classNames from '@/common/utils/classNames';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowDownUp, Building2, CalendarCheck, CalendarClock, Clock, FileText, GraduationCap, Heart, MapPin, SlidersHorizontal, Smile, Stethoscope, Timer, Users } from 'lucide-react';
+import { ArrowDownUp, CalendarCheck, CalendarClock, Clock, FileText, GraduationCap, Heart, ListFilter, MapPin, SlidersHorizontal, Smile, Stethoscope, Timer, Users } from 'lucide-react';
 
 /**
  * Filter icons: one outline glyph per filter (lucide, same family as the rest of the app), no colour tile.
@@ -13,7 +13,7 @@ const FILTER_ICON: Record<string, LucideIcon> = {
   category: Stethoscope,
   freeturn: CalendarClock,
   area: MapPin,
-  result_type: Building2,
+  result_type: ListFilter,
   gender: Users,
   turn_type: CalendarCheck,
   degree: GraduationCap,

@@ -3,6 +3,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
 import { ReactNode, useMemo, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 
@@ -232,16 +233,53 @@ export const SortSection = ({ onDone }: SectionProps) => {
 };
 
 /** Radio filter as rows (neighbourhood, …): the same items and the same link/click behaviour as the old RadioFilter. */
+const normalize = (v: string) =>
+  v
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[\u200c\s]+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/** A list this long (neighbourhoods: dozens) gets a search box. */
+const SEARCH_FROM = 8;
+
 export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: () => void }) => {
   const { filters: selected, handleChange, goTo } = useFilterChange();
-  const items: any[] = filter.items ?? [];
+  const [q, setQ] = useState('');
+  const all: any[] = filter.items ?? [];
+  const searchable = all.length >= SEARCH_FROM;
+  const items = useMemo(() => (q.trim() ? all.filter(i => normalize(String(i.title ?? '')).includes(normalize(q))) : all), [all, q]);
   const pick = (item: any) => {
     if (item.href) goTo(item.href);
     else handleChange(filter.name, item.value);
     onDone?.();
   };
   return (
-    <ul id={`fs-${filter.name}`} className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
+    <div id={`fs-${filter.name}`}>
+      {searchable && (
+        <div className="relative mb-2">
+          <Search size={17} strokeWidth={1.7} aria-hidden className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            inputMode="search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder={`جستجو در ${filter.title}`}
+            aria-label={`جستجو در ${filter.title}`}
+            data-testid="option-search"
+            className="h-10 w-full rounded-xl bg-slate-100 ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 outline-none focus:bg-white focus:ring-1 focus:ring-primary"
+          />
+          {q && (
+            <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQ('')} className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 active:bg-slate-200">
+              <X size={14} strokeWidth={2.2} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      {items.length === 0 && <p className="py-6 text-center text-sm text-slate-400">موردی پیدا نشد</p>}
+    <ul className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
       {items.map(item => {
         const active = selected?.[filter.name] === item.value;
         return (
@@ -255,6 +293,7 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
         );
       })}
     </ul>
+    </div>
   );
 };
 
@@ -345,34 +384,30 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
 };
 
 /**
- * The same switch filter as before (checked state and handleChange are identical), drawn as a quiet option row instead of an iOS toggle:
- * a round radio-style mark on the left; tapping anywhere on the row selects it and the whole row turns soft primary
- * (tinted rounded background, primary icon, bolder title).
+ * The same switch filter as before (checked state and handleChange are identical), drawn as a checkbox row — a SQUARE box with a tick,
+ * the way Booking.com draws filters you can combine («خوش برخورد» + «محبوب» + …). A round mark would read as «pick one of these».
  */
 const SwitchRow = ({ title, name }: { title: string; name: string }) => {
   const { handleChange, filters } = useFilterChange();
   const on = !!filters[name];
   return (
-    <label
-      className={classNames(
-        'group -mx-2 my-0.5 min-h-[52px] px-2 py-2 flex items-center justify-between gap-3 cursor-pointer select-none rounded-xl transition-colors duration-150',
-        on ? 'bg-primary/10' : 'active:bg-slate-50',
-      )}
-    >
+    <label className="group min-h-[52px] py-2 flex items-center gap-3 cursor-pointer select-none">
       <input type="checkbox" className="peer sr-only" checked={on} onChange={e => handleChange(name, e.target.checked)} />
-      <span className="flex items-center gap-2.5 min-w-0">
-        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
-        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
-      </span>
       <span
         aria-hidden
         className={classNames(
-          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150 group-active:scale-90',
+          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] transition-all duration-150 group-active:scale-90',
           'peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40',
-          on ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
+          on ? 'border-primary bg-primary' : 'border-slate-400 bg-white',
         )}
       >
-        <span className={classNames('h-2 w-2 rounded-full bg-white transition-transform duration-150', on ? 'scale-100' : 'scale-0')} />
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={classNames('transition-transform duration-150', on ? 'scale-100' : 'scale-0')}>
+          <path d="m3 7.4 2.6 2.6L11 4.4" />
+        </svg>
+      </span>
+      <span className="flex min-w-0 flex-1 items-center gap-2.5">
+        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
+        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
       </span>
     </label>
   );

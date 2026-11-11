@@ -42,6 +42,10 @@ export interface FilterProps {
   modern?: boolean;
   /** the chip opens a sheet: shows ▾ so it reads as a button */
   opens?: boolean;
+  /** redesigned look: just the icon, no text (the first «فیلترها» chip, like Booking.com) */
+  iconOnly?: boolean;
+  /** redesigned look: a number on the corner (how many filters are on) */
+  badge?: number;
 }
 
 type FilterItems = {
@@ -58,7 +62,7 @@ const changedTitles: { [key: string]: string } = {
 
 /** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, isActive, opens, iconMask } = props;
+  const { handleClick = () => {}, removable, name, title, isActive, opens, iconMask, iconOnly, badge } = props;
   const { removeFilter } = useFilterChange();
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
@@ -67,14 +71,23 @@ const ModernChip = (props: FilterProps) => {
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
-      className={`shrink-0 h-[34px] ps-3 pe-3 rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      aria-label={iconOnly && typeof title === 'string' ? title : undefined}
+      className={`relative shrink-0 h-[34px] ${iconOnly ? 'w-[34px] justify-center' : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
       <FilterIcon name={name} maskSrc={iconMask} size="sm" className={isActive ? '!text-primary' : undefined} />
-      <span>{title}</span>
+      {iconOnly ? (
+        !!badge && (
+          <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
+            {badge.toLocaleString('fa-IR')}
+          </span>
+        )
+      ) : (
+        <span>{title}</span>
+      )}
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
         <button
@@ -307,8 +320,17 @@ export const MobileRowFilter = () => {
     );
     const all: FilterProps[] = [filterChip, ...dynamicFilters];
     if (!newFilterSheet) return all;
-    // redesigned look only; same chips, same order, same behaviour
-    return all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
+    // redesigned look only: same chips and behaviour, but (like Booking.com) the first chip is just the icon with a count, «نوع نتایج»
+    // goes last, and a «همه فیلترها» chip ends the row
+    const activeCount = dynamicFilters.filter(item => item.isActive && !['sortBy', 'category'].includes(item.name)).length;
+    const modern = all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
+    const [first, ...rest] = modern;
+    return [
+      { ...first, iconOnly: true, badge: activeCount },
+      ...rest.filter(item => item.name !== 'result_type'),
+      ...rest.filter(item => item.name === 'result_type'),
+      { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: handleOpenFiltersModal },
+    ];
   }, [filters, newFilterSheet]);
 
   if (isLanding) {
