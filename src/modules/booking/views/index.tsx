@@ -112,13 +112,16 @@ import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
-import { useBookingOpeningFlag } from '../functions/bookingOpeningFlag';
+import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '../functions/bookingOpeningFlag';
+import { letOpeningCentersInEarly } from '../functions/openingQueue';
+import { useOpeningQueue } from '../hooks/useOpeningQueue';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
 import { leaveFullDoctor } from '../utils/fromSearchCard';
 
 // opening countdown (flag `booking-opening-countdown`): only flagged doctors' pages ever load these
 const BookingOpeningPanel = dynamic(() => import('../components/bookingOpening/bookingOpeningPanel'), { ssr: false });
 const OpeningNotice = dynamic(() => import('../components/bookingOpening/openingNotice'), { ssr: false });
+const OpeningQueuePanel = dynamic(() => import('../components/openingQueue/openingQueuePanel'), { ssr: false });
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -169,8 +172,12 @@ const BookingSteps = (props: BookingStepsProps) => {
   const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
     enabled: !!slug,
   });
-  // «شمارش معکوس باز شدن نوبت‌ها» (functions/bookingOpeningFlag): off = this page behaves exactly as before
-  const openingOn = useBookingOpeningFlag(slug);
+  // «صف باز شدن نوبت‌ها» (functions/openingQueue): off = this page behaves exactly as before
+  const queueFlagOn = useBookingOpeningQueueFlag(slug);
+  // «شمارش معکوس باز شدن نوبت‌ها» (functions/bookingOpeningFlag): off = this page behaves exactly as before.
+  // The queue replaces it where both are on.
+  const countdownFlagOn = useBookingOpeningFlag(slug);
+  const openingOn = countdownFlagOn && !queueFlagOn;
   const doctorCentersQuery = useQuery(
     [ServerStateKeysEnum.DoctorCenters, slug],
     () => getDoctorCenters(slug),
@@ -291,6 +298,16 @@ const BookingSteps = (props: BookingStepsProps) => {
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
   const [step, setStep] = useState<Step>(defaultStep?.step ?? 'SELECT_CENTER');
+  // queue flag on, in-person time step: while the queue service says this center's opening is on, the time step
+  // is the queue (no getFreeTurn at all); otherwise, and when the service cannot be reached, the normal path
+  const openingQueue = useOpeningQueue({
+    enabled: queueFlagOn && step === 'SELECT_TIME' && !!center?.id && center.id !== CENTERS.CONSULT,
+    centerId: center?.id,
+    serviceId: service?.id,
+    userCenterId: service?.user_center_id ?? center?.user_center_id,
+    serverId: center?.server_id,
+  });
+  const queueMode = openingQueue.holdsTimeStep;
   useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
   const inPersonCenterIds = useMemo(
     () => (enrichedCenters ?? []).filter((c: any) => String(c.id) !== CENTERS.CONSULT).map((c: any) => String(c.id)),
@@ -788,7 +805,8 @@ const BookingSteps = (props: BookingStepsProps) => {
   ]);
 
   useEffect(() => {
-    if (step === 'SELECT_TIME') {
+    // the queue holds no turn, so «زمان شما … به پایان رسیده است» has nothing to time
+    if (step === 'SELECT_TIME' && !queueMode) {
       clearTimeout(getTurnTimeout.current);
       getTurnTimeout.current = setTimeout(() => {
         handleOpenTurnTimeOutModal();
@@ -798,7 +816,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     return () => {
       clearTimeout(getTurnTimeout.current);
     };
-  }, [step]);
+  }, [step, queueMode]);
 
   // The inline error holds no turn, so «زمان شما … به پایان رسیده است» must not open over it.
   useEffect(() => {
@@ -922,11 +940,14 @@ const BookingSteps = (props: BookingStepsProps) => {
           }
           data={{
             loading: (isLoading && !profile) || doctorCentersQuery.isLoading,
-            centers: reformattedCentersProperty({
-              centers: enrichedCenters,
-              displayName: profile?.display_name,
-              nowMs: openingOn ? serverNow() : undefined,
-            }),
+            centers: (() => {
+              const reformatted = reformattedCentersProperty({
+                centers: enrichedCenters,
+                displayName: profile?.display_name,
+                nowMs: openingOn || queueFlagOn ? serverNow() : undefined,
+              });
+              return queueFlagOn ? letOpeningCentersInEarly(reformatted, serverNow()) : reformatted;
+            })(),
             doctorName: profile?.display_name,
             isPsychologist: isPsychologistProfile(profile?.expertises),
           }}
@@ -974,7 +995,14 @@ const BookingSteps = (props: BookingStepsProps) => {
           }}
         />
       )}
-      {step === 'SELECT_TIME' && inlineFreeTurnError && localSpecialistsConfig && (
+      {step === 'SELECT_TIME' && queueMode && (
+        <Wrapper
+          title="ثبت در صف نوبت‌دهی"
+          Component={OpeningQueuePanel}
+          data={{ queue: openingQueue, slug, centerName: center?.name }}
+        />
+      )}
+      {step === 'SELECT_TIME' && !queueMode && inlineFreeTurnError && localSpecialistsConfig && (
         <BookingErrorInline
           config={localSpecialistsConfig}
           ownSlug={slug}
@@ -984,7 +1012,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           support={mmdpClinicSupportLink}
         />
       )}
-      {step === 'SELECT_TIME' && openingFlow.notice && (
+      {step === 'SELECT_TIME' && !queueMode && openingFlow.notice && (
         <OpeningNotice
           notice={openingFlow.notice}
           centerId={center?.id}
@@ -992,7 +1020,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           userCenterId={service?.user_center_id ?? center?.user_center_id}
         />
       )}
-      {step === 'SELECT_TIME' && !inlineFreeTurnError && !openingFlow.notice && (
+      {step === 'SELECT_TIME' && !queueMode && !inlineFreeTurnError && !openingFlow.notice && (
         <Wrapper
           title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفت‌وگو' : 'انتخاب زمان نوبت'}
           Component={SelectTimeWrapper}

@@ -1,0 +1,106 @@
+import { digitsEnToFa } from '@persian-tools/persian-tools';
+import type { OpeningQueueTicket, OpeningQueueWindow } from '@/common/apis/services/booking/openingQueue';
+import { CENTERS } from '@/common/types/centers';
+
+/**
+ * Opening queue (flag `booking-opening-queue`): what the time step shows for an in-person center while the
+ * queue service says its opening is on (see common/apis/services/booking/openingQueue.ts).
+ *
+ *   before      entry not open yet: the patient is picked, the button waits for the opening
+ *   open        entry open: one tap enters the picked patient
+ *   closed      entry closed and this account did not enter
+ *   waiting     entered: the result comes at result_at, on this page
+ *   booked      the turn is booked for the locked patient
+ *   not_booked  final: no turn from this opening, and none will come from it later
+ *
+ * Nothing here knows a place, a count of turns or of people: the service never sends them.
+ */
+export type OpeningQueuePhase = 'loading' | 'before' | 'open' | 'closed' | 'waiting' | 'booked' | 'not_booked';
+
+export const openingQueuePhase = ({
+  window,
+  ticket,
+  closedByService,
+  now,
+}: {
+  window?: OpeningQueueWindow | null;
+  ticket?: OpeningQueueTicket | null;
+  /** the service refused an entry as closed (its clock wins over this device's) */
+  closedByService?: boolean;
+  now: number;
+}): OpeningQueuePhase => {
+  if (ticket) return ticket.state;
+  if (closedByService) return 'closed';
+  if (!window) return 'loading';
+  const opensAt = Date.parse(window.opens_at);
+  const closesAt = Date.parse(window.closes_at);
+  if (!Number.isFinite(opensAt) || !Number.isFinite(closesAt)) return 'loading';
+  if (now < opensAt) return 'before';
+  if (now < closesAt) return 'open';
+  return 'closed';
+};
+
+/**
+ * The first result read is spread over this many ms after result_at. The order was fixed at entry, so asking a
+ * few seconds later costs the patient nothing and the reads do not all land on one second.
+ */
+export const RESULT_SPREAD_MS = 6_000;
+/** Next read when the result is not ready yet (or the read failed). */
+export const RESULT_RETRY_MS = 5_000;
+
+/** Stable per ticket (no Math.random): a reload asks at the same moment as before. */
+const spreadOf = (ticketId: string) => {
+  let hash = 0;
+  for (let i = 0; i < ticketId.length; i += 1) hash = (hash * 31 + ticketId.charCodeAt(i)) >>> 0;
+  return hash % RESULT_SPREAD_MS;
+};
+
+export const resultAskAt = (ticket: Pick<OpeningQueueTicket, 'ticket_id' | 'result_at'>) => {
+  const resultAt = Date.parse(ticket.result_at);
+  return (Number.isFinite(resultAt) ? resultAt : 0) + spreadOf(ticket.ticket_id);
+};
+
+const clockFormat = new Intl.DateTimeFormat('fa-IR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tehran' });
+const dayFormat = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' });
+
+/** «۸:۰۲» in Tehran time. */
+export const tehranClock = (at: number | string) => clockFormat.format(new Date(at));
+
+/** «شنبه ۲۳ آبان، ساعت ۱۰:۴۰» in Tehran time. */
+export const tehranDayAndClock = (at: number | string) => `${dayFormat.format(new Date(at))}، ساعت ${tehranClock(at)}`;
+
+/** «۰۱:۲۳» until the opening (whole seconds, never below zero). */
+export const formatUntil = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const pad = (value: number) => `${value}`.padStart(2, '0');
+  return digitsEnToFa(`${pad(Math.floor(total / 60))}:${pad(total % 60)}`);
+};
+
+/** How early before its opening an in-person center can be chosen, so the patient is picked before entry opens. */
+export const QUEUE_EARLY_CHOICE_MS = 60 * 60_000;
+
+/**
+ * Center step, queue flag on: an in-person center whose opening (freeturns_info.available_time) is less than an
+ * hour away is clickable already. The time step then asks the queue service; a center without a queue gets the
+ * same «not open yet» answer as today.
+ */
+export const letOpeningCentersInEarly = <
+  T extends {
+    id?: string;
+    isAvailable?: boolean;
+    isDisable?: boolean;
+    freeturn?: unknown;
+    freeturns_info?: { available_time?: unknown }[];
+  },
+>(
+  centers: T[],
+  nowMs: number,
+): T[] =>
+  centers.map(center => {
+    const opensAt = center.freeturns_info?.[0]?.available_time;
+    if (center.isAvailable !== false || center.isDisable || String(center.id) === CENTERS.CONSULT || typeof opensAt !== 'number')
+      return center;
+    const left = opensAt * 1000 - nowMs;
+    // no «اولین نوبت خالی» on the card: the queue decides which turn, a time here would be a promise
+    return left > 0 && left <= QUEUE_EARLY_CHOICE_MS ? { ...center, isAvailable: true, freeturn: undefined } : center;
+  });

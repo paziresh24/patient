@@ -1,0 +1,80 @@
+import { apiGatewayClient } from '@/common/apis/client';
+import { noteServerDate } from '@/modules/dabbeh/functions/serverClock';
+
+/**
+ * The opening queue of an in-person center (modules/booking/functions/openingQueue.ts). During the doctor's
+ * opening the page never asks for a free turn: the patient enters the queue once, the queue service reads the
+ * doctor's free turns ONCE when entry closes (getFreeTurns), gives them out in the order the entries arrived
+ * and books each one for the patient locked at entry. The page only shows the result.
+ *
+ * What the page is never told: its place, how many turns there are, how many entered.
+ */
+
+export type OpeningQueueWindow = {
+  /** false: no queue for this center now, the page takes the normal path (getFreeTurn) */
+  active: boolean;
+  /** entry opens (ISO) */
+  opens_at: string;
+  /** entry closes (ISO); an entry after it is refused */
+  closes_at: string;
+  /** results are ready (ISO) */
+  result_at: string;
+};
+
+export type OpeningQueueBook = {
+  book_id: string;
+  center_id: string;
+  /** the tracking code on the receipt */
+  ref_id: string;
+  /** unix seconds of the turn */
+  from: number;
+};
+
+export type OpeningQueueTicket = {
+  ticket_id: string;
+  /** booked / not_booked are final: a not_booked ticket never turns into a turn later (cancelled turns are not re-offered) */
+  state: 'waiting' | 'booked' | 'not_booked';
+  /** locked at entry: the turn can only be booked for this person */
+  patient: { id: string; name: string };
+  result_at: string;
+  book?: OpeningQueueBook | null;
+  /** not_booked: the doctor's next opening (ISO), when known */
+  next_opening?: string | null;
+};
+
+export type OpeningQueueParams = {
+  center_id: string;
+  service_id: string;
+  user_center_id: string;
+};
+
+/** The queue's clock is the one the page counts by (same offset store as the dabbeh queue). */
+const noteDate = (headers: Record<string, unknown> | undefined, sentAt: number) =>
+  noteServerDate(typeof headers?.['date'] === 'string' ? (headers['date'] as string) : undefined, sentAt);
+
+/** Same for every visitor of the center: served from the edge cache, never per user. */
+export const getOpeningQueueWindow = async (params: OpeningQueueParams) => {
+  const sentAt = Date.now();
+  const { data, headers } = await apiGatewayClient.get<OpeningQueueWindow>('/booking/v2/opening-queue/window', { params });
+  noteDate(headers as Record<string, unknown>, sentAt);
+  return data;
+};
+
+/** The signed-in account's ticket for this opening of the center, or null. */
+export const getMyOpeningQueueTicket = async (params: OpeningQueueParams) => {
+  const sentAt = Date.now();
+  const { data, headers } = await apiGatewayClient.get<{ ticket: OpeningQueueTicket | null }>('/booking/v2/opening-queue/tickets/mine', {
+    params,
+  });
+  noteDate(headers as Record<string, unknown>, sentAt);
+  return data?.ticket ?? null;
+};
+
+/**
+ * Enters the queue. Idempotent on the service: the same account or the same national code entering again gets
+ * the ticket it already has, with its first arrival time. Refused (409 `closed`) once entry has closed.
+ */
+export const enterOpeningQueue = async (body: OpeningQueueParams & { server_id: string; patient_id: string }) => {
+  const { data } = await apiGatewayClient.post<OpeningQueueTicket>('/booking/v2/opening-queue/tickets', body);
+  return data;
+};
