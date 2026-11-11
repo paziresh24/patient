@@ -12,6 +12,7 @@ import {
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
+import { ChatSmsRow } from './ChatSmsSection';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
@@ -22,7 +23,7 @@ import { CalendarCheck, CalendarClock, CalendarX, Lock, UserCog, MessageSquareTe
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
-import { ProBadge, ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
+import { ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
 import { SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
@@ -158,31 +159,55 @@ export const AppointmentSmsSection = () => {
     <>
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading && (
-        // Telegram's notifications list: one short row per moment, its people as the value; the choices live one
-        // screen deeper. Without Pro a row with nothing on carries a small gold lock and opens the Pro sheet.
-        <SettingsSection
-          dividers={false}
-          title={
-            <span className="inline-flex items-center gap-1.5">
-              پیامک خودکار نوبت {gateOn && pro && <ProBadge />}
-            </span>
-          }
-        >
+        // Telegram's notifications list: the text opens the moment's own screen, the switch after a hairline turns it
+        // on or off right there. Pro moments carry a small gold mark; without Pro the switch opens the Pro sheet.
+        <SettingsSection title="پیامک‌ها" dividers={false}>
+          <ChatSmsRow />
           {EVENT_ORDER.map(event => {
             const card = EVENT_CARD[event];
+            const Icon = card.icon;
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
             const sending = receivers.filter(r => find(event, r.name) >= 0);
-            const rowLocked = locked && sending.length === 0;
+            const on = sending.length > 0;
+            const setAll = (next: boolean) => {
+              if (next) {
+                if (locked) return setUnlock({ event, receiver: 'patient' });
+                return requestToggle(event, 'patient', true);
+              }
+              sending.forEach(r => requestToggle(event, r.name, false));
+            };
             return (
-              <SettingsRow
-                key={event}
-                icon={card.icon}
-                iconColor={eventIcon(event).color}
-                title={card.title}
-                subtitle={sending.length ? sending.map(r => r.short).join('، ') : 'خاموش'}
-                end={rowLocked ? <Lock size={16} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-label="نیاز به اشتراک پرو" /> : undefined}
-                onClick={() => (rowLocked ? setUnlock({ event, receiver: 'patient' }) : openEvent(event))}
-              />
+              <div key={event} className="flex w-full items-center gap-[19px] ps-[18px]">
+                <span
+                  className={classNames(
+                    'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] text-white after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
+                    eventIcon(event).color,
+                  )}
+                >
+                  <Icon size={20} strokeWidth={2.1} className="relative z-[1]" aria-hidden />
+                </span>
+                <span className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 self-stretch pe-4">
+                  <button
+                    type="button"
+                    onClick={() => (locked && !on ? setUnlock({ event, receiver: 'patient' }) : openEvent(event))}
+                    className="min-w-0 flex-1 py-1.5 text-start active:opacity-60"
+                  >
+                    <span className="flex items-center gap-1 text-[15px] leading-[23px] text-[#222]">
+                      {card.title}
+                      {gateOn && (
+                        <svg viewBox="0 0 24 24" width={12} height={12} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
+                          <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="mt-1 block truncate text-[12.5px] leading-[19px] text-[#767c86]">
+                      {on ? sending.map(r => r.short).join('، ') : 'خاموش'}
+                    </span>
+                  </button>
+                  <span aria-hidden className="h-7 w-px shrink-0 bg-black/[0.1]" />
+                  <RowSwitch checked={on} label={`پیامک ${card.title}`} onChange={setAll} />
+                </span>
+              </div>
             );
           })}
         </SettingsSection>

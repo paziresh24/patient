@@ -15,7 +15,6 @@ import { useEffect, useState } from 'react';
 import { syncNotificationPrefs } from '../../utils/settingsSyncHandlers';
 import { useNativePushPrompt } from '../../hooks/useNativePushPrompt';
 import { AppointmentSmsSection } from './AppointmentSms';
-import { ChatSmsSection } from './ChatSmsSection';
 import { canOpenNativePushSettings, isNativePushCapable, isNativePushEnabled, nativePushSettingsUrl } from '../../utils/nativePush';
 
 
@@ -129,8 +128,6 @@ export const NotificationsPanel = () => {
           </SettingsSection>
         </>
       )}
-
-      <ChatSmsSection />
 
       <AppointmentSmsSection />
     </div>

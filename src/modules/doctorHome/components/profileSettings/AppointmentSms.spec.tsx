@@ -85,6 +85,26 @@ test('the list has one row per moment with who gets it; its screen shows the tex
   expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'delete-book' } }, undefined, { shallow: true, scroll: false });
 });
 
+test('the switch on a row turns that moment on for the patient, or off for everyone, without leaving the list', async () => {
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+  await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
+  expect(screen.getByLabelText('پیامک لغو نوبت')).toBeChecked();
+  fireEvent.click(screen.getByLabelText('پیامک لغو نوبت'));
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
+  expect(mockPush).not.toHaveBeenCalled();
+}, 10000);
+
+test('without Pro the row switch opens the Pro sheet instead of switching on', async () => {
+  mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
+  renderSection();
+  await screen.findByText('یادآوری پیش از نوبت');
+  await waitFor(() => expect(screen.getAllByLabelText('امکان پرو').length).toBe(3));
+  fireEvent.click(screen.getByLabelText('پیامک ثبت نوبت'));
+  expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
+  expect(mockSave).not.toHaveBeenCalled();
+});
+
 test('a moment\'s screen: the message as a bubble, a switch per person, a reminder only for the patient', async () => {
   mockQuery = { smsEvent: 'delete-book' };
   renderSection();
@@ -293,9 +313,9 @@ describe('without Pro', () => {
     mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
   });
 
-  test('a row with nothing on carries a lock and opens the Pro sheet; nothing is switched on', async () => {
+  test('tapping a moment with nothing on opens the Pro sheet; nothing is switched on', async () => {
     renderSection();
-    expect(await screen.findByText('پرو')).toBeInTheDocument();
+    expect((await screen.findAllByLabelText('امکان پرو')).length).toBe(3);
     fireEvent.click(await screen.findByText('ثبت نوبت'));
     expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
     expect(screen.getByText('۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
