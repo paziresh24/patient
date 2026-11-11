@@ -3,7 +3,20 @@ import { SettingsRow, SettingsSection } from '@/common/components/settings/setti
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { BadgeCheck, CalendarCheck, CalendarDays, Check, RefreshCw, Wallet } from 'lucide-react';
+import {
+  BadgeCheck,
+  BarChart3,
+  CalendarCheck,
+  CalendarDays,
+  CreditCard,
+  Gift,
+  MessageSquareText,
+  RefreshCw,
+  Sparkles,
+  Unlock,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { SMS_PRICE_TOMAN, fetchMyPlusSubscription, requirePlusUpgrade, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
@@ -29,6 +42,100 @@ export const planDay = (unix: number, isEnd = false) =>
 const planKind = (sub: NonNullable<MyPlusSubscription['subscription']>) =>
   sub.free ? 'رایگان' : sub.months ? `${digits.format(sub.months)} ماهه` : 'پرو';
 
+/**
+ * The top of both Pro pages, in the spirit of Telegram Premium / Apple: a large floating mark in a warm glow with a few
+ * twinkling sparks, on the page background itself (no card), then the title. Motion stops for reduced-motion users.
+ */
+const SPARKS = [
+  { top: '18%', left: '22%', size: 10, delay: '0s' },
+  { top: '30%', left: '74%', size: 14, delay: '.6s' },
+  { top: '62%', left: '16%', size: 8, delay: '1.2s' },
+  { top: '12%', left: '58%', size: 7, delay: '1.8s' },
+  { top: '58%', left: '82%', size: 9, delay: '.9s' },
+];
+
+export const ProHero = ({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) => (
+  <section className="relative px-5 pb-5 pt-9 text-center">
+    <style>{`
+      @keyframes pro-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
+      @keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } }
+      @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }
+    `}</style>
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-2 h-56 w-56 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,200,110,0.55)_0%,rgba(240,200,110,0.18)_45%,rgba(240,200,110,0)_70%)]"
+    />
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48">
+      {SPARKS.map(spark => (
+        <svg
+          key={spark.top + spark.left}
+          viewBox="0 0 24 24"
+          width={spark.size}
+          height={spark.size}
+          className="pro-anim absolute fill-[#d9a93c]"
+          style={{ top: spark.top, left: spark.left, animation: `pro-twinkle 2.6s ease-in-out ${spark.delay} infinite` }}
+        >
+          <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+        </svg>
+      ))}
+    </div>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img
+      src={PLUS_MARK}
+      alt=""
+      width={104}
+      height={104}
+      className="pro-anim relative mx-auto h-[104px] w-[104px] rounded-[26px] object-contain shadow-[0_18px_40px_-8px_rgba(184,134,30,0.55)]"
+      style={{ animation: 'pro-float 4s ease-in-out infinite' }}
+    />
+    <h1 className="relative mt-5 text-[26px] font-black leading-9 tracking-tight text-[#1c1c1e]">{title}</h1>
+    {subtitle && <p className="relative mx-auto mt-1.5 max-w-[280px] text-[15px] leading-6 text-[#6e6e73]">{subtitle}</p>}
+    {children}
+  </section>
+);
+
+/** Telegram Premium's sequence of colours: every feature gets its own gradient tile. */
+const TILE_GRADIENTS = [
+  'from-[#f6a623] to-[#f2711c]',
+  'from-[#f2556f] to-[#e8336d]',
+  'from-[#b05cf0] to-[#7b4ef3]',
+  'from-[#4f7cf7] to-[#3a5ef0]',
+  'from-[#2ec5d3] to-[#1e9fe0]',
+  'from-[#3cc96b] to-[#22a65a]',
+];
+const featureIcon = (title: string): LucideIcon =>
+  /پیام|پیامک/.test(title) ? MessageSquareText : /گزارش|آمار/.test(title) ? BarChart3 : Sparkles;
+
+const GradientTile = ({ icon: Icon, index }: { icon: LucideIcon; index: number }) => (
+  <span
+    className={`relative flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-gradient-to-br text-white shadow-[0_4px_10px_-4px_rgba(0,0,0,0.35)] ${
+      TILE_GRADIENTS[index % TILE_GRADIENTS.length]
+    }`}
+  >
+    <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-white/25 to-transparent" />
+    <Icon size={19} strokeWidth={2.2} className="relative" aria-hidden />
+  </span>
+);
+
+/** What Pro includes: one card, each row a gradient tile, a title and its line of explanation. */
+const ProFeatures = ({ features }: { features: MyPlusSubscription['features'] }) =>
+  features.length ? (
+    <div className="overflow-hidden rounded-[16px] bg-white">
+      {features.map((feature, i) => (
+        <div
+          key={feature.title}
+          className="relative flex items-start gap-3.5 px-4 py-3.5 after:absolute after:bottom-0 after:end-0 after:start-[64px] after:h-px after:bg-black/[0.07] last:after:hidden"
+        >
+          <GradientTile icon={featureIcon(feature.title)} index={i} />
+          <span className="min-w-0 flex-1 pt-0.5">
+            <span className="block text-[15.5px] font-bold leading-6 text-[#1c1c1e]">{feature.title}</span>
+            {feature.description && <span className="mt-0.5 block text-[13px] leading-5 text-[#8e8e93]">{feature.description}</span>}
+          </span>
+        </div>
+      ))}
+    </div>
+  ) : null;
+
 /** The page itself, for a given subscription — no network here, so it can be shown and tested on its own. */
 export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: MyPlusSubscription; now?: number }) => {
   const sub = data.subscription;
@@ -39,37 +146,28 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
   const days = sub.remaining_days > 0 ? sub.remaining_days : 1;
 
   return (
-    <div className="flex flex-col gap-3">
-      <section className="overflow-hidden rounded-[20px] bg-gradient-to-b from-[#fff3d1] via-[#fff9ea] to-white px-5 pb-6 pt-7 text-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={PLUS_MARK} alt="" width={72} height={72} className="mx-auto h-[72px] w-[72px] rounded-[18px] object-contain shadow-[0_8px_24px_rgba(201,149,42,0.35)]" />
-        <h2 className="mt-3 text-[18px] font-extrabold leading-7 text-[#222]">اشتراک پرو</h2>
-        <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[12.5px] font-semibold text-emerald-600">
+    <div className="flex flex-col gap-4 pb-4">
+      <ProHero title="اشتراک پرو">
+        <span className="relative mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[13px] font-semibold text-emerald-600">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
           فعال
         </span>
-        <p className="mt-5 text-[34px] font-extrabold leading-10 text-[#222]">
-          {digits.format(days)} <span className="text-[15px] font-semibold text-[#6b6b6b]">روز مانده</span>
+      </ProHero>
+
+      <div className="rounded-[16px] bg-white px-5 py-4 text-center">
+        <p className="text-[34px] font-black leading-10 text-[#1c1c1e]">
+          {digits.format(days)} <span className="text-[15px] font-semibold text-[#8e8e93]">روز مانده</span>
         </p>
-        <div className="mx-auto mt-4 h-2.5 max-w-[280px] overflow-hidden rounded-full bg-black/[0.08]" aria-hidden>
-          <div className="h-full rounded-full bg-gradient-to-l from-[#c9952a] to-[#e9c46a]" style={{ width: `${Math.round(left * 100)}%` }} />
+        <div className="mx-auto mt-3 h-2 max-w-[280px] overflow-hidden rounded-full bg-black/[0.07]" aria-hidden>
+          <div className="h-full rounded-full bg-gradient-to-l from-[#c9952a] to-[#f0cd7a]" style={{ width: `${Math.round(left * 100)}%` }} />
         </div>
-      </section>
+      </div>
 
       {data.features.length > 0 && (
-        <SettingsSection title="امکانات شما" dividers={false}>
-          {data.features.map(feature => (
-            <div key={feature.title} className="flex items-start gap-3 px-[18px] py-3.5">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] text-white">
-                <Check size={14} strokeWidth={3} aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-semibold leading-6 text-[#222]">{feature.title}</span>
-                {feature.description && <span className="mt-0.5 block text-[12.5px] leading-[19px] text-[#767c86]">{feature.description}</span>}
-              </span>
-            </div>
-          ))}
-        </SettingsSection>
+        <div>
+          <h3 className="px-4 pb-2 text-[13px] font-semibold text-[#8e8e93]">امکانات شما</h3>
+          <ProFeatures features={data.features} />
+        </div>
       )}
 
       <SettingsSection title="اطلاعات اشتراک" dividers={false}>
@@ -97,39 +195,43 @@ export const smsPrice = () => `هر پیامک ${digits.format(SMS_PRICE_TOMAN)}
  * a free product: it is a paid subscription that Paziresh24 gives as a gift until a date.
  */
 export const PlusGiftTimeline = ({ until, plan }: { until: number; plan?: { months: number; amount: number } }) => {
-  const steps = [
-    { when: 'امروز', what: 'همهٔ امکانات پرو برایتان فعال می‌شود' },
-    { when: `تا ${planDay(until, true)}`, what: 'هدیهٔ پذیرش۲۴؛ اشتراک و پیامک‌ها هزینه‌ای ندارند' },
-    { when: `از ${planDay(until)}`, what: `${plan ? planPrice(plan) : 'ادامه با خرید اشتراک'}، ${smsPrice()}` },
+  const steps: Array<{ icon: LucideIcon; when: string; what: string; future?: boolean }> = [
+    { icon: Unlock, when: 'امروز', what: 'همهٔ امکانات پرو برایتان فعال می‌شود' },
+    { icon: Gift, when: `تا ${planDay(until, true)}`, what: 'هدیهٔ پذیرش۲۴؛ اشتراک و پیامک‌ها هزینه‌ای ندارند' },
+    { icon: CreditCard, when: `از ${planDay(until)}`, what: `${plan ? planPrice(plan) : 'ادامه با خرید اشتراک'}، ${smsPrice()}`, future: true },
   ];
   return (
-    <SettingsSection title="هدیهٔ پذیرش۲۴" dividers={false}>
-      <ol className="px-[18px] pb-3 pt-2">
-        {steps.map((step, i) => (
-          <li key={step.when} className="relative flex gap-3 pb-4 last:pb-1">
-            {i < steps.length - 1 && <span className="absolute start-[7px] top-5 h-[calc(100%-12px)] w-0.5 rounded-full bg-[#ecdcae]" aria-hidden />}
+    <div>
+      <h3 className="px-4 pb-2 text-[13px] font-semibold text-[#8e8e93]">هدیهٔ پذیرش۲۴</h3>
+      <ol className="rounded-[16px] bg-white px-4 py-4">
+        {steps.map(({ icon: Icon, when, what, future }, i) => (
+          <li key={when} className="relative flex gap-3.5 pb-5 last:pb-0">
+            {i < steps.length - 1 && (
+              <span aria-hidden className="absolute start-[16px] top-[38px] h-[calc(100%-38px)] w-[2px] rounded-full bg-gradient-to-b from-[#e9c46a] to-[#f3e2b3]" />
+            )}
             <span
               className={
-                i === 2
-                  ? 'mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-[#c9952a] bg-white'
-                  : 'mt-1 h-4 w-4 shrink-0 rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a]'
+                future
+                  ? 'flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border-2 border-[#e2c47a] bg-white text-[#b8861e]'
+                  : 'flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] text-white shadow-[0_4px_10px_-4px_rgba(184,134,30,0.7)]'
               }
-              aria-hidden
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold leading-6 text-[#222]">{step.when}</span>
-              <span className="block text-[13px] leading-5 text-[#767c86]">{step.what}</span>
+            >
+              <Icon size={17} strokeWidth={2.3} aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1 pt-0.5">
+              <span className="block text-[15.5px] font-bold leading-6 text-[#1c1c1e]">{when}</span>
+              <span className="block text-[13px] leading-5 text-[#8e8e93]">{what}</span>
             </span>
           </li>
         ))}
       </ol>
-    </SettingsSection>
+    </div>
   );
 };
 
 /**
- * For someone without a running subscription: what Pro includes, how the gift period works, and a button to get it —
- * the same primary button as the rest of the app, kept at the bottom of the screen while the list scrolls.
+ * For someone without a running subscription: what Pro includes, how the gift period works, and the app's primary
+ * button kept at the bottom on a frosted bar (like Telegram Premium), with the price in one line under it (like Apple).
  */
 export const PlusIntroView = ({
   data,
@@ -139,40 +241,29 @@ export const PlusIntroView = ({
   data: MyPlusSubscription;
   onActivate: () => void;
   busy?: boolean;
-}) => (
-  <div className="flex flex-col gap-3">
-    <section className="overflow-hidden rounded-[20px] bg-gradient-to-b from-[#fff3d1] via-[#fff9ea] to-white px-5 pb-7 pt-7 text-center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={PLUS_MARK} alt="" width={84} height={84} className="mx-auto h-[84px] w-[84px] rounded-[22px] object-contain shadow-[0_10px_30px_rgba(201,149,42,0.4)]" />
-      <h2 className="mt-4 text-[20px] font-extrabold leading-8 text-[#222]">اشتراک پرو</h2>
-      <p className="mt-1 text-[14px] leading-6 text-[#6b6b6b]">پرو چه امکاناتی دارد؟</p>
-    </section>
+}) => {
+  const plan = data.plans?.[0];
+  return (
+    <div className="flex flex-col gap-4">
+      <ProHero title="اشتراک پرو" subtitle="پرو چه امکاناتی دارد؟" />
 
-    {data.features.length > 0 && (
-      <SettingsSection title="امکانات پرو" dividers={false}>
-        {data.features.map(feature => (
-          <div key={feature.title} className="flex items-start gap-3 px-[18px] py-3.5">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] text-white">
-              <Check size={14} strokeWidth={3} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold leading-6 text-[#222]">{feature.title}</span>
-              {feature.description && <span className="mt-0.5 block text-[12.5px] leading-[19px] text-[#767c86]">{feature.description}</span>}
-            </span>
-          </div>
-        ))}
-      </SettingsSection>
-    )}
+      <ProFeatures features={data.features} />
 
-    {data.promo_until ? <PlusGiftTimeline until={data.promo_until} plan={data.plans?.[0]} /> : null}
+      {data.promo_until ? <PlusGiftTimeline until={data.promo_until} plan={plan} /> : null}
 
-    <div className="sticky bottom-0 -mx-1 bg-gradient-to-t from-[#F2F2F2] via-[#F2F2F2] to-transparent px-1 pb-4 pt-5">
-      <Button block size="lg" loading={busy} onClick={onActivate}>
-        {data.promo_until ? 'فعال‌سازی اشتراک' : 'دریافت اشتراک پرو'}
-      </Button>
+      <div className="sticky bottom-0 -mx-3 mt-1 bg-[#F2F2F2]/85 px-3 pb-4 pt-3 backdrop-blur-xl">
+        <Button block size="lg" loading={busy} onClick={onActivate}>
+          {data.promo_until ? 'فعال‌سازی اشتراک' : 'دریافت اشتراک پرو'}
+        </Button>
+        {plan && (
+          <p className="mt-2 text-center text-[12px] leading-5 text-[#8e8e93]">
+            {data.promo_until ? `تا ${planDay(data.promo_until, true)} هدیه، سپس ${planPrice(plan)}` : planPrice(plan)}
+          </p>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** Profile settings → «اشتراک پرو». */
 export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
