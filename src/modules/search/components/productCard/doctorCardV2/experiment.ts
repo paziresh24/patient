@@ -86,6 +86,50 @@ export const CARD_ENTRY_ATTR = 'data-dcard-entry';
 /** On <html>: the server drew an arm this browser is not in (a CDN copy served to the wrong visitor). Reported at once. */
 export const CARD_LEAK_ATTR = 'data-dcard-leak';
 
+/**
+ * The arm GrowthBook gave this user, kept for the visit (`<arm>.<print of the user id>`). Measured 2026-11-10 on the
+ * live rollout: a visitor whose page load was not a search (profile, factor, the app's home, Back from the bank) and then
+ * searched inside the app lost the arm and saw today's card again — 15–22% of the searches after the first armed one
+ * (owner: «صفحه بین طراحی هامون نپره»). The server's arm never reaches the browser on a client-side navigation
+ * (`withCSR` gives data requests empty props, and `/_next/data` is cached for everyone), so the browser keeps it.
+ *
+ * Written only by the pre-paint script, only on a page the server drew in a GrowthBook arm, until 15 minutes after the
+ * server drew it (`CARD_SSR_AT_ATTR`): never longer than the CDN keeps that page, so a stop in GrowthBook still ends
+ * within 15 minutes for every NEW page load, and nothing ever refreshes it but a fresh GrowthBook decision. A page load
+ * already in an arm keeps it until reloaded (the same as a page load the server drew: cards never switch mid-visit). Read only by `readCardView` for a
+ * search reached inside the app on a page load that was not a search. Bound to the user id (the login cookie is HttpOnly
+ * on www: JavaScript cannot read it), compared with the user the site itself loaded (`useUserInfoStore`); another user
+ * on the same phone never gets it. Removed on a doctor device or a preview.
+ */
+export const CARD_GB_COOKIE = 'dcard_gb';
+export const CARD_GB_STICKY_MS = 15 * 60 * 1000;
+/** On the arm marker: when the server drew this page (ms), and the print of the user it drew it for. */
+export const CARD_SSR_AT_ATTR = 'data-dcard-ssr-at';
+export const CARD_SSR_PRINT_ATTR = 'data-dcard-ssr-print';
+/** On <html>: the arm of this page load came from `dcard_gb` (reported as `gb_sticky`). */
+export const CARD_GB_STICKY_ATTR = 'data-dcard-gb-sticky';
+
+const fnv1a32Of = (input: string): number => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+};
+/**
+ * A short print of a user id: binds `dcard_gb` to that user. Not a secret (ids are sequential, the hash is easy to
+ * reverse); it only keeps another user of the same phone out. The id itself is already in that user's own page.
+ */
+export const idPrint = (userId: unknown): string => fnv1a32Of(`dcard-gb:${String(userId ?? '')}`).toString(36);
+/** `dcard_gb` → the arm, only for the same user and only for a real arm; anything else → null. */
+export const gbCookieArm = (raw: unknown, userId: unknown): CardArm | null => {
+  const id = userId === undefined || userId === null ? '' : String(userId);
+  const m = /^(control|design1|design2)\.([0-9a-z]+)$/.exec(String(raw ?? ''));
+  if (!m || !id) return null;
+  return m[2] === idPrint(id) ? (m[1] as CardArm) : null;
+};
+
 const ARM_OF_QA: Record<string, CardArm> = { '1': 'design1', '2': 'design2', c: 'control' };
 /** `dcard_arm` cookie value → arm (and whether it is a QA look); anything else → null. */
 export const parseArmCookie = (raw: unknown): { arm: CardArm; qa: boolean } | null => {
@@ -240,7 +284,10 @@ export const cardArmScript = (): string => {
   const keys = JSON.stringify(PREVIEW_STORAGE_KEYS);
   const seedFrom = Number.isFinite(start) ? start - CARD_EXP_SEED_MS : 'Infinity';
   const ck = CARD_ARM_COOKIE;
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
+  const gk = CARD_GB_COOKIE;
+  const stickyMs = CARD_GB_STICKY_MS;
+  const stickyS = Math.round(CARD_GB_STICKY_MS / 1000);
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){G(a+'.'+gp,gt);gw=true;}}d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -322,7 +369,19 @@ let lastCardKey: string | undefined;
  * Client only.
  */
 export const readCardView = (
-  env: () => { isApp: boolean; doctorDevice: boolean; preview: boolean; phone: boolean; terminalId?: string | null; armCookie?: unknown },
+  env: () => {
+    isApp: boolean;
+    doctorDevice: boolean;
+    preview: boolean;
+    phone: boolean;
+    terminalId?: string | null;
+    armCookie?: unknown;
+    /** the user the site loaded (`useUserInfoStore`) and `dcard_gb` (the arm GrowthBook gave that user on an earlier page load) */
+    userId?: string | number | null;
+    gbCookie?: unknown;
+    /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
+    phoneUa?: boolean;
+  },
   fromCard = false,
 ): CardView => {
   if (typeof document === 'undefined') return NONE;
@@ -336,9 +395,16 @@ export const readCardView = (
       const cookie = parseArmCookie(e.armCookie);
       const qa = cookie?.qa ? cookie.arm : null;
       const now = Date.now();
-      const arm = qa ?? cardArmFor({ ...e, now, host: window.location.hostname });
+      // the arm GrowthBook gave this user on an earlier page load of the visit (`dcard_gb`): the same arm here
+      const gbKept = qa ? null : gbCookieArm(e.gbCookie, e.userId);
+      if (e.gbCookie && (e.doctorDevice || e.preview)) dropGbCookie();
+      const gbArm = gbKept && !e.doctorDevice && !e.preview && e.phoneUa ? gbKept : null;
+      const arm = qa ?? gbArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
-      else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
+      else if (gbArm) {
+        root.setAttribute(CARD_SSR_GB_ATTR, '');
+        root.setAttribute(CARD_GB_STICKY_ATTR, '');
+      } else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
       root.setAttribute(CARD_ARM_ATTR, arm ?? '');
       // a design arm's list is hidden by the first card that asks (below), not here: the page may ask long before
       // its results arrive, and a slow search must not make the visitor «held»
@@ -365,6 +431,8 @@ export const readCardView = (
       (!!docArm &&
         !root.hasAttribute(CARD_LEAK_ATTR) &&
         (root.hasAttribute(CARD_QA_ATTR) ||
+          // a GrowthBook arm (drawn by the server, or kept from dcard_gb): the whole page load stays in it, like every
+          // other page load the server drew (owner 2026-11-11: «یهو صفحش عوض نشه نره رو قدیمی»)
           (root.hasAttribute(CARD_SSR_GB_ATTR)
             ? !env().doctorDevice && !env().preview
             : Date.now() < cardExpWindow().end && !env().doctorDevice)));
@@ -386,6 +454,27 @@ export const readCardView = (
   return on ? viewOf(docArm ?? null, held, entry) : NONE;
 };
 export const NONE: CardView = Object.freeze({ arm: null, held: false, entry: false });
+
+/**
+ * The user the site itself loaded for this browser (the search page passes it on every render, before its cards read
+ * their arm); null while loading or logged out. The login cookie is HttpOnly on www, so this is how the browser knows who.
+ */
+let cardUser: string | null = null;
+export const noteCardUser = (id: unknown) => {
+  if (typeof window === 'undefined') return; // the server never reads it: no state shared between requests
+  cardUser = id === undefined || id === null || String(id) === '' ? null : String(id);
+};
+export const cardUserId = () => cardUser;
+
+/** Removes `dcard_gb` (the only write the browser makes outside the pre-paint script: a doctor device or a preview). */
+export const dropGbCookie = () => {
+  try {
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${CARD_GB_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+  } catch {
+    // never breaks the page
+  }
+};
 
 /**
  * Keeps the `dcard_arm` cookie in step with the browser's arm (a search reached inside the app; the pre-paint script

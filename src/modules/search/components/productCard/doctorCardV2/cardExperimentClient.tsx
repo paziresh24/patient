@@ -12,6 +12,10 @@ import {
   CARD_SSR_ATTR,
   CARD_SSR_QA_ATTR,
   CARD_SSR_GB_ATTR,
+  CARD_SSR_AT_ATTR,
+  CARD_GB_COOKIE,
+  CARD_GB_STICKY_ATTR,
+  CARD_SSR_PRINT_ATTR,
   type CardView,
   CARD_TIMEOUT_ATTR,
   type CardArm,
@@ -31,8 +35,10 @@ import {
   readCardView,
   viewOf,
   writeArmCookie,
+  cardUserId,
 } from './experiment';
 import type { RismanDoctor } from './gate';
+import { isAppWebViewUserAgent } from './gbArm';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
 
 /**
@@ -54,6 +60,8 @@ export interface CardSsr {
   gb?: true;
   /** that visitor's user id (only on a GrowthBook arm: the page is cached for this login cookie only) */
   uid?: string;
+  /** a print of that user id (`idPrint`): the browser keeps the arm for the visit in `dcard_gb`, bound to this user */
+  gbPrint?: string;
   /** GrowthBook's record of the assignment, the server's user-lookup time and when the server drew the page (a CDN copy is older) */
   gbInfo?: { experiment: string | null; variation: number | null; hash: number | null; meMs: number; drawnAt: number };
 }
@@ -85,6 +93,12 @@ export const cardArmEnv = () => {
     // an old browser without matchMedia: leave it out
   }
   const armCookie = getCookie(CARD_ARM_COOKIE);
+  let phoneUa = false;
+  try {
+    phoneUa = isPhoneUserAgent(window.navigator.userAgent) && !isAppWebViewUserAgent(window.navigator.userAgent);
+  } catch {
+    // unknown ⇒ not a phone
+  }
   // a doctor found during the visit, or a preview opened: out of the arm from the next page load on (cookie removed)
   if ((doctorDevice || preview) && armCookie) writeArmCookie(null, armCookie, Date.now());
   return {
@@ -94,6 +108,9 @@ export const cardArmEnv = () => {
     preview,
     phone,
     armCookie,
+    userId: cardUserId(),
+    gbCookie: getCookie(CARD_GB_COOKIE) ?? null,
+    phoneUa,
   };
 };
 
@@ -189,7 +206,13 @@ export const CardExperimentPrePaint = () => {
       {/* before the script: it reads the arm the server drew this page in */}
       {ssr ? (
         <span
-          {...{ [CARD_SSR_ATTR]: ssr.arm, ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }), ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }) }}
+          {...{
+            [CARD_SSR_ATTR]: ssr.arm,
+            ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }),
+            ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }),
+            // when and for whom the server drew it: the browser keeps the arm (dcard_gb) for 15 minutes from then
+            ...(ssr.gb && ssr.gbPrint && ssr.gbInfo?.drawnAt && { [CARD_SSR_AT_ATTR]: String(ssr.gbInfo.drawnAt), [CARD_SSR_PRINT_ATTR]: ssr.gbPrint }),
+          }}
         />
       ) : null}
       <script dangerouslySetInnerHTML={{ __html: cardArmScript() }} />
@@ -337,6 +360,9 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       // who decided the arm: GrowthBook on the server (logged-in phone), or the QA link
       assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : 'terminal',
       gb_user_id: gbInfo?.uid ?? null,
+      // the arm kept from dcard_gb: a search reached inside the app on a page load that was not a search (profile, factor,
+      // Back from the bank)
+      gb_sticky: document.documentElement.hasAttribute(CARD_GB_STICKY_ATTR),
       gb_experiment: gbInfo?.experiment ?? null,
       gb_variation: gbInfo?.variation ?? null,
       gb_hash: gbInfo?.hash ?? null,

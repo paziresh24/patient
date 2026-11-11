@@ -1,4 +1,4 @@
-import { __setCardExpStart } from './experiment';
+import { __setCardExpStart, idPrint } from './experiment';
 import { __resetSsrBreaker, cardSsrFor, onlineCardSlugs, readPhoneCalls, readPresence, readRisman, rismanCardIds, runPooled } from './ssr';
 import { phoneCallOf } from './ssrShared';
 
@@ -137,6 +137,8 @@ describe('cardSsrFor', () => {
       presence: {},
       gb: true,
       uid: '42',
+      // the browser keeps the arm for the visit bound to this user (gbSticky.spec.ts)
+      gbPrint: idPrint('42'),
       gbInfo: { experiment: 'doctor-card-rollout', variation: 0, hash: 0.004, meMs: 80, drawnAt: IN },
     });
     // GrowthBook did not load on the server: never drawn
