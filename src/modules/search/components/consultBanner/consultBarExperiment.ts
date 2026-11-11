@@ -20,7 +20,7 @@ import getConfig from 'next/config';
  * - `CONSULT_BAR_FULL_PCT`: share 0..100 of terminals in the full (old) arm; the rest are the slim arm. 0, unset or not a
  *   number ⇒ the test is off and the page is exactly today's.
  * - `CONSULT_BAR_AB_START` / `CONSULT_BAR_AB_END`: the window [start, end). ISO 8601 with an explicit offset
- *   (`2026-11-12T10:00:00+03:30` or `…Z`), epoch seconds (10 digits) or epoch ms (13 digits). Both required, end after
+ *   with a colon (`2026-11-12T10:00:00+03:30` or `…Z`; not `+0330`), epoch seconds (10 digits) or epoch ms (13 digits). Both required, end after
  *   start, at most 7 days apart; anything else ⇒ off. A time without a zone is refused: the server (UTC) and a phone
  *   (Tehran) would read it 3.5 hours apart.
  */
@@ -45,7 +45,9 @@ export const parseConsultBarTime = (raw: unknown): number | null => {
   const text = String(raw ?? '').trim();
   if (/^\d{10}$/.test(text)) return Number(text) * 1000;
   if (/^\d{13}$/.test(text)) return Number(text);
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/i.test(text)) return null;
+  // Only the forms every browser's Date.parse reads the same (ECMAScript date-time format; review 2026-11-11: `+0330`,
+  // lowercase `z` or long fractions are V8-only and would give iPhones another config than the server ⇒ hydration mismatch).
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(text)) return null;
   const t = Date.parse(text);
   return Number.isFinite(t) ? t : null;
 };
@@ -140,10 +142,15 @@ export const currentConsultBarArm = (): ConsultBarArm | null => {
   if (pageDecision === undefined) {
     const fromScript = document.documentElement.getAttribute(CONSULT_BAR_ATTR);
     if (fromScript === 'full' || fromScript === 'slim' || fromScript === 'off') pageDecision = fromScript;
-    else
-      setPageDecision(
-        decideConsultBarArm({ config, terminalId: getCookie('terminal_id') as string | undefined, now: Date.now() }) ?? 'off',
-      );
+    else {
+      let terminalId: string | undefined;
+      try {
+        terminalId = getCookie('terminal_id') as string | undefined;
+      } catch {
+        terminalId = undefined; // a malformed cookie (decodeURIComponent throws): outside the test, like the script
+      }
+      setPageDecision(decideConsultBarArm({ config, terminalId, now: Date.now() }) ?? 'off');
+    }
   }
   return pageDecision === 'off' || pageDecision === undefined ? null : pageDecision;
 };
@@ -159,11 +166,15 @@ export const syncConsultBarArm = (): ConsultBarArm | null => {
   return arm;
 };
 
-/** Spread into an event: `{ consult_bar_arm }` while this page load is in the test, nothing otherwise. */
+/**
+ * Spread into an event: `{ consult_bar_arm }` while this page load is in the test, nothing otherwise — also nothing from
+ * the end of the window on, even before the bar on screen goes back to slim (that happens on the next search).
+ */
 export const consultBarArmField = (): { consult_bar_arm?: ConsultBarArm } => {
   try {
     const arm = currentConsultBarArm();
-    return arm ? { consult_bar_arm: arm } : {};
+    const config = runtimeConsultBarConfig();
+    return arm && config && Date.now() < config.end ? { consult_bar_arm: arm } : {};
   } catch {
     return {};
   }

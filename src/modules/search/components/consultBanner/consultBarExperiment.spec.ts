@@ -64,6 +64,11 @@ describe('config from env', () => {
     // server (UTC) and phone (Tehran) would read this differently
     expect(parseConsultBarTime('2026-11-12T10:00:00')).toBeNull();
     expect(parseConsultBarTime('tomorrow')).toBeNull();
+    // V8 reads these, Safari may not: the server and an iPhone would disagree on the config (review 2026-11-11)
+    expect(parseConsultBarTime('2026-11-12T10:00:00+0330')).toBeNull();
+    expect(parseConsultBarTime('2026-11-12t06:30:00z')).toBeNull();
+    expect(parseConsultBarTime('2026-11-12T06:30:00.123456Z')).toBeNull();
+    expect(parseConsultBarTime('2026-11-12T06:30:00.123Z')).toBe(startMs + 123);
   });
 
   it('clamps the share to 100', () => {
@@ -152,9 +157,19 @@ describe('arm of this page load (browser)', () => {
     setTerminal(inFull());
     expect(syncConsultBarArm()).toBe('full');
     jest.setSystemTime(endMs);
+    // events stop carrying the arm at the end at once, before the bar goes back on the next search
+    expect(consultBarArmField()).toEqual({});
     expect(syncConsultBarArm()).toBeNull();
     expect(document.documentElement.getAttribute(CONSULT_BAR_ATTR)).toBe('off');
     expect(consultBarArmField()).toEqual({});
+  });
+
+  it('a malformed terminal cookie is outside the test, never an error', () => {
+    mockEnv = on;
+    jest.useFakeTimers().setSystemTime(startMs + 1);
+    document.cookie = 'terminal_id=%E0%A4%A; path=/';
+    expect(() => currentConsultBarArm()).not.toThrow();
+    expect(document.documentElement.getAttribute(CONSULT_BAR_ATTR)).toBe('off');
   });
 
   it('a terminal-less visitor stays on the slim bar, untagged', () => {

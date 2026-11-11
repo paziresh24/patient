@@ -12,7 +12,7 @@ import { CONSULT_BAR_VARIANT_ATTR } from './consultBarExperiment';
  * and goes to the online list without one, as it did. Drawn only as the «full» arm of the consult-bar A/B
  * (consultBarExperiment.ts); the modal is the slim bar's (one modal, one set of events for both arms).
  *
- * Differences, none visible: the arm marker and test id on the box, `loading="lazy"` on the picture, and the modal is no
+ * Differences, none visible: the arm marker and test id on the box, and the modal is no
  * longer inside the box — it was, and since the modal is a React portal every tap inside it (the doctor card, «مشاهده
  * سایر…») bubbled back to the box and sent `open-modal` again, which inflated that event before 2026-10-31.
  */
@@ -152,8 +152,6 @@ export const ConsultBannerFull = ({ title, onClick }: { title?: string; onClick:
           height={44}
           width={144}
           decoding="async"
-          // A/B only: lazy keeps the slim arm (this box is display:none for it) from downloading the picture
-          loading="lazy"
         />
         <Button size="sm" className="w-32 justify-between items-center">
           <Text>گفت‌وگو با پزشک</Text>
