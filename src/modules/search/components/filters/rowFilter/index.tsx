@@ -84,7 +84,7 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="w-5 h-5 rounded-full bg-primary/15 text-primary flex items-center justify-center"
+          className="relative w-5 h-5 shrink-0 rounded-full bg-primary/15 text-primary flex items-center justify-center active:bg-primary/25 after:content-[''] after:absolute after:-inset-2.5"
         >
           <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
@@ -166,7 +166,7 @@ export const MobileRowFilter = () => {
     handleOpenSingle();
   };
 
-  const { filters, handleChange: changeFilter } = useFilterChange();
+  const { filters, handleChange: changeFilter, removeFilter: dropFilter } = useFilterChange();
 
   const orderItemsFormatted = useMemo(() => {
     return Object.entries(orderItems).map(([value, label]: any) => ({ title: label, value }));
@@ -281,7 +281,11 @@ export const MobileRowFilter = () => {
           const isActive = type === 'switch' ? filters[name] === 'true' : items?.some(option => option.value === filters[name]);
 
           const handleClick = () => {
-            if (type === 'switch' && !isActive) changeFilter(name, 'true');
+            if (type === 'switch') {
+              // redesigned look: a second tap on a chosen switch chip takes it off right away (like its ×)
+              if (!isActive) changeFilter(name, 'true');
+              else if (newFilterSheet) dropFilter(name);
+            }
             else if (type === 'radio') {
               if (newFilterSheet) return openSingle(name);
               setSelectedFilter(filterOptions);

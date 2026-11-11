@@ -26,7 +26,7 @@ import { compactTopTitle } from '@/modules/search/components/productCard/topTitl
 import Text from '@/common/components/atom/text/text';
 import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
-import { ChevronDown, ShieldCheck } from 'lucide-react';
+import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { CENTERS } from '@/common/types/centers';
 import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -1350,20 +1350,47 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
   return (
     <>
       {modern ? (
-        // redesigned filter row (only with ?filter_sheet_navid=1): same chip as the other filters, ▾ because it opens a sheet
-        <button
-          type="button"
+        // redesigned filter row (only with ?filter_sheet_navid=1): reads as a choice to make — «انتخاب بیمه» + a small ＋ while empty,
+        // the chosen insurance with a check shield and a × (take it off at once) after the patient picked one
+        <div
+          role="button"
+          tabIndex={0}
           data-testid="search-insurance-chip"
           aria-label={`بیمهٔ شما: ${insText(ins)}`}
           onClick={() => setOpen(true)}
+          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setOpen(true)}
           className={`shrink-0 h-10 ps-3 pe-3 rounded-[10px] border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
             has ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]' : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
           }`}
         >
-          <ShieldCheck size={19} strokeWidth={1.5} className={has ? 'text-primary' : 'text-[#3d4651]'} aria-hidden />
-          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'بیمه'}</span>
-          <ChevronDown size={15} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" aria-hidden />
-        </button>
+          {has ? (
+            <ShieldCheck size={19} strokeWidth={1.5} className="text-primary" aria-hidden />
+          ) : (
+            <ShieldPlus size={19} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
+          )}
+          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'انتخاب بیمه'}</span>
+          {has ? (
+            <button
+              type="button"
+              aria-label="حذف بیمه"
+              data-testid="search-insurance-clear"
+              onClick={ev => {
+                ev.stopPropagation();
+                const { [SELF]: _drop, ...rest } = store.ins;
+                emit({ ...store, ins: rest });
+              }}
+              className="relative w-5 h-5 shrink-0 rounded-full bg-primary/15 text-primary flex items-center justify-center active:bg-primary/25 after:content-[''] after:absolute after:-inset-2.5"
+            >
+              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                <path d="m2 2 6 6M8 2 2 8" />
+              </svg>
+            </button>
+          ) : (
+            <span aria-hidden className="w-5 h-5 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+              <Plus size={13} strokeWidth={2.4} />
+            </span>
+          )}
+        </div>
       ) : (
         <button
           type="button"
