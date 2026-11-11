@@ -7,7 +7,6 @@ import { DoctorAppAccess, decideDoctorAppAccess } from './decideDoctorAppAccess'
 
 export type { DoctorAppAccess } from './decideDoctorAppAccess';
 
-
 /** Sends a logged-in patient away from a doctor-only page. Render nothing unless the result is `allow`. */
 export const useDoctorAppGuard = (redirectTo: string, enabled = true): DoctorAppAccess => {
   const router = useRouter();
