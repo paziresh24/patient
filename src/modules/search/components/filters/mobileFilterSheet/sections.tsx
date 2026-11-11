@@ -2,7 +2,6 @@ import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
-import { Check } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
@@ -346,14 +345,20 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
 };
 
 /**
- * The same switch filter as before (checked state and handleChange are identical), drawn as a quiet row with a round check mark
- * instead of an iOS toggle: it reads as a list of options, not as a row of buttons. On = primary check, icon and bold title.
+ * The same switch filter as before (checked state and handleChange are identical), drawn as a quiet option row instead of an iOS toggle:
+ * a round radio-style mark on the left; tapping anywhere on the row selects it and the whole row turns soft primary
+ * (tinted rounded background, primary icon, bolder title).
  */
 const SwitchRow = ({ title, name }: { title: string; name: string }) => {
   const { handleChange, filters } = useFilterChange();
   const on = !!filters[name];
   return (
-    <label className="group min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer select-none">
+    <label
+      className={classNames(
+        'group -mx-2 my-0.5 min-h-[52px] px-2 py-2 flex items-center justify-between gap-3 cursor-pointer select-none rounded-xl transition-colors duration-150',
+        on ? 'bg-primary/10' : 'active:bg-slate-50',
+      )}
+    >
       <input type="checkbox" className="peer sr-only" checked={on} onChange={e => handleChange(name, e.target.checked)} />
       <span className="flex items-center gap-2.5 min-w-0">
         <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
@@ -362,12 +367,12 @@ const SwitchRow = ({ title, name }: { title: string; name: string }) => {
       <span
         aria-hidden
         className={classNames(
-          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition-all duration-150 group-active:scale-90',
+          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 transition-all duration-150 group-active:scale-90',
           'peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40',
-          on ? 'border-primary bg-primary text-white' : 'border-slate-300 bg-white text-transparent',
+          on ? 'border-primary bg-primary' : 'border-slate-300 bg-white',
         )}
       >
-        <Check size={14} strokeWidth={3} />
+        <span className={classNames('h-2 w-2 rounded-full bg-white transition-transform duration-150', on ? 'scale-100' : 'scale-0')} />
       </span>
     </label>
   );
