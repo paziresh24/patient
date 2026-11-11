@@ -88,6 +88,8 @@ export interface RowsProps {
    * row of all Iran, a hospital or a neighbourhood is of no use to someone who has not said where they are.
    */
   national?: boolean;
+  /** Our preview link only: drawn right after the first doctor row (the services box moves there; review 2026-11-11). */
+  afterFirst?: ReactNode;
 }
 
 export { CHIP, LandingBox };
@@ -347,7 +349,7 @@ const DoctorRow = ({
  * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
  * doctor shown in one row is not repeated in a later one.
  */
-export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false }: RowsProps) => {
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false, afterFirst }: RowsProps) => {
   const preview = useLandingMobilePreview();
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
@@ -520,6 +522,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // our link: 24px, the same rhythm as the boxes above (36px read as an empty grey band under a white box; mobile
     // review 2026-11-11)
     <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
+      {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
+          as an island; a visitor looks for «where» before «who»). */}
+      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />}
       {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
           symptoms). */}
       <div
@@ -530,9 +535,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       >
         {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
       </div>
-      {/* Neighbourhoods right after the first doctors (mobile review 2026-11-11): in a big city the neighbourhood is one of
-          the first things a visitor decides by, and at the bottom few reached it. */}
-      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />}
+      {preview && afterFirst}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>

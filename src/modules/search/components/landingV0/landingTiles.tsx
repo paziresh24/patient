@@ -295,6 +295,7 @@ export const ItemsBox = ({
   chipClass = DEFAULT_CHIP,
   openSignal = 0,
   bare = false,
+  noAll = false,
   onItem,
   onOpenAll,
 }: {
@@ -302,6 +303,8 @@ export const ItemsBox = ({
   items: BoxItem[];
   kind: Kind;
   bare?: boolean;
+  /** A short list shown whole: no «مشاهده همه» (the sheet would repeat it). */
+  noAll?: boolean;
   rows?: 1 | 2;
   /** How many the strip shows; the sheet always has them all. */
   visible?: number;
@@ -317,7 +320,7 @@ export const ItemsBox = ({
   const strip = items.slice(0, visible ?? items.length);
   // Every chip strip has «مشاهده همه» (owner, 2026-10-30: all the list boxes like the specialty box); a tile strip
   // has it when the sheet holds more than the strip.
-  const hasMore = items.length > strip.length || kind === 'chips';
+  const hasMore = !noAll && (items.length > strip.length || kind === 'chips');
   return (
     <LandingBox
       title={title}
