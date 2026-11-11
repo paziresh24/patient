@@ -180,7 +180,10 @@ const resolveDoctor = async (
   const requestedSlug = parsed.segments[parsed.segments.length - 1] ?? '';
 
   if (parsed.nameTokens.length >= 2) {
-    const found = uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: plainName })).result));
+    // a hit without any specialty is not a doctor page a patient looks for (test and staff accounts carry none)
+    const found = uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: plainName })).result)).filter(
+      hit => typeof hit.display_expertise === 'string' && hit.display_expertise.trim() !== '',
+    );
     const exact = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'exact');
     const near = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'near');
     // the address said where or what: keep the namesakes that fit it

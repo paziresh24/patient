@@ -242,6 +242,20 @@ describe('resolveMissingPage', () => {
     expect(result.serverAdvice.status).toBe(404);
   });
 
+  it('namesakes without any specialty (test or staff accounts) are left out', async () => {
+    const result = await resolveMissingPage(
+      '/dr/دکتر-محمد-احمدی-999/',
+      fakeSearch({
+        'ir?text=محمد احمدی': [
+          doctor('محمد احمدی', 'تهران', '', '/dr/staff/'),
+          doctor('محمد احمدی', 'یزد', 'پزشک عمومی', '/dr/1/'),
+          doctor('محمد احمدی', 'تبریز', 'قلب', '/dr/2/'),
+        ],
+      }),
+    );
+    expect(result.sections[0].hits.map(hit => hit.url)).toEqual(['/dr/1/', '/dr/2/']);
+  });
+
   it('a city in the address picks one namesake → moved', async () => {
     const result = await resolveMissingPage(
       '/dr/دکتر-محمد-احمدی-متخصص-قلب-تبریز',

@@ -8,12 +8,14 @@ import DoctorIcon from '@/common/components/icons/doctor';
 import HospitalIcon from '@/common/components/icons/hospital';
 import SearchIcon from '@/common/components/icons/search';
 import classNames from '@/common/utils/classNames';
+import { getImageUrl } from '@/common/utils/getImageUrl';
+import { useSearchStore } from '@/modules/search/store/search';
 import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/components/landingV0/landingPick';
 import Suggestion from '@/modules/search/view/suggestion';
 import { useQuery } from '@tanstack/react-query';
 import Head from 'next/head';
 import Link from 'next/link';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import ProductCard from '.plasmic/ProductCard';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import type { SearchHit } from '../engine/match';
@@ -66,7 +68,7 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
       <ProductCard
         title={name}
         subTitle={card.display_expertise}
-        avatarSrc={card.image}
+        avatarSrc={getImageUrl(card.image, 'https://cdn.paziresh24.com') || undefined}
         avatarAltText={[name, card.display_expertise].filter(Boolean).join(' ')}
         avatarRingColor="blue"
         avatarVerifiedTick={!card.is_bulk && card.is_bulk !== undefined}
@@ -124,8 +126,15 @@ const Chips = ({ chips }: { chips: NonNullable<Resolution['chips']> }) => (
   </section>
 );
 
+/** The home page's search box, with the name from the address already typed in (cleared again when the page goes). */
 const SearchBox = ({ initial }: { initial: string }) => {
   const [value, setValue] = useState(initial);
+  const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
+  useEffect(() => {
+    if (!initial) return;
+    setUserSearchValue(initial);
+    return () => setUserSearchValue('');
+  }, [initial, setUserSearchValue]);
   return (
     <div className="w-full [&>div]:border-2 [&>div]:border-primary [&>div]:rounded-lg" data-testid="smart404-search">
       <Suggestion defaultInputValue={value} setDefaultInputValue={setValue} className="!p-0" />
@@ -184,7 +193,7 @@ const Loading = () => (
 
 /** Floating pill of the preview: which scenario the engine chose, and ✕ to switch the preview off in this browser. */
 const PreviewPill = ({ resolution }: { resolution?: Resolution }) => (
-  <div className="fixed z-50 flex items-center gap-2 px-3 py-2 text-xs text-white -translate-x-1/2 rounded-full shadow-lg bottom-24 md:bottom-6 left-1/2 bg-slate-800/90">
+  <div className="fixed z-50 flex items-center gap-2 px-3 py-2 text-xs text-white -translate-x-1/2 rounded-full shadow-lg top-[4.5rem] left-1/2 bg-slate-800/90">
     <span className="whitespace-nowrap">
       پیش‌نمایش ۴۰۴{resolution && ` · ${SCENARIO_LABEL[resolution.scenario]} · سرور: ${resolution.serverAdvice.status}`}
     </span>
