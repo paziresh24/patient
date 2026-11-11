@@ -3,6 +3,11 @@ import Text from '@/common/components/atom/text';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useMemo } from 'react';
 import { useFilterChange } from '../../../hooks/useFilterChange';
+import { useFilterSheetPreview } from '../../../hooks/useFilterSheetPreview';
+import dynamic from 'next/dynamic';
+
+// opt-in (?filter_sheet_navid=1) only: nobody else downloads it
+const ModernSort = dynamic(() => import('./modernSort'));
 
 export const freeturnItems = {
   all: 'هر زمان',
@@ -16,6 +21,7 @@ export const freeturnItems = {
 export const Sort = () => {
   const { handleChange, filters } = useFilterChange();
   const { orderItems } = useSearch();
+  const modern = useFilterSheetPreview();
 
   const orderItemsFormatted = useMemo(() => {
     return Object.entries(orderItems).map(([value, label]: any) => ({ label, value }));
@@ -24,6 +30,19 @@ export const Sort = () => {
   const freeturnItemsFormatted = useMemo(() => {
     return Object.entries(freeturnItems).map(([value, label]: any) => ({ label, value }));
   }, [orderItems]);
+
+  if (modern) {
+    return (
+      <ModernSort
+        sortOptions={orderItemsFormatted}
+        sortValue={(filters['sortBy'] as string) ?? 'clinic'}
+        onSort={v => handleChange('sortBy', v)}
+        freeturnOptions={freeturnItemsFormatted}
+        freeturnValue={(filters['freeturn'] as string) ?? 'all'}
+        onFreeturn={v => handleChange('freeturn', v)}
+      />
+    );
+  }
 
   return (
     <div className="flex space-s-3">
