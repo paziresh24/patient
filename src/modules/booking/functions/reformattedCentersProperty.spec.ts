@@ -86,3 +86,20 @@ describe('reformattedCentersProperty — disableReason attribution', () => {
     expect(centers[0].disableReason).toBeUndefined();
   });
 });
+
+describe('reformattedCentersProperty — «now» (opening countdown flag: the server clock)', () => {
+  const opensAtUnix = 2_000_000_000;
+  const center = baseCenter({ is_active: true, services: [{ id: 's1' }], freeturns_info: [{ available_time: opensAtUnix, availalbe_time_text: 'x' }] });
+
+  it('a device clock behind the server: the given now decides the center is open', () => {
+    const [atServerNow] = reformattedCentersProperty({ centers: [center], displayName: 'د', nowMs: opensAtUnix * 1000 + 1000 });
+    expect(atServerNow.isAvailable).toBe(true);
+  });
+
+  it('no now given: the device clock, as before', () => {
+    jest.spyOn(Date.prototype, 'getTime').mockReturnValue(opensAtUnix * 1000 - 60_000);
+    const [atDeviceNow] = reformattedCentersProperty({ centers: [center], displayName: 'د' });
+    expect(atDeviceNow.isAvailable).toBe(false);
+    jest.restoreAllMocks();
+  });
+});

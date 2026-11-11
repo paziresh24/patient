@@ -16,3 +16,24 @@ export function isOnForSlug(growthbook: GrowthBook | undefined | null, featureKe
     return false;
   }
 }
+
+/**
+ * The value `featureKey` takes for a doctor page (`slug` attribute), evaluated the same side-effect-free way as
+ * isOnForSlug. `fallback` when GrowthBook is missing, the slug is empty or the feature is unknown.
+ */
+export function getFeatureValueForSlug<T>(
+  growthbook: GrowthBook | undefined | null,
+  featureKey: string,
+  slug: string,
+  fallback: T,
+): T {
+  if (!growthbook || !slug) return fallback;
+  try {
+    return new GrowthBook({ features: growthbook.getFeatures(), attributes: { ...growthbook.getAttributes(), slug } }).getFeatureValue(
+      featureKey,
+      fallback as any,
+    ) as T;
+  } catch {
+    return fallback;
+  }
+}

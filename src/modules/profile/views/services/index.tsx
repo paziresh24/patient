@@ -18,6 +18,7 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import { useBookingOpeningFlag } from '@/modules/booking/functions/bookingOpeningFlag';
 import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
@@ -162,6 +163,13 @@ export const Services = ({
     [dabbehOn, centers, realReleaseAt],
   );
   const samanAvailability = dabbehFullSaman ? { ...samanQuery, data: dabbehFullSaman, isError: false } : samanQuery;
+  // Opening countdown (flag `booking-opening-countdown`, off = as before): the in-person «closed» card counts down
+  // the last hour and refreshes Saman once at this browser's fireAt — no getFreeTurn here.
+  const openingFlagOn = useBookingOpeningFlag(slug);
+  const openingCountdown =
+    openingFlagOn && !preview && !dabbehOn && samanQuery.data
+      ? { slug, samanData: samanQuery.data, onFire: () => void samanQuery.refetch() }
+      : undefined;
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const isFloatingNav = useIsNewAppShell();
@@ -490,6 +498,8 @@ export const Services = ({
           }
           showSubstituteDoctor={!localSpecialistsConfig}
           closedText={getClosedTextOverride(slug)}
+          // the time shown is the earliest of in-person and online: count down only when it is the in-person one
+          opening={inPersonReopensFirst ? openingCountdown : undefined}
         />
         {localSpecialistsConfig ? (
           <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
@@ -570,6 +580,7 @@ export const Services = ({
               demandLine={getDemandLine(slug)}
               closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
               closedText={getClosedTextOverride(slug)}
+              opening={openingCountdown}
             />
           ) : (
             <Presence

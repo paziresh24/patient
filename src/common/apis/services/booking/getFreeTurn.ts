@@ -11,6 +11,8 @@ interface Params {
   service_id: string;
   server_id: string;
   type: 'web' | 'app';
+  /** opening countdown flag only (useFirstFreeTime): p24vclinic lets go of this browser's previous hold at the doctor */
+  release_previous_hold?: 1;
 }
 
 export const getFreeTurn = (params: Params) => {
