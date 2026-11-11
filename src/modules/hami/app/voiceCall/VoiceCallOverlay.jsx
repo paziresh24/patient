@@ -352,7 +352,7 @@ export default function VoiceCallOverlay({
               <VideoView track={state.remoteVideo} className="absolute inset-0 z-0 size-full" />
             )}
             {video && active && state.localVideo && state.camOn && (
-              <VideoView track={state.localVideo} className="absolute bottom-[calc(190px+env(safe-area-inset-bottom))] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:h-[120px] md:w-40 end-4" mirror />
+              <VideoView track={state.localVideo} className="absolute start-4 top-[calc(max(10px,env(safe-area-inset-top))+6px)] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:start-auto md:end-4 md:top-auto md:bottom-[calc(190px+env(safe-area-inset-bottom))] md:h-[120px] md:w-40" mirror />
             )}
             {state.phase !== "ended" && onMinimize && (
               <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
