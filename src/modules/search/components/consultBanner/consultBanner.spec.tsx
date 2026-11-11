@@ -20,12 +20,18 @@ let mockLive: {
 jest.mock('../../hooks/useSearch', () => ({ useSearch: () => mockLive }));
 const mockChangeRoute = jest.fn();
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: mockChangeRoute }) }));
-jest.mock('@/common/apis/services/search/search', () => ({ useSearch: () => ({ data: undefined, isLoading: false, isSuccess: false }) }));
+let mockConsultSearch: any = { data: undefined, isLoading: false, isSuccess: false };
+jest.mock('@/common/apis/services/search/search', () => ({ useSearch: () => mockConsultSearch }));
 jest.mock('@/modules/profile/hooks/useDoctorRateDetails', () => ({ doctorSlugFromSearchHit: () => '', useRaviCardRate: () => undefined }));
 const mockSend = jest.fn();
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: mockSend }) }));
-jest.mock('@/common/components/atom/modal', () => () => null);
-jest.mock('../card/card', () => () => null);
+// a real portal, as the app's modal is: a tap inside it must not bubble back to the bar and re-send open-modal
+jest.mock('@/common/components/atom/modal', () => {
+  const { createPortal } = jest.requireActual('react-dom');
+  return ({ isOpen, children }: any) => (isOpen ? createPortal(<div data-testid="modal">{children}</div>, document.body) : null);
+});
+jest.mock('../card/card', () => () => <div data-testid="substitute-card" />);
+jest.mock('@/common/utils/onlineVisitFactorUrl', () => ({ onlineVisitFactorUrl: () => '#factor' }));
 
 import ConsultBanner from './consultBanner';
 
@@ -73,6 +79,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   rects.mockRestore();
+  mockConsultSearch = { data: undefined, isLoading: false, isSuccess: false };
   mockEnv = {};
   document.cookie = 'terminal_id=; max-age=0; path=/';
   document.documentElement.removeAttribute('data-consult-bar');
@@ -172,6 +179,39 @@ describe('ConsultBanner is the full (pre-!647) bar for everyone (owner 2026-11-1
     mockLive = { ...mockLive, search: { query_id: 'q2' } };
     rerender(<ConsultBanner />);
     expect(sent('search_visit_online_doctor_recommendation-bar-view')).toHaveLength(2);
+  });
+
+  it('the modal: doctor-card and more-doctors taps send their own events, and never a second open-modal', () => {
+    mockConsultSearch = {
+      data: { search: { result: [0, 1, 2].map(i => ({ url: `/dr/doc-${i}`, title: `دکتر ${i}` })) } },
+      isLoading: false,
+      isSuccess: true,
+    };
+    mockLive = { selectedCategory: heart, isConsult: false };
+    render(<ConsultBanner />);
+    fireEvent.click(screen.getByTestId('consult-banner'));
+    fireEvent.click(screen.getByTestId('substitute-card'));
+    const cards = sent('search_visit_online_doctor_recommendation-click-doctor-card');
+    expect(cards).toHaveLength(1);
+    expect(cards[0].event).toEqual({ slug: expect.stringMatching(/^doc-[012]$/) });
+    fireEvent.click(screen.getByText(/مشاهده سایر سرویس دهندگان آنلاین/));
+    expect(sent('search_visit_online_doctor_recommendation-click-more-doctors')).toHaveLength(1);
+    expect(mockChangeRoute).toHaveBeenCalledWith({ query: { turn_type: 'consult' } });
+    expect(sent('search_visit_online_doctor_recommendation-open-modal')).toHaveLength(1);
+  });
+
+  it('no bar-view for the next search while the bar is held under its skeleton; one when it is revealed', () => {
+    mockLive = { selectedCategory: heart, isConsult: false, search: { query_id: 'q1' } };
+    const { rerender } = render(<ConsultBanner />);
+    expect(sent('search_visit_online_doctor_recommendation-bar-view')).toHaveLength(1);
+    mockLive = { selectedCategory: kids, isConsult: false, search: { query_id: 'q2' } };
+    rerender(<ConsultBanner hold />);
+    rerender(<ConsultBanner hold />);
+    expect(sent('search_visit_online_doctor_recommendation-bar-view')).toHaveLength(1);
+    rerender(<ConsultBanner hold={false} />);
+    const views = sent('search_visit_online_doctor_recommendation-bar-view');
+    expect(views).toHaveLength(2);
+    expect(views[1].event).toMatchObject({ category: 'pediatrics', query_id: 'q2' });
   });
 
   it('no bar-view when the bar is not on screen (desktop) or held before its first reveal', () => {
