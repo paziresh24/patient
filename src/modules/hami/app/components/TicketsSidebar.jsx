@@ -18,7 +18,7 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 import { ExternalPushPreviewAnchor } from "./GlobalExternalAlerts";
 import ChatsList from "./ChatsList";
 import TicketSearchBox from "./TicketSearchBox";
-import SearchResults from "./SearchResults";
+import { lazyPart } from "../utils/lazyPart";
 import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
@@ -50,6 +50,8 @@ import BackIcon from "@/common/components/icons/back";
 import ChatIcon from "@/common/components/icons/chat";
 import ArchiveIcon from "../icons/ArchiveIcon";
 import { toUserMessage } from "../utils/userMessage";
+
+const SearchResults = lazyPart(() => import("./SearchResults"));
 
 
 // ── Tailwind building blocks ────────────────────────────────────────────────
@@ -945,11 +947,18 @@ export default function TicketsSidebar({
     };
   }, [isOpen, fetchTickets, sortTickets]);
 
+  // the top row is remembered once the scroll settles (and again when a chat is opened): finding it walks and
+  // measures every row and writes sessionStorage, which on every scroll event made long lists stutter on phones
+  const anchorTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(anchorTimerRef.current), []);
   const handleListScroll = useCallback(() => {
     const el = listRef.current;
     if (!el) return;
-    const anchor = findTopVisibleTicketRow(el);
-    if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
+    clearTimeout(anchorTimerRef.current);
+    anchorTimerRef.current = setTimeout(() => {
+      const anchor = listRef.current ? findTopVisibleTicketRow(listRef.current) : null;
+      if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
+    }, 150);
     if (loading) return;
     if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = el;

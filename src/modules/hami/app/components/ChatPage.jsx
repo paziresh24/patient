@@ -17,7 +17,7 @@ import Modal from "@/common/components/atom/modal";
 import Button from "@/common/components/atom/button";
 import { copyMessageTextsToClipboard } from "../utils/copyMessageText";
 import { ExternalPushPreviewAnchor } from "./GlobalExternalAlerts";
-import ForwardDestinationSheet from "./ForwardDestinationSheet";
+import { lazyPart } from "../utils/lazyPart";
 import { releaseOutboundSend } from "../utils/pendingOutboundImageCache";
 import { loadTicketsSidebarCacheFromStorage } from "../utils/ticketsSidebarLocalCache";
 import {
@@ -306,8 +306,6 @@ import { getAttachmentFileType } from "../utils/attachmentDownload";
 import ReplyForm from "./ReplyForm";
 import { scrollWhenKeyboardSettles, scheduleComposeFocus, isIOSDevice } from "../utils/keyboardViewport";
 import { NativeChatsSkeleton } from "../../components/nativeChatsSkeleton";
-import ImageGallery from "./ImageGallery";
-import VideoModal from "./VideoModal";
 import { isNotificationSupported, enablePushNotifications, showBrowserNotification } from "../notifications/browserNotifications";
 import {
   buildSenderTitleFromMessage,
@@ -344,6 +342,10 @@ import ClockIcon from "../icons/ClockIcon";
 import LockIcon from "../icons/LockIcon";
 import ForwardIcon from "../icons/ForwardIcon";
 import { EmojiText } from "./AppleEmoji";
+
+const ForwardDestinationSheet = lazyPart(() => import("./ForwardDestinationSheet"));
+const ImageGallery = lazyPart(() => import("./ImageGallery"));
+const VideoModal = lazyPart(() => import("./VideoModal"));
 
 const REOPEN_BTN =
   "mt-1 inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border-0 bg-primary px-4 text-sm font-medium text-white transition [font-family:inherit] enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70";
@@ -1076,7 +1078,6 @@ export default function ChatPage() {
   // کادر تازه (beta): خط «پیام‌های خوانده‌نشده» هنگام باز شدن، و تعداد پیام‌های تازه‌ی پایین صفحه
   const [betaUnreadAnchor, setBetaUnreadAnchor] = useState(null); // { ticketId, key, count }
   const [betaNewBelow, setBetaNewBelow] = useState({ count: 0, firstKey: null });
-  const [isListScrolling, setIsListScrolling] = useState(false);
   const scrollTimeoutRef = useRef(null);
   const showScrollToBottomRef = useRef(false);
   const isListScrollingRef = useRef(false);
@@ -2696,14 +2697,16 @@ export default function ChatPage() {
       const el = e.currentTarget;
       if (!el) return;
 
+      // the scrollbar class is toggled on the element itself: a state change here re-rendered the whole
+      // chat page (and every message) at the start and the end of each scroll, which stuttered on phones
       if (!isListScrollingRef.current) {
         isListScrollingRef.current = true;
-        setIsListScrolling(true);
+        el.classList.add("scrollbar-auto-hide--active");
       }
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
       scrollTimeoutRef.current = setTimeout(() => {
         isListScrollingRef.current = false;
-        setIsListScrolling(false);
+        el.classList.remove("scrollbar-auto-hide--active");
         scrollTimeoutRef.current = null;
       }, 1200);
 
@@ -3378,7 +3381,6 @@ export default function ChatPage() {
           <div
             className={classNames(
               "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto]",
-              { "scrollbar-auto-hide--active": isListScrolling },
               { "chat-page__list--pre-reveal invisible opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}
             ref={listRef}

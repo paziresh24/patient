@@ -3,26 +3,24 @@
  * content-visibility skips layout/paint for off-screen list rows.
  */
 
-/* content-visibility on flex children can leave rows unpainted on Chrome
-   mobile with large lists. Gate all of these behind fine-pointer media query. */
-@media (hover: hover) and (pointer: fine) {
-  .message-item {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 56px;
-    contain: layout style;
-  }
+/* Rows are shrink-0 now, so the old Chrome-mobile bug (flex rows shrunk to nothing and never painted) cannot happen;
+   phones get the same skipping of off-screen rows as desktop, which is where long chats and lists cost the most. */
+.message-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 56px;
+  contain: layout style;
+}
 
-  /* while the chat is being placed every row has its real height, not this estimate */
-  .chat-page__list--pre-reveal .message-item {
-    content-visibility: visible;
-  }
+/* while the chat is being placed every row has its real height, not this estimate */
+.chat-page__list--pre-reveal .message-item {
+  content-visibility: visible;
+}
 
-  .chats-list__item.modern-ticket-item,
-  .chats-list-skeleton__item {
-    content-visibility: auto;
-    contain-intrinsic-size: auto 62px;
-    contain: layout style paint;
-  }
+.chats-list__item.modern-ticket-item,
+.chats-list-skeleton__item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 62px;
+  contain: layout style paint;
 }
 
 .message-list {

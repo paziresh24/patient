@@ -96,7 +96,7 @@ const ROW_BASE =
   "relative flex min-h-[70px] [@media(max-width:360px)]:min-h-[66px] shrink-0 cursor-pointer select-none items-center gap-[var(--chat-list-item-gap,10px)] px-[var(--chat-list-item-pad-x,11px)] py-[var(--chat-list-item-pad-y,11px)] text-start [font-family:inherit] transition-colors duration-200 [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] " +
   // thin separator that starts after the avatar, like Telegram
   "after:pointer-events-none after:absolute after:bottom-0 after:end-0 after:start-[calc(var(--chat-list-item-pad-x,11px)_+_var(--chat-list-avatar-size,46px)_+_var(--chat-list-item-gap,10px))] after:h-px after:bg-black/[0.06] last:after:hidden " +
-  "[@media(hover:hover)_and_(pointer:fine)]:[contain-intrinsic-size:auto_62px] [@media(hover:hover)_and_(pointer:fine)]:[contain:layout_style_paint] [@media(hover:hover)_and_(pointer:fine)]:[content-visibility:auto]";
+  "[contain-intrinsic-size:auto_62px] [contain:layout_style_paint] [content-visibility:auto]";
 
 const SELECT_ACTION_BTN =
   "flex flex-1 cursor-pointer flex-col items-center gap-1 border-0 bg-transparent px-1 pb-3 pt-2.5 text-[13px] font-semibold text-primary [font-family:inherit] disabled:cursor-progress disabled:opacity-50";
@@ -948,6 +948,8 @@ function ChatsListContent({
 
   const showInitialSkeleton = loading && tickets.length === 0 && !error;
 
+  const warmTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(warmTimerRef.current), []);
   const warmTicketForOpen = useCallback((ticket) => {
     // a touch is not an open yet (scroll, long-press peek): only the read-only messages route
     seedTicketStubFromListItem(ticket, currentUserRemoteId);
@@ -1291,8 +1293,12 @@ function ChatsListContent({
                   e.stopPropagation();
                   return;
                 }
-                warmTicketForOpen(ticket);
+                // a finger that starts a scroll also lands on a row: warm the chat only if the touch stays
+                // (the browser cancels the pointer as soon as it scrolls), not for every row a scroll starts on
+                clearTimeout(warmTimerRef.current);
+                warmTimerRef.current = setTimeout(() => warmTicketForOpen(ticket), e.pointerType === "mouse" ? 0 : 90);
               }}
+              onPointerCancel={() => clearTimeout(warmTimerRef.current)}
               onClick={(e) => {
                 // لمس داخل پیش‌نمایش (که در کد زیر همین ردیف است ولی روی صفحه جداست) مال منوست، نه ردیف
                 if (!e.currentTarget.contains(e.target)) return;

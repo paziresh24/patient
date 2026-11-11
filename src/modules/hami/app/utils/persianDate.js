@@ -11,11 +11,23 @@ function persianDigitsToLatin(str) {
   });
 }
 
+// toLocale*String builds a new Intl formatter on every call; these run for every chat row and message
+const FMT_CACHE = new Map();
+function fmt(locale, opts) {
+  const key = locale + JSON.stringify(opts);
+  let f = FMT_CACHE.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, opts);
+    FMT_CACHE.set(key, f);
+  }
+  return f;
+}
+
 export function getPersianYear(dateInput) {
   const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (Number.isNaN(date.getTime())) return null;
 
-  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", { year: "numeric" }).formatToParts(date);
+  const parts = fmt("fa-IR-u-ca-persian", { year: "numeric" }).formatToParts(date);
   const raw = parts.find((part) => part.type === "year")?.value ?? "";
   const year = parseInt(persianDigitsToLatin(raw), 10);
   return Number.isNaN(year) ? null : year;
@@ -38,17 +50,17 @@ export function formatPersianDateSmart(dateInput, now = new Date()) {
   const baseOpts = { calendar: "persian", month: "2-digit", day: "2-digit" };
 
   if (dateYear === currentYear) {
-    return toPersianDigits(date.toLocaleDateString("fa-IR-u-ca-persian", baseOpts));
+    return toPersianDigits(fmt("fa-IR-u-ca-persian", baseOpts).format(date));
   }
 
   if (dateYear === currentYear - 1) {
     return toPersianDigits(
-      date.toLocaleDateString("fa-IR-u-ca-persian", { ...baseOpts, year: "2-digit" })
+      fmt("fa-IR-u-ca-persian", { ...baseOpts, year: "2-digit" }).format(date)
     );
   }
 
   return toPersianDigits(
-    date.toLocaleDateString("fa-IR-u-ca-persian", { ...baseOpts, year: "numeric" })
+    fmt("fa-IR-u-ca-persian", { ...baseOpts, year: "numeric" }).format(date)
   );
 }
 
@@ -61,15 +73,15 @@ export function formatPersianDayMonth(dateInput, now = new Date(), { short = fal
   if (Number.isNaN(date.getTime())) return "";
   const sameYear = getPersianYear(date) === getPersianYear(now);
   if (sameYear) {
-    return toPersianDigits(date.toLocaleDateString("fa-IR-u-ca-persian", { day: "numeric", month: "long" }));
+    return toPersianDigits(fmt("fa-IR-u-ca-persian", { day: "numeric", month: "long" }).format(date));
   }
   if (short) {
     return toPersianDigits(
-      date.toLocaleDateString("fa-IR-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit" })
+      fmt("fa-IR-u-ca-persian", { year: "numeric", month: "2-digit", day: "2-digit" }).format(date)
     );
   }
   return toPersianDigits(
-    date.toLocaleDateString("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric" })
+    fmt("fa-IR-u-ca-persian", { day: "numeric", month: "long", year: "numeric" }).format(date)
   );
 }
 
@@ -141,7 +153,7 @@ export function formatMessageDisplayTime(dateInput, now = new Date()) {
   if (Number.isNaN(date.getTime())) return "";
 
   const timePart = toPersianDigits(
-    date.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" })
+    fmt("fa-IR", { hour: "2-digit", minute: "2-digit" }).format(date)
   );
 
   const dateDay = startOfLocalDay(date);
