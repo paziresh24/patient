@@ -17,7 +17,8 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { SMS_PRICE_TOMAN, fetchMyPlusSubscription, requirePlusUpgrade, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
+import { SMS_PRICE_TOMAN, activatePlus, fetchMyPlusSubscription, requirePlusUpgrade, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
+import { DsDrawer } from '../DsDrawer';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
 export const usePlusSubscription = () => {
@@ -262,6 +263,96 @@ export const PlusIntroView = ({
         )}
       </div>
     </div>
+  );
+};
+
+/** The small gold «پرو» mark Telegram puts next to a Premium feature's name. */
+export const ProBadge = () => (
+  <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2 py-[1px] align-middle text-[11px] font-bold leading-[18px] text-white">
+    <svg viewBox="0 0 24 24" width={10} height={10} className="fill-white" aria-hidden>
+      <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+    </svg>
+    پرو
+  </span>
+);
+
+/**
+ * Telegram's way of saying «this needs Premium»: tapping a locked feature opens a sheet about THAT feature — its
+ * glowing icon, one line on what it does, a preview of it, and one button that takes Pro there and then.
+ * `onActivated` runs once Pro is active (e.g. to switch on what was tapped); no toast.
+ */
+export const ProFeatureSheet = ({
+  open,
+  onOpenChange,
+  icon: Icon,
+  title,
+  description,
+  preview,
+  promoUntil,
+  plan,
+  onActivated,
+  onMore,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  preview?: React.ReactNode;
+  promoUntil?: number | null;
+  plan?: { months: number; amount: number };
+  onActivated: () => void;
+  onMore?: () => void;
+}) => {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const activate = async () => {
+    setBusy(true);
+    try {
+      if (await activatePlus()) {
+        await Promise.all([queryClient.invalidateQueries(['plus-subscription']), queryClient.invalidateQueries(['plus-subscription-page'])]);
+        onOpenChange(false);
+        onActivated();
+      }
+    } catch {
+      /* nothing changed; the button can be tapped again */
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <DsDrawer open={open} onOpenChange={onOpenChange} title={title} description={description}>
+      <div className="relative flex flex-col items-center px-5 pb-5 pt-7 text-center">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-0 h-48 w-48 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,200,110,0.5)_0%,rgba(240,200,110,0.15)_45%,rgba(240,200,110,0)_70%)]"
+        />
+        <span className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[22px] bg-gradient-to-br from-[#f0cd7a] via-[#d9a93c] to-[#b8861e] text-white shadow-[0_14px_30px_-8px_rgba(184,134,30,0.6)]">
+          <span aria-hidden className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white/30 to-transparent" />
+          <Icon size={38} strokeWidth={2} className="relative" aria-hidden />
+        </span>
+        <h2 className="relative mt-4 text-[21px] font-black leading-8 text-[#1c1c1e]">{title}</h2>
+        <p className="relative mt-1 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
+        {preview && <div className="relative mt-4 w-full rounded-[16px] bg-[#f2f2f7] px-3.5 py-3">{preview}</div>}
+        <div className="mt-5 w-full">
+          <Button block size="lg" loading={busy} onClick={activate}>
+            {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
+          </Button>
+          {(promoUntil || plan) && (
+            <p className="mt-2 text-[12px] leading-5 text-[#8e8e93]">
+              {promoUntil ? `تا ${planDay(promoUntil, true)} هدیهٔ پذیرش۲۴` : ''}
+              {promoUntil && plan ? '، سپس ' : ''}
+              {plan ? planPrice(plan) : ''}
+            </p>
+          )}
+          {onMore && (
+            <button type="button" onClick={onMore} className="mt-3 text-[14px] font-semibold text-primary active:opacity-70">
+              همهٔ امکانات پرو
+            </button>
+          )}
+        </div>
+      </div>
+    </DsDrawer>
   );
 };
 

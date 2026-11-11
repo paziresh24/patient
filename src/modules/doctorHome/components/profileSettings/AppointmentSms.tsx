@@ -9,7 +9,6 @@ import {
   SettingsRadio,
   SettingsRow,
   SettingsSection,
-  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
@@ -19,11 +18,11 @@ import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquareText, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
-import { GradientTile, planDay, usePlusSubscription } from './PlusSubscriptionPanel';
+import { GradientTile, ProBadge, ProFeatureSheet, planDay, usePlusSubscription } from './PlusSubscriptionPanel';
 import { SMS_PRICE_TOMAN } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
@@ -47,7 +46,6 @@ const EVENT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
   'delete-book': { icon: CalendarX, color: 'bg-red-500' },
   'remind-book': { icon: CalendarClock, color: 'bg-amber-500' },
 };
-const ProMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-book'];
 
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
@@ -192,30 +190,18 @@ export const AppointmentSmsSection = () => {
   };
 
   const locked = gateOn && !!pro && !pro.active;
+  const [unlock, setUnlock] = useState<{ event: string; receiver: string } | null>(null);
   const openPro = () => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false });
 
   return (
     <>
-      {gateOn && pro && <SmsUsageCard sent={sentThisMonth} giftUntil={pro.promo_until} />}
+      {/* Telegram's way: the feature carries a small Pro mark; the price of a message is shown to whoever has Pro. */}
       {gateOn && pro && (
-        // Appointment SMS is a Pro feature: say so before the switches, and open the Pro page from here.
-        <SettingsSection dividers={false}>
-          <SettingsRow
-            icon={ProMarkIcon}
-            iconColor="bg-[#fff4d9]"
-            title="پیامک نوبت با اشتراک پرو"
-            subtitle={pro.active ? 'اشتراک پرو شما فعال است' : 'برای روشن کردن پیامک‌ها، اشتراک پرو لازم است'}
-            end={
-              pro.active ? (
-                <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600">فعال</span>
-              ) : (
-                <span className="rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] px-2.5 py-0.5 text-[12px] font-bold text-white">پرو</span>
-              )
-            }
-            onClick={openPro}
-          />
-        </SettingsSection>
+        <h3 className="-mb-1 flex items-center gap-1.5 px-4 pt-1 text-[13px] font-semibold text-[#8e8e93]">
+          پیامک خودکار نوبت <ProBadge />
+        </h3>
       )}
+      {gateOn && pro?.active && <SmsUsageCard sent={sentThisMonth} giftUntil={pro.promo_until} />}
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading &&
         EVENT_ORDER.map(event => {
@@ -249,8 +235,8 @@ export const AppointmentSmsSection = () => {
                         type="button"
                         aria-pressed={on}
                         aria-label={`${eventLabel(event)}، ${title}`}
-                        // Without Pro an off chip carries a small gold lock and opens the Pro page.
-                        onClick={() => (locked && !on ? openPro() : requestToggle(event, name, !on))}
+                        // Without Pro an off chip carries a small gold lock and opens the Pro sheet for this message.
+                        onClick={() => (locked && !on ? setUnlock({ event, receiver: name }) : requestToggle(event, name, !on))}
                         className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
                       >
                         {!on &&
@@ -298,6 +284,42 @@ export const AppointmentSmsSection = () => {
         <p className="-mt-1 px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
           روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد یا روی متن، پیامک را عوض کنید.
         </p>
+      )}
+      {pro && (
+        <ProFeatureSheet
+          open={!!unlock}
+          onOpenChange={next => !next && setUnlock(null)}
+          icon={MessageSquareText}
+          title="پیامک خودکار نوبت"
+          description="با اشتراک پرو، بیمار، منشی و خودتان با هر نوبت پیامک می‌گیرید."
+          preview={
+            unlock && (
+              <div className="flex flex-col items-start gap-1 text-start">
+                <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">
+                  {RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short}
+                </span>
+                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-white px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
+                  {smsPreview(defaultSmsText(unlock.event, unlock.receiver), DEFAULT_TOKENS, doctorName)}
+                </span>
+                <span className="mt-1 px-1 text-[11.5px] text-[#8e8e93]">
+                  {`هر پیامک ${faDigits.format(SMS_PRICE_TOMAN)} تومان، جدا از اشتراک`}
+                  {pro.promo_until ? `؛ تا ${planDay(pro.promo_until, true)} هزینه‌ای ندارد` : ''}
+                </span>
+              </div>
+            )
+          }
+          promoUntil={pro.promo_until}
+          plan={pro.plans?.[0]}
+          onMore={() => {
+            setUnlock(null);
+            openPro();
+          }}
+          onActivated={() => {
+            const target = unlock;
+            setUnlock(null);
+            if (target) requestToggle(target.event, target.receiver, true);
+          }}
+        />
       )}
       <SecretaryNumberSheet
         open={secretarySheet.open}

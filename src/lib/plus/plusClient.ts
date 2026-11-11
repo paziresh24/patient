@@ -150,6 +150,17 @@ export async function requirePlusUpgrade(): Promise<boolean> {
   return Boolean((await plus.getStatus()).active);
 }
 
+/**
+ * Takes Pro right away, without the SDK's own paywall: during the gift period the SDK hands out the subscription in
+ * one call; after it, the SDK shows its invoice sheet. True once Pro is active.
+ */
+export async function activatePlus(): Promise<boolean> {
+  const plus = (await ensurePlusHostReady()) as PlusGateSdk & { startCheckout?: () => Promise<unknown> };
+  if (!plus.startCheckout || !plus.getStatus) return requirePlusUpgrade();
+  await plus.startCheckout();
+  return Boolean((await plus.getStatus()).active);
+}
+
 /** Appointment SMS: pay as you go, per message, apart from the Pro subscription (free during the gift period). */
 export const SMS_PRICE_TOMAN = 150;
 
