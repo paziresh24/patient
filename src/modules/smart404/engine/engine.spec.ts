@@ -314,6 +314,7 @@ describe('resolveMissingPage', () => {
     expect(result.searchText).toBe('فریدون مشرقی');
     expect(result.chips?.length).toBe(8);
     expect(result.chips?.some(chip => chip.text === 'کرونا ویروس')).toBe(false);
+    expect(result.actions.map(action => action.text)).toEqual(['صفحه اصلی']);
   });
 
   it('search route with an old segment → the right route and its doctors, 301 only when certain', async () => {

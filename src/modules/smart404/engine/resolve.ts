@@ -265,7 +265,8 @@ const resolveDoctor = async (
     sections: [],
     searchText: plainName || undefined,
     chips: chipsFrom(categories, city),
-    actions: [...nameAction, HOME],
+    // the search box already holds the name: a second «جستجوی …» button would only repeat it
+    actions: [HOME],
   };
 };
 
