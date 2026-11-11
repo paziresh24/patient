@@ -49,7 +49,7 @@ import {
 } from './landingContent';
 import { LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag } from '@/modules/search/components/productCard/doctorCardV2/config';
-import { BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
+import { BLEED, BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -336,7 +336,7 @@ export const LandingV0Top = () => {
         // our link only, phones: four and a half tiles across whatever the width, so the half tile says the row goes on
         // (at 430-440px five whole tiles fit and nothing hinted at more; mobile review 2026-11-11)
         className={
-          preview ? '[&_[data-testid=landing-tile]]:w-[calc((100%-2rem)/4.5)] md:[&_[data-testid=landing-tile]]:w-[4.25rem]' : undefined
+          preview ? `[&_[data-testid=landing-tile]]:w-[calc((100%-2rem)/4.5)] md:[&_[data-testid=landing-tile]]:w-[4.25rem] ${BLEED}` : undefined
         }
         testId="landing-specialties"
         onItem={clickOf('specialties', 'specialty')}
@@ -382,7 +382,7 @@ export const LandingV0Top = () => {
               }))}
               kind="chips"
               testId={`landing-services-${group.id}`}
-              className="h-full"
+              className={preview ? `h-full ${BLEED}` : 'h-full'}
               onItem={clickOf(`services_${group.id}`, 'service')}
               onOpenAll={expandOf(`services_${group.id}`)}
             />
@@ -555,7 +555,7 @@ export const LandingV0Top = () => {
           kind="chips"
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
-          className="!bg-primary/5 !shadow-none"
+          className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
           chipClass="!bg-white !text-slate-700"
           onItem={clickOf('symptom', 'symptom')}
           onOpenAll={expandOf('symptom')}

@@ -11,6 +11,13 @@ import { SEE_ALL } from './landingContent';
 
 /** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
 export const CHIP = '!py-2.5 !px-3.5 !text-sm';
+/**
+ * Our preview link only (mobile review 2026-11-11): a sideways row inside a white box runs to the box's own edge instead of
+ * being cut in the middle of its padding (a chip sliced by a straight line 16px before the edge); snapping keeps the same
+ * start. Desktop: as before (its arrows sit on the box edge).
+ */
+export const BLEED =
+  '[&_[data-testid=landing-scroller]]:-mx-4 [&_[data-testid=landing-scroller]]:px-4 [&_[data-testid=landing-scroller]]:scroll-px-4 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
 /** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
 const SHEET_CLOSE_MS = 350;
@@ -168,7 +175,8 @@ const ListItem = ({ item, onClick }: { item: BoxItem; onClick: (event: { prevent
     shallow
     scroll
     onClick={onClick}
-    className="flex items-center min-w-0 gap-2 px-2.5 py-2 border rounded-xl border-slate-100 bg-slate-50/60 active:bg-slate-100"
+    // one height for every cell, one line or two (mobile review 2026-11-11)
+    className="flex items-center min-w-0 gap-2 px-2.5 py-2 min-h-[3.25rem] border rounded-xl border-slate-100 bg-slate-50/60 active:bg-slate-100"
     data-testid="landing-list-item"
   >
     <span className="flex items-center justify-center bg-white rounded-lg w-9 h-9 shrink-0">

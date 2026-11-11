@@ -69,7 +69,8 @@ import {
   samePath,
   shownBadges,
 } from './landingPick';
-import { BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
+import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
+import HospitalIcon from '@/common/components/icons/hospital';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -516,7 +517,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
   return (
     // Wide gaps between the rows (owner, 2026-10-30: with 1.25rem a row's «مشاهده همه» read as the next row's; white
     // space rather than rules, which would crowd the page).
-    <div className="flex flex-col w-full space-y-9" data-testid="landing-rows">
+    // our link: 24px, the same rhythm as the boxes above (36px read as an empty grey band under a white box; mobile
+    // review 2026-11-11)
+    <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
       {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
           symptoms). */}
       <div
@@ -529,7 +532,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       </div>
       {/* Neighbourhoods right after the first doctors (mobile review 2026-11-11): in a big city the neighbourhood is one of
           the first things a visitor decides by, and at the bottom few reached it. */}
-      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
+      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
@@ -702,10 +705,16 @@ const Hospitals = ({
               href={String(center.url ?? '')}
               shallow
               scroll
-              className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} items-center justify-between py-2 border-b gap-3 border-slate-100`}
+              className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${preview ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70' : 'items-center justify-between py-2 border-b gap-3 border-slate-100'}`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
             >
-              <div className="flex flex-col min-w-0">
+              {preview && (
+                // our link: a small building mark, so four two-line rows read as four places, not one block of text
+                <span className="flex items-center justify-center w-9 h-9 rounded-lg shrink-0 bg-primary/10 text-primary">
+                  <HospitalIcon className="w-5 h-5" />
+                </span>
+              )}
+              <div className={preview ? 'flex flex-col flex-1 min-w-0' : 'flex flex-col min-w-0'}>
                 <Text fontWeight="medium" fontSize="sm" className="transition-colors hover:text-primary">
                   {center.title}
                 </Text>
@@ -756,11 +765,13 @@ const Areas = ({
   cityName,
   position,
   ctx,
+  preview = false,
 }: {
   categories: RowsProps['categories'];
   cityName: string;
   position: number;
   ctx: LandingCtx;
+  preview?: boolean;
 }) => {
   const onClick = clicker(ctx);
   const { handleOpen, handleClose, modalProps } = useModal();
@@ -859,7 +870,9 @@ const Areas = ({
     <Impression ctx={ctx} blockId="areas" position={position}>
       <LandingBox
         title={AREAS_TITLE}
-        subtitle={AREAS_SUBTITLE}
+        // our link: the chips say what to do; the two-line hint only pushed the doctors down (mobile review 2026-11-11)
+        subtitle={preview ? undefined : AREAS_SUBTITLE}
+        className={preview ? BLEED : undefined}
         testId="landing-row-areas"
         onAll={() => {
           track('landing_expand', { ...ctx, block_id: 'areas' });
@@ -977,7 +990,9 @@ const Categories = ({
       const title = String(c.title);
       return {
         id: c.url as string,
-        label: cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title,
+        label: ((t: string) => (preview ? t.replace(/\s*\([^)]*\)\s*/g, ' ').trim() : t))(
+          cityName && title.endsWith(` ${cityName}`) ? title.slice(0, -cityName.length - 1) : title,
+        ),
         href: landingUrl(String(c.url).split('?')[0], isConsult ? { turn_type: 'consult' } : {}, 'categories', i + 1),
         // the curated specialty icons of home (specialtyIcon), a letter where a group has none
         icon: getSpecialtyIcon(c.url),
