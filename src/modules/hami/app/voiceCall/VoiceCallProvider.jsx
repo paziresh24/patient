@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "../router";
-import { callRoomOptions, chatPathAfterCall, speakerAfterJoin } from "./callRoom";
+import { applyPatch, callRoomOptions, chatPathAfterCall, stateForCall, speakerAfterJoin } from "./callRoom";
 import {
   acceptVoiceCall,
   endVoiceCall,
@@ -217,7 +217,7 @@ export default function VoiceCallProvider({ children }) {
 
   const update = useCallback((patch) => {
     setState((prev) => {
-      const next = typeof patch === "function" ? patch(prev) : { ...prev, ...patch };
+      const next = applyPatch(prev, patch, IDLE);
       stateRef.current = next;
       return next;
     });
@@ -560,13 +560,14 @@ export default function VoiceCallProvider({ children }) {
     (call) => {
       if (endTimerRef.current) window.clearTimeout(endTimerRef.current);
       const delay = ringDelayMs(call);
-      update({
+      update(() => ({
+        ...IDLE,
         phase: "incoming",
         ...viewFor(call, remoteIdRef.current),
         direction: "in",
         minimized: false,
         expiresAt: Date.now() + delay,
-      });
+      }));
       // اپ اندروید خودش زنگ می‌زند؛ صفحه روی اندروید صدا نمی‌دهد تا دو زنگ قاطی نشود
       if (!ringsNatively(call)) startRingtone("incoming", delay);
       clearRingTimer();
@@ -674,8 +675,8 @@ export default function VoiceCallProvider({ children }) {
           showIncoming(call);
         } else {
           // تماسی که خودِ کاربر گرفته و هیچ زبانه‌ای صاحبش نیست (صفحه‌اش تازه شده)
-          const next = { phase: "outgoing", ...view, minimized: false, expiresAt: Date.now() + ringDelayMs(call) };
-          update(next);
+          const next = { ...stateForCall(stateRef.current, call, IDLE), phase: "outgoing", ...view, minimized: false, expiresAt: Date.now() + ringDelayMs(call) };
+          update(() => next);
           claim(next);
           ringOutgoing(call);
         }
@@ -683,11 +684,11 @@ export default function VoiceCallProvider({ children }) {
       }
       if (call.status === "accepted") {
         if (autoRejoin) {
-          const next = { phase: "connecting", ...view, minimized: false, reconnecting: true };
-          update(next);
+          const next = { ...stateForCall(stateRef.current, call, IDLE), phase: "connecting", ...view, minimized: false, reconnecting: true };
+          update(() => next);
           connectRoom(call.id);
         } else {
-          update({ phase: "rejoin", ...view, minimized: false });
+          update((prev) => ({ ...stateForCall(prev, call, IDLE), phase: "rejoin", ...view, minimized: false }));
         }
       }
     },
@@ -833,7 +834,8 @@ export default function VoiceCallProvider({ children }) {
       stopRingtone();
       clearRingTimer();
       disconnectRoom();
-      update(IDLE);
+      // the same call comes back: its timer and the phone's speaker route carry over (stateForCall keeps them)
+      update((prev) => ({ ...IDLE, call: prev.call, startedAt: prev.startedAt, speaker: prev.speaker }));
       checkActive({ autoRejoin: true });
     };
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -873,7 +875,8 @@ export default function VoiceCallProvider({ children }) {
       const view = viewFor(call, remoteIdRef.current);
       if (answer && call.status === "ringing" && view.direction === "in") {
         autoAnswerRef.current = call.id;
-        update({
+        update((prev) => ({
+          ...stateForCall(prev, call, IDLE),
           phase: "consent",
           ...view,
           peerName: view.peerName || params.get("name") || "",
@@ -883,7 +886,7 @@ export default function VoiceCallProvider({ children }) {
           minimized: false,
           busy: false,
           expiresAt: Date.now() + ringDelayMs(call),
-        });
+        }));
         return;
       }
       checkActive();
@@ -902,7 +905,8 @@ export default function VoiceCallProvider({ children }) {
       }
       if (phase !== "idle" && phase !== "ended") return;
       if (endTimerRef.current) window.clearTimeout(endTimerRef.current);
-      update({
+      update(() => ({
+        ...IDLE,
         phase: "consent",
         autoAnswer: false,
         peerAvatar: "",
@@ -913,7 +917,7 @@ export default function VoiceCallProvider({ children }) {
         peerName: peerName || "",
         minimized: false,
         viewerIsPatient: !!viewerIsPatient,
-      });
+      }));
     },
     [update]
   );
