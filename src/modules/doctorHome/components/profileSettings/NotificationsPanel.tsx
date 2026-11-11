@@ -15,7 +15,6 @@ import { useEffect, useState } from 'react';
 import { syncNotificationPrefs } from '../../utils/settingsSyncHandlers';
 import { useNativePushPrompt } from '../../hooks/useNativePushPrompt';
 import { AppointmentSmsSection } from './AppointmentSms';
-import { ChannelHero } from './ChannelPreviews';
 import { canOpenNativePushSettings, isNativePushCapable, isNativePushEnabled, nativePushSettingsUrl } from '../../utils/nativePush';
 
 
@@ -91,7 +90,6 @@ export const NotificationsPanel = () => {
         </SettingsSection>
       ) : (
         <>
-          <ChannelHero />
           <SettingsSection
             title="اعلان‌ها"
             dividers={false}
