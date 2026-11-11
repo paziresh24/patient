@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { ssrCardArm } from './experiment';
+import { idPrint, ssrCardArm } from './experiment';
 import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
@@ -248,6 +248,8 @@ export const cardSsrFor = async ({
         ? {
             gb: true as const,
             uid: gb.userId,
+            // the browser keeps this arm for the visit (dcard_gb), bound to this user without ever seeing the login cookie
+            gbPrint: idPrint(gb.userId),
             gbInfo: { experiment: gb.experiment, variation: gb.variation, hash: gb.hash, meMs: gb.meMs, drawnAt: now },
           }
         : {};

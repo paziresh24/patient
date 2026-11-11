@@ -8,7 +8,7 @@ import {
   trackCardArmError,
   trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
-import { searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
@@ -110,6 +110,8 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
+  // the card rollout keeps a GrowthBook arm for the visit bound to this user (doctorCardV2/experiment.ts, dcard_gb)
+  noteCardUser(userInfo?.id);
   const shouldUseSearchViewEventRoutesList = useFeatureValue<{ routes: Array<string | null> }>('search:use-front-end-search-view-event', {
     routes: [],
   });
