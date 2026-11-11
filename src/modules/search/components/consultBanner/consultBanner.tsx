@@ -10,11 +10,22 @@ import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import random from 'lodash/random';
-import { useMemo, useRef } from 'react';
+import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
 import { CONSULT_BANNER_COLORS } from './consultBannerColors';
+import ConsultBannerFull from './consultBannerFull';
+import {
+  CONSULT_BAR_CSS,
+  CONSULT_BAR_VARIANT_ATTR,
+  type ConsultBarArm,
+  consultBarArmField,
+  consultBarScript,
+  runtimeConsultBarConfig,
+  syncConsultBarArm,
+} from './consultBarExperiment';
 
 /**
  * `hold`: the results column is still showing its loading skeleton. The banner then keeps what it
@@ -39,6 +50,39 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
 
   const categorySlug = selectedSubCategory?.value ?? selectedCategory?.value;
 
+  // Consult-bar A/B (consultBarExperiment.ts). `abConfig` depends on env only — never on time or cookie — so the server
+  // and the browser draw the same markup; which bar shows is CSS on `html[data-consult-bar]`.
+  const abConfig = runtimeConsultBarConfig();
+  const visible = !(isConsult || isInPersonView || !shown.current);
+  const [arm, setArm] = useState<ConsultBarArm | null>(null);
+  // before paint: on a client-side visit no pre-paint script ran, and the window may have closed since the last search
+  useIsomorphicLayoutEffect(() => {
+    if (abConfig) setArm(syncConsultBarArm());
+  }, [abConfig?.pct, abConfig?.start, abConfig?.end, hold, selectedCategory?.value, categorySlug, searchCity?.en_slug]);
+  const fullRef = useRef<HTMLDivElement>(null);
+  const slimRef = useRef<HTMLDivElement>(null);
+  const lastView = useRef<string | null>(null);
+  const viewKey = `${arm}|${shown.current?.search?.query_id ?? ''}|${searchCity?.en_slug ?? ''}/${categorySlug ?? ''}`;
+  // The bar's impression, the same event for both arms (the denominator of the test): once per search shown, only while
+  // this page load is in an arm, only when the bar of that arm is really on screen (not held, not on desktop).
+  useEffect(() => {
+    if (!abConfig || !arm || hold || !visible || lastView.current === viewKey) return;
+    const box = (arm === 'full' ? fullRef : slimRef).current?.querySelector('[data-testid]') ?? null;
+    if (!box || !box.getClientRects().length) return;
+    lastView.current = viewKey;
+    splunkInstance('search').sendEvent({
+      group: 'search_visit_online_doctor_recommendation',
+      type: 'search_visit_online_doctor_recommendation-bar-view',
+      event: {
+        consult_bar_arm: arm,
+        has_category: !!selectedCategory?.title,
+        category: categorySlug ?? null,
+        city: searchCity?.en_slug ?? null,
+        query_id: shown.current?.search?.query_id ?? null,
+      },
+    });
+  });
+
   const searchData = useSearch(
     {
       route: decodeURIComponent(`${searchCity?.en_slug ?? 'ir'}/${categorySlug}`),
@@ -61,10 +105,16 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     });
   };
 
+  const withArm = () => {
+    const field = consultBarArmField();
+    return field.consult_bar_arm ? { event: field } : {};
+  };
+
   const handleOpenSubstituteDoctorModal = () => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-open-modal',
+      ...withArm(),
     });
     handleOpen();
   };
@@ -75,6 +125,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       type: 'search_visit_online_doctor_recommendation-click-doctor-card',
       event: {
         slug: url.replace('/dr/', ''),
+        ...consultBarArmField(),
       },
     });
     location.assign(onlineVisitFactorUrl(doctor ?? { url }));
@@ -84,18 +135,32 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-click-more-doctors',
+      ...withArm(),
     });
     handleClose();
     handleClick();
   };
 
-  if (isConsult || isInPersonView || !shown.current) return null;
+  if (!visible) return null;
 
   const hasCategory = !!selectedCategory?.title;
-  const open = hasCategory ? handleOpenSubstituteDoctorModal : handleClick;
+  // A tap on the bar without a category (straight to the online list) had no event; during the test it has one, the
+  // same for both arms, so the two arms' taps compare.
+  const handleClickBar = () => {
+    const field = consultBarArmField();
+    if (field.consult_bar_arm) {
+      splunkInstance('search').sendEvent({
+        group: 'search_visit_online_doctor_recommendation',
+        type: 'search_visit_online_doctor_recommendation-click-bar',
+        event: { ...field, has_category: false },
+      });
+    }
+    handleClick();
+  };
+  const open = hasCategory ? handleOpenSubstituteDoctorModal : handleClickBar;
 
-  return (
-    <div className="mb-2 md:hidden">
+  const slim = (
+    <div className="mb-2 md:hidden" ref={slimRef} {...(abConfig ? { [CONSULT_BAR_VARIANT_ATTR]: 'slim' } : {})}>
       <div
         role="button"
         tabIndex={0}
@@ -157,6 +222,18 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         </Modal>
       )}
     </div>
+  );
+
+  if (!abConfig) return slim;
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: CONSULT_BAR_CSS }} />
+      <script dangerouslySetInnerHTML={{ __html: consultBarScript(abConfig) }} />
+      <div ref={fullRef} className="contents">
+        <ConsultBannerFull title={selectedCategory?.title} onClick={open} />
+      </div>
+      {slim}
+    </>
   );
 };
 
