@@ -495,10 +495,12 @@ export default function VoiceCallProvider({ children }) {
 
         // تماس تصویری: دوربین روشن می‌شود. اگر نشد، تماس با صدا ادامه دارد
         let localVideo = null;
+        let canFlip = false;
         if (isVideoCall(stateRef.current)) {
           try {
             await room.localParticipant.setCameraEnabled(true, { facingMode: "user" });
             localVideo = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack || null;
+            canFlip = (await Room.getLocalDevices("videoinput", false).catch(() => [])).length > 1;
           } catch (e) {
             showWarningToast(cameraErrorText(e));
           }
@@ -532,6 +534,8 @@ export default function VoiceCallProvider({ children }) {
           muted: false,
           camOn: !!localVideo,
           localVideo,
+          facing: "user",
+          canFlip,
           speaker: speakerAfterJoin(prev.speaker, !!nativeCallTag()),
           speakerSupported,
           outputs,
@@ -1092,10 +1096,27 @@ export default function VoiceCallProvider({ children }) {
     if (!room || !isVideoCall(cur)) return;
     const next = !cur.camOn;
     try {
-      await room.localParticipant.setCameraEnabled(next, { facingMode: "user" });
+      await room.localParticipant.setCameraEnabled(next, { facingMode: cur.facing || "user" });
       const { Track } = await import("livekit-client");
       const localVideo = next ? room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack || null : null;
       update({ camOn: next, localVideo });
+    } catch (err) {
+      showWarningToast(cameraErrorText(err));
+    }
+  }, [update]);
+
+  /** جابه‌جایی دوربین جلو و پشت (گوشی) */
+  const flipCamera = useCallback(async () => {
+    const room = roomRef.current;
+    const cur = stateRef.current;
+    if (!room || !isVideoCall(cur) || !cur.camOn) return;
+    const facing = cur.facing === "environment" ? "user" : "environment";
+    try {
+      const { Track } = await import("livekit-client");
+      const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.videoTrack;
+      if (!track) return;
+      await track.restartTrack({ facingMode: facing });
+      update({ facing, localVideo: track });
     } catch (err) {
       showWarningToast(cameraErrorText(err));
     }
@@ -1216,6 +1237,7 @@ export default function VoiceCallProvider({ children }) {
         onRejoin={rejoin}
         onToggleMute={toggleMute}
         onToggleCamera={toggleCamera}
+        onFlipCamera={flipCamera}
         onToggleSpeaker={toggleSpeaker}
         onResumeAudio={resumeAudio}
         onUseSafeCall={openSafeCall}

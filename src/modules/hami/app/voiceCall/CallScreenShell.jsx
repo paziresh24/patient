@@ -3,7 +3,7 @@
  * Same gradient, name, status line, avatar and round buttons everywhere, so the call feels like one screen
  * (NativeRingingScreen keeps its own markup because it must stay standalone, but uses the same numbers).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { safeAvatarUrl } from "./callAvatar";
 import cn from "@/common/utils/classNames";
 
@@ -41,6 +41,26 @@ export function CallAvatar({ name, photo, pulse, hidden }) {
   );
 }
 
+/** رنگ نوار وضعیت گوشی (theme-color) هم‌رنگ صفحهٔ تماس، و برگشت رنگ قبلی بعد از آن */
+export function useCallThemeColor(color) {
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    let meta = document.querySelector('meta[name="theme-color"]');
+    const created = !meta;
+    if (created) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      document.head.appendChild(meta);
+    }
+    const before = meta.getAttribute("content");
+    meta.setAttribute("content", color);
+    return () => {
+      if (created) meta.remove();
+      else if (before != null) meta.setAttribute("content", before);
+    };
+  }, [color]);
+}
+
 export default function CallScreenShell({
   kind,
   name,
@@ -55,6 +75,7 @@ export default function CallScreenShell({
   label,
   children,
 }) {
+  useCallThemeColor(video ? "#000000" : "#3861fb");
   return (
     <div
       className={cn(

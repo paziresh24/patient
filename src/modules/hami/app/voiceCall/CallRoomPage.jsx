@@ -73,11 +73,16 @@ export default function CallRoomPage() {
     overRef.current = over ? Date.now() : 0;
   }, [over]);
 
+  // after the call the provider is idle again: the end screen keeps the last call's name, photo and kind
+  const lastRef = useRef({});
+  if (voice?.state?.peerName) lastRef.current.name = voice.state.peerName;
+  if (voice?.state?.peerAvatar) lastRef.current.photo = voice.state.peerAvatar;
+  if (voice?.state?.call?.kind || voice?.state?.kind) lastRef.current.kind = voice.state.call?.kind || voice.state.kind;
   const params = new URLSearchParams(location.search);
-  const name = voice?.state?.peerName || params.get("name") || "تماس پذیرش۲۴";
-  const photo = voice?.state?.peerAvatar || params.get("avatar") || "";
+  const name = lastRef.current.name || params.get("name") || "تماس پذیرش۲۴";
+  const photo = lastRef.current.photo || params.get("avatar") || "";
   // the kind is only known once the call has been read; until then the line stays neutral
-  const callKind = voice?.state?.call?.kind || voice?.state?.kind;
+  const callKind = lastRef.current.kind;
   const kindLine = callKind === "video" ? "تماس تصویری پذیرش۲۴" : callKind ? "تماس صوتی پذیرش۲۴" : "تماس پذیرش۲۴";
 
   return (

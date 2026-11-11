@@ -13,6 +13,7 @@ import MicIcon from "../icons/MicIcon";
 import MicOffIcon from "../icons/MicOffIcon";
 import VideoIcon from "../icons/VideoIcon";
 import VideoOffIcon from "../icons/VideoOffIcon";
+import CameraFlipIcon from "../icons/CameraFlipIcon";
 import VolumeIcon from "../icons/VolumeIcon";
 
 const CONSENT_TEXT = "این تماس برای پیگیری کیفیت ضبط می‌شود.";
@@ -33,6 +34,7 @@ function Icon({ name }) {
   if (name === "minimize") return <ChevronIcon dir="bottom" className="h-5 w-5" aria-hidden />;
   if (name === "cam") return <VideoIcon className={cls} />;
   if (name === "cam-off") return <VideoOffIcon className={cls} />;
+  if (name === "flip") return <CameraFlipIcon className={cls} />;
   if (name === "mic") return <MicIcon className={cls} />;
   if (name === "mic-off") return <MicOffIcon className={cls} />;
   return <VolumeIcon className={cls} />;
@@ -184,6 +186,7 @@ export default function VoiceCallOverlay({
   onRejoin,
   onToggleMute,
   onToggleCamera,
+  onFlipCamera,
   onToggleSpeaker,
   onResumeAudio,
   onUseSafeCall,
@@ -352,7 +355,7 @@ export default function VoiceCallOverlay({
               <VideoView track={state.remoteVideo} className="absolute inset-0 z-0 size-full" />
             )}
             {video && active && state.localVideo && state.camOn && (
-              <VideoView track={state.localVideo} className="absolute start-4 top-[calc(max(10px,env(safe-area-inset-top))+6px)] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:start-auto md:end-4 md:top-auto md:bottom-[calc(190px+env(safe-area-inset-bottom))] md:h-[120px] md:w-40" mirror />
+              <VideoView track={state.localVideo} className="absolute start-4 top-[calc(max(10px,env(safe-area-inset-top))+6px)] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:start-auto md:end-4 md:top-auto md:bottom-[calc(190px+env(safe-area-inset-bottom))] md:h-[120px] md:w-40" mirror={state.facing !== "environment"} />
             )}
             {state.phase !== "ended" && onMinimize && (
               <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
@@ -403,6 +406,9 @@ export default function VoiceCallOverlay({
                   pressed={!state.camOn}
                   onClick={onToggleCamera}
                 />
+              )}
+              {video && state.camOn && state.canFlip && onFlipCamera && (
+                <RoundButton compact icon="flip" label="چرخاندن دوربین" onClick={onFlipCamera} />
               )}
             </div>
           )}
