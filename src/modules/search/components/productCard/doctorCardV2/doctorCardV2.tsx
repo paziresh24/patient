@@ -411,13 +411,18 @@ export interface DoctorCardV2Props {
   phoneCall?: boolean;
   /** ریسمان هنوز جواب نداده: جای باکس‌ها نگه داشته می‌شود */
   boxesLoading?: boolean;
+  /** Set only by the DR-56 city landing rows (landingRows.tsx `cardDesign`): the card sits in a narrow sideways strip. */
+  cardDesign?: DoctorCardV2Variant;
   eventTrigger?: (elementName: string, elementContent: string) => void;
 }
 
 export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const { variant, slug, actionButtons, kind } = props;
   const isDesktop = useDesktop();
-  const desk = isDesktop ? desktopLayoutFor(variant) : null;
+  // DR-56 landing strip (mobile review 2026-11-11): a 20rem card in a sideways row, never the wide desktop layouts;
+  // no save/share (they are on the profile, and a strip is swiped, not studied), at most two symptom tags.
+  const onLanding = !!props.cardDesign;
+  const desk = isDesktop && !onLanding ? desktopLayoutFor(variant) : null;
   // measured rollout: the list a design arm hid before the first paint is shown once a new card is really drawn
   // desktop grid first, in the same frame, so a revealed list never paints one column and then two
   useIsoLayoutEffect(() => ensureDesktopGrid(), []);
@@ -520,7 +525,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const specialties = String(props.subTitle ?? '')
     .split(/\s*[,،]\s*/)
     .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
-  const keywords = props.keywordTags?.user_priority_1 ?? [];
+  const keywords = (props.keywordTags?.user_priority_1 ?? []).slice(0, props.cardDesign ? 2 : undefined);
   // محمد 2026-11-09: «آنلاین: …» و «اولین نوبت: …» همیشه هستند؛ اگر داده نیست «نامشخص» (چیدمان به هم نمی‌ریزد).
   // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
   const UNKNOWN = 'نامشخص';
@@ -559,7 +564,17 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const renderInlineAddress = (keySuffix: string, opts: { end?: boolean; inline?: boolean; max?: number } = {}) => {
     if (!address) return null;
     const tipKey = `addr-${keySuffix}`;
-    const short = shortAddress(address, opts.max);
+    // DR-56 landing strip (mobile review 2026-11-11): only the first piece (the neighbourhood or the street), never a word cut
+    // in half by the narrow strip; the whole address stays one tap away on «⋯».
+    const firstPiece = onLanding ? address.split(/\s*[،,]\s*/)[0] : '';
+    const short =
+      onLanding && firstPiece
+        ? {
+            text: shortAddress(firstPiece, opts.max).text,
+            // «⋯» only when there is really more (not for a trailing «،»)
+            cut: /[^\s،,.]/.test(address.trim().slice(firstPiece.length)) || shortAddress(firstPiece, opts.max).cut,
+          }
+        : shortAddress(address, opts.max);
     return (
       <div className={`relative min-w-0 ${opts.inline ? '' : 'mt-1 px-0.5'}`}>
         {/* محمد 2026-11-09: «فقط در صورتی که روی سه نقطه کلیک میشه باید اون تولتیپه باز بشه؛ اگر روی متن زده بشه باید بره داخل
@@ -1240,7 +1255,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="block"
               >
                 {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
-                <h3 className="font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate pl-14 mt-1">{name}</h3>
+                <h3 className={`font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`}>
+                  {name}
+                </h3>
               </Link>
             )}
 
@@ -1265,7 +1282,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         </div>
 
         {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
-        {!props.topLabel && (
+        {!props.topLabel && !onLanding && (
           <div className="absolute top-0 left-0">
             <CardActionsV2 slug={slug} title={props.title} />
           </div>

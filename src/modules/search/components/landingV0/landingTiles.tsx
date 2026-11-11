@@ -26,6 +26,7 @@ export const LandingBox = ({
   onAll,
   testId,
   className = '',
+  bare = false,
   children,
 }: {
   title: string;
@@ -34,37 +35,48 @@ export const LandingBox = ({
   onAll?: () => void;
   testId?: string;
   className?: string;
+  /** A part of a shared box (mobile services box): no card of its own, a smaller title. */
+  bare?: boolean;
   children: ReactNode;
-}) => (
-  <Card className={`space-y-3 min-w-0 ${className}`} data-testid={testId}>
-    <div className="flex items-start justify-between gap-3">
-      <div className="flex flex-col min-w-0">
-        <Text as="h2" fontSize="sm" fontWeight="bold">
-          {title}
-        </Text>
-        {subtitle && (
-          <Text fontSize="xs" className="text-slate-500">
-            {subtitle}
+}) => {
+  const Box = bare ? BareBox : Card;
+  return (
+    <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}`} data-testid={testId}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col min-w-0">
+          <Text as="h2" fontSize="sm" fontWeight="bold" className={bare ? 'text-slate-700' : undefined}>
+            {title}
           </Text>
-        )}
-      </div>
-      {allHref ? (
-        <Link href={allHref} shallow scroll className={ALL_LINK} onClick={onAll}>
-          {SEE_ALL}
-          <ChevronIcon dir="left" />
-        </Link>
-      ) : (
-        onAll && (
-          // no page of its own: «مشاهدهٔ همه» opens the whole list in a sheet (ItemsBox)
-          <button type="button" className={ALL_LINK} onClick={onAll} aria-haspopup="dialog" data-testid="landing-see-all">
+          {subtitle && (
+            <Text fontSize="xs" className="text-slate-500">
+              {subtitle}
+            </Text>
+          )}
+        </div>
+        {allHref ? (
+          <Link href={allHref} shallow scroll className={ALL_LINK} onClick={onAll}>
             {SEE_ALL}
             <ChevronIcon dir="left" />
-          </button>
-        )
-      )}
-    </div>
+          </Link>
+        ) : (
+          onAll && (
+            // no page of its own: «مشاهدهٔ همه» opens the whole list in a sheet (ItemsBox)
+            <button type="button" className={ALL_LINK} onClick={onAll} aria-haspopup="dialog" data-testid="landing-see-all">
+              {SEE_ALL}
+              <ChevronIcon dir="left" />
+            </button>
+          )
+        )}
+      </div>
+      {children}
+    </Box>
+  );
+};
+
+const BareBox = ({ className, children, ...rest }: { className?: string; children: ReactNode } & Record<string, unknown>) => (
+  <div className={className} {...rest}>
     {children}
-  </Card>
+  </div>
 );
 
 /** A horizontal row; on desktop (no touch swipe, often no horizontal wheel) with previous/next buttons. */
@@ -146,6 +158,32 @@ const Tile = ({ item, onClick }: { item: BoxItem; onClick: (event: { preventDefa
   </Link>
 );
 
+/**
+ * A compact row (icon + name) in a two-column list: the specialty groups at the bottom of the page, so they do not look
+ * like a copy of the tiles at the top and a long name is not broken under a small icon (mobile review 2026-11-11).
+ */
+const ListItem = ({ item, onClick }: { item: BoxItem; onClick: (event: { preventDefault: () => void }) => void }) => (
+  <Link
+    href={item.href}
+    shallow
+    scroll
+    onClick={onClick}
+    className="flex items-center min-w-0 gap-2 px-2.5 py-2 border rounded-xl border-slate-100 bg-slate-50/60 active:bg-slate-100"
+    data-testid="landing-list-item"
+  >
+    <span className="flex items-center justify-center bg-white rounded-lg w-9 h-9 shrink-0">
+      {item.icon ? (
+        <img src={item.icon} alt="" width={28} height={28} loading="lazy" decoding="async" className="object-contain w-7 h-7" />
+      ) : (
+        <span className="text-sm font-bold text-primary">{item.label.slice(0, 1)}</span>
+      )}
+    </span>
+    <Text fontSize="xs" fontWeight="medium" className="leading-4 line-clamp-2 text-slate-700">
+      {item.label}
+    </Text>
+  </Link>
+);
+
 const Chip = ({
   item,
   onClick,
@@ -160,11 +198,13 @@ const Chip = ({
   </Link>
 );
 
-type Kind = 'tiles' | 'chips';
+type Kind = 'tiles' | 'chips' | 'list';
 const DEFAULT_CHIP = '!bg-white !text-slate-700 border border-slate-200';
 const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void) =>
   kind === 'tiles' ? (
     <Tile key={item.id} item={item} onClick={onClick} />
+  ) : kind === 'list' ? (
+    <ListItem key={item.id} item={item} onClick={onClick} />
   ) : (
     <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} />
   );
@@ -219,6 +259,8 @@ export const ItemsSheet = ({
         className={
           kind === 'tiles'
             ? 'grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-x-1 gap-y-4 justify-items-center'
+            : kind === 'list'
+            ? 'grid grid-cols-2 gap-2'
             : 'flex flex-wrap gap-2'
         }
         data-testid={`${testId}-all`}
@@ -244,12 +286,14 @@ export const ItemsBox = ({
   className,
   chipClass = DEFAULT_CHIP,
   openSignal = 0,
+  bare = false,
   onItem,
   onOpenAll,
 }: {
   title: string;
   items: BoxItem[];
   kind: Kind;
+  bare?: boolean;
   rows?: 1 | 2;
   /** How many the strip shows; the sheet always has them all. */
   visible?: number;
@@ -271,6 +315,7 @@ export const ItemsBox = ({
       title={title}
       testId={testId}
       className={className}
+      bare={bare}
       onAll={
         hasMore
           ? () => {
@@ -280,18 +325,24 @@ export const ItemsBox = ({
           : undefined
       }
     >
-      <Scroller
-        count={strip.length}
-        inner={
-          kind === 'tiles'
-            ? 'flex items-start pb-1 overflow-x-auto no-scroll space-s-2 snap-x'
-            : rows === 2
-            ? 'grid grid-flow-col grid-rows-2 auto-cols-max gap-2 pb-1 overflow-x-auto no-scroll'
-            : 'flex pb-1 overflow-x-auto no-scroll space-s-2'
-        }
-      >
-        {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
-      </Scroller>
+      {kind === 'list' ? (
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+          {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
+        </div>
+      ) : (
+        <Scroller
+          count={strip.length}
+          inner={
+            kind === 'tiles'
+              ? 'flex items-start pb-1 overflow-x-auto no-scroll space-s-2 snap-x'
+              : rows === 2
+              ? 'grid grid-flow-col grid-rows-2 auto-cols-max gap-2 pb-1 overflow-x-auto no-scroll'
+              : 'flex pb-1 overflow-x-auto no-scroll space-s-2'
+          }
+        >
+          {strip.map((item, i) => one(kind, chipClass, item, () => onItem(item, i + 1, false)))}
+        </Scroller>
+      )}
       <ItemsSheet
         title={title}
         items={items}

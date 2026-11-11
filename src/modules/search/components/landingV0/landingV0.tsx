@@ -48,6 +48,7 @@ import {
   SYMPTOM_TITLE,
 } from './landingContent';
 import { LandingRows, TrustLine } from './landingRows';
+import { useDoctorCardLiveFlag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
@@ -220,6 +221,8 @@ const LandingLink = ({
 export const LandingV0Top = () => {
   const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
+  // our own link only (landingRows useLandingMobilePreview); everyone else keeps the page as it is
+  const preview = !!useDoctorCardLiveFlag();
   const router = useRouter();
   // general = all Iran without turn_type: no city, so the online rows and a box that asks for the city
   const general = national && !isConsult;
@@ -289,7 +292,8 @@ export const LandingV0Top = () => {
     href: sp.slug
       ? landingUrl(`${pageBase}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
       : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
-    icon: sp.icon,
+    // our link only: «غدد کودکان» right after «غدد» drew the same gland twice side by side (mobile review 2026-11-11)
+    icon: preview && sp.label === 'غدد کودکان' ? '/specialties/diabetes.webp' : sp.icon,
   }));
   // «مشاهده همه» lists every specialty group of the city, not only the curated ones (owner, 2026-11-06: «ما تعداد زیادی
   // تخصص داریم»); the curated strip stays first, the rest follow largest first.
@@ -329,6 +333,11 @@ export const LandingV0Top = () => {
         items={specialtyAll}
         kind="tiles"
         visible={SPECIALTIES_VISIBLE}
+        // our link only, phones: four and a half tiles across whatever the width, so the half tile says the row goes on
+        // (at 430-440px five whole tiles fit and nothing hinted at more; mobile review 2026-11-11)
+        className={
+          preview ? '[&_[data-testid=landing-tile]]:w-[calc((100%-2rem)/4.5)] md:[&_[data-testid=landing-tile]]:w-[4.25rem]' : undefined
+        }
         testId="landing-specialties"
         onItem={clickOf('specialties', 'specialty')}
         onOpenAll={expandOf('specialties')}
@@ -339,16 +348,32 @@ export const LandingV0Top = () => {
   // 60 chips came before the first doctor).
   const servicesBoxes =
     isConsult || national ? null : (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {serviceGroups.map(group => (
+      // Mobile: the three groups in one box, each still its own titled strip with «مشاهده همه» (nothing hidden behind a
+      // tab, owner 2026-10-29), so three card frames and two gaps do not push the first doctor down (mobile review
+      // 2026-11-11). Desktop: three boxes side by side as before.
+      // Everyone else: three boxes (one column on a phone, three side by side on desktop) exactly as before.
+      <div
+        className={
+          preview
+            ? 'p-4 space-y-4 bg-white rounded-lg shadow-card md:p-0 md:space-y-0 md:bg-transparent md:shadow-none md:grid md:grid-cols-3 md:gap-4'
+            : 'grid grid-cols-1 gap-4 md:grid-cols-3'
+        }
+        data-testid={preview ? 'landing-services' : undefined}
+      >
+        {serviceGroups.map((group, gi) => (
           <Impression
             key={group.id}
             ctx={ctx}
             blockId={`services_${group.id}`}
             position={pos(`services_${group.id}`)}
-            className="h-full min-w-0"
+            className={
+              preview
+                ? `h-full min-w-0 md:p-4 md:bg-white md:rounded-lg md:shadow-card ${gi > 0 ? 'pt-4 border-t border-slate-100 md:border-t-0' : ''}`
+                : 'h-full min-w-0'
+            }
           >
             <ItemsBox
+              bare={preview}
               title={group.label}
               items={group.items.map((service, i) => ({
                 id: service,
