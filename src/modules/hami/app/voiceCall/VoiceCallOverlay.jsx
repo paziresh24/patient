@@ -4,7 +4,7 @@ import Modal from "@/common/components/atom/modal";
 import { formatCallDuration } from "./format";
 import { fromBrowserPath } from "../utils/hamiPaths";
 import { toPersianDigits } from "../utils/persianDate";
-import CallScreenShell, { vcBtn } from "./CallScreenShell";
+import CallScreenShell, { CallHeaderButton, vcBtn } from "./CallScreenShell";
 import { ringsNatively } from "./nativeRing";
 import cn from "@/common/utils/classNames";
 import PhoneIcon from "@/common/components/icons/phone";
@@ -106,15 +106,32 @@ function Countdown({ expiresAt }) {
   return <p className="m-0 text-[0.8rem] opacity-60">{toPersianDigits(left)} ثانیه</p>;
 }
 
-/** `compact`: four buttons (a video call) share a phone's width, so the circle shrinks and the label may wrap. */
-function RoundButton({ icon, label, onClick, variant = "", pressed, compact = false }) {
+/**
+ * `bare`: the in-call row, like a messenger's: icon-only circles (the label stays for screen readers and as a
+ * tooltip). Otherwise a big labelled circle (incoming call: answer / decline).
+ */
+function RoundButton({ icon, label, onClick, variant = "", pressed, bare = false }) {
+  if (bare) {
+    return (
+      <button
+        type="button"
+        className={cn(
+          "inline-flex size-[54px] flex-none cursor-pointer touch-manipulation items-center justify-center rounded-full border-0 bg-white/15 p-0 text-white backdrop-blur-md transition-colors active:scale-95 aria-pressed:bg-white aria-pressed:text-[#0b1220] [&_svg]:!size-6",
+          variant === "danger" && "!bg-[#ff3b30] shadow-[0_6px_18px_rgba(255,59,48,0.45)]"
+        )}
+        onClick={onClick}
+        aria-label={label}
+        aria-pressed={pressed}
+        title={label}
+      >
+        <Icon name={icon} />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
-      className={cn(
-        "group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90",
-        compact && "w-[84px] min-w-0 gap-1.5 text-xs leading-4"
-      )}
+      className="group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90"
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
@@ -122,8 +139,7 @@ function RoundButton({ icon, label, onClick, variant = "", pressed, compact = fa
       <span
         className={cn(
           "flex size-[72px] items-center justify-center rounded-full bg-white/15 group-aria-pressed:bg-white group-aria-pressed:text-[#0b1220]",
-          compact && "!size-16 shrink-0",
-          variant === "danger" && "bg-[#e5383b]",
+          variant === "danger" && "bg-[#ff3b30]",
           variant === "success" && "bg-[#22c35e]"
         )}
       >
@@ -131,6 +147,17 @@ function RoundButton({ icon, label, onClick, variant = "", pressed, compact = fa
       </span>
       <span>{label}</span>
     </button>
+  );
+}
+
+/** Timer with a small red dot: the call is recorded (said in full in the consent step and the tooltip). */
+function RecordedTimer({ startedAt, video }) {
+  return (
+    <span className="inline-flex items-center gap-1.5" title={video ? "تصویر و صدای این تماس ضبط می‌شود" : "این تماس ضبط می‌شود"}>
+      <span className="size-1.5 rounded-full bg-[#ff3b30] motion-safe:animate-pulse" aria-hidden />
+      <Timer startedAt={startedAt} />
+      <span className="sr-only">{video ? "، تصویر و صدای این تماس ضبط می‌شود" : "، این تماس ضبط می‌شود"}</span>
+    </span>
   );
 }
 
@@ -339,35 +366,54 @@ export default function VoiceCallOverlay({
         document.body
       );
     }
+    const recorded = state.phase !== "ended";
     content = (
       <CallScreenShell
         label={callTitle}
         video={video}
         kind={`${callTitle} پذیرش۲۴`}
+        showKind={!active}
         name={name}
-        status={statusText ?? <Timer startedAt={state.startedAt} />}
+        status={statusText ?? <RecordedTimer startedAt={state.startedAt} video={video} />}
         photo={state.peerAvatar}
         pulse={state.phase === "outgoing"}
-        footnote={state.phase !== "ended" ? (video ? "تصویر و صدای این تماس ضبط می‌شود." : "این تماس ضبط می‌شود.") : null}
+        footnote={recorded && !active ? (video ? "تصویر و صدای این تماس ضبط می‌شود." : "این تماس ضبط می‌شود.") : null}
+        startAction={
+          state.phase !== "ended" && onMinimize ? (
+            <CallHeaderButton label="کوچک کردن" onClick={onMinimize}>
+              <Icon name="minimize" />
+            </CallHeaderButton>
+          ) : null
+        }
         top={
           <>
             {video && active && state.remoteVideo && !state.remoteCamOff && (
               <VideoView track={state.remoteVideo} className="absolute inset-0 z-0 size-full" />
             )}
             {video && active && state.localVideo && state.camOn && (
-              <VideoView track={state.localVideo} className="absolute start-4 top-[calc(max(10px,env(safe-area-inset-top))+6px)] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:start-auto md:end-4 md:top-auto md:bottom-[calc(190px+env(safe-area-inset-bottom))] md:h-[120px] md:w-40" mirror={state.facing !== "environment"} />
-            )}
-            {state.phase !== "ended" && onMinimize && (
-              <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
-                <Icon name="minimize" />
-              </button>
+              <div className="absolute start-4 bottom-[calc(max(20px,env(safe-area-inset-bottom))+92px)] z-[3] h-36 w-[104px] overflow-hidden rounded-2xl border border-white/70 shadow-[0_6px_20px_rgba(0,0,0,0.45)] md:h-[132px] md:w-44">
+                <VideoView track={state.localVideo} className="size-full" mirror={state.facing !== "environment"} />
+                {state.canFlip && onFlipCamera && (
+                  <button
+                    type="button"
+                    className="absolute end-1.5 top-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-black/45 p-0 text-white backdrop-blur-sm active:bg-black/60 [&_svg]:!size-[18px]"
+                    onClick={onFlipCamera}
+                    aria-label="چرخاندن دوربین"
+                    title="چرخاندن دوربین"
+                  >
+                    <Icon name="flip" />
+                  </button>
+                )}
+              </div>
             )}
           </>
         }
         headExtra={
           <>
             {state.phase === "outgoing" && <Countdown expiresAt={state.expiresAt} />}
-            {active && <QualityBars quality={state.reconnecting ? "lost" : state.quality} />}
+            {active && (state.reconnecting || state.quality === "poor" || state.quality === "lost") && (
+              <QualityBars quality={state.reconnecting ? "lost" : state.quality} />
+            )}
           </>
         }
         middle={
@@ -385,35 +431,32 @@ export default function VoiceCallOverlay({
           </>
         }
       >
-        <div className="relative z-[2] mb-6 flex w-full max-w-[360px] flex-col items-center gap-8">
-          {active && (
-            <div className="flex w-full justify-center gap-6">
+        {state.phase !== "ended" && (
+          <div className="flex w-full max-w-[360px] items-center justify-center gap-5">
+            {active && state.speakerSupported && (
+              <RoundButton bare icon="speaker" label="بلندگو" pressed={!!state.speaker} onClick={onToggleSpeaker} />
+            )}
+            {active && (
               <RoundButton
-                compact
+                bare
                 icon={state.muted ? "mic-off" : "mic"}
                 label={state.muted ? "وصل صدا" : "قطع صدا"}
                 pressed={!!state.muted}
                 onClick={onToggleMute}
               />
-              {state.speakerSupported && (
-                <RoundButton compact icon="speaker" label="بلندگو" pressed={!!state.speaker} onClick={onToggleSpeaker} />
-              )}
-              {video && (
-                <RoundButton
-                  compact
-                  icon={state.camOn ? "cam" : "cam-off"}
-                  label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
-                  pressed={!state.camOn}
-                  onClick={onToggleCamera}
-                />
-              )}
-              {video && state.camOn && state.canFlip && onFlipCamera && (
-                <RoundButton compact icon="flip" label="چرخاندن دوربین" onClick={onFlipCamera} />
-              )}
-            </div>
-          )}
-          {state.phase !== "ended" && <RoundButton icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />}
-        </div>
+            )}
+            {active && video && (
+              <RoundButton
+                bare
+                icon={state.camOn ? "cam" : "cam-off"}
+                label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
+                pressed={!state.camOn}
+                onClick={onToggleCamera}
+              />
+            )}
+            <RoundButton bare icon="hangup" label="پایان تماس" variant="danger" onClick={onHangUp} />
+          </div>
+        )}
       </CallScreenShell>
     );
   }
