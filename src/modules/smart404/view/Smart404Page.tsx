@@ -1,5 +1,4 @@
 import { search } from '@/common/apis/services/search/search';
-import Button from '@/common/components/atom/button';
 import Skeleton from '@/common/components/atom/skeleton';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import CalenderIcon from '@/common/components/icons/calender';
@@ -8,6 +7,7 @@ import CloseIcon from '@/common/components/icons/close';
 import DoctorIcon from '@/common/components/icons/doctor';
 import HospitalIcon from '@/common/components/icons/hospital';
 import SearchIcon from '@/common/components/icons/search';
+import classNames from '@/common/utils/classNames';
 import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/components/landingV0/landingPick';
 import Suggestion from '@/modules/search/view/suggestion';
 import { useQuery } from '@tanstack/react-query';
@@ -18,7 +18,7 @@ import ProductCard from '.plasmic/ProductCard';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import type { SearchHit } from '../engine/match';
 import type { Category } from '../engine/parse';
-import { Resolution, resolveMissingPage, Scenario, SearchFn, Section } from '../engine/resolve';
+import { fallbackResolution, Resolution, resolveMissingPage, Scenario, SearchFn, Section } from '../engine/resolve';
 import { turnSmart404Off } from '../flag';
 
 /** The site's own search API, in the engine's shape. */
@@ -149,13 +149,23 @@ const Header = ({ resolution }: { resolution: Resolution }) => (
     {resolution.searchText !== undefined && <SearchBox initial={resolution.searchText} />}
     {resolution.actions.length > 0 && (
       <div className="flex flex-wrap gap-2" data-testid="smart404-actions">
-        {resolution.actions.map((action, i) => (
-          <Link key={action.href} href={action.href} className={i === 0 ? 'grow sm:grow-0' : ''}>
-            <Button size="sm" variant={i === 0 && resolution.scenario === 'appointment' ? 'primary' : 'secondary'} block>
+        {resolution.actions.map((action, i) => {
+          const primary = i === 0 && resolution.scenario === 'appointment';
+          return (
+            // a link that looks like the site's button (a <button> inside an <a> is invalid for keyboards and readers)
+            <Link
+              key={action.href}
+              href={action.href}
+              className={classNames(
+                'inline-flex items-center justify-center h-10 px-4 text-sm font-medium rounded-lg press',
+                primary ? 'bg-primary text-white' : 'border border-solid border-slate-200 text-slate-700 bg-white',
+                i === 0 && 'grow sm:grow-0',
+              )}
+            >
               {action.text}
-            </Button>
-          </Link>
-        ))}
+            </Link>
+          );
+        })}
       </div>
     )}
   </section>
@@ -209,11 +219,16 @@ export const Smart404Content = ({ resolution }: { resolution: Resolution }) => {
 
 const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayout: boolean }) => {
   const path = window.location.pathname;
-  const { data: resolution, isLoading } = useQuery(['smart404', path], () => resolveMissingPage(path, siteSearch), {
-    staleTime: 5 * 60 * 1000,
-    retry: 0,
-    refetchOnWindowFocus: false,
-  });
+  const { data, isLoading, isError } = useQuery(
+    ['smart404', path, statusCode],
+    () => resolveMissingPage(path, siteSearch, { status: statusCode }),
+    {
+      staleTime: 5 * 60 * 1000,
+      retry: 0,
+      refetchOnWindowFocus: false,
+    },
+  );
+  const resolution = isError ? fallbackResolution(path) : data;
   const page: ReactNode = (
     <SearchGlobalContextsProvider>
       <>

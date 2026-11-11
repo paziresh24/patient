@@ -1,4 +1,5 @@
 import { hitCity, hitName, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
+import { normalizeText } from './normalize';
 import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, provinceCapital, type Specialty } from './parse';
 
 export type Scenario =
@@ -154,48 +155,76 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
   return sections;
 };
 
-const resolveDoctor = async (parsed: ParsedPath, search: SearchFn, categories?: Category[]): Promise<Resolution> => {
+/** «دکتر-غلامرضا-امینی-7» and «/dr/دکتر-غلامرضا-امینی-0/» are one slug with another number: the same page renumbered. */
+const slugBase = (slugOrUrl: string): string => {
+  const last = slugOrUrl.split('?')[0].split('/').filter(Boolean).pop() ?? '';
+  let decoded = last;
+  try {
+    decoded = decodeURIComponent(last);
+  } catch {
+    // keep as is
+  }
+  return normalizeText(decoded.replace(/[-_]/g, ' ')).replace(/( \d+)+$/, '');
+};
+
+const resolveDoctor = async (
+  parsed: ParsedPath,
+  search: SearchFn,
+  categories: Category[] | undefined,
+  status: number,
+): Promise<Resolution> => {
   const name = displayName(parsed);
   const { city, specialty } = parsed;
   const base = { parsed, name, actions: [HOME, ONLINE_VISIT] };
   const plainName = parsed.nameTokens.join(' ');
+  const requestedSlug = parsed.segments[parsed.segments.length - 1] ?? '';
 
   if (parsed.nameTokens.length >= 2) {
     const found = uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: plainName })).result));
-    const exact = found.filter(hit => matchName(parsed.nameTokens, hit.title ?? '') === 'exact');
-    const near = found.filter(hit => matchName(parsed.nameTokens, hit.title ?? '') === 'near');
+    const exact = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'exact');
+    const near = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'near');
     // the address said where or what: keep the namesakes that fit it
     const fits = (hit: SearchHit) =>
-      (!city || hitCity(hit) === city.name) && (!specialty || (hit.display_expertise ?? '').includes(specialty.name.split(/[ ،,]/)[0]));
+      (!city || hitCity(hit) === city.name) &&
+      (!specialty || String(hit.display_expertise ?? '').includes(specialty.name.split(/[ ،,]/)[0]));
     const narrowed = exact.filter(fits);
     const pick = narrowed.length ? narrowed : exact;
 
-    if (pick.length === 1) {
+    // «the same doctor» only for one exact namesake and never for a page the profile service says is deleted (410)
+    if (pick.length === 1 && status !== 410) {
       const doctor = pick[0];
+      const doctorName = hitName(doctor) || name;
+      // only the number at the end changed: the same page renumbered — the one case a server redirect is safe
+      const renumbered = !!doctor.url && slugBase(doctor.url) === slugBase(requestedSlug);
       return {
         ...base,
         scenario: 'doctor_moved',
-        name: hitName(doctor) || name,
-        title: `نشانی صفحه ${hitName(doctor) || name} عوض شده است`,
-        subtitle: 'صفحه فعلی ایشان در پذیرش۲۴ این است؛ از همین‌جا نوبت بگیرید.',
+        name: doctorName,
+        title: renumbered ? `نشانی صفحه ${doctorName} عوض شده است` : `${doctorName} در پذیرش۲۴ فعال است`,
+        subtitle: renumbered
+          ? 'صفحه فعلی ایشان در پذیرش۲۴ این است؛ از همین‌جا نوبت بگیرید.'
+          : 'صفحه‌ای که باز کردید پیدا نشد. اگر دنبال همین پزشک بودید، از صفحه فعلی ایشان نوبت بگیرید.',
         sections: [{ id: 'match', hits: [doctor] }],
-        actions: exact.length > 1 ? [{ text: `پزشکان دیگر با نام «${plainName}»`, href: searchLink(plainName) }] : [],
-        serverAdvice: { status: 301, location: doctor.url },
+        actions: [{ text: `پزشکان دیگر با نام «${plainName}»`, href: searchLink(plainName) }],
+        serverAdvice: renumbered ? { status: 301, location: doctor.url } : { status: 404 },
       };
     }
-    const namesakes = pick.length > 1 ? pick : near;
-    if (namesakes.length > 1 || (namesakes.length === 1 && pick.length === 0)) {
+    const namesakes = pick.length ? pick : near;
+    if (namesakes.length) {
       const list = namesakes.slice(0, MAX_HOMONYMS);
       return {
         ...base,
         scenario: 'doctor_homonyms',
         title: pick.length > 1 ? `کدام ${name}؟` : `منظورتان ${hitName(list[0])} است؟`,
+        // a single exact namesake reaches here only for a deleted page (410): asked, never asserted
         subtitle:
           pick.length > 1
             ? `این نشانی دیگر باز نمی‌شود. ${
                 pick.length > MAX_HOMONYMS ? 'چند' : pick.length.toLocaleString('fa-IR')
               } پزشک با این نام در پذیرش۲۴ هستند؛ از روی تخصص و شهر، پزشک خودتان را انتخاب کنید.`
-            : 'این نشانی دیگر باز نمی‌شود. پزشکی با نام نزدیک به آن در پذیرش۲۴ هست:',
+            : `این نشانی دیگر باز نمی‌شود. ${list.length > 1 ? 'پزشکانی' : 'پزشکی'} با نام نزدیک به آن در پذیرش۲۴ ${
+                list.length > 1 ? 'هستند' : 'هست'
+              }:`,
         sections: [{ id: 'homonyms', hits: list }],
         actions: namesakes.length > MAX_HOMONYMS ? [{ text: 'همه پزشکان با این نام', href: searchLink(plainName) }] : [],
         serverAdvice: { status: 404 },
@@ -325,16 +354,24 @@ const resolveSearch = async (parsed: ParsedPath, search: SearchFn, categories?: 
   };
 };
 
-/**
- * Decide what a visitor who reached a missing page needs, from the address alone and the site's own search.
- * No formula of its own: alternatives come in the search's own order (its ranking is the search owner's).
- */
-export const resolveMissingPage = async (pathname: string, search: SearchFn): Promise<Resolution> => {
+/** What every missing page can always show: the search box and the specialty chips (search down, a throw, anything). */
+export const fallbackResolution = (pathname: string): Resolution => ({
+  scenario: 'general',
+  parsed: parsePath(pathname),
+  title: 'این صفحه پیدا نشد',
+  subtitle: 'شاید نشانی عوض شده یا اشتباه نوشته شده است. نام پزشک، تخصص یا مرکز درمانی را جستجو کنید.',
+  sections: [],
+  searchText: '',
+  actions: [MY_APPOINTMENTS, ONLINE_VISIT],
+  serverAdvice: { status: 404 },
+});
+
+const resolve = async (pathname: string, search: SearchFn, status: number): Promise<Resolution> => {
   const directory = await safeSearch(search, 'ir');
   const categories = directory.categories;
   const parsed = parsePath(pathname, buildSpecialtyIndex(categories ?? []));
 
-  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories);
+  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories, status);
   if (parsed.kind === 'center') return resolveCenter(parsed, search, categories);
   if (parsed.kind === 'search') return resolveSearch(parsed, search, categories);
   if (parsed.kind === 'appointment')
@@ -348,15 +385,18 @@ export const resolveMissingPage = async (pathname: string, search: SearchFn): Pr
       actions: [MY_APPOINTMENTS, HOME],
       serverAdvice: { status: 404 },
     };
-  return {
-    scenario: 'general',
-    parsed,
-    title: 'این صفحه پیدا نشد',
-    subtitle: 'شاید نشانی عوض شده یا اشتباه نوشته شده است. نام پزشک، تخصص یا مرکز درمانی را جستجو کنید.',
-    sections: [],
-    searchText: '',
-    chips: chipsFrom(categories),
-    actions: [MY_APPOINTMENTS, ONLINE_VISIT],
-    serverAdvice: { status: 404 },
-  };
+  return { ...fallbackResolution(pathname), parsed, chips: chipsFrom(categories) };
+};
+
+/**
+ * Decide what a visitor who reached a missing page needs, from the address alone and the site's own search.
+ * No formula of its own: alternatives come in the search's own order (its ranking is the search owner's).
+ * Never throws: anything unexpected ends in the fallback (search box), never in a blank page.
+ */
+export const resolveMissingPage = async (pathname: string, search: SearchFn, options: { status?: number } = {}): Promise<Resolution> => {
+  try {
+    return await resolve(pathname, search, Number(options.status ?? 404));
+  } catch {
+    return fallbackResolution(pathname);
+  }
 };

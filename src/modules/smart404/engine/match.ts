@@ -23,22 +23,23 @@ export type NameMatch = 'exact' | 'near' | 'none';
 
 /**
  * How the name read from a broken slug matches a search hit's name.
- * exact: the same words (a typo of one letter in a long word allowed), in any order.
- * near: every slug word is in the hit, which has at most one more word («محمد احمدی» → «محمد احمدی راد»).
+ * exact: the very same words in the same order, nothing more («علی محمدی» ≠ «علی احمدی», «محمد علی» ≠ «علی محمد»).
+ *   Only an exact match may ever say «this is the same doctor».
+ * near: a one-letter difference in a long word, another order, or one more word («محمد احمدی» → «محمد احمدی راد»).
+ *   Shown only as a question («منظورتان … است؟»), never as the same doctor.
  */
-export const matchName = (slugWords: string[], hitTitle: string): NameMatch => {
-  const wanted = slugWords.filter(word => !TITLE_WORDS.has(word));
-  const have = nameWords(hitTitle);
+export const matchName = (slugWords: string[], hitTitle: unknown): NameMatch => {
+  const wanted = slugWords.map(String).filter(word => word && !TITLE_WORDS.has(word));
+  const have = nameWords(typeof hitTitle === 'string' ? hitTitle : '');
   if (wanted.length < 2 || !have.length) return 'none';
+  if (wanted.length === have.length && wanted.every((word, i) => word === have[i])) return 'exact';
   const used = new Set<number>();
   for (const word of wanted) {
     const at = have.findIndex((candidate, i) => !used.has(i) && sameWord(word, candidate));
     if (at < 0) return 'none';
     used.add(at);
   }
-  const extra = have.length - used.size;
-  if (extra === 0) return 'exact';
-  return extra === 1 ? 'near' : 'none';
+  return have.length - used.size <= 1 ? 'near' : 'none';
 };
 
 /** Can this doctor be booked from the site (internet booking or online visit), not only by phone? */
@@ -48,7 +49,8 @@ export const isBookable = (hit: SearchHit): boolean =>
     return title === 'نوبت دهی' || title === 'ویزیت آنلاین' || title === 'نوبت دهی اینترنتی';
   });
 
-export const hitCity = (hit: SearchHit): string | undefined => hit.centers?.find(center => center?.city_name)?.city_name;
+export const hitCity = (hit: SearchHit): string | undefined =>
+  Array.isArray(hit.centers) ? hit.centers.find(center => typeof center?.city_name === 'string')?.city_name : undefined;
 
 export const hitName = (hit: SearchHit): string => [hit.prefix, hit.title].filter(Boolean).join(' ').trim();
 

@@ -1,5 +1,5 @@
 import { CITIES, GROUPS, PROVINCES } from './baseInfo';
-import { editDistance, normalizeText, safeDecode, tokens } from './normalize';
+import { editDistance, normalizeText, tokens } from './normalize';
 
 export type PathKind = 'doctor' | 'center' | 'search' | 'appointment' | 'other';
 
@@ -139,11 +139,12 @@ export const buildSpecialtyIndex = (categories: ReadonlyArray<Category> = []): S
   };
   for (const [name, slug] of GROUPS) bySlug.set(slug, { name, slug });
   for (const category of categories) {
-    if (category.value === 'corona-virus') continue;
+    if (typeof category?.title !== 'string' || typeof category?.value !== 'string' || category.value === 'corona-virus') continue;
     const group = { name: category.title, slug: category.value };
     bySlug.set(group.slug, group);
     add(category.title, group);
-    for (const [title, value] of category.sub ?? []) {
+    for (const [title, value] of Array.isArray(category.sub) ? category.sub : []) {
+      if (typeof title !== 'string' || typeof value !== 'string') continue;
       const sub = { name: title, slug: value };
       bySlug.set(value, sub);
       add(title, sub);
@@ -214,11 +215,24 @@ const AMBIGUOUS_CITIES = new Set([
   'ری',
 ]);
 
+const MAX_SLUG_LENGTH = 200;
+const MAX_SLUG_WORDS = 12;
+
+/** A segment whose percent-encoding is broken carries nothing readable: empty, not its escape codes as a «name». */
+const decodeSegment = (part: string): string => {
+  try {
+    return decodeURIComponent(part).trim();
+  } catch {
+    return '';
+  }
+};
+
 /** Name tokens have to come first; a city or specialty word only counts after at least two name tokens. */
 const MIN_NAME_TOKENS = 2;
 
 const parseEntitySlug = (raw: string, index: SpecialtyIndex) => {
-  const all = tokens(safeDecode(raw).replace(/[-_+]/g, ' '));
+  // at most a dozen words: a name, a specialty and a city never need more (a 20 000-word path must not become a query)
+  const all = tokens(raw.slice(0, MAX_SLUG_LENGTH).replace(/[-_+]/g, ' ')).slice(0, MAX_SLUG_WORDS);
   const list = [...all];
   while (list.length && /^\d+$/.test(list[list.length - 1])) list.pop();
   const numeric = all.length > 0 && list.length === 0;
@@ -325,10 +339,7 @@ const parseSearchSegments = (segments: string[], index: SpecialtyIndex) => {
 };
 
 export const parsePath = (pathname: string, index: SpecialtyIndex = DEFAULT_INDEX): ParsedPath => {
-  const segments = (pathname.split(/[?#]/)[0] ?? '')
-    .split('/')
-    .map(part => safeDecode(part).trim())
-    .filter(Boolean);
+  const segments = (pathname.slice(0, 1024).split(/[?#]/)[0] ?? '').split('/').slice(0, 8).map(decodeSegment).filter(Boolean);
   const root = (segments[0] ?? '').toLowerCase();
   const base = { segments, nameTokens: [] as string[], latin: false, numeric: false };
 

@@ -117,16 +117,22 @@ describe('provinceCapital', () => {
 });
 
 describe('matchName', () => {
-  it('exact in any order, one-letter typo in a long word allowed', () => {
+  it('exact only for the very same words in the same order', () => {
     expect(matchName(['غلامرضا', 'امینی'], 'غلامرضا امینی')).toBe('exact');
-    expect(matchName(['امینی', 'غلامرضا'], 'دکتر غلامرضا امینی')).toBe('exact');
-    expect(matchName(['غلامرضا', 'امینى'], 'غلامرضا امینی')).toBe('exact');
-    expect(matchName(['غلامرضا', 'امینیی'], 'غلامرضا امینی')).toBe('exact');
+    expect(matchName(['غلامرضا', 'امینی'], 'دکتر غلامرضا امینی')).toBe('exact');
+    expect(matchName(['غلامرضا', 'امینى'].map(normalizeText), 'غلامرضا امینی')).toBe('exact');
   });
-  it('near when the hit has one more word; none otherwise', () => {
+  it('a one-letter difference, another order or one more word is only «near» — never the same doctor', () => {
+    expect(matchName(['علی', 'محمدی'], 'علی احمدی')).toBe('near');
+    expect(matchName(['کریمی', 'علی'], 'علی کرمی')).toBe('near');
+    expect(matchName(['امینی', 'غلامرضا'], 'غلامرضا امینی')).toBe('near');
     expect(matchName(['محمد', 'احمدی'], 'محمد احمدی راد')).toBe('near');
+  });
+  it('none otherwise, and never a throw on odd data', () => {
     expect(matchName(['سهراب', 'سپهری'], 'ساسان سپهری')).toBe('none');
     expect(matchName(['سپهری'], 'سپهری')).toBe('none');
+    expect(matchName(['علی', 'رضایی'], undefined)).toBe('none');
+    expect(matchName(['علی', 'رضایی'], 42)).toBe('none');
   });
 });
 
@@ -164,6 +170,60 @@ describe('resolveMissingPage', () => {
     expect(result.scenario).toBe('doctor_moved');
     expect(result.sections[0].hits).toEqual([live]);
     expect(result.serverAdvice).toEqual({ status: 301, location: '/dr/دکتر-غلامرضا-امینی-0/' });
+  });
+
+  it('an exact namesake with another slug is offered, but no redirect (it may be a different person)', async () => {
+    const other = doctor('غلامرضا امینی', 'تهران', 'متخصص قلب', '/dr/دکتر-غلامرضا-امینی-فرد-0/');
+    const result = await resolveMissingPage('/dr/دکتر-غلامرضا-امینی-7/'.replace('-7', '-x-7'), fakeSearch({}));
+    expect(result.scenario).not.toBe('doctor_moved');
+    const renamed = await resolveMissingPage(
+      '/dr/غلامرضا-امینی/',
+      fakeSearch({ 'ir?text=غلامرضا امینی': [{ ...other, url: '/dr/دکتر-غلامرضا-امینی-قلب/' }] }),
+    );
+    expect(renamed.scenario).toBe('doctor_moved');
+    expect(renamed.title).toBe('دکتر غلامرضا امینی در پذیرش۲۴ فعال است');
+    expect(renamed.serverAdvice).toEqual({ status: 404 });
+  });
+
+  it('a surname one letter away is never «moved» (علی محمدی ≠ علی احمدی)', async () => {
+    const result = await resolveMissingPage(
+      '/dr/دکتر-علی-محمدی/',
+      fakeSearch({ 'ir?text=علی محمدی': [doctor('علی احمدی', 'تهران', 'قلب', '/dr/x/')] }),
+    );
+    expect(result.scenario).toBe('doctor_homonyms');
+    expect(result.title).toBe('منظورتان دکتر علی احمدی است؟');
+    expect(result.serverAdvice.status).toBe(404);
+  });
+
+  it('a deleted page (410) never says «moved»: the namesake is only asked about', async () => {
+    const live = doctor('غلامرضا امینی', 'تهران', 'متخصص قلب', '/dr/دکتر-غلامرضا-امینی-0/');
+    const result = await resolveMissingPage('/dr/دکتر-غلامرضا-امینی-7/', fakeSearch({ 'ir?text=غلامرضا امینی': [live] }), { status: 410 });
+    expect(result.scenario).toBe('doctor_homonyms');
+    expect(result.serverAdvice.status).toBe(404);
+  });
+
+  it('broken percent-encoding and huge paths: no junk name, no giant query', async () => {
+    expect(parse('/dr/%E0%A4%A').nameTokens).toEqual([]);
+    const calls: string[] = [];
+    const huge = '/dr/' + Array.from({ length: 20000 }, (_, i) => `نام${i}`).join('-');
+    const result = await resolveMissingPage(huge, fakeSearch({}, calls));
+    expect(result.scenario).toBe('doctor_gone_unknown');
+    expect(Math.max(...calls.map(call => call.length))).toBeLessThan(400);
+  });
+
+  it('categories or hits with missing fields never throw', async () => {
+    const odd: SearchFn = async route =>
+      route === 'ir'
+        ? {
+            result: [],
+            categories: [
+              { title: undefined as any, value: 'x' },
+              { title: 'قلب و عروق', value: 'cardiovascular', sub: [[null as any, 'y']] },
+            ],
+          }
+        : { result: [{ type: 'doctor', title: 7 as any, centers: 'x' as any, display_expertise: {} as any }] };
+    const result = await resolveMissingPage('/dr/دکتر-سهراب-سپهری-متخصص-قلب-تهران', odd);
+    expect(result.title).toBeTruthy();
   });
 
   it('several doctors with that exact name → homonyms, competitors never mixed in', async () => {
