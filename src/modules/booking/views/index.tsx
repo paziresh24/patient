@@ -110,6 +110,14 @@ import { BookingAddonModal } from '../components/bookingAddonModal';
 import { clearUxIssueContext, setUxIssueContext } from '@/common/services/rum/uxIssue';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
+import { serverNow } from '@/modules/dabbeh/functions/serverClock';
+import dynamic from 'next/dynamic';
+import { useBookingOpeningFlag } from '../functions/bookingOpeningFlag';
+import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
+
+// opening countdown (flag `booking-opening-countdown`): only flagged doctors' pages ever load these
+const BookingOpeningPanel = dynamic(() => import('../components/bookingOpening/bookingOpeningPanel'), { ssr: false });
+const OpeningNotice = dynamic(() => import('../components/bookingOpening/openingNotice'), { ssr: false });
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -160,6 +168,8 @@ const BookingSteps = (props: BookingStepsProps) => {
   const samanAvailability = useSamanDoctorAvailabilityStatus(slug, {
     enabled: !!slug,
   });
+  // «شمارش معکوس باز شدن نوبت‌ها» (functions/bookingOpeningFlag): off = this page behaves exactly as before
+  const openingOn = useBookingOpeningFlag(slug);
   const doctorCentersQuery = useQuery(
     [ServerStateKeysEnum.DoctorCenters, slug],
     () => getDoctorCenters(slug),
@@ -281,6 +291,55 @@ const BookingSteps = (props: BookingStepsProps) => {
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
   const [step, setStep] = useState<Step>(defaultStep?.step ?? 'SELECT_CENTER');
   useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
+  const inPersonCenterIds = useMemo(
+    () => (enrichedCenters ?? []).filter((c: any) => String(c.id) !== CENTERS.CONSULT).map((c: any) => String(c.id)),
+    [enrichedCenters],
+  );
+  // opening countdown, flag on only: the chosen center is kept while it is closed, and at this browser's fireAt
+  // the page goes to the time step by itself — SelectTimeUi then sends the one getFreeTurn
+  const openingFlow = useBookingOpeningFlow({
+    slug,
+    enabled: openingOn,
+    step,
+    fallbackCenterId: inPersonCenterIds.length === 1 ? inPersonCenterIds[0] : null,
+    refetchSaman: () => samanAvailability.refetch(),
+    onAdvance: target => {
+      const selectedCenter = enrichedCenters?.find((c: any) => c.id === target.centerId);
+      if (!selectedCenter) return;
+      defaultCenterHydratedRef.current = null;
+      setService(undefined);
+      setCenter(selectedCenter);
+      if (target.serviceId) {
+        handleChangeStep('SELECT_TIME', { centerId: target.centerId, serviceId: target.serviceId }, { replaceUrl: true });
+      } else {
+        handleChangeStep('SELECT_SERVICES', { centerId: target.centerId }, { replaceUrl: true });
+      }
+    },
+    onBackToCountdown: () => {
+      setStep('SELECT_CENTER');
+      router.replace(`/booking/${slug}/`, undefined, { shallow: true });
+    },
+  });
+  /** the timeId of the turn getFreeTurn holds, written to the URL so a reload books it instead of asking again */
+  const heldTimeIdRef = useRef<string | null>(null);
+  const openingInPerson = openingOn && !!center?.id && center.id !== CENTERS.CONSULT;
+  // flag on: no getFreeTurn before Saman says this center is open (the center step counts down instead). Once let
+  // go for this time step it stays let go: a later Saman refresh must never hide the held turn or ask again.
+  const openingHoldNow =
+    openingInPerson &&
+    !samanAvailability.isError &&
+    (!samanAvailability.data || !isCenterBookingAvailable(center.id, samanAvailability.data));
+  const openingHoldKey = `${center?.id}:${service?.id}`;
+  const openingHoldReleasedRef = useRef<string | null>(null);
+  if (step !== 'SELECT_TIME') openingHoldReleasedRef.current = null;
+  else if (!openingHoldNow && service?.id) openingHoldReleasedRef.current = openingHoldKey;
+  const openingHold = openingHoldNow && openingHoldReleasedRef.current !== openingHoldKey;
+  const openingCenter = openingFlow.target ? enrichedCenters?.find((c: any) => c.id === openingFlow.target?.centerId) : undefined;
+  const openingCenterName = openingCenter
+    ? openingCenter.center_type === 1
+      ? `مطب ${profile?.display_name ?? ''}`.trim()
+      : openingCenter.name
+    : undefined;
   const centerBookingSettingsQuery = useSamanCenterBookingSettings(center?.id, center?.user_center_id, {
     enabled: !!center?.id && !!center?.user_center_id && step !== 'SELECT_CENTER',
   });
@@ -360,6 +419,8 @@ const BookingSteps = (props: BookingStepsProps) => {
 
     const selectedCenter = enrichedCenters.find((c: any) => c.id === defaultStep.payload.centerId);
     if (!selectedCenter) return;
+    // opening countdown: the held turn's timeId went into the URL for a reload, not to leave the time step
+    if (heldTimeIdRef.current && (defaultStep.payload as Payloads)?.timeId === heldTimeIdRef.current && step === 'SELECT_TIME') return;
 
     setCenter(selectedCenter);
 
@@ -386,6 +447,16 @@ const BookingSteps = (props: BookingStepsProps) => {
     const inList = enrichedCenters.some((c: any) => c.id === centerId);
     const available = isCenterBookingAvailable(centerId, samanAvailability.data);
     if (!inList || !available) {
+      // opening countdown (flag on): keep the chosen center/service and count down on the center step
+      if (openingOn && inList && centerId !== CENTERS.CONSULT) {
+        // a held turn, or the «full» notice, stays where it is
+        if (router.query.timeId || openingFlow.notice) return;
+        const serviceId = router.query.serviceId?.toString();
+        openingFlow.keepTarget({ centerId, serviceId: serviceId && serviceId !== '-1' ? serviceId : undefined });
+        setStep('SELECT_CENTER');
+        router.replace(`/booking/${slug}/`, undefined, { shallow: true });
+        return;
+      }
       router.replace(`/booking/${slug}/`);
     }
   }, [
@@ -394,6 +465,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     defaultStep?.payload?.centerId,
     router.query.centerId,
     slug,
+    openingOn,
   ]);
 
   useEffect(() => {
@@ -731,6 +803,20 @@ const BookingSteps = (props: BookingStepsProps) => {
   useEffect(() => {
     if (inlineFreeTurnError) clearTimeout(getTurnTimeout.current);
   }, [inlineFreeTurnError]);
+  // Same for the opening countdown's «ظرفیت پر شد» (flag on only).
+  useEffect(() => {
+    if (openingFlow.notice?.kind === 'full') clearTimeout(getTurnTimeout.current);
+  }, [openingFlow.notice]);
+
+  /** flag on: the first free turn is held → its timeId into the URL (shallow), so a reload books it (queryHandler) */
+  const handleOpeningTimeId = ({ timeId: heldTimeId }: { timeId: string }, forceClick?: boolean) => {
+    if (forceClick) return; // submitted right away: the user step puts the timeId in the URL itself
+    if ((router.query.timeId?.toString() ?? '') === heldTimeId) return;
+    heldTimeIdRef.current = heldTimeId || null;
+    if (heldTimeId) openingFlow.handleHeldTurn();
+    const { timeId: _released, ...query } = router.query;
+    router.replace({ query: heldTimeId ? { ...query, timeId: heldTimeId } : query }, undefined, { shallow: true });
+  };
 
   const getInsuranceList = () => {
     let insurances: any[] = [];
@@ -820,9 +906,26 @@ const BookingSteps = (props: BookingStepsProps) => {
         <Wrapper
           title="انتخاب مرکز درمانی"
           Component={SelectCenter}
+          TopComponent={
+            openingOn && samanAvailability.data ? (
+              <BookingOpeningPanel
+                slug={slug}
+                samanData={samanAvailability.data}
+                target={openingFlow.target}
+                centerName={openingCenterName}
+                phase={openingFlow.phase}
+                onFire={openingFlow.onFire}
+                onManualGo={openingFlow.manualGo}
+              />
+            ) : undefined
+          }
           data={{
             loading: (isLoading && !profile) || doctorCentersQuery.isLoading,
-            centers: reformattedCentersProperty({ centers: enrichedCenters, displayName: profile?.display_name }),
+            centers: reformattedCentersProperty({
+              centers: enrichedCenters,
+              displayName: profile?.display_name,
+              nowMs: openingOn ? serverNow() : undefined,
+            }),
             doctorName: profile?.display_name,
             isPsychologist: isPsychologistProfile(profile?.expertises),
           }}
@@ -833,6 +936,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               doctorInfo: reformattedDoctorInfoForEvent({ center: selectedCenter, doctor: profile }),
             });
             defaultCenterHydratedRef.current = null;
+            if (openingOn) openingFlow.clearTarget();
             setService(undefined);
             setCenter(selectedCenter);
             handleChangeStep('SELECT_SERVICES', { centerId: center.id });
@@ -879,7 +983,15 @@ const BookingSteps = (props: BookingStepsProps) => {
           support={mmdpClinicSupportLink}
         />
       )}
-      {step === 'SELECT_TIME' && !inlineFreeTurnError && (
+      {step === 'SELECT_TIME' && openingFlow.notice && (
+        <OpeningNotice
+          notice={openingFlow.notice}
+          centerId={center?.id}
+          serviceId={service?.id}
+          userCenterId={service?.user_center_id ?? center?.user_center_id}
+        />
+      )}
+      {step === 'SELECT_TIME' && !inlineFreeTurnError && !openingFlow.notice && (
         <Wrapper
           title={center?.id === CENTERS.CONSULT ? 'انتخاب زمان گفت‌وگو' : 'انتخاب زمان نوبت'}
           Component={SelectTimeWrapper}
@@ -907,7 +1019,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             </>
           }
           data={{
-            loading: isLoading || centerServicesLoading || !center || !service || !profile,
+            loading: isLoading || centerServicesLoading || !center || !service || !profile || openingHold,
             centerId: center?.id ?? '',
             serviceId: service?.id ?? '',
             serverId: center?.server_id ?? '',
@@ -916,7 +1028,14 @@ const BookingSteps = (props: BookingStepsProps) => {
             showOnlyFirstFreeTime: centerWithSettings?.settings?.booking_new_turn_suggestion_type === 'only_first_turn',
             // Dr. Taheri only: a late answer for a time step already left must not show its error (other doctors unchanged)
             ignoreLateErrors: !!localSpecialistsConfig?.inlineOnBookingError,
+            // opening countdown (flag on): the automatic getFreeTurn lets go of this browser's previous hold
+            releasePreviousHold: openingInPerson,
+            onChangeTimeId: openingInPerson ? handleOpeningTimeId : undefined,
             onFirstFreeTimeError: (errorText: string, status?: number) => {
+              // opening countdown (flag on): 5100 → «ظرفیت پر شد», 429 → one retry, 4600 → back to the countdown
+              if (openingInPerson && openingFlow.handleFreeTurnError(errorText, status, { centerId: center?.id, serviceId: service?.id })) {
+                return;
+              }
               setFirstFreeTimeErrorText(errorText);
               const inline = !!localSpecialistsConfig?.inlineOnBookingError;
               sendGaEvent({

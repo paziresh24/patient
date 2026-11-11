@@ -17,6 +17,12 @@ interface UseFirstFreeTime {
   onEvent?: (data: string) => void;
   /** Drop errors that arrive after this time step unmounted (config.inlineOnBookingError profiles only). */
   ignoreLateErrors?: boolean;
+  /**
+   * Opening countdown flag on for this doctor (modules/booking/hooks/useBookingOpening): the automatic request
+   * asks p24vclinic to let go of the turn this browser still holds at the same doctor (`release_previous_hold`).
+   * Off = the request is exactly as before.
+   */
+  releasePreviousHold?: boolean;
 }
 
 type FirstFreeTime = {
@@ -37,6 +43,7 @@ export const useFirstFreeTime = ({
   onError,
   onEvent,
   ignoreLateErrors = false,
+  releasePreviousHold = false,
 }: UseFirstFreeTime) => {
   const getFreeTurn = useGetFreeTurn();
   const isWebView = useWebView();
@@ -53,10 +60,11 @@ export const useFirstFreeTime = ({
   }, []);
 
   useEffect(() => {
-    enabled && getFirstFreeTime();
+    // only this automatic call may release the previous hold; the explicit calls below never do
+    enabled && requestFirstFreeTime(releasePreviousHold);
   }, [enabled]);
 
-  const getFirstFreeTime = async (): Promise<FirstFreeTime> => {
+  const requestFirstFreeTime = async (releaseHold: boolean): Promise<FirstFreeTime> => {
     try {
       const { data, meta } = (await getFreeTurn.mutateAsync({
         center_id: centerId,
@@ -64,6 +72,7 @@ export const useFirstFreeTime = ({
         server_id: serverId,
         user_center_id: userCenterId,
         type: isWebView || isApplication ? 'app' : 'web',
+        ...(releaseHold && { release_previous_hold: 1 as const }),
       })) as any;
 
       onEvent && onEvent({ ...data, meta });
@@ -96,6 +105,8 @@ export const useFirstFreeTime = ({
       };
     }
   };
+
+  const getFirstFreeTime = (): Promise<FirstFreeTime> => requestFirstFreeTime(false);
 
   return {
     timeText: data?.full_date,

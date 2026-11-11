@@ -1,7 +1,16 @@
 import { CENTERS } from '@/common/types/centers';
 
-export const reformattedCentersProperty = ({ centers, displayName }: { centers: any[]; displayName: string }) => {
-  const nowUnix = Math.floor(new Date().getTime() / 1000);
+export const reformattedCentersProperty = ({
+  centers,
+  displayName,
+  nowMs,
+}: {
+  centers: any[];
+  displayName: string;
+  /** «now» for «is it open yet»: the server's clock when the opening countdown flag is on; device clock otherwise */
+  nowMs?: number;
+}) => {
+  const nowUnix = Math.floor((nowMs ?? new Date().getTime()) / 1000);
 
   return (
     centers

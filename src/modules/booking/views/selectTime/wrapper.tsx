@@ -12,7 +12,9 @@ interface SelectTimeWrapperProps extends BaseInfo {
   events?: Events;
   showOnlyFirstFreeTime?: boolean;
   ignoreLateErrors?: boolean;
-  onChangeTimeId?: (freeTurnInfo: FreeTurnInfo) => void;
+  releasePreviousHold?: boolean;
+  /** `forceClick`: the choice is submitted right away (onSubmit follows) */
+  onChangeTimeId?: (freeTurnInfo: FreeTurnInfo, forceClick?: boolean) => void;
 }
 
 type FreeTurnInfo = { timeId: string; timeStamp: number; timeText: string };
@@ -32,7 +34,7 @@ export const SelectTimeWrapper = (props: SelectTimeWrapperProps) => {
 
   const handleSelect = ({ forceClick, ...info }: FreeTurnInfo & { forceClick: boolean }) => {
     setFreeTurnInfo({ ...info });
-    onChangeTimeId && onChangeTimeId({ ...info });
+    onChangeTimeId && onChangeTimeId({ ...info }, forceClick);
     if (forceClick) handleSubmit({ ...info });
   };
 

@@ -7,10 +7,18 @@ import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButto
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 import type { DabbehEntryProps } from '@/modules/dabbeh/components/dabbehEntry/dabbehEntry';
 import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
+import type { OpeningCountdownLineProps } from '@/modules/booking/components/bookingOpening/openingCountdownLine';
 import dynamic from 'next/dynamic';
+import { useState } from 'react';
 
 // «دبّه» box: only the rollout user ever gets `dabbeh` (see modules/dabbeh/rollout), so nobody else downloads it.
 const DabbehEntry = dynamic(() => import('@/modules/dabbeh/components/dabbehEntry/dabbehEntry'), { ssr: false });
+// Opening countdown (flag `booking-opening-countdown`): only flagged doctors get `opening`, so nobody else downloads it.
+// Client-only — the /dr HTML is cached at the CDN for hours; the static line stays until the countdown stands in.
+const OpeningCountdownLine = dynamic<OpeningCountdownLineProps>(
+  () => import('@/modules/booking/components/bookingOpening/openingCountdownLine'),
+  { ssr: false },
+);
 
 interface BulkServiceProps {
   displayName: string;
@@ -28,6 +36,8 @@ interface BulkServiceProps {
   closedCenterName?: string | null;
   /** Replaces the whole «ended» line (per-profile wording, see closedTextOverride). */
   closedText?: string;
+  /** Opening countdown flag on: the release-time line becomes a live countdown within the hour before it. */
+  opening?: Omit<OpeningCountdownLineProps, 'onShownChange'>;
 }
 
 export const BulkService = ({
@@ -41,10 +51,12 @@ export const BulkService = ({
   demandLine,
   closedCenterName,
   closedText,
+  opening,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
   const shouldShowSubstitute = showSubstituteDoctor && !availableTime;
+  const [countdownShown, setCountdownShown] = useState(false);
 
   return (
     <Card className="space-y-3 !rounded-none md:!rounded-lg">
@@ -62,14 +74,8 @@ export const BulkService = ({
           }
         </Text>
       </Alert>
-      {availableTime && (
-        <div className="flex justify-between text-sm">
-          <Text className="text-slate-500">زمان اعلام نوبت های جدید: </Text>
-          <Text fontWeight="medium" className="text-slate-800">
-            {availableTime}
-          </Text>
-        </div>
-      )}
+      {availableTime && !(opening && countdownShown) && <AvailableTimeLine availableTime={availableTime} />}
+      {availableTime && opening && <OpeningCountdownLine {...opening} onShownChange={setCountdownShown} />}
       {availableTime && !dabbeh && <DemandLine text={demandLine} />}
       {availableTime && dabbeh && <DabbehEntry {...dabbeh} />}
       {shouldShowSubstitute && !customize.partnerKey && (
@@ -94,5 +100,14 @@ export const BulkService = ({
     </Card>
   );
 };
+
+const AvailableTimeLine = ({ availableTime }: { availableTime: string }) => (
+  <div className="flex justify-between text-sm">
+    <Text className="text-slate-500">زمان اعلام نوبت های جدید: </Text>
+    <Text fontWeight="medium" className="text-slate-800">
+      {availableTime}
+    </Text>
+  </div>
+);
 
 export default BulkService;

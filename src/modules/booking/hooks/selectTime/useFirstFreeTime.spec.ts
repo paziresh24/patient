@@ -47,3 +47,33 @@ describe('useFirstFreeTime', () => {
     expect(result.current.timeId).toBe('r1');
   });
 });
+
+describe('useFirstFreeTime — release_previous_hold (opening countdown flag, pairs with p24vclinic !301)', () => {
+  beforeEach(() => mockMutateAsync.mockClear());
+
+  it('flag on: the automatic request carries release_previous_hold: 1', () => {
+    renderHook(() => useFirstFreeTime({ ...params, releasePreviousHold: true }));
+    expect(mockMutateAsync).toHaveBeenCalledTimes(1);
+    expect(mockMutateAsync).toHaveBeenCalledWith({
+      center_id: '408',
+      service_id: '3607',
+      server_id: 's',
+      user_center_id: 'u',
+      type: 'web',
+      release_previous_hold: 1,
+    });
+  });
+
+  it('flag off: exactly the request of before — no such field', () => {
+    renderHook(() => useFirstFreeTime({ ...params }));
+    expect(mockMutateAsync).toHaveBeenCalledWith({ center_id: '408', service_id: '3607', server_id: 's', user_center_id: 'u', type: 'web' });
+    expect(Object.keys((mockMutateAsync.mock.calls[0] as any[])[0])).not.toContain('release_previous_hold');
+  });
+
+  it('flag on: an explicit getFirstFreeTime() (another call site) never carries it', async () => {
+    const { result } = renderHook(() => useFirstFreeTime({ ...params, enabled: false, releasePreviousHold: true }));
+    expect(mockMutateAsync).not.toHaveBeenCalled();
+    act(() => void result.current.getFirstFreeTime());
+    expect(Object.keys((mockMutateAsync.mock.calls[0] as any[])[0])).not.toContain('release_previous_hold');
+  });
+});

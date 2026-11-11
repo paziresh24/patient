@@ -20,13 +20,24 @@ export type SamanDoctorAvailabilityStatus = {
   centers: SamanCenterAvailability[];
 };
 
+/** The `Date` header of the last availability answer, when the browser may read it (see readSamanServerDate). */
+let lastServerDate: { date?: string; age?: string; sentAt: number; receivedAt: number } | null = null;
+
 export const samanDoctorAvailabilityStatus = async (slug: string) => {
   const encodedSlug = encodeURIComponent(slug);
-  const { data } = await samanClient.get<SamanDoctorAvailabilityStatus>(
+  const sentAt = Date.now();
+  const { data, headers } = await samanClient.get<SamanDoctorAvailabilityStatus>(
     `/v1/doctors/${encodedSlug}/availability-status`,
   );
+  lastServerDate = { date: headers?.['date'], age: headers?.['age'], sentAt, receivedAt: Date.now() };
   return data;
 };
+
+/**
+ * Saman's clock for the opening countdown (modules/booking/hooks/useBookingOpening). Only read there; cross-origin
+ * the header is visible only if Saman lists it in Access-Control-Expose-Headers (today it does not → device clock).
+ */
+export const readSamanServerDate = () => lastServerDate;
 
 /** One deferred network hit per slug so Services + Risman + SamanBooking don't triple-fetch. */
 const deferredSamanRefetchBySlug = new Map<string, ReturnType<typeof setTimeout>>();
