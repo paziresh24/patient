@@ -52,10 +52,11 @@ jest.mock('@/common/components/atom/modal', () => ({
 jest.mock('./landingRows', () => ({
   TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
-  LandingRows: ({ specialties, services }: any) => (
+  LandingRows: ({ specialties, services, afterFirst }: any) => (
     <div data-testid="landing-rows">
       {specialties}
       {services}
+      {afterFirst}
     </div>
   ),
 }));
@@ -146,6 +147,10 @@ describe('DR-56 landing v0 on the page', () => {
         screen.getByTestId('landing-specialties').compareDocumentPosition(screen.getByTestId('landing-symptoms')) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      // our link: the three service groups are tabs, one group's chips at a time
+      fireEvent.click(screen.getByTestId('landing-services-tab-diagnostic'));
+      expect(within(screen.getByTestId('landing-services')).getByText('نوار قلب')).toBeTruthy();
+      expect(screen.queryByTestId('landing-services-paraclinic')).toBeNull();
       on.unmount();
 
       // a broken stored value: no box, no crash

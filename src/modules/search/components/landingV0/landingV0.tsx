@@ -226,6 +226,7 @@ export const LandingV0Top = () => {
   const preview = !!useDoctorCardLiveFlag();
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
+  const [serviceTab, setServiceTab] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -378,7 +379,53 @@ export const LandingV0Top = () => {
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
   // 60 chips came before the first doctor).
   const servicesBoxes =
-    isConsult || national ? null : (
+    isConsult || national ? null : preview ? (
+      // Our link (review 2026-11-11, fifth pass): one box, the three groups as tabs, the chosen group's chips and one
+      // «مشاهده همه» under them — a third of the height of three titled strips.
+      <div className="p-4 space-y-3 bg-white rounded-lg shadow-card" data-testid="landing-services">
+        <div role="tablist" className="flex p-1 overflow-x-auto rounded-lg no-scroll bg-slate-100">
+          {serviceGroups.map((group, gi) => (
+            <button
+              key={group.id}
+              type="button"
+              role="tab"
+              aria-selected={serviceTab === gi}
+              onClick={() => {
+                setServiceTab(gi);
+                track('landing_item_click', { ...ctx, block_id: `services_${group.id}`, item_type: 'tab', item_id: group.id });
+              }}
+              className={`flex-auto shrink-0 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
+                serviceTab === gi ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'
+              }`}
+              data-testid={`landing-services-tab-${group.id}`}
+            >
+              {group.label}
+            </button>
+          ))}
+        </div>
+        {serviceGroups
+          .filter((_, gi) => gi === serviceTab)
+          .map(group => (
+            <Impression key={group.id} ctx={ctx} blockId={`services_${group.id}`} position={pos(`services_${group.id}`)} className="min-w-0">
+              <ItemsBox
+                bare
+                title={group.label}
+                items={group.items.map((service, i) => ({
+                  id: service,
+                  label: service,
+                  href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+                }))}
+                kind="chips"
+                testId={`landing-services-${group.id}`}
+                // the tab names the group: its title stays for screen readers and the «مشاهده همه» sheet only
+                className={`[&_h2]:sr-only ${BLEED}`}
+                onItem={clickOf(`services_${group.id}`, 'service')}
+                onOpenAll={expandOf(`services_${group.id}`)}
+              />
+            </Impression>
+          ))}
+      </div>
+    ) : (
       // Mobile: the three groups in one box, each still its own titled strip with «مشاهده همه» (nothing hidden behind a
       // tab, owner 2026-10-29), so three card frames and two gaps do not push the first doctor down (mobile review
       // 2026-11-11). Desktop: three boxes side by side as before.
@@ -628,7 +675,7 @@ export const LandingV0Top = () => {
                         <path d="M12 7v5l3 2" strokeLinecap="round" />
                       </svg>
                     )}
-                    <span className="text-sm whitespace-nowrap">{item.name}</span>
+                    <span className="text-sm font-medium whitespace-nowrap text-[#334155]">{item.name}</span>
                   </Link>
                 );
               })}
@@ -648,7 +695,21 @@ export const LandingV0Top = () => {
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
           className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
-          chipClass="!bg-white !text-slate-700"
+          chipClass={
+            // our link: a small «‹» says a tap leads on (to the specialists of that symptom)
+            preview
+              ? "!bg-white !text-slate-700 [&>div]:after:content-['‹'] [&>div]:after:ms-1.5 [&>div]:after:text-primary [&>div]:after:font-bold"
+              : '!bg-white !text-slate-700'
+          }
+          titleIcon={
+            preview ? (
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path d="M6 3v6a4 4 0 0 0 8 0V3" strokeLinecap="round" />
+                <path d="M10 13v3a5 5 0 0 0 10 0v-2" strokeLinecap="round" />
+                <circle cx="20" cy="12" r="2" />
+              </svg>
+            ) : undefined
+          }
           onItem={clickOf('symptom', 'symptom')}
           onTap={
             preview

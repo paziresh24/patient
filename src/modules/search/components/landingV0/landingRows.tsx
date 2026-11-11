@@ -340,18 +340,19 @@ const DoctorRow = ({
         >
           {sortable && (
             <div className="flex pb-1 overflow-x-auto no-scroll space-s-2" data-testid="landing-row-sort">
-              {ROW_SORTS.map(option => (
+              {/* «پیشنهادی» = the search's own order, chosen until another is tapped, so it is clear the chips reorder */}
+              {[{ id: null, label: 'پیشنهادی' } as { id: RowSort | null; label: string }, ...ROW_SORTS].map(option => (
                 <button
-                  key={option.id}
+                  key={option.id ?? 'default'}
                   type="button"
                   aria-pressed={sort === option.id}
                   onClick={() => {
-                    const next = sort === option.id ? null : option.id;
-                    setSort(next);
-                    track('landing_item_click', { ...ctx, block_id: id, item_type: 'sort', item_id: next ?? 'none' });
+                    if (sort === option.id) return;
+                    setSort(option.id);
+                    track('landing_item_click', { ...ctx, block_id: id, item_type: 'sort', item_id: option.id ?? 'default' });
                   }}
                   className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                    sort === option.id ? 'bg-primary text-white border-primary' : 'bg-white text-slate-700 border-slate-200'
+                    sort === option.id ? 'bg-primary/10 text-primary border-primary/30' : 'bg-white text-slate-700 border-slate-200'
                   }`}
                 >
                   {option.label}

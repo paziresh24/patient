@@ -1175,36 +1175,29 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
       </div>
   );
-  // DR-56 landing strip: the site's own wait label, only from 10 patients' reports up (fewer is noise); insurances by name.
+  // DR-56 landing strip: the site's own wait label, only from 10 patients' reports up (fewer is noise).
   const waitFact =
     props.landingFacts?.waitLabel && (props.landingFacts.waitReports ?? 0) >= 10 ? `معطلی در مطب: ${props.landingFacts.waitLabel}` : null;
-  const insurances = props.landingFacts?.insurances?.filter(Boolean) ?? [];
-  const insuranceFact = insurances.length
-    ? `بیمه: ${insurances.slice(0, 2).join('، ')}${insurances.length > 2 ? ` و ${toFaDigits(String(insurances.length - 2))} بیمه‌ی دیگر` : ''}`
-    : null;
-  const facts = (waitFact || insuranceFact) && (
-    <div className="mt-2 flex flex-col gap-1 text-[10.5px] leading-4" data-landing-facts="">
-      {waitFact && (
-        // green only for the short wait; a long one is told plainly, never dressed as a good sign
-        <span
-          className={`inline-flex items-center gap-1 self-start rounded-md px-2 py-0.5 font-medium ${
-            props.landingFacts?.waitLabel === 'کمتر از نیم ساعت' ? 'bg-[#ecfdf5] text-[#047857]' : 'bg-[#f1f5f9] text-[#45556c]'
-          }`}
-        >
-          <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 2" strokeLinecap="round" />
-          </svg>
-          {waitFact}
-        </span>
-      )}
-      {insuranceFact && <span className="truncate text-[#62748e]">{insuranceFact}</span>}
-    </div>
+  const rowKeywords = onLanding && waitFact ? keywords.slice(0, 1) : keywords;
+  const waitChip = onLanding && waitFact && (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium shrink-0 ${
+        props.landingFacts?.waitLabel === 'کمتر از نیم ساعت' ? 'bg-[#ecfdf5] text-[#047857]' : 'bg-[#f1f5f9] text-[#45556c]'
+      }`}
+      data-landing-facts=""
+    >
+      <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" strokeLinecap="round" />
+      </svg>
+      {waitFact}
+    </span>
   );
-  const tags = keywords.length > 0 && (
+  const tags = (rowKeywords.length > 0 || waitChip) && (
     <div className={desk === 'split' ? 'mt-auto pt-3' : 'mt-2.5'}>
       <ScrollRow className="flex items-center gap-1">
-        {keywords.map((keyword, index) => (
+        {waitChip}
+        {rowKeywords.map((keyword, index) => (
           <span
             key={`${keyword}-${index}`}
             className="px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0"
@@ -1334,7 +1327,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
       {/* ۲. تگ‌های علائم و خدمات */}
       {desk !== 'bottom' && tags}
-      {onLanding && facts}
     </div>
   );
   const boxesEl = (
