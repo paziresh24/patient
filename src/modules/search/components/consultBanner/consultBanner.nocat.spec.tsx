@@ -36,6 +36,12 @@ const doctors = [
   { _id: '1', type: 'doctor', title: 'دکتر ۱', image: 'https://pic.paziresh24.com/api/image/1', actions: [online, booking] },
   { _id: '2', type: 'doctor', title: 'دکتر ۲', image: 'https://pic.paziresh24.com/api/image/2', actions: [booking] },
   { _id: '3', type: 'doctor', title: 'دکتر ۳', image: '', actions: [online] },
+  // the stock silhouette of a doctor without a photo is not a photo
+  { _id: '3m', type: 'doctor', title: 'دکتر ۳م', image: 'https://www.paziresh24.com/api/getImage/p24/search-men/noimage.png', actions: [online] },
+  { _id: '3w', type: 'doctor', title: 'دکتر ۳ز', image: 'https://www.paziresh24.com/api/getImage/p24/search-women/noimage.png', actions: [online] },
+  // a centre is not a doctor; the same doctor twice shows once
+  { _id: 'c1', type: 'center', title: 'مرکز', image: 'https://pic.paziresh24.com/api/image/c1', actions: [online] },
+  { _id: '1', type: 'doctor', title: 'دکتر ۱', image: 'https://pic.paziresh24.com/api/image/1', actions: [online, booking] },
   { _id: '4', type: 'doctor', title: 'دکتر ۴', image: 'https://pic.paziresh24.com/api/image/4', actions: [online] },
   { _id: '5', type: 'doctor', title: 'دکتر ۵', image: 'https://pic.paziresh24.com/api/image/5', actions: [online] },
   { _id: '6', type: 'doctor', title: 'دکتر ۶', image: 'https://pic.paziresh24.com/api/image/6', actions: [online] },
@@ -45,6 +51,7 @@ const noCategory = (result: any[] = doctors) => ({
   selectedCategory: undefined,
   isConsult: false,
   searchCity: { en_slug: 'ir' },
+  result,
   search: { query_id: 'q1', result },
 });
 const terminalIn = (arm: 'rich' | 'plain') =>
@@ -223,9 +230,35 @@ describe('env on, inside the window', () => {
     act(() => {
       rerender(<ConsultBanner />);
     });
+    // one impression for the new search, without the arm (not one with the stale arm and one without)
+    const q2 = sent(VIEW).filter(e => e.event.query_id === 'q2');
+    expect(q2).toHaveLength(1);
+    expect(q2[0].event).not.toHaveProperty('consult_bar_nocat_arm');
     expect(isShown(screen.getByTestId('consult-banner'))).toBe(true);
     expect(isShown(screen.getByTestId('consult-banner-rich'))).toBe(false);
     fireEvent.click(screen.getByTestId('consult-banner'));
     expect(sent(CLICK_BAR)[0].event).toEqual({ has_category: false });
+  });
+
+  it('rich arm, «load more»: the photos stay those of the whole list (search.result is only the last page)', () => {
+    setTerminal(terminalIn('rich'));
+    mockLive = noCategory();
+    const { rerender } = render(<ConsultBanner />);
+    const before = Array.from(screen.getByTestId('consult-banner-rich').querySelectorAll('img')).map(i => i.getAttribute('src'));
+    const page2 = [{ _id: '9', type: 'doctor', title: 'دکتر ۹', image: 'https://pic.paziresh24.com/api/image/9', actions: [online] }];
+    mockLive = { ...noCategory(), result: [...doctors, ...page2], search: { query_id: 'q1', result: page2 } };
+    rerender(<ConsultBanner />);
+    const after = Array.from(screen.getByTestId('consult-banner-rich').querySelectorAll('img')).map(i => i.getAttribute('src'));
+    expect(after).toEqual(before);
+    expect(sent(VIEW)).toHaveLength(1);
+  });
+
+  it('rich arm: the photos overlap like the specialty picture (every photo after the first is pulled in)', () => {
+    setTerminal(terminalIn('rich'));
+    mockLive = noCategory();
+    render(<ConsultBanner />);
+    const imgs = Array.from(screen.getByTestId('consult-banner-rich').querySelectorAll('img'));
+    expect(imgs[0].className).not.toContain('-ms-3');
+    imgs.slice(1).forEach(img => expect(img.className).toContain('-ms-3'));
   });
 });

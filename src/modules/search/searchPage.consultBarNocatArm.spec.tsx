@@ -150,6 +150,20 @@ describe('no-category consult-bar A/B: the arm on search_view', () => {
     expect(searchView().event.consult_bar_nocat_arm).toBe(arm);
   });
 
+  it('env on, a specialty page: no consult_bar_nocat_arm (the tested bar never shows there)', async () => {
+    envHolder.__consultBarNocatEnv = {
+      SEARCH_LANDING_V0_PERCENT: '0',
+      CONSULT_BAR_NOCAT_RICH_PCT: '50',
+      CONSULT_BAR_NOCAT_AB_START: START,
+      CONSULT_BAR_NOCAT_AB_END: END,
+    };
+    document.cookie = `terminal_id=${terminalIn('rich')}; path=/`;
+    searchState = { ...searchState, selectedCategory: { title: 'قلب و عروق', value: 'cardiovascular' } };
+    renderPage();
+    await settle();
+    expect(searchView().event).not.toHaveProperty('consult_bar_nocat_arm');
+  });
+
   it('env on, but no terminal: no consult_bar_nocat_arm', async () => {
     envHolder.__consultBarNocatEnv = {
       SEARCH_LANDING_V0_PERCENT: '0',

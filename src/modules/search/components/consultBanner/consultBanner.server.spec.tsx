@@ -68,7 +68,7 @@ describe('no-category consult-bar A/B on the server (owner 2026-11-11)', () => {
     isInPersonView: false,
     search: {
       query_id: 'q1',
-      result: [{ _id: 'a', title: 'دکتر الف', image: 'https://pic.paziresh24.com/api/image/1', actions: [{ title: 'ویزیت آنلاین' }] }],
+      result: [{ _id: 'a', type: 'doctor', title: 'دکتر الف', image: 'https://pic.paziresh24.com/api/image/1', actions: [{ title: 'ویزیت آنلاین' }] }],
     },
   };
   afterEach(() => {

@@ -12,6 +12,7 @@ import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hook
 import random from 'lodash/random';
 import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import getConfig from 'next/config';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
@@ -35,7 +36,8 @@ const RICH_PHOTOS = 4;
 
 /**
  * No-category A/B, «rich» arm: photos of the doctors in the results on screen whose card offers «ویزیت آنلاین», in result
- * order, at most 4 — real doctors this search already returned, no extra request. None ⇒ the button without photos.
+ * order, at most 4 — real doctors this search already returned, no extra request. The stock «noimage» silhouette is not a
+ * photo (doctorCardV2 treats it the same). None ⇒ the button without photos.
  */
 export const onlineDoctorPhotos = (result: unknown): { id: string; src: string; alt: string }[] => {
   if (!Array.isArray(result)) return [];
@@ -43,11 +45,14 @@ export const onlineDoctorPhotos = (result: unknown): { id: string; src: string; 
   const seen = new Set<string>();
   for (const item of result) {
     if (out.length >= RICH_PHOTOS) break;
+    if (item?.type !== 'doctor') continue;
     const image = typeof item?.image === 'string' ? item.image.trim() : '';
     const online = Array.isArray(item?.actions) && item.actions.some((a: any) => a?.title === ONLINE_VISIT_ACTION);
-    if (!image || !online || seen.has(image)) continue;
+    const id = String(item?._id ?? image);
+    if (!image || isDefaultDoctorProfileImage(image) || !online || seen.has(id) || seen.has(image)) continue;
+    seen.add(id);
     seen.add(image);
-    out.push({ id: String(item?._id ?? image), src: image, alt: String(item?.title ?? '') });
+    out.push({ id, src: image, alt: String(item?.title ?? '') });
   }
   return out;
 };
@@ -146,7 +151,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const barRef = useRef<HTMLDivElement>(null);
   const richRef = useRef<HTMLDivElement>(null);
   const lastView = useRef<string | null>(null);
-  const viewKey = `${nocatAb ? arm ?? '' : ''}|${shown.current?.search?.query_id ?? ''}|${searchCity?.en_slug ?? ''}/${categorySlug ?? ''}`;
+  const viewKey = `${shown.current?.search?.query_id ?? ''}|${searchCity?.en_slug ?? ''}/${categorySlug ?? ''}`;
   // The bar's impression (the denominator of its taps): once per search shown, only when it is really on screen
   // (not held under the skeleton, not on desktop where it is md:hidden). In the A/B: whichever of the two bars is shown.
   useEffect(() => {
@@ -256,7 +261,8 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       </div>
     );
     if (!nocatAb || !abConfig) return plain;
-    const photos = onlineDoctorPhotos(shown.current?.search?.result);
+    // the accumulated list (not `search.result`, which is only the last page): «load more» keeps the same photos
+    const photos = onlineDoctorPhotos(shown.current?.result ?? shown.current?.search?.result);
     const cdn = getConfig()?.publicRuntimeConfig?.CDN_BASE_URL;
     return (
       <>
@@ -278,18 +284,19 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           </div>
           <div className={`flex items-end w-full ${photos.length ? 'justify-between' : 'justify-end'}`}>
             {photos.length > 0 && (
-              <div className="flex items-center -space-s-3">
-                {photos.map(photo => (
+              // decorative: a tap goes to the online-visit list, not to these doctors
+              <div className="flex items-center" aria-hidden="true">
+                {photos.map((photo, i) => (
                   <img
                     key={photo.id}
                     src={getImageUrl(photo.src, cdn)}
-                    alt={photo.alt}
+                    alt=""
                     width={44}
                     height={44}
                     decoding="async"
                     // the plain arm (this box is display:none for it) does not download the photos
                     loading="lazy"
-                    className="w-11 h-11 rounded-full object-cover border-2 border-white bg-slate-100"
+                    className={`w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100${i ? ' -ms-3' : ''}`}
                   />
                 ))}
               </div>
