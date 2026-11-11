@@ -106,10 +106,10 @@ const TILE_GRADIENTS = [
 const featureIcon = (title: string): LucideIcon =>
   /پیام|پیامک/.test(title) ? MessageSquareText : /گزارش|آمار/.test(title) ? BarChart3 : Sparkles;
 
-const GradientTile = ({ icon: Icon, index }: { icon: LucideIcon; index: number }) => (
+export const GradientTile = ({ icon: Icon, index, gradient }: { icon: LucideIcon; index?: number; gradient?: string }) => (
   <span
     className={`relative flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-gradient-to-br text-white shadow-[0_4px_10px_-4px_rgba(0,0,0,0.35)] ${
-      TILE_GRADIENTS[index % TILE_GRADIENTS.length]
+      gradient ?? TILE_GRADIENTS[(index ?? 0) % TILE_GRADIENTS.length]
     }`}
   >
     <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-white/25 to-transparent" />

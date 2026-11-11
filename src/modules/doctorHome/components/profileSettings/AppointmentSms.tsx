@@ -19,11 +19,12 @@ import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
-import { planDay, smsPrice, usePlusSubscription } from './PlusSubscriptionPanel';
+import { GradientTile, planDay, usePlusSubscription } from './PlusSubscriptionPanel';
+import { SMS_PRICE_TOMAN } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -97,12 +98,62 @@ const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer
   { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
   { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
-const EVENT_WHEN: Record<string, string> = {
-  'submit-book': 'وقتی نوبت ثبت شد، پیامک برود برای',
-  'delete-book': 'وقتی نوبت لغو شد، پیامک برود برای',
-  'remind-book': 'پیش از نوبت، پیامک یادآوری برود برای',
-};
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
+/** Each moment of an appointment as a card: a gradient tile (the Pro page's language), a short title, then who gets it. */
+const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: string }> = {
+  'submit-book': { title: 'ثبت نوبت', icon: CalendarCheck, gradient: 'from-[#3cc96b] to-[#22a65a]' },
+  'delete-book': { title: 'لغو نوبت', icon: CalendarX, gradient: 'from-[#f2556f] to-[#e8336d]' },
+  'remind-book': { title: 'یادآوری پیش از نوبت', icon: CalendarClock, gradient: 'from-[#f6a623] to-[#f2711c]' },
+};
+
+const faDigits = new Intl.NumberFormat('fa-IR');
+
+/**
+ * What appointment SMS costs, like a usage screen: paid per message, apart from the Pro subscription, and a gift of
+ * Paziresh24 until the day. `sent` (this month's count) is shown only when a real count is passed in.
+ */
+export const SmsUsageCard = ({ sent, giftUntil }: { sent?: number | null; giftUntil?: number | null }) => {
+  const hasCount = typeof sent === 'number';
+  return (
+    <section className="overflow-hidden rounded-[14px] bg-white px-4 py-4">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          {hasCount ? (
+            <>
+              <p className="text-[30px] font-black leading-9 text-[#1c1c1e]">{faDigits.format(sent)}</p>
+              <p className="text-[13px] leading-5 text-[#8e8e93]">پیامک این ماه</p>
+            </>
+          ) : (
+            <>
+              <p className="text-[22px] font-black leading-8 text-[#1c1c1e]">
+                {faDigits.format(SMS_PRICE_TOMAN)} <span className="text-[14px] font-semibold text-[#8e8e93]">تومان</span>
+              </p>
+              <p className="text-[13px] leading-5 text-[#8e8e93]">هزینهٔ هر پیامک</p>
+            </>
+          )}
+        </div>
+        <div className="shrink-0 text-end">
+          {giftUntil ? (
+            <>
+              <span className="inline-flex rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2.5 py-0.5 text-[12px] font-bold text-white">
+                هدیهٔ پذیرش۲۴
+              </span>
+              {hasCount && sent > 0 && (
+                <p className="mt-1 text-[13px] text-[#8e8e93] line-through">{faDigits.format(sent * SMS_PRICE_TOMAN)} تومان</p>
+              )}
+            </>
+          ) : (
+            hasCount && <p className="text-[17px] font-bold text-[#1c1c1e]">{faDigits.format(sent * SMS_PRICE_TOMAN)} تومان</p>
+          )}
+        </div>
+      </div>
+      <p className="mt-3 border-t border-black/[0.07] pt-3 text-[12.5px] leading-5 text-[#8e8e93]">
+        {hasCount ? `هر پیامک ${faDigits.format(SMS_PRICE_TOMAN)} تومان، ` : ''}جدا از اشتراک و به‌اندازهٔ مصرف
+        {giftUntil ? `؛ تا ${planDay(giftUntil, true)} هزینه‌ای ندارد` : ''}
+      </p>
+    </section>
+  );
+};
 
 /**
  * «پیامک نوبت‌ها»: the automatic SMS around an appointment, laid out by who receives it (patient, secretary,
@@ -115,6 +166,9 @@ export const AppointmentSmsSection = () => {
   const ensurePlus = usePlusGate();
   const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
   const pro = usePlusSubscription().data;
+  const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
+  // No source gives this month's sent count yet; the usage card then shows the per-message price instead.
+  const sentThisMonth: number | null = null;
   // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
@@ -137,14 +191,15 @@ export const AppointmentSmsSection = () => {
     setOn(event, receiver, on);
   };
 
+  const locked = gateOn && !!pro && !pro.active;
+  const openPro = () => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false });
+
   return (
     <>
+      {gateOn && pro && <SmsUsageCard sent={sentThisMonth} giftUntil={pro.promo_until} />}
       {gateOn && pro && (
         // Appointment SMS is a Pro feature: say so before the switches, and open the Pro page from here.
-        <SettingsSection
-          dividers={false}
-          footer={`هزینهٔ پیامک جدا از اشتراک و به‌ازای مصرف است: ${smsPrice()}.${pro.promo_until ? ` تا ${planDay(pro.promo_until, true)} هزینه‌ای ندارد.` : ''}`}
-        >
+        <SettingsSection dividers={false}>
           <SettingsRow
             icon={ProMarkIcon}
             iconColor="bg-[#fff4d9]"
@@ -157,63 +212,92 @@ export const AppointmentSmsSection = () => {
                 <span className="rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] px-2.5 py-0.5 text-[12px] font-bold text-white">پرو</span>
               )
             }
-            onClick={() => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false })}
+            onClick={openPro}
           />
         </SettingsSection>
       )}
       {rules.isLoading && <RowsSkeleton rows={3} />}
-      {!rules.isLoading && (
-        <>
-          {EVENT_ORDER.map(event => {
-            const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
-            return (
-              <SettingsSection
-                key={event}
-                title={EVENT_WHEN[event] ?? eventLabel(event)}
-                footer={event === EVENT_ORDER[EVENT_ORDER.length - 1] ? 'روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد، متن پیامک را عوض کنید.' : undefined}
-              >
-                {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
-                <div className="grid grid-cols-3 gap-2 px-4 pb-3.5 pt-1.5">
-                  {receivers.map(({ name, short, title }) => {
-                    const index = find(event, name);
-                    const on = index >= 0;
-                    return (
-                      <span
-                        key={name}
-                        className={classNames(
-                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
-                          'transition-colors duration-150',
-                          on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
-                        )}
+      {!rules.isLoading &&
+        EVENT_ORDER.map(event => {
+          const card = EVENT_CARD[event];
+          const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+          const sending = receivers.map(r => ({ ...r, index: find(event, r.name) })).filter(r => r.index >= 0);
+          return (
+            <section key={event} className="overflow-hidden rounded-[14px] bg-white">
+              <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
+                <GradientTile icon={card.icon} gradient={card.gradient} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15.5px] font-bold leading-6 text-[#1c1c1e]">{card.title}</span>
+                  <span className="block text-[12.5px] leading-5 text-[#8e8e93]">پیامک برود برای</span>
+                </span>
+              </div>
+              {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
+              <div className="grid grid-cols-3 gap-2 px-4 pb-3.5">
+                {receivers.map(({ name, short, title }) => {
+                  const index = find(event, name);
+                  const on = index >= 0;
+                  return (
+                    <span
+                      key={name}
+                      className={classNames(
+                        'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
+                        'transition-colors duration-150',
+                        on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
+                      )}
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={on}
+                        aria-label={`${eventLabel(event)}، ${title}`}
+                        // Without Pro an off chip carries a small gold lock and opens the Pro page.
+                        onClick={() => (locked && !on ? openPro() : requestToggle(event, name, !on))}
+                        className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
                       >
+                        {!on &&
+                          (locked ? (
+                            <Lock size={13} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-hidden />
+                          ) : (
+                            <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />
+                          ))}
+                        <span className="truncate">{short}</span>
+                      </button>
+                      {on && (
                         <button
                           type="button"
-                          aria-pressed={on}
-                          aria-label={`${eventLabel(event)}، ${title}`}
-                          onClick={() => requestToggle(event, name, !on)}
-                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
+                          aria-label={`ویرایش متن پیامک ${short}`}
+                          onClick={() => open(String(index))}
+                          className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
                         >
-                          {!on && <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />}
-                          <span className="truncate">{short}</span>
+                          <Pencil size={13} strokeWidth={2.3} aria-hidden />
                         </button>
-                        {on && (
-                          <button
-                            type="button"
-                            aria-label={`ویرایش متن پیامک ${short}`}
-                            onClick={() => open(String(index))}
-                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
-                          >
-                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
-                          </button>
-                        )}
-                      </span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+              {sending.length > 0 && (
+                // What each receiver reads, as a message bubble; tapping it opens the editor.
+                <div className="flex flex-col gap-2.5 border-t border-black/[0.06] bg-[#fafafa] px-4 py-3">
+                  {sending.map(({ name, short, index }) => {
+                    const rule = list[index];
+                    return (
+                      <button key={name} type="button" onClick={() => open(String(index))} className="flex flex-col items-start gap-1 text-start active:opacity-70">
+                        <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">{short}</span>
+                        <span className="line-clamp-3 w-fit max-w-[88%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
+                          {smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName) || '—'}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
-              </SettingsSection>
-            );
-          })}
-        </>
+              )}
+            </section>
+          );
+        })}
+      {!rules.isLoading && (
+        <p className="-mt-1 px-4 text-[12px] leading-[18px] text-[#8a8a8a]">
+          روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد یا روی متن، پیامک را عوض کنید.
+        </p>
       )}
       <SecretaryNumberSheet
         open={secretarySheet.open}

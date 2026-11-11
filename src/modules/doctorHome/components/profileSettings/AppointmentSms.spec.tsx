@@ -11,12 +11,13 @@ let mockQuery: Record<string, string> = {};
 let mockRulesNow: unknown[] | null = null;
 const mockRequirePlus = jest.fn();
 let mockGateFlag: boolean | undefined;
+let mockPro: unknown = null;
 
 const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(null) }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro) }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));
@@ -70,6 +71,7 @@ beforeEach(() => {
   mockQuery = {};
   mockRulesNow = null;
   mockGateFlag = undefined;
+  mockPro = null;
   mockRequirePlus.mockResolvedValue(true);
   resetSmsSync();
 });
@@ -144,7 +146,7 @@ test('editing keeps event and receiver, shows the preview and deletes after a se
   renderSection();
   expect(await screen.findByDisplayValue('نوبت شما لغو شد')).toBeInTheDocument();
   expect(screen.queryByText('چه زمانی؟')).not.toBeInTheDocument();
-  expect(screen.getByText(/کد پیگیری: \[کدپیگیری\]/)).toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByText(/کد پیگیری: \[کدپیگیری\]/)).toBeInTheDocument();
   fireEvent.click(screen.getByText('حذف این پیامک خودکار'));
   expect(mockDelete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('برای حذف دوباره بزنید'));
@@ -265,5 +267,22 @@ describe('Plus gate on switching an SMS on', () => {
     fireEvent.click(await chip());
     await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
     expect(mockRequirePlus).not.toHaveBeenCalled();
+  });
+});
+
+describe('without Pro', () => {
+  beforeEach(() => {
+    mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
+  });
+
+  test('an off chip opens the Pro page instead of switching on, and the cost card says SMS is apart from the subscription', async () => {
+    renderSection();
+    expect(await screen.findByText('هزینهٔ هر پیامک')).toBeInTheDocument();
+    expect(screen.getByText(/جدا از اشتراک و به‌اندازهٔ مصرف/)).toBeInTheDocument();
+    expect(screen.getByText('هدیهٔ پذیرش۲۴')).toBeInTheDocument();
+    fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
+    expect(mockPush).toHaveBeenCalledWith(expect.objectContaining({ query: expect.objectContaining({ screen: 'plus' }) }), undefined, expect.anything());
+    expect(mockRequirePlus).not.toHaveBeenCalled();
+    expect(mockSave).not.toHaveBeenCalled();
   });
 });
