@@ -16,7 +16,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockRequirePlus() }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(null) }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));

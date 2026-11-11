@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlusIntroView, PlusSubscriptionView } from './PlusSubscriptionPanel';
+import { PlusIntroView, PlusSubscriptionView, planPrice } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -61,13 +61,21 @@ describe('PlusIntroView (no running subscription)', () => {
     ...over,
   });
 
-  test('shows what Pro includes and a free-activation button during the free period', () => {
+  test('during the gift period: what Pro includes, the dated sequence with the price after, and the activate button', () => {
     const onActivate = jest.fn();
-    render(<PlusIntroView data={intro()} onActivate={onActivate} />);
-    expect(screen.getByText('پذیرش۲۴ پرو')).toBeInTheDocument();
+    render(<PlusIntroView data={intro({ plans: [{ months: 1, amount: 2000000 }] })} onActivate={onActivate} />);
+    expect(screen.getByText('اشتراک پرو')).toBeInTheDocument();
     expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی رایگان' }));
+    expect(screen.getByText('تا ۳۰ آذر ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.getByText('از ۱ دی ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.getByText('۲٬۰۰۰٬۰۰۰ تومان ماهانه، هر پیامک ۱۵۰ تومان')).toBeInTheDocument();
+    expect(screen.queryByText(/رایگان/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی اشتراک' }));
     expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a longer plan is named by its length', () => {
+    expect(planPrice({ months: 3, amount: 5000000 })).toBe('۵٬۰۰۰٬۰۰۰ تومان برای ۳ ماه');
   });
 
   test('outside the free period the button asks for the subscription', () => {

@@ -9,6 +9,7 @@ import {
   SettingsRadio,
   SettingsRow,
   SettingsSection,
+  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
 import { RowsSkeleton } from './chatSettingsUi';
@@ -22,6 +23,7 @@ import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, Pencil, Plu
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
+import { planDay, smsPrice, usePlusSubscription } from './PlusSubscriptionPanel';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -44,6 +46,7 @@ const EVENT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
   'delete-book': { icon: CalendarX, color: 'bg-red-500' },
   'remind-book': { icon: CalendarClock, color: 'bg-amber-500' },
 };
+const ProMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-book'];
 
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
@@ -110,6 +113,8 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const { userId, rules } = useSmsData();
   const ensurePlus = usePlusGate();
+  const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
+  const pro = usePlusSubscription().data;
   // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
@@ -134,6 +139,28 @@ export const AppointmentSmsSection = () => {
 
   return (
     <>
+      {gateOn && pro && (
+        // Appointment SMS is a Pro feature: say so before the switches, and open the Pro page from here.
+        <SettingsSection
+          dividers={false}
+          footer={`هزینهٔ پیامک جدا از اشتراک و به‌ازای مصرف است: ${smsPrice()}.${pro.promo_until ? ` تا ${planDay(pro.promo_until, true)} هزینه‌ای ندارد.` : ''}`}
+        >
+          <SettingsRow
+            icon={ProMarkIcon}
+            iconColor="bg-[#fff4d9]"
+            title="پیامک نوبت با اشتراک پرو"
+            subtitle={pro.active ? 'اشتراک پرو شما فعال است' : 'برای روشن کردن پیامک‌ها، اشتراک پرو لازم است'}
+            end={
+              pro.active ? (
+                <span className="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[12px] font-semibold text-emerald-600">فعال</span>
+              ) : (
+                <span className="rounded-full bg-gradient-to-br from-[#c9952a] to-[#e9c46a] px-2.5 py-0.5 text-[12px] font-bold text-white">پرو</span>
+              )
+            }
+            onClick={() => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false })}
+          />
+        </SettingsSection>
+      )}
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading && (
         <>

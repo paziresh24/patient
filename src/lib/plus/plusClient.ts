@@ -114,7 +114,9 @@ export async function ensurePlusHostReady(): Promise<PlusSdk> {
       baseUrl: base,
       mode: "live",
       paymentReturnUrl: `${base}/payment/return`,
-      getUserId: resolveUserId
+      getUserId: resolveUserId,
+      // Appointment SMS is paid per message, apart from the subscription (shown on the paywall's gift timeline).
+      paywall: { usageNote: `هر پیامک ${SMS_PRICE_TOMAN.toLocaleString('fa-IR')} تومان` },
     });
     try {
       await sdk.resumeIfNeeded();
@@ -148,6 +150,9 @@ export async function requirePlusUpgrade(): Promise<boolean> {
   return Boolean((await plus.getStatus()).active);
 }
 
+/** Appointment SMS: pay as you go, per message, apart from the Pro subscription (free during the gift period). */
+export const SMS_PRICE_TOMAN = 150;
+
 export type MyPlusSubscription = {
   active: boolean;
   /** null when this account never had Plus. */
@@ -168,6 +173,8 @@ export type MyPlusSubscription = {
   features: Array<{ title: string; description: string }>;
   /** End (unix seconds) of the free period while it runs, else null — decides «فعال‌سازی رایگان» vs «دریافت اشتراک». */
   promo_until?: number | null;
+  /** Catalog prices (toman), cheapest first — what Pro costs once the free period is over. */
+  plans?: Array<{ months: number; amount: number }>;
 };
 
 /**
@@ -180,6 +187,7 @@ export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | nu
     const sdk = (await ensurePlusHostReady()) as PlusSdk & {
       getStatus?: () => Promise<{ active?: boolean; customerId?: string }>;
       getProduct?: () => Promise<{ id: string; metadata?: Record<string, string> }>;
+      getPlans?: () => Promise<Array<{ months: number; amount: number }>>;
     };
     if (!sdk.getStatus || !sdk.getProduct) return null;
     const status = await sdk.getStatus();
@@ -194,7 +202,13 @@ export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | nu
     const data = (await response.json()) as MyPlusSubscription;
     if (!data || typeof data.active !== 'boolean') return null;
     const until = Number(product.metadata?.free_until);
-    return { ...data, promo_until: until && until > Date.now() / 1000 ? until : null };
+    const plans = sdk.getPlans
+      ? ((await sdk.getPlans().catch(() => [])) || [])
+          .filter(plan => plan.amount > 0)
+          .map(plan => ({ months: plan.months, amount: plan.amount }))
+          .sort((a, b) => a.months - b.months)
+      : [];
+    return { ...data, promo_until: until && until > Date.now() / 1000 ? until : null, plans };
   } catch {
     return null;
   }

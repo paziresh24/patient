@@ -9,6 +9,7 @@ import {
   SettingsBarActionHost,
   SettingsRow,
   SettingsSection,
+  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -65,7 +66,7 @@ import { SecretaryNumberSheet } from './profileSettings/SecretaryNumberSheet';
 import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
-import { PlusPromoCard, usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
+import { usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
 
 /**
  * Doctor «پروفایل» tab of the new app's floating nav (/_/profile), laid out like Telegram's
@@ -169,6 +170,7 @@ const SCREENS = {
   },
 };
 type ScreenId = keyof typeof SCREENS;
+const PlusMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const isScreenId = (value: unknown): value is ScreenId => typeof value === 'string' && value in SCREENS;
 
 const DOCTOR_PROFILE_FRAME_SRC = 'https://providers.paziresh24.com/app/profile';
@@ -701,7 +703,6 @@ export const DoctorProfileSettings = () => {
           {!acting && (
             <>
           {/* Like Telegram Premium: its own card above the settings, for everyone — members open it, others are invited. */}
-          {plusSubscription && <PlusPromoCard data={plusSubscription} onClick={() => openScreen('plus')} />}
           <SettingsSection dividers={false}>
             <SettingsRow
               icon={UserRound}
@@ -750,6 +751,19 @@ export const DoctorProfileSettings = () => {
               onClick={() => openScreen('payment')}
             />
           </SettingsSection>
+
+          {/* Pro: a plain row of its own between the first and the second section. */}
+          {plusSubscription && (
+            <SettingsSection dividers={false}>
+              <SettingsRow
+                icon={PlusMarkIcon}
+                iconColor="bg-[#fff4d9]"
+                title="اشتراک پرو"
+                subtitle={plusSubscription.active ? 'مشاهده اشتراک و امکانات پرو' : 'مشاهده امکانات پرو'}
+                onClick={() => openScreen('plus')}
+              />
+            </SettingsSection>
+          )}
 
           <SettingsSection title="ابزارهای ویزیت" dividers={false}>
             <SettingsRow
