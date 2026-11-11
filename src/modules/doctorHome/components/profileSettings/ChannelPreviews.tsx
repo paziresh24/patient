@@ -1,9 +1,9 @@
 /**
  * Minimal pictures at the top of the two cards, so the channel is recognised rather than explained:
  * the app's notification banner dropping in, and a text the doctor receives (incoming, so on the left with its tail
- * at the bottom, like iOS Messages) popping in. Flat iOS greys, no tint or shadow.
+ * at the bottom, like iOS Messages) popping in. Same soft background as the event screen's message preview; white cards on it.
  */
-const FRAME = 'flex h-[92px] items-center overflow-hidden border-b border-black/[0.06] bg-white px-4';
+const FRAME = 'flex h-[92px] items-center overflow-hidden border-b border-black/[0.06] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4';
 
 // One-time entrance, skipped for users who ask for reduced motion.
 const MOTION = `
@@ -21,8 +21,8 @@ export const AppBannerPreview = () => (
     <Motion />
     <div className="p24-banner-in relative w-full pb-[7px]">
       {/* iOS stacks a group: one card peeks out under the first */}
-      <span className="absolute inset-x-4 bottom-0 h-6 rounded-[12px] bg-[#f2f2f7]/70" />
-      <div className="relative flex w-full items-center gap-2.5 rounded-[14px] bg-[#f2f2f7] px-3 py-2.5">
+      <span className="absolute inset-x-4 bottom-0 h-6 rounded-[12px] bg-white/55" />
+      <div className="relative flex w-full items-center gap-2.5 rounded-[14px] bg-white px-3 py-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#3d3f86] text-[12px] font-black text-white">
           24
         </span>
@@ -38,7 +38,7 @@ export const AppBannerPreview = () => (
 export const SmsPreview = () => (
   <div aria-hidden className={`${FRAME} justify-end`}>
     <Motion />
-    <span className="p24-bubble-in max-w-[82%] rounded-[18px] rounded-ee-[5px] bg-[#e9e9eb] px-3.5 py-2 text-[13px] leading-[19px] text-[#1c1c1e]">
+    <span className="p24-bubble-in max-w-[82%] rounded-[18px] rounded-ee-[5px] bg-white px-3.5 py-2 text-[13px] leading-[19px] text-[#1c1c1e]">
       علی رضایی برای فردا ساعت ۱۰:۳۰ نوبت گرفت
     </span>
   </div>
