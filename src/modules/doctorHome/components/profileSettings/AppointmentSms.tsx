@@ -11,14 +11,14 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { RowsSkeleton } from './chatSettingsUi';
+import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquareText, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Lock, UserCog, MessageSquareText, MessageSquarePlus, Pencil, Plus, Stethoscope, User, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
@@ -50,6 +50,13 @@ const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-boo
 
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
 const QUERY_KEY = 'sms';
+/** `?smsEvent=<event>` opens that moment's own screen (who gets it, a preview, the texts), like Telegram's sub-screens. */
+const EVENT_QUERY_KEY = 'smsEvent';
+const RECEIVER_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
+  patient: { icon: User, color: 'bg-blue-500' },
+  assistant: { icon: UserCog, color: 'bg-violet-500' },
+  doctor: { icon: Stethoscope, color: 'bg-teal-500' },
+};
 
 /**
  * Turning an appointment SMS on is a Plus feature. While Plus is free (until Yalda) the paywall is a single
@@ -142,107 +149,59 @@ export const AppointmentSmsSection = () => {
 
   const locked = gateOn && !!pro && !pro.active;
   const [unlock, setUnlock] = useState<{ event: string; receiver: string } | null>(null);
+  const eventParam = typeof router.query[EVENT_QUERY_KEY] === 'string' ? (router.query[EVENT_QUERY_KEY] as string) : null;
+  const openEvent = (event: string) =>
+    router.push({ query: { ...router.query, [EVENT_QUERY_KEY]: event } }, undefined, { shallow: true, scroll: false });
   const openPro = () => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false });
 
   return (
     <>
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading && (
-        // One section like the rest of the settings: blue title inside the card (with the Pro mark), one row per moment
-        // of the appointment with the same coloured icon, size and inset divider as SettingsRow, and the people under it.
-        <section className="overflow-hidden rounded-[14px] bg-white">
-          <h3 className="flex items-center gap-1.5 px-[18px] pb-1 pt-4 text-[13px] font-semibold leading-5 text-primary">
-            پیامک خودکار نوبت {gateOn && pro && <ProBadge />}
-          </h3>
+        // Telegram's notifications list: one short row per moment, its people as the value; the choices live one
+        // screen deeper. Without Pro a row with nothing on carries a small gold lock and opens the Pro sheet.
+        <SettingsSection
+          dividers={false}
+          title={
+            <span className="inline-flex items-center gap-1.5">
+              پیامک خودکار نوبت {gateOn && pro && <ProBadge />}
+            </span>
+          }
+        >
           {EVENT_ORDER.map(event => {
             const card = EVENT_CARD[event];
-            const { color } = eventIcon(event);
-            const Icon = card.icon;
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
-            const sending = receivers.map(r => ({ ...r, index: find(event, r.name) })).filter(r => r.index >= 0);
+            const sending = receivers.filter(r => find(event, r.name) >= 0);
+            const rowLocked = locked && sending.length === 0;
             return (
-              <div
+              <SettingsRow
                 key={event}
-                className="relative pb-3.5 after:absolute after:bottom-0 after:end-0 after:start-[65px] after:h-px after:bg-black/[0.08] last:after:hidden"
-              >
-                <div className="flex items-center gap-[19px] ps-[18px]">
-                  <span
-                    className={classNames(
-                      'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] text-white after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
-                      color,
-                    )}
-                  >
-                    <Icon size={20} strokeWidth={2.1} className="relative z-[1]" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1 py-2.5 pe-4">
-                    <span className="block text-[15px] leading-[23px] text-[#222]">{card.title}</span>
-                    <span className="mt-0.5 block text-[12.5px] leading-[19px] text-[#767c86]">پیامک برود برای</span>
-                  </span>
-                </div>
-                {/* Under the text, never under the icon (18 + 28 + 19). */}
-                <div className="grid grid-cols-3 gap-2 pe-4 ps-[65px]">
-                  {receivers.map(({ name, short, title }) => {
-                    const index = find(event, name);
-                    const on = index >= 0;
-                    return (
-                      <span
-                        key={name}
-                        className={classNames(
-                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
-                          'transition-colors duration-150',
-                          on ? 'border-primary bg-primary text-white' : 'border-transparent bg-[#f2f2f7] text-[#3c3c43]',
-                        )}
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={on}
-                          aria-label={`${eventLabel(event)}، ${title}`}
-                          // Without Pro an off chip carries a small gold lock and opens the Pro sheet for this message.
-                          onClick={() => (locked && !on ? setUnlock({ event, receiver: name }) : requestToggle(event, name, !on))}
-                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
-                        >
-                          {!on &&
-                            (locked ? (
-                              <Lock size={13} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-hidden />
-                            ) : (
-                              <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />
-                            ))}
-                          <span className="truncate">{short}</span>
-                        </button>
-                        {on && (
-                          <button
-                            type="button"
-                            aria-label={`ویرایش متن پیامک ${short}`}
-                            onClick={() => open(String(index))}
-                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
-                          >
-                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
-                          </button>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-                {sending.length > 0 && (
-                  // What each receiver reads, as a message bubble; tapping it opens the editor.
-                  <div className="mt-3 flex flex-col gap-2 pe-4 ps-[65px]">
-                    {sending.map(({ name, short, index }) => {
-                      const rule = list[index];
-                      return (
-                        <button key={name} type="button" onClick={() => open(String(index))} className="flex flex-col items-start gap-1 text-start active:opacity-70">
-                          <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">{short}</span>
-                          <span className="line-clamp-2 w-fit max-w-full whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-1.5 text-[13px] leading-[22px] text-[#1c1c1e]">
-                            {smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName) || '—'}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                icon={card.icon}
+                iconColor={eventIcon(event).color}
+                title={card.title}
+                subtitle={sending.length ? sending.map(r => r.short).join('، ') : 'خاموش'}
+                end={rowLocked ? <Lock size={16} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-label="نیاز به اشتراک پرو" /> : undefined}
+                onClick={() => (rowLocked ? setUnlock({ event, receiver: 'patient' }) : openEvent(event))}
+              />
             );
           })}
-        </section>
+        </SettingsSection>
+      )}
+      {eventParam && EVENT_CARD[eventParam] && !rules.isLoading && (
+        <AppointmentSmsEventScreen
+          event={eventParam}
+          isOn={name => find(eventParam, name) >= 0}
+          preview={name => {
+            const index = find(eventParam, name);
+            const rule = index >= 0 ? list[index] : null;
+            return rule
+              ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName)
+              : smsPreview(defaultSmsText(eventParam, name), DEFAULT_TOKENS, doctorName);
+          }}
+          onToggle={(name, on) => (locked && on ? setUnlock({ event: eventParam, receiver: name }) : requestToggle(eventParam, name, on))}
+          onEdit={name => open(String(find(eventParam, name)))}
+          locked={locked}
+        />
       )}
       {pro && (
         <ProFeatureSheet
@@ -289,6 +248,110 @@ export const AppointmentSmsSection = () => {
 };
 
 export default AppointmentSmsSection;
+
+/**
+ * One moment of the appointment on its own screen (Telegram/iOS sub-screen): a preview of what is sent on a soft
+ * chat background, a switch per person, and a row per message that is on to edit its text.
+ */
+const AppointmentSmsEventScreen = ({
+  event,
+  isOn,
+  preview,
+  onToggle,
+  onEdit,
+  locked,
+}: {
+  event: string;
+  isOn: (receiver: string) => boolean;
+  preview: (receiver: string) => string;
+  onToggle: (receiver: string, on: boolean) => void;
+  onEdit: (receiver: string) => void;
+  locked: boolean;
+}) => {
+  const router = useRouter();
+  const card = EVENT_CARD[event];
+  const [scrolled, setScrolled] = useState(false);
+  const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+  const sending = receivers.filter(r => isOn(r.name));
+  const shown = sending.length ? sending : receivers.slice(0, 1);
+  useEffect(() => {
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={card.title}
+      onScroll={e => setScrolled(e.currentTarget.scrollTop > 2)}
+      className={classNames(
+        'fixed inset-0 z-[55] flex flex-col overflow-y-auto overscroll-contain animate-[profileScreenIn_220ms_cubic-bezier(0.2,0,0,1)]',
+        SETTINGS_PAGE_BG,
+      )}
+    >
+      <AppBar
+        title={card.title}
+        backButton
+        onBackClick={() => router.back()}
+        notification={false}
+        largeTitle
+        className={classNames(
+          'shrink-0 !shadow-none transition-colors duration-150',
+          scrolled ? '!bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]' : '!bg-[#F2F2F2]',
+        )}
+      />
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-3 pb-6 pt-1">
+        {/* Preview, like Telegram's chat-appearance box: the messages on a soft background, faded while off. */}
+        <section className="overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4 py-4">
+          <div className={classNames('flex flex-col gap-3', !sending.length && 'opacity-50')}>
+            {shown.map(({ name, short }) => (
+              <div key={name} className="flex flex-col items-start gap-1">
+                <span className="px-1 text-[11.5px] font-medium text-[#6e6e73]">{short}</span>
+                <span className="w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+                  {preview(name) || '—'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <SettingsSection title="پیامک برود برای" dividers={false}>
+          {receivers.map(({ name, short, title }) => {
+            const on = isOn(name);
+            const { icon, color } = RECEIVER_ICONS[name];
+            return (
+              <SettingsRow
+                key={name}
+                icon={icon}
+                iconColor={color}
+                title={short}
+                onClick={() => onToggle(name, !on)}
+                end={
+                  locked && !on ? (
+                    <Lock size={16} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-label={`${eventLabel(event)}، ${title}`} />
+                  ) : (
+                    <RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />
+                  )
+                }
+              />
+            );
+          })}
+        </SettingsSection>
+
+        {sending.length > 0 && (
+          <SettingsSection title="متن پیامک" dividers={false}>
+            {sending.map(({ name, short }) => (
+              <SettingsRow key={name} icon={Pencil} iconColor="bg-slate-400" title={`پیامک ${short}`} subtitle={preview(name).split('\n')[0]} onClick={() => onEdit(name)} />
+            ))}
+          </SettingsSection>
+        )}
+      </div>
+    </div>
+  );
+};
 
 const AppointmentSmsEditor = () => {
   const router = useRouter();

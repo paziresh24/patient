@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AppointmentSmsSection } from './AppointmentSms';
 import { resetSmsSync } from '../../utils/smsSync';
 
@@ -76,26 +76,37 @@ beforeEach(() => {
   resetSmsSync();
 });
 
-test('groups the messages by who receives them, with one switch per event', async () => {
+test('the list has one row per moment with who gets it; its screen shows the text and a switch per person', async () => {
   renderSection();
-  expect(await screen.findByText('پیامک نوبت به بیمار')).toBeInTheDocument();
-  expect(screen.getByText('پیامک نوبت به منشی')).toBeInTheDocument();
-  expect(screen.getByText('پیامک نوبت به خودتان')).toBeInTheDocument();
-  expect(screen.getByText('نوبت شما لغو شد')).toBeInTheDocument();
-  expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
-  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به بیمار')).not.toBeChecked();
-  expect(screen.getAllByText('پیش از نوبت، پیامک یادآوری برود برای')).toHaveLength(1); // a reminder goes to the patient only
+  expect(await screen.findByText('ثبت نوبت')).toBeInTheDocument();
+  expect(screen.getByText('لغو نوبت')).toBeInTheDocument();
+  expect(screen.getByText('یادآوری پیش از نوبت')).toBeInTheDocument();
+  fireEvent.click(screen.getByText('لغو نوبت'));
+  expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'delete-book' } }, undefined, { shallow: true, scroll: false });
 });
 
-test('a row opens the editor through the URL: the rule it has, or a new one for that event and receiver', async () => {
+test('a moment\'s screen: the message as a bubble, a switch per person, a reminder only for the patient', async () => {
+  mockQuery = { smsEvent: 'delete-book' };
   renderSection();
-  fireEvent.click(await screen.findByText('نوبت شما لغو شد'));
-  expect(mockPush).toHaveBeenCalledWith({ query: { sms: '0' } }, undefined, { shallow: true, scroll: false });
-  fireEvent.click(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی').closest('[role="button"]') as HTMLElement);
-  expect(mockPush).toHaveBeenCalledWith({ query: { sms: 'new:submit-book:assistant' } }, undefined, { shallow: true, scroll: false });
+  expect((await screen.findAllByText('نوبت شما لغو شد')).length).toBeGreaterThan(0);
+  expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
+  expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به منشی')).not.toBeChecked();
+  cleanup();
+  mockQuery = { smsEvent: 'remind-book' };
+  renderSection();
+  expect(await screen.findByLabelText('یادآور نوبت، پیامک نوبت به بیمار')).toBeInTheDocument();
+  expect(screen.queryByLabelText('یادآور نوبت، پیامک نوبت به منشی')).not.toBeInTheDocument();
+});
+
+test('the text row of a message that is on opens the editor through the URL', async () => {
+  mockQuery = { smsEvent: 'delete-book' };
+  renderSection();
+  fireEvent.click(await screen.findByText('پیامک بیمار'));
+  expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'delete-book', sms: '0' } }, undefined, { shallow: true, scroll: false });
 });
 
 test('switching a message on saves its default text; off deletes it', async () => {
+  mockQuery = { smsEvent: 'submit-book' };
   renderSection();
   fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
   await waitFor(() =>
@@ -107,11 +118,15 @@ test('switching a message on saves its default text; off deletes it', async () =
       tokens: ['patientname', 'booktime'],
     }),
   );
-  fireEvent.click(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
+  cleanup();
+  mockQuery = { smsEvent: 'delete-book' };
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
   await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
 });
 
 test('switching a message on shows no price note (the SMS is free for the doctor now)', async () => {
+  mockQuery = { smsEvent: 'submit-book' };
   renderSection();
   fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
   await waitFor(() => expect(mockSave).toHaveBeenCalled());
@@ -155,11 +170,12 @@ test('editing keeps event and receiver, shows the preview and deletes after a se
 
 test('the switch flips at once even while the server is still answering', async () => {
   mockSave.mockReturnValue(new Promise(() => {}));
+  mockQuery = { smsEvent: 'submit-book' };
   renderSection();
   const sw = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
-  expect(sw).toHaveAttribute('aria-pressed', 'false');
+  expect(sw).not.toBeChecked();
   fireEvent.click(sw);
-  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'true'));
+  await waitFor(() => expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked());
 });
 
 test('deleting closes the editor at once, before the server answers', async () => {
@@ -173,25 +189,26 @@ test('deleting closes the editor at once, before the server answers', async () =
 });
 
 test('switches already on stay on when the server briefly returns a shorter list after another change', async () => {
-  // First read: the secretary and the doctor rules exist; after the next switch the server answers without the doctor's one for a moment.
   const full = [
     { receivers: 'assistant', events: 'submit-book', channels: 'sms', content: 'a' },
     { receivers: 'patient', events: 'submit-book', channels: 'sms', content: 'p' },
   ];
   mockRulesNow = full;
+  mockQuery = { smsEvent: 'submit-book' };
   renderSection();
-  const assistant = await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
-  expect(assistant).toHaveAttribute('aria-pressed', 'true');
+  expect(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked();
   mockRulesNow = [full[1]];
-  fireEvent.click(await screen.findByLabelText('یادآور نوبت، پیامک نوبت به بیمار'));
+  fireEvent.click(screen.getByLabelText('ثبت نوبت، پیامک نوبت به خودتان'));
   await waitFor(() => expect(mockSave).toHaveBeenCalled());
-  // The save settles, the list is read again and comes back without the secretary's rule.
   await new Promise(resolve => setTimeout(resolve, 500));
-  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toBeChecked();
 });
 
 describe('Plus gate on switching an SMS on', () => {
   const chip = () => screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی');
+  beforeEach(() => {
+    mockQuery = { smsEvent: 'submit-book' };
+  });
 
   test('without Plus (paywall closed) the switch stays off and nothing is saved', async () => {
     mockRequirePlus.mockResolvedValue(false);
@@ -200,7 +217,7 @@ describe('Plus gate on switching an SMS on', () => {
     await waitFor(() => expect(mockRequirePlus).toHaveBeenCalledTimes(1));
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(mockSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).not.toBeChecked();
   });
 
   test('after taking Plus in the paywall the message is switched on and saved', async () => {
@@ -220,6 +237,7 @@ describe('Plus gate on switching an SMS on', () => {
 
   test('switching a message OFF is never gated', async () => {
     mockRequirePlus.mockResolvedValue(false);
+    mockQuery = { smsEvent: 'delete-book' };
     renderSection();
     fireEvent.click(await screen.findByLabelText('لغو نوبت، پیامک نوبت به بیمار'));
     await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
@@ -257,7 +275,7 @@ describe('Plus gate on switching an SMS on', () => {
     await waitFor(() => expect(mockRequirePlus).toHaveBeenCalledTimes(1));
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(mockSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('ثبت نوبت، پیامک نوبت به منشی')).not.toBeChecked();
   });
 
   test('the GrowthBook switch plus-sms-gate=false turns the gate off', async () => {
@@ -275,13 +293,12 @@ describe('without Pro', () => {
     mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
   });
 
-  test('an off chip carries the Pro mark and opens the Pro sheet for that message; nothing is switched on', async () => {
+  test('a row with nothing on carries a lock and opens the Pro sheet; nothing is switched on', async () => {
     renderSection();
     expect(await screen.findByText('پرو')).toBeInTheDocument();
-    fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
+    fireEvent.click(await screen.findByText('ثبت نوبت'));
     expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
     expect(screen.getByText('۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
-    expect(screen.queryByText(/۱۵۰ تومان/)).not.toBeInTheDocument();
     expect(mockRequirePlus).not.toHaveBeenCalled();
     expect(mockSave).not.toHaveBeenCalled();
   });
