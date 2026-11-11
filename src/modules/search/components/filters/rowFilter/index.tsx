@@ -72,7 +72,7 @@ const ModernChip = (props: FilterProps) => {
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
       aria-label={iconOnly && typeof title === 'string' ? title : undefined}
-      className={`relative shrink-0 h-[34px] ${iconOnly ? 'w-[34px] justify-center' : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      className={`relative shrink-0 h-[34px] ${iconOnly ? (badge ? 'ps-2.5 pe-2.5 gap-1' : 'w-[34px] justify-center') : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
@@ -80,11 +80,8 @@ const ModernChip = (props: FilterProps) => {
     >
       <FilterIcon name={name} maskSrc={iconMask} size="sm" className={isActive ? '!text-primary' : undefined} />
       {iconOnly ? (
-        !!badge && (
-          <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white">
-            {badge.toLocaleString('fa-IR')}
-          </span>
-        )
+        // the count sits inside the chip (a corner badge was cut off by the scrolling row)
+        !!badge && <span className="text-[13px] font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>
       ) : (
         <span>{title}</span>
       )}

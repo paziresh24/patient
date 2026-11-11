@@ -5,6 +5,7 @@ import { Center } from '@/common/types/doctorParams';
 import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
+import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
 import { AreaInfo, isAreaInfo } from '../functions/areaPages';
 
@@ -264,6 +265,14 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   );
   const shownOrderItems = useMemo(() => previewOrderItems(orderItems, pricePreviewOn), [orderItems, pricePreviewOn]);
 
+  // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives
+  // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile
+  const filterSheetPreview = useFilterSheetPreview();
+  const shownFilters = useMemo(
+    () => (filterSheetPreview && searchRequest.isPreviousData ? filters.filter(f => f.name !== 'area') : filters),
+    [filterSheetPreview, searchRequest.isPreviousData, filters],
+  );
+
   return {
     isLanding,
     isLoading,
@@ -274,7 +283,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     refetch: searchRequest.refetch,
     total: search?.total,
     pagination: search?.pagination,
-    filters,
+    filters: shownFilters,
     categories,
     selectedFilters,
     orderItems: shownOrderItems,

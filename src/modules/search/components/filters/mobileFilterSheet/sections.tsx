@@ -269,7 +269,7 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
             placeholder={`جستجو در ${filter.title}`}
             aria-label={`جستجو در ${filter.title}`}
             data-testid="option-search"
-            className="h-10 w-full rounded-xl bg-slate-100 ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 outline-none focus:bg-white focus:ring-1 focus:ring-primary"
+            className="h-10 w-full rounded-xl border border-transparent bg-slate-100 ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:bg-white"
           />
           {q && (
             <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQ('')} className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 active:bg-slate-200">
@@ -391,8 +391,13 @@ const SwitchRow = ({ title, name }: { title: string; name: string }) => {
   const { handleChange, filters } = useFilterChange();
   const on = !!filters[name];
   return (
-    <label className="group min-h-[52px] py-2 flex items-center gap-3 cursor-pointer select-none">
+    <label className="group min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer select-none">
       <input type="checkbox" className="peer sr-only" checked={on} onChange={e => handleChange(name, e.target.checked)} />
+      {/* icon + title first (like every other section's heading), the box at the far end where the eye looks for the choice */}
+      <span className="flex min-w-0 items-center gap-2.5">
+        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
+        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
+      </span>
       <span
         aria-hidden
         className={classNames(
@@ -404,10 +409,6 @@ const SwitchRow = ({ title, name }: { title: string; name: string }) => {
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={classNames('transition-transform duration-150', on ? 'scale-100' : 'scale-0')}>
           <path d="m3 7.4 2.6 2.6L11 4.4" />
         </svg>
-      </span>
-      <span className="flex min-w-0 flex-1 items-center gap-2.5">
-        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
-        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
       </span>
     </label>
   );
