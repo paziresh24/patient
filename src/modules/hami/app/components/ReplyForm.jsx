@@ -40,7 +40,7 @@ import {
 import { canRecordVideoNote, videoNoteFile } from "../utils/videoNote";
 import { isHeicFile, heicToJpeg } from "../utils/heicToJpeg";
 import VideoNoteRecorder from "./VideoNoteRecorder";
-import MediaEditor from "./MediaEditor/MediaEditor";
+import { lazyPart } from "../utils/lazyPart";
 import { isKeepOriginal, setKeepOriginal, loadImageCanvas } from "./MediaEditor/imageOps";
 import AttachmentSheet from "./AttachmentSheet";
 import { fetchAttachmentBlob } from "../utils/fetchAttachmentBlob";
@@ -67,6 +67,8 @@ import PauseIcon from "../icons/PauseIcon";
 import DownloadIcon from "../icons/DownloadIcon";
 import DotsIcon from "../icons/DotsIcon";
 import { toUserMessage } from "../utils/userMessage";
+
+const MediaEditor = lazyPart(() => import("./MediaEditor/MediaEditor"));
 
 const MAX_RECORDING_TIME = 5 * 60 * 1000; // 5 minutes
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB

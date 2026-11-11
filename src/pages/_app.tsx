@@ -1,4 +1,5 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
+import { syncClarityForPath } from '@/common/services/clarity/pauseOnPrivatePages';
 import { VisitPricePreviewBar } from '@/modules/visitPricePreview/visitPricePreview';
 import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
 import dynamic from 'next/dynamic';
@@ -86,6 +87,10 @@ function MyApp(props: AppProps) {
   const isAppCallScreen = router.pathname === "/_/calls/ringing" || router.pathname === "/_/calls/lock";
   const isGtmDisabled =
     String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true" || isAppCallScreen;
+  // no session recording in the messenger and the call screens (private words, and it slows scrolling)
+  useEffect(() => {
+    syncClarityForPath(router.pathname);
+  }, [router.pathname]);
   useEffect(() => {
     void captureFirstTouchAttribution();
     ensureBuildManifest();

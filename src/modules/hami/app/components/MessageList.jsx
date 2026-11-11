@@ -813,11 +813,16 @@ function ForwardedMessageBlock({ forwardedFrom, ticket, avatarImages, onSourceCl
  * - سال‌های قبل: ساعت و دقیقه + روز، ماه و سال
  */
 /** Telegram shows just the clock inside a bubble; the day is already in the date separator. */
+// toLocaleTimeString builds a new Intl formatter on every call (slow on phones, and it runs for every
+// message on every render); one shared formatter gives the same text
+const CLOCK_FMT = new Intl.DateTimeFormat("fa-IR", { hour: "2-digit", minute: "2-digit" });
+const FULL_DATE_FMT = new Intl.DateTimeFormat("fa-IR", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+
 function formatClockTime(isoDate) {
   if (!isoDate) return "";
   const d = new Date(isoDate);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
+  return CLOCK_FMT.format(d);
 }
 
 function formatRelativeTime(isoDate) {
@@ -833,10 +838,7 @@ function formatRelativeTime(isoDate) {
       d.getMonth() === now.getMonth() &&
       d.getDate() === now.getDate();
 
-    const timePart = d.toLocaleTimeString("fa-IR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const timePart = CLOCK_FMT.format(d);
 
     if (sameDay) {
       return timePart;
@@ -854,16 +856,8 @@ function formatToShamsiFull(isoDate) {
   if (!isoDate) return "---";
   try {
     const d = new Date(isoDate);
-    const dateStr = d.toLocaleDateString("fa-IR", {
-      weekday: "long",
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-    const timeStr = d.toLocaleTimeString("fa-IR", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const dateStr = FULL_DATE_FMT.format(d);
+    const timeStr = CLOCK_FMT.format(d);
     return `${dateStr} - ${timeStr}`;
   } catch {
     return "---";
