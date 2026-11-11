@@ -1,4 +1,5 @@
 import { ComponentType } from 'react';
+import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { useNativeDoctorPanelState } from '../hooks';
 import { NATIVE_PANEL_TITLES, NativePanelKey } from '../constants';
 import { PanelShell } from './panelShell';
@@ -16,7 +17,10 @@ interface DoctorPanelRouteProps {
 /** One drapp menu route: the native page in the latest app, the old iframe page everywhere else. */
 export const DoctorPanelRoute = ({ menuKey, Page, Fallback, pageProps }: DoctorPanelRouteProps) => {
   const { native, ready } = useNativeDoctorPanelState();
+  const access = useDoctorAppGuard('/dashboard/profile');
   const { ready: secretaryReady, isSecretary, scopes } = useSecretarySession(true);
+  // a patient who typed a doctor-only url is sent to his profile; nothing of the panel renders meanwhile
+  if (access !== 'allow') return null;
   // wait for the flag so the providers iframe never flashes in the latest app
   if (!ready || !secretaryReady) return <PanelShell title={NATIVE_PANEL_TITLES[menuKey]} config={pageProps?.config}>{null}</PanelShell>;
   if (isSecretary) {

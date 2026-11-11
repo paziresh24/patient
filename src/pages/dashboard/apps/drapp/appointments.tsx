@@ -17,6 +17,7 @@ import MyPatientsPage from '@/modules/doctorPanel/pages/myPatients';
 import { Report } from '@/modules/hamdast/components/report';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { GetServerSidePropsContext } from 'next/types';
 import { useEffect, useRef, useState } from 'react';
 
@@ -30,6 +31,7 @@ export const Dashboard = (props: any) => {
   const { isMobile } = useResponsive();
   const isNewApp = useIsNewAppShell();
   const nativePanel = useNativeDoctorPanel();
+  const access = useDoctorAppGuard('/dashboard/profile');
 
   useEffect(() => {
     sessionStartTime.current = Date.now();
@@ -79,6 +81,8 @@ export const Dashboard = (props: any) => {
       setIsAppLoading(false);
     }, 6000);
   }, []);
+
+  if (access !== 'allow') return null;
 
   if (nativePanel) {
     return (
