@@ -465,6 +465,9 @@ const BookingSteps = (props: BookingStepsProps) => {
     const inList = enrichedCenters.some((c: any) => c.id === centerId);
     const available = isCenterBookingAvailable(centerId, samanAvailability.data);
     if (!inList || !available) {
+      // opening queue (flag on): a center that is not open yet stays chosen, the time step asks the queue service
+      // (without this a refresh while «در صف ثبت شدید» lost the center and landed on the center step)
+      if (queueFlagOn && inList && centerId !== CENTERS.CONSULT) return;
       // opening countdown (flag on): keep the chosen center/service and count down on the center step
       if (openingOn && inList && centerId !== CENTERS.CONSULT) {
         // a held turn, or the «full» notice, stays where it is
@@ -484,6 +487,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     router.query.centerId,
     slug,
     openingOn,
+    queueFlagOn,
   ]);
 
   useEffect(() => {
