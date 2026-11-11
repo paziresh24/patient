@@ -240,8 +240,8 @@ export const AppointmentSmsSection = () => {
           description="با هر نوبت، بیمار، منشی و خودتان پیامک می‌گیرید."
           preview={
             unlock && (
-              <div className="flex flex-col items-start gap-1 text-start">
-                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[16px] rounded-ss-[4px] bg-[#e9e9eb] px-2.5 py-1.5 text-[11.5px] leading-[19px] text-[#1c1c1e]">
+              <div className="flex flex-col items-end gap-1 text-start">
+                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[16px] rounded-ee-[4px] bg-[#e9e9eb] px-2.5 py-1.5 text-[11.5px] leading-[19px] text-[#1c1c1e]">
                   {smsPreview(defaultSmsText(unlock.event, unlock.receiver), DEFAULT_TOKENS, doctorName)}
                 </span>
                 <span className="px-1 text-[9.5px] text-[#8e8e93]">{`به ${RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short}`}</span>
@@ -336,9 +336,9 @@ const AppointmentSmsEventScreen = ({
         <section className="overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4 py-4">
           <div className={classNames('flex flex-col gap-3', !sending.length && 'opacity-50')}>
             {shown.map(({ name, short }) => (
-              <div key={name} className="flex flex-col items-start gap-1">
+              <div key={name} className="flex flex-col items-end gap-1">
                 <span className="px-1 text-[11.5px] font-medium text-[#6e6e73]">{short}</span>
-                <span className="w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+                <span className="w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ee-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
                   {preview(name) || '—'}
                 </span>
               </div>
@@ -587,7 +587,7 @@ const AppointmentSmsEditor = () => {
 
           <SettingsSection title="پیش‌نمایش">
             <div className="px-4 py-3">
-              <p className="w-fit max-w-[85%] whitespace-pre-line rounded-[16px] rounded-ss-[4px] bg-[#EFEFF4] px-3 py-2 text-[13px] leading-6 text-[#222]">
+              <p className="ms-auto w-fit max-w-[85%] whitespace-pre-line rounded-[16px] rounded-ee-[4px] bg-[#EFEFF4] px-3 py-2 text-[13px] leading-6 text-[#222]">
                 {smsPreview(content, tokens, doctorName) || '—'}
               </p>
             </div>
