@@ -20,3 +20,18 @@ export function callRoomOptions(audioCaptureDefaults) {
 export function speakerAfterJoin(prevSpeaker, inApp) {
   return inApp ? !!prevSpeaker : false;
 }
+
+/**
+ * The provider's state after an update. IDLE replaces the state: merged into it, the last call's startedAt and
+ * speaker leaked into the next call (its timer started minutes in, the app's speaker showed on).
+ */
+export function applyPatch(prev, patch, idle) {
+  if (typeof patch === "function") return patch(prev);
+  return patch === idle ? idle : { ...prev, ...patch };
+}
+
+/** The state a call's view builds on: the same call keeps its own (timer, speaker), another one starts from idle. */
+export function stateForCall(prev, call, idle) {
+  const same = call?.id != null && prev?.call?.id != null && String(prev.call.id) === String(call.id);
+  return same ? prev : idle;
+}

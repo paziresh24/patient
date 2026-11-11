@@ -364,14 +364,14 @@ function useCallCallers(ticketId, messages) {
   useEffect(() => {
     if (!hasCalls || ticketId == null) return undefined;
     let cancelled = false;
-    const load = (force) =>
-      listTicketVoiceCalls(ticketId, { force }).then((calls) => {
+    const load = () =>
+      listTicketVoiceCalls(ticketId).then((calls) => {
         if (cancelled) return;
         setCallers(toCallers(calls));
       });
-    load(false);
+    load();
     const off = subscribeToTicketVoiceCallsInvalidation((tid) => {
-      if (tid === String(ticketId)) load(true);
+      if (tid === String(ticketId)) load(); // invalidate already dropped the cached request: every row shares one new one
     });
     return () => {
       cancelled = true;
