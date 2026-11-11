@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "../router";
-import { chatPathAfterCall } from "./callRoom";
+import { callRoomOptions, chatPathAfterCall, speakerAfterJoin } from "./callRoom";
 import {
   acceptVoiceCall,
   endVoiceCall,
@@ -397,12 +397,7 @@ export default function VoiceCallProvider({ children }) {
           return;
         }
         const { Room, RoomEvent, Track, ConnectionQuality, DisconnectReason } = lk;
-        room = new Room({
-          adaptiveStream: true,
-          dynacast: true,
-          audioCaptureDefaults: VOICE_AUDIO_CONSTRAINTS,
-          disconnectOnPageLeave: true,
-        });
+        room = new Room(callRoomOptions(VOICE_AUDIO_CONSTRAINTS));
         roomRef.current = room;
 
         const qualityName = (q) =>
@@ -537,7 +532,7 @@ export default function VoiceCallProvider({ children }) {
           muted: false,
           camOn: !!localVideo,
           localVideo,
-          speaker: false,
+          speaker: speakerAfterJoin(prev.speaker, !!nativeCallTag()),
           speakerSupported,
           outputs,
           quality: "good",
@@ -821,6 +816,8 @@ export default function VoiceCallProvider({ children }) {
       e.returnValue = "";
     };
     const onPageHide = () => {
+      // the app link of the speaker / route buttons (p24push://) does not leave the page
+      if (leavingForApp) return;
       const cur = stateRef.current;
       if (cur.phase === "outgoing" && cur.call?.id != null) {
         // تماسی که هنوز جواب نگرفته با بسته شدن صفحه لغو می‌شود، وگرنه طرف مقابل بی‌دلیل زنگ می‌خورد
