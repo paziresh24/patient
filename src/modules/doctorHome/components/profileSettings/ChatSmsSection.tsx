@@ -10,9 +10,7 @@ export const ChatSmsSection = () => {
   const sms = useQuery(chatSmsKey, getChatSms, { retry: false, staleTime: 0 });
   if (sms.data === undefined || isForbidden(sms.error)) return null;
   return (
-    <SettingsSection
-      title="پیامک گفت‌وگو با بیمار"
-    >
+    <SettingsSection title="پیامک گفت‌وگو با بیمار" dividers={false}>
       <SettingsRow
         icon={MessageSquareText}
         iconColor="bg-teal-500"

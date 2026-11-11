@@ -22,7 +22,7 @@ import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquareText, Messa
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
-import { GradientTile, ProBadge, ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
+import { ProBadge, ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
 import { SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
@@ -146,90 +146,104 @@ export const AppointmentSmsSection = () => {
 
   return (
     <>
-      {/* Telegram's way: the feature carries a small Pro mark; the price of a message is shown to whoever has Pro. */}
-      {gateOn && pro && (
-        <h3 className="-mb-1 flex items-center gap-1.5 px-4 pt-1 text-[13px] font-semibold text-[#8e8e93]">
-          پیامک خودکار نوبت <ProBadge />
-        </h3>
-      )}
       {rules.isLoading && <RowsSkeleton rows={3} />}
-      {!rules.isLoading &&
-        EVENT_ORDER.map(event => {
-          const card = EVENT_CARD[event];
-          const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
-          const sending = receivers.map(r => ({ ...r, index: find(event, r.name) })).filter(r => r.index >= 0);
-          return (
-            <section key={event} className="overflow-hidden rounded-[14px] bg-white">
-              <div className="flex items-center gap-3 px-4 pb-2.5 pt-3.5">
-                <GradientTile icon={card.icon} gradient={card.gradient} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15.5px] font-bold leading-6 text-[#1c1c1e]">{card.title}</span>
-                  <span className="block text-[12.5px] leading-5 text-[#8e8e93]">پیامک برود برای</span>
-                </span>
-              </div>
-              {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
-              <div className="grid grid-cols-3 gap-2 px-4 pb-3.5">
-                {receivers.map(({ name, short, title }) => {
-                  const index = find(event, name);
-                  const on = index >= 0;
-                  return (
-                    <span
-                      key={name}
-                      className={classNames(
-                        'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
-                        'transition-colors duration-150',
-                        on ? 'border-primary bg-primary text-white' : 'border-transparent bg-[#f2f2f7] text-[#3c3c43]',
-                      )}
-                    >
-                      <button
-                        type="button"
-                        aria-pressed={on}
-                        aria-label={`${eventLabel(event)}، ${title}`}
-                        // Without Pro an off chip carries a small gold lock and opens the Pro sheet for this message.
-                        onClick={() => (locked && !on ? setUnlock({ event, receiver: name }) : requestToggle(event, name, !on))}
-                        className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
+      {!rules.isLoading && (
+        // One section like the rest of the settings: blue title inside the card (with the Pro mark), one row per moment
+        // of the appointment with the same coloured icon, size and inset divider as SettingsRow, and the people under it.
+        <section className="overflow-hidden rounded-[14px] bg-white">
+          <h3 className="flex items-center gap-1.5 px-[18px] pb-1 pt-4 text-[13px] font-semibold leading-5 text-primary">
+            پیامک خودکار نوبت {gateOn && pro && <ProBadge />}
+          </h3>
+          {EVENT_ORDER.map(event => {
+            const card = EVENT_CARD[event];
+            const { color } = eventIcon(event);
+            const Icon = card.icon;
+            const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+            const sending = receivers.map(r => ({ ...r, index: find(event, r.name) })).filter(r => r.index >= 0);
+            return (
+              <div
+                key={event}
+                className="relative pb-3.5 after:absolute after:bottom-0 after:end-0 after:start-[65px] after:h-px after:bg-black/[0.08] last:after:hidden"
+              >
+                <div className="flex items-center gap-[19px] ps-[18px]">
+                  <span
+                    className={classNames(
+                      'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] text-white after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
+                      color,
+                    )}
+                  >
+                    <Icon size={20} strokeWidth={2.1} className="relative z-[1]" aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1 py-2.5 pe-4">
+                    <span className="block text-[15px] leading-[23px] text-[#222]">{card.title}</span>
+                    <span className="mt-0.5 block text-[12.5px] leading-[19px] text-[#767c86]">پیامک برود برای</span>
+                  </span>
+                </div>
+                {/* Under the text, never under the icon (18 + 28 + 19). */}
+                <div className="grid grid-cols-3 gap-2 pe-4 ps-[65px]">
+                  {receivers.map(({ name, short, title }) => {
+                    const index = find(event, name);
+                    const on = index >= 0;
+                    return (
+                      <span
+                        key={name}
+                        className={classNames(
+                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
+                          'transition-colors duration-150',
+                          on ? 'border-primary bg-primary text-white' : 'border-transparent bg-[#f2f2f7] text-[#3c3c43]',
+                        )}
                       >
-                        {!on &&
-                          (locked ? (
-                            <Lock size={13} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-hidden />
-                          ) : (
-                            <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />
-                          ))}
-                        <span className="truncate">{short}</span>
-                      </button>
-                      {on && (
                         <button
                           type="button"
-                          aria-label={`ویرایش متن پیامک ${short}`}
-                          onClick={() => open(String(index))}
-                          className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
+                          aria-pressed={on}
+                          aria-label={`${eventLabel(event)}، ${title}`}
+                          // Without Pro an off chip carries a small gold lock and opens the Pro sheet for this message.
+                          onClick={() => (locked && !on ? setUnlock({ event, receiver: name }) : requestToggle(event, name, !on))}
+                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
                         >
-                          <Pencil size={13} strokeWidth={2.3} aria-hidden />
+                          {!on &&
+                            (locked ? (
+                              <Lock size={13} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-hidden />
+                            ) : (
+                              <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />
+                            ))}
+                          <span className="truncate">{short}</span>
                         </button>
-                      )}
-                    </span>
-                  );
-                })}
-              </div>
-              {sending.length > 0 && (
-                // What each receiver reads, as a message bubble; tapping it opens the editor.
-                <div className="flex flex-col gap-2 border-t border-black/[0.06] px-4 pb-3.5 pt-3">
-                  {sending.map(({ name, short, index }) => {
-                    const rule = list[index];
-                    return (
-                      <button key={name} type="button" onClick={() => open(String(index))} className="flex flex-col items-start gap-1 text-start active:opacity-70">
-                        <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">{short}</span>
-                        <span className="line-clamp-2 w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-1.5 text-[13px] leading-[22px] text-[#1c1c1e]">
-                          {smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName) || '—'}
-                        </span>
-                      </button>
+                        {on && (
+                          <button
+                            type="button"
+                            aria-label={`ویرایش متن پیامک ${short}`}
+                            onClick={() => open(String(index))}
+                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
+                          >
+                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
+                          </button>
+                        )}
+                      </span>
                     );
                   })}
                 </div>
-              )}
-            </section>
-          );
-        })}
+                {sending.length > 0 && (
+                  // What each receiver reads, as a message bubble; tapping it opens the editor.
+                  <div className="mt-3 flex flex-col gap-2 pe-4 ps-[65px]">
+                    {sending.map(({ name, short, index }) => {
+                      const rule = list[index];
+                      return (
+                        <button key={name} type="button" onClick={() => open(String(index))} className="flex flex-col items-start gap-1 text-start active:opacity-70">
+                          <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">{short}</span>
+                          <span className="line-clamp-2 w-fit max-w-full whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-1.5 text-[13px] leading-[22px] text-[#1c1c1e]">
+                            {smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName) || '—'}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      )}
       {pro && (
         <ProFeatureSheet
           open={!!unlock}

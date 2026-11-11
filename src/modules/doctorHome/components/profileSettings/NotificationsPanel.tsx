@@ -92,6 +92,7 @@ export const NotificationsPanel = () => {
       ) : (
         <>
           <SettingsSection
+            dividers={false}
             // Only the actionable case keeps a note under the section.
             footer={
               needsPermission && denied
