@@ -34,6 +34,7 @@ export const LandingBox = ({
   testId,
   className = '',
   bare = false,
+  titleIcon,
   children,
 }: {
   title: string;
@@ -44,6 +45,8 @@ export const LandingBox = ({
   className?: string;
   /** A part of a shared box (mobile services box): no card of its own, a smaller title. */
   bare?: boolean;
+  /** A small mark before the title (our preview link only). */
+  titleIcon?: ReactNode;
   children: ReactNode;
 }) => {
   const Box = bare ? BareBox : Card;
@@ -51,9 +54,18 @@ export const LandingBox = ({
     <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}`} data-testid={testId}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col min-w-0">
-          <Text as="h2" fontSize="sm" fontWeight="bold" className={bare ? 'text-slate-700' : undefined}>
-            {title}
-          </Text>
+          {titleIcon ? (
+            <span className="flex items-center gap-1.5">
+              {titleIcon}
+              <Text as="h2" fontSize="sm" fontWeight="bold" className={bare ? 'text-slate-700' : undefined}>
+                {title}
+              </Text>
+            </span>
+          ) : (
+            <Text as="h2" fontSize="sm" fontWeight="bold" className={bare ? 'text-slate-700' : undefined}>
+              {title}
+            </Text>
+          )}
           {subtitle && (
             <Text fontSize="xs" className="text-slate-500">
               {subtitle}
@@ -296,6 +308,7 @@ export const ItemsBox = ({
   openSignal = 0,
   bare = false,
   noAll = false,
+  titleIcon,
   onTap,
   onItem,
   onOpenAll,
@@ -306,6 +319,7 @@ export const ItemsBox = ({
   bare?: boolean;
   /** A short list shown whole: no «مشاهده همه» (the sheet would repeat it). */
   noAll?: boolean;
+  titleIcon?: ReactNode;
   /** A tap on the strip handled on the page (true: the link is not followed; the href stays for crawlers). */
   onTap?: (item: BoxItem) => boolean;
   rows?: 1 | 2;
@@ -330,6 +344,7 @@ export const ItemsBox = ({
       testId={testId}
       className={className}
       bare={bare}
+      titleIcon={titleIcon}
       onAll={
         hasMore
           ? () => {
