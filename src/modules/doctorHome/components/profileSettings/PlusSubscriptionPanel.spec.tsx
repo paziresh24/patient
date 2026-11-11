@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlusIntroView, PlusSubscriptionView, SmsCreditUsage, planPrice } from './PlusSubscriptionPanel';
+import { PlusIntroView, PlusSubscriptionView, ProGiftInvoice, SmsCreditUsage, planPrice } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -111,5 +111,27 @@ describe('SMS gift credit under the SMS feature', () => {
   test('the subscription page shows it under the SMS feature only', () => {
     render(<PlusSubscriptionView data={{ ...data(), sms_used_toman: 1000 }} now={now} />);
     expect(screen.getByText('۱٬۰۰۰ از ۲۰۰٬۰۰۰ تومان مصرف شده')).toBeInTheDocument();
+  });
+});
+
+describe('ProGiftInvoice (gift period)', () => {
+  test('before activation: what is included, a zero total, the gift line, and a button that activates', () => {
+    const onActivate = jest.fn();
+    render(<ProGiftInvoice until={1797885000} done={false} busy={false} onActivate={onActivate} onDone={() => {}} />);
+    expect(screen.getByText('شارژ پیامک')).toBeInTheDocument();
+    expect(screen.getByText('۲۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(screen.getByText('۰ تومان')).toBeInTheDocument();
+    expect(screen.getByText('این هدیهٔ پذیرش۲۴ به شماست')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی اشتراک' }));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  test('after activation it confirms and only closes', () => {
+    const onDone = jest.fn();
+    render(<ProGiftInvoice until={1797885000} done busy={false} onActivate={() => {}} onDone={onDone} />);
+    expect(screen.getByText('اشتراک پرو فعال شد')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'فعال‌سازی اشتراک' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'باشه' }));
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

@@ -26,6 +26,7 @@ import {
   type MyPlusSubscription,
 } from '../../../../lib/plus/plusClient';
 import { DsDrawer } from '../DsDrawer';
+import { Pomegranate, SeedBurst, Snowfall, YALDA_MOTION } from './YaldaArt';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
 export const usePlusSubscription = () => {
@@ -69,6 +70,8 @@ export const ProHero = ({ title, subtitle, children }: { title: string; subtitle
       @keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } }
       @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }
     `}</style>
+    <style>{YALDA_MOTION}</style>
+    <Snowfall />
     <div
       aria-hidden
       className="pointer-events-none absolute left-1/2 top-2 h-56 w-56 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,200,110,0.55)_0%,rgba(240,200,110,0.18)_45%,rgba(240,200,110,0)_70%)]"
@@ -96,6 +99,13 @@ export const ProHero = ({ title, subtitle, children }: { title: string; subtitle
       className="pro-anim relative mx-auto h-[104px] w-[104px] rounded-[26px] object-contain shadow-[0_18px_40px_-8px_rgba(184,134,30,0.55)]"
       style={{ animation: 'pro-float 4s ease-in-out infinite' }}
     />
+    {/* Yalda's pomegranate tucked against the mark, for the gift season */}
+    <span
+      className="yalda-anim absolute left-1/2 top-[108px] ms-[30px] block"
+      style={{ animation: 'yalda-float 4s ease-in-out .6s infinite' }}
+    >
+      <Pomegranate size={40} />
+    </span>
     <h1 className="relative mt-5 text-[26px] font-black leading-9 tracking-tight text-[#1c1c1e]">{title}</h1>
     {subtitle && <p className="relative mx-auto mt-1.5 max-w-[280px] text-[15px] leading-6 text-[#6e6e73]">{subtitle}</p>}
     {children}
@@ -315,44 +325,78 @@ export const ProBadge = () => (
 );
 
 /**
- * Shown once activation succeeds during the gift period: an Apple-style receipt of what was activated, totalling
- * zero, and the one place that says it is Paziresh24's gift — said after the fact, not as a sales line under the button.
+ * The invoice shown when Pro is switched on during the gift period, before anything happens: what is included, the
+ * total of zero, and the one place that says it is Paziresh24's gift. Its button really activates; then the same
+ * sheet turns into the confirmation. Yalda's pomegranate marks the season the gift runs to.
  */
-export const ProGiftReceipt = ({ until, onDone }: { until: number; onDone: () => void }) => (
-  <div className="flex flex-col items-center px-6 pb-6 pt-7 text-center">
-    <style>{`@keyframes pro-pop { 0% { opacity: 0; transform: scale(.5) } 70% { opacity: 1; transform: scale(1.08) } 100% { transform: none } } @media (prefers-reduced-motion: reduce) { .pro-pop { animation: none !important } }`}</style>
-    <span
-      className="pro-pop flex h-14 w-14 items-center justify-center rounded-full bg-[#34c759] text-white"
-      style={{ animation: 'pro-pop .45s cubic-bezier(.2,.8,.3,1) both' }}
-    >
-      <Check size={30} strokeWidth={3} aria-hidden />
+export const ProGiftInvoice = ({
+  until,
+  done,
+  busy,
+  onActivate,
+  onDone,
+}: {
+  until: number;
+  done: boolean;
+  busy: boolean;
+  onActivate: () => void;
+  onDone: () => void;
+}) => (
+  <div className="relative flex flex-col items-center overflow-hidden px-6 pb-6 pt-7 text-center">
+    <style>{YALDA_MOTION}</style>
+    <Snowfall />
+    <span className="relative">
+      <span
+        className="yalda-anim relative block"
+        style={{ animation: done ? 'yalda-pop .45s cubic-bezier(.2,.8,.3,1) both' : 'yalda-float 4s ease-in-out infinite' }}
+      >
+        <Pomegranate size={68} />
+      </span>
+      {done && <SeedBurst />}
+      {done && (
+        <span
+          className="yalda-anim absolute -bottom-0.5 -end-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#34c759] text-white ring-[3px] ring-white"
+          style={{ animation: 'yalda-pop .4s .25s both' }}
+        >
+          <Check size={14} strokeWidth={3.4} aria-hidden />
+        </span>
+      )}
     </span>
-    <h2 className="mt-3 text-[20px] font-black leading-8 text-[#1c1c1e]">اشتراک پرو فعال شد</h2>
+    <h2 className="relative mt-3 text-[21px] font-black leading-8 text-[#1c1c1e]">{done ? 'اشتراک پرو فعال شد' : 'اشتراک پرو'}</h2>
+    <p className="relative text-[14px] leading-6 text-[#6e6e73]">{`تا شب یلدا، ${planDay(until, true)}`}</p>
 
-    <dl className="mt-5 w-full max-w-[340px] rounded-[14px] bg-[#f2f2f7] px-4 text-[14.5px]">
-      <div className="flex items-center justify-between py-3">
-        <dt className="text-[#1c1c1e]">اشتراک پرو</dt>
-        <dd className="text-[#6e6e73]">{`تا ${planDay(until, true)}`}</dd>
-      </div>
-      <div className="flex items-center justify-between border-t border-black/[0.06] py-3">
-        <dt className="text-[#1c1c1e]">شارژ پیامک</dt>
-        <dd className="text-[#6e6e73]">{`${digits.format(SMS_GIFT_CREDIT_TOMAN)} تومان`}</dd>
-      </div>
-      <div className="flex items-center justify-between border-t border-black/[0.06] py-3 font-bold">
-        <dt className="text-[#1c1c1e]">مبلغ پرداختی</dt>
-        <dd className="text-[#1c1c1e]">{`${digits.format(0)} تومان`}</dd>
-      </div>
-    </dl>
+    {!done && (
+      <>
+        <dl className="relative mt-5 w-full max-w-[340px] text-[15px]">
+          <div className="flex items-center justify-between border-t border-black/[0.08] py-3">
+            <dt className="text-[#1c1c1e]">همهٔ امکانات پرو</dt>
+            <dd className="text-[#6e6e73]">{`تا ${planDay(until, true)}`}</dd>
+          </div>
+          <div className="flex items-center justify-between border-t border-black/[0.08] py-3">
+            <dt className="text-[#1c1c1e]">شارژ پیامک</dt>
+            <dd className="text-[#6e6e73]">{`${digits.format(SMS_GIFT_CREDIT_TOMAN)} تومان`}</dd>
+          </div>
+          <div className="flex items-baseline justify-between border-y border-black/[0.08] py-3.5">
+            <dt className="font-bold text-[#1c1c1e]">مبلغ قابل پرداخت</dt>
+            <dd className="text-[20px] font-black text-[#1c1c1e]">{`${digits.format(0)} تومان`}</dd>
+          </div>
+        </dl>
+        <p className="relative mt-4 rounded-full bg-[#fdecee] px-4 py-1.5 text-[14px] font-bold text-[#b4233c]">
+          این هدیهٔ پذیرش۲۴ به شماست
+        </p>
+      </>
+    )}
 
-    <p className="mt-4 inline-flex items-center gap-1.5 text-[14.5px] font-bold text-[#8a6416]">
-      <Gift size={17} strokeWidth={2.3} aria-hidden />
-      این هدیهٔ پذیرش۲۴ به شماست
-    </p>
-
-    <div className="mt-5 w-full max-w-[340px]">
-      <Button block size="lg" onClick={onDone}>
-        باشه
-      </Button>
+    <div className="relative mt-5 w-full max-w-[340px]">
+      {done ? (
+        <Button block size="lg" onClick={onDone}>
+          باشه
+        </Button>
+      ) : (
+        <Button block size="lg" loading={busy} onClick={onActivate}>
+          فعال‌سازی اشتراک
+        </Button>
+      )}
     </div>
   </div>
 );
@@ -389,9 +433,10 @@ export const ProFeatureSheet = ({
 }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [receipt, setReceipt] = useState(false);
+  // feature → (gift period) invoice → done
+  const [step, setStep] = useState<'feature' | 'invoice' | 'done'>('feature');
   const finish = () => {
-    setReceipt(false);
+    setStep('feature');
     onOpenChange(false);
     onActivated();
   };
@@ -403,8 +448,8 @@ export const ProFeatureSheet = ({
           queryClient.invalidateQueries(['plus-subscription']),
           queryClient.invalidateQueries(['plus-subscription-page']),
         ]);
-        // During the gift period the receipt says it was a gift; after it, the SDK's own invoice already did.
-        if (promoUntil) setReceipt(true);
+        // During the gift period the invoice turns into the confirmation; after it, the SDK's own checkout did that.
+        if (promoUntil) setStep('done');
         else finish();
       }
     } catch {
@@ -416,14 +461,19 @@ export const ProFeatureSheet = ({
   return (
     <DsDrawer
       open={open}
-      onOpenChange={next => (!next && receipt ? finish() : onOpenChange(next))}
+      onOpenChange={next => {
+        if (next) return onOpenChange(true);
+        if (step === 'done') return finish();
+        setStep('feature');
+        onOpenChange(false);
+      }}
       title={title}
       description={description}
       className="!p-0"
     >
-      {receipt && promoUntil ? (
+      {step !== 'feature' && promoUntil ? (
         <div className="pb-[env(safe-area-inset-bottom)]">
-          <ProGiftReceipt until={promoUntil} onDone={finish} />
+          <ProGiftInvoice until={promoUntil} done={step === 'done'} busy={busy} onActivate={activate} onDone={finish} />
         </div>
       ) : (
         <div className="flex flex-col pb-[env(safe-area-inset-bottom)]">
@@ -473,7 +523,7 @@ export const ProFeatureSheet = ({
             )}
 
             <div className="mx-auto mt-5 max-w-[340px]">
-              <Button block size="lg" loading={busy} onClick={activate}>
+              <Button block size="lg" loading={busy} onClick={promoUntil ? () => setStep('invoice') : activate}>
                 {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
               </Button>
               {onMore && (
@@ -494,12 +544,31 @@ export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
   const queryClient = useQueryClient();
   const query = useQuery(['plus-subscription-page'], fetchMyPlusSubscription, { retry: false, staleTime: 0 });
   const [busy, setBusy] = useState(false);
-  const [receiptUntil, setReceiptUntil] = useState<number | null>(null);
-  const receipt = (
-    <DsDrawer open={!!receiptUntil} onOpenChange={next => !next && setReceiptUntil(null)} title="اشتراک پرو فعال شد" className="!p-0">
-      {receiptUntil ? (
+  // The gift invoice: open while choosing, `done` once Pro is really on.
+  const [invoice, setInvoice] = useState<{ until: number; done: boolean } | null>(null);
+
+  const activate = async () => {
+    setBusy(true);
+    try {
+      // The gift subscription during the gift period, the SDK's checkout after it.
+      if (await activatePlus()) {
+        await Promise.all([
+          queryClient.invalidateQueries(['plus-subscription']),
+          queryClient.invalidateQueries(['plus-subscription-page']),
+        ]);
+        setInvoice(current => (current ? { ...current, done: true } : current));
+      }
+    } catch {
+      /* the paywall already told the person what went wrong */
+    } finally {
+      setBusy(false);
+    }
+  };
+  const invoiceSheet = (
+    <DsDrawer open={!!invoice} onOpenChange={next => !next && setInvoice(null)} title="اشتراک پرو" className="!p-0">
+      {invoice ? (
         <div className="pb-[env(safe-area-inset-bottom)]">
-          <ProGiftReceipt until={receiptUntil} onDone={() => setReceiptUntil(null)} />
+          <ProGiftInvoice until={invoice.until} done={invoice.done} busy={busy} onActivate={activate} onDone={() => setInvoice(null)} />
         </div>
       ) : null}
     </DsDrawer>
@@ -515,29 +584,21 @@ export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
     return (
       <>
         <PlusSubscriptionView data={query.data} />
-        {receipt}
+        {invoiceSheet}
       </>
     );
 
-  const activate = async () => {
-    setBusy(true);
-    try {
-      // Straight activation: the gift subscription during the gift period, the SDK's invoice after it.
-      const until = query.data?.promo_until ?? null;
-      if (await activatePlus()) {
-        await Promise.all([
-          queryClient.invalidateQueries(['plus-subscription']),
-          queryClient.invalidateQueries(['plus-subscription-page']),
-        ]);
-        if (until) setReceiptUntil(until);
-      }
-    } catch {
-      /* the paywall already told the person what went wrong */
-    } finally {
-      setBusy(false);
-    }
-  };
-  return <PlusIntroView data={query.data} onActivate={activate} busy={busy} />;
+  const promoUntil = query.data.promo_until;
+  return (
+    <>
+      <PlusIntroView
+        data={query.data}
+        onActivate={promoUntil ? () => setInvoice({ until: promoUntil, done: false }) : activate}
+        busy={busy}
+      />
+      {invoiceSheet}
+    </>
+  );
 };
 
 export default PlusSubscriptionPanel;
