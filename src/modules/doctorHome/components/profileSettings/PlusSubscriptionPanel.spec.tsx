@@ -61,15 +61,17 @@ describe('PlusIntroView (no running subscription)', () => {
     ...over,
   });
 
-  test('during the gift period: what Pro includes, the dated sequence with the price after, and the activate button', () => {
+  test('during the gift period: what Pro includes, the dated sequence with the SMS gift credit and no price, and the activate button', () => {
     const onActivate = jest.fn();
     render(<PlusIntroView data={intro({ plans: [{ months: 1, amount: 2000000 }] })} onActivate={onActivate} />);
     expect(screen.getByText('اشتراک پرو')).toBeInTheDocument();
     expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
     expect(screen.getByText('تا ۳۰ آذر ۱۴۰۵')).toBeInTheDocument();
     expect(screen.getByText('از ۱ دی ۱۴۰۵')).toBeInTheDocument();
-    expect(screen.getByText('۲٬۰۰۰٬۰۰۰ تومان ماهانه، هر پیامک ۱۵۰ تومان')).toBeInTheDocument();
-    expect(screen.queryByText(/رایگان/)).not.toBeInTheDocument();
+    expect(screen.getByText('همهٔ امکانات پرو، همراه با ۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
+    expect(screen.getByText('ادامه با خرید اشتراک')).toBeInTheDocument();
+    expect(screen.queryByText(/۲٬۰۰۰٬۰۰۰/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/اشتراک رایگان|رایگان است/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی اشتراک' }));
     expect(onActivate).toHaveBeenCalledTimes(1);
   });

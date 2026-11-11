@@ -8,6 +8,7 @@ type PlusSdk = {
     getUserName?: () => string | undefined;
     mode?: string;
     paymentReturnUrl?: string;
+    paywall?: { usageNote?: string; showPrice?: boolean };
   }) => void;
   resumeIfNeeded: () => Promise<unknown>;
 };
@@ -115,8 +116,8 @@ export async function ensurePlusHostReady(): Promise<PlusSdk> {
       mode: "live",
       paymentReturnUrl: `${base}/payment/return`,
       getUserId: resolveUserId,
-      // Appointment SMS is paid per message, apart from the subscription (shown on the paywall's gift timeline).
-      paywall: { usageNote: `هر پیامک ${SMS_PRICE_TOMAN.toLocaleString('fa-IR')} تومان` },
+      // The paywall names the SMS gift credit and, for now, no subscription price.
+      paywall: { usageNote: SMS_GIFT_LINE, showPrice: false },
     });
     try {
       await sdk.resumeIfNeeded();
@@ -161,8 +162,11 @@ export async function activatePlus(): Promise<boolean> {
   return Boolean((await plus.getStatus()).active);
 }
 
-/** Appointment SMS: pay as you go, per message, apart from the Pro subscription (free during the gift period). */
+/** Appointment SMS: pay as you go, per message, apart from the Pro subscription. */
 export const SMS_PRICE_TOMAN = 150;
+/** What doctors are told about SMS cost for now: a gift credit, not the per-message price. */
+export const SMS_GIFT_CREDIT_TOMAN = 200_000;
+export const SMS_GIFT_LINE = '۲۰۰ هزار تومان شارژ رایگان پیامک';
 
 export type MyPlusSubscription = {
   active: boolean;

@@ -17,7 +17,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { SMS_PRICE_TOMAN, activatePlus, fetchMyPlusSubscription, requirePlusUpgrade, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
+import { SMS_GIFT_LINE, activatePlus, fetchMyPlusSubscription, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
 import { DsDrawer } from '../DsDrawer';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
@@ -188,18 +188,19 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
 export const planPrice = (plan: { months: number; amount: number }) =>
   `${digits.format(plan.amount)} تومان ${plan.months === 1 ? 'ماهانه' : `برای ${digits.format(plan.months)} ماه`}`;
 
-/** «هر پیامک ۱۵۰ تومان» — appointment SMS is paid per message, apart from the subscription. */
-export const smsPrice = () => `هر پیامک ${digits.format(SMS_PRICE_TOMAN)} تومان`;
+/** «۲۰۰ هزار تومان شارژ رایگان پیامک» — what is said about SMS cost for now. */
+export const smsGift = () => SMS_GIFT_LINE;
 
 /**
  * The free period told as a dated sequence (today → gift until the day → the price after), so nobody reads Pro as
  * a free product: it is a paid subscription that Paziresh24 gives as a gift until a date.
  */
-export const PlusGiftTimeline = ({ until, plan }: { until: number; plan?: { months: number; amount: number } }) => {
+export const PlusGiftTimeline = ({ until }: { until: number }) => {
+  // No subscription price is named for now; the last step only says the subscription goes on as a paid one.
   const steps: Array<{ icon: LucideIcon; when: string; what: string; future?: boolean }> = [
-    { icon: Unlock, when: 'امروز', what: 'همهٔ امکانات پرو برایتان فعال می‌شود' },
-    { icon: Gift, when: `تا ${planDay(until, true)}`, what: 'هدیهٔ پذیرش۲۴؛ اشتراک و پیامک‌ها هزینه‌ای ندارند' },
-    { icon: CreditCard, when: `از ${planDay(until)}`, what: `${plan ? planPrice(plan) : 'ادامه با خرید اشتراک'}، ${smsPrice()}`, future: true },
+    { icon: Unlock, when: 'امروز', what: `همهٔ امکانات پرو، همراه با ${smsGift()}` },
+    { icon: Gift, when: `تا ${planDay(until, true)}`, what: 'هدیهٔ پذیرش۲۴؛ پرداختی ندارید' },
+    { icon: CreditCard, when: `از ${planDay(until)}`, what: 'ادامه با خرید اشتراک', future: true },
   ];
   return (
     <div>
@@ -243,23 +244,20 @@ export const PlusIntroView = ({
   onActivate: () => void;
   busy?: boolean;
 }) => {
-  const plan = data.plans?.[0];
   return (
     <div className="flex flex-col gap-4">
       <ProHero title="اشتراک پرو" subtitle="پرو چه امکاناتی دارد؟" />
 
       <ProFeatures features={data.features} />
 
-      {data.promo_until ? <PlusGiftTimeline until={data.promo_until} plan={plan} /> : null}
+      {data.promo_until ? <PlusGiftTimeline until={data.promo_until} /> : null}
 
       <div className="sticky bottom-0 -mx-3 mt-1 bg-[#F2F2F2]/85 px-3 pb-4 pt-3 backdrop-blur-xl">
         <Button block size="lg" loading={busy} onClick={onActivate}>
           {data.promo_until ? 'فعال‌سازی اشتراک' : 'دریافت اشتراک پرو'}
         </Button>
-        {plan && (
-          <p className="mt-2 text-center text-[12px] leading-5 text-[#8e8e93]">
-            {data.promo_until ? `تا ${planDay(data.promo_until, true)} هدیه، سپس ${planPrice(plan)}` : planPrice(plan)}
-          </p>
+        {data.promo_until && (
+          <p className="mt-2 text-center text-[12px] leading-5 text-[#8e8e93]">{`تا ${planDay(data.promo_until, true)} هدیهٔ پذیرش۲۴`}</p>
         )}
       </div>
     </div>
@@ -288,8 +286,8 @@ export const ProFeatureSheet = ({
   title,
   description,
   preview,
+  gift,
   promoUntil,
-  plan,
   onActivated,
   onMore,
 }: {
@@ -298,9 +296,11 @@ export const ProFeatureSheet = ({
   icon: LucideIcon;
   title: string;
   description: string;
+  /** What the feature looks like in use (Telegram shows the feature itself, not a description of it). */
   preview?: React.ReactNode;
+  /** A perk that comes with it, shown as a gold gift line. */
+  gift?: string;
   promoUntil?: number | null;
-  plan?: { months: number; amount: number };
   onActivated: () => void;
   onMore?: () => void;
 }) => {
@@ -321,35 +321,62 @@ export const ProFeatureSheet = ({
     }
   };
   return (
-    <DsDrawer open={open} onOpenChange={onOpenChange} title={title} description={description}>
-      <div className="relative flex flex-col items-center px-5 pb-5 pt-7 text-center">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-0 h-48 w-48 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,200,110,0.5)_0%,rgba(240,200,110,0.15)_45%,rgba(240,200,110,0)_70%)]"
-        />
-        <span className="relative flex h-[76px] w-[76px] items-center justify-center rounded-[22px] bg-gradient-to-br from-[#f0cd7a] via-[#d9a93c] to-[#b8861e] text-white shadow-[0_14px_30px_-8px_rgba(184,134,30,0.6)]">
-          <span aria-hidden className="absolute inset-0 rounded-[22px] bg-gradient-to-b from-white/30 to-transparent" />
-          <Icon size={38} strokeWidth={2} className="relative" aria-hidden />
-        </span>
-        <h2 className="relative mt-4 text-[21px] font-black leading-8 text-[#1c1c1e]">{title}</h2>
-        <p className="relative mt-1 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
-        {preview && <div className="relative mt-4 w-full rounded-[16px] bg-[#f2f2f7] px-3.5 py-3">{preview}</div>}
-        <div className="mt-5 w-full">
-          <Button block size="lg" loading={busy} onClick={activate}>
-            {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
-          </Button>
-          {(promoUntil || plan) && (
-            <p className="mt-2 text-[12px] leading-5 text-[#8e8e93]">
-              {promoUntil ? `تا ${planDay(promoUntil, true)} هدیهٔ پذیرش۲۴` : ''}
-              {promoUntil && plan ? '، سپس ' : ''}
-              {plan ? planPrice(plan) : ''}
-            </p>
+    <DsDrawer open={open} onOpenChange={onOpenChange} title={title} description={description} className="!p-0">
+      <div className="flex flex-col pb-[env(safe-area-inset-bottom)]">
+        {/* The stage: a warm gradient with sparks, the feature's icon and the feature itself floating on it. */}
+        <div className="relative overflow-hidden bg-gradient-to-b from-[#fde9b8] via-[#fff4dc] to-white px-6 pb-2 pt-8">
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            {SPARKS.map(spark => (
+              <svg
+                key={spark.top + spark.left}
+                viewBox="0 0 24 24"
+                width={spark.size}
+                height={spark.size}
+                className="pro-anim absolute fill-[#d9a93c]"
+                style={{ top: spark.top, left: spark.left, animation: `pro-twinkle 2.6s ease-in-out ${spark.delay} infinite` }}
+              >
+                <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+              </svg>
+            ))}
+          </div>
+          <style>{`@keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
+          <span className="relative mx-auto flex h-[64px] w-[64px] items-center justify-center rounded-[19px] bg-gradient-to-br from-[#f0cd7a] via-[#d9a93c] to-[#b8861e] text-white shadow-[0_12px_26px_-8px_rgba(184,134,30,0.7)]">
+            <span aria-hidden className="absolute inset-0 rounded-[19px] bg-gradient-to-b from-white/35 to-transparent" />
+            <Icon size={32} strokeWidth={2} className="relative" aria-hidden />
+          </span>
+          {preview && (
+            <div className="relative mx-auto mt-5 w-full max-w-[320px] rounded-[20px] bg-white/90 p-3 shadow-[0_10px_30px_-12px_rgba(120,80,10,0.35)] ring-1 ring-black/[0.04] backdrop-blur">
+              {preview}
+            </div>
           )}
-          {onMore && (
-            <button type="button" onClick={onMore} className="mt-3 text-[14px] font-semibold text-primary active:opacity-70">
-              همهٔ امکانات پرو
-            </button>
+        </div>
+
+        <div className="px-6 pb-6 pt-4 text-center">
+          <h2 className="flex items-center justify-center gap-2 text-[22px] font-black leading-8 text-[#1c1c1e]">
+            {title} <ProBadge />
+          </h2>
+          <p className="mx-auto mt-1.5 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
+
+          {gift && (
+            <div className="mx-auto mt-4 flex max-w-[320px] items-center gap-3 rounded-[14px] bg-[#fff8e6] px-3.5 py-3 text-start ring-1 ring-[#f1dca2]">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
+                <Gift size={19} strokeWidth={2.2} aria-hidden />
+              </span>
+              <span className="text-[14.5px] font-bold leading-6 text-[#7a5a14]">{gift}</span>
+            </div>
           )}
+
+          <div className="mx-auto mt-5 max-w-[320px]">
+            <Button block size="lg" loading={busy} onClick={activate}>
+              {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
+            </Button>
+            {promoUntil && <p className="mt-2 text-[12px] leading-5 text-[#8e8e93]">{`تا ${planDay(promoUntil, true)} هدیهٔ پذیرش۲۴`}</p>}
+            {onMore && (
+              <button type="button" onClick={onMore} className="mt-2.5 text-[14px] font-semibold text-primary active:opacity-70">
+                همهٔ امکانات پرو
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </DsDrawer>
@@ -373,8 +400,8 @@ export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
   const activate = async () => {
     setBusy(true);
     try {
-      // The same paywall as everywhere else: free activation during the free period, payment later.
-      if (await requirePlusUpgrade()) {
+      // Straight activation: the gift subscription during the gift period, the SDK's invoice after it.
+      if (await activatePlus()) {
         await Promise.all([queryClient.invalidateQueries(['plus-subscription']), queryClient.invalidateQueries(['plus-subscription-page'])]);
       }
     } catch {

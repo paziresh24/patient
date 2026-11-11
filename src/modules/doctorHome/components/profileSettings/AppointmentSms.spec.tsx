@@ -17,7 +17,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro) }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro) }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));
@@ -280,7 +280,8 @@ describe('without Pro', () => {
     expect(await screen.findByText('پرو')).toBeInTheDocument();
     fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به منشی'));
     expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
-    expect(screen.getAllByText(/هر پیامک ۱۵۰ تومان، جدا از اشتراک/).length).toBeGreaterThan(0);
+    expect(screen.getByText('۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
+    expect(screen.queryByText(/۱۵۰ تومان/)).not.toBeInTheDocument();
     expect(mockRequirePlus).not.toHaveBeenCalled();
     expect(mockSave).not.toHaveBeenCalled();
   });

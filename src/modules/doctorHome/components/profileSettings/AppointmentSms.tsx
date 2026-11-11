@@ -22,8 +22,8 @@ import { CalendarCheck, CalendarClock, CalendarX, Lock, MessageSquareText, Messa
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
-import { GradientTile, ProBadge, ProFeatureSheet, planDay, usePlusSubscription } from './PlusSubscriptionPanel';
-import { SMS_PRICE_TOMAN } from '../../../../lib/plus/plusClient';
+import { GradientTile, ProBadge, ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
+import { SMS_GIFT_CREDIT_TOMAN, SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -107,51 +107,20 @@ const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: st
 const faDigits = new Intl.NumberFormat('fa-IR');
 
 /**
- * What appointment SMS costs, like a usage screen: paid per message, apart from the Pro subscription, and a gift of
- * Paziresh24 until the day. `sent` (this month's count) is shown only when a real count is passed in.
+ * The SMS gift credit as a small gold wallet card (Apple Wallet's look). Only the gift is named for now, not the
+ * per-message price.
  */
-export const SmsUsageCard = ({ sent, giftUntil }: { sent?: number | null; giftUntil?: number | null }) => {
-  const hasCount = typeof sent === 'number';
-  return (
-    <section className="overflow-hidden rounded-[14px] bg-white px-4 py-4">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          {hasCount ? (
-            <>
-              <p className="text-[30px] font-black leading-9 text-[#1c1c1e]">{faDigits.format(sent)}</p>
-              <p className="text-[13px] leading-5 text-[#8e8e93]">پیامک این ماه</p>
-            </>
-          ) : (
-            <>
-              <p className="text-[22px] font-black leading-8 text-[#1c1c1e]">
-                {faDigits.format(SMS_PRICE_TOMAN)} <span className="text-[14px] font-semibold text-[#8e8e93]">تومان</span>
-              </p>
-              <p className="text-[13px] leading-5 text-[#8e8e93]">هزینهٔ هر پیامک</p>
-            </>
-          )}
-        </div>
-        <div className="shrink-0 text-end">
-          {giftUntil ? (
-            <>
-              <span className="inline-flex rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2.5 py-0.5 text-[12px] font-bold text-white">
-                هدیهٔ پذیرش۲۴
-              </span>
-              {hasCount && sent > 0 && (
-                <p className="mt-1 text-[13px] text-[#8e8e93] line-through">{faDigits.format(sent * SMS_PRICE_TOMAN)} تومان</p>
-              )}
-            </>
-          ) : (
-            hasCount && <p className="text-[17px] font-bold text-[#1c1c1e]">{faDigits.format(sent * SMS_PRICE_TOMAN)} تومان</p>
-          )}
-        </div>
-      </div>
-      <p className="mt-3 border-t border-black/[0.07] pt-3 text-[12.5px] leading-5 text-[#8e8e93]">
-        {hasCount ? `هر پیامک ${faDigits.format(SMS_PRICE_TOMAN)} تومان، ` : ''}جدا از اشتراک و به‌اندازهٔ مصرف
-        {giftUntil ? `؛ تا ${planDay(giftUntil, true)} هزینه‌ای ندارد` : ''}
-      </p>
-    </section>
-  );
-};
+export const SmsCreditCard = () => (
+  <section className="relative overflow-hidden rounded-[16px] bg-gradient-to-br from-[#f3d27f] via-[#d9a93c] to-[#b07c18] px-4 py-4 text-white shadow-[0_10px_24px_-12px_rgba(150,100,10,0.7)]">
+    <span aria-hidden className="pointer-events-none absolute -end-8 -top-10 h-32 w-32 rounded-full bg-white/15" />
+    <span aria-hidden className="pointer-events-none absolute -bottom-12 end-16 h-28 w-28 rounded-full bg-white/10" />
+    <p className="relative text-[13px] font-semibold text-white/85">شارژ پیامک</p>
+    <p className="relative mt-1 text-[28px] font-black leading-9">
+      {faDigits.format(SMS_GIFT_CREDIT_TOMAN)} <span className="text-[14px] font-bold text-white/85">تومان</span>
+    </p>
+    <p className="relative mt-1 text-[12.5px] text-white/85">شارژ رایگان، هدیهٔ پذیرش۲۴</p>
+  </section>
+);
 
 /**
  * «پیامک نوبت‌ها»: the automatic SMS around an appointment, laid out by who receives it (patient, secretary,
@@ -165,8 +134,6 @@ export const AppointmentSmsSection = () => {
   const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
   const pro = usePlusSubscription().data;
   const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
-  // No source gives this month's sent count yet; the usage card then shows the per-message price instead.
-  const sentThisMonth: number | null = null;
   // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
@@ -201,7 +168,7 @@ export const AppointmentSmsSection = () => {
           پیامک خودکار نوبت <ProBadge />
         </h3>
       )}
-      {gateOn && pro?.active && <SmsUsageCard sent={sentThisMonth} giftUntil={pro.promo_until} />}
+      {gateOn && pro?.active && <SmsCreditCard />}
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading &&
         EVENT_ORDER.map(event => {
@@ -228,7 +195,7 @@ export const AppointmentSmsSection = () => {
                       className={classNames(
                         'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
                         'transition-colors duration-150',
-                        on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
+                        on ? 'border-primary bg-primary text-white' : 'border-transparent bg-[#f2f2f7] text-[#3c3c43]',
                       )}
                     >
                       <button
@@ -263,13 +230,13 @@ export const AppointmentSmsSection = () => {
               </div>
               {sending.length > 0 && (
                 // What each receiver reads, as a message bubble; tapping it opens the editor.
-                <div className="flex flex-col gap-2.5 border-t border-black/[0.06] bg-[#fafafa] px-4 py-3">
+                <div className="flex flex-col gap-2 border-t border-black/[0.06] px-4 pb-3.5 pt-3">
                   {sending.map(({ name, short, index }) => {
                     const rule = list[index];
                     return (
                       <button key={name} type="button" onClick={() => open(String(index))} className="flex flex-col items-start gap-1 text-start active:opacity-70">
                         <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">{short}</span>
-                        <span className="line-clamp-3 w-fit max-w-[88%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
+                        <span className="line-clamp-2 w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-1.5 text-[13px] leading-[22px] text-[#1c1c1e]">
                           {smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName) || '—'}
                         </span>
                       </button>
@@ -296,20 +263,16 @@ export const AppointmentSmsSection = () => {
             unlock && (
               <div className="flex flex-col items-start gap-1 text-start">
                 <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">
-                  {RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short}
+                  {`پیامکی که ${RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short} می‌گیرد`}
                 </span>
-                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-white px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
+                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
                   {smsPreview(defaultSmsText(unlock.event, unlock.receiver), DEFAULT_TOKENS, doctorName)}
-                </span>
-                <span className="mt-1 px-1 text-[11.5px] text-[#8e8e93]">
-                  {`هر پیامک ${faDigits.format(SMS_PRICE_TOMAN)} تومان، جدا از اشتراک`}
-                  {pro.promo_until ? `؛ تا ${planDay(pro.promo_until, true)} هزینه‌ای ندارد` : ''}
                 </span>
               </div>
             )
           }
+          gift={SMS_GIFT_LINE}
           promoUntil={pro.promo_until}
-          plan={pro.plans?.[0]}
           onMore={() => {
             setUnlock(null);
             openPro();
