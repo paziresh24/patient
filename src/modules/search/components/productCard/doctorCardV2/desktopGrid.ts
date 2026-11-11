@@ -15,8 +15,11 @@ const LIST = '[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([dat
 // the promoted «پیشنهاد ویزیت آنلاین» card sits above the list in its own stack: same width, so its edges line up
 const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])';
 
-/** Width of the list on desktop; the site's results column is ~884px wide at 1280. */
-export const DESKTOP_LIST_MAX = 700;
+/**
+ * Width of the list on desktop; the site's results column is ~884px wide at 1280. 700 → 820 on 2026-11-11 for the two
+ * desktop designs (doctorCardV2.tsx `desktopLayoutFor`): two boxes of ~390px side by side, or a 340px box column beside the profile.
+ */
+export const DESKTOP_LIST_MAX = 820;
 
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
 ${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
