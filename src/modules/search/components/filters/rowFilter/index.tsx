@@ -333,7 +333,7 @@ export const MobileRowFilter = () => {
           <Fragment key={index}>
             <FilterChip {...item} />
             {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
-            {index === 0 && <SearchInsuranceChip />}
+            {index === 0 && <SearchInsuranceChip modern={newFilterSheet} />}
           </Fragment>
         ))}
       </div>

@@ -399,7 +399,7 @@ describe('booking steps (preview on)', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../pages/s/[[...params]].tsx'), 'utf8');
     expect(src).not.toMatch(/SearchInsuranceBar/);
     for (const f of ['../search/components/filters/rowFilter/index.tsx', '../search/components/filters/mobileToolbar/index.tsx'])
-      expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).toMatch(/<SearchInsuranceChip \/>/);
+      expect(fs.readFileSync(path.join(__dirname, f), 'utf8')).toMatch(/<SearchInsuranceChip( modern=\{newFilterSheet\})? \/>/);
   });
 
   it("factor: another doctor's patient insurance is never used, and no doctor means no preview", async () => {

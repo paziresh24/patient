@@ -26,6 +26,7 @@ import { compactTopTitle } from '@/modules/search/components/productCard/topTitl
 import Text from '@/common/components/atom/text/text';
 import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
+import { ChevronDown, ShieldCheck } from 'lucide-react';
 import { CENTERS } from '@/common/types/centers';
 import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -1338,32 +1339,49 @@ const ShieldIcon = () => (
 );
 
 /** In the filter row itself (no row of its own): the viewer's insurance, which the in-person prices are computed with. */
-export function SearchInsuranceChip() {
+export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
-  if (!on) return null;
+  if (!on && !modern) return null;
   const ins = st.ins[SELF];
   const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
   const set = (next: PersonIns) => emit({ ...store, ins: { ...store.ins, [SELF]: next } });
   return (
     <>
-      <button
-        type="button"
-        data-testid="search-insurance-chip"
-        aria-label={`بیمهٔ شما: ${insText(ins)}`}
-        onClick={() => setOpen(true)}
-        className={`shrink-0 inline-flex items-center gap-1 py-[6px] px-3 border rounded-lg text-sm whitespace-nowrap ${
-          has ? 'border-solid text-primary border-primary bg-[#DBE5FF]' : 'border-dashed text-primary border-primary/60 bg-white'
-        }`}
-      >
-        <ShieldIcon />
-        <span className="max-w-[96px] truncate">{shortIns(ins)}</span>
-        {!has && <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-primary" />}
-      </button>
+      {modern ? (
+        // redesigned filter row (only with ?filter_sheet_navid=1): same chip as the other filters, ▾ because it opens a sheet
+        <button
+          type="button"
+          data-testid="search-insurance-chip"
+          aria-label={`بیمهٔ شما: ${insText(ins)}`}
+          onClick={() => setOpen(true)}
+          className={`shrink-0 h-10 ps-3 pe-3 rounded-[10px] border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+            has ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]' : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
+          }`}
+        >
+          <ShieldCheck size={19} strokeWidth={1.5} className={has ? 'text-primary' : 'text-[#3d4651]'} aria-hidden />
+          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'بیمه'}</span>
+          <ChevronDown size={15} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" aria-hidden />
+        </button>
+      ) : (
+        <button
+          type="button"
+          data-testid="search-insurance-chip"
+          aria-label={`بیمهٔ شما: ${insText(ins)}`}
+          onClick={() => setOpen(true)}
+          className={`shrink-0 inline-flex items-center gap-1 py-[6px] px-3 border rounded-lg text-sm whitespace-nowrap ${
+            has ? 'border-solid text-primary border-primary bg-[#DBE5FF]' : 'border-dashed text-primary border-primary/60 bg-white'
+          }`}
+        >
+          <ShieldIcon />
+          <span className="max-w-[96px] truncate">{shortIns(ins)}</span>
+          {!has && <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-primary" />}
+        </button>
+      )}
       <Modal name="vpp-insurance" title="بیمهٔ شما" isOpen={open} onClose={() => setOpen(false)}>
         <Text fontSize="xs" className="block mb-2 text-slate-500">
-          مبلغ ویزیت حضوری با همین بیمه نشان داده می‌شود.
+          {on ? 'مبلغ ویزیت حضوری با همین بیمه نشان داده می‌شود.' : 'بیمهٔ خود را انتخاب کنید.'}
         </Text>
         <InsurancePicker
           value={ins ?? { base: 'none', supp: 'none' }}
