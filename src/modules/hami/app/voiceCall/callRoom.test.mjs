@@ -48,3 +48,13 @@ test("a new call starts clean, the same call keeps its own state", async () => {
   assert.equal(stateForCall(prev, { id: "135" }, IDLE), prev);
   assert.equal(stateForCall({ phase: "idle" }, { id: 1 }, IDLE), IDLE);
 });
+
+test("the app's call tag only counts for its own call", async () => {
+  const { tagMatchesCall } = await import("./callRoom.js");
+  assert.equal(tagMatchesCall("call:hami-161", 161), true);
+  assert.equal(tagMatchesCall("call:hami-161", "161"), true);
+  assert.equal(tagMatchesCall("call:hami-161", 166), false);
+  assert.equal(tagMatchesCall("call:hami-161", null), true);
+  assert.equal(tagMatchesCall("", 161), false);
+  assert.equal(tagMatchesCall("legacy", 161), true);
+});

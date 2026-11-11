@@ -35,3 +35,14 @@ export function stateForCall(prev, call, idle) {
   const same = call?.id != null && prev?.call?.id != null && String(prev.call.id) === String(call.id);
   return same ? prev : idle;
 }
+
+/**
+ * The app's call tag (p24call) belongs to one call: "call:hami-<id>". With no call known yet the tag is kept
+ * (the room page reads it before the call is loaded); for another call it is stale.
+ */
+export function tagMatchesCall(tag, callId) {
+  if (!tag) return false;
+  if (callId == null) return true;
+  const m = /-(\d+)$/.exec(String(tag));
+  return !m || m[1] === String(callId);
+}

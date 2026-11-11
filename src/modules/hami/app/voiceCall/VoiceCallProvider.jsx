@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "../router";
-import { applyPatch, callRoomOptions, chatPathAfterCall, stateForCall, speakerAfterJoin } from "./callRoom";
+import { applyPatch, callRoomOptions, chatPathAfterCall, stateForCall, speakerAfterJoin, tagMatchesCall } from "./callRoom";
 import {
   acceptVoiceCall,
   endVoiceCall,
@@ -117,12 +117,21 @@ const NATIVE_TAG_KEY = "p24call";
 // رفتن به p24push:// صفحه را ترک نمی‌کند، ولی مرورگر beforeunload را می‌زند؛ آن لحظه نباید «ترک صفحه؟» نشان داده شود
 let leavingForApp = false;
 
-// اپ اندروید تگ تماس را در آدرس اتاق می‌گذارد (p24call). بعد از ناوبری از آدرس می‌افتد، پس نگه‌اش می‌داریم
+/** تماسی که این زبانه الان دارد؛ تگ اپ فقط برای همان تماس معتبر است */
+let activeCallId = null;
+
+// اپ اندروید تگ تماس را در آدرس اتاق می‌گذارد (p24call). بعد از ناوبری از آدرس می‌افتد، پس نگه‌اش می‌داریم.
+// تگ مال یک تماس است (call:hami-<id>): تگ مانده از تماس قبلی نباید تماس بعدی را به اپ بفرستد
 function nativeCallTag() {
   try {
     const fromUrl = new URLSearchParams(window.location.search).get(NATIVE_TAG_KEY);
     if (fromUrl) window.sessionStorage.setItem(NATIVE_TAG_KEY, fromUrl);
-    return fromUrl || window.sessionStorage.getItem(NATIVE_TAG_KEY);
+    const tag = fromUrl || window.sessionStorage.getItem(NATIVE_TAG_KEY);
+    if (tag && !tagMatchesCall(tag, activeCallId)) {
+      window.sessionStorage.removeItem(NATIVE_TAG_KEY);
+      return null;
+    }
+    return tag;
   } catch {
     return null;
   }
@@ -219,6 +228,7 @@ export default function VoiceCallProvider({ children }) {
     setState((prev) => {
       const next = applyPatch(prev, patch, IDLE);
       stateRef.current = next;
+      activeCallId = next?.call?.id ?? null;
       return next;
     });
   }, []);
