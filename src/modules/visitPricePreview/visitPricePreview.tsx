@@ -1339,7 +1339,37 @@ const ShieldIcon = () => (
 );
 
 /** In the filter row itself (no row of its own): the viewer's insurance, which the in-person prices are computed with. */
-export function SearchInsuranceChip({ modern = false, row = false }: { modern?: boolean; /** the «بیمهٔ شما» row of the full filter sheet instead of a chip */ row?: boolean }) {
+/** The viewer's own insurance as text, for the «بیمهٔ شما» row of the full filter sheet. */
+export function useSelfInsurance() {
+  const st = usePreviewStore();
+  const ins = st.ins[SELF];
+  const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
+  return { has, text: has ? insText(ins) : '' };
+}
+
+/** The same insurance picker the chip opens, without a sheet of its own: the full filter sheet shows it as one of its own pages. */
+export function SearchInsurancePanel({ onDone }: { onDone: () => void }) {
+  const st = usePreviewStore();
+  const ins = st.ins[SELF];
+  return (
+    <InsurancePicker
+      value={ins ?? { base: 'none', supp: 'none' }}
+      onChange={next => emit({ ...store, ins: { ...store.ins, [SELF]: next } })}
+      onDone={onDone}
+      onClear={
+        ins
+          ? () => {
+              const { [SELF]: _drop, ...rest } = store.ins;
+              emit({ ...store, ins: rest });
+              onDone();
+            }
+          : undefined
+      }
+    />
+  );
+}
+
+export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
@@ -1349,19 +1379,7 @@ export function SearchInsuranceChip({ modern = false, row = false }: { modern?: 
   const set = (next: PersonIns) => emit({ ...store, ins: { ...store.ins, [SELF]: next } });
   return (
     <>
-      {row ? (
-        <button
-          type="button"
-          data-testid="search-insurance-row"
-          onClick={() => setOpen(true)}
-          className="w-full h-12 px-4 rounded-xl bg-slate-50 flex items-center justify-between gap-2 transition-colors active:bg-slate-100"
-        >
-          <span className={`text-sm line-clamp-1 text-right ${has ? 'font-bold text-primary' : 'font-medium text-slate-500'}`}>{has ? insText(ins) : 'انتخاب بیمه'}</span>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0 text-slate-400">
-            <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      ) : modern ? (
+      {modern ? (
         // redesigned filter row (only with ?filter_sheet_navid=1): reads as a choice to make — «انتخاب بیمه» + a small ＋ while empty,
         // the chosen insurance with a check shield and a × (take it off at once) after the patient picked one
         <div

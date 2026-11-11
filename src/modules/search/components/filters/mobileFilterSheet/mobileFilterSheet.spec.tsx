@@ -51,14 +51,14 @@ describe('MobileFilterSheet', () => {
   });
 
   it('renders only the real backend options', () => {
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     expect(screen.getByText('خانم')).toBeTruthy();
     expect(screen.getByText('فلوشیپ')).toBeTruthy();
     expect(screen.queryByText('بیمه طرف قرارداد')).toBeNull();
   });
 
   it('selecting a gender / service / degree sends the real filter value', () => {
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     fireEvent.click(screen.getByText('خانم'));
     expect(handleChange).toHaveBeenCalledWith('gender', 'female');
     fireEvent.click(screen.getByText('ویزیت آنلاین'));
@@ -69,14 +69,14 @@ describe('MobileFilterSheet', () => {
 
   it('«همه» removes the filter; tapping an active option removes it too', () => {
     selected = { gender: 'female' };
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'همه', pressed: false }));
     expect(removeFilter).toHaveBeenCalledWith('gender');
   });
 
   it('shows what is chosen as removable chips instead of a counter', () => {
     selected = { gender: 'female', turn_type: 'consult' };
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     const summary = screen.getByTestId('selected-summary');
     expect(summary.textContent).toContain('خانم');
     expect(summary.textContent).toContain('ویزیت آنلاین');
@@ -87,13 +87,13 @@ describe('MobileFilterSheet', () => {
 
   it('no chosen filter → no summary', () => {
     selected = {};
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     expect(screen.queryByTestId('selected-summary')).toBeNull();
   });
 
   it('neighbourhood is one folded row: a tap opens the list, a pick goes to its link and folds it again', () => {
     selected = {};
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     expect(screen.queryByTestId('option-list')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /محله و خیابان/ }));
     expect(screen.getByTestId('option-list')).toBeTruthy();
@@ -103,7 +103,7 @@ describe('MobileFilterSheet', () => {
   });
 
   it('holds everything the chips row has: sort (as pills, default marked) and the insurance row', () => {
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     const pills = screen.getByTestId('sort-pills');
     expect(pills.querySelector('[aria-pressed="true"]')?.textContent).toBe('پیش‌فرض');
     fireEvent.click(screen.getByText('نزدیک‌ترین نوبت'));
@@ -111,10 +111,23 @@ describe('MobileFilterSheet', () => {
     expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب بیمه');
   });
 
+  it('the insurance page replaces the list inside the same sheet (no list, no footer under it)', () => {
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="insurance" onView={jest.fn()} />);
+    expect(screen.getByTestId('filter-sheet-insurance')).toBeTruthy();
+    expect(screen.queryByTestId('mobile-filter-sheet')).toBeNull();
+    expect(screen.queryByText('حذف تمام فیلترها')).toBeNull();
+  });
+
+  it('neighbourhood comes right after the specialty, before the insurance and the rest', () => {
+    const { container } = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    const ids = Array.from(container.querySelectorAll('section[id^="fs-"]')).map(el => el.id);
+    expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-insurance']);
+  });
+
   it('wires the footer buttons', () => {
     const onClose = jest.fn();
     const onRemoveAll = jest.fn();
-    render(<MobileFilterSheet onClose={onClose} onRemoveAll={onRemoveAll} onOpenSpecialty={jest.fn()} />);
+    render(<MobileFilterSheet onClose={onClose} onRemoveAll={onRemoveAll} view="main" onView={jest.fn()} />);
     fireEvent.click(screen.getByText(/مشاهده/));
     expect(onClose).toHaveBeenCalled();
     fireEvent.click(screen.getByText('حذف تمام فیلترها'));
@@ -180,10 +193,13 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
   });
 
   it('the «تخصص‌ها» row of the full sheet opens the specialty list (another view), nothing expands inline', () => {
-    const onOpenSpecialty = jest.fn();
-    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={onOpenSpecialty} />);
+    const onView = jest.fn();
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={onView} />);
     fireEvent.click(screen.getByText('انتخاب کنید'));
-    expect(onOpenSpecialty).toHaveBeenCalled();
+    expect(onView).toHaveBeenCalledWith('category');
+    // the insurance row opens the insurance page of the same sheet, never a second sheet
+    fireEvent.click(screen.getByTestId('search-insurance-row'));
+    expect(onView).toHaveBeenCalledWith('insurance');
     expect(screen.queryByText('قلب و عروق')).toBeNull();
   });
 

@@ -15,8 +15,9 @@ import { getSpecialtyLineIcon } from '../mobileFilterSheet/specialtyLineIcon';
 import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
-import { ChevronDown } from 'lucide-react';
-import { singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { isLongListFilter, singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
+import type { FilterSheetView } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
@@ -175,6 +176,12 @@ export const MobileRowFilter = () => {
   // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
+  // the full sheet's page: the list, or one of its pickers (specialty / insurance) shown inside the same sheet
+  const [sheetView, setSheetView] = useState<FilterSheetView>('main');
+  const openFullSheet = () => {
+    setSheetView('main');
+    handleOpenFiltersModal();
+  };
   const openSingle = (name: string) => {
     setSingleName(name);
     handleOpenSingle();
@@ -274,7 +281,7 @@ export const MobileRowFilter = () => {
         </svg>
       ),
       isActive: hasFilter,
-      handleClick: handleOpenFiltersModal,
+      handleClick: newFilterSheet ? openFullSheet : handleOpenFiltersModal,
       name: 'filters',
     };
 
@@ -332,7 +339,7 @@ export const MobileRowFilter = () => {
       { ...first, iconOnly: true, badge: activeCount },
       ...rest.filter(item => item.name !== 'result_type'),
       ...rest.filter(item => item.name === 'result_type'),
-      { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: handleOpenFiltersModal },
+      { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: openFullSheet },
     ];
   }, [filters, newFilterSheet]);
 
@@ -366,9 +373,31 @@ export const MobileRowFilter = () => {
           </Fragment>
         ))}
       </div>
-      <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
+      <Modal
+        name="filter-1"
+        fullScreen
+        title={
+          newFilterSheet && sheetView !== 'main' ? (
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="بازگشت به فیلترها"
+                data-testid="filter-sheet-back"
+                onClick={() => setSheetView('main')}
+                className="-ms-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-700 active:bg-slate-100"
+              >
+                <ChevronRight size={22} strokeWidth={2} aria-hidden />
+              </button>
+              {sheetView === 'category' ? 'انتخاب تخصص' : 'بیمهٔ شما'}
+            </span>
+          ) : (
+            'فیلترها'
+          )
+        }
+        {...filtersModalProps}
+      >
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} onOpenSpecialty={handleOpenCategoryModal} />
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} />
         ) : (
             <div className="space-y-3 pb-36">
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
@@ -393,7 +422,7 @@ export const MobileRowFilter = () => {
         )}
       </Modal>
       {newFilterSheet && (
-        <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} {...singleModalProps}>
+        <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} fullScreen={isLongListFilter(singleName, filterItems)} {...singleModalProps}>
           <div className="pb-4">
             <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
           </div>
