@@ -18,7 +18,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { ChevronIcon } from '@/common/components/icons/chevron';
 import UsersIcon from '@/common/components/icons/users';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { cloneElement, isValidElement, ReactElement, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AREA_CHIPS,
   AREA_SOURCES,
@@ -71,6 +71,8 @@ import {
 } from './landingPick';
 import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
 import HospitalIcon from '@/common/components/icons/hospital';
+import { NearMeChip } from './landingNearMe';
+import { landingFacts, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -194,7 +196,8 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
  * this browser's storage); every other visitor gets exactly today's row (Mohammad: «برای کسی نشه … فقط خودمون با اون باز کردن لینکه»).
  */
 const LANDING_CARD_DESIGN = 'stack' as const;
-const hasV2Data = (card: LandingCard) => typeof card.slug === 'string' && !!card.slug && Array.isArray(card.actions) && card.actions.length > 0;
+const hasV2Data = (card: LandingCard) =>
+  typeof card.slug === 'string' && !!card.slug && Array.isArray(card.actions) && card.actions.length > 0;
 const v2Actions = (card: LandingCard) =>
   (card.actions as Array<{ title?: string; url?: string }>).map(a => {
     if (a?.title !== 'ویزیت آنلاین' || a !== (card.actions as unknown[])[0]) return a;
@@ -229,6 +232,7 @@ const DoctorCards = ({
   ctx: LandingCtx;
 }) => {
   const onClick = clicker(ctx);
+  const preview = useLandingMobilePreview();
   const liveLink = useDoctorCardLiveFlag();
   const v2Link = useDoctorCardV2Flag();
   const v2On = (card: LandingCard) => !!(liveLink ?? v2Link) && hasV2Data(card);
@@ -283,6 +287,7 @@ const DoctorCards = ({
                   searchCardId: card._id ?? card.id,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
+                  ...(preview ? { landingFacts: landingFacts(card) } : {}),
                 } as object)
               : {})}
           />
@@ -304,6 +309,7 @@ const DoctorRow = ({
   hereCity,
   extra,
   ctx,
+  sortable = false,
 }: {
   id: string;
   title: string;
@@ -316,8 +322,12 @@ const DoctorRow = ({
   hereCity?: string;
   extra?: Record<string, unknown>;
   ctx: LandingCtx;
+  /** our link, the first row only: three sort chips over the same cards */
+  sortable?: boolean;
 }) => {
   const onClick = clicker(ctx);
+  const [sort, setSort] = useState<RowSort | null>(null);
+  const shown = sortable && sort ? sortCards(cards, sort) : cards;
   return (
     <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
       <section className="flex flex-col min-w-0" data-testid={`landing-row-${id}`}>
@@ -328,9 +338,30 @@ const DoctorRow = ({
           onAll={allHref ? () => onClick(id, 'all', 'all', 0, allHref, extra) : undefined}
           className={DOCTOR_BAND}
         >
+          {sortable && (
+            <div className="flex pb-1 overflow-x-auto no-scroll space-s-2" data-testid="landing-row-sort">
+              {ROW_SORTS.map(option => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={sort === option.id}
+                  onClick={() => {
+                    const next = sort === option.id ? null : option.id;
+                    setSort(next);
+                    track('landing_item_click', { ...ctx, block_id: id, item_type: 'sort', item_id: next ?? 'none' });
+                  }}
+                  className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                    sort === option.id ? 'bg-primary text-white border-primary' : 'bg-white text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
           <DoctorCards
             block={id}
-            cards={cards}
+            cards={shown}
             hideBadges={hideBadges}
             noBadges={noBadges}
             showAddress={showAddress}
@@ -533,7 +564,14 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         className={`flex flex-col space-y-9 ${!firstReady || (!preview && firstIndex >= 0) ? 'min-h-[23.25rem]' : ''}`}
         data-testid="landing-rows-first"
       >
-        {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
+        {firstReady ? (
+          firstIndex >= 0 &&
+          (preview && isValidElement(candidates[firstIndex])
+            ? cloneElement(candidates[firstIndex] as ReactElement, { sortable: true })
+            : candidates[firstIndex])
+        ) : (
+          <RowSkeleton />
+        )}
       </div>
       {preview && afterFirst}
       {later}
@@ -583,7 +621,16 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         </div>
       )}
       <Bookmarks position={pos('bookmarks')} ctx={ctx} />
-      {!general && <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} preview={preview} />}
+      {!general && (
+        <Categories
+          categories={categories}
+          cityName={cityName}
+          isConsult={isConsult}
+          position={pos('categories')}
+          ctx={ctx}
+          preview={preview}
+        />
+      )}
     </div>
   );
 };
@@ -708,7 +755,11 @@ const Hospitals = ({
               href={String(center.url ?? '')}
               shallow
               scroll
-              className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${preview ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70' : 'items-center justify-between py-2 border-b gap-3 border-slate-100'}`}
+              className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${
+                preview
+                  ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70'
+                  : 'items-center justify-between py-2 border-b gap-3 border-slate-100'
+              }`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
             >
               {preview && (
@@ -885,6 +936,7 @@ const Areas = ({
       >
         {/* one sideways row, like the specialty box (owner, 2026-10-30) */}
         <Scroller count={strip.length} inner="flex pb-1 overflow-x-auto no-scroll space-s-2">
+          {preview && <NearMeChip ctx={ctx} />}
           {strip.map((a, i) => (
             // a real button: reachable by keyboard, now that the strip scrolls sideways
             <button
